@@ -1,0 +1,231 @@
+name: Load Test — Production Frontend
+
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: 'Production Frontend origin (not the API origin)'
+        required: true
+        type: string
+        default: 'https://marketplat.esamnajjar6.workers.dev'
+      confirm_production:
+        description: 'I confirm this is the public production Frontend and accept a low-volume read-only test'
+        required: true
+        type: boolean
+        default: false
+      profile:
+        description: 'Conservative production load profile'
+        required: true
+        type: choice
+        options:
+          - smoke
+          - light
+          - standard
+        default: smoke
+      dynamic_route_limit:
+        description: 'Maximum dynamic detail URLs discovered from rendered Frontend links or manual paths (0-200)'
+        required: true
+        type: number
+        default: 60
+      include_admin:
+        description: 'Include admin page URLs as unauthenticated access-guard checks (no admin login)'
+        required: true
+        type: boolean
+        default: true
+      additional_paths:
+        description: 'Optional comma-separated real dynamic Frontend paths, e.g. /products/ID,/ads/ID'
+        required: false
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: production-frontend-load-test
+  cancel-in-progress: false
+
+jobs:
+  frontend-load-test:
+    name: Read-only production frontend load test
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Setup Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '22.18.0'
+
+      - name: Validate production Frontend target
+        env:
+          TARGET: ${{ inputs.target }}
+          CONFIRM_PRODUCTION: ${{ inputs.confirm_production }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "$CONFIRM_PRODUCTION" != "true" ]]; then
+            echo '::error::Confirm the production Frontend target before running this workflow.'
+            exit 1
+          fi
+          TARGET="$TARGET" node --input-type=module <<'NODE'
+          const raw = process.env.TARGET || '';
+          let url;
+          try { url = new URL(raw); } catch { throw new Error('Target must be a valid absolute URL.'); }
+          if (url.protocol !== 'https:' || url.username || url.password || url.search || url.hash || (url.pathname !== '/' && url.pathname !== '')) {
+            throw new Error('Target must be an HTTPS Frontend origin only (no path, credentials, query, or fragment).');
+          }
+          if (/(^|[.-])api([.-]|$)/i.test(url.hostname) || /marketplat-api|classifieds-platform\.com/i.test(url.hostname)) {
+            throw new Error('This appears to be an API or known backend origin. Enter the Frontend production origin instead.');
+          }
+          console.log(`Accepted Frontend origin: ${url.origin}`);
+          NODE
+
+      - name: Prepare complete Frontend route inventory
+        env:
+          TARGET: ${{ inputs.target }}
+          DYNAMIC_LIMIT: ${{ inputs.dynamic_route_limit }}
+          INCLUDE_ADMIN: ${{ inputs.include_admin }}
+          ADDITIONAL_PATHS: ${{ inputs.additional_paths }}
+        run: |
+          set -euo pipefail
+          node frontend/load-tests/prepare-production-routes.mjs \
+            --target "$TARGET" \
+            --dynamic-limit "$DYNAMIC_LIMIT" \
+            --include-admin "$INCLUDE_ADMIN" \
+            --extra-paths "$ADDITIONAL_PATHS" \
+            --out "$RUNNER_TEMP/marketplat-frontend-routes.json"
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          const p = process.env.RUNNER_TEMP + '/marketplat-frontend-routes.json';
+          const inventory = JSON.parse(fs.readFileSync(p, 'utf8'));
+          if (!Array.isArray(inventory.routes) || inventory.routes.length < 1) throw new Error('Route inventory is empty.');
+          console.log(`Ready to test ${inventory.routes.length} frontend routes/resources.`);
+          NODE
+
+      - name: Check every discovered Frontend route once (GET-only)
+        id: route-audit
+        continue-on-error: true
+        env:
+          INVENTORY: ${{ runner.temp }}/marketplat-frontend-routes.json
+          REPORT: ${{ runner.temp }}/marketplat-frontend-route-audit.json
+        run: |
+          node frontend/load-tests/check-production-routes.mjs \
+            --inventory "$INVENTORY" \
+            --out "$REPORT" \
+            --concurrency 2 \
+            --dynamic-limit "${{ inputs.dynamic_route_limit }}"
+
+      - name: Merge discovered dynamic Frontend links into load inventory
+        if: always()
+        env:
+          INVENTORY: ${{ runner.temp }}/marketplat-frontend-routes.json
+          ROUTE_AUDIT: ${{ runner.temp }}/marketplat-frontend-route-audit.json
+        run: |
+          if [[ -f "$INVENTORY" && -f "$ROUTE_AUDIT" ]]; then
+            node --input-type=module <<'NODE'
+            import fs from 'node:fs';
+            const inventory = JSON.parse(fs.readFileSync(process.env.INVENTORY, 'utf8'));
+            const audit = JSON.parse(fs.readFileSync(process.env.ROUTE_AUDIT, 'utf8'));
+            const known = new Set(inventory.routes.map((route) => route.path));
+            for (const result of audit.results || []) {
+              if (result.phase !== 'dynamic' || known.has(result.path)) continue;
+              known.add(result.path);
+              inventory.routes.push({
+                name: result.name,
+                path: result.path,
+                template: result.route,
+                group: result.group,
+                source: result.source,
+                dynamic: true,
+              });
+            }
+            inventory.routeCount = inventory.routes.length;
+            inventory.dynamicRouteCount = inventory.routes.filter((route) => route.dynamic).length;
+            inventory.unresolvedDynamicPatterns = audit.unresolvedDynamicPatterns || [];
+            fs.writeFileSync(process.env.INVENTORY, `${JSON.stringify(inventory, null, 2)}\n`);
+            console.log(`Final load inventory: ${inventory.routeCount} routes; ${inventory.dynamicRouteCount} dynamic.`);
+            NODE
+          else
+            echo 'Route audit report is missing; retaining the statically generated inventory.'
+          fi
+
+      - name: Install k6
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo gpg --no-default-keyring \
+            --keyring /usr/share/keyrings/k6-archive-keyring.gpg \
+            --keyserver hkp://keyserver.ubuntu.com:80 \
+            --recv-keys C5AD17C747E3415A3642D57D77C6C491D6AC1D69
+          echo 'deb [signed-by=/usr/share/keyrings/k6-archive-keyring.gpg] https://dl.k6.io/deb stable main' \
+            | sudo tee /etc/apt/sources.list.d/k6.list
+          sudo apt-get update -qq
+          sudo apt-get install -y k6
+          k6 version
+
+      - name: Run low-volume Frontend load test
+        env:
+          TARGET: ${{ inputs.target }}
+          PROFILE: ${{ inputs.profile }}
+          ROUTES_FILE: ${{ runner.temp }}/marketplat-frontend-routes.json
+        run: |
+          mkdir -p frontend/load-tests/reports
+          k6 run \
+            --summary-export "$RUNNER_TEMP/marketplat-frontend-k6-summary.json" \
+            -e TARGET="$TARGET" \
+            -e PROFILE="$PROFILE" \
+            -e ROUTES_FILE="$ROUTES_FILE" \
+            frontend/load-tests/production-frontend.js
+
+      - name: Publish route inventory and load-test report
+        if: always()
+        env:
+          TARGET: ${{ inputs.target }}
+          PROFILE: ${{ inputs.profile }}
+        run: |
+          {
+            echo '# Production Frontend Load Test'
+            echo
+            echo "- Target: \`$TARGET\`"
+            echo "- Profile: \`$PROFILE\`"
+            if [[ -f "$RUNNER_TEMP/marketplat-frontend-routes.json" ]]; then
+              node --input-type=module <<'NODE'
+              import fs from 'node:fs';
+              const v = JSON.parse(fs.readFileSync(process.env.RUNNER_TEMP + '/marketplat-frontend-routes.json', 'utf8'));
+              console.log(`- Discovered routes: ${v.routeCount}`);
+              console.log(`- Static/resource routes: ${v.staticRouteCount}`);
+              console.log(`- Dynamic route patterns: ${v.dynamicPatternCount}`);
+              console.log(`- Dynamic routes selected for load: ${v.dynamicRouteCount || v.seededDynamicRouteCount}`);
+              console.log(`- Admin routes excluded: ${v.excludedRoutes.length}`);
+              console.log(`- Dynamic discovery: ${v.dynamicDiscovery}`);
+              NODE
+            fi
+            if [[ -f "$RUNNER_TEMP/marketplat-frontend-route-audit.md" ]]; then
+              echo
+              cat "$RUNNER_TEMP/marketplat-frontend-route-audit.md"
+            fi
+            if [[ -f frontend/load-tests/reports/production-frontend-summary.md ]]; then
+              cat frontend/load-tests/reports/production-frontend-summary.md
+            elif [[ -f "$RUNNER_TEMP/marketplat-frontend-routes.json" ]]; then
+              echo
+              echo 'The route inventory completed, but k6 did not produce a summary report.'
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload Frontend load-test artifacts
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: marketplat-production-frontend-load-test-${{ github.run_number }}
+          path: |
+            ${{ runner.temp }}/marketplat-frontend-routes.json
+            ${{ runner.temp }}/marketplat-frontend-k6-summary.json
+            ${{ runner.temp }}/marketplat-frontend-route-audit.json
+            ${{ runner.temp }}/marketplat-frontend-route-audit.md
+            frontend/load-tests/reports/production-frontend-summary.md
+            frontend/load-tests/reports/production-frontend-summary.json
+          if-no-files-found: warn
+          retention-days: 14
