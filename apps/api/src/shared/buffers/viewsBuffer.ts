@@ -1,4 +1,5 @@
 import { withDistributedLease } from '../jobs/distributedLease';
+import { evalScript } from '../redis/evalScript';
 import { reportBackgroundFailure } from '../jobs/backgroundTask';
 import { bufferRedis as redis } from '../../config/redis';
 import { prisma } from '../../config/prisma';
@@ -244,7 +245,8 @@ export const viewsBuffer = {
       const dedupKey = dedupEnabled
         ? `views_dedup:${entityType}:${entityId}:${viewerKey}`
         : `views_dedup_disabled:${entityType}:${entityId}`;
-      const incremented = await (redis as any).eval(
+      const incremented = await evalScript(
+        redis,
         INCREMENT_VIEW_SCRIPT,
         2,
         `${VIEWS_PREFIX}${entityType}:${entityId}`,
@@ -309,7 +311,8 @@ export const viewsBuffer = {
           if (counterKeys.length === 0) continue;
 
           const batchId = `api_${crypto.randomUUID()}`;
-          const encoded = await (redis as any).eval(
+          const encoded = await evalScript(
+            redis,
             DRAIN_VIEW_BUFFER_SCRIPT,
             counterKeys.length + 1,
             ...counterKeys,

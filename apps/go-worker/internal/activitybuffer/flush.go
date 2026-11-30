@@ -124,11 +124,19 @@ func Flush(ctx context.Context, db transactionBeginner, redis *rediswire.Conn) (
 		return result, err
 	}
 
+	// BANDWIDTH-01: skip the ~1 KB staging script when the pending list is empty.
+	// A LLEN error falls through so the script reports the real problem.
+	if lengthResponse, lengthErr := redis.Do(ctx, "LLEN", RedisKey); lengthErr == nil {
+		if length, ok := lengthResponse.(int64); ok && length == 0 {
+			return result, nil
+		}
+	}
+
 	batchID, err := newBatchID()
 	if err != nil {
 		return result, err
 	}
-	response, err := redis.Do(ctx, "EVAL", stageBatchScript, "2", RedisKey, InflightKey, batchID, strconv.Itoa(BatchSize))
+	response, err := redis.EvalScript(ctx, stageBatchScript, "2", RedisKey, InflightKey, batchID, strconv.Itoa(BatchSize))
 	if err != nil {
 		return result, fmt.Errorf("stage activity buffer batch: %w", err)
 	}
@@ -429,7 +437,7 @@ func insertActivityEntries(ctx context.Context, tx *sql.Tx, payload []byte) (int
 }
 
 func storeDeadLetters(ctx context.Context, redis *rediswire.Conn, batchID string, records []activityDeadLetter) error {
-	args := []string{"EVAL", storeDeadLettersScript, "2", DeadLetterKey, DeadLetterExpiryKey,
+	args := []string{"2", DeadLetterKey, DeadLetterExpiryKey,
 		strconv.Itoa(DeadLetterRetention), strconv.FormatInt(time.Now().Unix(), 10)}
 	for _, item := range records {
 		encoded, err := json.Marshal(item)
@@ -439,17 +447,17 @@ func storeDeadLetters(ctx context.Context, redis *rediswire.Conn, batchID string
 		field := fmt.Sprintf("%s:%d", batchID, item.Index)
 		args = append(args, field, string(encoded), strconv.FormatInt(item.FailedAt.Unix(), 10))
 	}
-	if _, err := redis.Do(ctx, args...); err != nil {
+	if _, err := redis.EvalScript(ctx, storeDeadLettersScript, args...); err != nil {
 		return fmt.Errorf("persist activity dead-letter records with expiry: %w", err)
 	}
 	return nil
 }
 
 func storeDeadLetterPayload(ctx context.Context, redis *rediswire.Conn, field, payload string, failedAt time.Time) error {
-	args := []string{"EVAL", storeDeadLettersScript, "2", DeadLetterKey, DeadLetterExpiryKey,
+	args := []string{"2", DeadLetterKey, DeadLetterExpiryKey,
 		strconv.Itoa(DeadLetterRetention), strconv.FormatInt(time.Now().Unix(), 10),
 		field, payload, strconv.FormatInt(failedAt.Unix(), 10)}
-	if _, err := redis.Do(ctx, args...); err != nil {
+	if _, err := redis.EvalScript(ctx, storeDeadLettersScript, args...); err != nil {
 		return fmt.Errorf("persist malformed activity batch dead-letter with expiry: %w", err)
 	}
 	return nil

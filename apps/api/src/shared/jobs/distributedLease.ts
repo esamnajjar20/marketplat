@@ -1,5 +1,6 @@
 import { randomUUID } from 'crypto';
 import type Redis from 'ioredis';
+import { evalScript } from '../redis/evalScript';
 
 const RELEASE_SCRIPT = `
 if redis.call('GET', KEYS[1]) == ARGV[1] then
@@ -57,7 +58,7 @@ export async function withDistributedLease<T>(
   if (acquired !== 'OK') return { acquired: false };
 
   const renewTimer = setInterval(() => {
-    void redis.eval(RENEW_SCRIPT, 1, key, token, String(ttlMs)).catch(() => undefined);
+    void evalScript(redis, RENEW_SCRIPT, 1, key, token, String(ttlMs)).catch(() => undefined);
   }, renewEveryMs);
   renewTimer.unref();
 
@@ -71,11 +72,11 @@ export async function withDistributedLease<T>(
       // fresh full TTL after completion. A task that outlives the window can
       // release immediately; the next timer tick will attempt the next run.
       const remainingMs = Math.max(0, ttlMs - (Date.now() - leaseStartedAt));
-      await redis
-        .eval(RETAIN_UNTIL_DEADLINE_SCRIPT, 1, key, token, String(remainingMs))
-        .catch(() => undefined);
+      await evalScript(redis, RETAIN_UNTIL_DEADLINE_SCRIPT, 1, key, token, String(remainingMs)).catch(
+        () => undefined
+      );
     } else {
-      await redis.eval(RELEASE_SCRIPT, 1, key, token).catch(() => undefined);
+      await evalScript(redis, RELEASE_SCRIPT, 1, key, token).catch(() => undefined);
     }
   }
 }

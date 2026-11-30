@@ -1,4 +1,5 @@
 import { withDistributedLease } from '../../../shared/jobs/distributedLease';
+import { evalScript, hasBufferedWork } from '../../../shared/redis/evalScript';
 import { reportBackgroundFailure } from '../../../shared/jobs/backgroundTask';
 import { bufferRedis as redis } from '../../../config/redis';
 import { prisma } from '../../../config/prisma';
@@ -254,7 +255,8 @@ export const analyticsBuffer = {
         await processInflightBatches();
         for (let batchNumber = 0; batchNumber < MAX_BATCHES_PER_FLUSH; batchNumber += 1) {
           const batchId = `api_${crypto.randomUUID()}`;
-          const staged = await (redis as any).eval(
+          const staged = await evalScript(
+            redis,
             STAGE_BATCH_SCRIPT,
             2,
             PENDING_KEY,
@@ -290,12 +292,19 @@ export const analyticsBuffer = {
   startFlushTimer: (): void => {
     if (flushTimer) return;
     flushTimer = setInterval(() => {
-      withDistributedLease(
-        redis,
-        'marketplat:lease:analytics-buffer-flush',
-        () => flushUsingWorker(),
-        { ttlMs: FLUSH_INTERVAL, renewEveryMs: 5_000, retainLeaseUntilExpiry: true }
-      ).catch(error =>
+      // BANDWIDTH-01: an empty queue needs no lease, no Go-worker call and no Lua script.
+      hasBufferedWork(redis, PENDING_KEY, INFLIGHT_KEY)
+        .then(hasWork =>
+          hasWork
+            ? withDistributedLease(
+                redis,
+                'marketplat:lease:analytics-buffer-flush',
+                () => flushUsingWorker(),
+                { ttlMs: FLUSH_INTERVAL, renewEveryMs: 5_000, retainLeaseUntilExpiry: true }
+              )
+            : undefined
+        )
+        .catch(error =>
         reportBackgroundFailure('apps/api/src/modules/platform/analytics/analytics.buffer.ts', error)
       );
     }, FLUSH_INTERVAL);

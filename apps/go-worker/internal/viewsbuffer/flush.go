@@ -113,10 +113,10 @@ func Flush(ctx context.Context, db transactionBeginner, redis *rediswire.Conn) (
 				return result, err
 			}
 			args := make([]string, 0, 4+len(validKeys))
-			args = append(args, "EVAL", drainScript, strconv.Itoa(len(validKeys)+1))
+			args = append(args, strconv.Itoa(len(validKeys)+1))
 			args = append(args, validKeys...)
 			args = append(args, PendingKey, batchID, Prefix)
-			response, err := redis.Do(ctx, args...)
+			response, err := redis.EvalScript(ctx, drainScript, args...)
 			if err != nil {
 				return result, fmt.Errorf("stage view buffer batch: %w", err)
 			}

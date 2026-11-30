@@ -110,8 +110,8 @@ func Enqueue(ctx context.Context, redis *rediswire.Conn, request analyticsingest
 	if err := analyticsingest.Validate(request); err != nil {
 		return Result{}, err
 	}
-	args := make([]string, 0, len(request.Events)+5)
-	args = append(args, "EVAL", enqueueScript, "1", PendingKey, strconv.Itoa(MaxPendingEvents))
+	args := make([]string, 0, len(request.Events)+3)
+	args = append(args, "1", PendingKey, strconv.Itoa(MaxPendingEvents))
 	for _, event := range request.Events {
 		entry := Entry{Event: event, UserID: cloneString(request.UserID), CreatedAt: time.Now().UTC()}
 		encoded, err := json.Marshal(entry)
@@ -120,7 +120,7 @@ func Enqueue(ctx context.Context, redis *rediswire.Conn, request analyticsingest
 		}
 		args = append(args, string(encoded))
 	}
-	response, err := redis.Do(ctx, args...)
+	response, err := redis.EvalScript(ctx, enqueueScript, args...)
 	if err != nil {
 		return Result{}, fmt.Errorf("enqueue analytics events: %w", err)
 	}
@@ -140,12 +140,19 @@ func Flush(ctx context.Context, db Execer, redis *rediswire.Conn) (Result, error
 	if err := processInflight(ctx, db, redis, &result); err != nil {
 		return result, err
 	}
+	// BANDWIDTH-01: an empty queue is the common case. LLEN costs a few dozen
+	// bytes; the staging script costs ~1 KB even when it finds nothing. Any
+	// LLEN error (e.g. wrong key type) falls through so the script reports it.
+	if pendingListIsEmpty(ctx, redis, PendingKey) {
+		result.Backlog = 0
+		return result, nil
+	}
 	for batchNumber := 0; batchNumber < MaxBatchesPerFlush; batchNumber++ {
 		batchID, err := newBatchID()
 		if err != nil {
 			return result, err
 		}
-		response, err := redis.Do(ctx, "EVAL", stageBatchScript, "2", PendingKey, InflightKey, batchID, strconv.Itoa(BatchSize))
+		response, err := redis.EvalScript(ctx, stageBatchScript, "2", PendingKey, InflightKey, batchID, strconv.Itoa(BatchSize))
 		if err != nil {
 			return result, fmt.Errorf("stage analytics batch: %w", err)
 		}
@@ -173,6 +180,15 @@ func Flush(ctx context.Context, db Execer, redis *rediswire.Conn) (Result, error
 		}
 	}
 	return result, nil
+}
+
+func pendingListIsEmpty(ctx context.Context, redis *rediswire.Conn, key string) bool {
+	response, err := redis.Do(ctx, "LLEN", key)
+	if err != nil {
+		return false
+	}
+	length, ok := response.(int64)
+	return ok && length == 0
 }
 
 func processInflight(ctx context.Context, db Execer, redis *rediswire.Conn, result *Result) error {
