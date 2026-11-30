@@ -68,4 +68,6 @@ binding = "CACHE_METRICS"
 dataset = "marketplat_cache"
 
 [triggers]
-crons = ["0 */6 * * *", "*/15 * * * *", "30 3 * * *"]
+# The former 6-hourly public-route warm-up was removed: cache TTLs are 60s-15min, so it only
+# woke Render and queried the database 12 times without leaving anything warm for visitors.
+crons = ["*/15 * * * *", "30 3 * * *"]

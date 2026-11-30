@@ -770,15 +770,18 @@ const PUBLIC_LIVE = {
   assert.equal(failover.headers.get('x-mp-route-attempts'), '2');
   assert.equal(failover.headers.get('x-mp-route-mode'), 'pool');
 
-  // A second 500 opens backend-a's isolate-local circuit in this no-DO scenario; the next request goes
-  // directly to backend-b. This state is intentionally not written to KV per request.
+  // HTTP 500 is retried on the other replica but must NOT open backend-a's circuit: one buggy
+  // route returning 500 used to take the whole backend out of rotation. Every request therefore
+  // still tries backend-a first and fails over to backend-b.
   const failoverAgain = await h.call('/api/v1/home/for-you');
   assert.equal(failoverAgain.status, 200);
   const beforeThird = h.upstreamLog.length;
   const afterCircuit = await h.call('/api/v1/home/feed?next=1');
   assert.equal(afterCircuit.status, 200);
-  assert.equal(h.upstreamLog.length, beforeThird + 1);
-  assert.equal(new URL(h.upstreamLog[h.upstreamLog.length - 1].url).hostname, 'backend-b.example.com');
+  assert.equal(h.upstreamLog.length, beforeThird + 2);
+  assert.deepEqual(h.upstreamLog.slice(beforeThird).map((entry) => new URL(entry.url).hostname), [
+    'backend-a.example.com', 'backend-b.example.com',
+  ]);
 
   // Registry API is server-to-server only and requires its dedicated secret.
   assert.equal((await h.call('/__gateway/registry')).status, 403);
@@ -1089,7 +1092,7 @@ const PUBLIC_LIVE = {
   assert.throws(() => validate({ backend: { servers: [{ id: 'api', url: 'https://api.example.com', weight: 100, timeoutMs: 999, enabled: true }] } }, {}), /timeoutMs/);
   const normalized = validate({ backend: { servers: [{ id: 'api', url: 'https://api.example.com', weight: 100, enabled: true }] } }, {});
   assert.equal(normalized.backend.servers[0].priority, 100);
-  assert.equal(normalized.backend.servers[0].timeoutMs, 20000);
+  assert.equal(normalized.backend.servers[0].timeoutMs, 45000);
   const order = h.internals.weightedPriorityOrder([
     { id: 'secondary', priority: 20, weight: 1000 },
     { id: 'primary', priority: 10, weight: 1 },
@@ -2165,7 +2168,8 @@ const PUBLIC_LIVE = {
 }
 
 const wrangler = fs.readFileSync(new URL('./wrangler.toml', import.meta.url), 'utf8');
-assert.ok(wrangler.includes('crons = [\"0 */6 * * *\", \"*/15 * * * *\", \"30 3 * * *\"]'), 'six-hour cache warm, 15-minute health snapshots, and daily D1 cleanup crons must be configured');
+assert.ok(wrangler.includes('crons = [\"*/15 * * * *\", \"30 3 * * *\"]'), '15-minute health snapshots and daily D1 cleanup crons must be configured (the 6-hour warm cron was intentionally removed)');
+assert.ok(!wrangler.includes('0 */6 * * *\"'), 'the six-hour warm cron must stay removed');
 assert.ok(wrangler.includes('[[analytics_engine_datasets]]'), 'Workers Analytics Engine binding must be enabled in production config');
 assert.ok(wrangler.includes('binding = \"CACHE_METRICS\"') && wrangler.includes('dataset = \"marketplat_cache\"'), 'cache metrics dataset must be configured');
 

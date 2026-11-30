@@ -273,7 +273,9 @@ const GATEWAY_MAX_SERVERS = 16;
 const GATEWAY_MAX_GO_TARGETS = 32;
 const GATEWAY_MAX_GO_FAILOVER_ATTEMPTS = 3;
 const GATEWAY_MAX_PROBE_TARGETS_PER_REQUEST = 8;
-const GATEWAY_DEFAULT_TIMEOUT_MS = 20000;
+// A sleeping Render free instance needs 30-60s to answer its first request; 20s turned every
+// wake-up into a 502 plus a recorded failure. Keep this above the cold-start time.
+const GATEWAY_DEFAULT_TIMEOUT_MS = 45000;
 const GATEWAY_GO_DEFAULT_TIMEOUT_MS = 540000; // API callers may wait up to 9 minutes for selected maintenance jobs.
 const GATEWAY_GO_MAX_TIMEOUT_MS = 600000;
 const GO_GATEWAY_PREFIX = '/__go';
@@ -363,7 +365,7 @@ function validateGatewayServer(server: unknown, env: Env, kind: GatewayKind, ids
   const timeoutMs = server.timeoutMs === undefined || server.timeoutMs === null
     ? (kind === 'go' ? GATEWAY_GO_DEFAULT_TIMEOUT_MS : GATEWAY_DEFAULT_TIMEOUT_MS)
     : Number(server.timeoutMs);
-  const maximumTimeoutMs = kind === 'go' ? GATEWAY_GO_MAX_TIMEOUT_MS : 30000;
+  const maximumTimeoutMs = kind === 'go' ? GATEWAY_GO_MAX_TIMEOUT_MS : 60000;
   if (!Number.isInteger(timeoutMs) || timeoutMs < 1000 || timeoutMs > maximumTimeoutMs) throw new Error(`Invalid timeoutMs for ${id}; expected integer 1000-${maximumTimeoutMs}`);
   if (typeof server.enabled !== 'boolean') throw new Error(`Target ${id} must have an enabled boolean`);
 
@@ -1284,11 +1286,15 @@ async function fetchBackend(pathAndSearch: string, initFactory: RequestInit | ((
       totalMs += result.ms;
       last = { ...result, serverId: server.id, attempts: (last ? last.attempts : 0) + 1, mode: source === 'env-fallback' ? 'fallback' : 'pool' };
       if (!result.res || isFailoverStatus(result.res.status)) {
+        // HTTP 500 is retried on another replica, but it is not evidence that the origin is
+        // down: one buggy route returning 500 twice used to open the circuit for the whole
+        // backend. Only network failures/timeouts and 408/425/502/503/504 count as outages.
+        const countsAsOutage = !result.res || result.res.status !== 500;
         const alreadyOpen = circuitAlreadyOpen(server);
-        recordBackendResult(server, false);
+        if (countsAsOutage) recordBackendResult(server, false);
         // Keep each pre-open failure visible to the shared coordinator so
         // independent isolates can aggregate their failures into one circuit.
-        if (!alreadyOpen) {
+        if (countsAsOutage && !alreadyOpen) {
           void scheduleGatewayHealthWrite(env, ctx, server, false, {
             status: result.res ? result.res.status : null,
             durationMs: result.ms,

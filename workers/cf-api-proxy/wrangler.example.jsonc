@@ -44,8 +44,8 @@
   },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["GatewayHealthCoordinator"] }],
 
-  // Public-route warm-up every 6h, health history batch every 15m, and D1 cleanup daily (UTC).
-  "triggers": { "crons": ["0 */6 * * *", "*/15 * * * *", "30 3 * * *"] },
+  // Health history batch every 15m and D1 cleanup daily (UTC). The 6-hourly warm-up cron was removed.
+  "triggers": { "crons": ["*/15 * * * *", "30 3 * * *"] },
   // Add GATEWAY_ADMIN_TOKEN with: npx wrangler secret put GATEWAY_ADMIN_TOKEN
   // Add GO_WORKER_TOKEN with: npx wrangler secret put GO_WORKER_TOKEN (API-to-Gateway ingress secret).
   // Optional per-service upstream secrets: npx wrangler secret put GO_WORKER_TOKENS_JSON
