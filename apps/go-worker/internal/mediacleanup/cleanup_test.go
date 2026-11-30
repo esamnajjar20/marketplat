@@ -1,6 +1,7 @@
 package mediacleanup
 
 import (
+	"os"
 	"testing"
 	"time"
 )
@@ -58,4 +59,29 @@ func index(value, fragment string) int {
 		}
 	}
 	return -1
+}
+
+func TestAbandonedUploadCleanupIsNarrowAndAtomic(t *testing.T) {
+	source, err := os.ReadFile("cleanup.go")
+	if err != nil {
+		t.Fatalf("read cleanup.go: %v", err)
+	}
+	query := string(source)
+	for _, fragment := range []string{
+		`DELETE FROM "direct_upload_intents"`,
+		`"status" = 'PENDING' AND "expiresAt" < $1`,
+		`INSERT INTO "media_cleanup_jobs"`,
+		`ON CONFLICT ("resourceType", "publicId") DO NOTHING`,
+		`AbandonedUploadGrace`, `24 * time.Hour`,
+		`AbandonedUploadBatchSize = 100`,
+		`LIMIT $3`,
+		`FOR UPDATE SKIP LOCKED`,
+	} {
+		if !contains(query, fragment) {
+			t.Errorf("abandoned-upload cleanup must include %q", fragment)
+		}
+	}
+	if contains(query, `"status" IN ('PENDING', 'CONSUMED')`) || contains(query, `WHERE "status" = 'CONSUMED'`) {
+		t.Fatal("consumed upload intents must never be queued for cleanup")
+	}
 }

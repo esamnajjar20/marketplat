@@ -10,13 +10,30 @@ import (
 	"net/url"
 	"os"
 	"strconv"
+	"strings"
 	"time"
 
 	"marketplat/apps/go-worker/internal/adminexport"
+	"marketplat/apps/go-worker/internal/productexport"
 	"marketplat/apps/go-worker/internal/salesexport"
 )
 
 type csvWriter func(context.Context, io.Writer) error
+
+func (s *server) exportProductsCSV(w http.ResponseWriter, r *http.Request) {
+	if !authorized(r, s.token) {
+		writeError(w, http.StatusUnauthorized, "unauthorized")
+		return
+	}
+	storeIDs := r.URL.Query()["storeId"]
+	if len(storeIDs) != 1 || strings.TrimSpace(storeIDs[0]) == "" || len(storeIDs[0]) > 128 {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "valid storeId is required"})
+		return
+	}
+	s.streamCSVWithTimeout(w, r, "products.csv", 9*time.Minute, func(ctx context.Context, dst io.Writer) error {
+		return productexport.WriteCSV(ctx, s.db, dst, storeIDs[0])
+	})
+}
 
 func (s *server) exportUsersCSV(w http.ResponseWriter, r *http.Request) {
 	s.streamCSV(w, r, "users.csv", func(ctx context.Context, dst io.Writer) error {

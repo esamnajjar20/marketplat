@@ -40,8 +40,17 @@ for i = 1, (#KEYS - 1) do
   if value then
     local count = tonumber(value)
     if count and count > 0 then
+      local suffix = string.sub(KEYS[i], string.len(ARGV[2]) + 1)
+      local separator = string.find(suffix, ':', 1, true)
+      local entityType = 'AD'
+      local entityId = suffix
+      if separator then
+        entityType = string.sub(suffix, 1, separator - 1)
+        entityId = string.sub(suffix, separator + 1)
+      end
       table.insert(increments, {
-        adId = string.sub(KEYS[i], string.len(ARGV[2]) + 1),
+        entityType = entityType,
+        entityId = entityId,
         count = math.floor(count)
       })
     end
@@ -58,17 +67,19 @@ return encoded
 `
 
 type Result struct {
-	KeysScanned    int64 `json:"keysScanned"`
-	AdsUpdated     int64 `json:"adsUpdated"`
-	ViewsApplied   int64 `json:"viewsApplied"`
-	KeysRestored   int64 `json:"keysRestored"`
-	BatchesStaged  int64 `json:"batchesStaged"`
-	BatchesRetried int64 `json:"batchesRetried"`
+	KeysScanned     int64 `json:"keysScanned"`
+	EntitiesUpdated int64 `json:"entitiesUpdated"`
+	ViewsApplied    int64 `json:"viewsApplied"`
+	KeysRestored    int64 `json:"keysRestored"`
+	BatchesStaged   int64 `json:"batchesStaged"`
+	BatchesRetried  int64 `json:"batchesRetried"`
 }
 
 type increment struct {
-	AdID  string `json:"adId"`
-	Count int64  `json:"count"`
+	EntityType string `json:"entityType"`
+	EntityID   string `json:"entityId"`
+	AdID       string `json:"adId,omitempty"` // legacy inflight batches created before typed views
+	Count      int64  `json:"count"`
 }
 
 type transactionBeginner interface {
@@ -79,7 +90,7 @@ func Flush(ctx context.Context, db transactionBeginner, redis *rediswire.Conn) (
 	result := Result{}
 	// Recover batches that were durably staged by an earlier process before
 	// accepting new counters. Each batch has a database receipt in the same
-	// transaction as the ad view updates, making ambiguous commits idempotent.
+	// transaction as the typed entity view updates, making ambiguous commits idempotent.
 	if err := processPending(ctx, db, redis, &result); err != nil {
 		return result, err
 	}
@@ -95,12 +106,7 @@ func Flush(ctx context.Context, db transactionBeginner, redis *rediswire.Conn) (
 			return result, err
 		}
 		cursor = nextCursor
-		validKeys := make([]string, 0, len(keys))
-		for _, key := range keys {
-			if strings.HasPrefix(key, Prefix) && len(key) > len(Prefix) && key != PendingKey {
-				validKeys = append(validKeys, key)
-			}
-		}
+		validKeys := uniqueCounterKeys(keys)
 		if len(validKeys) > 0 {
 			batchID, err := newBatchID()
 			if err != nil {
@@ -164,6 +170,44 @@ func processPending(ctx context.Context, db transactionBeginner, redis *rediswir
 	return nil
 }
 
+// uniqueCounterKeys filters the inflight hash and removes duplicates returned
+// by Redis SCAN. The Lua drain reads every key before deleting any of them, so
+// passing the same key twice would double-count its value.
+func uniqueCounterKeys(keys []string) []string {
+	valid := make([]string, 0, len(keys))
+	seen := make(map[string]struct{}, len(keys))
+	for _, key := range keys {
+		if !strings.HasPrefix(key, Prefix) || len(key) <= len(Prefix) || key == PendingKey {
+			continue
+		}
+		if _, exists := seen[key]; exists {
+			continue
+		}
+		seen[key] = struct{}{}
+		valid = append(valid, key)
+	}
+	return valid
+}
+
+func normalizeIncrements(increments []increment) error {
+	for i := range increments {
+		// Old staged Redis payloads are still valid: the legacy entries are ad counters.
+		if increments[i].EntityType == "" && increments[i].AdID != "" {
+			increments[i].EntityType = "AD"
+			increments[i].EntityID = increments[i].AdID
+		}
+		if increments[i].EntityID == "" || increments[i].Count <= 0 {
+			return errors.New("contains an invalid increment")
+		}
+		switch increments[i].EntityType {
+		case "AD", "PRODUCT", "STORE", "SERVICE":
+		default:
+			return fmt.Errorf("has unsupported entity type %q", increments[i].EntityType)
+		}
+	}
+	return nil
+}
+
 type pendingBatch struct {
 	id      string
 	payload string
@@ -174,10 +218,8 @@ func applyBatch(ctx context.Context, db transactionBeginner, redis *rediswire.Co
 	if err := json.Unmarshal([]byte(encoded), &increments); err != nil {
 		return fmt.Errorf("decode pending view batch %s: %w", batchID, err)
 	}
-	for _, item := range increments {
-		if item.AdID == "" || item.Count <= 0 {
-			return fmt.Errorf("pending view batch %s contains an invalid increment", batchID)
-		}
+	if err := normalizeIncrements(increments); err != nil {
+		return fmt.Errorf("pending view batch %s: %w", batchID, err)
 	}
 
 	tx, err := db.BeginTx(ctx, nil)
@@ -192,7 +234,7 @@ func applyBatch(ctx context.Context, db transactionBeginner, redis *rediswire.Co
 	}()
 
 	inserted, err := tx.ExecContext(ctx, `
-		INSERT INTO "view_buffer_flush_batches" ("id", "adCount", "viewsCount")
+		INSERT INTO "view_buffer_flush_batches" ("id", "entityCount", "viewsCount")
 		VALUES ($1, $2, $3)
 		ON CONFLICT ("id") DO NOTHING
 	`, batchID, len(increments), totalViews(increments))
@@ -204,27 +246,47 @@ func applyBatch(ctx context.Context, db transactionBeginner, redis *rediswire.Co
 		return fmt.Errorf("read view batch receipt result: %w", err)
 	}
 	if newBatchCount == 1 && len(increments) > 0 {
-		payload, err := json.Marshal(increments)
-		if err != nil {
-			return err
+		for _, entityType := range []string{"AD", "PRODUCT", "STORE", "SERVICE"} {
+			rows := make([]struct {
+				EntityID string `json:"entityId"`
+				Count    int64  `json:"count"`
+			}, 0, len(increments))
+			for _, item := range increments {
+				if item.EntityType == entityType {
+					rows = append(rows, struct {
+						EntityID string `json:"entityId"`
+						Count    int64  `json:"count"`
+					}{EntityID: item.EntityID, Count: item.Count})
+				}
+			}
+			if len(rows) == 0 {
+				continue
+			}
+			payload, err := json.Marshal(rows)
+			if err != nil {
+				return err
+			}
+			var query string
+			switch entityType {
+			case "AD":
+				query = `WITH increments AS (SELECT * FROM jsonb_to_recordset($1::jsonb) AS x("entityId" text, "count" bigint)) UPDATE "ads" AS target SET "views" = target."views" + increments."count" FROM increments WHERE target."id" = increments."entityId" AND target."status" <> 'DELETED'`
+			case "PRODUCT":
+				query = `WITH increments AS (SELECT * FROM jsonb_to_recordset($1::jsonb) AS x("entityId" text, "count" bigint)) UPDATE "products" AS target SET "views" = target."views" + increments."count" FROM increments WHERE target."id" = increments."entityId" AND target."status" <> 'DELETED'`
+			case "STORE":
+				query = `WITH increments AS (SELECT * FROM jsonb_to_recordset($1::jsonb) AS x("entityId" text, "count" bigint)) UPDATE "store_details" AS target SET "views" = target."views" + increments."count" FROM increments WHERE target."id" = increments."entityId" AND target."status" = 'ACTIVE'`
+			case "SERVICE":
+				query = `WITH increments AS (SELECT * FROM jsonb_to_recordset($1::jsonb) AS x("entityId" text, "count" bigint)) UPDATE "service_listings" AS target SET "views" = target."views" + increments."count" FROM increments WHERE target."id" = increments."entityId" AND target."status" <> 'DELETED'`
+			}
+			res, err := tx.ExecContext(ctx, query, string(payload))
+			if err != nil {
+				return fmt.Errorf("apply %s view batch %s: %w", entityType, batchID, err)
+			}
+			updated, err := res.RowsAffected()
+			if err != nil {
+				return fmt.Errorf("read %s view update count: %w", entityType, err)
+			}
+			result.EntitiesUpdated += updated
 		}
-		res, err := tx.ExecContext(ctx, `
-			WITH increments AS (
-				SELECT * FROM jsonb_to_recordset($1::jsonb) AS x("adId" text, "count" bigint)
-			)
-			UPDATE "ads" AS ad
-			SET "views" = ad."views" + increments."count"
-			FROM increments
-			WHERE ad."id" = increments."adId" AND ad."status" <> 'DELETED'
-		`, string(payload))
-		if err != nil {
-			return fmt.Errorf("apply view batch %s: %w", batchID, err)
-		}
-		updated, err := res.RowsAffected()
-		if err != nil {
-			return fmt.Errorf("read view update count: %w", err)
-		}
-		result.AdsUpdated += updated
 		result.ViewsApplied += totalViews(increments)
 	}
 	if err := tx.Commit(); err != nil {

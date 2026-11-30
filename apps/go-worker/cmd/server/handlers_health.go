@@ -3,10 +3,12 @@ package main
 import (
 	"context"
 	"database/sql"
+	"fmt"
 	"net/http"
 	"sync"
 	"time"
 
+	"marketplat/apps/go-worker/internal/observability"
 	"marketplat/apps/go-worker/internal/rediswire"
 )
 
@@ -35,16 +37,141 @@ func (s *server) health(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]string{"status": "ok", "service": serviceName})
 }
 
+// prometheusMetrics exposes low-cardinality worker counters and queue gauges.
+// It is token-protected because it includes internal workload characteristics.
+func (s *server) prometheusMetrics(w http.ResponseWriter, r *http.Request) {
+	if !authorized(r, s.token) {
+		writeError(w, http.StatusUnauthorized, "unauthorized")
+		return
+	}
+	w.Header().Set("Content-Type", "text/plain; version=0.0.4; charset=utf-8")
+	if err := observability.WritePrometheus(w); err != nil {
+		s.logger.Warn("write Prometheus worker metrics failed", "error", err)
+		return
+	}
+	if s.db == nil {
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 1500*time.Millisecond)
+	defer cancel()
+	var pending, fanoutPending, fanoutDeadLettered, pushPending int64
+	var oldestPendingSeconds, oldestFanoutSeconds int64
+	err := s.db.QueryRowContext(ctx, `
+		SELECT
+		  (SELECT COUNT(*) FROM "outbox_events"
+		   WHERE "processedAt" IS NULL AND "deadLetterAt" IS NULL),
+		  (SELECT COUNT(*) FROM "outbox_events"
+		   WHERE "processedAt" IS NOT NULL AND "notificationsPublishedAt" IS NULL
+		     AND "notificationFanoutDeadLetterAt" IS NULL),
+		  (SELECT COUNT(*) FROM "outbox_events"
+		   WHERE "notificationFanoutDeadLetterAt" IS NOT NULL),
+		  COALESCE((SELECT EXTRACT(EPOCH FROM (NOW() - MIN("createdAt")))::bigint
+		   FROM "outbox_events" WHERE "processedAt" IS NULL AND "deadLetterAt" IS NULL), 0),
+		  COALESCE((SELECT EXTRACT(EPOCH FROM (NOW() - MIN("processedAt")))::bigint
+		   FROM "outbox_events" WHERE "processedAt" IS NOT NULL
+		     AND "notificationsPublishedAt" IS NULL
+		     AND "notificationFanoutDeadLetterAt" IS NULL), 0)
+	`).Scan(&pending, &fanoutPending, &fanoutDeadLettered, &oldestPendingSeconds, &oldestFanoutSeconds)
+	if err != nil {
+		s.logger.Debug("query Outbox metrics failed", "error", err)
+	} else {
+		_, _ = fmt.Fprintf(w, "marketplat_outbox_pending %d\nmarketplat_notification_fanout_pending %d\nmarketplat_notification_fanout_dead_lettered %d\nmarketplat_outbox_oldest_pending_seconds %d\nmarketplat_notification_fanout_oldest_pending_seconds %d\n", pending, fanoutPending, fanoutDeadLettered, oldestPendingSeconds, oldestFanoutSeconds)
+	}
+	if err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM "notification_push_dispatches" WHERE "processedAt" IS NULL AND "deadLetterAt" IS NULL`).Scan(&pushPending); err == nil {
+		_, _ = fmt.Fprintf(w, "marketplat_push_dispatch_pending %d\n", pushPending)
+	}
+	if s.webhookEnabled {
+		var webhookPending, webhookProcessing, webhookDead int64
+		var webhookOldestPendingSeconds int64
+		err := s.db.QueryRowContext(ctx, `
+			SELECT
+			  (SELECT COUNT(*) FROM "webhook_deliveries" WHERE "status" = 'PENDING'),
+			  (SELECT COUNT(*) FROM "webhook_deliveries" WHERE "status" = 'PROCESSING'),
+			  (SELECT COUNT(*) FROM "webhook_deliveries" WHERE "status" = 'DEAD'),
+			  COALESCE((SELECT EXTRACT(EPOCH FROM (NOW() - MIN("createdAt")))::bigint
+			    FROM "webhook_deliveries" WHERE "status" = 'PENDING'), 0)
+		`).Scan(&webhookPending, &webhookProcessing, &webhookDead, &webhookOldestPendingSeconds)
+		if err != nil {
+			s.logger.Debug("query webhook delivery metrics failed", "error", err)
+		} else {
+			_, _ = fmt.Fprintf(w, "marketplat_webhook_delivery_pending %d\nmarketplat_webhook_delivery_processing %d\nmarketplat_webhook_delivery_dead %d\nmarketplat_webhook_delivery_oldest_pending_seconds %d\n", webhookPending, webhookProcessing, webhookDead, webhookOldestPendingSeconds)
+		}
+	}
+	if s.recommendationIndexEnabled {
+		var indexedPairs int64
+		var fresh bool
+		err := s.db.QueryRowContext(ctx, `
+			SELECT "indexedPairs",
+			       "refreshedAt" IS NOT NULL
+			         AND "refreshedAt" >= NOW() - INTERVAL '30 minutes'
+			         AND "refreshedAt" <= NOW()
+			FROM "recommendation_affinity_index_state"
+			WHERE "singletonId" = 1
+		`).Scan(&indexedPairs, &fresh)
+		freshValue := 0
+		if err != nil {
+			s.logger.Debug("query recommendation affinity index metrics failed", "error", err)
+		} else if fresh {
+			freshValue = 1
+		}
+		// Emit a stale/zero sample on failure so dashboards and alerts do not
+		// silently lose the series when the state table is unavailable.
+		_, _ = fmt.Fprintf(w, "marketplat_recommendation_affinity_index_pairs %d\nmarketplat_recommendation_affinity_index_fresh %d\n", indexedPairs, freshValue)
+	}
+	stats := s.db.Stats()
+	_, _ = fmt.Fprintf(w, "marketplat_database_pool_open_connections %d\nmarketplat_database_pool_in_use_connections %d\nmarketplat_database_pool_idle_connections %d\nmarketplat_database_pool_max_open_connections %d\nmarketplat_database_pool_wait_count_total %d\nmarketplat_database_pool_wait_duration_seconds_total %.6f\n",
+		stats.OpenConnections, stats.InUse, stats.Idle, stats.MaxOpenConnections, stats.WaitCount, stats.WaitDuration.Seconds())
+
+	// Redis queue gauges are best-effort so a Redis outage does not suppress the
+	// already collected process/database metrics.
+	redisCtx, redisCancel := context.WithTimeout(r.Context(), 700*time.Millisecond)
+	defer redisCancel()
+	if s.redisPool == nil {
+		_, _ = fmt.Fprintln(w, "marketplat_redis_metrics_up 0")
+		return
+	}
+	conn, acquireErr := s.redisPool.Acquire(redisCtx)
+	if acquireErr != nil {
+		s.logger.Debug("acquire Redis connection for metrics failed", "error", acquireErr)
+		_, _ = fmt.Fprintln(w, "marketplat_redis_metrics_up 0")
+		return
+	}
+	healthy := true
+	for _, gauge := range []struct{ metric, command, key string }{
+		{metric: "marketplat_activity_buffer_pending", command: "LLEN", key: "activity_buffer:pending"},
+		{metric: "marketplat_activity_buffer_inflight", command: "HLEN", key: "activity_buffer:inflight"},
+		{metric: "marketplat_activity_buffer_dead_letter", command: "HLEN", key: "activity_buffer:dead_letter"},
+		{metric: "marketplat_views_buffer_inflight", command: "HLEN", key: "views_buffer:inflight"},
+	} {
+		value, commandErr := conn.Do(redisCtx, gauge.command, gauge.key)
+		count, ok := value.(int64)
+		if commandErr != nil || !ok {
+			healthy = false
+			s.logger.Debug("collect Redis queue metric failed", "metric", gauge.metric, "error", commandErr)
+			continue
+		}
+		_, _ = fmt.Fprintf(w, "%s %d\n", gauge.metric, count)
+	}
+	s.redisPool.Release(conn, healthy)
+	if healthy {
+		_, _ = fmt.Fprintln(w, "marketplat_redis_metrics_up 1")
+	} else {
+		_, _ = fmt.Fprintln(w, "marketplat_redis_metrics_up 0")
+	}
+}
+
 // databaseReadiness reports which migrations/tables each worker feature needs.
 type databaseReadiness struct {
-	database              string
-	viewBatchLedger       string
-	schedulerLedger       string
-	analyticsRollups      string
-	searchSuggestionIndex string
-	inventoryMonitoring   string
-	fraudMonitoring       string
-	mediaCleanupQueue     string
+	database                    string
+	viewBatchLedger             string
+	schedulerLedger             string
+	analyticsRollups            string
+	searchSuggestionIndex       string
+	recommendationAffinityIndex string
+	inventoryMonitoring         string
+	fraudMonitoring             string
+	mediaCleanupQueue           string
+	webhookDeliveryQueue        string
 }
 
 func readyOrMissing(ok bool) string {
@@ -60,8 +187,8 @@ func readyOrMissing(ok bool) string {
 func (s *server) probeDatabaseReadiness(parent context.Context) databaseReadiness {
 	result := databaseReadiness{
 		database: "unhealthy", viewBatchLedger: "unknown", schedulerLedger: "unknown",
-		analyticsRollups: "unknown", searchSuggestionIndex: "unknown", inventoryMonitoring: "unknown",
-		fraudMonitoring: "unknown", mediaCleanupQueue: "unknown",
+		analyticsRollups: "unknown", searchSuggestionIndex: "unknown", recommendationAffinityIndex: "unknown", inventoryMonitoring: "unknown",
+		fraudMonitoring: "unknown", mediaCleanupQueue: "unknown", webhookDeliveryQueue: "unknown",
 	}
 	if s.db == nil {
 		return result
@@ -70,7 +197,7 @@ func (s *server) probeDatabaseReadiness(parent context.Context) databaseReadines
 	defer cancel()
 
 	var viewBatchLedger, schedulerLedger, rollupTable, rollupDays, searchView, searchState bool
-	var productsTable, storesTable, sellerProfilesTable, usersTable, stockMovementsTable, salesEventsTable, notificationsTable, pushDispatchesTable, mediaCleanupTable, reportsTable, fraudSignalsTable, fraudReportIndex, fraudHistoryRuns, fraudHistoryChecks bool
+	var productsTable, storesTable, sellerProfilesTable, usersTable, adsTable, analyticsEventsTable, stockMovementsTable, salesEventsTable, notificationsTable, pushDispatchesTable, mediaCleanupTable, webhookDeliveriesTable, reportsTable, fraudSignalsTable, fraudReportIndex, fraudHistoryRuns, fraudHistoryChecks bool
 	err := s.db.QueryRowContext(ctx, `
 		SELECT to_regclass('view_buffer_flush_batches') IS NOT NULL,
 		       to_regclass('scheduled_job_runs') IS NOT NULL,
@@ -82,18 +209,21 @@ func (s *server) probeDatabaseReadiness(parent context.Context) databaseReadines
 		       to_regclass('store_details') IS NOT NULL,
 		       to_regclass('seller_profiles') IS NOT NULL,
 		       to_regclass('users') IS NOT NULL,
+		       to_regclass('ads') IS NOT NULL,
+		       to_regclass('analytics_events') IS NOT NULL,
 		       to_regclass('stock_movements') IS NOT NULL,
 		       to_regclass('sales_automation_events') IS NOT NULL,
 		       to_regclass('notifications') IS NOT NULL,
 		       to_regclass('notification_push_dispatches') IS NOT NULL,
 		       to_regclass('media_cleanup_jobs') IS NOT NULL,
+		       to_regclass('webhook_deliveries') IS NOT NULL,
 		       to_regclass('reports') IS NOT NULL,
 		       to_regclass('fraud_signals') IS NOT NULL,
 		       EXISTS (SELECT 1 FROM pg_index WHERE indexrelid = to_regclass('reports_status_created_at_idx') AND indisvalid),
 		       to_regclass('fraud_monitor_scan_runs') IS NOT NULL,
 		       to_regclass('fraud_monitor_check_snapshots') IS NOT NULL
 	`).Scan(&viewBatchLedger, &schedulerLedger, &rollupTable, &rollupDays, &searchView, &searchState,
-		&productsTable, &storesTable, &sellerProfilesTable, &usersTable, &stockMovementsTable, &salesEventsTable, &notificationsTable, &pushDispatchesTable, &mediaCleanupTable, &reportsTable, &fraudSignalsTable, &fraudReportIndex, &fraudHistoryRuns, &fraudHistoryChecks)
+		&productsTable, &storesTable, &sellerProfilesTable, &usersTable, &adsTable, &analyticsEventsTable, &stockMovementsTable, &salesEventsTable, &notificationsTable, &pushDispatchesTable, &mediaCleanupTable, &webhookDeliveriesTable, &reportsTable, &fraudSignalsTable, &fraudReportIndex, &fraudHistoryRuns, &fraudHistoryChecks)
 	if err != nil {
 		return result
 	}
@@ -102,28 +232,54 @@ func (s *server) probeDatabaseReadiness(parent context.Context) databaseReadines
 	result.inventoryMonitoring = readyOrMissing(productsTable && storesTable && sellerProfilesTable && usersTable && stockMovementsTable && salesEventsTable && notificationsTable && pushDispatchesTable)
 	result.viewBatchLedger = readyOrMissing(viewBatchLedger)
 	result.schedulerLedger = readyOrMissing(schedulerLedger)
-	result.fraudMonitoring = readyOrMissing(reportsTable && fraudSignalsTable && usersTable && fraudReportIndex && fraudHistoryRuns && fraudHistoryChecks)
+	result.fraudMonitoring = readyOrMissing(reportsTable && fraudSignalsTable && usersTable && adsTable && analyticsEventsTable && fraudReportIndex && fraudHistoryRuns && fraudHistoryChecks)
 	result.mediaCleanupQueue = readyOrMissing(mediaCleanupTable)
+	result.webhookDeliveryQueue = readyOrMissing(webhookDeliveriesTable)
 	result.analyticsRollups = readyOrMissing(rollupTable && rollupDays)
 	if !searchView || !searchState {
 		result.searchSuggestionIndex = "missing"
-		return result
+	} else {
+		var fresh bool
+		statusErr := s.db.QueryRowContext(ctx, `
+			SELECT "refreshedAt" IS NOT NULL
+			  AND "refreshedAt" >= NOW() - INTERVAL '30 minutes'
+			  AND "refreshedAt" <= NOW()
+			FROM "search_suggestion_index_state" WHERE "singletonId" = 1
+		`).Scan(&fresh)
+		switch {
+		case statusErr != nil:
+			result.searchSuggestionIndex = "unknown"
+		case fresh:
+			result.searchSuggestionIndex = "fresh"
+		default:
+			result.searchSuggestionIndex = "stale"
+		}
 	}
 
-	var fresh bool
-	statusErr := s.db.QueryRowContext(ctx, `
-		SELECT "refreshedAt" IS NOT NULL
-		  AND "refreshedAt" >= NOW() - INTERVAL '30 minutes'
-		  AND "refreshedAt" <= NOW()
-		FROM "search_suggestion_index_state" WHERE "singletonId" = 1
-	`).Scan(&fresh)
-	switch {
-	case statusErr != nil:
-		result.searchSuggestionIndex = "unknown"
-	case fresh:
-		result.searchSuggestionIndex = "fresh"
-	default:
-		result.searchSuggestionIndex = "stale"
+	var recommendationView, recommendationState bool
+	if err := s.db.QueryRowContext(ctx, `
+		SELECT to_regclass('recommendation_item_affinity_mv') IS NOT NULL,
+		       to_regclass('recommendation_affinity_index_state') IS NOT NULL
+	`).Scan(&recommendationView, &recommendationState); err != nil {
+		result.recommendationAffinityIndex = "unknown"
+	} else if !recommendationView || !recommendationState {
+		result.recommendationAffinityIndex = "missing"
+	} else {
+		var fresh bool
+		statusErr := s.db.QueryRowContext(ctx, `
+			SELECT "refreshedAt" IS NOT NULL
+			  AND "refreshedAt" >= NOW() - INTERVAL '30 minutes'
+			  AND "refreshedAt" <= NOW()
+			FROM "recommendation_affinity_index_state" WHERE "singletonId" = 1
+		`).Scan(&fresh)
+		switch {
+		case statusErr != nil:
+			result.recommendationAffinityIndex = "unknown"
+		case fresh:
+			result.recommendationAffinityIndex = "fresh"
+		default:
+			result.recommendationAffinityIndex = "stale"
+		}
 	}
 	return result
 }
@@ -180,6 +336,8 @@ func (s *server) internalDiagnostics(w http.ResponseWriter, r *http.Request) {
 	if dbStatus.database != "ok" || dbStatus.viewBatchLedger != "ready" || dbStatus.schedulerLedger != "ready" ||
 		dbStatus.analyticsRollups != "ready" || dbStatus.inventoryMonitoring != "ready" ||
 		dbStatus.fraudMonitoring != "ready" || dbStatus.mediaCleanupQueue != "ready" ||
+		(s.webhookEnabled && dbStatus.webhookDeliveryQueue != "ready") ||
+		(s.recommendationIndexEnabled && dbStatus.recommendationAffinityIndex != "fresh") ||
 		redisStatus != "ok" || cacheRedisStatus != "ok" {
 		status = "degraded"
 	}
@@ -191,17 +349,19 @@ func (s *server) internalDiagnostics(w http.ResponseWriter, r *http.Request) {
 		"status":  status,
 		"service": serviceName,
 		"dependencies": map[string]string{
-			"postgres":              dbStatus.database,
-			"redis":                 redisStatus,
-			"cacheRedis":            cacheRedisStatus,
-			"viewBatchLedger":       dbStatus.viewBatchLedger,
-			"schedulerLedger":       dbStatus.schedulerLedger,
-			"analyticsRollups":      dbStatus.analyticsRollups,
-			"searchSuggestionIndex": dbStatus.searchSuggestionIndex,
-			"inventoryMonitoring":   dbStatus.inventoryMonitoring,
-			"fraudMonitoring":       dbStatus.fraudMonitoring,
-			"mediaCleanupQueue":     dbStatus.mediaCleanupQueue,
-			"firebaseCredentials":   fcmStatus,
+			"postgres":                    dbStatus.database,
+			"redis":                       redisStatus,
+			"cacheRedis":                  cacheRedisStatus,
+			"viewBatchLedger":             dbStatus.viewBatchLedger,
+			"schedulerLedger":             dbStatus.schedulerLedger,
+			"analyticsRollups":            dbStatus.analyticsRollups,
+			"searchSuggestionIndex":       dbStatus.searchSuggestionIndex,
+			"recommendationAffinityIndex": dbStatus.recommendationAffinityIndex,
+			"inventoryMonitoring":         dbStatus.inventoryMonitoring,
+			"fraudMonitoring":             dbStatus.fraudMonitoring,
+			"mediaCleanupQueue":           dbStatus.mediaCleanupQueue,
+			"webhookDeliveryQueue":        dbStatus.webhookDeliveryQueue,
+			"firebaseCredentials":         fcmStatus,
 		},
 		"databasePool": map[string]any{
 			"openConnections":    poolStats.OpenConnections,

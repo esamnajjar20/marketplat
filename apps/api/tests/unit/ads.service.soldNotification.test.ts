@@ -81,7 +81,7 @@ describe('AdsService.updateAd — FAV_AD_SOLD notification trigger (Gap #15)', (
     await flushMicrotasks();
 
     // Must not take the sellerProfile transaction path...
-    expect(sellersRepository.decrementActiveAdsOnSold).not.toHaveBeenCalled();
+    expect(sellersRepository.incrementSalesOnAdSold).not.toHaveBeenCalled();
     // ...but must still notify favoriters. This is the core regression
     // this test guards against: gating the notification on the same
     // `justSold` flag used for the SellerProfile stat bump would skip
@@ -95,10 +95,10 @@ describe('AdsService.updateAd — FAV_AD_SOLD notification trigger (Gap #15)', (
     );
   });
 
-  it('fires for an ad with a SellerProfile, alongside the stat decrement', async () => {
+  it('fires for an ad with a SellerProfile, alongside the immediate sales counter', async () => {
     const ad = { ...baseAd, sellerProfileId: 'seller-1' };
     (adsRepository.findById as jest.Mock).mockResolvedValue(ad);
-    (sellersRepository.decrementActiveAdsOnSold as jest.Mock).mockResolvedValue(undefined);
+    (sellersRepository.incrementSalesOnAdSold as jest.Mock).mockResolvedValue(undefined);
     (prisma.$transaction as jest.Mock).mockImplementation(async (cb: any) =>
       cb({ ad: { update: jest.fn().mockResolvedValue({ ...ad, status: AdStatus.SOLD }) } })
     );
@@ -106,7 +106,7 @@ describe('AdsService.updateAd — FAV_AD_SOLD notification trigger (Gap #15)', (
     await adsService.updateAd('ad-1', 'user-1', ROLES.USER, { status: AdStatus.SOLD });
     await flushMicrotasks();
 
-    expect(sellersRepository.decrementActiveAdsOnSold).toHaveBeenCalledWith(
+    expect(sellersRepository.incrementSalesOnAdSold).toHaveBeenCalledWith(
       expect.anything(),
       'seller-1'
     );

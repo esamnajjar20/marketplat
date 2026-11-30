@@ -330,12 +330,10 @@ export const notificationsRepository = {
   // same browser after clearing/re-granting permission updates the
   // existing row's keys instead of erroring on the unique constraint
   // or silently creating a duplicate that would double-send later.
-  // `create` sets userId; `update` deliberately does NOT touch userId
-  // — an endpoint belonging to one user's browser can't be silently
-  // reassigned to whichever user happens to re-subscribe it (this
-  // would only occur if the same physical browser subscription was
-  // replayed while logged in as a different account, which the update
-  // branch intentionally leaves alone rather than resolving implicitly).
+  // The shared repository follows the authenticated registration on a
+  // shared browser: endpoint ownership and key changes are applied atomically.
+  // lastSeenAt alone is throttled, so repeated registration does not create
+  // a database write on every application launch.
   // previously called prisma.pushSubscription.upsert
   // directly, duplicating the exact same upsert logic pushService.ts
   // (shared/utils) also needed and had independently implemented —

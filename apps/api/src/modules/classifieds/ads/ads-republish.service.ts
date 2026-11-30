@@ -170,13 +170,6 @@ export const adsRepublishService = {
             category: { select: { id: true, name: true, nameAr: true } },
           },
         });
-        await tx.sellerProfile.update({
-          where: { id: sellerProfile.id },
-          data: {
-            totalAds: { increment: 1 },
-            activeAds: { increment: 1 },
-          },
-        });
         return ad;
       });
 

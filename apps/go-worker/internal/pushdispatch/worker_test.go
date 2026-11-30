@@ -103,3 +103,21 @@ func TestPayloadParsesExistingDispatchShape(t *testing.T) {
 		t.Fatalf("payload was not decoded as expected: %+v", payload)
 	}
 }
+
+func TestTargetConcurrencyScalesWithContainerCPU(t *testing.T) {
+	cases := []struct {
+		procs int
+		want  int
+	}{
+		{procs: 0, want: 2},
+		{procs: 1, want: 2},
+		{procs: 2, want: 4},
+		{procs: 4, want: 8},
+		{procs: 8, want: 10},
+	}
+	for _, tc := range cases {
+		if got := targetConcurrencyForProcs(tc.procs); got != tc.want {
+			t.Errorf("targetConcurrencyForProcs(%d) = %d, want %d", tc.procs, got, tc.want)
+		}
+	}
+}

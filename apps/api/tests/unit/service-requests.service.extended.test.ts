@@ -60,7 +60,6 @@ describe('serviceRequestsService — additional coverage', () => {
       completed: 0,
       cancelledOrRejected: 0,
     });
-    (serviceProvidersRepository.updateStats as jest.Mock).mockResolvedValue({});
   });
 
   describe('getMyRequestsAsCustomer', () => {

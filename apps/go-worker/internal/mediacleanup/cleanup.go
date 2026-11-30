@@ -13,13 +13,15 @@ import (
 )
 
 const (
-	DefaultBatchSize = 40
-	MaxBatchSize     = 100
-	MaxBatches       = 5
-	Concurrency      = 6
-	MaxAttempts      = 12
-	LeaseDuration    = 2 * time.Minute
-	Retention        = 30 * 24 * time.Hour
+	DefaultBatchSize         = 40
+	MaxBatchSize             = 100
+	MaxBatches               = 5
+	Concurrency              = 6
+	MaxAttempts              = 12
+	LeaseDuration            = 2 * time.Minute
+	Retention                = 30 * 24 * time.Hour
+	AbandonedUploadGrace     = 24 * time.Hour
+	AbandonedUploadBatchSize = 100
 )
 
 type ResourceDeleter interface {
@@ -40,16 +42,17 @@ type job struct {
 }
 
 type Result struct {
-	Scanned         int64  `json:"scanned"`
-	Deleted         int64  `json:"deleted"`
-	Retried         int64  `json:"retried"`
-	DeadLettered    int64  `json:"deadLettered"`
-	RecoveredLeases int64  `json:"recoveredLeases"`
-	LeaseLost       int64  `json:"leaseLost"`
-	PrunedCompleted int64  `json:"prunedCompleted"`
-	Batches         int    `json:"batches"`
-	LimitReached    bool   `json:"limitReached"`
-	EvaluatedAt     string `json:"evaluatedAt"`
+	Scanned                int64  `json:"scanned"`
+	Deleted                int64  `json:"deleted"`
+	Retried                int64  `json:"retried"`
+	DeadLettered           int64  `json:"deadLettered"`
+	RecoveredLeases        int64  `json:"recoveredLeases"`
+	LeaseLost              int64  `json:"leaseLost"`
+	PrunedCompleted        int64  `json:"prunedCompleted"`
+	AbandonedUploadsQueued int64  `json:"abandonedUploadsQueued"`
+	Batches                int    `json:"batches"`
+	LimitReached           bool   `json:"limitReached"`
+	EvaluatedAt            string `json:"evaluatedAt"`
 }
 
 // Run claims a bounded number of due cleanup jobs. The caller holds the shared
@@ -67,6 +70,12 @@ func Run(ctx context.Context, db connection, media ResourceDeleter, batchSize in
 	}
 	now = now.UTC()
 	result := Result{EvaluatedAt: now.Format(time.RFC3339Nano)}
+
+	queued, err := enqueueExpiredUploadIntents(ctx, db, now.Add(-AbandonedUploadGrace), now)
+	if err != nil {
+		return result, fmt.Errorf("enqueue abandoned direct-upload media: %w", err)
+	}
+	result.AbandonedUploadsQueued = queued
 
 	for batch := 0; batch < MaxBatches; batch++ {
 		items, err := claimBatch(ctx, db, now, batchSize)
@@ -146,6 +155,50 @@ func Run(ctx context.Context, db connection, media ResourceDeleter, batchSize in
 	}
 	result.PrunedCompleted = pruned
 	return result, nil
+}
+
+// enqueueExpiredUploadIntents atomically removes upload intents that can no
+// longer be consumed and queues their owner-scoped Cloudinary public IDs for
+// deletion. CONSUMED intents are never selected. The 24-hour grace keeps
+// abandoned client uploads from being deleted immediately after their 15-min
+// authorization window closes, while ensuring unbound assets do not persist.
+func enqueueExpiredUploadIntents(ctx context.Context, db connection, cutoff, now time.Time) (int64, error) {
+	tx, err := db.BeginTx(ctx, nil)
+	if err != nil {
+		return 0, err
+	}
+	defer tx.Rollback()
+	var queued int64
+	err = tx.QueryRowContext(ctx, `
+		WITH candidates AS (
+		  SELECT "id"
+		  FROM "direct_upload_intents"
+		  WHERE "status" = 'PENDING' AND "expiresAt" < $1
+		  ORDER BY "expiresAt" ASC, "id" ASC
+		  LIMIT $3
+		  FOR UPDATE SKIP LOCKED
+		), expired AS (
+		  DELETE FROM "direct_upload_intents" AS intents
+		  USING candidates
+		  WHERE intents."id" = candidates."id"
+		  RETURNING intents."publicId"
+		), queued AS (
+		  INSERT INTO "media_cleanup_jobs"
+		    ("publicId", "resourceType", "status", "attempts", "nextAttemptAt", "createdAt", "updatedAt")
+		  SELECT "publicId", 'image', 'PENDING', 0, $2, $2, $2
+		  FROM expired
+		  ON CONFLICT ("resourceType", "publicId") DO NOTHING
+		  RETURNING 1
+		)
+		SELECT COUNT(*)::bigint FROM queued
+	`, cutoff, now, AbandonedUploadBatchSize).Scan(&queued)
+	if err != nil {
+		return 0, err
+	}
+	if err := tx.Commit(); err != nil {
+		return 0, err
+	}
+	return queued, nil
 }
 
 func BackoffForAttempt(attempt int) time.Duration {

@@ -1,0 +1,10 @@
+# Copy into the Prometheus scrape configuration and replace the target.
+scrape_configs:
+  - job_name: marketplat-go-worker
+    scrape_interval: 60s
+    scrape_timeout: 5s
+    metrics_path: /metrics
+    scheme: https
+    static_configs:
+      - targets: ["YOUR-GO-WORKER-HOST"]
+    bearer_token_file: /etc/prometheus/secrets/marketplat-go-worker-token

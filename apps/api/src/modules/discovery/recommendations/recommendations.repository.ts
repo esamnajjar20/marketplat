@@ -1,6 +1,7 @@
 import { prisma } from '../../../config/prisma';
 import { runWithQueryTimeout } from '../../../shared/db/queryTimeout';
 import { env } from '../../../config/env';
+import { logger } from '../../../shared/observability/logger';
 import {
   ActivityEntityType,
   AdStatus,
@@ -44,6 +45,54 @@ const RECOMMENDATION_EXCLUSION_LIMIT = 500;
 const newestExclusions = {
   orderBy: { createdAt: 'desc' as const },
   take: RECOMMENDATION_EXCLUSION_LIMIT,
+};
+
+type RecommendationEntityType = 'AD' | 'PRODUCT' | 'SERVICE_LISTING';
+
+// The affinity projection is optional and rebuildable. If it is not enabled,
+// not yet populated, or temporarily unavailable, callers simply continue
+// through the existing category/trending recommendation path.
+const findCoViewedIds = async (
+  entityType: RecommendationEntityType,
+  entityId: string,
+  limit: number
+): Promise<string[]> => {
+  if (!env.recommendations.coViewEnabled || !entityId || limit <= 0) return [];
+  try {
+    const rows = await runWithQueryTimeout(
+      tx => tx.$queryRaw<{ relatedId: string }[]>`
+        SELECT affinity."relatedId"
+        FROM "recommendation_item_affinity_mv" affinity
+        JOIN "recommendation_affinity_index_state" state
+          ON state."singletonId" = 1
+         AND state."refreshedAt" >= NOW() - INTERVAL '30 minutes'
+         AND state."refreshedAt" <= NOW()
+        WHERE affinity."sourceType" = ${entityType}
+          AND affinity."sourceId" = ${entityId}
+          AND affinity."relatedType" = ${entityType}
+        ORDER BY affinity."coViewSessions" DESC,
+                 affinity."lastCoViewedAt" DESC,
+                 affinity."relatedId" ASC
+        LIMIT ${Math.min(24, limit)}
+      `,
+      env.analytics.queryTimeoutMs
+    );
+    return rows.map(row => row.relatedId);
+  } catch (error) {
+    logger.warn('Co-view recommendation projection unavailable; using category fallback', {
+      error,
+      entityType,
+    });
+    return [];
+  }
+};
+
+const preserveIdOrder = <T extends { id: string }>(ids: string[], rows: T[]): T[] => {
+  const byId = new Map(rows.map(row => [row.id, row]));
+  return ids.flatMap(id => {
+    const row = byId.get(id);
+    return row ? [row] : [];
+  });
 };
 
 const recommendationAdSelect = {
@@ -530,6 +579,33 @@ export const productRecommendationsRepository = {
     });
   },
 
+  // Detail-page signal: items repeatedly viewed in the same short session
+  // window are stronger neighbors than category-only candidates. The Go
+  // projection contains only aggregate item pairs; current visibility and
+  // seller-state rules are rechecked here before anything is returned.
+  findCoViewed: async (
+    sourceId: string,
+    excludeIds: string[],
+    limit: number
+  ): Promise<ProductWithStoreLite[]> => {
+    const relatedIds = (await findCoViewedIds('PRODUCT', sourceId, limit)).filter(
+      id => !excludeIds.includes(id)
+    );
+    if (relatedIds.length === 0) return [];
+    const rows = await prisma.product.findMany({
+      where: {
+        id: { in: relatedIds },
+        status: ProductStatus.ACTIVE,
+        store: {
+          status: StoreStatus.ACTIVE,
+          sellerProfile: { suspended: false, user: { isActive: true } },
+        },
+      },
+      include: productWithRelationsLite,
+    });
+    return preserveIdOrder(relatedIds, rows);
+  },
+
   // PR5B: two bounded candidate pools instead of one views-sorted
   // page — see rankTrendingCandidates' own header comment for why.
   // topByViews keeps genuinely popular older products in the
@@ -787,6 +863,28 @@ export const serviceListingRecommendationsRepository = {
       const l = byId.get(id);
       return l ? [l] : [];
     });
+  },
+
+  findCoViewed: async (
+    sourceId: string,
+    excludeIds: string[],
+    limit: number,
+    serviceTypeId?: string | null
+  ): Promise<ServiceListingWithProvider[]> => {
+    const relatedIds = (await findCoViewedIds('SERVICE_LISTING', sourceId, limit)).filter(
+      id => !excludeIds.includes(id)
+    );
+    if (relatedIds.length === 0) return [];
+    const rows = await prisma.serviceListing.findMany({
+      where: {
+        id: { in: relatedIds },
+        status: ServiceListingStatus.ACTIVE,
+        provider: { sellerProfile: { suspended: false, user: { isActive: true } } },
+        ...(serviceTypeId ? { serviceTypeId } : {}),
+      },
+      include: listingWithRelations,
+    });
+    return preserveIdOrder(relatedIds, rows);
   },
 
   // PR5B: same two-pool shape as productRecommendationsRepository's
@@ -1112,6 +1210,41 @@ export const recommendationsRepository = {
       const ad = byId.get(id);
       return ad ? [ad] : [];
     });
+  },
+
+  findCoViewed: async (
+    sourceId: string,
+    excludeIds: string[],
+    limit: number
+  ): Promise<AdListRow[]> => {
+    const relatedIds = (await findCoViewedIds('AD', sourceId, limit)).filter(
+      id => !excludeIds.includes(id)
+    );
+    if (relatedIds.length === 0) return [];
+    const rows = await prisma.ad.findMany({
+      where: {
+        id: { in: relatedIds },
+        status: AdStatus.ACTIVE,
+        flaggedForReview: false,
+        user: { isActive: true },
+        sellerProfile: { suspended: false, user: { isActive: true } },
+        AND: [
+          {
+            OR: [
+              { storeId: null },
+              {
+                store: {
+                  status: StoreStatus.ACTIVE,
+                  sellerProfile: { suspended: false, user: { isActive: true } },
+                },
+              },
+            ],
+          },
+        ],
+      },
+      select: recommendationAdSelect,
+    });
+    return preserveIdOrder(relatedIds, rows);
   },
 
   // Fallback / anonymous-user source: platform-wide trending ads —

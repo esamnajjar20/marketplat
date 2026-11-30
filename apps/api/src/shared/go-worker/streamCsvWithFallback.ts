@@ -10,10 +10,10 @@ import { logger } from '../observability/logger';
 import { getGoWorkerBaseUrl, getGoWorkerToken } from './goWorkerConfig';
 
 type StreamCsvWithFallbackOptions = {
-  jobName: 'admin-users-csv' | 'admin-reports-csv' | 'seller-sales-csv';
+  jobName: 'admin-users-csv' | 'admin-reports-csv' | 'seller-sales-csv' | 'seller-products-csv';
   path:
-    '/internal/exports/users.csv' | '/internal/exports/reports.csv' | '/internal/exports/sales.csv';
-  filename: 'users.csv' | 'reports.csv' | 'sales-report.csv';
+    '/internal/exports/users.csv' | '/internal/exports/reports.csv' | '/internal/exports/sales.csv' | '/internal/exports/products.csv';
+  filename: 'users.csv' | 'reports.csv' | 'sales-report.csv' | 'products.csv';
   query?: Record<string, string | undefined>;
   method?: 'GET' | 'POST';
   body?: Record<string, string | undefined>;

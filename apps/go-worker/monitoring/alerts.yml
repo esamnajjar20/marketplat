@@ -1,0 +1,128 @@
+groups:
+  - name: marketplat-go-worker
+    rules:
+      - alert: MarketPlatOutboxBacklog
+        expr: marketplat_outbox_pending > 1000
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: MarketPlat Outbox queue is accumulating
+          description: More than 1000 unprocessed Outbox events have remained queued for 10 minutes.
+
+      - alert: MarketPlatOutboxOldestEventDelayed
+        expr: marketplat_outbox_oldest_pending_seconds > 300
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: Oldest Outbox event is delayed
+          description: The oldest pending event is more than five minutes old.
+
+      - alert: MarketPlatNotificationFanoutBacklog
+        expr: marketplat_notification_fanout_pending > 1000 or marketplat_notification_fanout_oldest_pending_seconds > 120
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: Notification fan-out is delayed
+          description: Pending notifications or their age exceeded the starter threshold.
+
+      - alert: MarketPlatNotificationFanoutCircuitOpen
+        expr: marketplat_notification_fanout_circuit_open > 0
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: Go notification fan-out circuit breaker is open
+          description: Go has paused callbacks after repeated downstream failures; inspect API health and the fan-out retry queue.
+
+      - alert: MarketPlatNotificationFanoutDeadLetter
+        expr: marketplat_notification_fanout_dead_lettered > 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: Notification fan-out has dead-lettered events
+          description: Inspect notificationFanoutLastError and decide whether the event can be safely requeued.
+
+      - alert: MarketPlatActivityBufferDeadLetter
+        expr: marketplat_activity_buffer_dead_letter > 0 or increase(marketplat_activity_rows_dead_lettered_total[10m]) > 0
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: Activity buffer has dead-lettered rows
+          description: Review the activity_buffer:dead_letter Redis hash before attempting a replay.
+
+      - alert: MarketPlatActivityBufferBacklog
+        expr: marketplat_activity_buffer_pending > 5000 or marketplat_activity_buffer_inflight > 100
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: Activity buffer is accumulating
+          description: Activity-buffer pending or inflight depth exceeded its starter threshold.
+
+      - alert: MarketPlatPushDispatchBacklog
+        expr: marketplat_push_dispatch_pending > 1000
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: Push dispatch queue is accumulating
+          description: More than 1000 push-dispatch rows remain pending.
+
+      - alert: MarketPlatGoWorkerRedisMetricsUnavailable
+        expr: marketplat_redis_metrics_up == 0
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: Go Worker cannot collect Redis queue metrics
+          description: Check Redis connectivity and the worker's queue Redis configuration.
+
+      - alert: MarketPlatGoWorkerDatabasePoolSaturated
+        expr: marketplat_database_pool_max_open_connections > 0 and marketplat_database_pool_in_use_connections / marketplat_database_pool_max_open_connections > 0.85
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: Go Worker database pool is nearly saturated
+          description: More than 85 percent of the configured database connections are in use.
+
+      - alert: MarketPlatWebhookDeliveryBacklog
+        expr: marketplat_webhook_delivery_pending > 500
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: Outbound webhook delivery queue is accumulating
+          description: More than 500 webhook deliveries have remained pending for 10 minutes. Check receiver availability and retry states.
+
+      - alert: MarketPlatWebhookDeliveryOldestPending
+        expr: marketplat_webhook_delivery_oldest_pending_seconds > 300
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: Oldest outbound webhook delivery is delayed
+          description: The oldest pending webhook delivery is more than five minutes old.
+
+      - alert: MarketPlatWebhookDeliveryDeadLetter
+        expr: marketplat_webhook_delivery_dead > 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: Outbound webhook deliveries require operator review
+          description: At least one webhook delivery is dead-lettered. Inspect lastError and requeue only after checking receiver idempotency.
+
+      - alert: MarketPlatRecommendationAffinityIndexStale
+        expr: marketplat_recommendation_affinity_index_fresh == 0
+        for: 20m
+        labels:
+          severity: warning
+        annotations:
+          summary: Recommendation co-view index is stale or unavailable
+          description: Check the Go recommendation index worker, database migration, refresh status, and DB_MAX_OPEN_CONNS.

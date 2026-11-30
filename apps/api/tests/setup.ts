@@ -197,7 +197,14 @@ jest.mock('../src/config/redis', () => {
         const increments = counterKeys.flatMap(key => {
           const raw = store.get(key);
           const count = Number.parseInt(raw ?? '0', 10);
-          return count > 0 ? [{ adId: key.slice(prefix.length), count }] : [];
+          if (count <= 0) return [];
+          const suffix = key.slice(prefix.length);
+          const separator = suffix.indexOf(':');
+          // Keep old ad-only fixtures readable while matching the typed
+          // production keys (TYPE:id) used by the shared view buffer.
+          const entityType = separator >= 0 ? suffix.slice(0, separator) : 'AD';
+          const entityId = separator >= 0 ? suffix.slice(separator + 1) : suffix;
+          return [{ entityType, entityId, count }];
         });
         if (increments.length > 0) {
           const hash = hashes.get(pendingKey) ?? new Map<string, string>();
@@ -208,7 +215,7 @@ jest.mock('../src/config/redis', () => {
         return JSON.stringify(increments);
       }
 
-      if (script.includes('VIEWS_DEDUP_INCREMENT')) {
+      if (script.includes("local dedupEnabled = ARGV[1] == '1'")) {
         // Mirror the atomic viewsBuffer increment script: dedup claim and
         // counter increment succeed or fail together.
         const [counterKey, dedupKey] = keys;

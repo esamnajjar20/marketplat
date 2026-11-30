@@ -11,7 +11,7 @@
 | `REDIS_PUBSUB_URL` | نشر/اشتراك أحداث SSE والإشعارات بين نسخ API | Redis الأساسي |
 | `REDIS_QUEUE_URL` | BullMQ producer/worker sockets | Redis الأساسي |
 | `REDIS_PRESENCE_URL` | online/last-seen heartbeats | Redis الأساسي |
-| `REDIS_BUFFER_URL` | API activity/views buffers التي يقرأها Go Worker | Redis الأساسي |
+| `REDIS_BUFFER_URL` | API activity/views/analytics buffers التي يقرأها Go Worker | Redis الأساسي |
 | `REDIS_CACHE_URL` | الكاش القابل لإعادة البناء | إعدادات `REDIS_CACHE_HOST/PORT` القديمة، ثم Redis الأساسي |
 
 تُقبل عناوين `redis://` و`rediss://` فقط. ويتحقق بدء التشغيل من أن Redis الخاص بالكاش لا يشارك نفس `host:port` مع Redis الأساسي أو الجلسات أو rate limits أو queue أو buffers؛ لأن سياسة eviction تُطبق على الخادم كله حتى لو اختلف رقم قاعدة البيانات. ما لم يُضبط عنوان مستقل، يعاد استخدام عميل Redis الأساسي الحالي؛ لذلك لا يحتاج النشر الأول إلى نقل بيانات أو تغيير متغيرات الإنتاج. كما أضيفت إعادة استخدام للعميل عندما تتشارك الخدمات عنوانًا وإعدادات اتصال متطابقة لتجنب مضاعفة الاتصالات بلا داعٍ.
@@ -25,7 +25,7 @@
 - `presence.ts` يستخدم `presenceRedis`.
 - كاش التصنيفات وأنواع المتاجر والخدمات ونتائج البحث وملخصات الإدارة وعدّاد الإشعارات غير المقروءة يستخدم `cacheRedis` أيضًا. كاش إسقاط المستخدم المستخدم في قرارات المصادقة يستخدم `sessionRedis` مع قنوات invalidation التابعة له، ولا ينتقل إلى مخزن cache قابل للإخلاء.
 - الاستخدامات التشغيلية/القديمة والأقفال ومخازن الكتابة المؤقتة التي لم تُنقل تبقى على `redis` الأساسي عمدًا.
-- Express يكتب activity/views buffers إلى `bufferRedis`، وGo Worker يقرأ المخازن نفسها. يجب أن يكون `REDIS_BUFFER_URL` في API هو نفسه `GO_WORKER_BUFFER_REDIS_URL` في Go (أو يقرأ Go `REDIS_BUFFER_URL` المشترك مباشرة). تبقى `GO_WORKER_REDIS_*` القديمة مدعومة عند عدم ضبط عناوين الخدمة. كما يقبل Go `REDIS_CACHE_URL` لمخزن الكاش عند عدم ضبط `GO_WORKER_CACHE_REDIS_URL`.
+- Express يكتب activity/views/analytics buffers إلى `bufferRedis`، وGo Worker يقرأ المخازن نفسها. يجب أن يكون `REDIS_BUFFER_URL` في API هو نفسه `GO_WORKER_BUFFER_REDIS_URL` في Go (أو يقرأ Go `REDIS_BUFFER_URL` المشترك مباشرة). تبقى `GO_WORKER_REDIS_*` القديمة مدعومة عند عدم ضبط عناوين الخدمة. كما يقبل Go `REDIS_CACHE_URL` لمخزن الكاش عند عدم ضبط `GO_WORKER_CACHE_REDIS_URL`.
 
 ## الصحة والإغلاق
 
@@ -45,9 +45,9 @@ Cloudflare Smart Gateway لا يفتح Redis TCP sockets، ولم يُضف إل�
 
 1. انشر الكود أولًا مع إبقاء جميع `REDIS_*_URL` الجديدة فارغة؛ عندها تستخدم كل الخدمات Redis الحالي، ويكون التغيير متوافقًا دون نقل بيانات.
 2. ابدأ بـ `REDIS_CACHE_URL` لأنه مخزن قابل لإعادة البناء. توقع cache cold start، واضبطه بسياسة `allkeys-lru` أو `allkeys-lfu`، لا `noeviction`.
-3. لا تضبط `REDIS_BUFFER_URL` على Redis بإخلاء مفاتيح عشوائي؛ مخزن views يحتوي `views_buffer:inflight` بلا TTL، لذلك يحتاج `noeviction` وسياسة persistence/restart مناسبة لدى المزود.
+3. لا تضبط `REDIS_BUFFER_URL` على Redis بإخلاء مفاتيح عشوائي؛ مخازن views وanalytics وactivity تحتوي مفاتيح inflight بلا TTL، لذلك تحتاج `noeviction` وسياسة persistence/restart مناسبة لدى المزود.
 4. `REDIS_PRESENCE_URL` يمكن نقله بعد ذلك؛ ستختفي مؤشرات الحضور القديمة مؤقتًا حتى تنتهي TTLs.
-5. انقل `REDIS_BUFFER_URL` وGo Worker إلى العنوان نفسه فقط بعد إيقاف/تصريف activity/views buffers؛ لا تجعل API وGo يقرآن مخزنين مختلفين لأن ذلك يجزئ البيانات ولا يعود Go يرى مفاتيح API.
+5. انقل `REDIS_BUFFER_URL` وGo Worker إلى العنوان نفسه فقط بعد إيقاف/تصريف activity/views/analytics buffers؛ لا تجعل API وGo يقرآن مخزنين مختلفين لأن ذلك يجزئ البيانات ولا يعود Go يرى مفاتيح API.
 6. انقل Pub/Sub فقط بعد ضبط القيمة نفسها لكل نسخ API؛ يجب أن تشترك جميع النسخ في bus موحد.
 7. لا تضبط `REDIS_QUEUE_URL` قبل إيقاف/تفريغ jobs أو تنفيذ cutover منسق لكل producers/workers. خلاف ذلك تبقى jobs القديمة في Redis السابق.
 8. لا تضبط `REDIS_SESSION_URL` قبل ترحيل مفاتيح الجلسات والـ blacklist بطريقة مضبوطة، أو إعلان تسجيل خروج شامل. بدءًا من عنوان جديد فارغ سيؤدي إلى فقدان الجلسات المخزنة في Redis السابق.

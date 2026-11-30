@@ -19,6 +19,10 @@ import type { LiveStreamEvent } from '../realtime/notificationStream';
 export const notificationDispatcher = {
   publishCreated: (records: readonly NotificationLifecycleRecord[], label?: string) =>
     publishCreatedNotifications(records, label),
+  /** Strict post-commit variant used by durable workers: throws when cache or
+   * cross-instance SSE fan-out fails so the owning queue can retry safely. */
+  publishCreatedStrict: (records: readonly NotificationLifecycleRecord[], label?: string) =>
+    publishCreatedNotifications(records, label, { strictDelivery: true }),
   publishStateChanges: (input: {
     userIds: readonly string[];
     action: Extract<LiveStreamEvent, { type: 'notification' }>['action'];

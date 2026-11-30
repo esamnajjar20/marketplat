@@ -10,8 +10,10 @@ import { NotFoundError } from '../../src/shared/errors/NotFoundError';
 import { BadRequestError } from '../../src/shared/errors/BadRequestError';
 import { ConflictError } from '../../src/shared/errors/ConflictError';
 import { hidePublicEntities } from '../../src/shared/cache/publicListCache';
+import { viewsBuffer } from '../../src/shared/buffers/viewsBuffer';
 
 jest.mock('../../src/modules/services/service-listings/service-listings.repository');
+jest.mock('../../src/shared/buffers/viewsBuffer', () => ({ viewsBuffer: { increment: jest.fn().mockResolvedValue(true) } }));
 jest.mock('../../src/modules/services/service-providers/service-providers.repository');
 jest.mock('../../src/modules/services/service-categories/service-categories.repository');
 jest.mock('../../src/modules/services/service-types/service-types.repository');
@@ -263,19 +265,17 @@ describe('serviceListingsService — additional coverage', () => {
   describe('getServiceListingById', () => {
     it('returns the listing and fires a non-blocking view increment', async () => {
       (serviceListingsRepository.findPublicById as jest.Mock).mockResolvedValue(mockListing);
-      (serviceListingsRepository.incrementViews as jest.Mock).mockResolvedValue(mockListing);
+      (viewsBuffer.increment as jest.Mock).mockResolvedValue(true);
 
       const result = await serviceListingsService.getServiceListingById('listing-1');
 
       expect(result).toEqual(redactedMockListing);
-      expect(serviceListingsRepository.incrementViews).toHaveBeenCalledWith('listing-1');
+      expect(viewsBuffer.increment).toHaveBeenCalledWith('SERVICE', 'listing-1');
     });
 
-    it('does not fail the read when the view-increment call rejects', async () => {
+    it('does not fail the read when the buffered view increment is unavailable', async () => {
       (serviceListingsRepository.findPublicById as jest.Mock).mockResolvedValue(mockListing);
-      (serviceListingsRepository.incrementViews as jest.Mock).mockRejectedValue(
-        new Error('increment failed')
-      );
+      (viewsBuffer.increment as jest.Mock).mockResolvedValue(false);
 
       await expect(serviceListingsService.getServiceListingById('listing-1')).resolves.toEqual(
         redactedMockListing
@@ -288,7 +288,7 @@ describe('serviceListingsService — additional coverage', () => {
       await expect(serviceListingsService.getServiceListingById('missing')).rejects.toThrow(
         NotFoundError
       );
-      expect(serviceListingsRepository.incrementViews).not.toHaveBeenCalled();
+      expect(viewsBuffer.increment).not.toHaveBeenCalled();
     });
 
     it('throws NotFoundError when the listing is soft-deleted (status DELETED)', async () => {
@@ -300,7 +300,7 @@ describe('serviceListingsService — additional coverage', () => {
       await expect(serviceListingsService.getServiceListingById('listing-1')).rejects.toThrow(
         NotFoundError
       );
-      expect(serviceListingsRepository.incrementViews).not.toHaveBeenCalled();
+      expect(viewsBuffer.increment).not.toHaveBeenCalled();
     });
   });
 

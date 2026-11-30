@@ -1,5 +1,6 @@
 import { prisma } from '../../config/prisma';
 import { Prisma, PushSubscription } from '@prisma/client';
+import { randomUUID } from 'node:crypto';
 
 /**
  * pushService.ts (shared/utils) previously called
@@ -51,33 +52,49 @@ export const pushSubscriptionsRepository = {
   // PushSubscription model's own doc comment in schema.prisma):
   // re-subscribing the same browser updates its existing row's keys
   // instead of erroring on the unique constraint or creating a
-  // duplicate. update deliberately does NOT touch userId — an endpoint
-  // belonging to one user's browser can't be silently reassigned to
-  // whoever happens to re-subscribe it.
-  upsert: (input: UpsertPushSubscriptionInput): Promise<PushSubscription> =>
-    prisma.pushSubscription.upsert({
-      where: { endpoint: input.endpoint },
-      create: {
-        userId: input.userId,
+  // duplicate. The authenticated re-registration follows the current
+  // session on shared devices (PUSH-OWNERSHIP-01), while label remains
+  // user-owned and is never overwritten.
+  upsert: async (input: UpsertPushSubscriptionInput): Promise<PushSubscription> => {
+    // Browser registration may happen on every application launch. Persist a
+    // fresh lastSeenAt at most every 15 minutes, but apply endpoint-key or
+    // account ownership changes immediately. The endpoint remains the unique
+    // installation identity and a user-selected label is never overwritten.
+    const rows = await prisma.$queryRaw<PushSubscription[]>`
+      INSERT INTO "push_subscriptions" AS stored
+        ("id", "userId", "endpoint", "p256dh", "auth", "label", "createdAt", "lastSeenAt")
+      VALUES
+        (${randomUUID()}, ${input.userId}, ${input.endpoint}, ${input.p256dh}, ${input.auth}, ${input.defaultLabel ?? null}, NOW(), NOW())
+      ON CONFLICT ("endpoint") DO UPDATE SET
+        "userId" = EXCLUDED."userId",
+        "p256dh" = EXCLUDED."p256dh",
+        "auth" = EXCLUDED."auth",
+        "lastSeenAt" = CASE
+          WHEN stored."lastSeenAt" <= NOW() - INTERVAL '15 minutes'
+            OR stored."userId" IS DISTINCT FROM EXCLUDED."userId"
+            OR stored."p256dh" IS DISTINCT FROM EXCLUDED."p256dh"
+            OR stored."auth" IS DISTINCT FROM EXCLUDED."auth"
+          THEN NOW() ELSE stored."lastSeenAt" END
+      WHERE stored."userId" IS DISTINCT FROM EXCLUDED."userId"
+         OR stored."p256dh" IS DISTINCT FROM EXCLUDED."p256dh"
+         OR stored."auth" IS DISTINCT FROM EXCLUDED."auth"
+         OR stored."lastSeenAt" <= NOW() - INTERVAL '15 minutes'
+      RETURNING "id", "userId", "endpoint", "p256dh", "auth", "label", "createdAt", "lastSeenAt"
+    `;
+    if (rows[0]) return rows[0];
+    // Scope the no-write read to the authenticated owner and current key set;
+    // a concurrent ownership reassignment must never return another account's row.
+    const existing = await prisma.pushSubscription.findFirst({
+      where: {
         endpoint: input.endpoint,
-        p256dh: input.p256dh,
-        auth: input.auth,
-        label: input.defaultLabel ?? null,
-      },
-      // PUSH-OWNERSHIP-01: the endpoint is a secret URL only the device's
-      // browser holds, so a successful authenticated POST proves the
-      // *current* session controls that device. On a shared device
-      // (user A logs out, user B logs in) the row must follow the
-      // device — keeping A's userId meant B never received anything and
-      // A kept receiving B's-device pushes.
-      // `label` is deliberately absent: a user-chosen name survives re-registration.
-      update: {
         userId: input.userId,
         p256dh: input.p256dh,
         auth: input.auth,
-        lastSeenAt: new Date(),
       },
-    }),
+    });
+    if (!existing) throw new Error('Push subscription upsert did not return or persist a row');
+    return existing;
+  },
 
   // ── Device list ───────────────────────────────────────────────────
   // All three are scoped by userId in the WHERE clause (ownership-in-the-

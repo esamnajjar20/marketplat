@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"time"
 
+	"marketplat/apps/go-worker/internal/analyticsbuffer"
 	"marketplat/apps/go-worker/internal/analyticsingest"
 	"marketplat/apps/go-worker/internal/analyticssummary"
 )
@@ -27,12 +28,19 @@ func (s *server) ingestAnalyticsEvents(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
 		return
 	}
-	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
+	ctx, cancel := context.WithTimeout(r.Context(), 3*time.Second)
 	defer cancel()
-	result, err := analyticsingest.Insert(ctx, s.db, analyticsingest.Request{UserID: request.UserID, Events: request.Events})
+	redisConn, err := s.redisPool.Acquire(ctx)
 	if err != nil {
-		s.logger.Warn("analytics ingest failed", "error", err)
-		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "analytics storage unavailable"})
+		s.logger.Warn("analytics enqueue Redis unavailable", "error", err)
+		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "analytics queue unavailable"})
+		return
+	}
+	result, enqueueErr := analyticsbuffer.Enqueue(ctx, redisConn, analyticsingest.Request{UserID: request.UserID, Events: request.Events})
+	s.redisPool.Release(redisConn, enqueueErr == nil)
+	if enqueueErr != nil {
+		s.logger.Warn("analytics enqueue failed", "error", enqueueErr)
+		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "analytics queue unavailable"})
 		return
 	}
 	writeJSON(w, http.StatusAccepted, result)

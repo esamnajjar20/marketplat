@@ -1,4 +1,5 @@
 import { Prisma } from '@prisma/client';
+import { randomUUID } from 'node:crypto';
 import { prisma } from '../../../config/prisma';
 
 const STORY_VIEWERS_LIST_LIMIT = 500;
@@ -130,12 +131,17 @@ export const storiesRepository = {
     }),
   findView: (storyId: string, viewerId: string) =>
     prisma.storyView.findUnique({ where: { storyId_viewerId: { storyId, viewerId } } }),
+  // Keep first-view visibility immediate, but avoid rewriting the same unique
+  // (story, viewer) row on every replay/refresh. viewedAt is refreshed at most
+  // once per 30 seconds; ownership and the unique relation remain DB-enforced.
   createView: (storyId: string, viewerId: string) =>
-    prisma.storyView.upsert({
-      where: { storyId_viewerId: { storyId, viewerId } },
-      create: { storyId, viewerId },
-      update: { viewedAt: new Date() },
-    }),
+    prisma.$executeRaw`
+      INSERT INTO "story_views" ("id", "storyId", "viewerId", "viewedAt")
+      VALUES (${randomUUID()}, ${storyId}, ${viewerId}, NOW())
+      ON CONFLICT ("storyId", "viewerId") DO UPDATE
+      SET "viewedAt" = NOW()
+      WHERE "story_views"."viewedAt" <= NOW() - INTERVAL '30 seconds'
+    `,
   countViews: (storyId: string) => prisma.storyView.count({ where: { storyId } }),
   listViewers: (storyId: string) =>
     prisma.storyView.findMany({

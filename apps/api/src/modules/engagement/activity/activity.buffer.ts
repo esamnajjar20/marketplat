@@ -37,6 +37,7 @@ import {
 // worst-case staleness low enough not to read as "my action didn't
 // save".
 const BUFFER_KEY = 'activity_buffer:pending';
+const INFLIGHT_KEY = 'activity_buffer:inflight';
 const FLUSH_INTERVAL = 5_000;
 // Hard cap per flush so one runaway burst can't build a single
 // createMany() call large enough to itself become a slow/blocking
@@ -44,10 +45,9 @@ const FLUSH_INTERVAL = 5_000;
 // elsewhere in this codebase, just applied on the write side. Any
 // remainder simply waits for the next tick instead of being dropped.
 const MAX_BATCH_PER_FLUSH = 500;
-// Safety-net TTL on the list key, same reasoning as viewsBuffer's
-// VIEWS_BUFFER_TTL_SECONDS: if flush() throws before it finishes
-// draining the list, the key must still expire eventually rather than
-// growing forever from a wedged flush loop.
+// The pending list is allowed to expire after prolonged inactivity. Once a
+// batch is staged, it lives in the inflight hash without a TTL until PostgreSQL
+// confirms the write and the worker acknowledges it.
 const BUFFER_TTL_SECONDS = 24 * 60 * 60;
 // Upper bound on the shutdown drain loop (stopFlushTimer below).
 // Without this, a persistently-failing DB (createMany throwing on
@@ -55,10 +55,116 @@ const BUFFER_TTL_SECONDS = 24 * 60 * 60;
 // until server.ts's force-exit timer kills the process mid-shutdown
 // (10s, exit 1) instead of letting it shut down cleanly. Any entries
 // still unflushed after this many iterations remain in the shared
-// Redis buffer and will be drained by another worker (or this one on
-// next boot) once the DB recovers — the buffer key's own 24h TTL is
-// the ultimate safety net.
+// Redis pending list or inflight hash and will be drained by another worker
+// (or this one on next boot) once the DB recovers.
 const MAX_DRAIN_ITERATIONS = 100;
+
+
+// Atomically stages a list batch in Redis before trimming the source list.
+// If the process dies after HSET but before LTRIM, duplicate source entries
+// can occur, but their idempotency keys make replay harmless. The reverse
+// order could permanently lose entries.
+const STAGE_BATCH_SCRIPT = `
+local pendingType = redis.call('TYPE', KEYS[1])
+if type(pendingType) == 'table' then pendingType = pendingType.ok end
+local inflightType = redis.call('TYPE', KEYS[2])
+if type(inflightType) == 'table' then inflightType = inflightType.ok end
+if pendingType ~= 'none' and pendingType ~= 'list' then
+  return redis.error_reply('activity pending key must be a Redis list')
+end
+if inflightType ~= 'none' and inflightType ~= 'hash' then
+  return redis.error_reply('activity inflight key must be a Redis hash')
+end
+local limit = tonumber(ARGV[2])
+if not limit or limit < 1 then
+  return redis.error_reply('activity batch size must be positive')
+end
+local entries = redis.call('LRANGE', KEYS[1], 0, limit - 1)
+-- Redis Lua cjson encodes an empty table as an object; callers require a JSON array.
+if #entries == 0 then return '[]' end
+if #entries > 0 then
+  redis.call('HSET', KEYS[2], ARGV[1], cjson.encode(entries))
+  redis.call('LTRIM', KEYS[1], #entries, -1)
+end
+return cjson.encode(entries)
+`;
+
+type BufferedActivity = CreateActivityInput & {
+  idempotencyKey: string;
+  createdAt: string;
+};
+
+async function persistInflightBatch(batchId: string, encoded: string): Promise<void> {
+  const raw: unknown = JSON.parse(encoded);
+  if (!Array.isArray(raw) || !raw.every(item => typeof item === 'string')) {
+    throw new Error(`Activity inflight batch ${batchId} is not a string array`);
+  }
+
+  let parseFailures = 0;
+  const entries = (raw as string[])
+    .map(item => {
+      try {
+        const value: unknown = JSON.parse(item);
+        if (!value || typeof value !== 'object' || Array.isArray(value)) {
+          parseFailures++;
+          return null;
+        }
+        const entry = value as Record<string, unknown>;
+        if (
+          typeof entry.userId !== 'string' ||
+          typeof entry.type !== 'string' ||
+          typeof entry.title !== 'string' ||
+          typeof entry.idempotencyKey !== 'string' ||
+          typeof entry.createdAt !== 'string' ||
+          Number.isNaN(new Date(entry.createdAt).getTime())
+        ) {
+          parseFailures++;
+          return null;
+        }
+        return entry as unknown as BufferedActivity;
+      } catch {
+        parseFailures++;
+        return null;
+      }
+    })
+    .filter((entry): entry is BufferedActivity => entry !== null);
+
+  if (parseFailures > 0) {
+    logger.warn('Activity buffer: dropped invalid staged entries', {
+      batchId,
+      parseFailures,
+    });
+  }
+
+  if (entries.length > 0) {
+    await prisma.userActivity.createMany({
+      data: entries.map(({ createdAt, ...rest }) => ({
+        ...rest,
+        createdAt: new Date(createdAt),
+      })),
+      skipDuplicates: true,
+    });
+  }
+
+  // Only acknowledge after the database insert succeeds. If HDEL's response
+  // is ambiguous, the next flush safely retries with skipDuplicates.
+  await redis.hdel(INFLIGHT_KEY, batchId);
+}
+
+async function processInflightBatches(): Promise<void> {
+  const batches = await redis.hgetall(INFLIGHT_KEY);
+  for (const [batchId, encoded] of Object.entries(batches)) {
+    await persistInflightBatch(batchId, encoded);
+  }
+}
+
+async function getActivityBufferBacklogCount(): Promise<number> {
+  const [pending, inflight] = await Promise.all([
+    redis.llen(BUFFER_KEY).catch(() => 0),
+    redis.hlen(INFLIGHT_KEY).catch(() => 0),
+  ]);
+  return pending + inflight;
+}
 
 let flushTimer: ReturnType<typeof setInterval> | null = null;
 let flushInFlight: Promise<void> | null = null;
@@ -111,23 +217,15 @@ export const activityBuffer = {
    * sites with no `.catch()`), just moved one layer down.
    */
   push: async (input: CreateActivityInput): Promise<void> => {
-    // T452 — idempotencyKey is generated HERE (once, in the caller's
-    // process) and carried through every subsequent hop (Redis list,
-    // parse, createMany, and any re-push on failure). Re-pushing the
-    // same serialized entry therefore reuses the same key, and the
-    // flush's skipDuplicates:true turns the retry into a no-op if the
-    // original createMany actually committed (the "response was lost"
-    // failure mode createMany alone can't distinguish from "the
-    // insert never ran").
+    // T452 — idempotencyKey is generated once in the producer and carried
+    // through Redis staging and PostgreSQL. If a process crashes after the
+    // database commit but before acknowledging the inflight batch, replay
+    // uses the same key and createMany(skipDuplicates) prevents duplicates.
     const idempotencyKey = crypto.randomUUID();
     try {
-      // T454 — pipeline().exec() only REJECTS on transport-level
-      // failure. Command-level errors (WRONGTYPE if the buffer key was
-      // clobbered, OOM, READONLY, etc.) resolve as [err, result] pairs
-      // and would otherwise be swallowed — the fallback below would
-      // never fire and the activity would be silently lost. Inspect
-      // the results and force the fallback path on any per-command
-      // error.
+      // T454 — pipeline().exec() only rejects on transport-level failure.
+      // Command-level errors resolve as [err, result] pairs, so inspect each
+      // command and use the direct-write fallback if any command failed.
       const results = await redis
         .pipeline()
         .rpush(
@@ -167,86 +265,34 @@ export const activityBuffer = {
     if (flushInFlight) return flushInFlight;
     const task = (async (): Promise<void> => {
       try {
-        // ioredis reflects Redis 6.2+'s LPOP key count form directly:
-        // lpop(key, count) removes and returns up to `count` elements
-        // from the head in one round trip, or null if the key doesn't
-        // exist / is empty — no separate LRANGE+LTRIM pair needed (which
-        // would also be non-atomic across two calls).
-        const raw = await redis.lpop(BUFFER_KEY, MAX_BATCH_PER_FLUSH);
-        if (!raw || raw.length === 0) return;
+        // Recover any batch that was staged by a previous process first.
+        await processInflightBatches();
 
-        let parseFailures = 0;
-        const entries = raw
-          .map(item => {
-            try {
-              return JSON.parse(item) as CreateActivityInput & { createdAt: string };
-            } catch {
-              parseFailures++;
-              return null;
-            }
-          })
-          .filter((entry): entry is CreateActivityInput & { createdAt: string } => entry !== null);
-
-        if (parseFailures > 0) {
-          // Previously silent — a corrupted buffer entry would just vanish
-          // from the batch. Logged so a bad writer (or a Redis value
-          // tampered with) is visible instead of silently reducing the
-          // flushed row count.
-          logger.warn('Activity buffer: dropped unparseable entries', { parseFailures });
+        const batchId = crypto.randomUUID();
+        const staged = await redis.eval(
+          STAGE_BATCH_SCRIPT,
+          2,
+          BUFFER_KEY,
+          INFLIGHT_KEY,
+          batchId,
+          String(MAX_BATCH_PER_FLUSH)
+        );
+        if (typeof staged !== 'string') {
+          throw new Error('Activity buffer staging returned an unexpected Redis response');
         }
-
-        if (entries.length === 0) return;
-
-        try {
-          // T452 — skipDuplicates:true is the actual guard. If a prior
-          // createMany committed but its response was lost, the entries
-          // re-pushed by the failed-attempt branch below will carry the
-          // same idempotencyKey values and be silently skipped here,
-          // rather than inserted a second time. Requires the unique
-          // index on UserActivity.idempotencyKey (migration
-          // 20260923120001_add_user_activity_idempotency_key).
-          await prisma.userActivity.createMany({
-            data: entries.map(({ createdAt, ...rest }) => ({
-              ...rest,
-              createdAt: new Date(createdAt),
-            })),
-            skipDuplicates: true,
-          });
-          logger.debug(`Activity buffer flushed: ${entries.length} rows`);
-        } catch (createErr) {
-          // CRITICAL: LPOP already removed these from Redis. If we just
-          // log-and-return (the previous behavior) they are gone forever
-          // — no retry, no record. Re-push them to the head of the list
-          // so the next tick retries the same batch (createMany is a
-          // single SQL statement — all-or-nothing — so this can never
-          // produce duplicates of rows that actually committed).
-          //
-          // LPUSH with multiple args prepends each in turn, so passing
-          // the popped array reversed restores the original head order
-          // ([a,b,c] popped → LPUSH c b a → [a,b,c,...rest]).
-          try {
-            await redis.lpush(
-              BUFFER_KEY,
-              ...entries
-                .map(e => JSON.stringify({ ...e, createdAt: new Date(e.createdAt).toISOString() }))
-                .reverse()
-            );
-            // LPOP may have removed the last list item and its TTL. LPUSH
-            // recreates the list without an expiry, so restore the safety TTL.
-            await redis.expire(BUFFER_KEY, BUFFER_TTL_SECONDS);
-            logger.warn('Activity buffer flush failed — entries re-pushed for retry', {
-              count: entries.length,
-              err: createErr,
-            });
-          } catch (repushErr) {
-            logger.error(
-              'Activity buffer flush failed during re-push/TTL restore — inspect buffered entries',
-              { count: entries.length, createErr, repushErr }
-            );
-          }
+        const raw: unknown = JSON.parse(staged);
+        if (!Array.isArray(raw) || !raw.every(item => typeof item === 'string')) {
+          throw new Error('Activity buffer staging returned an invalid batch');
+        }
+        if (raw.length > 0) {
+          await persistInflightBatch(batchId, JSON.stringify(raw));
         }
       } catch (err) {
-        logger.error('Activity buffer flush failed (pre-DB stage)', err);
+        // A failed insert or acknowledgement leaves the batch in the inflight
+        // hash; the next scheduled flush will retry it without data loss.
+        logger.error('Activity buffer flush failed; staged entries remain durable for retry', {
+          err,
+        });
       }
     })();
     flushInFlight = task;
@@ -283,17 +329,16 @@ export const activityBuffer = {
       flushTimer = null;
     }
     // Final flush on shutdown, same convention as viewsBuffer.
-    // Loop until the list is empty rather than a single flush() call,
-    // since a busy instance can have more than MAX_BATCH_PER_FLUSH
-    // queued at shutdown time. Capped by MAX_DRAIN_ITERATIONS so a
-    // wedged DB (flush failing every tick) can't spin here past the
-    // caller's force-exit timeout.
-    let remaining = await redis.llen(BUFFER_KEY).catch(() => 0);
+    // Loop until both the pending list and inflight hash are empty rather
+    // than making a single flush() call. Capped so a wedged DB cannot spin
+    // here past the caller's force-exit timeout. Inflight batches have no TTL
+    // and remain available for another worker or a later process restart.
+    let remaining = await getActivityBufferBacklogCount();
     let iterations = 0;
     while (remaining > 0 && iterations < MAX_DRAIN_ITERATIONS) {
       const outcome = await flushUsingWorker();
       if (outcome === 'busy') break;
-      remaining = await redis.llen(BUFFER_KEY).catch(() => 0);
+      remaining = await getActivityBufferBacklogCount();
       iterations++;
     }
     if (remaining > 0) {

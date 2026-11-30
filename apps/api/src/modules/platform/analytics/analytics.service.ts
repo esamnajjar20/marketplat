@@ -82,29 +82,25 @@ export const analyticsService = {
         timeoutMs: 1_500,
         validateResult: (
           value
-        ): value is { accepted: number; inserted: number; duplicates: number } => {
+        ): value is { accepted: number; queued: number; stored: number; backlog: number } => {
           if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
           const result = value as Record<string, unknown>;
-          return (
-            ['accepted', 'inserted', 'duplicates'].every(
-              key =>
-                typeof result[key] === 'number' &&
-                Number.isSafeInteger(result[key]) &&
-                (result[key] as number) >= 0
-            ) &&
-            (result.inserted as number) + (result.duplicates as number) ===
-              (result.accepted as number)
-          );
+          return ['accepted', 'queued', 'stored', 'backlog'].every(
+            key =>
+              typeof result[key] === 'number' &&
+              Number.isSafeInteger(result[key]) &&
+              (result[key] as number) >= 0
+          ) && (result.queued as number) + (result.stored as number) === result.accepted;
         },
         runExpressFallback: async () => {
           await analyticsRepository.createMany(events, userId);
-          return { accepted: events.length, inserted: events.length, duplicates: 0 };
+          return { accepted: events.length, queued: 0, stored: events.length, backlog: 0 };
         },
       });
     } catch (err) {
       // The beacon contract remains best-effort: a telemetry outage never
       // becomes a user-facing API error or auth/session redirect.
-      logger.error('Failed to write analytics events', { err });
+      logger.error('Failed to enqueue or write analytics events', { err });
     }
   },
 

@@ -34,7 +34,6 @@ describe('SellersService', () => {
       (sellersRepository.findById as jest.Mock).mockResolvedValue(mockProfile);
       jest.spyOn(prisma, '$transaction').mockImplementation(async (cb: any) => cb({}) as any);
       (sellersRepository.createRating as jest.Mock).mockResolvedValue(undefined);
-      (sellersRepository.recomputeRatingAggregate as jest.Mock).mockResolvedValue(undefined);
 
       await expect(
         sellersService.createRating('seller-profile-1', 'other-user', {

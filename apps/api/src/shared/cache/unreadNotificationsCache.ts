@@ -64,11 +64,11 @@ export function initUnreadNotificationsCacheInvalidationSubscriber(): void {
       if (subscriber.status === 'wait') {
         await subscriber.connect();
       }
-      await subscriber.subscribe(INVALIDATION_CHANNEL);
       subscriber.on('message', (channel, message) => {
         if (channel !== INVALIDATION_CHANNEL) return;
         if (message) l1Del(message);
       });
+      await subscriber.subscribe(INVALIDATION_CHANNEL);
       logger.info('unreadNotificationsCache invalidation subscriber ready');
     } catch (err) {
       logger.warn(
@@ -76,8 +76,19 @@ export function initUnreadNotificationsCacheInvalidationSubscriber(): void {
         { err }
       );
       subscriber = null;
+      // Permit a later strict invalidation to retry subscription setup instead
+      // of retaining a fulfilled promise that permanently represents failure.
+      subscriberReady = null;
     }
   })();
+}
+
+async function ensureInvalidationSubscriber(): Promise<boolean> {
+  if (!subscriber || !subscriberReady) initUnreadNotificationsCacheInvalidationSubscriber();
+  const ready = subscriberReady;
+  if (!ready) return false;
+  await ready;
+  return Boolean(subscriber && subscriber.status === 'ready');
 }
 
 export function stopUnreadNotificationsCacheInvalidationSubscriber(): void {
@@ -126,15 +137,22 @@ export const unreadNotificationsCache = {
     }
   },
 
-  invalidate: async (userId: string): Promise<void> => {
+  invalidate: async (userId: string, options: { strict?: boolean } = {}): Promise<void> => {
     l1Del(userId);
     try {
+      if (options.strict && !(await ensureInvalidationSubscriber())) {
+        throw new Error('unread notification cache invalidation has no active Redis subscriber');
+      }
       await redis.del(getUnreadNotificationsCacheKey(userId));
       // Fan out so OTHER workers drop their L1 entry immediately
       // instead of after L1_TTL_MS. Subscribers run l1Del only.
-      await redis.publish(INVALIDATION_CHANNEL, userId);
+      const subscribers = await redis.publish(INVALIDATION_CHANNEL, userId);
+      if (options.strict && subscribers < 1) {
+        throw new Error('unread notification cache invalidation reached no Redis subscribers');
+      }
     } catch (err) {
       logger.warn('unreadNotificationsCache.invalidate failed', { userId, err });
+      if (options.strict) throw err;
     }
   },
 };

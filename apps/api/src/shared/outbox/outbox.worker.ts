@@ -45,6 +45,14 @@ const HIGH_ATTEMPT_THRESHOLD = 10;
 // Quarantine poison events after bounded retries, but preserve their payload for operator recovery.
 const MAX_PROCESSING_ATTEMPTS = 25;
 const MAX_BACKOFF_MS = 60 * 60 * 1_000;
+const NOTIFICATION_FANOUT_MAX_ATTEMPTS = 12;
+const NOTIFICATION_FANOUT_MAX_BACKOFF_MS = 60 * 60_000;
+const NOTIFICATION_FANOUT_EVENT_TYPES = [
+  'FOLLOWED_ACTIVITY_NOTIFICATION',
+  'SAVED_SEARCH_MATCH_NOTIFICATION',
+  'SAVED_SEARCH_MATCH_SCAN',
+  'MARKETPLACE_ORDER_NOTIFICATION',
+] as const;
 /** Bound post-commit work so high-fan-out events cannot create an unbounded promise burst. */
 const POST_COMMIT_BATCH_SIZE = 50;
 const PUSH_DISPATCH_MAX_PER_POLL = 10;
@@ -512,22 +520,29 @@ async function tryExecuteOutboxEventInGo(
   return null;
 }
 
-async function publishOutboxNotifications(
-  created: GoOutboxNotification[],
-  eventId: string,
-  label: string
-): Promise<void> {
-  if (created.length === 0) return;
-  await notificationDispatcher.publishCreated(created, `${label} outbox:${eventId}`);
-}
-
 async function publishOutboxEventNotificationsByEvent(
   eventId: string,
-  label: string
+  label: string,
+  workerId: string
 ): Promise<void> {
+  const state = await prisma.outboxEvent.findUnique({
+    where: { id: eventId },
+    select: { processedAt: true, notificationsPublishedAt: true, lockedBy: true, notificationFanoutCursor: true, notificationFanoutDeadLetterAt: true },
+  });
+  if (!state || !state.processedAt) {
+    throw new Error(`Outbox event ${eventId} is not committed for notification fan-out`);
+  }
+  if (state.notificationsPublishedAt !== null) return;
+  if (state.notificationFanoutDeadLetterAt !== null) {
+    throw new Error(`Outbox event ${eventId} notification fan-out is dead-lettered`);
+  }
+  if (state.lockedBy !== workerId) {
+    throw new Error(`Outbox notification fan-out lease is not owned by ${workerId} (${eventId})`);
+  }
+
   const BATCH_SIZE = 500;
   const prefix = `outbox:${eventId}:`;
-  let cursor: string | undefined;
+  let cursor: string | undefined = state.notificationFanoutCursor ?? undefined;
   while (true) {
     const rows = await prisma.notification.findMany({
       where: {
@@ -540,13 +555,210 @@ async function publishOutboxEventNotificationsByEvent(
       // repeatedly sorting all rows for the event by an unrelated primary key.
       orderBy: { idempotencyKey: 'asc' },
       take: BATCH_SIZE,
-      select: { id: true, idempotencyKey: true, userId: true, type: true, title: true, body: true, data: true },
+      select: {
+        id: true,
+        idempotencyKey: true,
+        userId: true,
+        type: true,
+        title: true,
+        body: true,
+        data: true,
+      },
     });
-    if (rows.length === 0) return;
-    await publishOutboxNotifications(rows, eventId, label);
+    if (rows.length === 0) break;
+    await notificationDispatcher.publishCreatedStrict(rows, `${label} outbox:${eventId}`);
     cursor = rows[rows.length - 1].idempotencyKey ?? undefined;
-    if (rows.length < BATCH_SIZE) return;
+    const checkpoint = await prisma.outboxEvent.updateMany({
+      where: {
+        id: eventId,
+        processedAt: { not: null },
+        notificationsPublishedAt: null,
+        notificationFanoutDeadLetterAt: null,
+        lockedBy: workerId,
+      },
+      data: { notificationFanoutCursor: cursor },
+    });
+    if (checkpoint.count !== 1) {
+      throw new Error(`Outbox notification fan-out lease lost before cursor checkpoint (${eventId})`);
+    }
+    if (rows.length < BATCH_SIZE) break;
   }
+
+  // Go and Express both leave notification-producing events unacknowledged
+  // after their database transaction. The owner clears this marker only after
+  // replaying durable rows through the shared notification lifecycle.
+  const acknowledged = await prisma.outboxEvent.updateMany({
+    where: {
+      id: eventId,
+      processedAt: { not: null },
+      notificationsPublishedAt: null,
+      notificationFanoutDeadLetterAt: null,
+      lockedBy: workerId,
+    },
+    data: {
+      notificationsPublishedAt: new Date(),
+      lockedAt: null,
+      lockedBy: null,
+      notificationFanoutLastError: null,
+      lastError: null,
+    },
+  });
+  if (acknowledged.count !== 1) {
+    const current = await prisma.outboxEvent.findUnique({
+      where: { id: eventId },
+      select: { notificationsPublishedAt: true, lockedBy: true },
+    });
+    if (current && current.notificationsPublishedAt !== null) return;
+    throw new Error(`Outbox notification fan-out lease lost before acknowledgement (${eventId})`);
+  }
+}
+
+const NOTIFICATION_FANOUT_LEASE_HEARTBEAT_INTERVAL_MS = LEASE_HEARTBEAT_INTERVAL_MS;
+
+async function claimPendingOutboxNotificationFanout(
+  workerId: string
+): Promise<{ id: string; eventType: string; attempts: number } | null> {
+  const rows = await prisma.$queryRaw<Array<{ id: string; eventType: string; attempts: number }>>`
+    WITH candidate AS (
+      SELECT "id"
+      FROM "outbox_events"
+      WHERE "processedAt" IS NOT NULL
+        AND "notificationsPublishedAt" IS NULL
+        AND "notificationFanoutDeadLetterAt" IS NULL
+        AND "eventType" IN (${Prisma.join(NOTIFICATION_FANOUT_EVENT_TYPES)})
+        AND "notificationFanoutAvailableAt" <= NOW()
+        AND ("lockedAt" IS NULL OR "lockedAt" < NOW() - (${LEASE_SECONDS} * INTERVAL '1 second'))
+      ORDER BY "processedAt" ASC, "createdAt" ASC
+      LIMIT 1 FOR UPDATE SKIP LOCKED
+    )
+    UPDATE "outbox_events" AS event
+    SET "lockedAt" = NOW(), "lockedBy" = ${workerId},
+        "notificationFanoutAttempts" = event."notificationFanoutAttempts" + 1
+    FROM candidate
+    WHERE event."id" = candidate."id"
+    RETURNING event."id", event."eventType", event."notificationFanoutAttempts" AS "attempts"
+  `;
+  return rows[0] ?? null;
+}
+
+function startNotificationFanoutLeaseHeartbeat(eventId: string, workerId: string): () => void {
+  let heartbeatInFlight = false;
+  const timer = setInterval(() => {
+    if (heartbeatInFlight) return;
+    heartbeatInFlight = true;
+    void prisma.$queryRaw<Array<{ id: string }>>`
+      UPDATE "outbox_events" SET "lockedAt" = NOW()
+      WHERE "id" = ${eventId} AND "lockedBy" = ${workerId}
+        AND "processedAt" IS NOT NULL AND "notificationsPublishedAt" IS NULL
+        AND "notificationFanoutDeadLetterAt" IS NULL
+      RETURNING "id"
+    `
+      .then(rows => {
+        if (rows.length !== 1) {
+          logger.warn('Outbox notification fan-out lease was lost during publication', {
+            eventId,
+            workerId,
+          });
+          clearInterval(timer);
+        }
+      })
+      .catch(error => {
+        logger.warn('Outbox notification fan-out heartbeat failed', { eventId, workerId, error });
+      })
+      .finally(() => {
+        heartbeatInFlight = false;
+      });
+  }, NOTIFICATION_FANOUT_LEASE_HEARTBEAT_INTERVAL_MS);
+  return () => clearInterval(timer);
+}
+
+async function scheduleOutboxNotificationFanoutRetry(
+  eventId: string,
+  workerId: string,
+  attempts: number,
+  error: unknown
+): Promise<void> {
+  const message = (error instanceof Error ? error.message : String(error)).slice(0, 1000);
+  const deadLetter = attempts >= NOTIFICATION_FANOUT_MAX_ATTEMPTS;
+  const delayMs = Math.min(
+    NOTIFICATION_FANOUT_MAX_BACKOFF_MS,
+    1_000 * 2 ** Math.min(Math.max(attempts - 1, 0), 12)
+  );
+  const updated = await prisma.$queryRaw<Array<{ id: string }>>`
+    UPDATE "outbox_events"
+    SET "lockedAt" = NULL, "lockedBy" = NULL,
+        "notificationFanoutAttempts" = GREATEST("notificationFanoutAttempts", ${attempts}),
+        "notificationFanoutAvailableAt" = CASE WHEN ${deadLetter}
+          THEN "notificationFanoutAvailableAt"
+          ELSE NOW() + (${delayMs} * INTERVAL '1 millisecond') END,
+        "notificationFanoutDeadLetterAt" = CASE WHEN ${deadLetter} THEN NOW() ELSE NULL END,
+        "notificationFanoutLastError" = ${message}
+    WHERE "id" = ${eventId} AND "lockedBy" = ${workerId}
+      AND "processedAt" IS NOT NULL AND "notificationsPublishedAt" IS NULL
+      AND "notificationFanoutDeadLetterAt" IS NULL
+    RETURNING "id"
+  `;
+  if (updated.length !== 1) {
+    logger.warn('Outbox notification fan-out retry could not be scheduled because the lease was lost', {
+      eventId,
+      workerId,
+      attempts,
+    });
+    return;
+  }
+  if (deadLetter) {
+    logger.error('Outbox notification fan-out exhausted retries and was dead-lettered', {
+      eventId,
+      workerId,
+      attempts,
+      error: message,
+    });
+  }
+}
+
+/**
+ * Recover post-commit notification publication in Express as well as Go.
+ * This is required when the synchronous Go adapter or the Express publisher
+ * commits notifications but the process/network fails before SSE/cache fan-out
+ * is acknowledged. The row lease prevents Express and Go from publishing it
+ * concurrently; either worker can recover after the lease expires.
+ */
+async function processPendingOutboxNotificationFanout(): Promise<number> {
+  const workerId = `outbox-fanout-${process.pid}-${randomUUID()}`;
+  const event = await claimPendingOutboxNotificationFanout(workerId);
+  if (!event) return 0;
+
+  const stopHeartbeat = startNotificationFanoutLeaseHeartbeat(event.id, workerId);
+  try {
+    await publishOutboxEventNotificationsByEvent(
+      event.id,
+      `Recovered ${event.eventType}`,
+      workerId
+    );
+    logger.info('Recovered pending outbox notification fan-out', {
+      eventId: event.id,
+      eventType: event.eventType,
+    });
+  } catch (error) {
+    try {
+      await scheduleOutboxNotificationFanoutRetry(event.id, workerId, event.attempts, error);
+    } catch (retryError) {
+      logger.error('Failed to persist outbox notification fan-out retry', {
+        eventId: event.id,
+        eventType: event.eventType,
+        error,
+        retryError,
+      });
+    }
+    logger.warn('Outbox notification fan-out failed; durable notifications remain queued', {
+      eventId: event.id,
+      eventType: event.eventType,
+      error,
+    });
+  } finally {
+    stopHeartbeat();
+  }
+  return 1;
 }
 
 async function processSavedSearchMatchEvent(
@@ -557,7 +769,7 @@ async function processSavedSearchMatchEvent(
   const payload = parseSavedSearchMatchPayload(event.payload);
   const goResult = allowGoExecution ? await tryExecuteOutboxEventInGo(event, workerId) : null;
   if (goResult) {
-    await publishOutboxEventNotificationsByEvent(event.id, 'Saved-search');
+    await publishOutboxEventNotificationsByEvent(event.id, 'Saved-search', workerId);
     return;
   }
   const processed = await prisma.$transaction(async tx => {
@@ -630,14 +842,20 @@ async function processSavedSearchMatchEvent(
     }
     const acknowledged = await tx.outboxEvent.updateMany({
       where: { id: event.id, lockedBy: workerId, processedAt: null },
-      data: { processedAt: new Date(), lockedAt: null, lockedBy: null, lastError: null },
+      data: {
+        processedAt: new Date(),
+        notificationsPublishedAt: null,
+        lockedAt: new Date(),
+        lockedBy: workerId,
+        lastError: null,
+      },
     });
     if (acknowledged.count !== 1)
       throw new Error('Outbox lease lost before saved-search acknowledgement');
     return true;
   }, { maxWait: 10_000, timeout: 120_000 });
 
-  if (processed) await publishOutboxEventNotificationsByEvent(event.id, 'Saved-search');
+  if (processed) await publishOutboxEventNotificationsByEvent(event.id, 'Saved-search', workerId);
 }
 
 /**
@@ -736,7 +954,14 @@ async function processSavedSearchMatchScanEvent(
       const update = await tx.outboxEvent.updateMany({
         where: { id: event.id, lockedBy: workerId, processedAt: null },
         data: complete
-          ? { payload: nextPayload as unknown as Prisma.InputJsonValue, processedAt: new Date(), lockedAt: null, lockedBy: null, lastError: null }
+          ? {
+              payload: nextPayload as unknown as Prisma.InputJsonValue,
+              processedAt: new Date(),
+              notificationsPublishedAt: null,
+              lockedAt: new Date(),
+              lockedBy: workerId,
+              lastError: null,
+            }
           : { payload: nextPayload as unknown as Prisma.InputJsonValue },
       });
       if (update.count !== 1) throw new Error('Saved-search scan outbox lease was lost before checkpoint');
@@ -745,7 +970,7 @@ async function processSavedSearchMatchScanEvent(
 
     if (!result.owned) return;
     if (result.complete) {
-      await publishOutboxEventNotificationsByEvent(event.id, 'Saved-search scan');
+      await publishOutboxEventNotificationsByEvent(event.id, 'Saved-search scan', workerId);
       return;
     }
   }
@@ -803,8 +1028,8 @@ async function processMarketplaceOrderNotificationEvent(
           ];
         })();
 
-  const inserted = await prisma.$transaction(async tx => {
-    if (!(await tryAcquireOutboxExecutionLock(tx, event.id))) return [];
+  const processed = await prisma.$transaction(async tx => {
+    if (!(await tryAcquireOutboxExecutionLock(tx, event.id))) return false;
     const recipientIds = Array.from(new Set(recipients.map(item => item.userId)));
     const users = recipientIds.length
       ? await tx.user.findMany({
@@ -856,18 +1081,22 @@ async function processMarketplaceOrderNotificationEvent(
     }
     const acknowledged = await tx.outboxEvent.updateMany({
       where: { id: event.id, lockedBy: workerId, processedAt: null },
-      data: { processedAt: new Date(), lockedAt: null, lockedBy: null, lastError: null },
+      data: {
+        processedAt: new Date(),
+        notificationsPublishedAt: null,
+        lockedAt: new Date(),
+        lockedBy: workerId,
+        lastError: null,
+      },
     });
     if (acknowledged.count !== 1)
       throw new Error('Outbox lease lost before marketplace-order notification acknowledgement');
-    return notifications;
+    return true;
   });
 
-  await publishOutboxNotifications(
-    inserted.map(row => ({ ...row, data: row.data })),
-    event.id,
-    'Marketplace-order'
-  );
+  if (processed) {
+    await publishOutboxEventNotificationsByEvent(event.id, 'Marketplace-order', workerId);
+  }
 }
 
 /**
@@ -888,28 +1117,31 @@ async function withLeaseHeartbeat<T>(
     // PostgreSQL clock: lease expiry in claimBatch uses NOW(), so renewal must too.
     void prisma.$queryRaw<Array<{ id: string }>>`
       UPDATE "outbox_events" SET "lockedAt" = NOW()
-      WHERE "id" = ${event.id} AND "lockedBy" = ${workerId} AND "processedAt" IS NULL
+      WHERE "id" = ${event.id} AND "lockedBy" = ${workerId}
+        AND ("processedAt" IS NULL OR ("processedAt" IS NOT NULL AND "notificationsPublishedAt" IS NULL))
       RETURNING "id"
     `
       .then(async rows => {
         if (rows.length !== 1) {
-          // A delegated Go transaction may have committed the acknowledgement
-          // just before this heartbeat reached PostgreSQL. That is completion,
-          // not a stolen lease, so avoid a false-positive ownership warning.
+          // Processing is complete only after post-commit notification fan-out
+          // is acknowledged. A committed event with a null marker still belongs
+          // to this worker and must keep its lease alive through publication.
           const state = await prisma.outboxEvent.findUnique({
             where: { id: event.id },
-            select: { processedAt: true },
+            select: { processedAt: true, notificationsPublishedAt: true, lockedBy: true },
           });
-          if (state?.processedAt) {
+          if (state?.processedAt && state.notificationsPublishedAt !== null) {
             clearInterval(timer);
             return;
           }
-          logger.warn('Outbox lease heartbeat found that event ownership was lost', {
-            eventId: event.id,
-            eventType: event.eventType,
-            workerId,
-          });
-          clearInterval(timer);
+          if (state?.lockedBy !== workerId) {
+            logger.warn('Outbox lease heartbeat found that event ownership was lost', {
+              eventId: event.id,
+              eventType: event.eventType,
+              workerId,
+            });
+            clearInterval(timer);
+          }
         }
       })
       .catch(error => {
@@ -1012,7 +1244,7 @@ async function processFollowedActivityEvent(
   const payload = parseFollowedActivityPayload(event.payload);
   const goResult = allowGoExecution ? await tryExecuteOutboxEventInGo(event, workerId) : null;
   if (goResult) {
-    await publishOutboxEventNotificationsByEvent(event.id, 'Followed-activity');
+    await publishOutboxEventNotificationsByEvent(event.id, 'Followed-activity', workerId);
     return;
   }
   const processed = await prisma.$transaction(async tx => {
@@ -1079,14 +1311,20 @@ async function processFollowedActivityEvent(
     }
     const acknowledged = await tx.outboxEvent.updateMany({
       where: { id: event.id, lockedBy: workerId, processedAt: null },
-      data: { processedAt: new Date(), lockedAt: null, lockedBy: null, lastError: null },
+      data: {
+        processedAt: new Date(),
+        notificationsPublishedAt: null,
+        lockedAt: new Date(),
+        lockedBy: workerId,
+        lastError: null,
+      },
     });
     if (acknowledged.count !== 1)
       throw new Error('Outbox lease lost before notification acknowledgement');
     return true;
   }, { maxWait: 10_000, timeout: 120_000 });
 
-  if (processed) await publishOutboxEventNotificationsByEvent(event.id, 'Followed-activity');
+  if (processed) await publishOutboxEventNotificationsByEvent(event.id, 'Followed-activity', workerId);
 }
 
 interface NotificationPushDispatchRow {
@@ -1700,6 +1938,7 @@ async function pruneProcessedOutboxEvents(): Promise<number> {
       SELECT candidate."id"
       FROM "outbox_events" AS candidate
       WHERE candidate."processedAt" IS NOT NULL
+        AND candidate."notificationsPublishedAt" IS NOT NULL
         AND candidate."processedAt" < ${cutoff}
       ORDER BY candidate."processedAt" ASC
       LIMIT ${OUTBOX_RETENTION_BATCH_SIZE}
@@ -1742,6 +1981,9 @@ async function reportOutboxHealth(): Promise<void> {
   const [
     pending,
     staleReady,
+    pendingNotificationFanout,
+    staleNotificationFanout,
+    deadLetterNotificationFanout,
     repeatedFailures,
     expiredLeases,
     deadLetterCount,
@@ -1767,6 +2009,25 @@ async function reportOutboxHealth(): Promise<void> {
         availableAt: { lte: now },
         OR: [{ lockedAt: null }, { lockedAt: { lt: expiredLeaseBefore } }],
       },
+    }),
+    prisma.outboxEvent.count({
+      where: {
+        processedAt: { not: null },
+        notificationsPublishedAt: null,
+        notificationFanoutDeadLetterAt: null,
+      },
+    }),
+    prisma.outboxEvent.count({
+      where: {
+        processedAt: { lt: staleBefore },
+        notificationsPublishedAt: null,
+        notificationFanoutDeadLetterAt: null,
+        notificationFanoutAvailableAt: { lte: now },
+        OR: [{ lockedAt: null }, { lockedAt: { lt: expiredLeaseBefore } }],
+      },
+    }),
+    prisma.outboxEvent.count({
+      where: { processedAt: { not: null }, notificationsPublishedAt: null, notificationFanoutDeadLetterAt: { not: null } },
     }),
     prisma.outboxEvent.count({
       where: { processedAt: null, deadLetterAt: null, attempts: { gte: HIGH_ATTEMPT_THRESHOLD } },
@@ -1820,6 +2081,8 @@ async function reportOutboxHealth(): Promise<void> {
 
   if (
     staleReady === 0 &&
+    staleNotificationFanout === 0 &&
+    deadLetterNotificationFanout === 0 &&
     repeatedFailures === 0 &&
     expiredLeases === 0 &&
     deadLetterCount === 0 &&
@@ -1835,6 +2098,9 @@ async function reportOutboxHealth(): Promise<void> {
     pendingCount: pending._count._all,
     oldestPendingCreatedAt: pending._min.createdAt,
     maxPendingAttempts: pending._max.attempts,
+    pendingNotificationFanoutCount: pendingNotificationFanout,
+    staleNotificationFanoutCount: staleNotificationFanout,
+    deadLetterNotificationFanoutCount: deadLetterNotificationFanout,
     staleReadyCount: staleReady,
     repeatedFailureCount: repeatedFailures,
     expiredLeaseCount: expiredLeases,
@@ -1974,7 +2240,29 @@ export async function processOutboxBatch(
       });
     } catch (error) {
       try {
-        await markRetry(event, workerId, error);
+        // A notification-producing event may already have committed its domain
+        // writes and notification rows before the post-commit SSE/cache callback
+        // fails. Its normal processing retry predicate (processedAt IS NULL) no
+        // longer matches, so schedule the dedicated fan-out retry instead of
+        // waiting for the 120-second lease to expire.
+        const state = await prisma.outboxEvent.findUnique({
+          where: { id: event.id },
+          select: { processedAt: true, notificationsPublishedAt: true, lockedBy: true, notificationFanoutAttempts: true },
+        });
+        if (
+          state?.processedAt &&
+          state.notificationsPublishedAt === null &&
+          state.lockedBy === workerId
+        ) {
+          await scheduleOutboxNotificationFanoutRetry(
+            event.id,
+            workerId,
+            state.notificationFanoutAttempts + 1,
+            error
+          );
+        } else {
+          await markRetry(event, workerId, error);
+        }
       } catch (retryPersistenceError) {
         // The event remains unacknowledged. Once its lease expires another worker
         // can reclaim it; do not mislabel this as a successfully scheduled retry.
@@ -1999,6 +2287,10 @@ export async function runOutboxWorker(shouldStop: () => boolean = () => false): 
     const primaryConfigured =
       process.env.GO_WORKER_OUTBOX_PRIMARY_ENABLED?.trim().toLowerCase() === 'true';
     const goPrimaryActive = await isGoOutboxPrimaryActive();
+    const notificationFanoutCount = await processPendingOutboxNotificationFanout().catch(error => {
+      logger.error('Pending outbox notification-fanout recovery failed', { error });
+      return 0;
+    });
     // When primary mode is configured but Go reports unavailable/ineligible,
     // Express must run its local handlers immediately. Do not proxy each event
     // back to the failed Go service and wait for its 95-second request timeout.
@@ -2062,7 +2354,7 @@ export async function runOutboxWorker(shouldStop: () => boolean = () => false): 
           });
       }
     }
-    if (count === 0 && pushDispatchCount === 0) {
+    if (count === 0 && pushDispatchCount === 0 && notificationFanoutCount === 0) {
       // Idle: back off 1s → 2s → 5s → 10s (max).
       idleStreak += 1;
       const delay = IDLE_BACKOFF_MS[Math.min(idleStreak - 1, IDLE_BACKOFF_MS.length - 1)];

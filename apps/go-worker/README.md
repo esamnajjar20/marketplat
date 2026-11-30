@@ -9,7 +9,7 @@ This is a separately deployable Go worker for maintenance, scheduling, and backg
 
 - Serves `GET /healthz` for deployment health checks.
 - Serves protected maintenance, reporting, Redis-buffer, outbox, admin-export, and sales-insights endpoints. Every internal endpoint requires `Authorization: Bearer <GO_WORKER_TOKEN>`.
-- When `GO_WORKER_OUTBOX_ENABLED=true`, runs the primary transactional Outbox consumer in the Go process: atomic claims, 120-second leases, 30-second heartbeat, bounded retries/backoff, dead-letter quarantine, queue health, and processed-event retention. Express automatically resumes polling when the Go status endpoint is unavailable/disabled or pending events include a type not yet allowlisted in Go.
+- When `GO_WORKER_OUTBOX_ENABLED=true`, runs the primary transactional Outbox consumer in the Go process: atomic claims, 120-second leases, 30-second heartbeat, bounded processing retries/backoff, dead-letter quarantine, durable post-commit notification fan-out recovery, queue health, and processed-event retention. Express automatically resumes polling when the Go status endpoint is unavailable/disabled or pending events include a type not yet allowlisted in Go.
 - Rebuilds compact UTC daily analytics rollups in bounded per-day transactions; raw events remain the source of truth and rollup coverage is tracked separately.
 - Deletes expired rows from `analytics_events` in bounded batches (default 5,000), using the retention window supplied by Express so fallback semantics remain aligned.
 - Uses a process-local fast gate plus a PostgreSQL advisory lock so duplicate requests are rejected immediately and separate Go worker instances cannot overlap the same task.
@@ -46,7 +46,7 @@ Cloudinary performs the configured upload-time transformations.
 The daily Go scheduler also includes `report:cleanup-media-assets`; the dedicated
 `.github/workflows/media-cleanup.yml` backstop invokes Go four times per day and
 runs the Express/Prisma fallback when Go is unavailable. Both paths share
-advisory lock `731904302`.
+advisory lock `731904306`.
 
 Apply migration `20261102130000_add_media_cleanup_queue` before deploying the API
 and Go worker versions together. Set `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`,
@@ -88,18 +88,20 @@ is opt-in at the UI level and the panel shows an explicit read-only notice.
 ## Read-only Fraud Abuse Monitor (moderator-triggered)
 
 The protected `POST /internal/fraud/monitor/scan` endpoint performs one bounded,
-read-only, repeatable-read snapshot over the existing `reports`, `users`, and
-`fraud_signals` tables. The authenticated Express route is
+read-only, repeatable-read snapshot over the existing `reports`, `users`, `ads`,
+`analytics_events`, and `fraud_signals` tables. The authenticated Express route is
 `POST /admin/fraud/monitor/scan` (MODERATOR+). The admin Fraud page exposes a
 manual scan panel and a separate aggregate-only history view; reading the page
 loads history but does not launch a scan.
 
-Four conservative patterns are reported: a reporter with at least 8 pending
+Six conservative patterns are reported: a reporter with at least 8 pending
 reports across at least 5 targets in 24 hours; a target with at least 5 distinct
 pending reporters whose reports arrived within a two-hour span during the last
 6 hours; a user account created in the last 48 hours that filed at least 3
-pending reports across distinct targets in the last 24 hours; and a user with
-at least 6 unreviewed fraud signals in the last 24 hours. Each result returns
+pending reports across distinct targets in the last 24 hours; a user with at
+least 6 unreviewed fraud signals in the last 24 hours; a new account with at
+least 4 active ads created in 24 hours; and a signed-in user with at least 30
+contact clicks across 12 distinct ads in 15 minutes. Each result returns
 an exact case count and up to 10 samples containing opaque IDs, counts, and
 relevant timestamps only. No report notes, contact details, names, or emails
 are returned.
@@ -142,17 +144,32 @@ along with the report index before release. `/internal/diagnostics` now reports
 `fraudMonitoring` as ready only when the source tables, report index, and both
 history tables are present.
 
+## Outbound Webhook Delivery
+
+The worker can deliver a privacy-minimal, HMAC-SHA256-signed projection of selected completed Outbox events to one operator-configured HTTPS endpoint. It is disabled by default. Configure `GO_WORKER_WEBHOOK_URL` and `GO_WORKER_WEBHOOK_SECRET` together; use a random secret with at least 32 characters. The destination is deployment-controlled, HTTPS-only outside loopback development, and URL query strings are rejected so credentials are not exposed through request errors.
+
+The durable `webhook_deliveries` queue is created by migration `20261130150000_add_webhook_delivery_queue`. It uses `SKIP LOCKED`, per-delivery lease tokens, bounded batches, 12 attempts with exponential backoff, a terminal `DEAD` state, and 30-day retention for successful deliveries. Delivery is at-least-once, so consumers must validate the HMAC against the raw request body and persist the `Idempotency-Key` before acknowledging. The worker sends only event identity, type, aggregate identity and occurrence time; it never forwards the original Outbox payload.
+
+See [`WEBHOOKS-AR.md`](./WEBHOOKS-AR.md) for the signed request contract, receiver verification example, allowed event types, retry behavior, monitoring endpoint and Prometheus metrics. The protected `GET /internal/webhooks/delivery/status` endpoint reports queue counters. Keep the configured endpoint and secret in deployment secrets, never source control.
+
+## Abandoned Direct-Upload Cleanup
+
+The media cleanup worker now sweeps expired `PENDING` `direct_upload_intents` after a 24-hour grace period and atomically moves their Cloudinary `publicId` values into the existing `media_cleanup_jobs` queue. The sweep is capped at 100 intents per run and uses `FOR UPDATE SKIP LOCKED`; `CONSUMED` intents are never selected. Go and Express fallback use the same bounded SQL behavior. The existing explicit-ID Cloudinary delete worker remains the only component that performs deletion—there is no folder-wide scan.
+
 ## Environment
 
 - `GO_WORKER_DATABASE_URL` — preferred dedicated connection string. If unset, the worker uses `DIRECT_URL`, then `DATABASE_URL`. Use a direct/session PostgreSQL connection because the worker uses a session-level advisory lock; avoid transaction-pooler URLs for this worker.
 - `GO_WORKER_TOKEN` — long random secret, shared with the API service. It protects the worker routes and the Go-to-API scheduler callback.
-- `GO_WORKER_API_URL` — HTTPS origin of the Express API, reachable from the Go service (for example `https://marketplat-nz19.onrender.com`). Go uses it for the allowlisted scheduled-job adapter and best-effort post-commit SSE/unread-cache callbacks; do not include a path, query, or credentials.
-- `GO_WORKER_OUTBOX_ENABLED` — optional, defaults to `false`. Set to `true` only after the API callback routes are deployed and both services share the same database, Redis cache configuration, and `GO_WORKER_TOKEN`. Go then becomes the primary Outbox poller; Express remains the automatic fallback.
+- `GO_WORKER_API_URL` — HTTPS origin of the Express API, reachable from the Go service (for example `https://marketplat-nz19.onrender.com`). Go uses it for the allowlisted scheduled-job adapter and durable, paginated post-commit notification fan-out callbacks; do not include a path, query, or credentials.
+- `GO_WORKER_OUTBOX_ENABLED` — optional, defaults to `false`. Set to `true` only after Prisma migration `20261129190000_outbox_notification_fanout_retries` has been applied, the API callback routes are deployed, and both services share the same database, Redis cache configuration, and `GO_WORKER_TOKEN`. Go then becomes the primary Outbox poller; Express remains the automatic fallback and can recover pending notification fan-out.
 - On the **API service**, set `GO_WORKER_OUTBOX_PRIMARY_ENABLED=true` in the same rollout to allow Express to pause its source-Outbox polling only after the protected Go status endpoint confirms coverage. It defaults to disabled so an optional/sleeping Go service is not polled while idle.
+- `GO_WORKER_WEBHOOK_URL` and `GO_WORKER_WEBHOOK_SECRET` — optional pair for one outbound webhook consumer. Use an HTTPS URL without credentials/query/fragment and a random signing secret of at least 32 characters. The worker delivers selected completed Outbox events with HMAC-SHA256; see `WEBHOOKS-AR.md`.
+- `GO_WORKER_SEARCH_INDEX_ENABLED` — optional refresh worker for catalog autocomplete and privacy-filtered search trends; apply `20261102110000_search_suggestion_materialized_index`, `20261130130000_search_query_trends_projection`, and `20261130190000_harden_search_trend_privacy` first.
+- `GO_WORKER_RECOMMENDATION_INDEX_ENABLED` — opt-in refresh worker for the rebuildable co-view item-affinity projection; apply `20261130170000_recommendation_item_affinity_projection` first.
 - `GO_WORKER_ADDR` — optional, defaults to `:8081`.
 - `ANALYTICS_RETENTION_DAYS` — optional startup default (90). The Express caller sends its validated `retentionDays` on each job, and Go uses that value so the primary and fallback paths share the same policy. Valid range: 1–3650.
 - `ANALYTICS_RETENTION_BATCH_SIZE` — optional, defaults to `5000` (valid range: 1–50000).
-- `DB_MAX_OPEN_CONNS` — optional, defaults to `2`. For the Outbox background consumer, keep this at `2` or higher so its lease heartbeat can renew ownership while event work is active. When both Go Outbox and Go Push Dispatch are enabled, use at least `4` so their independent leases and database work do not starve one another. If both consumers are disabled, other maintenance jobs can use `1` for the smallest connection footprint.
+- `DB_MAX_OPEN_CONNS` — optional, defaults to `2`. Minimums depend on independently enabled workers: Outbox alone or webhook alone `2`; Outbox+webhook or Push+webhook `3`; Outbox+Push `4`; Outbox+Push+webhook `5`. Enabling the recommendation index reserves one additional connection: index alone `2`; index plus one independent worker `3`; index plus any two of Outbox/Push/webhook `4` or `5` according to the pair (Outbox+Push+index `5`); all four together `6`. Keep extra headroom for HTTP handlers and unrelated DB activity; do not treat these minimums as capacity recommendations.
 - `GO_WORKER_BUFFER_REDIS_URL` — preferred dedicated Redis URL for the Go activity/views buffers (`redis://` or `rediss://`). It must match the API's `REDIS_BUFFER_URL`; Go also accepts the shared `REDIS_BUFFER_URL` directly. If both are unset, the legacy `GO_WORKER_REDIS_URL`, `REDIS_URL` or `REDIS_HOST` settings remain supported.
 - `GO_WORKER_BUFFER_REDIS_HOST/PORT/USERNAME/PASSWORD/TLS/DB` — host/ACL/TLS alternative for the buffer service (when using host/port mode, configure the equivalent API endpoint/credentials too). The previous `GO_WORKER_REDIS_*` names are backward-compatible aliases. The RESP client uses bounded network timeouts and supports Redis ACL AUTH and TLS.
 - `GO_WORKER_CACHE_REDIS_URL` (or shared `REDIS_CACHE_URL`) — optional dedicated SWR cache Redis URL (`redis://` or `rediss://`) for `CACHE_GENERATION_BUMP` outbox events. Without it, `REDIS_CACHE_HOST` or the primary Redis config is used. The worker also accepts `GO_WORKER_CACHE_REDIS_HOST/PORT/USERNAME/PASSWORD/TLS` and the API-compatible `REDIS_CACHE_HOST/PORT/USERNAME/PASSWORD/TLS` variables.
@@ -171,9 +188,18 @@ consumers use the same PostgreSQL `SKIP LOCKED` claim and `lockedBy` lease
 fields, so a temporary Go outage falls back without introducing a second
 independent queue.
 
-Go owns event claiming, the lease heartbeat, retry scheduling, quarantine,
-health checks, and pruning of processed Outbox rows. The event transaction
-still commits notification rows and durable push-dispatch intents atomically.
+Go owns source-event claiming, the lease heartbeat, retry scheduling,
+quarantine, health checks, and pruning of processed Outbox rows. For
+`SAVED_SEARCH_MATCH_NOTIFICATION` and `FOLLOWED_ACTIVITY_NOTIFICATION`, it
+commits notification rows and durable push-dispatch intents atomically, then
+keeps the event lease and `notificationsPublishedAt` marker pending until the
+notification rows have been paged to Express. Express runs the shared
+unread-cache/SSE lifecycle and acknowledges the marker only after the callback
+has completed. A second recovery poller in each service can reclaim stale
+fan-out leases, so a worker restart or a lost callback response does not leave
+those events permanently stranded. Events processed entirely by Express use
+the same marker protocol for saved-search scans and marketplace-order
+notifications. Push delivery remains on the durable push-dispatch worker.
 Express retains the process-aware Redis/SSE publisher and unread-count cache
 invalidation through the bounded internal callback. The Express worker
 continues to process source Outbox events whenever Go is unavailable or
@@ -186,8 +212,10 @@ JSON parser limit.
 The Go service requires `GO_WORKER_API_URL`, `GO_WORKER_TOKEN`, and the same
 cache Redis connection used by Express for `CACHE_GENERATION_BUMP`. If these
 are missing, Go refuses to start with Outbox enabled rather than claim events
-whose post-commit/cache work it cannot complete. No new database migration is
-required; existing Outbox and idempotency-ledger tables are reused.
+whose post-commit notification fan-out it cannot complete. Apply Prisma migration
+`20261129190000_outbox_notification_fanout_retries` before enabling this worker;
+Go readiness checks for the `notificationsPublishedAt` column and its supporting
+index. The existing Outbox and idempotency-ledger tables are otherwise reused.
 
 ## Go-owned analytics ingestion and summary reads
 
@@ -195,22 +223,31 @@ The public `POST /analytics/events` contract stays in Express: it applies the
 existing unauthenticated rate limit and Zod validation, and resolves an
 optional verified user ID. Express then sends the bounded batch to Go at
 `POST /internal/analytics/events`. Go revalidates the event allowlist, session
-IDs, metadata object size, paths/referrers, and batch size before writing to
-`analytics_events` in one PostgreSQL statement.
+IDs, metadata object size, paths/referrers, and batch size, then appends the
+events to the shared Redis `analytics_buffer:pending` list. It does not write
+analytics rows synchronously on the public request path. The API asks Go to
+flush this queue every 10 seconds through
+`POST /internal/jobs/analytics-buffer-flush`; each run processes at most five
+500-event batches, after replaying up to five staged inflight batches.
 
 Each client event has a stable `eventId`. Express generates one for older
 clients that do not send it. The write path uses a dedicated
 `requestJsonWithGoIdempotentFallback` helper (separate from the read-only Go
 fallback helper) and a batch idempotency key derived from the sorted event IDs.
-That value is used as the existing `analytics_events.id` primary key, so a
-successful Go insert with a lost HTTP response can safely fall back to Express
-using the same IDs and `createMany(skipDuplicates: true)`. Go does not blindly
-retry a write; it invokes the Express fallback once, and the database primary
-key is the durable idempotency boundary. The Go request timeout is 1.5 seconds
-so a sleeping/unavailable worker does not stall the analytics beacon for the
-long timeout used by read-only admin summaries. No schema migration is
-required. The browser beacon remains best-effort and still receives the same
-HTTP 202 contract even when both writers are unavailable.
+That value is used as the existing `analytics_events.id` primary key. The
+queue's `analytics_buffer:inflight` hash is staged before the pending list is
+trimmed. A worker inserts each batch with `ON CONFLICT DO NOTHING`, then
+acknowledges the Redis entry only after the database write succeeds. Replaying
+a batch after an ambiguous commit is therefore safe. Malformed events are
+preserved in `analytics_buffer:dead_letter` for inspection; repeated event IDs
+are treated as duplicates, not as corrupt events. The pending queue is capped
+at 5,000 events; when Redis is unavailable or the queue is full, Express
+falls back to `createMany(skipDuplicates: true)` using the same IDs. The
+PostgreSQL primary key remains the durable idempotency boundary. The Go request
+timeout is 1.5 seconds so a sleeping/unavailable worker does not stall the
+analytics beacon for the long timeout used by read-only admin summaries. No
+additional analytics-table migration is required for this buffer. The browser
+beacon remains best-effort and retains its existing HTTP 202 contract.
 
 The admin-only `GET /admin/analytics/summary` route remains authenticated by
 Express. After its existing date-range validation, Express requests
@@ -403,6 +440,24 @@ DATABASE_URL='postgresql://...' GO_WORKER_TOKEN='replace-with-a-long-random-secr
 
 In another terminal, run the API with `GO_WORKER_URL=http://localhost:8081` and the same token, and run the Go worker with `GO_WORKER_API_URL=http://localhost:4000` (or the API's local origin). To exercise the old Express fallback, leave `GO_WORKER_URL` unset in the API/GitHub runner.
 
+## Go integration tests
+
+The integration build tag exercises real PostgreSQL/Redis recovery and the
+search/recommendation materialized-view migrations. Run them against disposable
+services (the tests create and drop isolated PostgreSQL schemas; Activity
+buffer integration uses Redis database 15):
+
+```bash
+cd apps/go-worker
+MARKETPLAT_TEST_DATABASE_URL='postgresql://postgres:postgres@localhost:5432/marketplat_go_test?sslmode=disable' \
+MARKETPLAT_TEST_REDIS_ADDR='127.0.0.1:6379' \
+go test -tags=integration -race ./internal/activitybuffer ./internal/outboxworker ./internal/searchindex ./internal/recommendationindex
+```
+
+GitHub Actions runs the same package set in `go-worker-integration` with
+PostgreSQL and Redis service containers. This suite is separate from ordinary
+unit tests so local development does not require those services.
+
 ## Operational caveat
 
 This moves selected batch execution, digest aggregation, admin CSV generation, and sales-insights aggregation out of the Express process, reducing Node-side memory and event-loop work. The sales-insights fast path reads at most the same deterministic 5,000 sale-item sample as the Express fallback; both implementations use ascending `createdAt,id` order for that sample. PostgreSQL remains shared with Express on Aiven, so SQL CPU, I/O, locks, and WAL are not offloaded to a separate database. Measure job duration, database CPU, lock waits, and WAL volume before expanding this worker; keep this as a staged rollout rather than moving every scheduled or request-path task at once.
@@ -431,11 +486,12 @@ Phase 6 extends the worker beyond retention and reports. The following routes ar
 | Daily sales reminder, overdue debt, overdue installments, weekly sales report | `/internal/jobs/sales-daily-reminder`, `/sales-debt-reminder`, `/sales-overdue-installments`, `/weekly-sales-report` | scheduled; idempotent notification + push-dispatch writes in one transaction |
 | User activity buffer flush | `/internal/jobs/activity-buffer-flush` | Express continues appending to Redis every request; Go drains up to 500 entries into PostgreSQL per run |
 | Ad views buffer flush | `/internal/jobs/views-buffer-flush` | Express continues INCR/dedup in Redis; Go drains counters in bounded SCAN batches and applies set-based SQL updates |
-| Selected transactional outbox events | `/internal/outbox/execute-event` | Go handles `USER_ACTIVITY_RECORD`, `SAVED_SEARCH_MATCH_NOTIFICATION`, `FOLLOWED_ACTIVITY_NOTIFICATION`, and `CACHE_GENERATION_BUMP`; Express still owns leases/heartbeats, unread-cache invalidation for notification events, SSE and provider delivery; Go handles cache-generation invalidation |
+| Selected transactional outbox events | `/internal/outbox/execute-event` | Go handles `USER_ACTIVITY_RECORD`, `SAVED_SEARCH_MATCH_NOTIFICATION`, `FOLLOWED_ACTIVITY_NOTIFICATION`, and `CACHE_GENERATION_BUMP`; notification-producing events retain a lease after the database commit and are not considered fully published until their durable notification rows have been paged through the Express notification lifecycle; Go and Express can recover pending fan-out using the `notificationsPublishedAt` marker, while push delivery remains on the durable push-dispatch worker; Go handles cache-generation invalidation |
 
 `SAVED_SEARCH_MATCH_SCAN` is intentionally Express-only: it keyset-pages the saved-search table and checkpoints the cursor in the outbox payload after each committed notification batch. It is not added to the Go event allowlist because its resumable scan state is managed by the Node worker.
+The durable notification-fan-out handoff requires Prisma migration `20261129190000_outbox_notification_fanout_retries` before enabling Go Outbox primary mode. The migration adds `outbox_events.notificationsPublishedAt`; Go readiness deliberately refuses to start its Outbox worker until this column exists. Keep completed-event retention conditional on this marker being non-NULL so an event with committed notification rows cannot be pruned before its post-commit fan-out is acknowledged.
 
-Both Redis buffer routes use the shared buffer service (`GO_WORKER_BUFFER_REDIS_URL` / `REDIS_BUFFER_URL`, or the legacy `GO_WORKER_REDIS_URL` / `REDIS_URL`) and keep request-path Redis writes in Express. Activity rows popped by Go are requeued with an independent, three-second compensation context if PostgreSQL rejects the insert or the driver cannot report affected rows; their stable activity idempotency keys make an ambiguous insert retry safe. This closes the HTTP-cancellation compensation gap, but activity still uses destructive `LPOP`: a hard process crash after the pop and before insert/requeue can lose that batch until a processing-list/ack protocol is implemented. View counters are first moved atomically into `views_buffer:inflight` before the source counters are deleted. Go and Express then apply each staged batch in a PostgreSQL transaction that inserts a unique `view_buffer_flush_batches` receipt alongside the ad increments. The Redis inflight entry is acknowledged only after the DB transaction commits. This makes staged batches recoverable across worker process crashes, ambiguous DB commits, lost HDEL replies, and Go-to-Express fallback, provided Redis itself retains the inflight hash. The no-TTL `views_buffer:inflight` key must be protected from eviction, and the provider's persistence/restart behaviour must be verified. Receipt rows are retained as replay tombstones; do not delete them without a cleanup process that also verifies the corresponding Redis inflight entry is absent. The Express fallback acquires the identical advisory lock, so it cannot overlap a Go process that is still completing after the API HTTP timeout.
+Both Redis buffer routes use the shared buffer service (`GO_WORKER_BUFFER_REDIS_URL` / `REDIS_BUFFER_URL`, or the legacy `GO_WORKER_REDIS_URL` / `REDIS_URL`) and keep request-path Redis writes in Express. Activity batches are moved atomically from `activity_buffer:pending` into `activity_buffer:inflight` before the source list is trimmed. Go and Express both replay the staged payload into PostgreSQL with stable activity idempotency keys, then remove the inflight hash entry only after the database write succeeds. An ambiguous insert or lost HDEL reply is safe to replay because `skipDuplicates` / `ON CONFLICT DO NOTHING` uses the same idempotency key. The inflight hash has no TTL and must be protected from eviction; verify the Redis provider's persistence/restart behaviour. View counters are likewise moved atomically into `views_buffer:inflight` before the source counters are deleted. Go and Express then apply each staged batch in a PostgreSQL transaction that inserts a unique `view_buffer_flush_batches` receipt alongside the ad increments. The Redis inflight entry is acknowledged only after the DB transaction commits. Both inflight hashes must be protected from eviction, and provider persistence/restart behaviour must be verified. Receipt rows are retained as replay tombstones; do not delete them without a cleanup process that also verifies the corresponding Redis inflight entry is absent. Express and Go use the same advisory lock for each buffer route, so they cannot flush the same buffer concurrently during an API timeout or worker handoff.
 
 The sales notification workflow `.github/workflows/sales-notifications.yml` now triggers hourly; the API script selects jobs using `Asia/Gaza` local time. Configure `GO_WORKER_URL` and `GO_WORKER_TOKEN` in GitHub Actions secrets, using a public HTTPS Go URL reachable from the runner. The Render Express service should use its private service URL when supported.
 
@@ -729,7 +785,7 @@ is bounded. Until the first successful Go refresh, the API automatically uses
 the original four live source queries. The first refresh populates the view;
 subsequent refreshes use `REFRESH MATERIALIZED VIEW CONCURRENTLY`, so readers
 continue seeing the previous committed snapshot while PostgreSQL builds the new
-one. Refreshes are guarded by PostgreSQL session advisory lock `731904303` and
+one. Refreshes are guarded by PostgreSQL session advisory lock `731904307` and
 run every 10 minutes while the opt-in worker is enabled.
 
 Configure the Go service with `GO_WORKER_SEARCH_INDEX_ENABLED=true` to enable
@@ -745,6 +801,45 @@ Express falls back to the original live SQL queries. The existing Redis and
 in-process suggestion caches remain in place. Because Render Free instances can
 sleep, the Go refresh loop is not a guaranteed scheduler: the API fallback is
 intentional and keeps autocomplete functional when Go is asleep or unavailable.
+
+## Co-view recommendation projection
+
+The Go worker can maintain `recommendation_item_affinity_mv`, a rebuildable
+item-to-item projection consumed by the existing Express recommendation
+service on ad, product, and service-listing detail pages. It uses AD_VIEW,
+PRODUCT_VIEW, and SERVICE_VIEW events from the same browser session, with a
+30-minute pair window and a 30-day source window. Repeated views of the same
+item in one session count once; at most ten distinct items of each type per
+session participate; a pair must appear in at least two distinct sessions;
+and each source item keeps at most 40 related items.
+
+The view stores aggregate item IDs, distinct-session counts, and the latest
+co-view time only. It never stores user IDs or session IDs. Express rechecks
+current item status, moderation visibility, seller suspension, store status,
+and optional service type before returning any candidate. If the projection is
+not available, existing category and trending recommendations remain the
+fallback.
+
+Apply Prisma migration
+`20261130170000_recommendation_item_affinity_projection` first. Then enable
+`GO_WORKER_RECOMMENDATION_INDEX_ENABLED=true`; this runs in the same serial
+index-maintenance loop as autocomplete refreshes, avoiding two simultaneous
+long-lived index refresh connections. Verify the first successful population
+through the protected `GET /internal/recommendations/index-status` endpoint.
+Only then set `RECOMMENDATIONS_COVIEW_ENABLED=true` in the API. Co-view results
+are capped at roughly 30% of a detail-page rail (with a one-item minimum for
+very short rails); the rest remains filled by the existing
+category, city, followed-store, and trending signals. When other independent
+workers are enabled, `DB_MAX_OPEN_CONNS` validation reserves one additional
+connection for the long-running index refresh (for example, outbox + index
+requires at least 3; outbox + push + webhook + index requires at least 6).
+The protected manual refresh endpoint is
+`POST /internal/jobs/recommendation-index-refresh` with body `{}`.
+
+The worker refreshes every ten minutes. The source window is rolling, so
+relationships naturally expire from the next rebuilt generation after their
+source events age beyond 30 days. This is a ranking signal, not a replacement
+for per-user category personalization, city preferences, or trending fallback.
 
 ## Optional Smart Gateway multi-service routing
 
@@ -832,3 +927,110 @@ scheduled health scan, Cron, alarm, or warmup added by this integration.
 ### Gateway load signal
 
 The HTTP server adds `X-MP-Worker-Active-Requests` to authenticated `/internal/*` responses. The count includes requests currently handled by this process and active units of background work (Outbox claims, Push Dispatch claims, and search-index refreshes). The Cloudflare Smart Gateway consumes this process-local concurrency signal (it is removed before the response returns to Express) together with response latency and failure EWMA. The signal is observational only; it does not change job ownership or database lease semantics. Outbox and Push Dispatch replicas naturally share work through PostgreSQL `FOR UPDATE SKIP LOCKED` plus per-item leases/heartbeats; scheduled jobs protected by advisory locks remain single-owner to prevent duplicate execution.
+
+## Search query trends and seller product CSV (opt-in API features)
+
+The search suggestion worker now refreshes two projections under the same
+PostgreSQL advisory lock and publishes one freshness timestamp only after both
+refreshes complete:
+
+- `search_suggestions_mv`: product/store/category autocomplete entities.
+- `search_query_trends_mv`: popular search phrases from the rolling 14-day
+  window. A phrase is eligible only after at least five distinct sessions have
+  searched it. Email-like values, URLs, phone-only values, and control
+  characters are excluded. The API keeps catalog entities ahead of these
+  lower-priority phrase suggestions.
+
+Apply Prisma migration
+`20261130130000_search_query_trends_projection` in addition to the original
+`20261102110000_search_suggestion_materialized_index` migration before enabling
+`GO_WORKER_SEARCH_INDEX_ENABLED=true`. Until both views have been refreshed,
+`GET /search/suggestions` falls back to live catalog queries. The protected
+`GET /internal/search/index-status` response now includes `trendingRows`.
+
+### Seller product catalog export
+
+The authenticated Express route is:
+
+```http
+GET /products/export.csv?storeId=<store-id-or-slug>
+```
+
+It checks the caller's `manageProducts` store capability before using the Go
+worker. Go streams a keyset-paginated catalog export (500 rows per database
+batch); if Go is unavailable before streaming begins, Express uses the Prisma
+fallback. The CSV is UTF-8 with BOM and protects spreadsheet formula-like
+cells.
+
+### Seller inventory CSV import
+
+The authenticated and verified-email route is:
+
+```http
+POST /products/import/inventory?storeId=<store-id-or-slug>
+Content-Type: text/csv
+
+productId,price,discountPrice,wholesalePrice,wholesaleMinQty,stockQuantity
+<existing-product-id>,120,99,80,5,12
+```
+
+The file is limited to 1 MiB and 250 product rows. `productId` is required;
+editable columns are price, discount price, wholesale price/minimum quantity,
+and stock quantity. Empty cells mean “leave unchanged.” The file is fully
+parsed and validated before any update. Every ID is preflight-checked against
+the selected store before processing starts. Each accepted row is then passed
+through the existing Express `productsService.updateProduct` path so normal
+store authorization, pricing invariants, stock movements, cache invalidation,
+activity logging, fraud scoring, and restock notifications remain in force.
+This is not one all-or-nothing transaction across all rows: a product-specific
+business-rule failure is reported in the response while later rows continue.
+The endpoint only updates existing products; it does not create products or
+upload images. Blank values cannot be used to clear an existing optional price.
+
+The Go import endpoint only performs bounded, read-only CSV parsing and
+validation; it never writes product rows. Express remains authoritative for
+user authorization and all product mutations.
+
+### Recommendations remain in Express
+
+MarketPlat already has a personalized recommendation engine in
+`apps/api/src/modules/discovery/recommendations`. It remains the source of
+truth for per-user ranking and eligibility. Do not add a second independent Go
+ranking engine unless a later measured workload justifies a shared, versioned
+ranking contract; the current Go expansion complements discovery with
+privacy-filtered autocomplete phrases rather than duplicating product
+recommendation rules.
+
+
+## Low-resource runtime profile
+
+The worker is intentionally opt-in: Outbox, Push Dispatch, search indexing,
+recommendation indexing, and webhook delivery remain disabled unless their
+feature flags are enabled. Keep only the worker roles needed by the deployment
+active; Express remains the HTTP/business-logic owner and fallback.
+
+Go 1.25+ automatically sizes its default `GOMAXPROCS` from container CPU limits.
+Do not hard-code it unless the host does not expose CPU quotas correctly. For a
+small single-vCPU container, an operator may explicitly set `GOMAXPROCS=1`.
+`GOMEMLIMIT` is also supported by the Go runtime; set it to roughly 70–80% of
+the container memory limit (for example `GOMEMLIMIT=160MiB` only on a container
+with at least 200MiB available). Do not copy that example blindly to a smaller
+container. Keep `GOGC` at its default unless profiling demonstrates a reason to
+change the CPU/heap trade-off.
+
+Search and recommendation projections are checked every five minutes but are
+rebuilt only after twenty minutes have elapsed since the last successful
+refresh. This reduces full projection rebuilds while keeping the shared
+30-minute API freshness contract. Status row counts are PostgreSQL planner
+estimates after `ANALYZE`, not exact counts; they are diagnostics only.
+
+Push target concurrency scales to twice the container-aware `GOMAXPROCS`,
+with a floor of two and a ceiling of ten. Webhook polling backs off to ten
+seconds while idle and immediately resumes draining when work is found.
+Prometheus's example scrape interval is 30 seconds to reduce repeated database
+and Redis diagnostics traffic.
+
+
+## Resource-efficient deployment
+
+See [`PERFORMANCE-OPTIMIZATION-AR.md`](./PERFORMANCE-OPTIMIZATION-AR.md) for the resource profile, DB/Redis pool sizing, worker enablement strategy, and verification limits. Optional background consumers remain disabled by default.

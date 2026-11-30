@@ -258,22 +258,35 @@ func (c *Conn) Do(ctx context.Context, args ...string) (any, error) {
 			<-cancelDone
 		}
 	}()
-	var request strings.Builder
-	request.WriteByte('*')
-	request.WriteString(strconv.Itoa(len(args)))
-	request.WriteString("\r\n")
-	for _, arg := range args {
-		request.WriteByte('$')
-		request.WriteString(strconv.Itoa(len([]byte(arg))))
-		request.WriteString("\r\n")
-		request.WriteString(arg)
-		request.WriteString("\r\n")
-	}
-	if _, err := c.writer.WriteString(request.String()); err != nil {
+	// Stream RESP directly into the buffered socket writer. Building a complete
+	// command string first allocated a strings.Builder buffer and then copied it
+	// again through String/WriteString on every Redis operation. Strings are
+	// already byte sequences, so len(arg) is the correct RESP bulk length.
+	if err := writeRESPInt(c.writer, '*', len(args)); err != nil {
 		if ctx.Err() != nil {
 			return nil, ctx.Err()
 		}
 		return nil, err
+	}
+	for _, arg := range args {
+		if err := writeRESPInt(c.writer, '$', len(arg)); err != nil {
+			if ctx.Err() != nil {
+				return nil, ctx.Err()
+			}
+			return nil, err
+		}
+		if _, err := c.writer.WriteString(arg); err != nil {
+			if ctx.Err() != nil {
+				return nil, ctx.Err()
+			}
+			return nil, err
+		}
+		if _, err := c.writer.WriteString("\r\n"); err != nil {
+			if ctx.Err() != nil {
+				return nil, ctx.Err()
+			}
+			return nil, err
+		}
 	}
 	if err := c.writer.Flush(); err != nil {
 		if ctx.Err() != nil {
@@ -286,6 +299,21 @@ func (c *Conn) Do(ctx context.Context, args ...string) (any, error) {
 		return nil, ctx.Err()
 	}
 	return value, err
+}
+
+// writeRESPInt writes a RESP marker, decimal length, and trailing CRLF
+// without formatting allocations.
+func writeRESPInt(writer *bufio.Writer, marker byte, value int) error {
+	if err := writer.WriteByte(marker); err != nil {
+		return err
+	}
+	var buffer [20]byte
+	encoded := strconv.AppendInt(buffer[:0], int64(value), 10)
+	if _, err := writer.Write(encoded); err != nil {
+		return err
+	}
+	_, err := writer.WriteString("\r\n")
+	return err
 }
 
 func readReply(reader *bufio.Reader, depth int) (any, error) {

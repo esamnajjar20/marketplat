@@ -1,4 +1,5 @@
 import { reportBackgroundFailure } from '../../../shared/jobs/backgroundTask';
+import { viewsBuffer } from '../../../shared/buffers/viewsBuffer';
 import { prisma } from '../../../config/prisma';
 import { FollowTargetType } from '@prisma/client';
 import { ServiceListing } from '@prisma/client';
@@ -449,14 +450,7 @@ export const serviceListingsService = {
       throw new ForbiddenError('This account is blocked or unavailable.', 'PUBLIC_ACCOUNT_BLOCKED');
     }
     // Fire-and-forget: a failed view-count bump shouldn't fail the read.
-    serviceListingsRepository
-      .incrementViews(id)
-      .catch(error =>
-        reportBackgroundFailure(
-          'apps/api/src/modules/services/service-listings/service-listings.service.ts',
-          error
-        )
-      );
+    void viewsBuffer.increment('SERVICE', id);
     return {
       ...listing,
       provider: {

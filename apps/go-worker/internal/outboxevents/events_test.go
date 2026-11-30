@@ -36,11 +36,38 @@ func TestCacheGenerationWorkerPoolRejectsMissingLeaseIdentityBeforeDatabaseAcces
 	}
 }
 
+func TestLoadNotificationsValidatesEventIDAndPageSizeBeforeDatabaseAccess(t *testing.T) {
+	if _, _, err := LoadNotifications(context.Background(), nil, "", "", 50); err == nil {
+		t.Fatal("expected empty event id to be rejected")
+	}
+	if _, _, err := LoadNotifications(context.Background(), nil, "event-1", "", 0); err == nil {
+		t.Fatal("expected zero page size to be rejected")
+	}
+	if _, _, err := LoadNotifications(context.Background(), nil, "event-1", "", 501); err == nil {
+		t.Fatal("expected oversized page size to be rejected")
+	}
+}
+
 func TestSupportedEventTypesAreExplicit(t *testing.T) {
 	if UserActivityEvent != "USER_ACTIVITY_RECORD" ||
 		FollowedActivityEvent != "FOLLOWED_ACTIVITY_NOTIFICATION" ||
 		SavedSearchMatchEvent != "SAVED_SEARCH_MATCH_NOTIFICATION" ||
 		CacheGenerationBumpEvent != "CACHE_GENERATION_BUMP" {
 		t.Fatal("outbox event contract changed unexpectedly")
+	}
+}
+
+func TestShouldKeepNotificationFanoutLeaseByExecutionMode(t *testing.T) {
+	if !shouldKeepNotificationFanoutLease(SavedSearchMatchEvent, Request{WorkerID: "express-outbox-1"}) {
+		t.Fatal("Express compatibility path must retain its lease for synchronous fan-out")
+	}
+	if !shouldKeepNotificationFanoutLease(FollowedActivityEvent, Request{WorkerID: "express-outbox-1"}) {
+		t.Fatal("Express compatibility path must retain its lease for followed-activity fan-out")
+	}
+	if shouldKeepNotificationFanoutLease(SavedSearchMatchEvent, Request{WorkerID: "go-outbox-1", DeferNotificationFanout: true}) {
+		t.Fatal("native Go worker must release the event lease for independent fan-out")
+	}
+	if shouldKeepNotificationFanoutLease(UserActivityEvent, Request{WorkerID: "express-outbox-1"}) {
+		t.Fatal("events without notification fan-out must not retain their lease")
 	}
 }

@@ -11,13 +11,14 @@ import {
   runAdvisoryLockedBatch,
 } from '../shared/go-worker/executeWithFallback';
 
-const MEDIA_CLEANUP_LOCK_ID = 731904302n;
+const MEDIA_CLEANUP_LOCK_ID = 731904306n;
 const BATCH_SIZE = 30;
 const MAX_BATCHES = 4;
 const DELETE_CONCURRENCY = 6;
 const MAX_ATTEMPTS = 12;
 const LEASE_MS = 2 * 60 * 1000;
 const RETAIN_COMPLETED_DAYS = 30;
+const ABANDONED_UPLOAD_BATCH_SIZE = 100;
 
 type ResourceType = 'image' | 'video' | 'raw';
 interface CleanupJob {
@@ -36,6 +37,7 @@ interface CleanupResult {
   recoveredLeases: number;
   leaseLost: number;
   prunedCompleted: number;
+  abandonedUploadsQueued: number;
   batches: number;
   limitReached: boolean;
   evaluatedAt: string;
@@ -56,6 +58,7 @@ function isResult(value: unknown): value is CleanupResult {
     'recoveredLeases',
     'leaseLost',
     'prunedCompleted',
+    'abandonedUploadsQueued',
     'batches',
   ];
   return (
@@ -87,6 +90,7 @@ async function runExpressFallback(): Promise<'completed' | 'busy'> {
     recoveredLeases: 0,
     leaseLost: 0,
     prunedCompleted: 0,
+    abandonedUploadsQueued: 0,
     batches: 0,
     limitReached: false,
     evaluatedAt: new Date().toISOString(),
@@ -98,6 +102,36 @@ async function runExpressFallback(): Promise<'completed' | 'busy'> {
       MEDIA_CLEANUP_LOCK_ID,
       async tx => {
         const now = new Date();
+        let abandonedUploadsQueued = 0;
+        // Sweep once per invocation, not once per processing page. This keeps
+        // the intake rate bounded even when several cleanup pages are needed.
+        if (batchIndex === 0) {
+          const abandoned = await tx.$queryRaw<Array<{ queued: bigint }>>`
+            WITH candidates AS (
+              SELECT "id"
+              FROM "direct_upload_intents"
+              WHERE "status" = 'PENDING'
+                AND "expiresAt" < ${new Date(now.getTime() - 24 * 60 * 60 * 1000)}
+              ORDER BY "expiresAt" ASC, "id" ASC
+              LIMIT ${ABANDONED_UPLOAD_BATCH_SIZE}
+              FOR UPDATE SKIP LOCKED
+            ), expired AS (
+              DELETE FROM "direct_upload_intents" AS intents
+              USING candidates
+              WHERE intents."id" = candidates."id"
+              RETURNING intents."publicId"
+            ), queued AS (
+              INSERT INTO "media_cleanup_jobs"
+                ("publicId", "resourceType", "status", "attempts", "nextAttemptAt", "createdAt", "updatedAt")
+              SELECT "publicId", 'image', 'PENDING', 0, ${now}, ${now}, ${now}
+              FROM expired
+              ON CONFLICT ("resourceType", "publicId") DO NOTHING
+              RETURNING 1
+            )
+            SELECT COUNT(*)::bigint AS "queued" FROM queued
+          `;
+          abandonedUploadsQueued = Number(abandoned[0]?.queued ?? 0n);
+        }
         const jobs = await tx.$queryRaw<CleanupJob[]>`
           WITH candidates AS (
             SELECT "id", "status" AS "previousStatus"
@@ -199,6 +233,7 @@ async function runExpressFallback(): Promise<'completed' | 'busy'> {
           leaseLost,
           recoveredLeases,
           prunedCompleted: pruned,
+          abandonedUploadsQueued,
         };
       },
       { transactionTimeoutMs: 90_000 }
@@ -212,6 +247,7 @@ async function runExpressFallback(): Promise<'completed' | 'busy'> {
     totals.leaseLost += batch.value.leaseLost;
     totals.recoveredLeases += batch.value.recoveredLeases;
     totals.prunedCompleted += batch.value.prunedCompleted;
+    totals.abandonedUploadsQueued += batch.value.abandonedUploadsQueued;
     if (batch.value.scanned === 0) break;
     totals.batches += 1;
     if (batch.value.scanned < BATCH_SIZE) break;

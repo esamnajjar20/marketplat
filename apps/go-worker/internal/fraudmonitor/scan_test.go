@@ -9,8 +9,8 @@ import (
 
 func TestDefinitionsAreUniqueBoundedReadOnlyChecks(t *testing.T) {
 	definitions := Definitions()
-	if len(definitions) != 4 {
-		t.Fatalf("got %d checks, want 4", len(definitions))
+	if len(definitions) != 6 {
+		t.Fatalf("got %d checks, want 6", len(definitions))
 	}
 	seen := make(map[string]bool, len(definitions))
 	for _, definition := range definitions {
@@ -45,6 +45,8 @@ func TestExpectedAbuseChecksAreRegistered(t *testing.T) {
 		"REPORT_TARGET_BURST",
 		"NEW_ACCOUNT_REPORT_BURST",
 		"REPEATED_UNREVIEWED_FRAUD_SIGNALS",
+		"NEW_ACCOUNT_AD_BURST",
+		"CONTACT_CLICK_BURST",
 	}
 	got := make(map[string]bool)
 	for _, definition := range Definitions() {
@@ -96,5 +98,27 @@ func TestReportTargetBurstUsesSlidingTwoHourWindows(t *testing.T) {
 		if !strings.Contains(target.Query, fragment) {
 			t.Errorf("REPORT_TARGET_BURST query does not include %q", fragment)
 		}
+	}
+}
+
+func TestNewFraudChecksAreConservativeAndReadOnly(t *testing.T) {
+	definitions := make(map[string]CheckDefinition)
+	for _, definition := range Definitions() {
+		definitions[definition.Code] = definition
+	}
+	newAccount := definitions["NEW_ACCOUNT_AD_BURST"]
+	for _, fragment := range []string{`u."createdAt" >= NOW() - INTERVAL '48 hours'`, `a."status" = 'ACTIVE'`, `HAVING COUNT(a."id") >= 4`} {
+		if !strings.Contains(newAccount.Query, fragment) {
+			t.Errorf("new-account ad burst query must include %q", fragment)
+		}
+	}
+	contact := definitions["CONTACT_CLICK_BURST"]
+	for _, fragment := range []string{`e."event" = 'CONTACT_CLICK'`, `INTERVAL '15 minutes'`, `COUNT(DISTINCT e."metadata"->>'adId') >= 12`, `HAVING COUNT(*) >= 30`} {
+		if !strings.Contains(contact.Query, fragment) {
+			t.Errorf("contact-click burst query must include %q", fragment)
+		}
+	}
+	if newAccount.Severity != "warning" || contact.Severity != "warning" {
+		t.Fatal("heuristic matches must remain review warnings, never automatic enforcement")
 	}
 }

@@ -102,14 +102,70 @@ func TestRoutesRegistersEveryDocumentedEndpoint(t *testing.T) {
 	for _, endpoint := range []struct{ method, path string }{
 		{http.MethodGet, "/healthz"},
 		{http.MethodGet, "/internal/diagnostics"},
+		{http.MethodGet, "/metrics"},
 		{http.MethodPost, "/internal/jobs/analytics-retention"},
 		{http.MethodPost, "/internal/exports/sales.csv"},
 		{http.MethodPost, "/internal/scheduler/run-due"},
 		{http.MethodPost, "/internal/push/fcm/send"},
+		{http.MethodGet, "/internal/webhooks/delivery/status"},
 	} {
 		req := httptest.NewRequest(endpoint.method, endpoint.path, nil)
 		if _, pattern := mux.Handler(req); pattern == "" {
 			t.Fatalf("no route registered for %s %s", endpoint.method, endpoint.path)
 		}
+	}
+}
+
+func TestPrometheusMetricsRequiresWorkerToken(t *testing.T) {
+	s := &server{token: "secret"}
+	for _, tc := range []struct {
+		name   string
+		header string
+		status int
+	}{
+		{name: "missing token", status: http.StatusUnauthorized},
+		{name: "valid token", header: "Bearer secret", status: http.StatusOK},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			req := httptest.NewRequest(http.MethodGet, "/metrics", nil)
+			if tc.header != "" {
+				req.Header.Set("Authorization", tc.header)
+			}
+			recorder := httptest.NewRecorder()
+			s.prometheusMetrics(recorder, req)
+			if recorder.Code != tc.status {
+				t.Fatalf("status = %d, want %d", recorder.Code, tc.status)
+			}
+			if tc.status == http.StatusOK && !strings.Contains(recorder.Body.String(), "go_goroutines") {
+				t.Fatal("metrics endpoint did not return Prometheus runtime metrics")
+			}
+		})
+	}
+}
+
+func TestWebhookDeliveryStatusRequiresWorkerToken(t *testing.T) {
+	s := &server{token: "secret", webhookEnabled: false}
+	for _, tc := range []struct {
+		name   string
+		header string
+		status int
+	}{
+		{name: "missing token", status: http.StatusUnauthorized},
+		{name: "valid token", header: "Bearer secret", status: http.StatusOK},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			req := httptest.NewRequest(http.MethodGet, "/internal/webhooks/delivery/status", nil)
+			if tc.header != "" {
+				req.Header.Set("Authorization", tc.header)
+			}
+			recorder := httptest.NewRecorder()
+			s.webhookDeliveryStatus(recorder, req)
+			if recorder.Code != tc.status {
+				t.Fatalf("status = %d, want %d", recorder.Code, tc.status)
+			}
+			if tc.status == http.StatusOK && !strings.Contains(recorder.Body.String(), `"enabled":false`) {
+				t.Fatalf("expected explicit disabled status, got %s", recorder.Body.String())
+			}
+		})
 	}
 }

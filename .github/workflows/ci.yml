@@ -66,13 +66,62 @@ jobs:
         run: test -z "$(gofmt -l .)"
       - name: Go tests
         working-directory: apps/go-worker
-        run: go test ./...
+        run: go test -race ./...
       - name: Go vet
         working-directory: apps/go-worker
         run: go vet ./...
       - name: Build Go worker
         working-directory: apps/go-worker
         run: go build ./cmd/server
+
+  # Real Redis/PostgreSQL failure-recovery tests for the Go queues. This is
+  # deliberately separate from unit tests so local developers can run the
+  # suite only when they provide disposable integration services.
+  go-worker-integration:
+    name: Go worker (PostgreSQL/Redis integration)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: marketplat_go_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d marketplat_go_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    env:
+      MARKETPLAT_TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/marketplat_go_test?sslmode=disable
+      MARKETPLAT_TEST_REDIS_ADDR: localhost:6379
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: apps/go-worker/go.mod
+          cache: true
+          cache-dependency-path: apps/go-worker/go.sum
+      - name: PostgreSQL and Redis integration tests
+        working-directory: apps/go-worker
+        # Includes activity/analytics buffer recovery, durable aggregate queue
+        # unit coverage, notification fan-out cursor recovery, search projection
+        # migrations/privacy filters, and recommendation affinity refreshes.
+        run: go test -tags=integration -race ./internal/activitybuffer ./internal/analyticsbuffer ./internal/aggregationqueue ./internal/outboxworker ./internal/searchindex ./internal/recommendationindex
 
   # ─────────────────────────────────────────────────────────────
   # Edge cache: API Worker tests + canonical cache-policy audit.

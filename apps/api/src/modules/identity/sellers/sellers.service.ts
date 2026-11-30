@@ -271,14 +271,13 @@ export const sellersService = {
 
     try {
       await prisma.$transaction(async tx => {
-        await sellersRepository.createRating({
+        await sellersRepository.createRating(tx, {
           sellerProfileId,
           raterId,
           adId: input.adId,
           score: input.score,
           comment: input.comment,
         });
-        await sellersRepository.recomputeRatingAggregate(tx, sellerProfileId);
       });
     } catch (error: any) {
       // seller_ratings has @@unique([sellerProfileId, raterId, adId]) —

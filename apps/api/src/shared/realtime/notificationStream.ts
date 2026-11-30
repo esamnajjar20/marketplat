@@ -162,7 +162,6 @@ function ensureRedisSub(): Promise<void> {
       if (subscriber.status === 'wait') {
         await subscriber.connect();
       }
-      await subscriber.subscribe(CHANNEL);
       subscriber.on('message', (channel, message) => {
         if (channel !== CHANNEL) return;
         try {
@@ -181,27 +180,36 @@ function ensureRedisSub(): Promise<void> {
           /* ignore */
         }
       });
+      await subscriber.subscribe(CHANNEL);
       logger.info('notificationStream Redis pub/sub ready');
     } catch (err) {
       logger.warn('notificationStream Redis unavailable — local-only fan-out', { err });
       subscriber = null;
+      // A rejected initial subscription must not poison the cached readiness
+      // promise forever; the next durable publish gets a fresh connection try.
+      redisReady = null;
     }
   })();
   return redisReady;
 }
 
 /** Appends to the replay buffer; null = not buffered (disabled, failed or slow) → live-only. */
-async function bufferEvent(userId: string, event: LiveStreamEvent): Promise<string | null> {
+async function bufferEvent(userId: string, event: LiveStreamEvent, strict = false): Promise<string | null> {
   try {
-    return await withTimeout(
+    const id = await withTimeout(
       appendReplayEvent(cacheRedis as unknown as ReplayRedis, userId, event, replayOptions()),
       REPLAY_IO_TIMEOUT_MS
     );
+    if (strict && !id) {
+      throw new Error('notification replay buffer did not acknowledge the event');
+    }
+    return id;
   } catch (err) {
     logger.warn('notificationStream replay append failed — live-only', {
       userId,
       err: err instanceof Error ? err.message : String(err),
     });
+    if (strict) throw err;
     return null;
   }
 }
@@ -331,17 +339,27 @@ export function addNotificationStreamClient(
 export async function publishNotificationEvent(
   userId: string,
   event: LiveStreamEvent,
-  opts: { buffer?: boolean } = {}
+  opts: { buffer?: boolean; strict?: boolean } = {}
 ): Promise<void> {
-  const id = opts.buffer !== false ? await bufferEvent(userId, event) : null;
+  const strict = opts.strict === true;
+  const id = opts.buffer !== false ? await bufferEvent(userId, event, strict) : null;
 
-  deliverLocal(userId, event, id ?? undefined);
+  // Best-effort callers deliver locally even when Redis is unavailable. Strict
+  // durable fan-out callers wait for the cross-instance publish acknowledgement
+  // first, avoiding a guaranteed duplicate local event when the durable owner
+  // retries after a known Pub/Sub failure.
+  if (!strict) deliverLocal(userId, event, id ?? undefined);
 
   try {
     await ensureRedisSub();
-    await redis.publish(CHANNEL, JSON.stringify({ userId, event, id, origin: INSTANCE_ID }));
+    const subscribers = await redis.publish(CHANNEL, JSON.stringify({ userId, event, id, origin: INSTANCE_ID }));
+    if (strict && subscribers < 1) {
+      throw new Error('notificationStream publish had no active Redis subscribers');
+    }
+    if (strict) deliverLocal(userId, event, id ?? undefined);
   } catch (err) {
     logger.warn('notificationStream publish failed', { err, userId });
+    if (strict) throw err;
   }
 }
 
@@ -351,9 +369,9 @@ export async function publishNotificationEvent(
  * emits `resync` (client refetches from Postgres) instead of trusting an
  * empty tail. Cost is one XADD per recipient, independent of fan-out size.
  */
-async function appendBulkGapMarker(userId: string): Promise<void> {
+async function appendBulkGapMarker(userId: string, strict = false): Promise<void> {
   try {
-    await withTimeout(
+    const id = await withTimeout(
       appendReplayEvent(
         cacheRedis as unknown as ReplayRedis,
         userId,
@@ -362,25 +380,30 @@ async function appendBulkGapMarker(userId: string): Promise<void> {
       ),
       REPLAY_IO_TIMEOUT_MS
     );
+    if (strict && !id) {
+      throw new Error('notification replay buffer did not acknowledge the bulk resync marker');
+    }
   } catch (err) {
     logger.warn('notificationStream bulk gap marker failed — client may miss the resync', {
       userId,
       err: err instanceof Error ? err.message : String(err),
     });
+    if (strict) throw err;
   }
 }
 
 export async function publishNotificationEventsToMany(
-  entries: Array<{ userId: string; event: LiveStreamEvent }>
+  entries: Array<{ userId: string; event: LiveStreamEvent }>,
+  opts: { strict?: boolean } = {}
 ): Promise<void> {
   if (entries.length === 0) return;
   const unique = Array.from(new Set(entries.map(entry => entry.userId)));
   const buffer = unique.length <= BULK_NO_BUFFER_THRESHOLD;
   if (!buffer) {
-    await Promise.all(unique.map(userId => appendBulkGapMarker(userId)));
+    await Promise.all(unique.map(userId => appendBulkGapMarker(userId, opts.strict === true)));
   }
   await Promise.all(
-    entries.map(entry => publishNotificationEvent(entry.userId, entry.event, { buffer }))
+    entries.map(entry => publishNotificationEvent(entry.userId, entry.event, { buffer, strict: opts.strict }))
   );
 }
 

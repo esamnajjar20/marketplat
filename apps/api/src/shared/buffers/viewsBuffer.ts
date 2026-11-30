@@ -22,18 +22,19 @@ let flushInFlight: Promise<void> | null = null;
 let workerFlushInFlight: Promise<GoWorkerOutcome> | null = null;
 const VIEWS_BUFFER_LOCK_ID = 731904295n;
 
-type ViewIncrement = { adId: string; count: number };
+type ViewEntityType = 'AD' | 'PRODUCT' | 'STORE' | 'SERVICE';
+type ViewIncrement = { entityType: ViewEntityType; entityId: string; count: number };
 type PendingViewBatch = { id: string; payload: string };
 
 function isViewsFlushResult(value: unknown): value is {
   keysScanned: number;
-  adsUpdated: number;
+  entitiesUpdated: number;
   viewsApplied: number;
   keysRestored: number;
 } {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
   const result = value as Record<string, unknown>;
-  return ['keysScanned', 'adsUpdated', 'viewsApplied', 'keysRestored'].every(
+  return ['keysScanned', 'entitiesUpdated', 'viewsApplied', 'keysRestored'].every(
     key => typeof result[key] === 'number' && Number.isFinite(result[key])
   );
 }
@@ -82,8 +83,17 @@ for i = 1, (#KEYS - 1) do
   if value then
     local count = tonumber(value)
     if count and count > 0 then
+      local suffix = string.sub(KEYS[i], string.len(ARGV[2]) + 1)
+      local separator = string.find(suffix, ':', 1, true)
+      local entityType = 'AD'
+      local entityId = suffix
+      if separator then
+        entityType = string.sub(suffix, 1, separator - 1)
+        entityId = string.sub(suffix, separator + 1)
+      end
       table.insert(increments, {
-        adId = string.sub(KEYS[i], string.len(ARGV[2]) + 1),
+        entityType = entityType,
+        entityId = entityId,
         count = math.floor(count)
       })
     end
@@ -107,14 +117,20 @@ async function applyPendingViewBatch(batch: PendingViewBatch): Promise<void> {
     increments = parsed.map((item: unknown) => {
       if (!item || typeof item !== 'object') throw new Error('increment must be an object');
       const value = item as Record<string, unknown>;
+      // Old inflight batches contain {adId,count}; keep them replayable during
+      // rolling deploys while all newly staged batches use the typed shape.
+      const legacyAdId = typeof value.adId === 'string' ? value.adId : null;
+      const entityType = legacyAdId ? 'AD' : value.entityType;
+      const entityId = legacyAdId ?? value.entityId;
       if (
-        typeof value.adId !== 'string' ||
-        value.adId.length === 0 ||
+        typeof entityId !== 'string' ||
+        entityId.length === 0 ||
+        !['AD', 'PRODUCT', 'STORE', 'SERVICE'].includes(String(entityType)) ||
         !Number.isSafeInteger(value.count) ||
         (value.count as number) <= 0
       )
-        throw new Error('increment has invalid adId/count');
-      return { adId: value.adId, count: value.count as number };
+        throw new Error('increment has invalid entityType/entityId/count');
+      return { entityType: entityType as ViewEntityType, entityId, count: value.count as number };
     });
   } catch (error) {
     // Do not delete malformed inflight data automatically. It is durable and
@@ -127,7 +143,7 @@ async function applyPendingViewBatch(batch: PendingViewBatch): Promise<void> {
   await prisma.$transaction(
     async tx => {
       const inserted = await tx.$queryRaw<Array<{ id: string }>>`
-      INSERT INTO "view_buffer_flush_batches" ("id", "adCount", "viewsCount")
+      INSERT INTO "view_buffer_flush_batches" ("id", "entityCount", "viewsCount")
       VALUES (${batch.id}, ${increments.length}, ${increments.reduce((sum, item) => sum + item.count, 0)}::bigint)
       ON CONFLICT ("id") DO NOTHING
       RETURNING "id"
@@ -138,16 +154,51 @@ async function applyPendingViewBatch(batch: PendingViewBatch): Promise<void> {
       // skips the increment instead of double-counting it.
       if (inserted.length === 0 || increments.length === 0) return;
 
-      await tx.$executeRaw`
-      WITH increments AS (
-        SELECT * FROM jsonb_to_recordset(${JSON.stringify(increments)}::jsonb)
-          AS x("adId" text, "count" bigint)
-      )
-      UPDATE "ads" AS ad
-      SET "views" = ad."views" + increments."count"
-      FROM increments
-      WHERE ad."id" = increments."adId" AND ad."status" <> 'DELETED'
-    `;
+      // Identifiers are intentionally selected from this closed allowlist;
+      // never interpolate entity/table names received from Redis.
+      for (const entityType of ['AD', 'PRODUCT', 'STORE', 'SERVICE'] as const) {
+        const rows = increments.filter(item => item.entityType === entityType);
+        if (rows.length === 0) continue;
+        const payload = JSON.stringify(rows.map(({ entityId, count }) => ({ entityId, count })));
+        switch (entityType) {
+          case 'AD':
+            await tx.$executeRaw`
+              WITH increments AS (
+                SELECT * FROM jsonb_to_recordset(${payload}::jsonb) AS x("entityId" text, "count" bigint)
+              )
+              UPDATE "ads" AS target SET "views" = target."views" + increments."count"
+              FROM increments WHERE target."id" = increments."entityId" AND target."status" <> 'DELETED'
+            `;
+            break;
+          case 'PRODUCT':
+            await tx.$executeRaw`
+              WITH increments AS (
+                SELECT * FROM jsonb_to_recordset(${payload}::jsonb) AS x("entityId" text, "count" bigint)
+              )
+              UPDATE "products" AS target SET "views" = target."views" + increments."count"
+              FROM increments WHERE target."id" = increments."entityId" AND target."status" <> 'DELETED'
+            `;
+            break;
+          case 'STORE':
+            await tx.$executeRaw`
+              WITH increments AS (
+                SELECT * FROM jsonb_to_recordset(${payload}::jsonb) AS x("entityId" text, "count" bigint)
+              )
+              UPDATE "store_details" AS target SET "views" = target."views" + increments."count"
+              FROM increments WHERE target."id" = increments."entityId" AND target."status" = 'ACTIVE'
+            `;
+            break;
+          case 'SERVICE':
+            await tx.$executeRaw`
+              WITH increments AS (
+                SELECT * FROM jsonb_to_recordset(${payload}::jsonb) AS x("entityId" text, "count" bigint)
+              )
+              UPDATE "service_listings" AS target SET "views" = target."views" + increments."count"
+              FROM increments WHERE target."id" = increments."entityId" AND target."status" <> 'DELETED'
+            `;
+            break;
+        }
+      }
     },
     { maxWait: 5_000, timeout: 20_000 }
   );
@@ -186,16 +237,17 @@ export const viewsBuffer = {
    * Accepts optional viewerKey for deduplication (IP-based).
    * Returns true if this was a new (non-duplicate) view.
    */
-  increment: async (adId: string, viewerKey?: string): Promise<boolean> => {
+  increment: async (entityType: ViewEntityType, entityId: string, viewerKey?: string): Promise<boolean> => {
+    if (!['AD', 'PRODUCT', 'STORE', 'SERVICE'].includes(entityType) || !entityId.trim()) return false;
     try {
       const dedupEnabled = Boolean(viewerKey);
       const dedupKey = dedupEnabled
-        ? `views_dedup:${adId}:${viewerKey}`
-        : `views_dedup_disabled:${adId}`;
+        ? `views_dedup:${entityType}:${entityId}:${viewerKey}`
+        : `views_dedup_disabled:${entityType}:${entityId}`;
       const incremented = await (redis as any).eval(
         INCREMENT_VIEW_SCRIPT,
         2,
-        `${VIEWS_PREFIX}${adId}`,
+        `${VIEWS_PREFIX}${entityType}:${entityId}`,
         dedupKey,
         dedupEnabled ? '1' : '0',
         '3600',
@@ -203,10 +255,20 @@ export const viewsBuffer = {
       );
       if (Number(incremented) !== 1) return false;
       if (env.nodeEnv === 'test') {
-        await prisma.ad.updateMany({
-          where: { id: adId, status: { not: 'DELETED' } },
-          data: { views: { increment: 1 } },
-        });
+        switch (entityType) {
+          case 'AD':
+            await prisma.ad.updateMany({ where: { id: entityId, status: { not: 'DELETED' } }, data: { views: { increment: 1 } } });
+            break;
+          case 'PRODUCT':
+            await prisma.product.updateMany({ where: { id: entityId, status: { not: 'DELETED' } }, data: { views: { increment: 1 } } });
+            break;
+          case 'STORE':
+            await prisma.storeDetails.updateMany({ where: { id: entityId, status: 'ACTIVE' }, data: { views: { increment: 1 } } });
+            break;
+          case 'SERVICE':
+            await prisma.serviceListing.updateMany({ where: { id: entityId, status: { not: 'DELETED' } }, data: { views: { increment: 1 } } });
+            break;
+        }
       }
       return true;
     } catch {
@@ -215,7 +277,7 @@ export const viewsBuffer = {
   },
 
   /** Drain Redis counters into durable inflight batches, then apply each batch
-   * with a PostgreSQL receipt in the same transaction as the ad updates. */
+   * with a PostgreSQL receipt in the same transaction as the typed entity updates. */
   flush: async (): Promise<void> => {
     if (flushInFlight) return flushInFlight;
     const task = (async (): Promise<void> => {
@@ -235,12 +297,15 @@ export const viewsBuffer = {
             MAX_KEYS_PER_FLUSH_BATCH
           )) as [string, string[]];
           cursor = nextCursor;
-          const counterKeys = keys.filter(
+          // Redis SCAN is allowed to return duplicate keys while the keyspace
+          // changes. De-duplicate before the Lua drain; otherwise the same
+          // counter could be read twice before the script deletes it.
+          const counterKeys = Array.from(new Set(keys.filter(
             (key: string) =>
               key.startsWith(VIEWS_PREFIX) &&
               key !== VIEWS_INFLIGHT_KEY &&
               key.length > VIEWS_PREFIX.length
-          );
+          )));
           if (counterKeys.length === 0) continue;
 
           const batchId = `api_${crypto.randomUUID()}`;

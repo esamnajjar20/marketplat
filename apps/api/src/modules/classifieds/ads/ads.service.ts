@@ -250,10 +250,9 @@ export const adsService = {
               { maxPerUser: env.ads.maxPerUser }
             );
           }
-          // NEW: ad insert + SellerProfile stats increment happen in one
-          // transaction — either both commit or neither does, so
-          // totalAds/activeAds can never drift from the actual ad count
-          // (seller-profile-design.md §15).
+          // The ad write stays in this transaction. A PostgreSQL trigger
+          // enqueues totalAds/activeAds recomputation in the same commit, so
+          // the derived counters cannot lose work if Express or Redis restarts.
           return prisma.$transaction(async tx => {
             if (directImagePublicIds?.length) {
               await consumeDirectImageUploadIntents(tx, userId, 'ads', directImagePublicIds);
@@ -291,7 +290,6 @@ export const adsService = {
                 },
               },
             });
-            await sellersRepository.incrementStatsOnAdCreated(tx, sellerProfile.id);
             // Transactional Outbox (batch 32): the personal activity record is
             // committed atomically with the ad, so a process crash after commit
             // cannot silently lose this timeline event. The unique key also
@@ -574,7 +572,7 @@ export const adsService = {
     // P-06: buffered view counting — deduped per IP, flushed to DB every 60s
     // Prevents N DB writes per N pageviews; Redis absorbs the burst
     if (viewerIp) {
-      await viewsBuffer.increment(id, viewerIp);
+      await viewsBuffer.increment('AD', id, viewerIp);
     }
 
     return ad;
@@ -661,12 +659,9 @@ export const adsService = {
       throw new ForbiddenError('You cannot set this ad status', 'CANNOT_SET_AD_STATUS');
     }
 
-    // NEW: transitioning ACTIVE -> SOLD is the one ad-status change that
-    // also moves a SellerProfile stat (activeAds down, totalSales up —
-    // see sellers.repository.ts's decrementActiveAdsOnSold). Only fires
-    // on that specific transition, not on every update, and not more
-    // than once per ad (guarded by ad.status !== SOLD already, since
-    // findById above would have returned the pre-update status).
+    // totalSales remains an immediate transaction-linked counter. activeAds
+    // is recomputed from the ads table by the durable aggregate worker after
+    // the status trigger enqueues the seller profile.
     const justTransitionedToSold = input.status === AdStatus.SOLD && ad.status !== AdStatus.SOLD;
     const justSold = justTransitionedToSold && ad.sellerProfileId;
 
@@ -680,7 +675,7 @@ export const adsService = {
               category: { select: { id: true, name: true, nameAr: true } },
             },
           });
-          await sellersRepository.decrementActiveAdsOnSold(tx, ad.sellerProfileId as string);
+          await sellersRepository.incrementSalesOnAdSold(tx, ad.sellerProfileId as string);
           return result;
         })
       : await adsRepository.update(adId, input);

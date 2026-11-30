@@ -20,11 +20,12 @@ const (
 	weeklySalesReportLockID     int64 = 731904293
 	activityBufferLockID        int64 = 731904294
 	viewsBufferLockID           int64 = 731904295
+	analyticsBufferLockID       int64 = 731904305
 	openRequestExpiryLockID     int64 = 731904296
 	staleBoostDemotionLockID    int64 = 731904297
 	serviceRequestExpiryLockID  int64 = 731904298
 	adExpiryLockID              int64 = 731904299
 	storyCleanupLockID          int64 = 731904300
 	promotionLifecycleLockID    int64 = 731904301
-	mediaCleanupLockID          int64 = 731904302
+	mediaCleanupLockID          int64 = 731904306
 )
