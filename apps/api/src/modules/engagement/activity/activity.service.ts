@@ -60,8 +60,8 @@ export const activityService = {
    * button click). Under real traffic that's an unbounded per-action
    * INSERT rate competing with the app's own transactional writes for
    * the same connection pool. Now pushes onto activityBuffer instead,
-   * which batches into Postgres via createMany() every 5s (see that
-   * file's own doc comment for why 5s and not viewsBuffer's 60s).
+   * which batches into Postgres via createMany() every 15s (see that
+   * file's own doc comment for the freshness trade-off versus viewsBuffer's 60s).
    * activityBuffer.push() already catches and logs its own failures
    * (including its direct-write fallback if Redis itself is down), so
    * this stays a thin, non-throwing wrapper exactly as before.

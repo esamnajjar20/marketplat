@@ -357,7 +357,7 @@ export const viewsBuffer = {
         redis,
         'marketplat:lease:views-buffer-flush',
         () => flushUsingWorker(),
-        { ttlMs: 15_000, renewEveryMs: 5_000 }
+        { ttlMs: FLUSH_INTERVAL, renewEveryMs: 5_000, retainLeaseUntilExpiry: true }
       ).catch(error =>
         reportBackgroundFailure('apps/api/src/shared/buffers/viewsBuffer.ts', error)
       );

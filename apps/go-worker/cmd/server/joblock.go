@@ -9,7 +9,10 @@ import (
 	"sync"
 	"time"
 
+	"marketplat/apps/go-worker/internal/activitybuffer"
+	"marketplat/apps/go-worker/internal/analyticsbuffer"
 	"marketplat/apps/go-worker/internal/observability"
+	"marketplat/apps/go-worker/internal/viewsbuffer"
 )
 
 const (
@@ -126,8 +129,29 @@ func (s *server) executeLockedJob(w http.ResponseWriter, r *http.Request, job lo
 		writeError(w, http.StatusInternalServerError, job.name+" failed")
 		return
 	}
-	s.logger.Info(job.name+" job completed", "result", result)
+	if !isEmptyBufferFlushResult(result) {
+		s.logger.Info(job.name+" job completed", "result", result)
+	}
 	writeJSON(w, http.StatusOK, result)
+}
+
+// Empty buffer ticks are expected during low traffic. Do not emit a full JSON
+// result for them on every timer tick; non-empty work and all failures remain
+// visible at Info/Error level respectively.
+func isEmptyBufferFlushResult(result any) bool {
+	switch value := result.(type) {
+	case activitybuffer.Result:
+		return value.Popped == 0 && value.Inserted == 0 && value.Invalid == 0 && value.Requeued == 0
+	case analyticsbuffer.Result:
+		return value.Accepted == 0 && value.Queued == 0 && value.Stored == 0 && value.Backlog == 0 &&
+			value.Popped == 0 && value.Inserted == 0 && value.Duplicates == 0 && value.Invalid == 0 &&
+			value.BatchesStaged == 0 && value.BatchesRetried == 0
+	case viewsbuffer.Result:
+		return value.KeysScanned == 0 && value.EntitiesUpdated == 0 && value.ViewsApplied == 0 &&
+			value.KeysRestored == 0 && value.BatchesStaged == 0 && value.BatchesRetried == 0
+	default:
+		return false
+	}
 }
 
 // runLockedSQLJob authenticates, requires an empty JSON object body and runs

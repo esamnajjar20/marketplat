@@ -80,10 +80,10 @@ func newServer(cfg config, db *sql.DB, logger *slog.Logger) *server {
 	}
 }
 
-// handler is the full production handler chain: security headers, request
-// load tracking, then the route table.
+// handler is the full production handler chain: security headers, selective
+// request logging, load tracking, then the route table.
 func (s *server) handler() http.Handler {
-	return securityHeaders(s.load.Middleware(s.routes()))
+	return securityHeaders(requestLogging(s.logger, s.load.Middleware(s.routes())))
 }
 
 func (s *server) newHTTPServer(addr string) *http.Server {
@@ -105,6 +105,7 @@ func (s *server) routes() *http.ServeMux {
 
 	// Health and diagnostics.
 	mux.HandleFunc("GET /healthz", s.health)
+	mux.HandleFunc("GET /readyz", s.readyz)
 	mux.HandleFunc("GET /metrics", s.prometheusMetrics)
 	mux.HandleFunc("GET /internal/diagnostics", s.internalDiagnostics)
 

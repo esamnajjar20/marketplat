@@ -28,17 +28,13 @@ import {
 // (RPUSH) and flushes the whole list to one createMany() per tick
 // instead of accumulating per-key counters.
 //
-// FLUSH_INTERVAL is intentionally much shorter than viewsBuffer's 60s:
-// /activity is a user-facing timeline (see activity.service.ts's
-// getMyActivity, backing the frontend's "نشاطي" page) that a user can
-// open right after performing the action that generated it, unlike a
-// view counter nobody is watching in real time. 5s keeps the batching
-// benefit (bursts still collapse into one insert) while keeping the
-// worst-case staleness low enough not to read as "my action didn't
-// save".
+// Activity is user-visible, so keep its persistence lag lower than the
+// analytics cadence while avoiding a database/HTTP round-trip every few
+// seconds on idle API instances. The 15s interval is a bounded freshness
+// trade-off; shutdown still performs a final drain.
 const BUFFER_KEY = 'activity_buffer:pending';
 const INFLIGHT_KEY = 'activity_buffer:inflight';
-const FLUSH_INTERVAL = 5_000;
+const FLUSH_INTERVAL = 15_000;
 // Hard cap per flush so one runaway burst can't build a single
 // createMany() call large enough to itself become a slow/blocking
 // query — the same trade-off runWithQueryTimeout's callers make
@@ -310,7 +306,7 @@ export const activityBuffer = {
         redis,
         'marketplat:lease:activity-buffer-flush',
         () => flushUsingWorker(),
-        { ttlMs: 15_000, renewEveryMs: 5_000 }
+        { ttlMs: FLUSH_INTERVAL, renewEveryMs: 5_000, retainLeaseUntilExpiry: true }
       )
         .catch(error =>
           reportBackgroundFailure(

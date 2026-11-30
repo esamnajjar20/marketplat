@@ -101,6 +101,7 @@ func TestRoutesRegistersEveryDocumentedEndpoint(t *testing.T) {
 	mux := s.routes()
 	for _, endpoint := range []struct{ method, path string }{
 		{http.MethodGet, "/healthz"},
+		{http.MethodGet, "/readyz"},
 		{http.MethodGet, "/internal/diagnostics"},
 		{http.MethodGet, "/metrics"},
 		{http.MethodPost, "/internal/jobs/analytics-retention"},

@@ -168,7 +168,7 @@ const bootstrap = async (): Promise<void> => {
     viewsBuffer.startFlushTimer();
     // FIX OPS-1.1: same buffer-then-flush pattern as viewsBuffer above,
     // for user activity writes — see activityBuffer.ts's own doc
-    // comment for why it flushes on a much shorter 5s interval.
+    // comment for the 15s flush cadence used to keep the activity timeline reasonably fresh.
     activityBuffer.startFlushTimer();
     // Analytics events are non-critical telemetry: enqueue on the request path,
     // then flush bounded batches independently of user-facing API latency.

@@ -7,7 +7,7 @@ This guide documents the reliability improvements shared by `apps/go-worker` and
 1. Deploy the API version containing the Prisma schema and migration `20261129200000_outbox_fanout_reliability`.
 2. Apply database migrations with the repository's normal production command (`prisma migrate deploy`) before enabling the new Go Worker image.
 3. Deploy the Go Worker image built with the toolchain pinned in `go.mod` and the updated Dockerfile.
-4. Confirm `/healthz`, `/internal/diagnostics`, and authenticated `/metrics` are healthy.
+4. Confirm `/healthz` is healthy, `/readyz` reports the enabled consumers as ready, `/internal/diagnostics` shows healthy dependencies, and authenticated `/metrics` is available.
 5. Enable `GO_WORKER_OUTBOX_PRIMARY_ENABLED` only after the API and Go Worker versions are compatible and the migration is applied.
 6. Keep the Express Outbox recovery loop enabled. It shares the same PostgreSQL row lease and can recover fan-out when the Go worker is unavailable.
 

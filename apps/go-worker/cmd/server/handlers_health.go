@@ -37,6 +37,68 @@ func (s *server) health(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]string{"status": "ok", "service": serviceName})
 }
 
+// readyz reports whether the enabled background consumers have completed their
+// dependency/schema checks. Keep this stricter than /healthz: Render liveness
+// should not restart a worker merely because an optional integration is down.
+func (s *server) readyz(w http.ResponseWriter, r *http.Request) {
+	dependencies := map[string]string{
+		"postgres":     "unhealthy",
+		"outbox":       "disabled",
+		"pushDispatch": "disabled",
+		"webhooks":     "disabled",
+	}
+	ready := true
+	if s.db == nil {
+		ready = false
+	} else {
+		ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
+		err := s.db.PingContext(ctx)
+		cancel()
+		if err != nil {
+			ready = false
+		} else {
+			dependencies["postgres"] = "ready"
+		}
+	}
+
+	if s.outboxEnabled {
+		dependencies["outbox"] = "starting"
+		if s.outboxWorkerActive.Load() {
+			dependencies["outbox"] = "ready"
+		} else {
+			ready = false
+		}
+	}
+	if s.pushDispatchEnabled {
+		dependencies["pushDispatch"] = "starting"
+		if s.pushDispatchActive.Load() {
+			dependencies["pushDispatch"] = "ready"
+		} else {
+			ready = false
+		}
+	}
+	if s.webhookEnabled {
+		dependencies["webhooks"] = "starting"
+		if s.webhookWorkerActive.Load() {
+			dependencies["webhooks"] = "ready"
+		} else {
+			ready = false
+		}
+	}
+
+	statusCode := http.StatusOK
+	status := "ready"
+	if !ready {
+		statusCode = http.StatusServiceUnavailable
+		status = "not_ready"
+	}
+	writeJSON(w, statusCode, map[string]any{
+		"status":       status,
+		"service":      serviceName,
+		"dependencies": dependencies,
+	})
+}
+
 // prometheusMetrics exposes low-cardinality worker counters and queue gauges.
 // It is token-protected because it includes internal workload characteristics.
 func (s *server) prometheusMetrics(w http.ResponseWriter, r *http.Request) {

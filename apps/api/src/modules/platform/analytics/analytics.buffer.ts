@@ -14,7 +14,9 @@ import {
 const PENDING_KEY = 'analytics_buffer:pending';
 const INFLIGHT_KEY = 'analytics_buffer:inflight';
 const DEAD_LETTER_KEY = 'analytics_buffer:dead_letter';
-const FLUSH_INTERVAL = 10_000;
+// Analytics is non-critical telemetry; batch it less frequently to reduce
+// idle Redis/Go/PostgreSQL polling without affecting transactional writes.
+const FLUSH_INTERVAL = 30_000;
 const MAX_BATCH_PER_FLUSH = 500;
 const MAX_BATCHES_PER_FLUSH = 5;
 const MAX_INFLIGHT_BATCHES = 5;
@@ -292,7 +294,7 @@ export const analyticsBuffer = {
         redis,
         'marketplat:lease:analytics-buffer-flush',
         () => flushUsingWorker(),
-        { ttlMs: 35_000, renewEveryMs: 5_000 }
+        { ttlMs: FLUSH_INTERVAL, renewEveryMs: 5_000, retainLeaseUntilExpiry: true }
       ).catch(error =>
         reportBackgroundFailure('apps/api/src/modules/platform/analytics/analytics.buffer.ts', error)
       );

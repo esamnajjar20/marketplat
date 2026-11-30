@@ -908,6 +908,20 @@ func TestInternalDiagnosticsRejectsMissingOrInvalidAuthorization(t *testing.T) {
 	}
 }
 
+func TestReadyzReturns503WhenDatabaseIsUnavailable(t *testing.T) {
+	s := &server{token: "test-secret"}
+	req := httptest.NewRequest(http.MethodGet, "/readyz", nil)
+	recorder := httptest.NewRecorder()
+	securityHeaders(s.routes()).ServeHTTP(recorder, req)
+	if recorder.Code != http.StatusServiceUnavailable {
+		t.Fatalf("status=%d, want %d; body=%s", recorder.Code, http.StatusServiceUnavailable, recorder.Body.String())
+	}
+	if !strings.Contains(recorder.Body.String(), `"status":"not_ready"`) ||
+		!strings.Contains(recorder.Body.String(), `"postgres":"unhealthy"`) {
+		t.Fatalf("readiness response does not report unavailable PostgreSQL: %s", recorder.Body.String())
+	}
+}
+
 func TestInternalDiagnosticsReportsDependencyAndMigrationReadinessWithoutSecrets(t *testing.T) {
 	req := httptest.NewRequest(http.MethodGet, "/internal/diagnostics", nil)
 	req.Header.Set("Authorization", "Bearer test-secret")

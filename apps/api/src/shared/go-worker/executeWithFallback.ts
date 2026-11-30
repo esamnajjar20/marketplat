@@ -26,6 +26,15 @@ function safeDiagnosticText(value: unknown): string | undefined {
   return safe.slice(0, 240);
 }
 
+function isEmptyBufferFlushResult(jobName: string, value: unknown): boolean {
+  if (!['activity-buffer-flush', 'analytics-buffer-flush', 'views-buffer-flush'].includes(jobName)) {
+    return false;
+  }
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const values = Object.values(value as Record<string, unknown>);
+  return values.length > 0 && values.every(item => typeof item === 'number' && item === 0);
+}
+
 function getSafeFetchErrorDetails(error: unknown): ErrorDetails {
   const errorRecord = asErrorRecord(error);
   const causeRecord = asErrorRecord(errorRecord?.cause);
@@ -125,7 +134,11 @@ export async function executeWithGoFallback<TResult>(
           }
           // Result payloads can contain recipient IDs required for post-commit
           // invalidation. Never duplicate them into application logs.
-          logger.info(`[${options.jobName}] Go worker completed`, { resultKeys: Object.keys((result ?? {}) as object) });
+          if (!isEmptyBufferFlushResult(options.jobName, result)) {
+            logger.info(`[${options.jobName}] Go worker completed`, {
+              resultKeys: Object.keys((result ?? {}) as object),
+            });
+          }
           return 'go';
         }
 
