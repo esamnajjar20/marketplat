@@ -23,7 +23,7 @@ export const productsBulkController = {
         query: { storeId: store.id },
         timeoutMs: 9 * 60_000,
         response: res,
-        runExpressFallback: () => streamStoreProductsCsv(store.id),
+        runExpressFallback: async () => streamStoreProductsCsv(store.id),
       });
     } catch (error) {
       next(error);

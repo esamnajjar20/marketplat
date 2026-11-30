@@ -2,7 +2,6 @@ import { serviceReviewsService } from '../../src/modules/services/service-review
 import { serviceReviewsRepository } from '../../src/modules/services/service-reviews/service-reviews.repository';
 import { serviceRequestsRepository } from '../../src/modules/services/service-requests/service-requests.repository';
 import { prisma } from '../../src/config/prisma';
-import { prisma } from '../../src/config/prisma';
 import { ForbiddenError } from '../../src/shared/errors/ForbiddenError';
 import { BadRequestError } from '../../src/shared/errors/BadRequestError';
 import { ConflictError } from '../../src/shared/errors/ConflictError';
