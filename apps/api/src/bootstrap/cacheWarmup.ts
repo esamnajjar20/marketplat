@@ -62,6 +62,29 @@ import { sleep } from '../shared/utils/sleep';
  * Only keys identical for every viewer (no per-user data) are warmed.
  */
 export const KEEP_WARM_INTERVAL_MS = 4 * 60_000;
+
+/**
+ * BANDWIDTH-01: with no public traffic there is nobody to keep the cache warm
+ * for, yet every cycle rewrites ~20 Redis keys (outbound bytes on Render). After
+ * KEEP_WARM_IDLE_PAUSE_MS (default 20 min) without a public API request the loop
+ * pauses; the first request after a pause simply rebuilds on demand (the hard
+ * TTL is 10 min, so those keys would have expired by then anyway).
+ * Set KEEP_WARM_IDLE_PAUSE_MS=0 to keep the previous always-on behaviour.
+ */
+let lastPublicTrafficAt = Date.now(); // boot counts as activity: the first cycle still runs
+export function markPublicTraffic(): void {
+  lastPublicTrafficAt = Date.now();
+}
+function idlePauseMs(): number {
+  const raw = process.env.KEEP_WARM_IDLE_PAUSE_MS;
+  if (raw === undefined || raw.trim() === '') return 20 * 60_000;
+  const n = Number(raw);
+  return Number.isFinite(n) && n >= 0 ? n : 20 * 60_000;
+}
+export function isKeepWarmIdle(now = Date.now()): boolean {
+  const pause = idlePauseMs();
+  return pause > 0 && now - lastPublicTrafficAt > pause;
+}
 export const KEEP_WARM_LEADER_KEY = 'cache:keepwarm:leader';
 export const WARMUP_PAUSE_MS = 150;
 const CACHE_PRESSURE_RATIO = 0.85;
@@ -248,6 +271,7 @@ export async function runKeepWarmCycle(
   // Hit ratio / synchronous-rebuild counts since boot, so "is the cache
   // actually working?" is answerable from the logs.
   logger.info('[cache-metrics]', cacheMetrics.snapshot());
+  logger.info('[cache-write-bytes]', cacheMetrics.writeBytesSnapshot());
   return result;
 }
 
@@ -271,6 +295,7 @@ export function startCacheKeepWarm(
 
   const tick = async (): Promise<void> => {
     if (running) return; // a slow cycle must never overlap the next one
+    if (isKeepWarmIdle()) return; // BANDWIDTH-01: no traffic, nothing worth warming
     running = true;
     try {
       await runKeepWarmCycle(intervalMs);

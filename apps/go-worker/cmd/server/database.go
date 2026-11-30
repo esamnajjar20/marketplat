@@ -18,7 +18,17 @@ func openDatabase(cfg config) (*sql.DB, error) {
 		return nil, fmt.Errorf("open database: %w", err)
 	}
 	db.SetMaxOpenConns(cfg.MaxOpenConns)
-	db.SetMaxIdleConns(1)
+	// BANDWIDTH-01: with MaxIdleConns=1, every extra concurrent worker connection was
+	// closed after use and reopened (TLS + auth + re-prepare) on the next poll.
+	// Keep as many idle connections as workers can need, capped at 4.
+	idleConns := cfg.MaxOpenConns
+	if idleConns > 4 {
+		idleConns = 4
+	}
+	if idleConns < 1 {
+		idleConns = 1
+	}
+	db.SetMaxIdleConns(idleConns)
 	db.SetConnMaxIdleTime(2 * time.Minute)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)

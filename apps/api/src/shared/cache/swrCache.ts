@@ -1,4 +1,5 @@
 import { randomUUID } from 'crypto';
+import { gunzipSync, gzipSync } from 'zlib';
 import * as redisConfig from '../../config/redis';
 import { prisma } from '../../config/prisma';
 import { logger } from '../observability/logger';
@@ -190,10 +191,41 @@ async function readState<T>(o: SwrOptions<T>): Promise<CacheState> {
   return { raw, hard, soft };
 }
 
+/**
+ * BANDWIDTH-01: Render bills every byte this service sends to Redis. Envelopes
+ * for home/lists are large, repetitive JSON that is rewritten by the keep-warm
+ * loop around the clock, so values above the threshold are gzip+base64 encoded
+ * with a prefix. Readers accept both formats, so old entries stay valid and a
+ * rollback just treats the prefixed values as a miss. Set
+ * CACHE_COMPRESS_MIN_BYTES=0 to disable compression.
+ */
+const COMPRESSED_PREFIX = 'gz1:';
+const COMPRESS_MIN_BYTES = (() => {
+  const raw = process.env.CACHE_COMPRESS_MIN_BYTES;
+  if (raw === undefined || raw.trim() === '') return 4096;
+  const n = Number(raw);
+  return Number.isFinite(n) && n >= 0 ? n : 4096;
+})();
+
+function encodeEnvelope(json: string): string {
+  if (COMPRESS_MIN_BYTES === 0 || json.length < COMPRESS_MIN_BYTES) return json;
+  try {
+    const packed = COMPRESSED_PREFIX + gzipSync(json, { level: 6 }).toString('base64');
+    return packed.length < json.length ? packed : json;
+  } catch {
+    return json;
+  }
+}
+
+function decodeEnvelope(raw: string): string {
+  if (!raw.startsWith(COMPRESSED_PREFIX)) return raw;
+  return gunzipSync(Buffer.from(raw.slice(COMPRESSED_PREFIX.length), 'base64')).toString('utf8');
+}
+
 function parseEnvelope<T>(raw: string | null): Envelope<T> | null {
   if (!raw) return null;
   try {
-    const parsed = JSON.parse(raw) as Partial<Envelope<T>>;
+    const parsed = JSON.parse(decodeEnvelope(raw)) as Partial<Envelope<T>>;
     if (
       typeof parsed?.softExpiresAt !== 'number' ||
       typeof parsed.hard !== 'string' ||
@@ -238,6 +270,9 @@ async function writeEnvelope<T>(o: SwrOptions<T>, state: CacheState, payload: T)
     // Compare generation tokens and write atomically. Merely stamping the
     // envelope prevents stale reads, but an old build could still overwrite a
     // newer generation's valid envelope and force an avoidable cache miss.
+    const json = JSON.stringify(envelope);
+    const stored = encodeEnvelope(json);
+    cacheMetrics.observeWrite(o.name, json.length, stored.length);
     await guardedCache(() =>
       cacheClient().eval(
         WRITE_IF_GENERATION_CURRENT_LUA,
@@ -247,7 +282,7 @@ async function writeEnvelope<T>(o: SwrOptions<T>, state: CacheState, payload: T)
         o.key,
         state.hard,
         state.soft ?? '',
-        JSON.stringify(envelope),
+        stored,
         String(o.hardTtlSec)
       )
     );

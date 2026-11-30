@@ -75,7 +75,30 @@ const operationDuration = new client.Histogram({
   registers: [register],
 });
 
+const writeBytesTotal = new client.Counter({
+  name: 'app_cache_write_bytes_total',
+  help: 'Bytes sent to Redis by cache envelope writes (kind=raw: JSON size, kind=sent: after compression)',
+  labelNames: ['cache', 'kind'] as const,
+  registers: [register],
+});
+const writeBytesByCache = new Map<string, { raw: number; sent: number; writes: number }>();
+
 export const cacheMetrics = {
+  /** Outbound bytes of one cache write: raw JSON size vs what was actually sent to Redis. */
+  observeWrite(name: string, rawBytes: number, sentBytes: number): void {
+    const safeName = normalizeCacheName(name);
+    writeBytesTotal.inc({ cache: safeName, kind: 'raw' }, rawBytes);
+    writeBytesTotal.inc({ cache: safeName, kind: 'sent' }, sentBytes);
+    const entry = writeBytesByCache.get(safeName) ?? { raw: 0, sent: 0, writes: 0 };
+    entry.raw += rawBytes;
+    entry.sent += sentBytes;
+    entry.writes += 1;
+    writeBytesByCache.set(safeName, entry);
+  },
+  /** Cumulative write volume since boot, for the keep-warm log line. */
+  writeBytesSnapshot(): Record<string, { raw: number; sent: number; writes: number }> {
+    return Object.fromEntries(writeBytesByCache);
+  },
   record(name: string, event: CacheEvent): void {
     const safeName = normalizeCacheName(name);
     let c = counters.get(safeName);
@@ -103,6 +126,8 @@ export const cacheMetrics = {
   },
   reset(): void {
     counters.clear();
+    writeBytesByCache.clear();
+    writeBytesTotal.reset();
     eventsTotal.reset();
     operationDuration.reset();
   },

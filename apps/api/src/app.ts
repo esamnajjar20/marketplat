@@ -19,6 +19,7 @@ import { corsMiddleware } from './bootstrap/cors';
 import { mountApiDocs } from './bootstrap/docs';
 import { healthRouter } from './bootstrap/health.routes';
 import { publicCacheInvalidation } from './bootstrap/publicCacheInvalidation.middleware';
+import { publicTrafficMiddleware } from './middlewares/publicTraffic.middleware';
 import { requestLogger } from './bootstrap/requestLogging';
 
 /**
@@ -107,6 +108,7 @@ app.use(express.urlencoded({ extended: true, limit: '50kb' }));
 app.use('/internal/go-worker', internalGoWorkerRouter);
 
 // ── API Routes ────────────────────────────────────────
+app.use('/api/v1', publicTrafficMiddleware);
 app.use('/api/v1', publicCacheInvalidation);
 app.use('/api/v1', router);
 
