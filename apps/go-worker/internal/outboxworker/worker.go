@@ -30,7 +30,7 @@ const (
 	processedRetention            = 30 * 24 * time.Hour
 	retentionInterval             = 10 * time.Minute
 	retentionBatchSize            = 500
-	healthReportInterval          = time.Minute
+	healthReportInterval          = 5 * time.Minute // BANDWIDTH-02: was 1m
 	staleEventAge                 = 5 * time.Minute
 	callbackBatchSize             = 50
 	callbackMaxPayloadSize        = 40 * 1024
@@ -41,7 +41,12 @@ const (
 // BANDWIDTH-01: idle polling is billed as outbound bytes (query text sent to the
 // remote database). Back off to 20s when the queue stays empty; the streak resets
 // to 1s as soon as work appears, so busy periods are unchanged.
-var idleBackoff = []time.Duration{time.Second, 2 * time.Second, 5 * time.Second, 10 * time.Second, 20 * time.Second}
+//
+// BANDWIDTH-02: the claim loop now tops out at 30s and the post-commit fan-out
+// recovery loop (a safety net that only matters after a lost callback) at 60s.
+var idleBackoff = []time.Duration{time.Second, 2 * time.Second, 5 * time.Second, 10 * time.Second, 20 * time.Second, 30 * time.Second}
+
+var fanoutIdleBackoff = []time.Duration{5 * time.Second, 15 * time.Second, 30 * time.Second, 60 * time.Second}
 
 // EventTypes is deliberately allowlisted. New event types remain available to
 // the Express fallback until their Go handler has been implemented and tested.
@@ -285,10 +290,10 @@ func (w *Worker) runNotificationFanoutLoop(ctx context.Context) {
 		}
 		idleStreak++
 		index := idleStreak - 1
-		if index >= len(idleBackoff) {
-			index = len(idleBackoff) - 1
+		if index >= len(fanoutIdleBackoff) {
+			index = len(fanoutIdleBackoff) - 1
 		}
-		if !sleep(ctx, idleBackoff[index]) {
+		if !sleep(ctx, fanoutIdleBackoff[index]) {
 			return
 		}
 	}

@@ -154,8 +154,8 @@ func (w *Worker) Run(ctx context.Context) error {
 	w.logger.Info("signed webhook delivery worker started", "workerId", w.workerID, "endpointHost", safeHost(w.endpoint))
 	defer w.logger.Info("signed webhook delivery worker stopped", "workerId", w.workerID)
 	idle := 0
-	// BANDWIDTH-01: webhooks are not user-facing, so idle polling backs off to 30s.
-	idleBackoff := [...]time.Duration{2 * time.Second, 5 * time.Second, 10 * time.Second, 20 * time.Second, 30 * time.Second}
+	// BANDWIDTH-01: webhooks are not user-facing, so idle polling backs off to 60s (BANDWIDTH-02).
+	idleBackoff := [...]time.Duration{2 * time.Second, 5 * time.Second, 10 * time.Second, 20 * time.Second, 30 * time.Second, 60 * time.Second}
 	for ctx.Err() == nil {
 		processed, err := w.ProcessBatch(ctx)
 		if err != nil && ctx.Err() == nil {

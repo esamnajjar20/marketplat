@@ -29,7 +29,10 @@ func openDatabase(cfg config) (*sql.DB, error) {
 		idleConns = 1
 	}
 	db.SetMaxIdleConns(idleConns)
-	db.SetConnMaxIdleTime(2 * time.Minute)
+	// BANDWIDTH-02: idle polling can now be 60-120s apart. A 2-minute idle limit would
+	// close and reopen connections (TLS + auth handshake, several KB each), so keep
+	// them for 5 minutes, comfortably below typical managed-Postgres idle cutoffs.
+	db.SetConnMaxIdleTime(5 * time.Minute)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
 	defer cancel()

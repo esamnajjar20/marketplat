@@ -43,7 +43,7 @@ const (
 // BANDWIDTH-01: idle polling is billed as outbound bytes (query text sent to the
 // remote database). Back off to 20s when the queue stays empty; the streak resets
 // to 1s as soon as work appears, so busy periods are unchanged.
-var idleBackoff = []time.Duration{time.Second, 2 * time.Second, 5 * time.Second, 10 * time.Second, 20 * time.Second}
+var idleBackoff = []time.Duration{time.Second, 2 * time.Second, 5 * time.Second, 10 * time.Second, 20 * time.Second, 30 * time.Second}
 
 type Config struct {
 	APIBaseURL  string

@@ -15,6 +15,7 @@ import (
 const (
 	DefaultBatchSize = 100
 	DefaultInterval  = 20 * time.Second
+	IdleMaxInterval  = 2 * time.Minute
 	queryTimeout     = 12 * time.Second
 )
 
@@ -56,8 +57,10 @@ func Run(ctx context.Context, db *sql.DB, logger *slog.Logger) error {
 	if logger == nil {
 		logger = slog.Default()
 	}
-	ticker := time.NewTicker(DefaultInterval)
-	defer ticker.Stop()
+	// BANDWIDTH-02: a fixed 20s poll costs one remote query per tick forever.
+	// Back off to IdleMaxInterval while the queue stays empty; any claimed row
+	// resets the delay to DefaultInterval.
+	delay := DefaultInterval
 
 	for {
 		runCtx, cancel := context.WithTimeout(ctx, queryTimeout)
@@ -76,14 +79,31 @@ func Run(ctx context.Context, db *sql.DB, logger *slog.Logger) error {
 		if result.Claimed == DefaultBatchSize && err == nil {
 			// A full batch indicates backlog. Drain it immediately in bounded
 			// transactions; wait only after the queue falls below the batch cap.
+			delay = DefaultInterval
 			continue
 		}
+		delay = nextInterval(delay, result.Claimed > 0 || err != nil)
+		timer := time.NewTimer(delay)
 		select {
 		case <-ctx.Done():
+			timer.Stop()
 			return nil
-		case <-ticker.C:
+		case <-timer.C:
 		}
 	}
+}
+
+// nextInterval returns the next wait: reset on activity/errors, otherwise
+// double up to IdleMaxInterval.
+func nextInterval(current time.Duration, active bool) time.Duration {
+	if active {
+		return DefaultInterval
+	}
+	next := current * 2
+	if next > IdleMaxInterval {
+		next = IdleMaxInterval
+	}
+	return next
 }
 
 // Flush claims a bounded batch using SKIP LOCKED, rebuilds grouped projections,

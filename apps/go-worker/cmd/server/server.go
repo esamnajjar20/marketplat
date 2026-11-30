@@ -39,6 +39,7 @@ type server struct {
 	logger                     *slog.Logger
 	cloudinary                 *storycleanup.Client
 	fcmPush                    *fcmpush.Client
+	outboxCoverage             outboxCoverageCache
 	jobGates                   sync.Map // map[int64]*sync.Mutex; process-local fast gate before the DB advisory lock.
 }
 

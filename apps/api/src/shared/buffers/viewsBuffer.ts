@@ -18,6 +18,12 @@ const FLUSH_INTERVAL = 60_000;
 const VIEWS_BUFFER_TTL_SECONDS = 24 * 60 * 60;
 const MAX_KEYS_PER_FLUSH_BATCH = 100;
 const PENDING_BATCH_SCAN_COUNT = 25;
+// BANDWIDTH-02: cheap "is there anything to flush?" flag (no SCAN, no lease, no Go call).
+// Deliberately outside the `views_buffer:` prefix so the flush SCAN never treats it as a counter.
+const VIEWS_DIRTY_KEY = 'views_dirty';
+// Safety net: even without the flag, flush every N ticks so a lost flag can never strand counters.
+const SAFETY_FLUSH_EVERY_TICKS = 10;
+let ticksSinceFullFlush = 0;
 let flushTimer: ReturnType<typeof setInterval> | null = null;
 let flushInFlight: Promise<void> | null = null;
 let workerFlushInFlight: Promise<GoWorkerOutcome> | null = null;
@@ -232,6 +238,44 @@ async function processPendingViewBatches(): Promise<void> {
   } while (cursor !== '0');
 }
 
+async function markDirty(): Promise<void> {
+  try {
+    await redis.set(VIEWS_DIRTY_KEY, '1', 'EX', VIEWS_BUFFER_TTL_SECONDS);
+  } catch {
+    // The periodic safety flush still drains the counters.
+  }
+}
+
+/** True when a flush is worth its Redis lease + Go round trip. Errs on the side of flushing. */
+async function hasPendingViews(): Promise<boolean> {
+  ticksSinceFullFlush += 1;
+  if (ticksSinceFullFlush >= SAFETY_FLUSH_EVERY_TICKS) {
+    ticksSinceFullFlush = 0;
+    return true;
+  }
+  try {
+    const [dirty, inflight] = await Promise.all([
+      redis.exists(VIEWS_DIRTY_KEY),
+      redis.hlen(VIEWS_INFLIGHT_KEY),
+    ]);
+    return Number(dirty) > 0 || Number(inflight) > 0;
+  } catch {
+    return true;
+  }
+}
+
+async function flushIfDirty(): Promise<void> {
+  // Clear the flag first: a view recorded during the flush sets it again.
+  await redis.del(VIEWS_DIRTY_KEY).catch(() => undefined);
+  try {
+    const outcome = await flushUsingWorker();
+    if (outcome === 'busy') await markDirty();
+  } catch (error) {
+    await markDirty();
+    throw error;
+  }
+}
+
 export const viewsBuffer = {
   /**
    * Increment view count in Redis buffer.
@@ -256,6 +300,7 @@ export const viewsBuffer = {
         String(VIEWS_BUFFER_TTL_SECONDS)
       );
       if (Number(incremented) !== 1) return false;
+      await markDirty();
       if (env.nodeEnv === 'test') {
         switch (entityType) {
           case 'AD':
@@ -356,14 +401,21 @@ export const viewsBuffer = {
   startFlushTimer: (): void => {
     if (flushTimer) return;
     flushTimer = setInterval(() => {
-      withDistributedLease(
-        redis,
-        'marketplat:lease:views-buffer-flush',
-        () => flushUsingWorker(),
-        { ttlMs: FLUSH_INTERVAL, renewEveryMs: 5_000, retainLeaseUntilExpiry: true }
-      ).catch(error =>
-        reportBackgroundFailure('apps/api/src/shared/buffers/viewsBuffer.ts', error)
-      );
+      // BANDWIDTH-02: an idle buffer needs no lease, no Go-worker call and no SCAN.
+      hasPendingViews()
+        .then(hasWork =>
+          hasWork
+            ? withDistributedLease(
+                redis,
+                'marketplat:lease:views-buffer-flush',
+                () => flushIfDirty(),
+                { ttlMs: FLUSH_INTERVAL, renewEveryMs: 5_000, retainLeaseUntilExpiry: true }
+              )
+            : undefined
+        )
+        .catch(error =>
+          reportBackgroundFailure('apps/api/src/shared/buffers/viewsBuffer.ts', error)
+        );
     }, FLUSH_INTERVAL);
     flushTimer.unref();
     logger.info(`Views buffer flush timer started (every ${FLUSH_INTERVAL / 1000}s)`);

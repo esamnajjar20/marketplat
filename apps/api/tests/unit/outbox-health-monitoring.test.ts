@@ -12,7 +12,7 @@ describe('outbox health monitoring and retry truthfulness', () => {
   });
 
   it('monitors stale ready events, repeated failures, and expired leases without dropping events', () => {
-    expect(source).toContain('const HEALTH_REPORT_INTERVAL_MS = 60_000;');
+    expect(source).toContain('const HEALTH_REPORT_INTERVAL_MS = 5 * 60_000;');
     expect(source).toContain('const STALE_EVENT_AGE_MS = 5 * 60 * 1_000;');
     expect(source).toContain('const HIGH_ATTEMPT_THRESHOLD = 10;');
     expect(source).toContain('async function reportOutboxHealth()');

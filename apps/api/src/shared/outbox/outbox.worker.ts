@@ -30,7 +30,14 @@ const LEASE_SECONDS = 120;
 const LEASE_HEARTBEAT_INTERVAL_MS = 30_000;
 // Idle polling backoff: 1s → 2s → 5s → 10s (max). Resets to 1s on any job.
 const IDLE_BACKOFF_MS = [1_000, 2_000, 5_000, 10_000];
-const HEALTH_REPORT_INTERVAL_MS = 60_000;
+// BANDWIDTH-02: when Go confirms it owns the Outbox/Push queues, Express is only a
+// watchdog. Polling the same tables every 10s duplicated Go's own loop, so back off
+// to 60s (the Go status probe still flips Express back to full speed on failure).
+const GO_PRIMARY_IDLE_BACKOFF_MS = [10_000, 30_000, 60_000];
+// Go status probes are cached this long. The old 5s TTL was shorter than the idle
+// sleep, so every loop iteration hit Go (and, through it, the database).
+const GO_STATUS_CACHE_MS = 30_000;
+const HEALTH_REPORT_INTERVAL_MS = 5 * 60_000; // BANDWIDTH-02: was 60s (~1.5KB aggregate query per tick)
 const OUTBOX_RETENTION_INTERVAL_MS = 10 * 60_000;
 const OUTBOX_PROCESSED_RETENTION_MS = 30 * 24 * 60 * 60 * 1_000;
 const OUTBOX_RETENTION_BATCH_SIZE = 500;
@@ -377,7 +384,7 @@ async function isGoOutboxPrimaryActive(): Promise<boolean> {
   const token = getGoWorkerToken();
   if (!baseUrl || !token) return false;
   const now = Date.now();
-  if (now - goOutboxPrimaryCheckedAt < 5_000) return goOutboxPrimaryCached;
+  if (now - goOutboxPrimaryCheckedAt < GO_STATUS_CACHE_MS) return goOutboxPrimaryCached;
   goOutboxPrimaryCheckedAt = now;
   try {
     const response = await fetch(`${baseUrl}/internal/outbox/worker-status`, {
@@ -422,7 +429,7 @@ async function isGoPushDispatchPrimaryActive(): Promise<boolean> {
   const token = getGoWorkerToken();
   if (!baseUrl || !token) return false;
   const now = Date.now();
-  if (now - goPushDispatchPrimaryCheckedAt < 5_000) return goPushDispatchPrimaryCached;
+  if (now - goPushDispatchPrimaryCheckedAt < GO_STATUS_CACHE_MS) return goPushDispatchPrimaryCached;
   goPushDispatchPrimaryCheckedAt = now;
   try {
     const response = await fetch(`${baseUrl}/internal/push/dispatch/worker-status`, {
@@ -2355,9 +2362,10 @@ export async function runOutboxWorker(shouldStop: () => boolean = () => false): 
       }
     }
     if (count === 0 && pushDispatchCount === 0 && notificationFanoutCount === 0) {
-      // Idle: back off 1s → 2s → 5s → 10s (max).
+      // Idle: back off 1s → 2s → 5s → 10s (max); 60s when Go is the primary consumer.
       idleStreak += 1;
-      const delay = IDLE_BACKOFF_MS[Math.min(idleStreak - 1, IDLE_BACKOFF_MS.length - 1)];
+      const backoff = goPrimaryActive ? GO_PRIMARY_IDLE_BACKOFF_MS : IDLE_BACKOFF_MS;
+      const delay = backoff[Math.min(idleStreak - 1, backoff.length - 1)];
       await new Promise(resolve => setTimeout(resolve, delay));
     } else {
       // A job appeared: reset to 1s immediately on the next poll.
