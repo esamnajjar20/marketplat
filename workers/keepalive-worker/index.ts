@@ -11,7 +11,10 @@ interface PingResult {
 }
 
 const MAX_TARGETS = 10;
-const TIMEOUT_MS = 8_000;
+// A sleeping Render free instance needs 30-60s to answer its first request. The old 8s
+// timeout aborted that request and reported TIMEOUT even though the wake-up was working.
+const TIMEOUT_MS = 45_000;
+const RETRY_DELAY_MS = 5_000;
 
 function parseHostAllowlist(value: unknown): Set<string> {
   return new Set(String(value || '')
@@ -64,7 +67,12 @@ export default {
       return;
     }
     ctx.waitUntil(Promise.all(targets.map(async (url) => {
-      const result = await pingTarget(url);
+      let result = await pingTarget(url);
+      if (!result.ok) {
+        // One retry: a transient network error must not leave the service unpinged for a full cycle.
+        await new Promise((resolve) => setTimeout(resolve, RETRY_DELAY_MS));
+        result = await pingTarget(url);
+      }
       if (result.ok) console.info(`[keepalive] ${result.host} -> ${result.status}`);
       else console.warn(`[keepalive] ${result.host} -> ${result.error || result.status}`);
     })));

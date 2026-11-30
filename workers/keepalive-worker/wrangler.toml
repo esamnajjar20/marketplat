@@ -3,8 +3,10 @@ main = "index.ts"
 compatibility_date = "2024-01-01"
 
 [triggers]
-# BANDWIDTH-02: 10 min is enough to stop Render free-tier sleep (15 min idle). The Go/Express pollers already keep Postgres/Redis awake.
-crons = ["*/10 * * * *"]
+# COLD-START-01: 4 min keeps Postgres/Redis connections warm (idle-suspend DBs sleep ~5 min).
+# Do not raise this: Render free sleeps after 15 min idle and Cloudflare cron is best-effort,
+# so one delayed or failed run at a 10 min interval already lets the service sleep.
+crons = ["*/4 * * * *"]
 
 [vars]
 KEEPALIVE_URLS = "https://marketplat-nz19.onrender.com/ready,https://marketplat-mb9x.onrender.com/healthz,https://marketplat2.onrender.com/health,https://marketplat-df3h.onrender.com/health,https://marketplat-v4cj.onrender.com/health"
