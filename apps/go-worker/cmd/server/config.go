@@ -9,6 +9,7 @@ import (
 
 	"marketplat/apps/go-worker/internal/analyticsretention"
 	"marketplat/apps/go-worker/internal/rediswire"
+	"marketplat/apps/go-worker/internal/webhookdelivery"
 )
 
 const (
@@ -20,24 +21,32 @@ const (
 	maxAllowedOpenConns      = 16
 	minConnsForOutbox        = 2
 	minConnsForOutboxAndPush = 4
+	minConnsForWebhook       = 2
+	minConnsForOutboxWebhook = 3
+	minConnsForPushWebhook   = 3
+	minConnsForAllWorkers    = 5
 )
 
 // config is the validated, immutable process configuration. Parsing lives in
 // loadConfig so that every environment rule can be unit-tested without
 // starting the server or touching the database.
 type config struct {
-	DatabaseURL         string
-	Token               string
-	Addr                string
-	APIBaseURL          string
-	OutboxEnabled       bool
-	PushDispatchEnabled bool
-	SearchIndexEnabled  bool
-	RetentionDays       int
-	BatchSize           int
-	MaxOpenConns        int
-	Redis               *rediswire.Config
-	CacheRedis          *rediswire.Config
+	DatabaseURL                string
+	Token                      string
+	Addr                       string
+	APIBaseURL                 string
+	OutboxEnabled              bool
+	PushDispatchEnabled        bool
+	SearchIndexEnabled         bool
+	RecommendationIndexEnabled bool
+	WebhookEnabled             bool
+	WebhookURL                 string
+	WebhookSecret              string
+	RetentionDays              int
+	BatchSize                  int
+	MaxOpenConns               int
+	Redis                      *rediswire.Config
+	CacheRedis                 *rediswire.Config
 }
 
 func loadConfig() (config, error) {
@@ -62,6 +71,15 @@ func loadConfig() (config, error) {
 	if cfg.SearchIndexEnabled, err = envBool("GO_WORKER_SEARCH_INDEX_ENABLED", false); err != nil {
 		return cfg, fmt.Errorf("invalid GO_WORKER_SEARCH_INDEX_ENABLED: %w", err)
 	}
+	if cfg.RecommendationIndexEnabled, err = envBool("GO_WORKER_RECOMMENDATION_INDEX_ENABLED", false); err != nil {
+		return cfg, fmt.Errorf("invalid GO_WORKER_RECOMMENDATION_INDEX_ENABLED: %w", err)
+	}
+	cfg.WebhookURL = strings.TrimSpace(os.Getenv("GO_WORKER_WEBHOOK_URL"))
+	cfg.WebhookSecret = strings.TrimSpace(os.Getenv("GO_WORKER_WEBHOOK_SECRET"))
+	if err := webhookdelivery.ValidateConfig(webhookdelivery.Config{URL: cfg.WebhookURL, Secret: cfg.WebhookSecret}); err != nil {
+		return cfg, fmt.Errorf("invalid webhook delivery configuration: %w", err)
+	}
+	cfg.WebhookEnabled = cfg.WebhookURL != "" && cfg.WebhookSecret != ""
 	if cfg.DatabaseURL == "" || cfg.Token == "" {
 		return cfg, errors.New("GO_WORKER_DATABASE_URL, DIRECT_URL, or DATABASE_URL and GO_WORKER_TOKEN are required")
 	}
@@ -75,11 +93,44 @@ func loadConfig() (config, error) {
 	if cfg.MaxOpenConns, err = envIntInRange("DB_MAX_OPEN_CONNS", defaultMaxOpenConns, 1, maxAllowedOpenConns); err != nil {
 		return cfg, err
 	}
+	indexingEnabled := cfg.SearchIndexEnabled || cfg.RecommendationIndexEnabled
+	if indexingEnabled {
+		// Index refreshes hold one dedicated connection for a materialized-view
+		// rebuild. Keep another connection free for internal requests and worker
+		// heartbeats so the helper does not starve Express-facing operations.
+		minimum := 2
+		switch {
+		case cfg.OutboxEnabled && cfg.PushDispatchEnabled && cfg.WebhookEnabled:
+			minimum = 6 // three workers need 5, plus one spare for the index refresh.
+		case cfg.OutboxEnabled && cfg.PushDispatchEnabled:
+			minimum = 5 // outbox + push need 4, plus one spare.
+		case cfg.OutboxEnabled && cfg.WebhookEnabled, cfg.PushDispatchEnabled && cfg.WebhookEnabled:
+			minimum = 4 // each pair needs 3, plus one spare.
+		case cfg.OutboxEnabled || cfg.PushDispatchEnabled || cfg.WebhookEnabled:
+			minimum = 3 // one independent worker plus one index connection and one spare.
+		}
+		if cfg.MaxOpenConns < minimum {
+			return cfg, fmt.Errorf("GO_WORKER_SEARCH_INDEX_ENABLED or GO_WORKER_RECOMMENDATION_INDEX_ENABLED requires DB_MAX_OPEN_CONNS of at least %d for the enabled worker combination", minimum)
+		}
+	}
+
 	if cfg.OutboxEnabled && cfg.MaxOpenConns < minConnsForOutbox {
 		return cfg, errors.New("GO_WORKER_OUTBOX_ENABLED requires DB_MAX_OPEN_CONNS of at least 2 so lease heartbeats can run beside the event transaction")
 	}
 	if cfg.OutboxEnabled && cfg.PushDispatchEnabled && cfg.MaxOpenConns < minConnsForOutboxAndPush {
 		return cfg, errors.New("enabling both Go Outbox and Push Dispatch requires DB_MAX_OPEN_CONNS of at least 4 to avoid starving independent lease heartbeats")
+	}
+	if cfg.WebhookEnabled && cfg.MaxOpenConns < minConnsForWebhook {
+		return cfg, errors.New("GO_WORKER_WEBHOOK_URL requires DB_MAX_OPEN_CONNS of at least 2")
+	}
+	if cfg.OutboxEnabled && cfg.WebhookEnabled && !cfg.PushDispatchEnabled && cfg.MaxOpenConns < minConnsForOutboxWebhook {
+		return cfg, errors.New("Go Outbox plus webhook delivery requires DB_MAX_OPEN_CONNS of at least 3")
+	}
+	if cfg.PushDispatchEnabled && cfg.WebhookEnabled && !cfg.OutboxEnabled && cfg.MaxOpenConns < minConnsForPushWebhook {
+		return cfg, errors.New("Go Push Dispatch plus webhook delivery requires DB_MAX_OPEN_CONNS of at least 3")
+	}
+	if cfg.OutboxEnabled && cfg.PushDispatchEnabled && cfg.WebhookEnabled && cfg.MaxOpenConns < minConnsForAllWorkers {
+		return cfg, errors.New("enabling Go Outbox, Push Dispatch and webhook delivery requires DB_MAX_OPEN_CONNS of at least 5")
 	}
 
 	if cfg.Redis, err = rediswire.ConfigFromEnv(); err != nil {

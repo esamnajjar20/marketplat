@@ -16,25 +16,30 @@ import (
 )
 
 type server struct {
-	db                  *sql.DB
-	load                *loadtracker.Tracker
-	redisConfig         *rediswire.Config
-	redisPool           *rediswire.Pool
-	cacheRedisConfig    *rediswire.Config
-	cacheRedisPool      *rediswire.Pool
-	token               string
-	apiBaseURL          string
-	outboxEnabled       bool
-	outboxWorkerActive  atomic.Bool
-	pushDispatchEnabled bool
-	searchIndexEnabled  bool
-	pushDispatchActive  atomic.Bool
-	retentionDays       int
-	batchSize           int
-	logger              *slog.Logger
-	cloudinary          *storycleanup.Client
-	fcmPush             *fcmpush.Client
-	jobGates            sync.Map // map[int64]*sync.Mutex; process-local fast gate before the DB advisory lock.
+	db                         *sql.DB
+	load                       *loadtracker.Tracker
+	redisConfig                *rediswire.Config
+	redisPool                  *rediswire.Pool
+	cacheRedisConfig           *rediswire.Config
+	cacheRedisPool             *rediswire.Pool
+	token                      string
+	apiBaseURL                 string
+	outboxEnabled              bool
+	outboxWorkerActive         atomic.Bool
+	pushDispatchEnabled        bool
+	searchIndexEnabled         bool
+	recommendationIndexEnabled bool
+	webhookEnabled             bool
+	webhookURL                 string
+	webhookSecret              string
+	webhookWorkerActive        atomic.Bool
+	pushDispatchActive         atomic.Bool
+	retentionDays              int
+	batchSize                  int
+	logger                     *slog.Logger
+	cloudinary                 *storycleanup.Client
+	fcmPush                    *fcmpush.Client
+	jobGates                   sync.Map // map[int64]*sync.Mutex; process-local fast gate before the DB advisory lock.
 }
 
 func newServer(cfg config, db *sql.DB, logger *slog.Logger) *server {
@@ -48,20 +53,24 @@ func newServer(cfg config, db *sql.DB, logger *slog.Logger) *server {
 		cacheRedisPool = rediswire.NewPool(cfg.CacheRedis, 1)
 	}
 	return &server{
-		db:                  db,
-		load:                loadtracker.New(),
-		redisConfig:         cfg.Redis,
-		redisPool:           primaryRedisPool,
-		cacheRedisConfig:    cfg.CacheRedis,
-		cacheRedisPool:      cacheRedisPool,
-		token:               cfg.Token,
-		apiBaseURL:          cfg.APIBaseURL,
-		outboxEnabled:       cfg.OutboxEnabled,
-		pushDispatchEnabled: cfg.PushDispatchEnabled,
-		searchIndexEnabled:  cfg.SearchIndexEnabled,
-		retentionDays:       cfg.RetentionDays,
-		batchSize:           cfg.BatchSize,
-		logger:              logger,
+		db:                         db,
+		load:                       loadtracker.New(),
+		redisConfig:                cfg.Redis,
+		redisPool:                  primaryRedisPool,
+		cacheRedisConfig:           cfg.CacheRedis,
+		cacheRedisPool:             cacheRedisPool,
+		token:                      cfg.Token,
+		apiBaseURL:                 cfg.APIBaseURL,
+		outboxEnabled:              cfg.OutboxEnabled,
+		pushDispatchEnabled:        cfg.PushDispatchEnabled,
+		searchIndexEnabled:         cfg.SearchIndexEnabled,
+		recommendationIndexEnabled: cfg.RecommendationIndexEnabled,
+		webhookEnabled:             cfg.WebhookEnabled,
+		webhookURL:                 cfg.WebhookURL,
+		webhookSecret:              cfg.WebhookSecret,
+		retentionDays:              cfg.RetentionDays,
+		batchSize:                  cfg.BatchSize,
+		logger:                     logger,
 		cloudinary: storycleanup.NewClient(
 			os.Getenv("CLOUDINARY_CLOUD_NAME"),
 			os.Getenv("CLOUDINARY_API_KEY"),
@@ -84,7 +93,8 @@ func (s *server) newHTTPServer(addr string) *http.Server {
 		ReadHeaderTimeout: 3 * time.Second,
 		ReadTimeout:       5 * time.Second,
 		WriteTimeout:      10 * time.Minute,
-		IdleTimeout:       60 * time.Second,
+		IdleTimeout:       45 * time.Second,
+		MaxHeaderBytes:    32 << 10,
 	}
 }
 
@@ -95,6 +105,7 @@ func (s *server) routes() *http.ServeMux {
 
 	// Health and diagnostics.
 	mux.HandleFunc("GET /healthz", s.health)
+	mux.HandleFunc("GET /metrics", s.prometheusMetrics)
 	mux.HandleFunc("GET /internal/diagnostics", s.internalDiagnostics)
 
 	// Monitors and integrity scans.
@@ -105,6 +116,7 @@ func (s *server) routes() *http.ServeMux {
 
 	// Analytics.
 	mux.HandleFunc("POST /internal/analytics/events", s.ingestAnalyticsEvents)
+	mux.HandleFunc("POST /internal/jobs/analytics-buffer-flush", s.runAnalyticsBufferFlush)
 	mux.HandleFunc("POST /internal/analytics/summary", s.getAnalyticsSummary)
 	mux.HandleFunc("POST /internal/jobs/analytics-rollup", s.runAnalyticsRollup)
 	mux.HandleFunc("POST /internal/jobs/analytics-retention", s.runAnalyticsRetention)
@@ -113,6 +125,10 @@ func (s *server) routes() *http.ServeMux {
 	mux.HandleFunc("POST /internal/jobs/search-index-refresh", s.runSearchIndexRefresh)
 	mux.HandleFunc("GET /internal/search/index-status", s.searchIndexStatus)
 
+	// Recommendation affinity projection.
+	mux.HandleFunc("POST /internal/jobs/recommendation-index-refresh", s.runRecommendationIndexRefresh)
+	mux.HandleFunc("GET /internal/recommendations/index-status", s.recommendationIndexStatus)
+
 	// Retention and digests.
 	mux.HandleFunc("POST /internal/jobs/auth-token-retention", s.runAuthTokenRetention)
 	mux.HandleFunc("POST /internal/jobs/notification-retention", s.runNotificationRetention)
@@ -120,6 +136,7 @@ func (s *server) routes() *http.ServeMux {
 	mux.HandleFunc("POST /internal/jobs/notification-digest", s.runNotificationDigest)
 
 	// Exports and reports.
+	mux.HandleFunc("GET /internal/exports/products.csv", s.exportProductsCSV)
 	mux.HandleFunc("GET /internal/exports/users.csv", s.exportUsersCSV)
 	mux.HandleFunc("GET /internal/exports/reports.csv", s.exportReportsCSV)
 	mux.HandleFunc("POST /internal/exports/sales.csv", s.exportSalesCSV)
@@ -142,6 +159,9 @@ func (s *server) routes() *http.ServeMux {
 	mux.HandleFunc("POST /internal/jobs/expire-ads", s.runExpireAds)
 	mux.HandleFunc("POST /internal/jobs/promotion-lifecycle", s.runPromotionLifecycle)
 
+	// Imports.
+	mux.HandleFunc("POST /internal/imports/products/inventory/parse", s.parseProductInventoryCSV)
+
 	// Media.
 	mux.HandleFunc("POST /internal/jobs/cleanup-expired-stories", s.runCleanupExpiredStories)
 	mux.HandleFunc("POST /internal/jobs/cleanup-media-assets", s.runCleanupMediaAssets)
@@ -153,6 +173,7 @@ func (s *server) routes() *http.ServeMux {
 	mux.HandleFunc("POST /internal/scheduler/run-due", s.runDueScheduledJobs)
 	mux.HandleFunc("POST /internal/push/fcm/send", s.sendFcmPush)
 	mux.HandleFunc("GET /internal/push/dispatch/worker-status", s.pushDispatchWorkerStatus)
+	mux.HandleFunc("GET /internal/webhooks/delivery/status", s.webhookDeliveryStatus)
 
 	return mux
 }

@@ -13,6 +13,7 @@ import (
 	"log/slog"
 	"math"
 	"net/http"
+	"runtime"
 	"strconv"
 	"strings"
 	"sync"
@@ -20,6 +21,7 @@ import (
 
 	"marketplat/apps/go-worker/internal/fcmpush"
 	"marketplat/apps/go-worker/internal/loadtracker"
+	"marketplat/apps/go-worker/internal/observability"
 )
 
 const (
@@ -32,7 +34,7 @@ const (
 	maxTargetAttempts        = 12
 	maxBackoff               = time.Hour
 	targetBatchSize          = 50
-	targetConcurrency        = 10
+	maxTargetConcurrency     = 10
 	retentionInterval        = 10 * time.Minute
 	retentionAge             = 30 * 24 * time.Hour
 	retentionBatchSize       = 500
@@ -244,6 +246,12 @@ func (w *Worker) processOne(ctx context.Context) (bool, error) {
 	processErr := w.processDispatch(workCtx, d)
 	stopHeartbeat()
 	cancelWork()
+	if processErr != nil {
+		observability.RecordPushDispatch(false)
+	}
+	if processErr == nil {
+		observability.RecordPushDispatch(true)
+	}
 	if processErr != nil && ctx.Err() == nil {
 		// Release this worker's still-pending target leases before scheduling the
 		// parent retry. Otherwise a failed persistence step would leave the
@@ -535,9 +543,27 @@ func (w *Worker) claimTargets(ctx context.Context, dispatchID string) ([]target,
 	return targets, nil
 }
 
+// targetConcurrencyForProcs keeps network fan-out proportional to the CPU
+// quota/container-aware Go scheduler while retaining enough overlap for I/O.
+// A small instance uses two concurrent targets; larger instances scale up but
+// never exceed the historical hard ceiling of ten.
+func targetConcurrencyForProcs(procs int) int {
+	if procs < 1 {
+		procs = 1
+	}
+	concurrency := procs * 2
+	if concurrency < 2 {
+		concurrency = 2
+	}
+	if concurrency > maxTargetConcurrency {
+		concurrency = maxTargetConcurrency
+	}
+	return concurrency
+}
+
 func (w *Worker) deliverTargets(ctx context.Context, userID string, payload Payload, targets []target) []targetResult {
 	results := make([]targetResult, len(targets))
-	sem := make(chan struct{}, targetConcurrency)
+	sem := make(chan struct{}, targetConcurrencyForProcs(runtime.GOMAXPROCS(0)))
 	var wg sync.WaitGroup
 	for i := range targets {
 		i := i

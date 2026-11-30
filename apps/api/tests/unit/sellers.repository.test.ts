@@ -17,9 +17,7 @@ const sellerProfileId = 'seller-profile-1';
 
 const mockTx = {
   sellerProfile: { create: jest.fn(), update: jest.fn() },
-  sellerRating: { aggregate: jest.fn() },
-  serviceReview: { aggregate: jest.fn() },
-  storeReview: { aggregate: jest.fn() },
+  sellerRating: { create: jest.fn() },
 } as any;
 
 describe('sellersRepository', () => {
@@ -68,24 +66,13 @@ describe('sellersRepository', () => {
     });
   });
 
-  describe('incrementStatsOnAdCreated', () => {
-    it('increments totalAds and activeAds', async () => {
+  describe('incrementSalesOnAdSold', () => {
+    it('increments only the immediate transaction-linked totalSales counter', async () => {
       mockTx.sellerProfile.update.mockResolvedValue({});
-      await sellersRepository.incrementStatsOnAdCreated(mockTx, sellerProfileId);
+      await sellersRepository.incrementSalesOnAdSold(mockTx, sellerProfileId);
       expect(mockTx.sellerProfile.update).toHaveBeenCalledWith({
         where: { id: sellerProfileId },
-        data: { totalAds: { increment: 1 }, activeAds: { increment: 1 } },
-      });
-    });
-  });
-
-  describe('decrementActiveAdsOnSold', () => {
-    it('decrements activeAds and increments totalSales', async () => {
-      mockTx.sellerProfile.update.mockResolvedValue({});
-      await sellersRepository.decrementActiveAdsOnSold(mockTx, sellerProfileId);
-      expect(mockTx.sellerProfile.update).toHaveBeenCalledWith({
-        where: { id: sellerProfileId },
-        data: { activeAds: { decrement: 1 }, totalSales: { increment: 1 } },
+        data: { totalSales: { increment: 1 } },
       });
     });
   });
@@ -144,70 +131,11 @@ describe('sellersRepository', () => {
   });
 
   describe('createRating', () => {
-    it('creates a rating row with the given fields', async () => {
-      (prisma.sellerRating.create as jest.Mock).mockResolvedValue({});
+    it('creates the rating inside the caller transaction', async () => {
+      mockTx.sellerRating.create.mockResolvedValue({ id: 'rating-1' });
       const data = { sellerProfileId, raterId: 'user-2', adId: 'ad-1', score: 5, comment: 'Great!' };
-      await sellersRepository.createRating(data);
-      expect(prisma.sellerRating.create).toHaveBeenCalledWith({ data });
-    });
-  });
-
-  describe('recomputeRatingAggregate', () => {
-    it('averages combined ad-rating and service-review scores', async () => {
-      mockTx.sellerRating.aggregate.mockResolvedValue({ _sum: { score: 12 }, _count: { score: 3 } });
-      mockTx.serviceReview.aggregate.mockResolvedValue({ _sum: { score: 8 }, _count: { score: 2 } });
-      mockTx.storeReview.aggregate.mockResolvedValue({ _sum: { score: null }, _count: { score: 0 } });
-      mockTx.sellerProfile.update.mockResolvedValue({});
-
-      await sellersRepository.recomputeRatingAggregate(mockTx, sellerProfileId);
-
-      // (12 + 8) / (3 + 2) = 4
-      expect(mockTx.sellerProfile.update).toHaveBeenCalledWith({
-        where: { id: sellerProfileId },
-        data: { averageRating: 4, totalRatings: 5 },
-      });
-    });
-
-    it('guards against division by zero when there are no ratings from either source', async () => {
-      mockTx.sellerRating.aggregate.mockResolvedValue({ _sum: { score: null }, _count: { score: 0 } });
-      mockTx.serviceReview.aggregate.mockResolvedValue({ _sum: { score: null }, _count: { score: 0 } });
-      mockTx.storeReview.aggregate.mockResolvedValue({ _sum: { score: null }, _count: { score: 0 } });
-      mockTx.sellerProfile.update.mockResolvedValue({});
-
-      await sellersRepository.recomputeRatingAggregate(mockTx, sellerProfileId);
-
-      expect(mockTx.sellerProfile.update).toHaveBeenCalledWith({
-        where: { id: sellerProfileId },
-        data: { averageRating: 0, totalRatings: 0 },
-      });
-    });
-
-    it('computes correctly when only ad ratings exist (service reviews empty)', async () => {
-      mockTx.sellerRating.aggregate.mockResolvedValue({ _sum: { score: 15 }, _count: { score: 3 } });
-      mockTx.serviceReview.aggregate.mockResolvedValue({ _sum: { score: null }, _count: { score: 0 } });
-      mockTx.storeReview.aggregate.mockResolvedValue({ _sum: { score: null }, _count: { score: 0 } });
-      mockTx.sellerProfile.update.mockResolvedValue({});
-
-      await sellersRepository.recomputeRatingAggregate(mockTx, sellerProfileId);
-
-      expect(mockTx.sellerProfile.update).toHaveBeenCalledWith({
-        where: { id: sellerProfileId },
-        data: { averageRating: 5, totalRatings: 3 },
-      });
-    });
-
-    it('computes correctly when only service reviews exist (ad ratings empty)', async () => {
-      mockTx.sellerRating.aggregate.mockResolvedValue({ _sum: { score: null }, _count: { score: 0 } });
-      mockTx.serviceReview.aggregate.mockResolvedValue({ _sum: { score: 9 }, _count: { score: 3 } });
-      mockTx.storeReview.aggregate.mockResolvedValue({ _sum: { score: null }, _count: { score: 0 } });
-      mockTx.sellerProfile.update.mockResolvedValue({});
-
-      await sellersRepository.recomputeRatingAggregate(mockTx, sellerProfileId);
-
-      expect(mockTx.sellerProfile.update).toHaveBeenCalledWith({
-        where: { id: sellerProfileId },
-        data: { averageRating: 3, totalRatings: 3 },
-      });
+      await sellersRepository.createRating(mockTx, data);
+      expect(mockTx.sellerRating.create).toHaveBeenCalledWith({ data });
     });
   });
 });

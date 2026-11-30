@@ -44,7 +44,7 @@ func run() int {
 	defer s.redisPool.Close()
 	defer s.cacheRedisPool.Close()
 	httpServer := s.newHTTPServer(cfg.Addr)
-	logger.Info("MarketPlat Go worker listening", "addr", cfg.Addr, "retentionDays", cfg.RetentionDays, "batchSize", cfg.BatchSize, "outboxEnabled", cfg.OutboxEnabled, "pushDispatchEnabled", cfg.PushDispatchEnabled, "searchIndexEnabled", cfg.SearchIndexEnabled)
+	logger.Info("MarketPlat Go worker listening", "addr", cfg.Addr, "retentionDays", cfg.RetentionDays, "batchSize", cfg.BatchSize, "outboxEnabled", cfg.OutboxEnabled, "pushDispatchEnabled", cfg.PushDispatchEnabled, "searchIndexEnabled", cfg.SearchIndexEnabled, "recommendationIndexEnabled", cfg.RecommendationIndexEnabled, "webhookEnabled", cfg.WebhookEnabled)
 
 	workerCtx, stopWorkers := context.WithCancel(context.Background())
 	defer stopWorkers()

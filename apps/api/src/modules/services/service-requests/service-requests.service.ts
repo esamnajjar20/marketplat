@@ -55,46 +55,9 @@ const TRANSITION_ACTOR: Record<string, Actor> = {
   'COMPLETED->DISPUTED': 'customer',
 };
 
-// Terminal statuses only — see recomputeProviderStats below. A request
-// can only ever reach one of these once (ALLOWED_TRANSITIONS has no
-// outgoing edges from any of the three), so this recompute fires at
-// most once per request.
-// (audit H4): EXPIRED is terminal like the rest.
-const TERMINAL_STATUSES: ServiceRequestStatus[] = [
-  'COMPLETED',
-  'CANCELLED',
-  'REJECTED',
-  'EXPIRED',
-  'DISPUTED',
-];
-
-// FIX (dead-stats): completedRequestsCount/fulfillmentRate
-// (ServiceProviderDetails) were rendered on MyServiceProviderCard from
-// day one but nothing in this codebase ever wrote to them — every
-// provider showed "0 طلب مكتمل" / "—" forever regardless of real
-// activity. Recomputed from ServiceRequest itself (source of truth)
-// rather than incremented in place, so a rare double-fire or past gap
-// self-heals instead of drifting further out of sync over time.
-// fulfillmentRate definition (not a prior product decision — see
-// badges.constants.ts's own note on the same kind of judgment call):
-// completed / (completed + cancelled + rejected), i.e. of every
-// request that reached a final outcome, what share the provider
-// actually fulfilled. null (not 0) when there's no terminal history
-// yet, so the UI's `fulfillmentRate ? ... : '—'` check keeps showing
-// "—" for a brand-new provider instead of a misleading 0%.
-const recomputeProviderStats = async (
-  tx: Prisma.TransactionClient,
-  providerId: string
-): Promise<void> => {
-  const { completed, cancelledOrRejected } =
-    await serviceRequestsRepository.countTerminalStatsByProviderId(providerId);
-  const totalTerminal = completed + cancelledOrRejected;
-  await serviceProvidersRepository.updateStats(tx, providerId, {
-    completedRequestsCount: completed,
-    fulfillmentRate:
-      totalTerminal > 0 ? Math.round((completed / totalTerminal) * 10000) / 100 : null,
-  });
-};
+// Provider aggregates are rebuilt asynchronously by the Go worker. The
+// service-request status mutation and its dirty-queue trigger commit together,
+// so no status transition can be lost.
 
 // (audit H4): a PENDING request nobody answers within this
 // window is closed automatically (see expireStalePending). 7 days: long
@@ -483,15 +446,6 @@ export const serviceRequestsService = {
         );
       }
       const updated = await tx.serviceRequest.findUniqueOrThrow({ where: { id: requestId } });
-
-      // FIX (dead-stats): only fires on the three terminal statuses —
-      // see TERMINAL_STATUSES/recomputeProviderStats above. Runs in
-      // the same transaction as the status write itself so the two
-      // can never land inconsistently (request says COMPLETED but
-      // the provider's counters didn't move, or vice versa).
-      if (TERMINAL_STATUSES.includes(action)) {
-        await recomputeProviderStats(tx, request.listing.providerId);
-      }
 
       // SR-APPT-SYNC-01: close the linked appointment together with the
       // request so it stops blocking the provider's calendar.

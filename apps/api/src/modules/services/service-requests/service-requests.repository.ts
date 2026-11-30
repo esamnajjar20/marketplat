@@ -194,15 +194,9 @@ export const serviceRequestsRepository = {
     return { requests, total };
   },
 
-  // FIX (dead-stats): completedRequestsCount/fulfillmentRate
-  // (ServiceProviderDetails) are rendered on MyServiceProviderCard but
-  // were never written anywhere — see service-requests.service.ts's
-  // recomputeProviderStats, the one place that now calls this. Counts
-  // only the three terminal statuses (COMPLETED/CANCELLED/REJECTED);
-  // PENDING/ACCEPTED/IN_PROGRESS are still in flight and shouldn't
-  // count against or for the rate yet. Joined through `listing`
-  // (ServiceRequest has no direct providerId column), same relation
-  // findManyByProviderId below already uses.
+  // Raw terminal counts remain available for time-windowed provider reports.
+  // The lifetime card aggregates (completedRequestsCount/fulfillmentRate)
+  // are maintained asynchronously by the durable Go aggregation queue.
   countTerminalStatsByProviderId: async (
     providerId: string,
     since?: Date

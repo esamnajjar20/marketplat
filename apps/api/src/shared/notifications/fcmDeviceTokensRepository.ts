@@ -1,5 +1,6 @@
 import { prisma } from '../../config/prisma';
 import { Prisma, FcmDeviceToken } from '@prisma/client';
+import { randomUUID } from 'node:crypto';
 
 /**
  * NEW — mirrors pushSubscriptionsRepository.ts's shape exactly (same
@@ -27,24 +28,40 @@ export const fcmDeviceTokensRepository = {
   // Same rationale as pushSubscriptionsRepository.upsert: `token` is
   // globally unique per device/installation, so re-registering (app
   // reopen, FCM token refresh) updates the existing row instead of
-  // erroring on the unique constraint or duplicating it. Deliberately
-  // does not touch userId on update, for the same reason as
-  // PushSubscription: a token belonging to one user's device can't be
-  // silently reassigned to whoever happens to re-register it.
-  upsert: (input: UpsertFcmDeviceTokenInput): Promise<FcmDeviceToken> =>
-    prisma.fcmDeviceToken.upsert({
-      where: { token: input.token },
-      create: {
-        userId: input.userId,
-        token: input.token,
-        platform: input.platform,
-        label: input.defaultLabel ?? null,
-      },
-      // PUSH-OWNERSHIP-01: same device-follows-current-session rule as
-      // pushSubscriptionsRepository.upsert (FCM token is per-installation).
-      // `label` is deliberately absent: a user-chosen name survives re-registration.
-      update: { userId: input.userId, platform: input.platform, lastSeenAt: new Date() },
-    }),
+  // erroring on the unique constraint or duplicating it. The authenticated
+  // registration follows the current session on shared devices, matching the
+  // existing PUSH-OWNERSHIP-01 behavior.
+  upsert: async (input: UpsertFcmDeviceTokenInput): Promise<FcmDeviceToken> => {
+    // Registration can run on every app launch. Do not write lastSeenAt more
+    // than once per 15 minutes unless ownership/platform changes. Credential
+    // and account reassignment remain immediate; user-chosen labels survive.
+    const rows = await prisma.$queryRaw<FcmDeviceToken[]>`
+      INSERT INTO "fcm_device_tokens" AS stored
+        ("id", "userId", "token", "platform", "label", "createdAt", "lastSeenAt")
+      VALUES
+        (${randomUUID()}, ${input.userId}, ${input.token}, ${input.platform}, ${input.defaultLabel ?? null}, NOW(), NOW())
+      ON CONFLICT ("token") DO UPDATE SET
+        "userId" = EXCLUDED."userId",
+        "platform" = EXCLUDED."platform",
+        "lastSeenAt" = CASE
+          WHEN stored."lastSeenAt" <= NOW() - INTERVAL '15 minutes'
+            OR stored."userId" IS DISTINCT FROM EXCLUDED."userId"
+            OR stored."platform" IS DISTINCT FROM EXCLUDED."platform"
+          THEN NOW() ELSE stored."lastSeenAt" END
+      WHERE stored."userId" IS DISTINCT FROM EXCLUDED."userId"
+         OR stored."platform" IS DISTINCT FROM EXCLUDED."platform"
+         OR stored."lastSeenAt" <= NOW() - INTERVAL '15 minutes'
+      RETURNING "id", "userId", "token", "platform", "label", "createdAt", "lastSeenAt"
+    `;
+    if (rows[0]) return rows[0];
+    // Scope the no-write read to the current authenticated owner to avoid
+    // returning a concurrently reassigned installation to the previous user.
+    const existing = await prisma.fcmDeviceToken.findFirst({
+      where: { token: input.token, userId: input.userId, platform: input.platform },
+    });
+    if (!existing) throw new Error('FCM device token upsert did not return or persist a row');
+    return existing;
+  },
 
   // ── Device list — same ownership-in-the-WHERE shape as the web-push repo. ──
   listForUser: (userId: string): Promise<FcmDeviceToken[]> =>

@@ -3,6 +3,8 @@ package rediswire
 import (
 	"bufio"
 	"context"
+	"fmt"
+	"io"
 	"net"
 	"strings"
 	"testing"
@@ -154,5 +156,40 @@ func TestConnDoInterruptsNetworkReadWhenContextIsCancelled(t *testing.T) {
 		}
 	case <-time.After(250 * time.Millisecond):
 		t.Fatal("Conn.Do did not stop promptly after context cancellation")
+	}
+}
+
+func TestConnDoWritesUTF8BulkLengthInBytes(t *testing.T) {
+	client, server := net.Pipe()
+	defer client.Close()
+	defer server.Close()
+
+	serverResult := make(chan error, 1)
+	go func() {
+		defer close(serverResult)
+		reader := bufio.NewReader(server)
+		want := "*2\r\n$4\r\nECHO\r\n$10\r\nمرحبا\r\n"
+		got := make([]byte, len(want))
+		if _, err := io.ReadFull(reader, got); err != nil {
+			serverResult <- err
+			return
+		}
+		if string(got) != want {
+			serverResult <- fmt.Errorf("RESP request = %q, want %q", got, want)
+			return
+		}
+		_, writeErr := server.Write([]byte("+OK\r\n"))
+		serverResult <- writeErr
+	}()
+
+	conn := &Conn{netConn: client, reader: bufio.NewReader(client), writer: bufio.NewWriter(client)}
+	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+	defer cancel()
+	value, err := conn.Do(ctx, "ECHO", "مرحبا")
+	if err != nil || value != "OK" {
+		t.Fatalf("Conn.Do() = (%v, %v), want (OK, nil)", value, err)
+	}
+	if err := <-serverResult; err != nil {
+		t.Fatal(err)
 	}
 }

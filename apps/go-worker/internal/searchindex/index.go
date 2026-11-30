@@ -1,7 +1,7 @@
-// Package searchindex refreshes the PostgreSQL-backed autocomplete projection.
+// Package searchindex refreshes the PostgreSQL-backed autocomplete projections.
 // The primary full-text search indexes remain PostgreSQL GIN indexes maintained
-// transactionally by PostgreSQL; this package owns the rebuildable suggestion
-// materialized view used by the high-frequency autocomplete endpoint.
+// transactionally by PostgreSQL; this package owns the rebuildable catalog and
+// privacy-filtered query-trend projections used by autocomplete.
 package searchindex
 
 import (
@@ -14,16 +14,18 @@ import (
 )
 
 const (
-	AdvisoryLockID  int64 = 731904303
-	FreshnessWindow       = 30 * time.Minute
-	ViewName              = "search_suggestions_mv"
-	StateTableName        = "search_suggestion_index_state"
+	AdvisoryLockID      int64 = 731904307
+	FreshnessWindow           = 30 * time.Minute
+	ViewName                  = "search_suggestions_mv"
+	QueryTrendsViewName       = "search_query_trends_mv"
+	StateTableName            = "search_suggestion_index_state"
 )
 
 type Result struct {
 	Refreshed      bool      `json:"refreshed"`
 	SkippedLocked  bool      `json:"skippedLocked"`
 	IndexedRows    int64     `json:"indexedRows"`
+	TrendingRows   int64     `json:"trendingRows"`
 	DurationMillis int64     `json:"durationMillis"`
 	RefreshedAt    time.Time `json:"refreshedAt,omitempty"`
 }
@@ -31,6 +33,7 @@ type Result struct {
 type Status struct {
 	RefreshedAt    *time.Time `json:"refreshedAt"`
 	IndexedRows    int64      `json:"indexedRows"`
+	TrendingRows   int64      `json:"trendingRows"`
 	DurationMillis int64      `json:"durationMillis"`
 	LastError      string     `json:"lastError,omitempty"`
 	Fresh          bool       `json:"fresh"`
@@ -45,10 +48,11 @@ func IsFresh(refreshedAt *time.Time, now time.Time) bool {
 	return age >= 0 && age <= FreshnessWindow
 }
 
-// Refresh takes a session advisory lock and atomically publishes a new
-// materialized-view generation from PostgreSQL's perspective. CONCURRENTLY is
-// used after the first population so readers can continue using the previous
-// generation while PostgreSQL builds the replacement.
+// Refresh takes a session advisory lock. It marks the shared freshness row
+// stale before refreshing either projection, then publishes one freshness
+// timestamp only after both materialized views are refreshed successfully.
+// CONCURRENTLY keeps readers of the previous generation available to other
+// internal consumers while the replacement is built.
 func Refresh(ctx context.Context, db *sql.DB) (result Result, err error) {
 	if db == nil {
 		return result, errors.New("search index database is required")
@@ -79,6 +83,95 @@ func Refresh(ctx context.Context, db *sql.DB) (result Result, err error) {
 	}()
 
 	started := time.Now()
+	// Prevent the API from reading a half-refreshed pair. During the refresh it
+	// uses its live-table fallback; if this worker crashes, the stale marker
+	// remains and no partial generation is advertised as fresh.
+	if _, err := conn.ExecContext(ctx, `
+		UPDATE "search_suggestion_index_state"
+		SET "refreshedAt" = NOW() - INTERVAL '31 minutes',
+		    "lastError" = NULL,
+		    "updatedAt" = NOW()
+		WHERE "singletonId" = 1
+	`); err != nil {
+		return result, fmt.Errorf("mark search suggestion projections stale: %w", err)
+	}
+	// Both projections share one lock and one freshness timestamp. The API
+	// only reads either projection while this timestamp is fresh, so it never
+	// treats a half-refreshed pair as a complete generation.
+	if err := refreshMaterializedView(ctx, conn, ViewName); err != nil {
+		persistError(conn, err)
+		return result, fmt.Errorf("refresh search suggestion materialized view: %w", err)
+	}
+	if err := refreshMaterializedView(ctx, conn, QueryTrendsViewName); err != nil {
+		persistError(conn, err)
+		return result, fmt.Errorf("refresh search query trends materialized view: %w", err)
+	}
+	// ANALYZE above updates pg_class.reltuples. Use its row estimate for
+	// operational status instead of two full COUNT(*) scans over potentially
+	// large materialized views. The values are intentionally approximate.
+	if result.IndexedRows, err = estimateMaterializedRows(ctx, conn, ViewName); err != nil {
+		persistError(conn, err)
+		return result, fmt.Errorf("estimate indexed search suggestions: %w", err)
+	}
+	if result.TrendingRows, err = estimateMaterializedRows(ctx, conn, QueryTrendsViewName); err != nil {
+		persistError(conn, err)
+		return result, fmt.Errorf("estimate indexed search query trends: %w", err)
+	}
+	result.DurationMillis = time.Since(started).Milliseconds()
+	if err := conn.QueryRowContext(ctx, `
+		UPDATE "search_suggestion_index_state"
+		SET "refreshedAt" = NOW(),
+		    "indexedRows" = $1,
+		    "trendingRows" = $2,
+		    "lastDurationMs" = $3,
+		    "lastError" = NULL,
+		    "updatedAt" = NOW()
+		WHERE "singletonId" = 1
+		RETURNING "refreshedAt"
+	`, result.IndexedRows, result.TrendingRows, result.DurationMillis).Scan(&result.RefreshedAt); err != nil {
+		return result, fmt.Errorf("record search suggestion index refresh: %w", err)
+	}
+	result.Refreshed = true
+	return result, nil
+}
+
+// estimateMaterializedRows reads PostgreSQL's ANALYZE-maintained row estimate.
+// It is suitable for status/metrics only; business decisions must query the
+// materialized view itself.
+func estimateMaterializedRows(ctx context.Context, conn *sql.Conn, name string) (int64, error) {
+	switch name {
+	case ViewName, QueryTrendsViewName:
+	default:
+		return 0, fmt.Errorf("unsupported search projection %q", name)
+	}
+	var rows int64
+	err := conn.QueryRowContext(ctx, `
+		SELECT COALESCE((
+			SELECT GREATEST(c.reltuples, 0)::bigint
+			FROM pg_class c
+			WHERE c.oid = to_regclass($1)
+		), 0)
+	`, name).Scan(&rows)
+	if err != nil {
+		return 0, err
+	}
+	return rows, nil
+}
+
+// refreshMaterializedView only accepts names declared above. Keeping the
+// SQL identifiers on this allowlist avoids interpolating request-controlled
+// values into PostgreSQL statements.
+func refreshMaterializedView(ctx context.Context, conn *sql.Conn, name string) error {
+	var quotedName string
+	switch name {
+	case ViewName:
+		quotedName = `"search_suggestions_mv"`
+	case QueryTrendsViewName:
+		quotedName = `"search_query_trends_mv"`
+	default:
+		return fmt.Errorf("unsupported search projection %q", name)
+	}
+
 	var populated bool
 	if err := conn.QueryRowContext(ctx, `
 		SELECT COALESCE((
@@ -86,42 +179,21 @@ func Refresh(ctx context.Context, db *sql.DB) (result Result, err error) {
 			FROM pg_matviews
 			WHERE schemaname = current_schema() AND matviewname = $1
 		), false)
-	`, ViewName).Scan(&populated); err != nil {
-		return result, fmt.Errorf("inspect search suggestion materialized view: %w", err)
+	`, name).Scan(&populated); err != nil {
+		return fmt.Errorf("inspect materialized view %s: %w", name, err)
 	}
 
-	refreshSQL := `REFRESH MATERIALIZED VIEW "search_suggestions_mv"`
+	refreshSQL := `REFRESH MATERIALIZED VIEW ` + quotedName
 	if populated {
-		refreshSQL = `REFRESH MATERIALIZED VIEW CONCURRENTLY "search_suggestions_mv"`
+		refreshSQL = `REFRESH MATERIALIZED VIEW CONCURRENTLY ` + quotedName
 	}
 	if _, err := conn.ExecContext(ctx, refreshSQL); err != nil {
-		persistError(conn, err)
-		return result, fmt.Errorf("refresh search suggestion materialized view: %w", err)
+		return fmt.Errorf("refresh %s: %w", name, err)
 	}
-	if _, err := conn.ExecContext(ctx, `ANALYZE "search_suggestions_mv"`); err != nil {
-		persistError(conn, err)
-		return result, fmt.Errorf("analyze search suggestion materialized view: %w", err)
+	if _, err := conn.ExecContext(ctx, `ANALYZE `+quotedName); err != nil {
+		return fmt.Errorf("analyze %s: %w", name, err)
 	}
-
-	if err := conn.QueryRowContext(ctx, `SELECT COUNT(*) FROM "search_suggestions_mv"`).Scan(&result.IndexedRows); err != nil {
-		persistError(conn, err)
-		return result, fmt.Errorf("count indexed search suggestions: %w", err)
-	}
-	result.DurationMillis = time.Since(started).Milliseconds()
-	if err := conn.QueryRowContext(ctx, `
-		UPDATE "search_suggestion_index_state"
-		SET "refreshedAt" = NOW(),
-		    "indexedRows" = $1,
-		    "lastDurationMs" = $2,
-		    "lastError" = NULL,
-		    "updatedAt" = NOW()
-		WHERE "singletonId" = 1
-		RETURNING "refreshedAt"
-	`, result.IndexedRows, result.DurationMillis).Scan(&result.RefreshedAt); err != nil {
-		return result, fmt.Errorf("record search suggestion index refresh: %w", err)
-	}
-	result.Refreshed = true
-	return result, nil
+	return nil
 }
 
 func ReadStatus(ctx context.Context, db *sql.DB) (Status, error) {
@@ -131,10 +203,10 @@ func ReadStatus(ctx context.Context, db *sql.DB) (Status, error) {
 	var status Status
 	var refreshedAt sql.NullTime
 	if err := db.QueryRowContext(ctx, `
-		SELECT "refreshedAt", "indexedRows", COALESCE("lastDurationMs", 0), COALESCE("lastError", '')
+		SELECT "refreshedAt", "indexedRows", "trendingRows", COALESCE("lastDurationMs", 0), COALESCE("lastError", '')
 		FROM "search_suggestion_index_state"
 		WHERE "singletonId" = 1
-	`).Scan(&refreshedAt, &status.IndexedRows, &status.DurationMillis, &status.LastError); err != nil {
+	`).Scan(&refreshedAt, &status.IndexedRows, &status.TrendingRows, &status.DurationMillis, &status.LastError); err != nil {
 		return status, fmt.Errorf("read search suggestion index status: %w", err)
 	}
 	if refreshedAt.Valid {

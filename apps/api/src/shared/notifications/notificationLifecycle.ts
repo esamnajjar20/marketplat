@@ -21,17 +21,26 @@ export interface NotificationLifecycleRecord {
 const CACHE_BATCH_SIZE = 50;
 const EVENT_BATCH_SIZE = 500;
 
-async function invalidateRecipients(userIds: string[], label: string): Promise<void> {
+async function invalidateRecipients(
+  userIds: string[],
+  label: string,
+  strict = false
+): Promise<void> {
   const unique = Array.from(new Set(userIds));
   for (let offset = 0; offset < unique.length; offset += CACHE_BATCH_SIZE) {
     const batch = unique.slice(offset, offset + CACHE_BATCH_SIZE);
-    const results = await Promise.allSettled(batch.map(userId => unreadNotificationsCache.invalidate(userId)));
-    const failures = results.filter(result => result.status === 'rejected').length;
-    if (failures > 0) {
+    const results = await Promise.allSettled(batch.map(userId => unreadNotificationsCache.invalidate(userId, { strict })));
+    const failed = results.filter((result): result is PromiseRejectedResult => result.status === 'rejected');
+    if (failed.length > 0) {
       logger.warn(`${label}: unread notification cache invalidation partially failed`, {
         batchSize: batch.length,
-        failures,
+        failures: failed.length,
       });
+      if (strict) {
+        const firstFailure = failed[0]?.reason;
+        const detail = firstFailure instanceof Error ? firstFailure.message : String(firstFailure ?? 'unknown error');
+        throw new Error(`${label}: unread notification cache invalidation failed for ${failed.length} recipient(s): ${detail}`);
+      }
     }
   }
 }
@@ -43,11 +52,13 @@ async function invalidateRecipients(userIds: string[], label: string): Promise<v
  */
 export async function publishCreatedNotifications(
   records: readonly NotificationLifecycleRecord[],
-  label = 'notifications'
+  label = 'notifications',
+  options: { strictDelivery?: boolean } = {}
 ): Promise<void> {
   if (records.length === 0) return;
 
-  await invalidateRecipients(records.map(record => record.userId), label);
+  const strict = options.strictDelivery === true;
+  await invalidateRecipients(records.map(record => record.userId), label, strict);
   for (const record of records) maybeScheduleEmailFallback(record.userId, record.type);
 
   for (let offset = 0; offset < records.length; offset += EVENT_BATCH_SIZE) {
@@ -65,7 +76,7 @@ export async function publishCreatedNotifications(
       },
     }));
     try {
-      await publishNotificationEventsToMany(entries);
+      await publishNotificationEventsToMany(entries, { strict });
     } catch (error) {
       // The notification row is already durable. Do not cause the originating
       // operation or outbox acknowledgement to retry a committed DB write.
@@ -73,6 +84,7 @@ export async function publishCreatedNotifications(
         batchSize: batch.length,
         error,
       });
+      if (strict) throw error;
     }
   }
 }

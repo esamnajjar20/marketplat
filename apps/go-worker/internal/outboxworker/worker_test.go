@@ -169,3 +169,21 @@ func TestCheckCacheRedisRejectsMissingPool(t *testing.T) {
 		t.Fatalf("checkCacheRedis error = %v, want missing pool error", err)
 	}
 }
+
+func TestNotificationFanoutEventAllowlist(t *testing.T) {
+	if !isNotificationFanoutEvent(outboxevents.SavedSearchMatchEvent) {
+		t.Fatal("saved-search notifications must use the durable fan-out path")
+	}
+	if !isNotificationFanoutEvent(outboxevents.FollowedActivityEvent) {
+		t.Fatal("followed-activity notifications must use the durable fan-out path")
+	}
+	if isNotificationFanoutEvent(outboxevents.UserActivityEvent) || isNotificationFanoutEvent(outboxevents.CacheGenerationBumpEvent) {
+		t.Fatal("events without notification rows must not be claimed for notification fan-out")
+	}
+	if notificationFanoutTimeout <= time.Second || maxNotificationFanoutAttempts != 12 {
+		t.Fatal("notification fan-out timeout and retry bounds are invalid")
+	}
+	if retryDelay(1) != time.Second || retryDelay(maxNotificationFanoutAttempts) <= retryDelay(1) {
+		t.Fatal("notification fan-out retry backoff must increase across bounded attempts")
+	}
+}

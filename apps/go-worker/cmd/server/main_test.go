@@ -1,11 +1,13 @@
 package main
 
 import (
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
 
+	"marketplat/apps/go-worker/internal/productcsv"
 	"marketplat/apps/go-worker/internal/rediswire"
 )
 
@@ -70,6 +72,59 @@ func TestInventoryHandlersHandleMissingDatabaseWithoutPanic(t *testing.T) {
 	}
 }
 
+func TestProductInventoryParseRequiresAuthorization(t *testing.T) {
+	req := httptest.NewRequest(http.MethodPost, "/internal/imports/products/inventory/parse", strings.NewReader(`{"csv":"productId,price\np1,10"}`))
+	recorder := httptest.NewRecorder()
+	testHandler().ServeHTTP(recorder, req)
+	if recorder.Code != http.StatusUnauthorized {
+		t.Fatalf("status = %d, want %d", recorder.Code, http.StatusUnauthorized)
+	}
+}
+
+func TestProductInventoryParseValidatesCSVWithoutDatabase(t *testing.T) {
+	req := httptest.NewRequest(http.MethodPost, "/internal/imports/products/inventory/parse", strings.NewReader(`{"csv":"productId,price\np1,10"}`))
+	req.Header.Set("Authorization", "Bearer test-secret")
+	recorder := httptest.NewRecorder()
+	testHandler().ServeHTTP(recorder, req)
+	if recorder.Code != http.StatusOK {
+		t.Fatalf("status = %d, want %d; response=%s", recorder.Code, http.StatusOK, recorder.Body.String())
+	}
+	if !strings.Contains(recorder.Body.String(), `"productId":"p1"`) {
+		t.Fatalf("response does not contain parsed product row: %s", recorder.Body.String())
+	}
+}
+
+func TestProductInventoryParseAcceptsMaximumCSVWithJSONEscaping(t *testing.T) {
+	// Control characters are escaped as six-byte \u00xx sequences in JSON.
+	// The decoded CSV remains within the 1 MiB limit, but the encoded request
+	// is substantially larger. The HTTP body limit must account for that.
+	csv := "productId,price,name\np1,10," + strings.Repeat("\x01", productcsv.MaxCSVBytes-len("productId,price,name\np1,10,"))
+	body, err := json.Marshal(parseProductInventoryRequest{CSV: csv})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if int64(len(body)) <= int64(productcsv.MaxCSVBytes+8*1024) {
+		t.Fatalf("test body size = %d, want a body larger than the old limit", len(body))
+	}
+	req := httptest.NewRequest(http.MethodPost, "/internal/imports/products/inventory/parse", strings.NewReader(string(body)))
+	req.Header.Set("Authorization", "Bearer test-secret")
+	recorder := httptest.NewRecorder()
+	testHandler().ServeHTTP(recorder, req)
+	if recorder.Code != http.StatusOK {
+		t.Fatalf("status = %d, want %d; response=%s", recorder.Code, http.StatusOK, recorder.Body.String())
+	}
+}
+
+func TestProductInventoryParseRejectsInvalidCSV(t *testing.T) {
+	req := httptest.NewRequest(http.MethodPost, "/internal/imports/products/inventory/parse", strings.NewReader(`{"csv":"productId,price\np1,0"}`))
+	req.Header.Set("Authorization", "Bearer test-secret")
+	recorder := httptest.NewRecorder()
+	testHandler().ServeHTTP(recorder, req)
+	if recorder.Code != http.StatusBadRequest {
+		t.Fatalf("status = %d, want %d; response=%s", recorder.Code, http.StatusBadRequest, recorder.Body.String())
+	}
+}
+
 func TestSearchIndexEndpointsRequireAuthorization(t *testing.T) {
 	cases := []struct {
 		name   string
@@ -89,6 +144,67 @@ func TestSearchIndexEndpointsRequireAuthorization(t *testing.T) {
 				t.Fatalf("status = %d, want %d", recorder.Code, http.StatusUnauthorized)
 			}
 		})
+	}
+}
+
+func TestRecommendationIndexEndpointsRequireAuthorization(t *testing.T) {
+	cases := []struct {
+		name   string
+		method string
+		path   string
+		body   string
+	}{
+		{name: "status", method: http.MethodGet, path: "/internal/recommendations/index-status"},
+		{name: "refresh", method: http.MethodPost, path: "/internal/jobs/recommendation-index-refresh", body: `{}`},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			req := httptest.NewRequest(tc.method, tc.path, strings.NewReader(tc.body))
+			recorder := httptest.NewRecorder()
+			testHandler().ServeHTTP(recorder, req)
+			if recorder.Code != http.StatusUnauthorized {
+				t.Fatalf("status = %d, want %d", recorder.Code, http.StatusUnauthorized)
+			}
+		})
+	}
+}
+
+func TestRecommendationIndexStatusHandlesMissingDatabase(t *testing.T) {
+	s := &server{token: "test-secret"}
+	req := httptest.NewRequest(http.MethodGet, "/internal/recommendations/index-status", nil)
+	req.Header.Set("Authorization", "Bearer test-secret")
+	recorder := httptest.NewRecorder()
+	securityHeaders(s.routes()).ServeHTTP(recorder, req)
+	if recorder.Code != http.StatusServiceUnavailable {
+		t.Fatalf("status = %d, want %d; response=%s", recorder.Code, http.StatusServiceUnavailable, recorder.Body.String())
+	}
+	if strings.Contains(strings.ToLower(recorder.Body.String()), "database is required") {
+		t.Fatalf("internal database error details must not be exposed: %s", recorder.Body.String())
+	}
+}
+
+func TestRecommendationIndexRefreshRejectsInvalidBodyBeforeDatabaseAccess(t *testing.T) {
+	s := &server{token: "test-secret", recommendationIndexEnabled: true}
+	handler := securityHeaders(s.routes())
+	for _, body := range []string{"", `null`, `[]`, `{"unexpected":true}`, `{} {}`} {
+		req := httptest.NewRequest(http.MethodPost, "/internal/jobs/recommendation-index-refresh", strings.NewReader(body))
+		req.Header.Set("Authorization", "Bearer test-secret")
+		recorder := httptest.NewRecorder()
+		handler.ServeHTTP(recorder, req)
+		if recorder.Code != http.StatusBadRequest {
+			t.Fatalf("body %q: status = %d, want %d; response=%s", body, recorder.Code, http.StatusBadRequest, recorder.Body.String())
+		}
+	}
+}
+
+func TestRecommendationIndexRefreshRejectsDisabledWorker(t *testing.T) {
+	s := &server{token: "test-secret", recommendationIndexEnabled: false}
+	req := httptest.NewRequest(http.MethodPost, "/internal/jobs/recommendation-index-refresh", strings.NewReader(`{}`))
+	req.Header.Set("Authorization", "Bearer test-secret")
+	recorder := httptest.NewRecorder()
+	securityHeaders(s.routes()).ServeHTTP(recorder, req)
+	if recorder.Code != http.StatusConflict {
+		t.Fatalf("status = %d, want %d; body=%s", recorder.Code, http.StatusConflict, recorder.Body.String())
 	}
 }
 
@@ -563,6 +679,7 @@ func TestBufferFlushEndpointsRejectMissingAuthorization(t *testing.T) {
 	for _, path := range []string{
 		"/internal/jobs/activity-buffer-flush",
 		"/internal/jobs/views-buffer-flush",
+		"/internal/jobs/analytics-buffer-flush",
 	} {
 		t.Run(path, func(t *testing.T) {
 			req := httptest.NewRequest(http.MethodPost, path, strings.NewReader(`{}`))
@@ -579,6 +696,7 @@ func TestBufferFlushEndpointsRejectMalformedBodiesBeforeDatabaseAccess(t *testin
 	for _, path := range []string{
 		"/internal/jobs/activity-buffer-flush",
 		"/internal/jobs/views-buffer-flush",
+		"/internal/jobs/analytics-buffer-flush",
 	} {
 		t.Run(path, func(t *testing.T) {
 			req := httptest.NewRequest(http.MethodPost, path, strings.NewReader(`{"unexpected":true}`))
@@ -973,6 +1091,7 @@ func TestAnalyticsInternalEndpointsRequireAuthorization(t *testing.T) {
 		{path: "/internal/analytics/events", body: `{"events":[{"eventId":"evt-1","event":"PAGE_VIEW","sessionId":"s1"}]}`},
 		{path: "/internal/analytics/summary", body: `{"from":"2026-01-01T00:00:00Z","to":"2026-01-02T00:00:00Z","bucket":"day"}`},
 		{path: "/internal/jobs/analytics-rollup", body: `{}`},
+		{path: "/internal/jobs/analytics-buffer-flush", body: `{}`},
 	}
 	for _, item := range paths {
 		t.Run(item.path, func(t *testing.T) {

@@ -100,6 +100,39 @@ const CHECKS = [
       GROUP BY fs."userId"
       HAVING COUNT(*) >= 6`,
   },
+  {
+    code: 'NEW_ACCOUNT_AD_BURST',
+    severity: 'warning',
+    title: 'حساب حديث ينشر عددًا مرتفعًا من الإعلانات',
+    description:
+      'حساب أُنشئ خلال آخر 48 ساعة ولديه 4 إعلانات نشطة أو أكثر أُنشئت خلال آخر 24 ساعة. قد يكون متجرًا جديدًا مشروعًا؛ هذه إشارة مراجعة وليست قرار حظر.',
+    entityType: 'user',
+    query: `SELECT u."id" AS "id", COUNT(a."id")::bigint AS "adCount",
+      MIN(a."createdAt") AS "firstAdAt", u."createdAt" AS "accountCreatedAt"
+      FROM "users" u INNER JOIN "ads" a ON a."userId" = u."id"
+      WHERE u."createdAt" >= NOW() - INTERVAL '48 hours'
+        AND a."createdAt" >= NOW() - INTERVAL '24 hours'
+        AND a."status" = 'ACTIVE'
+      GROUP BY u."id", u."createdAt"
+      HAVING COUNT(a."id") >= 4`,
+  },
+  {
+    code: 'CONTACT_CLICK_BURST',
+    severity: 'warning',
+    title: 'نشاط نقرات تواصل مرتفع بصورة غير معتادة',
+    description:
+      'حساب مسجل نفّذ 30 نقرة تواصل أو أكثر على 12 إعلانًا مختلفًا على الأقل خلال 15 دقيقة. قد يكون استخدامًا مشروعًا؛ تحقق من السياق قبل أي إجراء.',
+    entityType: 'user',
+    query: `SELECT e."userId" AS "id", COUNT(*)::bigint AS "clickCount",
+      COUNT(DISTINCT e."metadata"->>'adId')::bigint AS "adCount",
+      MIN(e."createdAt") AS "firstClickAt", MAX(e."createdAt") AS "lastClickAt"
+      FROM "analytics_events" e
+      WHERE e."userId" IS NOT NULL AND e."event" = 'CONTACT_CLICK'
+        AND e."createdAt" >= NOW() - INTERVAL '15 minutes'
+        AND e."metadata"->>'adId' IS NOT NULL
+      GROUP BY e."userId"
+      HAVING COUNT(*) >= 30 AND COUNT(DISTINCT e."metadata"->>'adId') >= 12`,
+  },
 ] as const;
 
 type AggregateRow = { count: bigint; samples: Prisma.JsonValue };

@@ -131,25 +131,16 @@ export const sellersRepository = {
       },
     }),
 
-  // Called inside the same transaction as ad creation (see ads.service.ts)
-  // so totalAds/activeAds never drift from the actual number of ads
-  // referencing this sellerProfileId.
-  incrementStatsOnAdCreated: (
+  // totalAds/activeAds are projections of ads and are refreshed from the
+  // durable aggregation queue. totalSales stays synchronous because it is a
+  // transaction-linked sale counter used as an immediate business signal.
+  incrementSalesOnAdSold: (
     tx: Prisma.TransactionClient,
     sellerProfileId: string
   ): Promise<SellerProfile> =>
     tx.sellerProfile.update({
       where: { id: sellerProfileId },
-      data: { totalAds: { increment: 1 }, activeAds: { increment: 1 } },
-    }),
-
-  decrementActiveAdsOnSold: (
-    tx: Prisma.TransactionClient,
-    sellerProfileId: string
-  ): Promise<SellerProfile> =>
-    tx.sellerProfile.update({
-      where: { id: sellerProfileId },
-      data: { activeAds: { decrement: 1 }, totalSales: { increment: 1 } },
+      data: { totalSales: { increment: 1 } },
     }),
 
   // PLAN-P1-3: `city` isn't a SellerProfile column (unlike
@@ -216,13 +207,16 @@ export const sellersRepository = {
       },
     }),
 
-  createRating: (data: {
-    sellerProfileId: string;
-    raterId: string;
-    adId?: string;
-    score: number;
-    comment?: string;
-  }) => prisma.sellerRating.create({ data }),
+  createRating: (
+    tx: Prisma.TransactionClient,
+    data: {
+      sellerProfileId: string;
+      raterId: string;
+      adId?: string;
+      score: number;
+      comment?: string;
+    }
+  ) => tx.sellerRating.create({ data }),
 
   // TRACK-AD-RATINGS-LIST: mirrors
   // service-reviews.repository.ts's findManyBySellerProfileId /
@@ -230,8 +224,8 @@ export const sellersRepository = {
   // page/limit → skip/take via getPaginationParams, same
   // orderBy createdAt desc, same Promise.all findMany+count) — the
   // three review/rating surfaces (ad, service, store) already share
-  // one aggregate via recomputeRatingAggregate below; this keeps their
-  // list-reading shape identical too; ad's own `ad` include (title) is
+  // one aggregate maintained by the durable review-trigger queue; this keeps
+  // their list-reading shape identical too; ad's own `ad` include (title) is
   // the one difference, since a SellerRating can be scoped to one
   // specific ad transaction while ServiceReview/StoreReview cannot.
   findManyRatingsBySellerProfileId: async (
@@ -258,52 +252,5 @@ export const sellersRepository = {
     return { ratings, total };
   },
 
-  // Recomputed from the actual rows rather than incremented, so a
-  // deleted/edited rating can never leave averageRating/totalRatings
-  // silently out of sync with seller_ratings.
-  //
-  // services-design.md §10: service reviews feed the same trust signal
-  // as ad-side seller_ratings — a provider's average/total blends both
-  // sources rather than keeping two separate scores, so buyers see one
-  // number regardless of whether their history with a seller is
-  // product-ad or service-request based. Recomputed the same
-  // read-both-then-merge way on every write to either table (this
-  // method is also called from service-reviews.service.ts).
-  recomputeRatingAggregate: async (
-    tx: Prisma.TransactionClient,
-    sellerProfileId: string
-  ): Promise<SellerProfile> => {
-    const [adAgg, serviceAgg, storeAgg] = await Promise.all([
-      tx.sellerRating.aggregate({
-        where: { sellerProfileId, rater: PUBLIC_RATER_FILTER },
-        _sum: { score: true },
-        _count: { score: true },
-      }),
-      tx.serviceReview.aggregate({
-        where: { sellerProfileId, rater: PUBLIC_RATER_FILTER },
-        _sum: { score: true },
-        _count: { score: true },
-      }),
-      // Stores module: a store's reviews feed into the same unified
-      // trust score as ad ratings and service reviews — one
-      // averageRating/totalRatings per SellerProfile, regardless of
-      // which of the three product surfaces (ad, service, store) the
-      // rating came from.
-      tx.storeReview.aggregate({
-        where: { sellerProfileId, rater: PUBLIC_RATER_FILTER },
-        _sum: { score: true },
-        _count: { score: true },
-      }),
-    ]);
-    const totalCount = adAgg._count.score + serviceAgg._count.score + storeAgg._count.score;
-    const totalSum =
-      (adAgg._sum.score ?? 0) + (serviceAgg._sum.score ?? 0) + (storeAgg._sum.score ?? 0);
-    return tx.sellerProfile.update({
-      where: { id: sellerProfileId },
-      data: {
-        averageRating: totalCount > 0 ? totalSum / totalCount : 0,
-        totalRatings: totalCount,
-      },
-    });
-  },
+
 };

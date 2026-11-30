@@ -23,6 +23,7 @@ import {
   stopBlacklistInvalidationSubscriber,
 } from './shared/auth/tokenStore';
 import { activityBuffer } from './modules/engagement/activity/activity.buffer';
+import { analyticsBuffer } from './modules/platform/analytics/analytics.buffer';
 import { redisMemoryMonitor } from './shared/observability/redisMemoryMonitor';
 import { startCacheKeepWarm } from './bootstrap/cacheWarmup';
 import { checkConnectionCapacity } from './shared/observability/capacityCheck';
@@ -169,6 +170,9 @@ const bootstrap = async (): Promise<void> => {
     // for user activity writes — see activityBuffer.ts's own doc
     // comment for why it flushes on a much shorter 5s interval.
     activityBuffer.startFlushTimer();
+    // Analytics events are non-critical telemetry: enqueue on the request path,
+    // then flush bounded batches independently of user-facing API latency.
+    analyticsBuffer.startFlushTimer();
     // PROD-FIX-11: starts polling Redis's own INFO memory every 30s —
     // see redisMemoryMonitor.ts for why this matters given
     // docker-compose.yml's noeviction policy.
@@ -232,6 +236,7 @@ const bootstrap = async (): Promise<void> => {
         // being closed before the platform's shutdown deadline.
         await runShutdownStep('views-buffer-flush', () => viewsBuffer.stopFlushTimer());
         await runShutdownStep('activity-buffer-flush', () => activityBuffer.stopFlushTimer());
+        await runShutdownStep('analytics-buffer-flush', () => analyticsBuffer.stopFlushTimer());
         await runShutdownStep('notification-worker-startup', () => notificationQueueStartup);
         await runShutdownStep('notification-worker-stop', () => stopNotificationQueue?.());
         redisMemoryMonitor.stop();
@@ -313,6 +318,7 @@ const bootstrap = async (): Promise<void> => {
         try {
           await runShutdownStep('views-buffer-flush', () => viewsBuffer.stopFlushTimer());
           await runShutdownStep('activity-buffer-flush', () => activityBuffer.stopFlushTimer());
+          await runShutdownStep('analytics-buffer-flush', () => analyticsBuffer.stopFlushTimer());
           // FIX-NOTIF-SHUTDOWN-01: see the other shutdown site.
           await runShutdownStep('notification-worker-startup', () => notificationQueueStartup);
           await runShutdownStep('notification-worker-stop', () => stopNotificationQueue?.());

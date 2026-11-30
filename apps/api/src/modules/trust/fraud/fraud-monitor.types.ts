@@ -38,6 +38,8 @@ const SAMPLE_KEYS: Record<string, readonly string[]> = {
     'firstSignalAt',
     'lastSignalAt',
   ],
+  NEW_ACCOUNT_AD_BURST: ['id', 'adCount', 'firstAdAt', 'accountCreatedAt'],
+  CONTACT_CLICK_BURST: ['id', 'clickCount', 'adCount', 'firstClickAt', 'lastClickAt'],
 };
 
 const COUNT_FIELDS = [
@@ -46,6 +48,7 @@ const COUNT_FIELDS = [
   'reporterCount',
   'signalCount',
   'adCount',
+  'clickCount',
 ] as const;
 const REPORT_TARGET_TYPES = new Set(['AD', 'USER', 'STORE', 'PRODUCT', 'SERVICE_LISTING']);
 
@@ -73,6 +76,9 @@ function isSafeFraudMonitorSample(code: string, value: unknown): value is FraudM
     'accountCreatedAt',
     'firstSignalAt',
     'lastSignalAt',
+    'firstAdAt',
+    'firstClickAt',
+    'lastClickAt',
   ]) {
     if (
       key in sample &&
@@ -99,7 +105,7 @@ export function isFraudMonitorScanReport(value: unknown): value is FraudMonitorS
     !Number.isSafeInteger(report.durationMillis) ||
     (report.durationMillis as number) < 0 ||
     !Number.isSafeInteger(report.checkCount) ||
-    report.checkCount !== 4 ||
+    report.checkCount !== 6 ||
     !Number.isSafeInteger(report.findingCount) ||
     (report.findingCount as number) < 0 ||
     !severity ||
@@ -118,6 +124,8 @@ export function isFraudMonitorScanReport(value: unknown): value is FraudMonitorS
     'REPORT_TARGET_BURST',
     'NEW_ACCOUNT_REPORT_BURST',
     'REPEATED_UNREVIEWED_FRAUD_SIGNALS',
+    'NEW_ACCOUNT_AD_BURST',
+    'CONTACT_CLICK_BURST',
   ]);
   const seenCodes = new Set<string>();
   const totals = { critical: 0, warning: 0, info: 0 };
@@ -142,6 +150,8 @@ export function isFraudMonitorScanReport(value: unknown): value is FraudMonitorS
             REPORT_TARGET_BURST: 'reported_target',
             NEW_ACCOUNT_REPORT_BURST: 'reporter',
             REPEATED_UNREVIEWED_FRAUD_SIGNALS: 'user',
+            NEW_ACCOUNT_AD_BURST: 'user',
+            CONTACT_CLICK_BURST: 'user',
           } as Record<string, string>
         )[row.code] ||
       row.severity !== 'warning' ||

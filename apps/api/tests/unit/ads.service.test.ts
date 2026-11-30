@@ -412,7 +412,7 @@ describe('AdsService', () => {
     it('increments views when viewerIp provided', async () => {
       (adsRepository.findById as jest.Mock).mockResolvedValue(mockAd);
       await adsService.getAdById('ad-1', '127.0.0.1');
-      expect(viewsBuffer.increment).toHaveBeenCalledWith('ad-1', '127.0.0.1');
+      expect(viewsBuffer.increment).toHaveBeenCalledWith('AD', 'ad-1', '127.0.0.1');
     });
 
     it('throws for deleted ad', async () => {

@@ -28,7 +28,12 @@ const mockListing = (id: string) => ({ id, title: `Listing ${id}`, categoryId: '
 const mockStore = (id: string) => ({ id, name: `Store ${id}` });
 
 describe('recommendationsService', () => {
-  beforeEach(() => jest.clearAllMocks());
+  beforeEach(() => {
+    jest.clearAllMocks();
+    (recommendationsRepository.findCoViewed as jest.Mock).mockResolvedValue([]);
+    (productRecommendationsRepository.findCoViewed as jest.Mock).mockResolvedValue([]);
+    (serviceListingRecommendationsRepository.findCoViewed as jest.Mock).mockResolvedValue([]);
+  });
 
   describe('anonymous / no signals', () => {
     it('falls back to trending when no auth header and no excludeAdId', async () => {
@@ -94,6 +99,40 @@ describe('recommendationsService', () => {
       expect(recommendationsRepository.findByWeightedCategories).not.toHaveBeenCalled();
       expect(recommendationsRepository.findTrending).toHaveBeenCalledWith(['gone'], 8, null);
       expect(result).toHaveLength(1);
+    });
+
+    it('uses co-view neighbors for at most 30% of a detail rail before category and trending fallback', async () => {
+      (adsService.findAdForReference as jest.Mock).mockResolvedValue({
+        id: 'ad-1',
+        categoryId: 'cat-1',
+      });
+      (recommendationsRepository.findCoViewed as jest.Mock).mockResolvedValue([
+        mockAd('co-1'),
+        mockAd('co-2'),
+      ]);
+      (recommendationsRepository.findByWeightedCategories as jest.Mock).mockResolvedValue([
+        mockAd('category-1'),
+      ]);
+      (recommendationsRepository.findTrending as jest.Mock).mockResolvedValue([mockAd('trend-1')]);
+
+      const result = await recommendationsService.getRecommendations(
+        { excludeAdId: 'ad-1' },
+        undefined
+      );
+
+      expect(recommendationsRepository.findCoViewed).toHaveBeenCalledWith('ad-1', ['ad-1'], 2);
+      expect(recommendationsRepository.findByWeightedCategories).toHaveBeenCalledWith(
+        [{ categoryId: 'cat-1', weight: 6 }],
+        ['ad-1', 'co-1', 'co-2'],
+        6,
+        null
+      );
+      expect(result.map(item => item.id)).toEqual([
+        'co-1',
+        'co-2',
+        'category-1',
+        'trend-1',
+      ]);
     });
   });
 
@@ -226,6 +265,47 @@ describe('recommendationsService', () => {
       expect(result).toHaveLength(1);
     });
 
+    it('mixes product co-view candidates with category and trending candidates', async () => {
+      (productsService.findProductForReference as jest.Mock).mockResolvedValue({
+        id: 'product-1',
+        categoryId: 'cat-1',
+      });
+      (productRecommendationsRepository.findCoViewed as jest.Mock).mockResolvedValue([
+        mockProduct('co-1'),
+        mockProduct('co-2'),
+      ]);
+      (productRecommendationsRepository.findByWeightedCategories as jest.Mock).mockResolvedValue([
+        mockProduct('category-1'),
+      ]);
+      (productRecommendationsRepository.findTrending as jest.Mock).mockResolvedValue([
+        mockProduct('trend-1'),
+      ]);
+
+      const result = await recommendationsService.getProductRecommendations(
+        { excludeProductId: 'product-1' },
+        undefined
+      );
+
+      expect(productRecommendationsRepository.findCoViewed).toHaveBeenCalledWith(
+        'product-1',
+        ['product-1'],
+        2
+      );
+      expect(productRecommendationsRepository.findByWeightedCategories).toHaveBeenCalledWith(
+        [{ categoryId: 'cat-1', weight: 6 }],
+        ['product-1', 'co-1', 'co-2'],
+        6,
+        null,
+        []
+      );
+      expect(result.map(item => item.id)).toEqual([
+        'co-1',
+        'co-2',
+        'category-1',
+        'trend-1',
+      ]);
+    });
+
     it('gathers favorited + created + viewed signals for a logged-in user', async () => {
       jest.spyOn(jwtUtils, 'verifyAccessToken').mockReturnValue({ userId: 'user-1' } as any);
       (productRecommendationsRepository.getProductCategoryInterest as jest.Mock).mockResolvedValue([
@@ -332,6 +412,48 @@ describe('recommendationsService', () => {
         undefined
       );
       expect(result).toHaveLength(1);
+    });
+
+    it('keeps service co-view candidates within the same service type and caps their rail share', async () => {
+      (serviceListingsService.findServiceListingForReference as jest.Mock).mockResolvedValue({
+        id: 'listing-1',
+        categoryId: 'cat-1',
+      });
+      (serviceListingRecommendationsRepository.findCoViewed as jest.Mock).mockResolvedValue([
+        mockListing('co-1'),
+        mockListing('co-2'),
+      ]);
+      (serviceListingRecommendationsRepository.findByWeightedCategories as jest.Mock).mockResolvedValue([
+        mockListing('category-1'),
+      ]);
+      (serviceListingRecommendationsRepository.findTrending as jest.Mock).mockResolvedValue([
+        mockListing('trend-1'),
+      ]);
+
+      const result = await recommendationsService.getServiceListingRecommendations(
+        { excludeServiceListingId: 'listing-1', serviceTypeId: 'type-1' },
+        undefined
+      );
+
+      expect(serviceListingRecommendationsRepository.findCoViewed).toHaveBeenCalledWith(
+        'listing-1',
+        ['listing-1'],
+        2,
+        'type-1'
+      );
+      expect(serviceListingRecommendationsRepository.findByWeightedCategories).toHaveBeenCalledWith(
+        [{ categoryId: 'cat-1', weight: 6 }],
+        ['listing-1', 'co-1', 'co-2'],
+        6,
+        null,
+        'type-1'
+      );
+      expect(result.map(item => item.id)).toEqual([
+        'co-1',
+        'co-2',
+        'category-1',
+        'trend-1',
+      ]);
     });
 
     it('a personalization failure falls through to trending rather than throwing', async () => {

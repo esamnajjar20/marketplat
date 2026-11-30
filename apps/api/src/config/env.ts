@@ -248,6 +248,14 @@ const envSchema = z.object({
   // is still unread, and send at most one fallback email per user per gap.
   NOTIFICATION_EMAIL_FALLBACK_DELAY_MINUTES: z.string().regex(/^\d+$/).default('30'),
   NOTIFICATION_EMAIL_FALLBACK_GAP_MINUTES: z.string().regex(/^\d+$/).default('60'),
+  // RECOMMENDATIONS_COVIEW_ENABLED opts detail-page recommendations into
+  // the Go-maintained co-view projection. Keep disabled until the Go index
+  // has completed its first refresh after the matching Prisma migration.
+  RECOMMENDATIONS_COVIEW_ENABLED: z
+    .enum(['true', 'false'])
+    .optional()
+    .default('false')
+    .transform(v => v === 'true'),
   // SSE replay buffer (Redis Stream per connected user). MAX_EVENTS=0 turns
   // replay off; clients then fall back to a full refetch on reconnect.
   SSE_REPLAY_MAX_EVENTS: z.string().regex(/^\d+$/).default('100'),
@@ -920,6 +928,9 @@ export const env = {
       1,
       parseInt(_env.NOTIFICATION_EMAIL_FALLBACK_GAP_MINUTES, 10)
     ),
+  },
+  recommendations: {
+    coViewEnabled: _env.RECOMMENDATIONS_COVIEW_ENABLED,
   },
   sseReplay: {
     maxEvents: parseInt(_env.SSE_REPLAY_MAX_EVENTS, 10),

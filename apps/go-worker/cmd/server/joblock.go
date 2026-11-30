@@ -8,6 +8,8 @@ import (
 	"net/http"
 	"sync"
 	"time"
+
+	"marketplat/apps/go-worker/internal/observability"
 )
 
 const (
@@ -114,8 +116,10 @@ func (s *server) executeLockedJob(w http.ResponseWriter, r *http.Request, job lo
 	defer lock.close()
 
 	ctx, cancel := context.WithTimeout(r.Context(), job.timeout)
+	startedAt := time.Now()
 	result, err := job.run(ctx, lock.conn)
 	cancel()
+	observability.RecordJob(job.name, err == nil, time.Since(startedAt))
 	lock.unlock()
 	if err != nil {
 		s.logger.Error(job.name+" job failed", "error", err, "result", result)

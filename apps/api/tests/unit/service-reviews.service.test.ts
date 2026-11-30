@@ -1,7 +1,6 @@
 import { serviceReviewsService } from '../../src/modules/services/service-reviews/service-reviews.service';
 import { serviceReviewsRepository } from '../../src/modules/services/service-reviews/service-reviews.repository';
 import { serviceRequestsRepository } from '../../src/modules/services/service-requests/service-requests.repository';
-import { sellersRepository } from '../../src/modules/identity/sellers/sellers.repository';
 import { prisma } from '../../src/config/prisma';
 import { ForbiddenError } from '../../src/shared/errors/ForbiddenError';
 import { BadRequestError } from '../../src/shared/errors/BadRequestError';
@@ -10,7 +9,12 @@ import { NotFoundError } from '../../src/shared/errors/NotFoundError';
 
 jest.mock('../../src/modules/services/service-reviews/service-reviews.repository');
 jest.mock('../../src/modules/services/service-requests/service-requests.repository');
-jest.mock('../../src/modules/identity/sellers/sellers.repository');
+jest.mock('../../src/config/prisma', () => ({
+  prisma: {
+    $transaction: jest.fn(),
+    sellerProfile: { findUnique: jest.fn() },
+  },
+}));
 jest.mock('../../src/modules/trust/blocked-users', () => ({
   blockedUsersService: {
     isBlockedEitherDirection: jest.fn().mockResolvedValue(false),
@@ -71,12 +75,11 @@ describe('ServiceReviewsService', () => {
       ).rejects.toThrow(ConflictError);
     });
 
-    it('creates a review and recomputes the seller rating aggregate for a valid completed request', async () => {
+    it('creates a review for a valid completed request; PostgreSQL queues the aggregate', async () => {
       (serviceRequestsRepository.findById as jest.Mock).mockResolvedValue(mockCompletedRequest);
       (serviceReviewsRepository.findByRequestId as jest.Mock).mockResolvedValue(null);
       jest.spyOn(prisma, '$transaction').mockImplementation(async (cb: any) => cb({}) as any);
       (serviceReviewsRepository.create as jest.Mock).mockResolvedValue({ id: 'review-1' });
-      (sellersRepository.recomputeRatingAggregate as jest.Mock).mockResolvedValue(undefined);
 
       const result = await serviceReviewsService.createReview('customer-1', {
         requestId: 'req-1',
@@ -85,10 +88,6 @@ describe('ServiceReviewsService', () => {
       } as any);
 
       expect(result).toEqual({ id: 'review-1' });
-      expect(sellersRepository.recomputeRatingAggregate).toHaveBeenCalledWith(
-        expect.anything(),
-        'seller-profile-1'
-      );
     });
 
     it('translates a P2002 race-condition error into ConflictError', async () => {
@@ -121,28 +120,39 @@ describe('ServiceReviewsService', () => {
   // stores.service.ts's getStoreReviews / sellersService.getSellerRatings.
   describe('getReviewsForSeller', () => {
     it('throws NotFoundError when the seller profile does not exist', async () => {
-      (sellersRepository.findById as jest.Mock).mockResolvedValue(null);
+      (prisma.sellerProfile.findUnique as jest.Mock).mockResolvedValue(null);
 
       await expect(
         serviceReviewsService.getReviewsForSeller('missing-seller', {})
       ).rejects.toThrow(NotFoundError);
     });
 
-    it('throws NotFoundError when the seller is suspended', async () => {
-      (sellersRepository.findById as jest.Mock).mockResolvedValue({
-        id: 'seller-profile-1',
+    it('blocks public review reads when the seller is suspended', async () => {
+      (prisma.sellerProfile.findUnique as jest.Mock).mockResolvedValue({
         suspended: true,
+        user: { isActive: true },
       });
 
       await expect(
         serviceReviewsService.getReviewsForSeller('seller-profile-1', {})
-      ).rejects.toThrow(NotFoundError);
+      ).rejects.toThrow(ForbiddenError);
+    });
+
+    it('blocks public review reads when the seller account is inactive', async () => {
+      (prisma.sellerProfile.findUnique as jest.Mock).mockResolvedValue({
+        suspended: false,
+        user: { isActive: false },
+      });
+
+      await expect(
+        serviceReviewsService.getReviewsForSeller('seller-profile-1', {})
+      ).rejects.toThrow(ForbiddenError);
     });
 
     it('fetches reviews scoped by sellerProfileId and builds pagination meta', async () => {
-      (sellersRepository.findById as jest.Mock).mockResolvedValue({
-        id: 'seller-profile-1',
+      (prisma.sellerProfile.findUnique as jest.Mock).mockResolvedValue({
         suspended: false,
+        user: { isActive: true },
       });
       const reviews = [{ id: 'rev-1' }];
       (serviceReviewsRepository.findManyBySellerProfileId as jest.Mock).mockResolvedValue({

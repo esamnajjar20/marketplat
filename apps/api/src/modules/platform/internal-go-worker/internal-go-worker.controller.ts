@@ -73,7 +73,7 @@ export const internalGoWorkerController = {
     }
 
     const { eventId, notifications } = parsed.value;
-    await notificationDispatcher.publishCreated(notifications, `go-worker outbox:${eventId}`);
+    await notificationDispatcher.publishCreatedStrict(notifications, `go-worker outbox:${eventId}`);
     res.status(200).json({ eventId, published: notifications.length, durable: true });
   },
 

@@ -8,7 +8,9 @@ import (
 
 	"marketplat/apps/go-worker/internal/activitybuffer"
 	"marketplat/apps/go-worker/internal/adexpiry"
+	"marketplat/apps/go-worker/internal/analyticsbuffer"
 	"marketplat/apps/go-worker/internal/mediacleanup"
+	"marketplat/apps/go-worker/internal/observability"
 	"marketplat/apps/go-worker/internal/promotionlifecycle"
 	"marketplat/apps/go-worker/internal/requestexpiry"
 	"marketplat/apps/go-worker/internal/salesjobs"
@@ -75,6 +77,7 @@ func (s *server) runActivityBufferFlush(w http.ResponseWriter, r *http.Request) 
 		}
 		result, flushErr := activitybuffer.Flush(ctx, conn, redisConn)
 		s.redisPool.Release(redisConn, flushErr == nil)
+		observability.RecordActivityFlush(result.Inserted, result.Invalid, flushErr != nil)
 		return result, flushErr
 	})
 }
@@ -86,6 +89,18 @@ func (s *server) runViewsBufferFlush(w http.ResponseWriter, r *http.Request) {
 			return nil, err
 		}
 		result, flushErr := viewsbuffer.Flush(ctx, conn, redisConn)
+		s.redisPool.Release(redisConn, flushErr == nil)
+		return result, flushErr
+	})
+}
+
+func (s *server) runAnalyticsBufferFlush(w http.ResponseWriter, r *http.Request) {
+	s.runLockedSQLJob(w, r, analyticsBufferLockID, "analytics buffer flush", func(ctx context.Context, conn *sql.Conn) (any, error) {
+		redisConn, err := s.redisPool.Acquire(ctx)
+		if err != nil {
+			return nil, err
+		}
+		result, flushErr := analyticsbuffer.Flush(ctx, conn, redisConn)
 		s.redisPool.Release(redisConn, flushErr == nil)
 		return result, flushErr
 	})

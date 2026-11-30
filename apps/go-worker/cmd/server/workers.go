@@ -5,6 +5,7 @@ import (
 	"sync"
 	"time"
 
+	"marketplat/apps/go-worker/internal/aggregationqueue"
 	"marketplat/apps/go-worker/internal/outboxworker"
 	"marketplat/apps/go-worker/internal/pushdispatch"
 )
@@ -26,14 +27,20 @@ func (s *server) startBackgroundWorkers(ctx context.Context) <-chan struct{} {
 			run(ctx)
 		}()
 	}
+	// Derived aggregates are database-backed and do not depend on Redis or
+	// optional feature flags. The durable queue is installed by Prisma migration.
+	start(s.runAggregationWorker)
 	if s.outboxEnabled {
 		start(s.runOutboxWorker)
 	}
-	if s.searchIndexEnabled {
+	if s.searchIndexEnabled || s.recommendationIndexEnabled {
 		start(s.runSearchIndexWorker)
 	}
 	if s.pushDispatchEnabled {
 		start(s.runPushDispatchWorker)
+	}
+	if s.webhookEnabled {
+		start(s.runWebhookDeliveryWorker)
 	}
 
 	done := make(chan struct{})
@@ -96,5 +103,28 @@ func (s *server) runPushDispatchWorker(ctx context.Context) {
 	defer s.pushDispatchActive.Store(false)
 	if err := worker.Run(ctx); err != nil && ctx.Err() == nil {
 		s.logger.Error("Go notification push dispatch worker exited unexpectedly; Express fallback remains active", "error", err)
+	}
+}
+
+func (s *server) runAggregationWorker(ctx context.Context) {
+	for ctx.Err() == nil {
+		readyCtx, readyCancel := context.WithTimeout(ctx, 4*time.Second)
+		readyErr := aggregationqueue.CheckReady(readyCtx, s.db)
+		readyCancel()
+		if readyErr == nil {
+			break
+		}
+		s.logger.Warn("Go aggregate worker is waiting for the durable queue migration", "error", readyErr)
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(15 * time.Second):
+		}
+	}
+	if ctx.Err() != nil {
+		return
+	}
+	if err := aggregationqueue.Run(ctx, s.db, s.logger); err != nil && ctx.Err() == nil {
+		s.logger.Error("Go aggregate worker exited unexpectedly", "error", err)
 	}
 }

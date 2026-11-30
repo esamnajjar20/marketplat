@@ -1,4 +1,5 @@
 import { reportBackgroundFailure } from '../../../shared/jobs/backgroundTask';
+import { viewsBuffer } from '../../../shared/buffers/viewsBuffer';
 import { prisma } from '../../../config/prisma';
 import { FavoriteEntityType, FollowTargetType, MarketplaceOrderStatus } from '@prisma/client';
 import { StoreDetails, Prisma } from '@prisma/client';
@@ -145,11 +146,9 @@ const findPublicStoreView = async (idOrSlug: string): Promise<StorePublicView> =
 };
 
 const recordPublicStoreView = (storeId: string): void => {
-  storesRepository
-    .incrementViews(storeId)
-    .catch(error =>
-      reportBackgroundFailure('apps/api/src/modules/commerce/stores/stores.service.ts', error)
-    );
+  // Store views share the same Redis counter buffer as ads, products, and services.
+  // The counter is derived telemetry; store visibility and access checks remain synchronous.
+  void viewsBuffer.increment('STORE', storeId);
 };
 
 export interface StoreAnalytics {
@@ -788,7 +787,6 @@ export const storesService = {
           score: input.score,
           comment: input.comment,
         });
-        await sellersRepository.recomputeRatingAggregate(tx, sellerProfile.id);
       });
     } catch (error: any) {
       if (error?.code === 'P2002') {

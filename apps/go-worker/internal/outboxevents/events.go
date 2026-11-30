@@ -27,15 +27,20 @@ const (
 type Request struct {
 	EventID  string `json:"eventId"`
 	WorkerID string `json:"workerId"`
+	// DeferNotificationFanout is set only by the native Go background worker.
+	// The synchronous HTTP adapter leaves it false so Express can publish the
+	// committed rows while retaining the lease it already owns.
+	DeferNotificationFanout bool `json:"-"`
 }
 
 type Notification struct {
-	ID     string          `json:"id"`
-	UserID string          `json:"userId"`
-	Type   string          `json:"type"`
-	Title  string          `json:"title"`
-	Body   string          `json:"body"`
-	Data   json.RawMessage `json:"data"`
+	ID             string          `json:"id"`
+	UserID         string          `json:"userId"`
+	Type           string          `json:"type"`
+	Title          string          `json:"title"`
+	Body           string          `json:"body"`
+	Data           json.RawMessage `json:"data"`
+	IdempotencyKey string          `json:"-"`
 }
 
 type Result struct {
@@ -156,11 +161,17 @@ func run(ctx context.Context, db *sql.DB, request Request, cacheConfig *rediswir
 		return Result{}, err
 	}
 
+	requiresNotificationFanout := event.EventType == SavedSearchMatchEvent || event.EventType == FollowedActivityEvent
+	keepLeaseForExpress := shouldKeepNotificationFanoutLease(event.EventType, request)
 	ack, err := tx.ExecContext(ctx, `
 		UPDATE "outbox_events"
-		SET "processedAt" = NOW(), "lockedAt" = NULL, "lockedBy" = NULL, "lastError" = NULL
+		SET "processedAt" = NOW(),
+		    "notificationsPublishedAt" = CASE WHEN $3 THEN NULL ELSE NOW() END,
+		    "lockedAt" = CASE WHEN $4 THEN NOW() ELSE NULL END,
+		    "lockedBy" = CASE WHEN $4 THEN $2 ELSE NULL END,
+		    "lastError" = NULL
 		WHERE "id" = $1 AND "lockedBy" = $2 AND "processedAt" IS NULL
-	`, event.ID, request.WorkerID)
+	`, event.ID, request.WorkerID, requiresNotificationFanout, keepLeaseForExpress)
 	if err != nil {
 		return Result{}, fmt.Errorf("acknowledge outbox event: %w", err)
 	}
@@ -175,6 +186,63 @@ func run(ctx context.Context, db *sql.DB, request Request, cacheConfig *rediswir
 		return Result{}, fmt.Errorf("commit outbox event: %w", err)
 	}
 	return result, nil
+}
+
+// shouldKeepNotificationFanoutLease preserves the Express worker's claim for
+// the synchronous compatibility path. The native Go worker opts into deferred
+// publication and releases the event lease so its independent fan-out worker
+// (or Express recovery worker) can claim it immediately after commit.
+func shouldKeepNotificationFanoutLease(eventType string, request Request) bool {
+	requiresFanout := eventType == SavedSearchMatchEvent || eventType == FollowedActivityEvent
+	return requiresFanout && !request.DeferNotificationFanout
+}
+
+// LoadNotifications returns one keyset page of durable notification rows for an
+// outbox event. The caller advances with nextCursor so large follower fan-outs
+// do not have to be materialized in memory before Express publication.
+func LoadNotifications(ctx context.Context, queryer interface {
+	QueryContext(context.Context, string, ...any) (*sql.Rows, error)
+}, eventID, after string, limit int) ([]Notification, string, error) {
+	if strings.TrimSpace(eventID) == "" || len(eventID) > 128 {
+		return nil, after, errors.New("valid eventId is required to load outbox notifications")
+	}
+	if limit < 1 || limit > 500 {
+		return nil, after, errors.New("notification page size must be between 1 and 500")
+	}
+	prefix := "outbox:" + eventID + ":"
+	rows, err := queryer.QueryContext(ctx, `
+		SELECT "id", "userId", "type", "title", "body", "data", "idempotencyKey"
+		FROM "notifications"
+		WHERE "idempotencyKey" LIKE $1 || '%'
+		  AND ($2 = '' OR "idempotencyKey" > $2)
+		ORDER BY "idempotencyKey" ASC
+		LIMIT $3
+	`, prefix, after, limit)
+	if err != nil {
+		return nil, after, fmt.Errorf("load durable notifications for outbox event %s: %w", eventID, err)
+	}
+	defer rows.Close()
+
+	notifications := make([]Notification, 0, limit)
+	for rows.Next() {
+		var notification Notification
+		var data []byte
+		if err := rows.Scan(&notification.ID, &notification.UserID, &notification.Type, &notification.Title, &notification.Body, &data, &notification.IdempotencyKey); err != nil {
+			return nil, after, fmt.Errorf("scan durable notification for outbox event %s: %w", eventID, err)
+		}
+		if len(data) > 0 {
+			notification.Data = append(json.RawMessage(nil), data...)
+		}
+		notifications = append(notifications, notification)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, after, fmt.Errorf("iterate durable notifications for outbox event %s: %w", eventID, err)
+	}
+	nextCursor := after
+	if len(notifications) > 0 {
+		nextCursor = notifications[len(notifications)-1].IdempotencyKey
+	}
+	return notifications, nextCursor, nil
 }
 
 func processUserActivity(ctx context.Context, tx *sql.Tx, event eventRow) error {

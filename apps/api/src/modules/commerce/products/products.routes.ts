@@ -1,12 +1,15 @@
-import { Router } from 'express';
+import express, { Router } from 'express';
 import { productsController } from './products.controller';
 import { productsStockController } from './products-stock.controller';
+import { productsBulkController } from './products-bulk.controller';
 import { authenticate } from '../../../middlewares/auth.middleware';
 import { requireVerifiedEmail } from '../../../middlewares/requireVerifiedEmail.middleware';
 import { uploadMultipleMiddleware } from '../../../middlewares/upload.middleware';
 import {
   createProductRateLimit,
   addProductImagesRateLimit,
+  productInventoryImportRateLimit,
+  productCatalogExportRateLimit,
 } from '../../../middlewares/rateLimit.middleware';
 // PATCH/DELETE/reorder/stock-adjust had
 // no rate limit at all — an authenticated owner (or a compromised
@@ -23,13 +26,27 @@ export const productsRouter = Router();
 productsRouter.get('/', CACHE.SHORT, productsController.getProducts);
 // Registered before /:id so "me" is never swallowed as an :id param.
 productsRouter.get('/me', authenticate, CACHE.NONE, productsController.getMyProducts);
-productsRouter.get('/:id', CACHE.STATIC_DETAIL, productsController.getProductById);
-
+productsRouter.get(
+  '/export.csv',
+  authenticate,
+  productCatalogExportRateLimit,
+  productsBulkController.exportCatalog
+);
 // Inventory reads are scoped to the caller's store by the service layer.
 productsRouter.get('/stock/summary', authenticate, CACHE.NONE, productsStockController.getSummary);
 productsRouter.get('/stock/history', authenticate, CACHE.NONE, productsStockController.getHistory);
+productsRouter.get('/:id', CACHE.STATIC_DETAIL, productsController.getProductById);
 
 // Protected — owner-only, enforced in products.service.ts
+productsRouter.post(
+  '/import/inventory',
+  authenticate,
+  requireVerifiedEmail,
+  productInventoryImportRateLimit,
+  express.text({ type: ['text/csv', 'application/csv'], limit: '1mb' }),
+  productsBulkController.importInventory
+);
+
 productsRouter.post(
   '/',
   authenticate,

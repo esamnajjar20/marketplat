@@ -7,6 +7,7 @@ import { sellersRepository } from '../../src/modules/identity/sellers/sellers.re
 import { promotionsRepository } from '../../src/modules/commerce/promotions/promotions.repository';
 import { productsRepository } from '../../src/modules/commerce/products/products.repository';
 import { prisma } from '../../src/config/prisma';
+import { viewsBuffer } from '../../src/shared/buffers/viewsBuffer';
 import { Prisma } from '@prisma/client';
 import { withStoreCreationLock } from '../../src/shared/locks/storeLock';
 import { ConflictError } from '../../src/shared/errors/ConflictError';
@@ -31,6 +32,7 @@ const prismaKnownError = (code: string): Prisma.PrismaClientKnownRequestError =>
   });
 
 jest.mock('../../src/modules/commerce/stores/stores.repository');
+jest.mock('../../src/shared/buffers/viewsBuffer', () => ({ viewsBuffer: { increment: jest.fn().mockResolvedValue(true) } }));
 jest.mock('../../src/modules/commerce/stores/store-followers.repository');
 jest.mock('../../src/modules/engagement/follows/follows.repository');
 jest.mock('../../src/modules/commerce/stores/store-reviews.repository');
@@ -107,15 +109,8 @@ describe('storesService', () => {
     // By default, run the wrapped callback straight through — most tests
     // only care about what happens inside the lock, not the lock itself.
     (withStoreCreationLock as jest.Mock).mockImplementation((_id, fn) => fn());
-    // STORE-VIEWS: getPublicStore calls this fire-and-forget and chains
-    // .catch() directly onto the return value (not awaited) — the
-    // auto-mocked default (a jest.fn() returning undefined) isn't
-    // thenable, so calling .catch() on it would throw synchronously
-    // inside getPublicStore before it ever reaches its own return.
-    // Every test that exercises getPublicStore's success path needs
-    // this to actually return a promise, so it's set once here rather
-    // than repeated per test.
-    (storesRepository.incrementViews as jest.Mock).mockResolvedValue({} as any);
+    // Public store views are recorded through the shared Redis buffer.
+    (viewsBuffer.increment as jest.Mock).mockResolvedValue(true);
     (storeTypesRepository.findById as jest.Mock).mockResolvedValue({
       id: 'st_general',
       slug: 'general',
@@ -427,7 +422,7 @@ describe('storesService', () => {
       // The normal Server Component has already called GET /stores/:id,
       // which owns the view counter. The aggregate header read must not
       // count the same page visit a second time.
-      expect(storesRepository.incrementViews).not.toHaveBeenCalled();
+      expect(viewsBuffer.increment).not.toHaveBeenCalled();
     });
 
     it('records a view only when the client-side SSR fallback explicitly asks for it', async () => {
@@ -437,8 +432,8 @@ describe('storesService', () => {
 
       await storesService.getPublicStorePageData(storeId, undefined, true);
 
-      expect(storesRepository.incrementViews).toHaveBeenCalledTimes(1);
-      expect(storesRepository.incrementViews).toHaveBeenCalledWith(storeId);
+      expect(viewsBuffer.increment).toHaveBeenCalledTimes(1);
+      expect(viewsBuffer.increment).toHaveBeenCalledWith('STORE', storeId);
     });
 
     it('loads follow and favorite flags concurrently for the authenticated viewer', async () => {
@@ -688,7 +683,7 @@ describe('storesService', () => {
       );
     });
 
-    it('creates the review and recomputes the seller rating aggregate inside a transaction', async () => {
+    it('creates the review inside a transaction; PostgreSQL queues the aggregate', async () => {
       (storesRepository.findById as jest.Mock).mockResolvedValue(mockStore);
       (sellersRepository.findById as jest.Mock).mockResolvedValue({
         id: sellerProfileId,
@@ -697,7 +692,6 @@ describe('storesService', () => {
       (storeReviewsRepository.findBySellerAndRater as jest.Mock).mockResolvedValue(null);
       (prisma.$transaction as jest.Mock).mockImplementation(async (cb: any) => cb({}));
       (storeReviewsRepository.create as jest.Mock).mockResolvedValue({ id: 'rev-1' });
-      (sellersRepository.recomputeRatingAggregate as jest.Mock).mockResolvedValue(undefined);
 
       await storesService.createReview(raterId, storeId, reviewInput);
 
@@ -710,7 +704,6 @@ describe('storesService', () => {
           comment: reviewInput.comment,
         }
       );
-      expect(sellersRepository.recomputeRatingAggregate).toHaveBeenCalledWith({}, sellerProfileId);
     });
 
     it('translates a P2002 unique-constraint race into ConflictError', async () => {

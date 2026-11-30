@@ -571,6 +571,29 @@ export const addProductImagesRateLimit = rateLimit({
   handler: rateLimitHandler('Too many image uploads, please try again later'),
 });
 
+// Bulk inventory CSV updates may touch up to 250 products in one request.
+// Keep the hourly budget intentionally low to bound database writes and
+// stock-movement side effects while allowing routine seller corrections.
+export const productInventoryImportRateLimit = rateLimit({
+  keyGenerator: userOrIpKey,
+  windowMs: ONE_HOUR_MS,
+  max: 5,
+  standardHeaders: true,
+  legacyHeaders: false,
+  store: createRedisStore('product_inventory_import'),
+  handler: rateLimitHandler('Too many inventory imports, please try again later'),
+});
+
+export const productCatalogExportRateLimit = rateLimit({
+  keyGenerator: userOrIpKey,
+  windowMs: ONE_HOUR_MS,
+  max: 20,
+  standardHeaders: true,
+  legacyHeaders: false,
+  store: createRedisStore('product_catalog_export'),
+  handler: rateLimitHandler('Too many catalog exports, please try again later'),
+});
+
 // Gap #3 fix: same as addProductImagesRateLimit, for service listings.
 export const addServiceListingImagesRateLimit = rateLimit({
   keyGenerator: userOrIpKey,

@@ -7,6 +7,7 @@ import { requireStoreAccessForProducts } from '../../src/modules/commerce/stores
 import { notificationEvents } from '../../src/modules/engagement/notifications/notifications.service';
 import { promotionsService } from '../../src/modules/commerce/promotions/promotions.service';
 import { prisma } from '../../src/config/prisma';
+import { viewsBuffer } from '../../src/shared/buffers/viewsBuffer';
 import { uploadImage, deleteImage } from '../../src/config/cloudinary';
 import { cleanupUploadedImages, extractCloudinaryPublicId } from '../../src/shared/media/cloudinaryHelpers';
 import { NotFoundError } from '../../src/shared/errors/NotFoundError';
@@ -14,6 +15,7 @@ import { ForbiddenError } from '../../src/shared/errors/ForbiddenError';
 import { BadRequestError } from '../../src/shared/errors/BadRequestError';
 
 jest.mock('../../src/modules/commerce/products/products.repository');
+jest.mock('../../src/shared/buffers/viewsBuffer', () => ({ viewsBuffer: { increment: jest.fn().mockResolvedValue(true) } }));
 jest.mock('../../src/modules/commerce/product-categories/product-categories.repository');
 jest.mock('../../src/modules/commerce/stores/stores.repository');
 jest.mock('../../src/modules/commerce/stores/store-followers.repository');
@@ -349,7 +351,7 @@ describe('productsService', () => {
         status: 'ACTIVE',
         store: { status: 'ACTIVE', sellerProfile: { suspended: false } },
       });
-      (productsRepository.incrementViews as jest.Mock).mockResolvedValue({});
+      (viewsBuffer.increment as jest.Mock).mockResolvedValue(true);
 
       const result = await productsService.getProductById('product-1');
 
@@ -359,14 +361,14 @@ describe('productsService', () => {
         store: { status: 'ACTIVE', sellerProfile: { suspended: false } },
         effectivePrice: mockEffectivePrice,
       });
-      expect(productsRepository.incrementViews).toHaveBeenCalledWith('product-1');
+      expect(viewsBuffer.increment).toHaveBeenCalledWith('PRODUCT', 'product-1');
     });
 
     it('throws NotFoundError when the product does not exist', async () => {
       (productsRepository.findPublicById as jest.Mock).mockResolvedValue(null);
 
       await expect(productsService.getProductById('missing')).rejects.toThrow(NotFoundError);
-      expect(productsRepository.incrementViews).not.toHaveBeenCalled();
+      expect(viewsBuffer.increment).not.toHaveBeenCalled();
     });
 
     it('throws NotFoundError when the product is soft-deleted', async () => {
@@ -376,16 +378,16 @@ describe('productsService', () => {
       });
 
       await expect(productsService.getProductById('product-1')).rejects.toThrow(NotFoundError);
-      expect(productsRepository.incrementViews).not.toHaveBeenCalled();
+      expect(viewsBuffer.increment).not.toHaveBeenCalled();
     });
 
-    it('does not fail the read if the view-count increment rejects', async () => {
+    it('does not fail the read when the buffered view increment is unavailable', async () => {
       (productsRepository.findPublicById as jest.Mock).mockResolvedValue({
         id: 'product-1',
         status: 'ACTIVE',
         store: { status: 'ACTIVE', sellerProfile: { suspended: false } },
       });
-      (productsRepository.incrementViews as jest.Mock).mockRejectedValue(new Error('db down'));
+      (viewsBuffer.increment as jest.Mock).mockResolvedValue(false);
 
       await expect(productsService.getProductById('product-1')).resolves.toEqual({
         id: 'product-1',

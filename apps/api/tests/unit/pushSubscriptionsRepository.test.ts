@@ -12,9 +12,11 @@ import { prisma } from '../../src/config/prisma';
 
 jest.mock('../../src/config/prisma', () => ({
   prisma: {
+    $queryRaw: jest.fn(),
     pushSubscription: {
       findMany: jest.fn(),
-      upsert: jest.fn(),
+      findUnique: jest.fn(),
+      findFirst: jest.fn(),
       deleteMany: jest.fn(),
     },
   },
@@ -43,34 +45,30 @@ describe('pushSubscriptionsRepository', () => {
       auth: 'auth-key',
     };
 
-    it('upserts on endpoint, creating with userId and the given keys', async () => {
-      (prisma.pushSubscription.upsert as jest.Mock).mockResolvedValue({ id: 'sub-1', ...input });
+    it('uses an atomic SQL upsert and returns the changed row', async () => {
+      const row = { id: 'sub-1', ...input };
+      (prisma.$queryRaw as jest.Mock).mockResolvedValue([row]);
+      await expect(pushSubscriptionsRepository.upsert(input)).resolves.toEqual(row);
+      expect(prisma.$queryRaw).toHaveBeenCalled();
+      expect(prisma.pushSubscription.findUnique).not.toHaveBeenCalled();
+    });
 
-      await pushSubscriptionsRepository.upsert(input);
-
-      expect(prisma.pushSubscription.upsert).toHaveBeenCalledWith({
-        where: { endpoint: input.endpoint },
-        create: expect.objectContaining({
-          userId: input.userId,
-          endpoint: input.endpoint,
-          p256dh: input.p256dh,
-          auth: input.auth,
-        }),
-        update: expect.objectContaining({
-          userId: input.userId,
-          p256dh: input.p256dh,
-          auth: input.auth,
-        }),
+    it('reads without writing when lastSeenAt is within the throttle window', async () => {
+      const row = { id: 'sub-1', ...input };
+      (prisma.$queryRaw as jest.Mock).mockResolvedValue([]);
+      (prisma.pushSubscription.findFirst as jest.Mock).mockResolvedValue(row);
+      await expect(pushSubscriptionsRepository.upsert(input)).resolves.toEqual(row);
+      expect(prisma.pushSubscription.findFirst).toHaveBeenCalledWith({
+        where: { endpoint: input.endpoint, userId: input.userId, p256dh: input.p256dh, auth: input.auth },
       });
     });
 
-    it('reassigns ownership on re-subscribe (shared device: the row follows the current session)', async () => {
-      (prisma.pushSubscription.upsert as jest.Mock).mockResolvedValue({});
-
-      await pushSubscriptionsRepository.upsert({ ...input, userId: 'user-2' });
-
-      const call = (prisma.pushSubscription.upsert as jest.Mock).mock.calls[0][0];
-      expect(call.update.userId).toBe('user-2');
+    it('fails clearly if the conflicting subscription disappeared before fallback read', async () => {
+      (prisma.$queryRaw as jest.Mock).mockResolvedValue([]);
+      (prisma.pushSubscription.findFirst as jest.Mock).mockResolvedValue(null);
+      await expect(pushSubscriptionsRepository.upsert(input)).rejects.toThrow(
+        'Push subscription upsert did not return or persist a row'
+      );
     });
   });
 

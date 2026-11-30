@@ -9,7 +9,6 @@ import { BadRequestError } from '../../../shared/errors/BadRequestError';
 import { buildPaginationMeta } from '../../../shared/http/pagination';
 import { PaginatedResult } from '../../../shared/types/pagination.types';
 import { serviceRequestsRepository } from '../service-requests/service-requests.repository';
-import { sellersRepository } from '../../identity/sellers/sellers.repository';
 import { blockedUsersService } from '../../trust/blocked-users';
 
 export const serviceReviewsService = {
@@ -62,7 +61,6 @@ export const serviceReviewsService = {
           score: input.score,
           comment: input.comment,
         });
-        await sellersRepository.recomputeRatingAggregate(tx, sellerProfileId);
         return review;
       });
     } catch (error: any) {

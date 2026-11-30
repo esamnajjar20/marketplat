@@ -22,6 +22,11 @@ import { logger } from '../../../shared/observability/logger';
 import { GetRecommendationsQuery } from './recommendations.validation';
 
 const DEFAULT_LIMIT = 8;
+const DETAIL_COVIEW_SHARE = 0.3;
+
+// Co-view is a useful item-to-item signal, but it must not crowd out the
+// existing per-user category, city, followed-store, and trending signals.
+const detailCoViewLimit = (limit: number): number => Math.max(1, Math.floor(limit * DETAIL_COVIEW_SHARE));
 
 // Same fire-and-forget-safe posture as analytics.service.ts's own
 // resolveOptionalUserId (this endpoint is public — see
@@ -143,18 +148,30 @@ export const recommendationsService = {
 
     const hardExcludeIds = Array.from(excludeIds);
     const excludeIdList = [...hardExcludeIds, ...softExcludeIds];
-    let personalized: AdListRow[] = [];
+    // Co-view candidates are used only for a detail-page request with a
+    // concrete source item. Existing category personalization and trending
+    // remain the fallback and continue to fill any short rail.
+    let personalized: AdListRow[] = query.excludeAdId
+      ? await recommendationsRepository.findCoViewed(
+          query.excludeAdId,
+          excludeIdList,
+          detailCoViewLimit(limit)
+        )
+      : [];
 
-    if (categoryWeights.length > 0) {
+    if (categoryWeights.length > 0 && personalized.length < limit) {
       // City is a ranking priority, not a hard filter: take the best city
       // matches first, then use the same interest profile across Gaza to
       // fill any remaining slots.
-      personalized = await recommendationsRepository.findByWeightedCategories(
-        categoryWeights,
-        excludeIdList,
-        limit,
-        city
-      );
+      personalized = [
+        ...personalized,
+        ...(await recommendationsRepository.findByWeightedCategories(
+          categoryWeights,
+          [...excludeIdList, ...personalized.map(ad => ad.id)],
+          limit - personalized.length,
+          city
+        )),
+      ];
       if (city && personalized.length < limit) {
         const more = await recommendationsRepository.findByWeightedCategories(
           categoryWeights,
@@ -279,16 +296,25 @@ export const recommendationsService = {
     ).map(([categoryId, weight]) => ({ categoryId, weight }));
     const hardExcludeIds = Array.from(excludeIds);
     const excludeIdList = [...hardExcludeIds, ...softExcludeIds];
-    let personalized: ProductWithStoreLite[] = [];
+    let personalized: ProductWithStoreLite[] = query.excludeProductId
+      ? await productRecommendationsRepository.findCoViewed(
+          query.excludeProductId,
+          excludeIdList,
+          detailCoViewLimit(limit)
+        )
+      : [];
 
-    if (categoryWeights.length > 0) {
-      personalized = await productRecommendationsRepository.findByWeightedCategories(
-        categoryWeights,
-        excludeIdList,
-        limit,
-        city,
-        followedStoreIds
-      );
+    if (categoryWeights.length > 0 && personalized.length < limit) {
+      personalized = [
+        ...personalized,
+        ...(await productRecommendationsRepository.findByWeightedCategories(
+          categoryWeights,
+          [...excludeIdList, ...personalized.map(p => p.id)],
+          limit - personalized.length,
+          city,
+          followedStoreIds
+        )),
+      ];
       if (city && personalized.length < limit) {
         const more = await productRecommendationsRepository.findByWeightedCategories(
           categoryWeights,
@@ -408,16 +434,26 @@ export const recommendationsService = {
     ).map(([categoryId, weight]) => ({ categoryId, weight }));
     const hardExcludeIds = Array.from(excludeIds);
     const excludeIdList = [...hardExcludeIds, ...softExcludeIds];
-    let personalized: ServiceListingWithProvider[] = [];
+    let personalized: ServiceListingWithProvider[] = query.excludeServiceListingId
+      ? await serviceListingRecommendationsRepository.findCoViewed(
+          query.excludeServiceListingId,
+          excludeIdList,
+          detailCoViewLimit(limit),
+          query.serviceTypeId
+        )
+      : [];
 
-    if (categoryWeights.length > 0) {
-      personalized = await serviceListingRecommendationsRepository.findByWeightedCategories(
-        categoryWeights,
-        excludeIdList,
-        limit,
-        city,
-        query.serviceTypeId
-      );
+    if (categoryWeights.length > 0 && personalized.length < limit) {
+      personalized = [
+        ...personalized,
+        ...(await serviceListingRecommendationsRepository.findByWeightedCategories(
+          categoryWeights,
+          [...excludeIdList, ...personalized.map(l => l.id)],
+          limit - personalized.length,
+          city,
+          query.serviceTypeId
+        )),
+      ];
       if (city && personalized.length < limit) {
         const more = await serviceListingRecommendationsRepository.findByWeightedCategories(
           categoryWeights,

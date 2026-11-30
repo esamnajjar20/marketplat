@@ -11,11 +11,12 @@ import (
 // rediswire) reads, so each test starts from a known-empty environment.
 var workerEnvNames = []string{
 	"GO_WORKER_DATABASE_URL", "DIRECT_URL", "DATABASE_URL", "GO_WORKER_TOKEN",
-	"GO_WORKER_OUTBOX_ENABLED", "GO_WORKER_PUSH_DISPATCH_ENABLED", "GO_WORKER_SEARCH_INDEX_ENABLED",
+	"GO_WORKER_OUTBOX_ENABLED", "GO_WORKER_PUSH_DISPATCH_ENABLED", "GO_WORKER_SEARCH_INDEX_ENABLED", "GO_WORKER_RECOMMENDATION_INDEX_ENABLED",
 	"ANALYTICS_RETENTION_DAYS", "ANALYTICS_RETENTION_BATCH_SIZE", "DB_MAX_OPEN_CONNS",
 	"GO_WORKER_API_URL", "GO_WORKER_ADDR",
 	"GO_WORKER_BUFFER_REDIS_URL", "REDIS_BUFFER_URL", "GO_WORKER_REDIS_URL", "REDIS_URL",
 	"GO_WORKER_BUFFER_REDIS_HOST", "GO_WORKER_REDIS_HOST", "REDIS_HOST",
+	"GO_WORKER_WEBHOOK_URL", "GO_WORKER_WEBHOOK_SECRET",
 	"GO_WORKER_CACHE_REDIS_URL", "REDIS_CACHE_URL", "GO_WORKER_CACHE_REDIS_HOST", "REDIS_CACHE_HOST",
 }
 
@@ -63,12 +64,109 @@ func TestLoadConfigAppliesDefaults(t *testing.T) {
 	if cfg.MaxOpenConns != defaultMaxOpenConns {
 		t.Fatalf("MaxOpenConns = %d, want %d", cfg.MaxOpenConns, defaultMaxOpenConns)
 	}
-	if cfg.OutboxEnabled || cfg.PushDispatchEnabled || cfg.SearchIndexEnabled {
+	if cfg.OutboxEnabled || cfg.PushDispatchEnabled || cfg.SearchIndexEnabled || cfg.RecommendationIndexEnabled || cfg.WebhookEnabled {
 		t.Fatal("optional background workers must be disabled by default")
 	}
 	if cfg.Token != "secret" {
 		t.Fatalf("Token = %q, want secret", cfg.Token)
 	}
+}
+
+func TestLoadConfigSearchIndexRequirements(t *testing.T) {
+	t.Run("requires a spare connection", func(t *testing.T) {
+		setMinimalWorkerEnv(t)
+		t.Setenv("GO_WORKER_SEARCH_INDEX_ENABLED", "true")
+		t.Setenv("DB_MAX_OPEN_CONNS", "1")
+		if _, err := loadConfig(); err == nil || !strings.Contains(err.Error(), "at least 2") {
+			t.Fatalf("expected pool-size validation, got %v", err)
+		}
+		t.Setenv("DB_MAX_OPEN_CONNS", "2")
+		cfg, err := loadConfig()
+		if err != nil || !cfg.SearchIndexEnabled {
+			t.Fatalf("valid config should enable search index, cfg=%+v err=%v", cfg, err)
+		}
+	})
+	t.Run("reserves a connection alongside outbox", func(t *testing.T) {
+		setMinimalWorkerEnv(t)
+		t.Setenv("GO_WORKER_SEARCH_INDEX_ENABLED", "true")
+		t.Setenv("GO_WORKER_OUTBOX_ENABLED", "true")
+		t.Setenv("REDIS_URL", "redis://localhost:6379")
+		t.Setenv("GO_WORKER_API_URL", "http://localhost:3000")
+		t.Setenv("DB_MAX_OPEN_CONNS", "2")
+		if _, err := loadConfig(); err == nil || !strings.Contains(err.Error(), "at least 3") {
+			t.Fatalf("expected one additional pool connection, got %v", err)
+		}
+		t.Setenv("DB_MAX_OPEN_CONNS", "3")
+		if _, err := loadConfig(); err != nil {
+			t.Fatalf("three connections should satisfy outbox plus search index: %v", err)
+		}
+	})
+}
+
+func TestLoadConfigRecommendationIndexRequirements(t *testing.T) {
+	t.Run("disabled by default", func(t *testing.T) {
+		setMinimalWorkerEnv(t)
+		cfg, err := loadConfig()
+		if err != nil {
+			t.Fatalf("loadConfig returned unexpected error: %v", err)
+		}
+		if cfg.RecommendationIndexEnabled {
+			t.Fatal("recommendation index must remain opt-in")
+		}
+	})
+	t.Run("requires at least two connections", func(t *testing.T) {
+		setMinimalWorkerEnv(t)
+		t.Setenv("GO_WORKER_RECOMMENDATION_INDEX_ENABLED", "true")
+		t.Setenv("DB_MAX_OPEN_CONNS", "1")
+		if _, err := loadConfig(); err == nil || !strings.Contains(err.Error(), "at least 2") {
+			t.Fatalf("expected pool-size validation, got %v", err)
+		}
+		t.Setenv("DB_MAX_OPEN_CONNS", "2")
+		cfg, err := loadConfig()
+		if err != nil || !cfg.RecommendationIndexEnabled {
+			t.Fatalf("valid config should enable recommendation index, cfg=%+v err=%v", cfg, err)
+		}
+	})
+	t.Run("rejects invalid boolean", func(t *testing.T) {
+		setMinimalWorkerEnv(t)
+		t.Setenv("GO_WORKER_RECOMMENDATION_INDEX_ENABLED", "sometimes")
+		if _, err := loadConfig(); err == nil {
+			t.Fatal("expected invalid recommendation index boolean to be rejected")
+		}
+	})
+	t.Run("reserves an extra connection alongside outbox", func(t *testing.T) {
+		setMinimalWorkerEnv(t)
+		t.Setenv("GO_WORKER_RECOMMENDATION_INDEX_ENABLED", "true")
+		t.Setenv("GO_WORKER_OUTBOX_ENABLED", "true")
+		t.Setenv("REDIS_URL", "redis://localhost:6379")
+		t.Setenv("GO_WORKER_API_URL", "http://localhost:3000")
+		t.Setenv("DB_MAX_OPEN_CONNS", "2")
+		if _, err := loadConfig(); err == nil || !strings.Contains(err.Error(), "at least 3") {
+			t.Fatalf("expected one additional pool connection, got %v", err)
+		}
+		t.Setenv("DB_MAX_OPEN_CONNS", "3")
+		if _, err := loadConfig(); err != nil {
+			t.Fatalf("three connections should satisfy outbox plus recommendation index: %v", err)
+		}
+	})
+	t.Run("reserves an extra connection for all workers", func(t *testing.T) {
+		setMinimalWorkerEnv(t)
+		t.Setenv("GO_WORKER_RECOMMENDATION_INDEX_ENABLED", "true")
+		t.Setenv("GO_WORKER_OUTBOX_ENABLED", "true")
+		t.Setenv("GO_WORKER_PUSH_DISPATCH_ENABLED", "true")
+		t.Setenv("GO_WORKER_WEBHOOK_URL", "https://example.com/webhook")
+		t.Setenv("GO_WORKER_WEBHOOK_SECRET", "test-webhook-secret-0123456789abcdef")
+		t.Setenv("REDIS_URL", "redis://localhost:6379")
+		t.Setenv("GO_WORKER_API_URL", "http://localhost:3000")
+		t.Setenv("DB_MAX_OPEN_CONNS", "5")
+		if _, err := loadConfig(); err == nil || !strings.Contains(err.Error(), "at least 6") {
+			t.Fatalf("expected six-connection minimum, got %v", err)
+		}
+		t.Setenv("DB_MAX_OPEN_CONNS", "6")
+		if _, err := loadConfig(); err != nil {
+			t.Fatalf("six connections should satisfy all workers plus recommendation index: %v", err)
+		}
+	})
 }
 
 func TestLoadConfigStripsPrismaOnlyConnectionParameters(t *testing.T) {
@@ -172,4 +270,66 @@ func TestNormalizeDatabaseURLRejectsUnsupportedSchemes(t *testing.T) {
 	if _, err := normalizeDatabaseURL("postgres://user:pass@db.example/app?sslmode=require"); err != nil {
 		t.Fatalf("postgres:// should be accepted, got %v", err)
 	}
+}
+
+func TestLoadConfigWebhookRequiresValidURLAndSecret(t *testing.T) {
+	t.Run("missing secret", func(t *testing.T) {
+		setMinimalWorkerEnv(t)
+		t.Setenv("GO_WORKER_WEBHOOK_URL", "https://hooks.example.com/marketplat")
+		if _, err := loadConfig(); err == nil || !strings.Contains(err.Error(), "configured together") {
+			t.Fatalf("expected URL+secret pair validation, got %v", err)
+		}
+	})
+	t.Run("weak secret", func(t *testing.T) {
+		setMinimalWorkerEnv(t)
+		t.Setenv("GO_WORKER_WEBHOOK_URL", "https://hooks.example.com/marketplat")
+		t.Setenv("GO_WORKER_WEBHOOK_SECRET", "too-short")
+		if _, err := loadConfig(); err == nil || !strings.Contains(err.Error(), "at least 32") {
+			t.Fatalf("expected minimum secret validation, got %v", err)
+		}
+	})
+	t.Run("valid webhook requires two database connections", func(t *testing.T) {
+		setMinimalWorkerEnv(t)
+		t.Setenv("GO_WORKER_WEBHOOK_URL", "https://hooks.example.com/marketplat")
+		t.Setenv("GO_WORKER_WEBHOOK_SECRET", strings.Repeat("s", 32))
+		t.Setenv("DB_MAX_OPEN_CONNS", "1")
+		if _, err := loadConfig(); err == nil || !strings.Contains(err.Error(), "at least 2") {
+			t.Fatalf("expected webhook connection pool validation, got %v", err)
+		}
+		t.Setenv("DB_MAX_OPEN_CONNS", "2")
+		cfg, err := loadConfig()
+		if err != nil || !cfg.WebhookEnabled {
+			t.Fatalf("valid webhook config should enable worker, cfg=%+v err=%v", cfg, err)
+		}
+	})
+
+	t.Run("push plus webhook requires three connections", func(t *testing.T) {
+		setMinimalWorkerEnv(t)
+		t.Setenv("GO_WORKER_PUSH_DISPATCH_ENABLED", "true")
+		t.Setenv("GO_WORKER_API_URL", "http://localhost:3000")
+		t.Setenv("GO_WORKER_WEBHOOK_URL", "https://hooks.example.com/marketplat")
+		t.Setenv("GO_WORKER_WEBHOOK_SECRET", strings.Repeat("s", 32))
+		t.Setenv("DB_MAX_OPEN_CONNS", "2")
+		if _, err := loadConfig(); err == nil || !strings.Contains(err.Error(), "at least 3") {
+			t.Fatalf("expected push + webhook pool validation, got %v", err)
+		}
+		t.Setenv("DB_MAX_OPEN_CONNS", "3")
+		if _, err := loadConfig(); err != nil {
+			t.Fatalf("three connections should be accepted, got %v", err)
+		}
+	})
+
+	t.Run("all three workers require five connections", func(t *testing.T) {
+		setMinimalWorkerEnv(t)
+		t.Setenv("GO_WORKER_OUTBOX_ENABLED", "true")
+		t.Setenv("GO_WORKER_PUSH_DISPATCH_ENABLED", "true")
+		t.Setenv("GO_WORKER_WEBHOOK_URL", "https://hooks.example.com/marketplat")
+		t.Setenv("GO_WORKER_WEBHOOK_SECRET", strings.Repeat("s", 32))
+		t.Setenv("REDIS_URL", "redis://localhost:6379")
+		t.Setenv("GO_WORKER_API_URL", "http://localhost:3000")
+		t.Setenv("DB_MAX_OPEN_CONNS", "4")
+		if _, err := loadConfig(); err == nil || !strings.Contains(err.Error(), "at least 5") {
+			t.Fatalf("expected all-worker connection pool validation, got %v", err)
+		}
+	})
 }

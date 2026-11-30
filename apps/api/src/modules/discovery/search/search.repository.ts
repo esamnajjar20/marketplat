@@ -749,12 +749,11 @@ export const searchRepository = {
 
   /**
    * Autocomplete source: distinct name/title matches across products,
-   * stores, and both category trees (product + service) — a lighter,
-   * prefix-oriented query, not the same ranked/paginated path as
-   * search(). Deliberately excludes ads (title volume/churn there
-   * would dominate suggestions with noisy one-off listings) and
-   * "recent searches" (would need a new table — out of scope for this
-   * pass, see design discussion).
+   * stores, and both category trees plus privacy-filtered popular search
+   * phrases. This remains a lightweight prefix path, separate from the
+   * ranked/paginated full-text search(). Ads are deliberately excluded
+   * because their title volume and churn can dominate suggestions with
+   * noisy one-off listings. Per-user recent-search history is separate.
    */
   suggest: async (prefix: string, limit = 8): Promise<string[]> => {
     // The Go-owned materialized projection is an optional acceleration for
@@ -782,16 +781,41 @@ export const searchRepository = {
       `;
 
       if (indexState?.is_fresh === true) {
-        const indexed = await prisma.$queryRaw<{ display_value: string }[]>`
-          SELECT
-            "displayValue" AS display_value
-          FROM "search_suggestions_mv"
-          WHERE "normalizedValue" LIKE lower(arabic_normalize(${rawPrefix})) ESCAPE '!'
-          GROUP BY "displayValue"
-          ORDER BY MIN("sourcePriority"), "displayValue"
-          LIMIT ${limit}
-        `;
-        return Array.from(new Set(indexed.map(row => row.display_value))).slice(0, limit);
+        const [indexed, trending] = await Promise.all([
+          prisma.$queryRaw<{ display_value: string }[]>`
+            SELECT
+              "displayValue" AS display_value
+            FROM "search_suggestions_mv"
+            WHERE "normalizedValue" LIKE lower(arabic_normalize(${rawPrefix})) ESCAPE '!'
+            GROUP BY "displayValue"
+            ORDER BY MIN("sourcePriority"), "displayValue"
+            LIMIT ${limit}
+          `,
+          prisma.$queryRaw<{ display_value: string }[]>`
+            SELECT "displayValue" AS display_value
+            FROM "search_query_trends_mv"
+            WHERE "normalizedValue" LIKE lower(arabic_normalize(${rawPrefix})) ESCAPE '!'
+            ORDER BY "searchCount" DESC, "displayValue"
+            LIMIT ${limit}
+          `,
+        ]);
+
+        const entityValues = Array.from(new Set(indexed.map(row => row.display_value)));
+        const entitySet = new Set(entityValues);
+        const trendValues = Array.from(
+          new Set(trending.map(row => row.display_value).filter(value => !entitySet.has(value)))
+        );
+        // Keep catalog entities first, but reserve at most two lower-priority
+        // slots for popular query phrases on normal autocomplete limits. This
+        // makes the trend projection visible without replacing most catalog
+        // suggestions; tiny caller limits remain entity-only.
+        const trendSlots = limit >= 4 ? Math.min(2, trendValues.length) : 0;
+        const entitySlots = Math.max(0, limit - trendSlots);
+        return [
+          ...entityValues.slice(0, entitySlots),
+          ...trendValues.slice(0, trendSlots),
+          ...entityValues.slice(entitySlots),
+        ].slice(0, limit);
       }
     } catch {
       // A not-yet-applied migration, a sleeping Go worker, or a failed index
