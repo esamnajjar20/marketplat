@@ -1,0 +1,154 @@
+# خريطة عامل Go
+
+> مولَّد آليًا بـ `pnpm map` — لا تعدّله يدويًا. internal/<حزمة> = منطق + SQL؛ cmd/server = ربط فقط.
+
+## cmd/server
+- analytics_rollup.go
+- buffer_flush_worker.go
+- config.go
+- data_integrity.go
+- database.go
+- fraud_monitor.go
+- handlers_analytics.go
+- handlers_exports.go
+- handlers_health.go
+- handlers_imports.go
+- handlers_jobs.go
+- handlers_push.go
+- handlers_retention.go
+- handlers_sales.go
+- httpx.go
+- inventory.go
+- joblock.go
+- locks.go
+- main.go
+- outbox_handlers.go
+- recommendation_index.go
+- request_logging.go
+- scheduler.go
+- search_index.go
+- server.go
+- webhooks.go
+- workers.go
+
+## internal
+- **activitybuffer**: flush.go
+- **adexpiry**: expiry.go — handles the 60-day ad lifecycle's seven-day warning and terminal expiry
+- **adminexport**: csv.go — streams bounded admin CSV exports from PostgreSQL
+- **aggregationqueue**: worker.go — rebuilds derived marketplace aggregates from a durable PostgreSQL dirty-entity queue
+- **analyticsbuffer**: buffer.go — buffers non-critical telemetry in Redis and writes it to PostgreSQL in bounded, idempotent batches
+- **analyticsingest**: ingest.go
+- **analyticsretention**: retention.go
+- **analyticsrollup**: rollup.go — maintains rebuildable UTC daily aggregates for product-analytics events
+- **analyticssummary**: summary.go
+- **authtokenretention**: retention.go — removes unusable authentication tokens in bounded batches
+- **dataintegrity**: scan.go — performs bounded, read-only consistency checks across marketplace tables
+- **failedtaskretention**: retention.go — removes only resolved background-task records after the configured retention period
+- **fcmpush**: fcm.go
+- **fraudmonitor**: scan.go — provides bounded, read-only abuse-pattern scans over existing moderation data
+- **inventorymonitor**: monitor.go — provides seller-scoped inventory health summaries and a bounded, idempotent low-stock notification sweep
+- **loadtracker**: tracker.go — exposes a lightweight per-process concurrency signal to the authenticated internal gateway
+- **mediacleanup**: cleanup.go — processes durable Cloudinary deletion jobs created by Express after a best-effort delete fails
+- **notificationdigest**: digest.go — consolidates unread, low-priority notifications into one Arabic digest per user
+- **notificationretention**: retention.go — removes old read notifications without deleting notifications that still have an unfinished push dispatch (including ...
+- **observability**: metrics.go
+- **outboxevents**: events.go
+- **outboxworker**: worker.go
+- **productcsv**: parse.go — parses bounded seller inventory-update CSV files
+- **productexport**: csv.go — streams a seller's existing catalog to a CSV file
+- **promotionlifecycle**: lifecycle.go — advances scheduled promotions and writes owner / store-follower notifications together with durable push-dispatch int...
+- **pushdispatch**: worker.go
+- **recommendationindex**: index.go — maintains a rebuildable, privacy-minimized co-view projection used to improve item-detail recommendations
+- **rediswire**: client.go, script.go
+- **requestexpiry**: expiry.go — expires open marketplace requests whose explicit expiresAt deadline has passed
+- **resilience**: circuitbreaker.go
+- **salesexport**: csv.go — streams seller-scoped sales reports as CSV
+- **salesinsights**: insights.go — computes seller-facing smart insights in PostgreSQL so Express does not load thousands of sale items into Node.js memory
+- **salesjobs**: jobs.go
+- **scheduler**: scheduler.go — owns the business-date rules for the durable MarketPlat scheduled-job ledger
+- **searchindex**: index.go — refreshes the PostgreSQL-backed autocomplete projections
+- **sellerresponse**: metrics.go
+- **serviceexpiry**: expiry.go — expires unanswered provider service requests and persists their in-app notification + push-dispatch intent in the sam...
+- **staleboosts**: demote.go — removes featured/pinned flags from stale active ads
+- **storycleanup**: cleanup.go, cloudinary.go — deletes expired story media before deleting its database row
+- **viewsbuffer**: flush.go
+- **webhookdelivery**: worker.go — delivers a privacy-minimal, signed projection of selected completed MarketPlat outbox events to one operator-configur...
+- **weeklyreports**: reports.go
+
+## HTTP routes
+- `GET /healthz` → health
+- `GET /readyz` → readyz
+- `GET /metrics` → prometheusMetrics
+- `GET /internal/diagnostics` → internalDiagnostics
+- `POST /internal/integrity/scan` → runDataIntegrityScan
+- `POST /internal/fraud/monitor/scan` → runFraudMonitorScan
+- `POST /internal/inventory/store-summary` → getInventoryStoreSummary
+- `POST /internal/jobs/inventory-monitor` → runInventoryMonitor
+- `POST /internal/analytics/events` → ingestAnalyticsEvents
+- `POST /internal/jobs/analytics-buffer-flush` → runAnalyticsBufferFlush
+- `POST /internal/analytics/summary` → getAnalyticsSummary
+- `POST /internal/jobs/analytics-rollup` → runAnalyticsRollup
+- `POST /internal/jobs/analytics-retention` → runAnalyticsRetention
+- `POST /internal/jobs/search-index-refresh` → runSearchIndexRefresh
+- `GET /internal/search/index-status` → searchIndexStatus
+- `POST /internal/jobs/recommendation-index-refresh` → runRecommendationIndexRefresh
+- `GET /internal/recommendations/index-status` → recommendationIndexStatus
+- `POST /internal/jobs/auth-token-retention` → runAuthTokenRetention
+- `POST /internal/jobs/notification-retention` → runNotificationRetention
+- `POST /internal/jobs/failed-task-retention` → runFailedTaskRetention
+- `POST /internal/jobs/notification-digest` → runNotificationDigest
+- `GET /internal/exports/products.csv` → exportProductsCSV
+- `GET /internal/exports/users.csv` → exportUsersCSV
+- `GET /internal/exports/reports.csv` → exportReportsCSV
+- `POST /internal/exports/sales.csv` → exportSalesCSV
+- `POST /internal/reports/sales-insights` → getSalesInsights
+- `POST /internal/jobs/weekly-ad-views` → runWeeklyAdViews
+- `POST /internal/jobs/weekly-store-views` → runWeeklyStoreViews
+- `POST /internal/jobs/weekly-service-views` → runWeeklyServiceViews
+- `POST /internal/jobs/seller-response-metrics` → runSellerResponseMetrics
+- `POST /internal/jobs/sales-daily-reminder` → runSalesDailyReminder
+- `POST /internal/jobs/sales-debt-reminder` → runSalesDebtReminder
+- `POST /internal/jobs/sales-overdue-installments` → runSalesOverdueInstallments
+- `POST /internal/jobs/weekly-sales-report` → runWeeklySalesReport
+- `POST /internal/jobs/activity-buffer-flush` → runActivityBufferFlush
+- `POST /internal/jobs/views-buffer-flush` → runViewsBufferFlush
+- `POST /internal/jobs/expire-open-requests` → runExpireOpenRequests
+- `POST /internal/jobs/demote-stale-boosts` → runDemoteStaleBoosts
+- `POST /internal/jobs/expire-service-requests` → runExpireServiceRequests
+- `POST /internal/jobs/expire-ads` → runExpireAds
+- `POST /internal/jobs/promotion-lifecycle` → runPromotionLifecycle
+- `POST /internal/imports/products/inventory/parse` → parseProductInventoryCSV
+- `POST /internal/jobs/cleanup-expired-stories` → runCleanupExpiredStories
+- `POST /internal/jobs/cleanup-media-assets` → runCleanupMediaAssets
+- `GET /internal/media/cleanup/status` → mediaCleanupStatus
+- `POST /internal/outbox/execute-event` → executeOutboxEvent
+- `GET /internal/outbox/worker-status` → outboxWorkerStatus
+- `POST /internal/scheduler/run-due` → runDueScheduledJobs
+- `POST /internal/push/fcm/send` → sendFcmPush
+- `GET /internal/push/dispatch/worker-status` → pushDispatchWorkerStatus
+- `GET /internal/webhooks/delivery/status` → webhookDeliveryStatus
+
+## Advisory lock IDs (مشتركة مع Express — لا تُعاد ترقيمها)
+- analyticsRetentionLockID = 731904281
+- authTokenRetentionLockID = 731904282
+- notificationRetentionLockID = 731904283
+- failedTaskRetentionLockID = 731904284
+- notificationDigestLockID = 731904285
+- weeklyAdViewsLockID = 731904286
+- weeklyStoreViewsLockID = 731904287
+- weeklyServiceViewsLockID = 731904288
+- sellerResponseMetricsLockID = 731904289
+- salesDailyReminderLockID = 731904290
+- salesDebtReminderLockID = 731904291
+- salesInstallmentLockID = 731904292
+- weeklySalesReportLockID = 731904293
+- activityBufferLockID = 731904294
+- viewsBufferLockID = 731904295
+- analyticsBufferLockID = 731904305
+- openRequestExpiryLockID = 731904296
+- staleBoostDemotionLockID = 731904297
+- serviceRequestExpiryLockID = 731904298
+- adExpiryLockID = 731904299
+- storyCleanupLockID = 731904300
+- promotionLifecycleLockID = 731904301
+- mediaCleanupLockID = 731904306

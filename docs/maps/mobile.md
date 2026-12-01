@@ -1,0 +1,122 @@
+# خريطة تطبيق الموبايل (Expo)
+
+> مولَّد آليًا بـ `pnpm map` — لا تعدّله يدويًا. الشاشات في app/ (expo-router)، والمنطق في src/.
+
+## الشاشات (app/)
+- _layout.tsx
+- account.tsx
+- activity.tsx
+- ad-editor.tsx
+- add.tsx
+- ads/[id].tsx
+- ads.tsx
+- appointment-create.tsx
+- appointments.tsx
+- blocked-users.tsx
+- categories/[id].tsx
+- categories.tsx
+- collections/[id].tsx
+- complete-profile.tsx
+- customers.tsx
+- debts.tsx
+- delete-account.tsx
+- explore.tsx
+- favorites.tsx
+- followed-stores.tsx
+- following-feed.tsx
+- following.tsx
+- for-you.tsx
+- forgot-password.tsx
+- index.tsx
+- installments.tsx
+- login.tsx
+- messages/[id].tsx
+- messages.tsx
+- my-ads.tsx
+- my-offers.tsx
+- my-products.tsx
+- my-reports.tsx
+- my-requests.tsx
+- my-sales.tsx
+- my-services.tsx
+- my-store-analytics.tsx
+- my-store.tsx
+- my-stores.tsx
+- notifications.tsx
+- offline-queue.tsx
+- order-checkout.tsx
+- order-confirmation.tsx
+- orders/[id].tsx
+- orders.tsx
+- product-categories.tsx
+- product-editor.tsx
+- products/[id].tsx
+- products.tsx
+- profile/[id]/followers.tsx
+- profile/[id]/following.tsx
+- profile/[id].tsx
+- profile.tsx
+- promoted.tsx
+- register.tsx
+- report/[targetType]/[targetId].tsx
+- request-create.tsx
+- requests/[id].tsx
+- requests.tsx
+- reset-password.tsx
+- sale-create.tsx
+- sales/[id]/receipt.tsx
+- sales/[id].tsx
+- sales-costs.tsx
+- sales-insights.tsx
+- saved-offline.tsx
+- saved-payments.tsx
+- saved-searches.tsx
+- search.tsx
+- security.tsx
+- seller-dashboard.tsx
+- seller-orders.tsx
+- seller-profile.tsx
+- sellers-ranking.tsx
+- service-editor.tsx
+- service-images.tsx
+- service-provider-analytics.tsx
+- service-provider-hours.tsx
+- service-provider-profile.tsx
+- service-providers/[id].tsx
+- service-providers.tsx
+- service-requests/[id].tsx
+- service-requests.tsx
+- service-reviews.tsx
+- service-types.tsx
+- services/[id].tsx
+- services.tsx
+- sessions.tsx
+- settings.tsx
+- shared.tsx
+- storage.tsx
+- store/[slug]/stats.tsx
+- store-collections-public.tsx
+- store-collections.tsx
+- store-hours.tsx
+- store-invites.tsx
+- store-promotions.tsx
+- store-settings.tsx
+- store-team.tsx
+- stores/[id].tsx
+- stores.tsx
+- stories/[id].tsx
+- stories.tsx
+- story-create.tsx
+- suggestions.tsx
+- trending.tsx
+- verify-email.tsx
+
+## src/
+- **api/** (9 ملف): client.ts, contracts.ts, offline-cache-status.ts, response-schemas.ts, response-validation.ts
+- **components/** (45 ملف): AccessiblePressable.tsx, ActionSheet.tsx, AppImage.tsx, BottomNavigation.tsx, ConfirmHost.tsx, DeferredMount.tsx, Icons.tsx, MarketCards.tsx, MobileDrawer.tsx, MobileUI.tsx, OfflineCacheNotice.tsx, ToastHost.tsx
+- **features/** (88 ملف): 
+- **hooks/** (4 ملف): useAsyncResource.ts, usePaginatedList.ts, usePullRefresh.ts, useStableCallback.ts
+- **lib/** (63 ملف): api-base-url.ts, bundle-budget-policy.ts, cache-ttl.ts, confirm.ts, connectivity-state.ts, connectivity.tsx, contact-links.ts, copy.ts, date-format.ts, error-reporting.ts, formatters.ts, idle.ts
+- **storage/** (53 ملف): ad-draft-store.ts, chat-media-outbox.ts, chat-message-cache.ts, chat-message-outbox.ts, ChatMessageOutboxLifecycleBridge.tsx, draft-operation-queue.ts, encrypted-database.ts, entity-create-outbox.ts, entity-form-draft-store.ts, mutation-outbox.ts, order-outbox.ts, outbox-manager.ts
+- **test-mocks/** (1 ملف): expo-asset.ts
+- **theme/** (3 ملف): screenStyles.ts, ThemeProvider.tsx, tokens.ts

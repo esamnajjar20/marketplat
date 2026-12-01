@@ -1,5 +1,7 @@
 # CLAUDE.md
 
+> Start with `PROJECT_MAP.md` (repo tree, commands, rules) before exploring files. Don't read lockfiles, `docs/archive/`, or the huge generated files it lists; use Grep.
+
 Behavioral guidelines to reduce common LLM coding mistakes. Merge with project-specific instructions as needed.
 
 **Tradeoff:** These guidelines bias toward caution over speed. For trivial tasks, use judgment.

@@ -8,6 +8,7 @@
     "node": ">=22.18 <25"
   },
   "scripts": {
+    "map": "node tools/generate-project-map.mjs",
     "dev:web": "npm --prefix frontend run dev",
     "dev:api": "pnpm --filter classifieds-platform-backend dev",
     "build:web": "npm --prefix frontend run build",
