@@ -65,6 +65,14 @@ jobs:
         with:
           node-version: '22.18.0'
 
+      - name: Validate load-test scripts and route-audit policy
+        run: |
+          set -euo pipefail
+          node --check frontend/load-tests/prepare-production-routes.mjs
+          node --check frontend/load-tests/check-production-routes.mjs
+          node --check frontend/load-tests/production-frontend.js
+          node --test frontend/load-tests/tests/route-audit.test.mjs
+
       - name: Validate production Frontend target
         env:
           TARGET: ${{ inputs.target }}
@@ -173,19 +181,14 @@ jobs:
             echo 'Route audit report is missing; retaining the statically generated inventory.'
           fi
 
-      - name: Install k6
-        shell: bash
-        run: |
-          set -euo pipefail
-          sudo gpg --no-default-keyring \
-            --keyring /usr/share/keyrings/k6-archive-keyring.gpg \
-            --keyserver hkp://keyserver.ubuntu.com:80 \
-            --recv-keys C5AD17C747E3415A3642D57D77C6C491D6AC1D69
-          echo 'deb [signed-by=/usr/share/keyrings/k6-archive-keyring.gpg] https://dl.k6.io/deb stable main' \
-            | sudo tee /etc/apt/sources.list.d/k6.list
-          sudo apt-get update -qq
-          sudo apt-get install -y k6
-          k6 version
+      - name: Set up k6
+        uses: grafana/setup-k6-action@v1.3.0
+        with:
+          # Pin the k6 CLI independently from the setup action to avoid surprise major upgrades.
+          k6-version: '1.8.3'
+
+      - name: Verify k6 installation
+        run: k6 version
 
       - name: Run configurable mixed Frontend load test
         env:

@@ -6,6 +6,8 @@ import { Counter, Rate, Trend } from 'k6/metrics';
 const TARGET = (__ENV.TARGET || '').replace(/\/$/, '');
 const INVENTORY = JSON.parse(open(__ENV.ROUTES_FILE));
 const ROUTES = INVENTORY.routes || [];
+const EXPECTED_HTTP_STATUSES = http.expectedStatuses({ min: 200, max: 399 });
+const EXPECTED_GUARDED_HTTP_STATUSES = http.expectedStatuses({ min: 200, max: 399 }, 401, 403);
 
 const pageDuration = new Trend('frontend_page_duration', true);
 const pageTtfb = new Trend('frontend_page_ttfb', true);
@@ -13,6 +15,8 @@ const pageSuccess = new Rate('frontend_page_success');
 const pageRequests = new Counter('frontend_page_requests');
 const pageStatusErrors = new Counter('frontend_page_status_errors');
 const pageCheckFailures = new Counter('frontend_page_check_failures');
+const pageAccessGuardResponses = new Counter('frontend_access_guard_responses');
+const adminHttpOkReviews = new Counter('frontend_admin_http_ok_requires_browser_review');
 let loggedErrorSamples = 0;
 
 function positiveInteger(name, fallback, min, max) {
@@ -65,6 +69,7 @@ export default function () {
   if (!TARGET || ROUTES.length === 0) throw new Error('Missing TARGET or frontend route inventory.');
   const route = selectedRoute();
   const url = new URL(route.path, `${TARGET}/`).toString();
+  const isGuardedRoute = route.group === 'protected' || route.group === 'admin';
   const response = http.get(url, {
     headers: {
       Accept: route.group === 'system' ? '*/*' : 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
@@ -74,12 +79,15 @@ export default function () {
     // Do not follow redirects: one iteration should issue exactly one GET.
     redirects: 0,
     timeout: '20s',
+    responseCallback: isGuardedRoute ? EXPECTED_GUARDED_HTTP_STATUSES : EXPECTED_HTTP_STATUSES,
   });
 
-  const statusOk = response.status >= 200 && response.status < 400;
+  // 401/403 are expected for routes explicitly classified as requiring a session.
+  const expectedAccessBlock = isGuardedRoute && (response.status === 401 || response.status === 403);
+  const statusOk = (response.status >= 200 && response.status < 400) || expectedAccessBlock;
   const isHtmlRoute = route.group === 'system' || String(response.headers['Content-Type'] || '').toLowerCase().includes('text/html') || response.status >= 300;
   const ok = check(response, {
-    'frontend route returns 2xx/3xx': () => statusOk,
+    'frontend route is available or access-guarded': () => statusOk,
     'page response is HTML or redirect': () => isHtmlRoute,
   });
 
@@ -88,6 +96,10 @@ export default function () {
   pageTtfb.add(response.timings.waiting, tags);
   pageSuccess.add(ok, tags);
   pageRequests.add(1, tags);
+  if (expectedAccessBlock) pageAccessGuardResponses.add(1, tags);
+  if (route.group === 'admin' && response.status >= 200 && response.status < 300) {
+    adminHttpOkReviews.add(1, tags);
+  }
   if (!statusOk) {
     pageStatusErrors.add(1, { ...tags, status: String(response.status) });
   }
@@ -107,7 +119,7 @@ export default function () {
       cfRay: response.headers['Cf-Ray'] || null,
       requestId: response.headers['X-Request-Id'] || response.headers['X-Correlation-Id'] || null,
       contentType: response.headers['Content-Type'] || null,
-      bodyPreview: typeof response.body === 'string' ? response.body.slice(0, 250).replace(/\s+/g, ' ') : null,
+      error: response.error || null,
       }));
     }
   }
@@ -256,6 +268,8 @@ export function handleSummary(data) {
       slowestRoutes: topSlow,
       statusErrors,
       checkFailureCount: metrics.frontend_page_check_failures?.values?.count || 0,
+      accessGuardResponses: metrics.frontend_access_guard_responses?.values?.count || 0,
+      adminHttpOkRequiresBrowserReview: metrics.frontend_admin_http_ok_requires_browser_review?.values?.count || 0,
       inventory: INVENTORY,
       k6Metrics: metrics,
     }, null, 2),
