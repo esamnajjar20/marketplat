@@ -1,0 +1,164 @@
+name: Production Backend Load Test (Safe Read-Only)
+
+on:
+  workflow_dispatch:
+    inputs:
+      backend_url:
+        description: 'Backend base URL (e.g. https://api.example.com)'
+        required: true
+        type: string
+      users:
+        description: 'Maximum concurrent virtual users (1-100)'
+        required: true
+        default: '10'
+        type: string
+      duration_minutes:
+        description: 'Steady test duration in minutes (1-10)'
+        required: true
+        default: '2'
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  load-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Validate inputs
+        env:
+          BACKEND_URL: ${{ inputs.backend_url }}
+          USERS: ${{ inputs.users }}
+          DURATION_MINUTES: ${{ inputs.duration_minutes }}
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import os, re, sys
+          from urllib.parse import urlparse
+          url = os.environ['BACKEND_URL'].strip().rstrip('/')
+          parsed = urlparse(url)
+          if parsed.scheme != 'https' or not parsed.netloc or parsed.username or parsed.password:
+              raise SystemExit('backend_url must be a valid HTTPS URL without credentials')
+          try:
+              users = int(os.environ['USERS'])
+          except ValueError:
+              raise SystemExit('users must be an integer')
+          if not 1 <= users <= 100:
+              raise SystemExit('users must be between 1 and 100 for production safety')
+          try:
+              duration = int(os.environ['DURATION_MINUTES'])
+          except ValueError:
+              raise SystemExit('duration_minutes must be an integer')
+          if not 1 <= duration <= 10:
+              raise SystemExit('duration_minutes must be between 1 and 10 for production safety')
+          print(f'URL accepted; VUs={users}; duration={duration}m')
+          PY
+
+      - name: Install k6
+        run: |
+          set -euo pipefail
+          sudo gpg -k >/dev/null 2>&1 || true
+          sudo apt-get update
+          sudo apt-get install -y ca-certificates gnupg
+          sudo gpg -k >/dev/null 2>&1 || true
+          curl -fsSL https://dl.k6.io/key.gpg | sudo gpg --dearmor -o /usr/share/keyrings/k6-archive-keyring.gpg
+          echo 'deb [signed-by=/usr/share/keyrings/k6-archive-keyring.gpg] https://dl.k6.io/deb stable main' | sudo tee /etc/apt/sources.list.d/k6.list
+          sudo apt-get update
+          sudo apt-get install -y k6
+
+      - name: Write read-only production test
+        env:
+          BACKEND_URL: ${{ inputs.backend_url }}
+          USERS: ${{ inputs.users }}
+          DURATION_MINUTES: ${{ inputs.duration_minutes }}
+        run: |
+          set -euo pipefail
+          mkdir -p load-results
+          cat > production-readonly.js <<'K6'
+          import http from 'k6/http';
+          import { check, sleep } from 'k6';
+          import { Counter } from 'k6/metrics';
+
+          const failures = new Counter('read_route_failures');
+          const base = __ENV.BACKEND_URL.replace(/\/$/, '');
+          // Weighted read-only workload: light (~24%), medium (~43%), heavy (~33%).
+          const routes = [
+            // Light: category lookups.
+            { name: 'light_categories', path: '/api/v1/categories', weight: 3 },
+            { name: 'light_product_categories', path: '/api/v1/product-categories', weight: 1 },
+            { name: 'light_service_categories', path: '/api/v1/service-categories', weight: 1 },
+
+            // Medium: paginated marketplace browsing.
+            { name: 'medium_ads_page1', path: '/api/v1/ads?page=1&limit=12', weight: 3 },
+            { name: 'medium_ads_page2', path: '/api/v1/ads?page=2&limit=12', weight: 1 },
+            { name: 'medium_products_page1', path: '/api/v1/products?page=1&limit=12', weight: 2 },
+            { name: 'medium_products_page2', path: '/api/v1/products?page=2&limit=12', weight: 1 },
+            { name: 'medium_stores', path: '/api/v1/stores?page=1&limit=10', weight: 1 },
+            { name: 'medium_services', path: '/api/v1/service-listings?page=1&limit=10', weight: 1 },
+
+            // Heavy: home aggregation and unified search; weighted less than listing reads.
+            { name: 'heavy_home_static', path: '/api/v1/home/static', weight: 2 },
+            { name: 'heavy_home', path: '/api/v1/home', weight: 2 },
+            { name: 'heavy_search_mobile', path: '/api/v1/search?q=mobile&limit=12', weight: 2 },
+            { name: 'heavy_search_computer', path: '/api/v1/search?q=computer&limit=12', weight: 1 },
+          ];
+          const totalWeight = routes.reduce((sum, r) => sum + r.weight, 0);
+          function pickRoute() {
+            let n = Math.random() * totalWeight;
+            for (const r of routes) { n -= r.weight; if (n <= 0) return r; }
+            return routes[routes.length - 1];
+          }
+          export const options = {
+            vus: Number(__ENV.USERS),
+            duration: `${Number(__ENV.DURATION_MINUTES)}m`,
+            thresholds: {
+              http_req_failed: ['rate<0.10'],
+              http_req_duration: ['p(95)<5000'],
+            },
+          };
+          export default function () {
+            const route = pickRoute();
+            const res = http.get(`${base}${route.path}`, {
+              tags: { route: route.name },
+              timeout: '20s',
+            });
+            const ok = check(res, { [`${route.name}: HTTP 2xx/3xx`]: (r) => r.status >= 200 && r.status < 400 });
+            if (!ok) failures.add(1);
+            sleep(1);
+          }
+          K6
+          k6 run --summary-export load-results/summary.json \
+            --out json=load-results/raw.json \
+            -e BACKEND_URL="$BACKEND_URL" \
+            -e USERS="$USERS" \
+            -e DURATION_MINUTES="$DURATION_MINUTES" production-readonly.js | tee load-results/k6-console.txt
+
+      - name: Create report summary
+        if: always()
+        run: |
+          set -euo pipefail
+          {
+            echo '# Production backend load test'
+            echo
+            echo "- Target: ${{ inputs.backend_url }}"
+            echo "- Concurrent VUs: ${{ inputs.users }}"
+            echo "- Steady duration: ${{ inputs.duration_minutes }} minutes (plus setup)"
+            echo '- Test type: read-only GET workload mixing light categories, medium paginated browsing, and heavy home aggregation/unified search; not fixed RPS'
+            echo
+            if [ -f load-results/summary.json ]; then
+              echo '## k6 summary JSON'
+              echo 'See summary.json artifact for metrics.'
+            else
+              echo 'Test did not produce a summary file.'
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: production-load-results
+          path: load-results/
+          if-no-files-found: warn
+          retention-days: 14
