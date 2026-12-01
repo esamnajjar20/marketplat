@@ -71,7 +71,8 @@ jobs:
           node --check frontend/load-tests/prepare-production-routes.mjs
           node --check frontend/load-tests/check-production-routes.mjs
           node --check frontend/load-tests/production-frontend.js
-          node --test frontend/load-tests/tests/route-audit.test.mjs
+          node --check frontend/load-tests/url.mjs
+          node --test frontend/load-tests/tests/*.test.mjs
 
       - name: Validate production Frontend target
         env:
@@ -191,6 +192,7 @@ jobs:
         run: k6 version
 
       - name: Run configurable mixed Frontend load test
+        id: k6-load-test
         env:
           TARGET: ${{ inputs.target }}
           DURATION_SECONDS: ${{ inputs.duration_seconds }}
@@ -207,6 +209,13 @@ jobs:
             -e VIRTUAL_USERS="$VIRTUAL_USERS" \
             -e ROUTES_FILE="$ROUTES_FILE" \
             frontend/load-tests/production-frontend.js
+
+      - name: Enforce load-test and route-audit validity
+        if: always()
+        env:
+          K6_OUTCOME: ${{ steps.k6-load-test.outcome }}
+          ROUTE_AUDIT_OUTCOME: ${{ steps.route-audit.outcome }}
+        run: node frontend/load-tests/verify-production-summary.mjs "$RUNNER_TEMP/marketplat-frontend-k6-summary.json"
 
       - name: Publish route inventory and load-test report
         if: always()
@@ -261,15 +270,3 @@ jobs:
             frontend/load-tests/reports/production-frontend-summary.json
           if-no-files-found: warn
           retention-days: 14
-
-      # Keep diagnostics and artifacts available, but do not let a failed route audit
-      # produce an overall green workflow.
-      - name: Enforce route-audit result
-        if: always()
-        env:
-          AUDIT_OUTCOME: ${{ steps.route-audit.outcome }}
-        run: |
-          if [[ "$AUDIT_OUTCOME" != "success" ]]; then
-            echo "::error::Frontend route audit did not pass (outcome: $AUDIT_OUTCOME). Review the uploaded route-audit report."
-            exit 1
-          fi

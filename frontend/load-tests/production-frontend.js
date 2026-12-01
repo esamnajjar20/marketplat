@@ -2,6 +2,8 @@ import http from 'k6/http';
 import exec from 'k6/execution';
 import { check } from 'k6';
 import { Counter, Rate, Trend } from 'k6/metrics';
+import { buildTargetUrl } from './url.mjs';
+import { buildRouteSummary } from './route-summary.mjs';
 
 const TARGET = (__ENV.TARGET || '').replace(/\/$/, '');
 const INVENTORY = JSON.parse(open(__ENV.ROUTES_FILE));
@@ -17,6 +19,15 @@ const pageStatusErrors = new Counter('frontend_page_status_errors');
 const pageCheckFailures = new Counter('frontend_page_check_failures');
 const pageAccessGuardResponses = new Counter('frontend_access_guard_responses');
 const adminHttpOkReviews = new Counter('frontend_admin_http_ok_requires_browser_review');
+// k6 only materializes tagged sub-metrics in summaries when selectors are registered.
+// Give each inventory route explicit low-cardinality metric names so per-route reports
+// are always present without relying on implicit tagged-submetric export behavior.
+const routeMetrics = ROUTES.map((route, index) => ({
+  requests: new Counter(`frontend_route_${index}_requests`),
+  duration: new Trend(`frontend_route_${index}_duration`, true),
+  ttfb: new Trend(`frontend_route_${index}_ttfb`, true),
+  success: new Rate(`frontend_route_${index}_success`),
+}));
 let loggedErrorSamples = 0;
 
 function positiveInteger(name, fallback, min, max) {
@@ -34,18 +45,6 @@ const RUN_CONFIG = {
   virtualUsers: positiveInteger('VIRTUAL_USERS', 10, 1, 50),
 };
 
-// k6 only exposes tagged sub-metrics in handleSummary when a threshold selector
-// materializes the corresponding sub-metric. Create harmless, permissive selectors
-// for each route so the report can reliably aggregate route/group metrics.
-const taggedMetricThresholds = {};
-for (const route of ROUTES) {
-  const selector = `{group:${route.group},route:${route.template}}`;
-  taggedMetricThresholds[`frontend_page_duration${selector}`] = ['p(99)<60000'];
-  taggedMetricThresholds[`frontend_page_ttfb${selector}`] = ['p(99)<60000'];
-  taggedMetricThresholds[`frontend_page_success${selector}`] = ['rate>=0'];
-  taggedMetricThresholds[`frontend_page_requests${selector}`] = ['count>=0'];
-}
-
 export const options = {
   scenarios: {
     frontend_mixed_routes: {
@@ -61,11 +60,15 @@ export const options = {
     },
   },
   thresholds: {
+    // A run with zero requests must never pass just because no HTTP errors were recorded.
+    http_reqs: ['count>0'],
+    frontend_page_requests: ['count>0'],
+    frontend_page_check_failures: ['count==0'],
+    dropped_iterations: ['count==0'],
     http_req_failed: ['rate<0.05'],
     http_req_duration: ['p(95)<4000', 'p(99)<8000'],
     frontend_page_success: ['rate>0.95'],
     frontend_page_duration: ['p(95)<4000'],
-    ...taggedMetricThresholds,
   },
   summaryTrendStats: ['avg', 'min', 'med', 'p(90)', 'p(95)', 'p(99)', 'max'],
   // Keep the load generator's memory use low; status and headers are sufficient for these checks.
@@ -73,15 +76,15 @@ export const options = {
   userAgent: 'MarketPlat-Production-Frontend-LoadTest/2.0 (+GitHub Actions)',
 };
 
-function selectedRoute() {
-  const index = Number(exec.scenario.iterationInTest || 0) % ROUTES.length;
-  return ROUTES[index];
+function selectedRouteIndex() {
+  return Number(exec.scenario.iterationInTest || 0) % ROUTES.length;
 }
 
 export default function () {
   if (!TARGET || ROUTES.length === 0) throw new Error('Missing TARGET or frontend route inventory.');
-  const route = selectedRoute();
-  const url = new URL(route.path, `${TARGET}/`).toString();
+  const routeIndex = selectedRouteIndex();
+  const route = ROUTES[routeIndex];
+  const url = buildTargetUrl(TARGET, route.path);
   const isGuardedRoute = route.group === 'protected' || route.group === 'admin';
   const response = http.get(url, {
     headers: {
@@ -104,20 +107,24 @@ export default function () {
     'page response is HTML or redirect': () => isHtmlRoute,
   });
 
-  const tags = { group: route.group, route: route.template, route_name: route.name };
-  pageDuration.add(response.timings.duration, tags);
-  pageTtfb.add(response.timings.waiting, tags);
-  pageSuccess.add(ok, tags);
-  pageRequests.add(1, tags);
-  if (expectedAccessBlock) pageAccessGuardResponses.add(1, tags);
+  const routeMetric = routeMetrics[routeIndex];
+  pageDuration.add(response.timings.duration);
+  pageTtfb.add(response.timings.waiting);
+  pageSuccess.add(ok);
+  pageRequests.add(1);
+  routeMetric.duration.add(response.timings.duration);
+  routeMetric.ttfb.add(response.timings.waiting);
+  routeMetric.success.add(ok);
+  routeMetric.requests.add(1);
+  if (expectedAccessBlock) pageAccessGuardResponses.add(1);
   if (route.group === 'admin' && response.status >= 200 && response.status < 300) {
-    adminHttpOkReviews.add(1, tags);
+    adminHttpOkReviews.add(1);
   }
   if (!statusOk) {
-    pageStatusErrors.add(1, { ...tags, status: String(response.status) });
+    pageStatusErrors.add(1, { status: String(response.status), route: route.template });
   }
   if (!ok) {
-    pageCheckFailures.add(1, tags);
+    pageCheckFailures.add(1);
     // Keep the error sample small; response bodies are intentionally discarded by k6.
     if (loggedErrorSamples < 10) {
       loggedErrorSamples += 1;
@@ -154,14 +161,6 @@ function metricTags(metricName) {
   return tags;
 }
 
-function findTaggedMetric(metricsMap, prefix, wantedTags) {
-  return Object.entries(metricsMap).find(([name]) => {
-    if (!(name === prefix || name.startsWith(`${prefix}{`))) return false;
-    const actualTags = metricTags(name);
-    return Object.entries(wantedTags).every(([key, value]) => actualTags[key] === String(value));
-  })?.[1];
-}
-
 export function handleSummary(data) {
   const metrics = data.metrics || {};
   const duration = (data.state?.testRunDurationMs || 0) / 1000;
@@ -170,33 +169,10 @@ export function handleSummary(data) {
   const durationValues = metrics.http_req_duration?.values || {};
   const vusMax = metrics.vus_max?.values?.max || 0;
   const successful = (metrics.frontend_page_success?.values?.rate || 0) * 100;
+  const checkFailures = metrics.frontend_page_check_failures?.values?.count || 0;
+  const droppedIterations = metrics.dropped_iterations?.values?.count || 0;
 
-  const rows = [];
-  for (const [metricName, metric] of Object.entries(metrics)) {
-    if (!metricName.startsWith('frontend_page_duration{')) continue;
-    const tags = metricTags(metricName);
-    const requestMetric = findTaggedMetric(metrics, 'frontend_page_requests', tags);
-    const successMetric = findTaggedMetric(metrics, 'frontend_page_success', tags);
-    const ttfbMetric = findTaggedMetric(metrics, 'frontend_page_ttfb', tags);
-    rows.push({
-      group: tags.group || 'unknown',
-      route: tags.route || 'unknown',
-      count: requestMetric?.values?.count || 0,
-      success: successMetric?.values?.rate == null ? null : successMetric.values.rate * 100,
-      avg: metric.values?.avg || 0,
-      p95: metric.values?.['p(95)'] || 0,
-      p99: metric.values?.['p(99)'] || 0,
-      ttfb: ttfbMetric?.values?.avg || 0,
-    });
-  }
-  rows.sort((a, b) => b.p95 - a.p95);
-  const topSlow = rows.slice(0, 15);
-  const groupCounts = {};
-  for (const [metricName, metric] of Object.entries(metrics)) {
-    if (!metricName.startsWith('frontend_page_requests{')) continue;
-    const group = metricTags(metricName).group || 'unknown';
-    groupCounts[group] = (groupCounts[group] || 0) + (metric.values?.count || 0);
-  }
+  const { rows, topSlow, groupCounts } = buildRouteSummary(metrics, ROUTES);
   const groupRows = Object.entries(groupCounts).sort((a, b) => b[1] - a[1]);
   const statusErrors = Object.entries(metrics)
     .filter(([name]) => name.startsWith('frontend_page_status_errors{'))
@@ -218,6 +194,9 @@ export function handleSummary(data) {
     `- **Dropped iterations:** ${metrics.dropped_iterations?.values?.count || 0}`,
     `- **Successful frontend checks:** ${fmt(successful)}%`,
     `- **HTTP failed rate:** ${fmt(failedRate)}%`,
+    `- **Frontend check failures:** ${checkFailures}`,
+    `- **Dropped iterations:** ${droppedIterations}`,
+    `- **Run validity:** ${requests > 0 ? 'valid (HTTP requests were sent)' : 'INVALID — no HTTP requests were sent'}`,
     '',
     '## Overall latency',
     '',
@@ -264,7 +243,7 @@ export function handleSummary(data) {
     '',
     '> Scope: read-only GET requests to Frontend page URLs and public resources. This does not submit forms, mutate records, or directly load-test API endpoints. Server-rendered pages may still call their configured APIs as part of normal page rendering.',
     '',
-    `## Verdict: ${ROUTES.length > 0 && requests > 0 && successful >= 95 && failedRate < 5 && (durationValues['p(95)'] || Infinity) < 4000 ? 'PASS' : failedRate < 5 ? 'WARN' : 'FAIL'}`,
+    `## Verdict: ${requests === 0 ? 'FAIL — NO HTTP REQUESTS' : failedRate < 2 && successful >= 95 && checkFailures === 0 && droppedIterations === 0 && (durationValues['p(95)'] || Infinity) < 4000 ? 'PASS' : failedRate < 5 && successful >= 95 ? 'WARN' : 'FAIL'}`,
     '',
   ];
 
@@ -276,11 +255,11 @@ export function handleSummary(data) {
       loadModel: 'constant-arrival-rate',
       configuration: RUN_CONFIG,
       discoveredRouteCount: ROUTES.length,
-      overall: { actualRunDurationSeconds: duration, requests, actualRequestsPerSecond: requests / RUN_CONFIG.durationSeconds, targetRequestsPerSecond: RUN_CONFIG.requestsPerSecond, configuredVirtualUsers: RUN_CONFIG.virtualUsers, maxVusObserved: vusMax, droppedIterations: metrics.dropped_iterations?.values?.count || 0, failedRatePercent: failedRate, successfulChecksPercent: successful, latency: durationValues },
+      overall: { actualRunDurationSeconds: duration, requests, actualRequestsPerSecond: requests / RUN_CONFIG.durationSeconds, targetRequestsPerSecond: RUN_CONFIG.requestsPerSecond, configuredVirtualUsers: RUN_CONFIG.virtualUsers, maxVusObserved: vusMax, droppedIterations, failedRatePercent: failedRate, successfulChecksPercent: successful, checkFailures, latency: durationValues },
       requestMixByGroup: groupCounts,
       slowestRoutes: topSlow,
       statusErrors,
-      checkFailureCount: metrics.frontend_page_check_failures?.values?.count || 0,
+      checkFailureCount: checkFailures,
       accessGuardResponses: metrics.frontend_access_guard_responses?.values?.count || 0,
       adminHttpOkRequiresBrowserReview: metrics.frontend_admin_http_ok_requires_browser_review?.values?.count || 0,
       inventory: INVENTORY,
