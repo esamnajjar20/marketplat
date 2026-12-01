@@ -30,6 +30,9 @@ type Conn struct {
 	netConn net.Conn
 	reader  *bufio.Reader
 	writer  *bufio.Writer
+	// lastUsed is when the connection was dialed or last returned to the pool.
+	// The pool uses it to discard connections the server has likely closed.
+	lastUsed time.Time
 }
 
 // ConfigFromEnv resolves the Go Worker buffer/core Redis service. The service-specific
@@ -200,7 +203,7 @@ func Dial(ctx context.Context, cfg *Config) (*Conn, error) {
 		}
 		netConn = tlsConn
 	}
-	conn := &Conn{netConn: netConn, reader: bufio.NewReader(netConn), writer: bufio.NewWriter(netConn)}
+	conn := &Conn{netConn: netConn, reader: bufio.NewReader(netConn), writer: bufio.NewWriter(netConn), lastUsed: time.Now()}
 	if cfg.Password != "" {
 		var authArgs []string
 		if cfg.Username != "" {
@@ -399,6 +402,12 @@ type Pool struct {
 	mu        sync.Mutex
 }
 
+// poolIdleTimeout is how long a pooled connection may sit unused before it is
+// discarded instead of reused. Managed Redis providers close idle TCP
+// connections after a few minutes; the worker's scheduled jobs run ~10 minutes
+// apart, so reusing an old connection failed with "write: broken pipe".
+const poolIdleTimeout = 30 * time.Second
+
 // NewPool creates a lazy pool; connections are opened only when first needed.
 func NewPool(cfg *Config, maxConnections int) *Pool {
 	if maxConnections < 1 {
@@ -415,43 +424,51 @@ func (p *Pool) Acquire(ctx context.Context) (*Conn, error) {
 	if p == nil || p.config == nil {
 		return nil, errors.New("Redis is not configured")
 	}
-	select {
-	case <-p.closed:
-		return nil, errors.New("Redis pool is closed")
-	default:
-	}
-	select {
-	case conn := <-p.available:
-		p.mu.Lock()
-		defer p.mu.Unlock()
+	for {
 		select {
 		case <-p.closed:
-			_ = conn.Close()
-			<-p.slots
 			return nil, errors.New("Redis pool is closed")
 		default:
-			return conn, nil
 		}
-	case p.slots <- struct{}{}:
-		conn, err := Dial(ctx, p.config)
-		if err != nil {
-			<-p.slots
-			return nil, err
-		}
-		p.mu.Lock()
-		defer p.mu.Unlock()
 		select {
+		case conn := <-p.available:
+			if time.Since(conn.lastUsed) > poolIdleTimeout {
+				// Likely closed by the server while idle; drop it and try again.
+				_ = conn.Close()
+				<-p.slots
+				continue
+			}
+			p.mu.Lock()
+			defer p.mu.Unlock()
+			select {
+			case <-p.closed:
+				_ = conn.Close()
+				<-p.slots
+				return nil, errors.New("Redis pool is closed")
+			default:
+				return conn, nil
+			}
+		case p.slots <- struct{}{}:
+			conn, err := Dial(ctx, p.config)
+			if err != nil {
+				<-p.slots
+				return nil, err
+			}
+			p.mu.Lock()
+			defer p.mu.Unlock()
+			select {
+			case <-p.closed:
+				_ = conn.Close()
+				<-p.slots
+				return nil, errors.New("Redis pool is closed")
+			default:
+				return conn, nil
+			}
 		case <-p.closed:
-			_ = conn.Close()
-			<-p.slots
 			return nil, errors.New("Redis pool is closed")
-		default:
-			return conn, nil
+		case <-ctx.Done():
+			return nil, ctx.Err()
 		}
-	case <-p.closed:
-		return nil, errors.New("Redis pool is closed")
-	case <-ctx.Done():
-		return nil, ctx.Err()
 	}
 }
 
@@ -475,6 +492,7 @@ func (p *Pool) Release(conn *Conn, healthy bool) {
 		<-p.slots
 		return
 	}
+	conn.lastUsed = time.Now()
 	p.available <- conn
 }
 
