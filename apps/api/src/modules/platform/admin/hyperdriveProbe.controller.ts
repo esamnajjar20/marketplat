@@ -61,7 +61,14 @@ export const hyperdriveProbeController = {
         userId: user.userId,
         ip: getClientIp(req),
         userAgent: getUserAgent(req),
-        details: { before, after: merged },
+        details: {
+          beforeEnabled: before.enabled,
+          beforeMaxSamples: before.maxSamples,
+          beforeCooldownSeconds: before.cooldownSeconds,
+          afterEnabled: merged.enabled,
+          afterMaxSamples: merged.maxSamples,
+          afterCooldownSeconds: merged.cooldownSeconds,
+        },
       });
       res.status(200).json(
         successResponse('Hyperdrive probe settings updated', {
