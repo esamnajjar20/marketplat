@@ -127,6 +127,20 @@ const worker = read('workers/cf-api-proxy/worker.ts');
 assert.ok(worker.includes("import { GENERATED_CACHE_POLICY } from './src/cachePolicy.generated'"));
 assert.ok(worker.includes('EDGE_CACHE_POLICY.reference.mutableMaxAgeSec'));
 
+// F3 ratchet: files already migrated to the policy must not reintroduce TTL literals.
+// Add a file here when its TTL/age constants are moved into shared/cache-policy.json.
+const POLICY_ONLY_TTL_FILES = [
+  'apps/api/src/shared/cache/edgePurge.ts', // edge.purgeAware.*
+  'apps/api/src/modules/discovery/home/home-feed.cache.ts', // server.homeFeed.*
+  'apps/api/src/shared/resilience/cacheGuard.ts', // server.timeouts.*
+  'apps/api/src/bootstrap/cacheWarmup.ts', // server.warmup.*
+];
+const TTL_LITERAL = /\b[A-Z][A-Z0-9_]*(?:TTL|MAX_AGE|_MS|DELAY|RATIO)[A-Z0-9_]*\s*(?::[^=]+)?=\s*[\d_.]+(?:\s*[*]\s*[\d_]+)*\s*[;,]|\b(?:adsList|adsDetail|staticDetail)\s*:\s*\d+\s*,/;
+for (const file of POLICY_ONLY_TTL_FILES) {
+  const offending = read(file).split('\n').filter(line => !line.trim().startsWith('*') && !line.trim().startsWith('//') && TTL_LITERAL.test(line));
+  assert.deepEqual(offending, [], `${file} must read TTLs from shared/cache-policy.json, not numeric literals`);
+}
+
 console.log(`[cache-policy-audit] PASS policy=v${policy.version} contract=v${contract.version} domains=${Object.keys(contract.domains).length} mobileRules=${contract.mobileMutationInvalidation.length}`);
 console.log('[cache-policy-audit] PASS web/API/mobile/Service Worker/Cloudflare consume generated or canonical cache policy');
 console.log('[cache-policy-audit] PASS private HTTP cache invariants preserved');

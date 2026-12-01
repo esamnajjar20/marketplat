@@ -20,6 +20,35 @@ export const HOME_KEY_PREFIX = 'home:v4:';
 /** One generation for the whole homepage family (general + every city). */
 export const HOME_GEN_KEY = 'home:gen';
 
+/**
+ * Generation of the recommendations rails. Defined here (not in
+ * recommendations.cache.ts) so the outbox worker can reach it without importing
+ * the heavy recommendations module; recommendations.cache.ts re-exports it.
+ */
+export const RECS_GEN_KEY = 'recs:gen';
+
+/**
+ * Generations that MUST move whenever the homepage generation moves. This is the
+ * data form of what the in-process `onHomeInvalidated` listener in
+ * recommendations.cache.ts does, so the durable outbox retry path (which runs in
+ * a separate process where no listeners are registered) applies the same rule.
+ */
+export const HOME_INVALIDATION_DEPENDENT_GEN_KEYS: readonly string[] = [RECS_GEN_KEY];
+
+/**
+ * Expands a retry payload's dependent generation keys: if the homepage
+ * generation is among them, its own dependents are appended (order preserved,
+ * duplicates removed). Pure; used by the outbox CACHE_GENERATION_BUMP handler,
+ * which also covers events persisted before this expansion existed.
+ */
+export const withHomeInvalidationDependents = (keys: readonly string[] = []): string[] => {
+  const expanded = new Set(keys);
+  if (expanded.has(HOME_GEN_KEY)) {
+    for (const key of HOME_INVALIDATION_DEPENDENT_GEN_KEYS) expanded.add(key);
+  }
+  return [...expanded];
+};
+
 export const homeCacheKeyForCity = (city: string | undefined): string =>
   `${HOME_KEY_PREFIX}${city ?? 'general'}`;
 

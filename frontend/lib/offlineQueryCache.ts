@@ -4,6 +4,7 @@ import type { QueryClient, QueryKey } from '@tanstack/react-query';
 // من الحزمة الأولى دون سحب هذا الملف كاملًا).
 import { LAST_CACHE_AT_KEY, getLastOfflineQueryCacheSavedAt } from './offlineQueryCacheMarker';
 import { safeStorageRemove, safeStorageSet } from '@/lib/browserStorage';
+import { stableSerialize } from '@/lib/cache/cacheKey';
 export { getLastOfflineQueryCacheSavedAt };
 
 export const OFFLINE_QUERY_CACHE_DB = 'marketplat-offline-query-cache-v1';
@@ -43,7 +44,7 @@ export function isValidOfflineQueryCacheEntry(record: unknown, now = Date.now())
   try {
     if (!isPersistedQuery(record as PersistedRecord)) return false;
     const entry = record as PersistedQuery;
-    if (!isOfflinePersistableQueryKey(entry.queryKey) || entry.id !== keyIdentity(entry.queryKey)) return false;
+    if (!isOfflinePersistableQueryKey(entry.queryKey) || !isAcceptedEntryId(entry.id, entry.queryKey)) return false;
     if (entry.dataUpdatedAt > now + 60_000 || now - entry.dataUpdatedAt > OFFLINE_QUERY_MAX_AGE_MS) return false;
     if (entry.savedAt > now + 60_000 || now - entry.savedAt > OFFLINE_QUERY_MAX_AGE_MS) return false;
     const actualBytes = getOfflineQueryDataBytes(entry.data);
@@ -81,13 +82,22 @@ function openDb(): Promise<IDBDatabase> {
 function requestResult<T>(request: IDBRequest<T>): Promise<T> {
   return new Promise((resolve, reject) => { request.onsuccess = () => resolve(request.result); request.onerror = () => reject(request.error ?? new Error('IndexedDB request failed')); });
 }
-function stableJson(value: unknown): string {
+/**
+ * FROZEN legacy serializer (keeps `undefined` properties as `null`). It is used only for
+ * (a) entry byte accounting, which must match what is already persisted, and
+ * (b) accepting ids written before F6. Do not use it for new identities.
+ */
+function legacyStableJson(value: unknown): string {
   if (value === null || typeof value !== 'object') return JSON.stringify(value) ?? 'null';
-  if (Array.isArray(value)) return `[${value.map(stableJson).join(',')}]`;
+  if (Array.isArray(value)) return `[${value.map(legacyStableJson).join(',')}]`;
   const record = value as Record<string, unknown>;
-  return `{${Object.keys(record).sort().map((key) => `${JSON.stringify(key)}:${stableJson(record[key])}`).join(',')}}`;
+  return `{${Object.keys(record).sort().map((key) => `${JSON.stringify(key)}:${legacyStableJson(record[key])}`).join(',')}}`;
 }
-const keyIdentity = (key: QueryKey) => stableJson(key);
+/** F6: canonical identity shared with the other cache layers (drops `undefined`, like React Query). */
+const keyIdentity = (key: QueryKey) => stableSerialize(key);
+const legacyKeyIdentity = (key: QueryKey) => legacyStableJson(key);
+/** New ids use keyIdentity; ids persisted before F6 stay readable until they age out (7 days). */
+const isAcceptedEntryId = (id: string, key: QueryKey) => id === keyIdentity(key) || id === legacyKeyIdentity(key);
 
 function maxEntryBytesForQueryKey(queryKey: QueryKey): number {
   return queryKey[0] === 'home' && queryKey[1] === 'feed'
@@ -290,7 +300,7 @@ export function isOfflinePersistableQueryKey(queryKey: QueryKey): boolean {
 
 export function getOfflineQueryDataBytes(data: unknown): number | null {
   try {
-    const encoded = stableJson(data);
+    const encoded = legacyStableJson(data);
     return new TextEncoder().encode(encoded).byteLength;
   } catch {
     return null;
@@ -326,9 +336,10 @@ export function mergePersistedQueries(
   now = Date.now(),
 ): PersistedQuery[] {
   const memoryIds = new Set(selected.map((entry) => entry.id));
+  // Compare by canonical identity so a legacy-id record for the same query is replaced, not duplicated.
   const kept = existing.filter(
     (record): record is PersistedQuery =>
-      isValidOfflineQueryCacheEntry(record, now) && !memoryIds.has((record as PersistedQuery).id),
+      isValidOfflineQueryCacheEntry(record, now) && !memoryIds.has(keyIdentity((record as PersistedQuery).queryKey)),
   );
   const merged = [...selected, ...kept].sort((a, b) => b.dataUpdatedAt - a.dataUpdatedAt).slice(0, OFFLINE_QUERY_MAX_ENTRIES);
   const bounded: PersistedQuery[] = [];

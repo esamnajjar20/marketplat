@@ -30,6 +30,7 @@ import { storesService } from '../modules/commerce/stores/stores.service';
 import { serviceListingsService } from '../modules/services/service-listings/service-listings.service';
 import { serviceProvidersService } from '../modules/services/service-providers/service-providers.service';
 import { sleep } from '../shared/utils/sleep';
+import { CACHE_POLICY } from '../shared/cache/cachePolicy';
 
 /**
  * / CACHE-KEEPWARM-01: keep the public, viewer-independent
@@ -61,7 +62,7 @@ import { sleep } from '../shared/utils/sleep';
  *
  * Only keys identical for every viewer (no per-user data) are warmed.
  */
-export const KEEP_WARM_INTERVAL_MS = 4 * 60_000;
+export const KEEP_WARM_INTERVAL_MS = CACHE_POLICY.server.warmup.keepWarmIntervalMs;
 
 /**
  * BANDWIDTH-01: with no public traffic there is nobody to keep the cache warm
@@ -86,8 +87,8 @@ export function isKeepWarmIdle(now = Date.now()): boolean {
   return pause > 0 && now - lastPublicTrafficAt > pause;
 }
 export const KEEP_WARM_LEADER_KEY = 'cache:keepwarm:leader';
-export const WARMUP_PAUSE_MS = 150;
-const CACHE_PRESSURE_RATIO = 0.85;
+export const WARMUP_PAUSE_MS = CACHE_POLICY.server.warmup.pauseMs;
+const CACHE_PRESSURE_RATIO = CACHE_POLICY.server.warmup.cachePressureRatio;
 const MIN_WARMUP_PRIORITY_UNDER_PRESSURE = 85;
 
 /**

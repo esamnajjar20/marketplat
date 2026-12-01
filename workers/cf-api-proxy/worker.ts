@@ -126,16 +126,6 @@ async function safeCachePut(cache: Cache, key: Request | string, response: Respo
   try { await cache.put(key, response); return true; } catch { return false; }
 }
 
-const FORCE_CACHE_PREFIXES = [
-  '/api/v1/categories',
-  '/api/v1/ads',
-  '/api/v1/products',
-  '/api/v1/stores',
-  '/api/v1/service-categories',
-  '/api/v1/sellers',
-  '/api/v1/home'
-];
-
 const CACHEABLE_PREFIXES = [
   '/api/v1/home',
   '/api/v1/categories',
@@ -1679,7 +1669,7 @@ function edgeTagsFor(canon: CanonicalUrl): string {
 
 /* ───────────────────────── upstream policy ───────────────────────── */
 
-function isUpstreamCacheable(response: Pick<Response, 'status' | 'headers'> | null, requestUrl: string): boolean {
+function isUpstreamCacheable(response: Pick<Response, 'status' | 'headers'> | null): boolean {
   if (!response || response.status !== 200) return false;
   if (response.headers.has('set-cookie')) return false;
 
@@ -1694,13 +1684,6 @@ function isUpstreamCacheable(response: Pick<Response, 'status' | 'headers'> | nu
   if (!directives.includes('public') && !/(?:^|,)\s*s-maxage=\d+/.test(cc)) return false;
   if (['private', 'no-store', 'no-cache'].some((directive) => directives.includes(directive))) return false;
 
-  // FORCE CACHE for specific public routes regardless of Render's cache-control
-  if (requestUrl) {
-    const urlObj = new URL(requestUrl, 'https://placeholder.com');
-    if (FORCE_CACHE_PREFIXES.some(prefix => urlObj.pathname.startsWith(prefix))) {
-      return true;
-    }
-  }
   // The API Worker is a shared cache: require an explicit public policy from
   // the origin rather than converting private/default responses into public.
   return directives.includes('public') || /(?:^|,)\s*s-maxage=\d+/.test(cc);
@@ -2561,7 +2544,7 @@ async function processUpstream(upstream: Response | null, ms: number, { canon, c
   // Never override private/no-store/no-cache or Set-Cookie responses with a public
   // Cache-Control header. Protects routes such as /home/feed and /recommendations.
   const { ttl, swr, browserMaxAge } = parseCacheControl(upstream.headers.get('cache-control') || '');
-  if (!isUpstreamCacheable({ status: upstream.status, headers: upstream.headers }, canon.path || canon.key) || ttl <= 0) {
+  if (!isUpstreamCacheable({ status: upstream.status, headers: upstream.headers }) || ttl <= 0) {
     return passthroughDesc(upstream, body, 'BYPASS-POLICY', ms);
   }
 

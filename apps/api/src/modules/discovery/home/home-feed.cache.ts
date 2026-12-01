@@ -5,11 +5,13 @@ import { swrGetWithStatus, type SwrStatus } from '../../../shared/cache/swrCache
 import { homeFeedService, type HomeFeedResult } from './home-feed.service';
 import { HOME_GEN_KEY } from './home.cache.keys';
 import type { GetHomepageQuery } from './home.validation';
+import { CACHE_POLICY } from '../../../shared/cache/cachePolicy';
 
 export const HOME_FEED_KEY_PREFIX = 'home:feed:v1:';
-export const HOME_FEED_HARD_TTL_SECONDS = 1800;
-export const HOME_FEED_SOFT_TTL_SECONDS = 300;
-export const HOME_FEED_LOCK_TTL_MS = 15_000;
+const HOME_FEED_POLICY = CACHE_POLICY.server.homeFeed;
+export const HOME_FEED_HARD_TTL_SECONDS = HOME_FEED_POLICY.hardTtlSec;
+export const HOME_FEED_SOFT_TTL_SECONDS = HOME_FEED_POLICY.softTtlSec;
+export const HOME_FEED_LOCK_TTL_MS = HOME_FEED_POLICY.lockTtlMs;
 
 const keyFor = (query: GetHomepageQuery, userId: string | null): string => {
   const body = `${userId ?? 'guest'}|${query.city ?? ''}`;

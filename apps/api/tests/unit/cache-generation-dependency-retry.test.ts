@@ -18,7 +18,9 @@ describe('durable cache invalidation dependency chain', () => {
     expect(workerSource).toContain('invalid required generation keys');
     expect(workerSource).toContain('invalid dependent generation keys');
     expect(workerSource).toContain('for (const requiredGenKey of (requiredValue as string[] | undefined) ?? [])');
-    expect(workerSource).toContain('for (const dependentGenKey of (dependentValue as string[] | undefined) ?? [])');
+    expect(workerSource).toMatch(
+      /for \(const dependentGenKey of withHomeInvalidationDependents\(\s*dependentValue as string\[\] \| undefined\s*\)\)/
+    );
     expect(workerSource).toMatch(/no event may\s+\/\/ invalidate the homepage while a sibling namespace can still be stale/);
     expect(workerSource).toContain('Redis dependent generation bump failed');
   });

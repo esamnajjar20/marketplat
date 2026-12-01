@@ -17,6 +17,7 @@ import { fcmPushService } from '../notifications/fcmPushService';
 import { isGoWorkerFcmPushEnabled, sendFcmTargetViaGo } from '../go-worker/fcmPush';
 import { env } from '../../config/env';
 import { bumpGeneration } from '../cache/swrCache';
+import { withHomeInvalidationDependents } from '../../modules/discovery/home/home.cache.keys';
 import { deliverEdgePurgeTags } from '../cache/edgePurge';
 import { asPlainObject } from '../utils/asPlainObject';
 import { getGoWorkerBaseUrl, getGoWorkerToken } from '../go-worker/goWorkerConfig';
@@ -2206,7 +2207,11 @@ async function processCacheGenerationBumpEvent(
       if (!requiredSucceeded)
         throw new Error(`Redis required generation bump failed for ${requiredGenKey}`);
     }
-    for (const dependentGenKey of (dependentValue as string[] | undefined) ?? []) {
+    // F1: the in-process home listeners (recs generation, re-warm) are NOT registered
+    // in the standalone outbox worker, so expand the homepage's dependents from data.
+    for (const dependentGenKey of withHomeInvalidationDependents(
+      dependentValue as string[] | undefined
+    )) {
       const dependentSucceeded = await bumpGeneration(dependentGenKey, { persistRetry: false });
       if (!dependentSucceeded)
         throw new Error(`Redis dependent generation bump failed for ${dependentGenKey}`);

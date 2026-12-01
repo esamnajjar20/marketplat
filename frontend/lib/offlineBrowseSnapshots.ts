@@ -1,6 +1,7 @@
 /** Bounded exact-query snapshots for public filtered/search browse grids. */
 import { localGet, localRemove, localSet } from '@/lib/localStore';
 import { isOfflineHardExpired } from '@/lib/offlineFreshness';
+import { stableSerialize } from '@/lib/cache/cacheKey';
 
 interface Snapshot<T> { signature: string; items: T[]; savedAt: string; }
 interface SnapshotStore<T> { entries: Snapshot<T>[]; }
@@ -8,16 +9,9 @@ const MAX_ENTRIES = 8;
 const MAX_ITEMS = 16;
 const PREFIX = 'offline-browse-snapshots:';
 
-function stable(value: unknown): string {
-  if (Array.isArray(value)) return `[${value.map(stable).join(',')}]`;
-  if (value && typeof value === 'object') {
-    const record = value as Record<string, unknown>;
-    return `{${Object.keys(record).sort().filter((key) => record[key] !== undefined).map((key) => `${JSON.stringify(key)}:${stable(record[key])}`).join(',')}}`;
-  }
-  return JSON.stringify(value) ?? 'null';
-}
-
-function signature(params: Record<string, unknown>): string { return stable(params); }
+// F6: same canonical serializer as every other cache layer (output is identical to the
+// former local `stable`, so already-stored signatures stay valid).
+function signature(params: Record<string, unknown>): string { return stableSerialize(params); }
 
 /** Store public results by their exact normalized filters; never cross-serve queries. */
 export function saveOfflineBrowseSnapshot<T>(name: 'products' | 'ads', params: Record<string, unknown>, items: T[]): void {

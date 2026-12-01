@@ -376,6 +376,28 @@ export const MOBILE_CACHE_POLICY = {
       "l1TtlMs": 30000,
       "limit": 8,
       "l1MaxEntries": 500
+    },
+    "homeFeed": {
+      "softTtlSec": 300,
+      "hardTtlSec": 1800,
+      "lockTtlMs": 15000
+    },
+    "timeouts": {
+      "cacheCommandMs": 1500
+    },
+    "edgePurge": {
+      "coalesceMs": 1000,
+      "maxAttempts": 3,
+      "requestTimeoutMs": 5000,
+      "maxPendingTags": 1000,
+      "retryDelayMs": 30000,
+      "blockedRetryDelayMs": 300000,
+      "intentFallbackDelayMs": 120000
+    },
+    "warmup": {
+      "pauseMs": 150,
+      "cachePressureRatio": 0.85,
+      "keepWarmIntervalMs": 240000
     }
   },
   "mobile": {
@@ -433,6 +455,11 @@ export const MOBILE_CACHE_POLICY = {
       "gatewayHealthRetentionMs": 604800000,
       "gatewayHealthHistoryIntervalSec": 900,
       "gatewayHealthHistoryRetentionSec": 2592000
+    },
+    "purgeAware": {
+      "adsListSharedMaxAgeSec": 600,
+      "adsDetailSharedMaxAgeSec": 3600,
+      "staticDetailSharedMaxAgeSec": 600
     }
   }
 } as const;

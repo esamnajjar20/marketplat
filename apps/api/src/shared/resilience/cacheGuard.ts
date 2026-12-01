@@ -1,4 +1,5 @@
 import { CircuitBreaker } from './circuitBreaker';
+import { CACHE_POLICY } from '../cache/cachePolicy';
 
 /**
  * bound how long a *cache* Redis call may take.
@@ -28,7 +29,7 @@ import { CircuitBreaker } from './circuitBreaker';
  * Callers already wrap cache access in try/catch and fall back to the DB, so
  * both helpers simply throw on timeout / open circuit.
  */
-export const CACHE_COMMAND_TIMEOUT_MS = 1500;
+export const CACHE_COMMAND_TIMEOUT_MS = CACHE_POLICY.server.timeouts.cacheCommandMs;
 
 export class CacheTimeoutError extends Error {
   constructor(ms: number) {

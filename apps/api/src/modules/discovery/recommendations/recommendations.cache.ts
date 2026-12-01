@@ -1,6 +1,10 @@
 import { createHash } from 'crypto';
 import { swrGetWithStatus, bumpGeneration, type SwrStatus } from '../../../shared/cache/swrCache';
-import { onHomeInvalidated } from '../home/home.cache.keys';
+import {
+  HOME_INVALIDATION_DEPENDENT_GEN_KEYS,
+  RECS_GEN_KEY,
+  onHomeInvalidated,
+} from '../home/home.cache.keys';
 import { cachePolicy } from '../../../shared/cache/cachePolicy';
 import type { GetRecommendationsQuery } from './recommendations.validation';
 
@@ -31,7 +35,8 @@ import type { GetRecommendationsQuery } from './recommendations.validation';
  *    Bearer) — this is a server-side cache only.
  */
 export const RECS_KEY_PREFIX = 'recs:v1:';
-export const RECS_GEN_KEY = 'recs:gen';
+// RECS_GEN_KEY lives in home.cache.keys.ts (light module shared with the outbox worker).
+export { RECS_GEN_KEY };
 const RECOMMENDATIONS_CACHE_POLICY = cachePolicy('recommendations').server;
 export const RECS_SOFT_TTL_MS = RECOMMENDATIONS_CACHE_POLICY.softTtlMs;
 export const RECS_SOFT_JITTER_MS = RECOMMENDATIONS_CACHE_POLICY.softJitterMs;
@@ -117,5 +122,5 @@ export function getCachedRecommendations<T>(
 // (Kept in this module, loaded via the controller at boot, so home.cache.keys
 // never has to import the recommendations module.)
 onHomeInvalidated(() => {
-  void bumpGeneration(RECS_GEN_KEY);
+  for (const genKey of HOME_INVALIDATION_DEPENDENT_GEN_KEYS) void bumpGeneration(genKey);
 });

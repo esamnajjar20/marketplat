@@ -13,8 +13,8 @@ import {
 } from '../../src/shared/cache/warmedListQueries';
 import { cachePolicy } from '../../src/shared/cache/cachePolicy';
 
-// Same value as KEEP_WARM_INTERVAL_MS in cacheWarmup.ts (not imported: that module pulls in every service).
-const KEEP_WARM_INTERVAL_MS = 4 * 60_000;
+// Same source as KEEP_WARM_INTERVAL_MS in cacheWarmup.ts (not imported: that module pulls in every service).
+const KEEP_WARM_INTERVAL_MS = cachePolicy('server').warmup.keepWarmIntervalMs;
 const PUBLIC_LIST_HARD_TTL_SECONDS = cachePolicy('publicLive').server.hardTtlSec;
 
 describe('warmed list hard TTL (FIX WARM-LIST-HARD-TTL-01)', () => {

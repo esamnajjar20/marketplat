@@ -50,7 +50,7 @@ CSRF-only cookies do not force a public response into the private path; `Authori
 4. Mutation invalidation must cover React Query, local offline state, and Service Worker Cache Storage when applicable.
 5. Cache misses/bypasses must remain correct when Redis is unavailable.
 6. Bump the PWA cache version when cache names or fetch semantics change.
-7. Run `npm run cache:audit` before release.
+7. Run `npm run cache:layer-audit` (repo root, or from `frontend/`) and, from `frontend/`, `npm run cache:final-audit` before release. (There is no `cache:audit` script.)
 
 ## CACHE-W1..W3 — Canonical Identity, Invalidation, and HTTP Ownership
 
@@ -61,7 +61,7 @@ The cache system now has a single logical contract in `shared/cache/cache-contra
 - **Invalidation:** mutation path prefixes, affected cache domains, and offline slots are defined once in the contract and consumed by frontend/API registries and the Service Worker.
 - **HTTP ownership:** route middleware owns `Cache-Control`; controllers must not define cache TTLs or directives.
 - **Service Worker:** invalidation accepts canonical domains and resolves them back to physical URL prefixes while retaining exact prefix deletion for compatibility.
-- **Audit:** `npm run cache:audit` validates policy copies, contract copies, key-algorithm parity, invalidation parity, HTTP ownership, and SW integration.
+- **Audit:** `npm run cache:layer-audit` (policy/contract copies, key parity, invalidation parity, HTTP ownership) together with the frontend `cache:contract-audit` / `cache:final-audit` scripts validate policy copies, contract copies, key-algorithm parity, invalidation parity, HTTP ownership, and SW integration.
 
 ## CACHE-W4..W6 — Mutation Invalidation, Redis Identity, Observability
 
@@ -76,13 +76,15 @@ The cache system now has a single logical contract in `shared/cache/cache-contra
 - **W8:** `frontend/scripts/cache-contract-audit.mts` validates domain scopes, query prefixes, invalidation references, and generated contract parity.
 - **W9:** regression coverage verifies API-version mutation routing, unmapped-path no-op behavior, quota boundaries, and per-user ownership of offline JSON/list caches.
 
-## CACHE-W10..W12 — Server Invalidation Boundary, Observability Hardening, Final Audit
+## CACHE-W10..W12 (series A) — Server Invalidation Boundary, Observability Hardening, Final Audit
 
-- **W10:** `apps/api/src/shared/cache/serverCacheInvalidation.ts` is the canonical server-side entry point for public-list generation invalidation. It resolves mutation paths from the shared contract and refuses to globally invalidate personal/private domains. The store-types mutation path now uses this boundary instead of hard-coding a Redis generation namespace.
+> **Correction (2026-12):** `apps/api/src/shared/cache/serverCacheInvalidation.ts` described below does **not exist** in the tree. The server invalidation entry points that do exist are `publicListCache.ts` (`bumpPublicListCache`, `hidePublicEntities`), `ads.cache.keys.ts` (`bumpAdsCacheVersion`, `bumpAdsCacheHard`, `bumpAdsCacheVersionAndHome`), `home.cache.keys.ts` (`invalidateHomeCache`) and `swrCache.ts` (`bumpGeneration`), with path→domain rules in `cacheInvalidationRegistry.ts`. A single unified boundary is still planned, not implemented. The store-type-fields mutation currently calls `bumpPublicListCache('stores')` directly.
+
+- **W10 (planned, not implemented):** `apps/api/src/shared/cache/serverCacheInvalidation.ts` was intended as the canonical server-side entry point for public-list generation invalidation. It resolves mutation paths from the shared contract and refuses to globally invalidate personal/private domains. (Not yet true in code: see the correction above.)
 - **W11:** SWR telemetry is emitted at the actual `swrGetWithStatus()` decision points (`hit`, `stale`, `miss`, `bypass`) and during background refresh/lock contention. Metrics remain in the application Prometheus registry and use bounded logical cache/event labels rather than request/user identifiers.
-- **W12:** `frontend/scripts/cache-final-audit.mts` performs the release gate across contract parity, key-algorithm parity, W4-W9 artifacts, server invalidation boundary, public-list canonical identity, HTTP ownership, Service Worker contract usage, and cache telemetry. `cache:contract-audit` and `cache:final-audit` are exposed as explicit package scripts.
+- **W12:** `frontend/scripts/cache-final-audit.mts` performs the release gate across contract parity, key-algorithm parity, W4-W9 artifacts, public-list canonical identity, HTTP ownership, Service Worker contract usage, and cache telemetry. `cache:contract-audit` and `cache:final-audit` are exposed as explicit package scripts.
 
-## CACHE-W10..W12 — Performance, Lifecycle, Final Hardening
+## CACHE-W10..W12 (series B) — Performance, Lifecycle, Final Hardening
 
 - **W10 — cache performance telemetry:** the Redis SWR boundary records monotonic operation duration into `app_cache_operation_duration_seconds`, using bounded `cache`/`event` labels and fixed latency buckets. This is measurement infrastructure; production before/after latency must be read from the deployed Prometheus data rather than inferred statically.
 - **W11 — coordinated browser lifecycle:** critical storage-pressure cleanup delegates to the Service Worker through `TRIM_DISPOSABLE_CACHES`. The SW trims disposable API/image layers according to pressure instead of deleting their entire caches. Protected layers such as core, saved ads, personal shells and the offline queue are excluded.
@@ -91,7 +93,7 @@ The cache system now has a single logical contract in `shared/cache/cache-contra
 
 ## Private profile cache and validators (2026-10)
 
-- `GET /users/me` is the only general profile response placed in Redis. Its key is `marketplat:private:user-profile:v1:<userId>:payload`; no request path, token, or shared user key can address another user's payload.
+- `GET /users/me` is the only general profile response placed in Redis. Its key is `ck:v1:private:user-profile:{"userId":"<userId>"}:payload` (generation key: same base with `:generation`), built by `canonicalCacheKey`; no request path, token, or shared user key can address another user's payload.
 - The entry is SWR-backed (20s soft freshness / 60s hard TTL) and uses a per-user generation token. Every `userCache.invalidate(userId)` also bumps this generation. If Redis is unavailable, the existing `CACHE_GENERATION_BUMP` outbox retry path is used; an in-flight stale build cannot overwrite a newer generation.
 - `GET /users/me` uses `private, no-cache` plus `Vary: Authorization, Cookie`. Express weak ETags provide a 304 response only after the request has revalidated. The route exposes `X-Cache: HIT|STALE|MISS|BYPASS` for Redis diagnostics. This reduces repeated response transfer and Redis avoids repeated profile DB reads while fresh; the 304 itself does not imply a DB-free request.
 - Orders, cart, messages, notifications, sales/CRM, appointments, store/member data, and other volatile or sensitive GETs remain `private, no-store`. Do not add a generic response cache to these endpoints without a concrete invalidation contract.

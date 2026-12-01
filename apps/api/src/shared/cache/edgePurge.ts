@@ -3,6 +3,7 @@ import { prisma } from '../../config/prisma';
 import { env } from '../../config/env';
 import { logger } from '../observability/logger';
 import { sleep } from '../utils/sleep';
+import { CACHE_POLICY } from './cachePolicy';
 
 /**
  * Shared cache invalidation by Cache-Tag (Workers Cache, optional zone cache,
@@ -78,14 +79,15 @@ export function adEdgeTags(ctx: AdEdgeContext = {}): string[] {
 
 /* ───────────────────────── purge transport ───────────────────────── */
 
-const COALESCE_MS = 1000; // merge bursts of writes into one API call
-const MAX_TAGS_PER_CALL = 30; // Cloudflare limit for purge-by-tag
-const MAX_ATTEMPTS = 3;
-const REQUEST_TIMEOUT_MS = 5000;
-const MAX_PENDING_TAGS = 1000;
-const RETRY_DELAY_MS = 30_000;
-const BLOCKED_RETRY_DELAY_MS = 5 * 60_000;
-const EDGE_PURGE_INTENT_FALLBACK_DELAY_MS = 2 * 60_000;
+const PURGE_POLICY = CACHE_POLICY.server.edgePurge;
+const COALESCE_MS = PURGE_POLICY.coalesceMs; // merge bursts of writes into one API call
+const MAX_TAGS_PER_CALL = 30; // Cloudflare limit for purge-by-tag (external limit, not policy)
+const MAX_ATTEMPTS = PURGE_POLICY.maxAttempts;
+const REQUEST_TIMEOUT_MS = PURGE_POLICY.requestTimeoutMs;
+const MAX_PENDING_TAGS = PURGE_POLICY.maxPendingTags;
+const RETRY_DELAY_MS = PURGE_POLICY.retryDelayMs;
+const BLOCKED_RETRY_DELAY_MS = PURGE_POLICY.blockedRetryDelayMs;
+const EDGE_PURGE_INTENT_FALLBACK_DELAY_MS = PURGE_POLICY.intentFallbackDelayMs;
 const MIN_WORKER_PURGE_TOKEN_LENGTH = 32;
 
 const pending = new Set<string>();
@@ -453,16 +455,16 @@ export function purgeReferenceKv(): void {
 /* ───────────────────────── purge-aware TTLs ───────────────────────── */
 
 /**
- * Edge (s-maxage) TTL promotions used ONLY when the native Worker purge path is on.
+ * Edge (s-maxage) TTL promotions (values live in shared/cache-policy.json → edge.purgeAware) used ONLY when the native Worker purge path is on.
  * Public mutation tags also cover product/store/service/provider detail resources.
  *   adsList       600s   create/edit/pin/boost/expiry paths purge city/list tags or route:ads
  *   adsDetail    3600s   edit/status/remove paths purge the matching `ad:<id>` tag
  *   staticDetail  600s   product/store/service/provider writes purge route + entity tags
  */
 export const EDGE_PURGE_SHARED_MAX_AGE = {
-  adsList: 600,
-  adsDetail: 3600,
-  staticDetail: 600,
+  adsList: CACHE_POLICY.edge.purgeAware.adsListSharedMaxAgeSec,
+  adsDetail: CACHE_POLICY.edge.purgeAware.adsDetailSharedMaxAgeSec,
+  staticDetail: CACHE_POLICY.edge.purgeAware.staticDetailSharedMaxAgeSec,
 } as const;
 
 export function purgeAwareSharedMaxAge(

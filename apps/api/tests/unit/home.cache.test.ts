@@ -1,3 +1,4 @@
+import { cachePolicy } from '../../src/shared/cache/cachePolicy';
 import {
   getCachedHomepage,
   ensureHomepageFresh,
@@ -311,7 +312,7 @@ describe('getCachedHomepage', () => {
     });
 
     it('keep-warm max age leaves room before the hard TTL for a full keep-warm interval', () => {
-      const KEEP_WARM_INTERVAL_MS = 4 * 60_000; // cacheWarmup.ts
+      const KEEP_WARM_INTERVAL_MS = cachePolicy('server').warmup.keepWarmIntervalMs; // cacheWarmup.ts
       expect(HOME_KEEPWARM_MAX_AGE_MS + KEEP_WARM_INTERVAL_MS).toBeLessThan(HOME_CACHE_HARD_TTL_SECONDS * 1000);
     });
   });
