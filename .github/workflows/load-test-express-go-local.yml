@@ -131,8 +131,8 @@ jobs:
               fail(`${name} must be ${integer ? 'an integer' : 'a number'} between ${min} and ${max}.`);
             }
           };
-          inRange('EXPRESS_CPU', 0.25, 8);
-          inRange('GO_CPU', 0.25, 8);
+          inRange('EXPRESS_CPU', 0.1, 8);
+          inRange('GO_CPU', 0.1, 8);
           inRange('CONCURRENT_USERS', 1, 1000, true);
           inRange('REQUEST_RATE', 1, 1000, true);
           inRange('DURATION_SECONDS', 15, 1800, true);
@@ -164,7 +164,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          docker build --pull -f Dockerfile -t marketplat-go-loadtest:${GITHUB_SHA} apps/go-worker
+          docker build --pull -f apps/go-worker/Dockerfile -t marketplat-go-loadtest:${GITHUB_SHA} apps/go-worker
           echo "GO_IMAGE=marketplat-go-loadtest:${GITHUB_SHA}" >> "$GITHUB_ENV"
 
       - name: Apply Prisma migrations to disposable database
