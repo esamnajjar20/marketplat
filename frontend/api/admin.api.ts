@@ -169,6 +169,14 @@ export interface DeveloperToolsSetting {
   backendDevelopmentMode: boolean;
 }
 
+export interface HyperdriveProbeSettings {
+  enabled: boolean;
+  maxSamples: number;
+  cooldownSeconds: number;
+  limits: { maxSamples: { min: number; max: number }; cooldownSeconds: { min: number; max: number } };
+  updatedAt: string | null;
+}
+
 export interface AdminMonitoringEvent {
   id: string;
   timestamp: string;
@@ -368,6 +376,12 @@ export const adminApi = {
 
   setDeveloperToolsSetting: (enabled: boolean) =>
     apiClient.patch<ApiResponse<DeveloperToolsSetting>>('/admin/developer-tools/setting', { enabled }),
+
+  getHyperdriveProbeSetting: () =>
+    apiClient.get<ApiResponse<HyperdriveProbeSettings>>('/admin/hyperdrive-probe/setting'),
+
+  setHyperdriveProbeSetting: (patch: Partial<Pick<HyperdriveProbeSettings, 'enabled' | 'maxSamples' | 'cooldownSeconds'>>) =>
+    apiClient.patch<ApiResponse<HyperdriveProbeSettings>>('/admin/hyperdrive-probe/setting', patch),
 
   getMonitoringEvents: (limit = 100) =>
     apiClient.get<ApiResponse<{ processLocal: true; events: AdminMonitoringEvent[] }>>('/admin/monitoring/events', { params: { limit } }),

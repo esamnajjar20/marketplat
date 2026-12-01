@@ -29,6 +29,8 @@ const PROBE_PATHS: Readonly<Record<string, ProbeMode>> = {
   '/__internal/direct-db-probe': 'direct',
 };
 const HEALTH_PATH = '/health';
+const STATUS_PATH = '/__internal/status';
+const SERVICE_NAME = 'marketplat-hyperdrive-probe';
 
 function jsonResponse(body: Record<string, unknown>, status = 200): Response {
   return new Response(JSON.stringify(body), {
@@ -60,7 +62,26 @@ export function createHyperdriveProbeWorker(createClient: ProbeDatabaseClientFac
         if (request.method !== 'GET') {
           return jsonResponse({ ok: false, error: 'METHOD_NOT_ALLOWED' }, 405);
         }
-        return jsonResponse({ ok: true, service: 'marketplat-hyperdrive-probe' });
+        return jsonResponse({ ok: true, service: SERVICE_NAME });
+      }
+
+      // Token-protected configuration status for the admin panel. It reports
+      // only whether each connection source is configured; it never opens a
+      // database connection and never returns a connection string.
+      if (pathname === STATUS_PATH) {
+        if (request.method !== 'GET') {
+          return jsonResponse({ ok: false, error: 'METHOD_NOT_ALLOWED' }, 405);
+        }
+        const statusToken = extractBearerToken(request);
+        if (!(await constantTimeTokenEquals(statusToken, env.HYPERDRIVE_PROBE_TOKEN))) {
+          return jsonResponse({ ok: false, error: 'UNAUTHORIZED' }, 401);
+        }
+        return jsonResponse({
+          ok: true,
+          service: SERVICE_NAME,
+          hyperdriveConfigured: Boolean(env.HYPERDRIVE?.connectionString),
+          directConfigured: Boolean(env.DIRECT_DATABASE_URL),
+        });
       }
 
       const mode = PROBE_PATHS[pathname];

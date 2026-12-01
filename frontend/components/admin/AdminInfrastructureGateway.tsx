@@ -20,6 +20,7 @@ import { AdminPageShell } from '@/components/admin/AdminPageShell';
 import { useAuthStore } from '@/store/auth.store';
 import { formatTimestamp } from '@/lib/formatters';
 import { adminRouteFetch } from '@/lib/adminRouteFetch';
+import { AdminHyperdrivePanel } from '@/components/admin/AdminHyperdrivePanel';
 
 type GatewayServer = {
   id: string;
@@ -1040,7 +1041,10 @@ export function AdminInfrastructureGateway() {
           <p className="mt-2 text-xs leading-5 text-muted-foreground">إضافة أصل هنا لا تنشئ خدمة أو قاعدة بيانات جديدة. كل Backend يجب أن يطابق عقد API ويتشارك PostgreSQL وRedis ومخطط Prisma المتوافق. وكل Frontend يجب أن يخدم بناء Next.js نفسه مع مفاتيح الجلسات وServer Actions المتوافقة. خدمات Go تُسجّل بمفتاح خدمة ومسار داخلي؛ افتراضيًا تستخدم GO_WORKER_TOKEN، ويمكن عزل رمز كل serviceKey عبر سر GO_WORKER_TOKENS_JSON، وتشارك النسخ التابعة للخدمة رمزها. كما يلزم ربط اسم النطاق العام بالـ Worker مرة واحدة من إعدادات Cloudflare؛ إضافة الأصل وحدها لا تنشئ DNS أو Route.</p>
           {isDirty && <p className="mt-2 text-xs font-semibold text-warning-strong dark:text-warning" aria-live="polite">لديك تغييرات محلية غير محفوظة. اضغط «حفظ التغييرات» لتطبيقها.</p>}
         </section>
+
         </fieldset>
+
+        <AdminHyperdrivePanel />
       </div>
     </AdminPageShell>
   );

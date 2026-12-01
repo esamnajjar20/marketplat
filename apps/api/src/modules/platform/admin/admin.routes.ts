@@ -1,5 +1,6 @@
 import { NextFunction, Request, Response, Router } from 'express';
 import { adminController } from './admin.controller';
+import { hyperdriveProbeController } from './hyperdriveProbe.controller';
 import { sellersController } from '../../identity/sellers/sellers.controller';
 import { storesController } from '../../commerce/stores/stores.controller';
 import { storeTypesController } from '../../commerce/store-types/store-types.controller';
@@ -94,6 +95,19 @@ adminRouter.patch(
   requireMinRole(ROLES.ADMIN),
   CACHE.SECURITY,
   adminController.setDeveloperToolsSetting
+);
+
+adminRouter.get(
+  '/hyperdrive-probe/setting',
+  requireMinRole(ROLES.ADMIN),
+  CACHE.SECURITY,
+  hyperdriveProbeController.getSetting
+);
+adminRouter.patch(
+  '/hyperdrive-probe/setting',
+  requireMinRole(ROLES.ADMIN),
+  CACHE.SECURITY,
+  hyperdriveProbeController.setSetting
 );
 
 adminRouter.get(

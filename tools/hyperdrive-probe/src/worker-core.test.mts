@@ -190,3 +190,44 @@ test('database probe hides unknown paths and rejects methods other than POST', a
   assert.equal(wrongMethod.status, 405);
   assert.equal(wrongMethod.headers.get('allow'), 'POST');
 });
+
+test('status endpoint requires the token and never opens a database client', async () => {
+  let factoryCalls = 0;
+  const worker = createHyperdriveProbeWorker(() => {
+    factoryCalls += 1;
+    throw new Error('must not be called');
+  });
+
+  const denied = await worker.fetch(new Request('https://probe.example/__internal/status'), env);
+  assert.equal(denied.status, 401);
+
+  const ok = await worker.fetch(new Request('https://probe.example/__internal/status', {
+    headers: { authorization: `Bearer ${token}` },
+  }), { ...env, DIRECT_DATABASE_URL: 'postgres://redacted.invalid/db' });
+  assert.equal(ok.status, 200);
+  const body = await ok.json() as Record<string, unknown>;
+  assert.equal(body.hyperdriveConfigured, true);
+  assert.equal(body.directConfigured, true);
+  assert.equal(JSON.stringify(body).includes('redacted.invalid'), false);
+  assert.equal(factoryCalls, 0);
+
+  const missing = await worker.fetch(new Request('https://probe.example/__internal/status', {
+    headers: { authorization: `Bearer ${token}` },
+  }), { HYPERDRIVE_PROBE_TOKEN: token });
+  const missingBody = await missing.json() as Record<string, unknown>;
+  assert.equal(missingBody.hyperdriveConfigured, false);
+  assert.equal(missingBody.directConfigured, false);
+});
+
+test('status endpoint is read-only: only GET is accepted', async () => {
+  const worker = createHyperdriveProbeWorker(() => {
+    throw new Error('must not be called');
+  });
+  for (const method of ['POST', 'PUT', 'DELETE']) {
+    const response = await worker.fetch(new Request('https://probe.example/__internal/status', {
+      method,
+      headers: { authorization: `Bearer ${token}` },
+    }), env);
+    assert.equal(response.status, 405, method);
+  }
+});

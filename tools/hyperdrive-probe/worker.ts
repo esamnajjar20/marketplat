@@ -11,7 +11,10 @@ const worker = createHyperdriveProbeWorker((connectionString, mode: ProbeMode) =
     connectionString,
     connectionTimeoutMillis: 8_000,
     query_timeout: 5_000,
-    statement_timeout: 5_000,
+    // Hyperdrive owns the origin session, so a startup `statement_timeout`
+    // parameter is not forwarded on that path; the client-side query_timeout
+    // above bounds it. The direct path keeps the server-side limit.
+    ...(mode === 'direct' ? { statement_timeout: 5_000 } : {}),
     application_name: mode === 'hyperdrive'
       ? 'marketplat-hyperdrive-probe'
       : 'marketplat-direct-probe',
