@@ -5,6 +5,7 @@ import { serviceRequestsApi } from '@/api/service-requests.api';
 import { queryKeys } from '@/lib/queryKeys';
 import { toastMutationError } from '@/lib/mutationFeedback';
 import { toast } from 'sonner';
+import { TOAST_IDS } from '@/lib/toastIds';
 import type {
   CreateServiceRequestPayload,
   RespondToServiceRequestPayload,
@@ -23,7 +24,7 @@ export function useCreateServiceRequest() {
       serviceRequestsApi.create(payload).then((r) => r.data.data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: queryKeys.serviceRequests.mineRoot() });
-      toast.success('تم إرسال طلبك بنجاح');
+      toast.success('تم إرسال طلبك بنجاح', { id: TOAST_IDS.serviceRequestCreated });
     },
     onError: toastMutationError,
   });

@@ -57,6 +57,10 @@ export function MyProductsList() {
   });
   const deleteProduct = useDeleteProduct();
   const toggleStatus = useToggleProductStatus();
+  // Bulk loops use a silent instance: each item would otherwise fire its own
+  // toast on top of the single summary toast shown at the end.
+  const deleteProductBulk = useDeleteProduct({ silent: true });
+  const toggleStatusBulk = useToggleProductStatus({ silent: true });
 
   const [deleteTargetId, setDeleteTargetId] = useState<string | null>(null);
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -99,10 +103,15 @@ export function MyProductsList() {
 
   async function bulkStatus(next: 'ACTIVE' | 'PAUSED') {
     setBulkBusy('status');
+    let ok = 0;
     try {
       for (const id of selected) {
-        await toggleStatus.mutateAsync({ id, status: next });
+        await toggleStatusBulk.mutateAsync({ id, status: next });
+        ok += 1;
       }
+      toast.success(next === 'PAUSED' ? `أُوقف ${ok} منتج مؤقتاً` : `أُعيد تفعيل ${ok} منتج`);
+    } catch {
+      toast.error(ok > 0 ? `تم تحديث ${ok} منتج وتعذّر إكمال الباقي` : 'تعذّر تحديث المنتجات، حاول مرة أخرى');
     } finally {
       setBulkBusy(null);
       setSelected(new Set());
@@ -122,7 +131,7 @@ export function MyProductsList() {
       for (let i = 0; i < ids.length; i += CONCURRENCY) {
         const batch = ids.slice(i, i + CONCURRENCY);
         const results = await Promise.allSettled(
-          batch.map((id) => deleteProduct.mutateAsync(id)),
+          batch.map((id) => deleteProductBulk.mutateAsync(id)),
         );
         for (const r of results) {
           if (r.status === 'fulfilled') ok += 1; else fail += 1;
@@ -224,7 +233,7 @@ export function MyProductsList() {
       {selected.size > 0 && (
         <div className="flex flex-wrap items-center gap-2 rounded-lg border bg-muted/40 p-2 text-sm">
           <span className="font-medium">{selected.size} محدد</span>
-          <Button size="sm" variant="outline" onClick={() => bulkStatus('ACTIVE')} disabled={toggleStatus.isPending}>
+          <Button size="sm" variant="outline" onClick={() => bulkStatus('ACTIVE')} disabled={bulkBusy !== null || toggleStatus.isPending}>
             تفعيل
           </Button>
           <Button size="sm" variant="outline" onClick={() => bulkStatus('PAUSED')} disabled={bulkBusy !== null || toggleStatus.isPending}>

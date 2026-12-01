@@ -16,7 +16,7 @@ import { AuthHydrationProvider } from './AuthHydrationProvider';
 // This avoids bundling sonner on public routes where ThemedToaster is not mounted
 async function showStorageErrorToast(message: string, description: string, duration: number) {
   const { toast } = await import('sonner');
-  toast.error(message, { description, duration });
+  toast.error(message, { description, duration, id: `storage-error:${message}` });
 }
 // COLD-START-01: one deduped toast while the API retries a 502/503/504 (server waking up).
 async function showServerWakingToast() {

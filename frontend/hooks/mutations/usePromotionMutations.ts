@@ -4,7 +4,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { promotionsApi } from '@/api/promotions.api';
 import { queryKeys } from '@/lib/queryKeys';
 import { invalidateProductBrowseCaches } from '@/lib/queryInvalidation';
-import { toastMutationError } from '@/lib/mutationFeedback';
+import { toastMutationError, type MutationToastOptions } from '@/lib/mutationFeedback';
 import { toast } from 'sonner';
 import type { CreatePromotionPayload, Promotion, UpdatePromotionPayload } from '@/types/promotion.types';
 
@@ -49,7 +49,7 @@ export function useUpdatePromotion(promotionId: string) {
   });
 }
 
-export function useCancelPromotion() {
+export function useCancelPromotion(options?: MutationToastOptions) {
   const queryClient = useQueryClient();
 
   return useMutation({
@@ -64,8 +64,8 @@ export function useCancelPromotion() {
       void invalidateProductBrowseCaches(queryClient, productId
         ? { productId }
         : { includeAllDetails: true });
-      toast.success('تم إلغاء العرض');
+      if (!options?.silent) toast.success('تم إلغاء العرض');
     },
-    onError: toastMutationError,
+    onError: options?.silent ? undefined : toastMutationError,
   });
 }

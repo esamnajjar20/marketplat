@@ -294,7 +294,7 @@ export function AdminTabsHub() {
   const blocked = role !== null && role !== undefined && requested !== null && !canOpenAdminTab(requested, role);
   useEffect(() => {
     if (!blocked) return;
-    toast.error(role === 'ADMIN' ? 'إدارة مفاتيح الخصائص متاحة للمدير الأعلى فقط.' : 'هذا القسم غير متاح لصلاحيات حسابك.');
+    toast.error(role === 'ADMIN' ? 'إدارة مفاتيح الخصائص متاحة للمدير الأعلى فقط.' : 'هذا القسم غير متاح لصلاحيات حسابك.', { id: 'admin-tab-blocked' });
     writeClientUrl(adminTabHref(defaultAdminTabForRole(role)), 'replace');
   }, [blocked, role]);
 

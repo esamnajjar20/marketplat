@@ -492,7 +492,8 @@ export function ProductForm({ mode, product }: Props) {
       // fields should be saved. Before this fix the catch block was a
       // bare `catch { return; }` — the user saw no feedback at all,
       // and the product silently kept its old field values.
-      toast.error(parsed.message || 'فشل حفظ الصور، حاول مرة أخرى');
+      // The image mutations' own onError (toastMutationError) already showed the
+      // specific message — toasting again here produced a duplicate. Same as AdForm.
       setIsSavingImages(false);
       isSubmittingRef.current = false;
       setUploadProgress(null);

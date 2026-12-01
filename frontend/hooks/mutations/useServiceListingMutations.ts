@@ -8,7 +8,7 @@ import { queryKeys } from '@/lib/queryKeys';
 import { invalidateServiceListingCaches } from '@/lib/queryInvalidation';
 import { parseApiError } from '@/lib/errorParser';
 import { isNetworkLikeFailure } from '@/lib/isNetworkLikeFailure';
-import { toastMutationError } from '@/lib/mutationFeedback';
+import { toastMutationError, type MutationToastOptions } from '@/lib/mutationFeedback';
 import { toast } from 'sonner';
 import { ROUTES } from '@/lib/constants';
 import { signalNavigationStart } from '@/components/shared/NavigationProgress';
@@ -279,7 +279,7 @@ export function useReorderServiceListingImages() {
   });
 }
 
-export function useDeleteServiceListing() {
+export function useDeleteServiceListing(options?: MutationToastOptions) {
   const queryClient = useQueryClient();
 
   return useMutation({
@@ -288,9 +288,9 @@ export function useDeleteServiceListing() {
       void invalidateServiceListingCaches(queryClient, listingId);
       queryClient.invalidateQueries({ queryKey: queryKeys.serviceProviders.workspaceDashboardRoot() });
       queryClient.invalidateQueries({ queryKey: queryKeys.serviceProviders.analytics() });
-      toast.success('تم حذف الخدمة');
+      if (!options?.silent) toast.success('تم حذف الخدمة');
     },
-    onError: toastMutationError,
+    onError: options?.silent ? undefined : toastMutationError,
   });
 }
 
@@ -358,7 +358,7 @@ function isServiceListingBrowseCacheKey(key: readonly unknown[]): boolean {
     ['list', 'infinite', 'me', 'detail'].includes(String(key[1] ?? ''));
 }
 
-export function useToggleServiceListingStatus() {
+export function useToggleServiceListingStatus(options?: MutationToastOptions) {
   const queryClient = useQueryClient();
 
   return useMutation({
@@ -384,7 +384,9 @@ export function useToggleServiceListingStatus() {
     onSuccess: (_data, { status }) => {
       queryClient.invalidateQueries({ queryKey: queryKeys.serviceProviders.workspaceDashboardRoot() });
       queryClient.invalidateQueries({ queryKey: queryKeys.serviceProviders.analytics() });
-      toast.success(status === 'PAUSED' ? 'تم إيقاف الخدمة مؤقتاً' : 'تمت إعادة تفعيل الخدمة');
+      if (!options?.silent) {
+        toast.success(status === 'PAUSED' ? 'تم إيقاف الخدمة مؤقتاً' : 'تمت إعادة تفعيل الخدمة');
+      }
     },
     onError: (err, variables, context) => {
       const anotherToggleForSameListingIsPending = queryClient.isMutating({
@@ -404,7 +406,7 @@ export function useToggleServiceListingStatus() {
           queryClient.setQueryData(key, updateServiceListingStatusInCache(data, variables.id, context.previousStatus));
         }
       }
-      toast.error(parseApiError(err).message);
+      if (!options?.silent) toast.error(parseApiError(err).message);
     },
     onSettled: (_data, _error, variables) => invalidateServiceListingCaches(queryClient, variables?.id),
   });

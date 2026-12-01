@@ -253,7 +253,7 @@ export function MyStoreMembersList() {
   } = useMyStore();
 
   const storeId = store?.id;
-  const removeMemberBulk = useRemoveStoreMember(storeId ?? '');
+  const removeMemberBulk = useRemoveStoreMember(storeId ?? '', { silent: true });
   const {
     data: membersPage,
     isLoading: membersLoading,

@@ -8,7 +8,7 @@ import { queryKeys } from '@/lib/queryKeys';
 import { invalidateProductBrowseCaches } from '@/lib/queryInvalidation';
 import { parseApiError } from '@/lib/errorParser';
 import { isNetworkLikeFailure } from '@/lib/isNetworkLikeFailure';
-import { toastMutationError } from '@/lib/mutationFeedback';
+import { toastMutationError, type MutationToastOptions } from '@/lib/mutationFeedback';
 import { toast } from 'sonner';
 import { ROUTES } from '@/lib/constants';
 import { saveAdDraft, filesToPublishFiles } from '@/lib/offlineAdDrafts';
@@ -270,16 +270,16 @@ export function useReorderProductImages() {
   });
 }
 
-export function useDeleteProduct() {
+export function useDeleteProduct(options?: MutationToastOptions) {
   const queryClient = useQueryClient();
 
   return useMutation({
     mutationFn: (id: string) => productsApi.delete(id),
     onSuccess: (_data, productId) => {
       void invalidateProductBrowseCaches(queryClient, { productId, includeStock: true, includeStockHistory: true });
-      toast.success('تم حذف المنتج');
+      if (!options?.silent) toast.success('تم حذف المنتج');
     },
-    onError: toastMutationError,
+    onError: options?.silent ? undefined : toastMutationError,
   });
 }
 
@@ -324,7 +324,7 @@ function isProductBrowseCacheKey(key: readonly unknown[]): boolean {
     ['list', 'infinite', 'promoted', 'me', 'detail'].includes(String(key[1] ?? ''));
 }
 
-export function useToggleProductStatus() {
+export function useToggleProductStatus(options?: MutationToastOptions) {
   const queryClient = useQueryClient();
 
   return useMutation({
@@ -350,11 +350,14 @@ export function useToggleProductStatus() {
       }
       return { snapshots };
     },
-    onSuccess: (_data, { status }) =>
-      toast.success(status === 'PAUSED' ? 'تم إيقاف المنتج مؤقتاً' : 'تمت إعادة تفعيل المنتج'),
+    onSuccess: (_data, { status }) => {
+      if (!options?.silent) {
+        toast.success(status === 'PAUSED' ? 'تم إيقاف المنتج مؤقتاً' : 'تمت إعادة تفعيل المنتج');
+      }
+    },
     onError: (err, _vars, context) => {
       context?.snapshots.forEach(([key, data]) => queryClient.setQueryData(key, data));
-      toast.error(parseApiError(err).message);
+      if (!options?.silent) toast.error(parseApiError(err).message);
     },
     onSettled: (_data, _error, variables) => invalidateProductBrowseCaches(queryClient, { productId: variables?.id, includeStock: true }),
   });

@@ -15,7 +15,6 @@ import { AdminFilterBar } from '@/components/admin/AdminFilterBar';
 import { useAdminServiceListings } from '@/hooks/queries/useAdmin';
 import { useAdminSetServiceListingStatus } from '@/hooks/mutations/useAdminMutations';
 import { formatPrice } from '@/lib/formatters';
-import { toast } from 'sonner';
 import { parseApiError } from '@/lib/errorParser';
 import { AdminServiceListingRow } from './AdminServiceListingRow';
 import { AdminTableFrame, ADMIN_THEAD_CLASS } from '@/components/admin/AdminTableFrame';
@@ -101,10 +100,7 @@ export const AdminServiceListingsTable = memo(function AdminServiceListingsTable
                   aria-label={`إيقاف الخدمة ${String(row.title)}`}
                   disabled={pendingStatusId === String(row.id)}
                   onClick={() =>
-                    setStatus.mutate(
-                      { id: String(row.id), status: 'PAUSED' },
-                      { onSuccess: () => toast.success('تم إيقاف الخدمة') },
-                    )
+                    setStatus.mutate({ id: String(row.id), status: 'PAUSED' })
                   }>
                   <Pause className="h-4 w-4" />
                 </Button>
@@ -143,7 +139,7 @@ export const AdminServiceListingsTable = memo(function AdminServiceListingsTable
           </thead>
           <tbody className="divide-y">
             {rows.map((row) => (
-              <AdminServiceListingRow key={String(row.id)} row={row} pendingStatusId={pendingStatusId} onPause={(id) => setStatus.mutate({ id, status: 'PAUSED' }, { onSuccess: () => toast.success('تم إيقاف الخدمة') })} onDelete={(id, title) => setDeleteTarget({ id, title })} />
+              <AdminServiceListingRow key={String(row.id)} row={row} pendingStatusId={pendingStatusId} onPause={(id) => setStatus.mutate({ id, status: 'PAUSED' })} onDelete={(id, title) => setDeleteTarget({ id, title })} />
             ))}
             {rows.length === 0 && (
               <tr>
@@ -178,11 +174,7 @@ export const AdminServiceListingsTable = memo(function AdminServiceListingsTable
           setStatus.mutate(
             { id: deleteTarget.id, status: 'DELETED', reason },
             {
-              onSuccess: () => {
-                toast.success('تم حذف الخدمة');
-                setDeleteTarget(null);
-              },
-              onError: () => toast.error('تعذّر الحذف'),
+              onSuccess: () => setDeleteTarget(null),
             },
           );
         }}

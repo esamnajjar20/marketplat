@@ -90,10 +90,8 @@ export function MyServiceProviderCard({ provider }: Props) {
     // `hoursChanged` check recomputes to false once the mutation's
     // refetch updates the `provider` prop from the parent, which is
     // what actually hides the save button. Removed the dead call.
-    updateProvider.mutate(
-      { workingHours },
-      { onSuccess: () => { toast.success('تم الحفظ'); } }
-    );
+    // Success/error toasts come from useUpdateServiceProvider.
+    updateProvider.mutate({ workingHours });
   }
 
   // Mirrors MyStoreCard's validateAndUpload: same client-side type/size

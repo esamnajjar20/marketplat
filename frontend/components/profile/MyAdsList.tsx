@@ -41,6 +41,9 @@ export function MyAdsList() {
 
   const { data, isLoading, isError, refetch } = useMyAds({ page, limit: 10, status });
   const deleteAd   = useDeleteAd();
+  // Bulk loops use a silent instance: each item would otherwise fire its own
+  // toast on top of the single summary toast shown at the end.
+  const deleteAdBulk = useDeleteAd({ silent: true });
   const queryClient = useQueryClient();
   const pendingDeletes = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
 
@@ -84,6 +87,7 @@ export function MyAdsList() {
   }
 
   const markAsSold = useMarkAsSold();
+  const markAsSoldBulk = useMarkAsSold({ silent: true });
 
   // BULK-ADS-01-STATE: explicit multi-select mode for the ads list.
   // Users enter it with the visible "تحديد" action; tapping a row toggles it. Sticky bar
@@ -151,7 +155,7 @@ export function MyAdsList() {
       for (let i = 0; i < eligible.length; i += CONCURRENCY) {
         const batch = eligible.slice(i, i + CONCURRENCY);
         const results = await Promise.allSettled(
-          batch.map((id) => markAsSold.mutateAsync(id)),
+          batch.map((id) => markAsSoldBulk.mutateAsync(id)),
         );
         for (const r of results) {
           if (r.status === 'fulfilled') ok += 1; else fail += 1;
@@ -178,7 +182,7 @@ export function MyAdsList() {
       for (let i = 0; i < ids.length; i += CONCURRENCY) {
         const batch = ids.slice(i, i + CONCURRENCY);
         const results = await Promise.allSettled(
-          batch.map((id) => deleteAd.mutateAsync(id)),
+          batch.map((id) => deleteAdBulk.mutateAsync(id)),
         );
         for (const r of results) {
           if (r.status === 'fulfilled') ok += 1; else fail += 1;

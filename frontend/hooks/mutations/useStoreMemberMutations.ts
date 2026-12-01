@@ -3,7 +3,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { storeMembersApi } from '@/api/store-members.api';
 import { queryKeys } from '@/lib/queryKeys';
-import { toastMutationError } from '@/lib/mutationFeedback';
+import { toastMutationError, type MutationToastOptions } from '@/lib/mutationFeedback';
 import { toast } from 'sonner';
 import type {
   InviteStoreMemberPayload,
@@ -43,7 +43,7 @@ export function useUpdateStoreMemberRole(storeId: string) {
   });
 }
 
-export function useRemoveStoreMember(storeId: string) {
+export function useRemoveStoreMember(storeId: string, options?: MutationToastOptions) {
   const queryClient = useQueryClient();
 
   return useMutation({
@@ -51,9 +51,9 @@ export function useRemoveStoreMember(storeId: string) {
       storeMembersApi.remove(storeId, memberId).then((r) => r.data.data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: queryKeys.stores.members(storeId) });
-      toast.success('تم إزالة العضو');
+      if (!options?.silent) toast.success('تم إزالة العضو');
     },
-    onError: toastMutationError,
+    onError: options?.silent ? undefined : toastMutationError,
   });
 }
 

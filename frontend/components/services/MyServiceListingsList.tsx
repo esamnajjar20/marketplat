@@ -72,6 +72,10 @@ export function MyServiceListingsList() {
 
   const deleteListing = useDeleteServiceListing();
   const toggleStatus = useToggleServiceListingStatus();
+  // Bulk loops use a silent instance: each item would otherwise fire its own
+  // toast on top of the single summary toast shown at the end.
+  const deleteListingBulk = useDeleteServiceListing({ silent: true });
+  const toggleStatusBulk = useToggleServiceListingStatus({ silent: true });
 
   const [deleteTargetId, setDeleteTargetId] = useState<string | null>(null);
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -144,7 +148,7 @@ export function MyServiceListingsList() {
     const ids = Array.from(selected);
     try {
       for (const id of ids) {
-        await toggleStatus.mutateAsync({ id, status: next });
+        await toggleStatusBulk.mutateAsync({ id, status: next });
       }
     } catch {
       toast.error('تعذّر تحديث بعض الخدمات، حاول مرة أخرى');
@@ -168,7 +172,7 @@ export function MyServiceListingsList() {
       for (let i = 0; i < ids.length; i += CONCURRENCY) {
         const batch = ids.slice(i, i + CONCURRENCY);
         const results = await Promise.allSettled(
-          batch.map((id) => deleteListing.mutateAsync(id)),
+          batch.map((id) => deleteListingBulk.mutateAsync(id)),
         );
         for (const r of results) {
           if (r.status === 'fulfilled') ok += 1; else fail += 1;
@@ -263,7 +267,7 @@ export function MyServiceListingsList() {
             size="sm"
             variant="outline"
             onClick={() => bulkStatus('ACTIVE')}
-            disabled={toggleStatus.isPending}
+            disabled={bulkBusy !== null || toggleStatus.isPending}
           >
             تفعيل
           </Button>

@@ -108,7 +108,7 @@ describe('useCreateServiceRequest', () => {
     });
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(toast.success).toHaveBeenCalledWith('تم إرسال طلبك بنجاح');
+    expect(toast.success).toHaveBeenCalledWith('تم إرسال طلبك بنجاح', { id: 'service-request-created' });
   });
 
   it('shows an error toast and invalidates nothing on failure', async () => {

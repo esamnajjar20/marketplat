@@ -3,7 +3,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { collectionsApi } from '@/api/collections.api';
 import { queryKeys } from '@/lib/queryKeys';
-import { toastMutationError } from '@/lib/mutationFeedback';
+import { toastMutationError, type MutationToastOptions } from '@/lib/mutationFeedback';
 import { toast } from 'sonner';
 import type {
   CreateCollectionPayload,
@@ -40,16 +40,16 @@ export function useUpdateCollection(id: string) {
   });
 }
 
-export function useDeleteCollection() {
+export function useDeleteCollection(options?: MutationToastOptions) {
   const queryClient = useQueryClient();
 
   return useMutation({
     mutationFn: (id: string) => collectionsApi.delete(id),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: queryKeys.collections.mine() });
-      toast.success('تم حذف المجموعة');
+      if (!options?.silent) toast.success('تم حذف المجموعة');
     },
-    onError: toastMutationError,
+    onError: options?.silent ? undefined : toastMutationError,
   });
 }
 

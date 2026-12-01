@@ -37,6 +37,15 @@ import { toast } from 'sonner';
 import { parseApiError } from '@/lib/errorParser';
 import { isDeviceOffline } from '@/lib/offlineError';
 
+/**
+ * Pass `{ silent: true }` to a mutation hook when the caller runs it many times
+ * in a loop (bulk delete / bulk status change) and reports ONE summary toast
+ * itself. Without it every item fires its own identical toast on top of the summary.
+ */
+export interface MutationToastOptions {
+  silent?: boolean;
+}
+
 export function toastMutationError(err: unknown): void {
   const parsed = parseApiError(err);
   const offline =

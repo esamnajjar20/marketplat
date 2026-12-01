@@ -23,7 +23,7 @@ import { queryKeys }     from '@/lib/queryKeys';
 import { invalidateAdBrowseCaches, invalidateAdEntityCaches } from '@/lib/queryInvalidation';
 import { parseApiError } from '@/lib/errorParser';
 import { isNetworkLikeFailure } from '@/lib/isNetworkLikeFailure';
-import { toastMutationError } from '@/lib/mutationFeedback';
+import { toastMutationError, type MutationToastOptions } from '@/lib/mutationFeedback';
 import { toast }         from 'sonner';
 import { ROUTES }        from '@/lib/constants';
 import { saveAdDraft, filesToPublishFiles } from '@/lib/offlineAdDrafts';
@@ -266,7 +266,7 @@ export function useUpdateAd(adId: string) {
   });
 }
 
-export function useDeleteAd() {
+export function useDeleteAd(options?: MutationToastOptions) {
   const queryClient = useQueryClient();
 
   return useMutation({
@@ -275,20 +275,20 @@ export function useDeleteAd() {
       queryClient.removeQueries({ queryKey: queryKeys.ads.detail(adId) });
       void invalidateAdBrowseCaches(queryClient);
     },
-    onError: toastMutationError,
+    onError: options?.silent ? undefined : toastMutationError,
   });
 }
 
-export function useMarkAsSold() {
+export function useMarkAsSold(options?: MutationToastOptions) {
   const queryClient = useQueryClient();
 
   return useMutation({
     mutationFn: (adId: string) => adsApi.markAsSold(adId).then((r) => r.data.data),
     onSuccess: (_data, adId) => {
       void invalidateAdEntityCaches(queryClient, adId);
-      toast.success('تم تعليم الإعلان كمباع');
+      if (!options?.silent) toast.success('تم تعليم الإعلان كمباع');
     },
-    onError: toastMutationError,
+    onError: options?.silent ? undefined : toastMutationError,
   });
 }
 

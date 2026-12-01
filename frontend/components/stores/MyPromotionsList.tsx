@@ -63,6 +63,9 @@ export function MyPromotionsList() {
   const products = productsPage?.items ?? [];
 
   const cancelPromotion = useCancelPromotion();
+  // Bulk loops use a silent instance: each item would otherwise fire its own
+  // toast on top of the single summary toast shown at the end.
+  const cancelPromotionBulk = useCancelPromotion({ silent: true });
   const [formOpen, setFormOpen] = useState(false);
   const [cancelTargetId, setCancelTargetId] = useState<string | null>(null);
   // BULK-PROMOTIONS-CANCEL-01: same selection UX used on products and
@@ -100,7 +103,7 @@ export function MyPromotionsList() {
       for (let i = 0; i < ids.length; i += CONCURRENCY) {
         const batch = ids.slice(i, i + CONCURRENCY);
         const results = await Promise.allSettled(
-          batch.map((id) => cancelPromotion.mutateAsync(id)),
+          batch.map((id) => cancelPromotionBulk.mutateAsync(id)),
         );
         for (const r of results) {
           if (r.status === 'fulfilled') ok += 1; else fail += 1;

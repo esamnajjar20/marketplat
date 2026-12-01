@@ -109,7 +109,7 @@ export function ProfileSettingsForm() {
     updateProfile.mutate(
       { name: name.trim(), city: city.trim(), bio: bio || undefined, phone: phone || undefined },
       {
-        onSuccess: () => toast.success('تم حفظ التغييرات'),
+        // Success/error toasts come from useUpdateProfile — do not repeat them here.
         onError: (err) => setServerErrors(parseApiError(err).fieldErrors),
       }
     );

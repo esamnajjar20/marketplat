@@ -490,7 +490,8 @@ export function ServiceListingForm({ mode, listing }: Props) {
       // fields should be saved. Previously the error was swallowed
       // with a bare `return` (FIX SUBMIT-EDIT-SILENT-FAIL added the
       // toast); now the finally block's cleanup still runs.
-      toast.error(parsed.message || 'فشل حفظ الصور، حاول مرة أخرى');
+      // The image mutations' own onError (toastMutationError) already showed the
+      // specific message — toasting again here produced a duplicate. Same as AdForm.
       setIsSavingImages(false);
       isSubmittingRef.current = false;
       setUploadProgress(null);

@@ -93,7 +93,7 @@ export function AdminLayoutClient({ children }: { children: React.ReactNode }) {
       // tell whether the link was broken or they simply lacked access.
       // The redirect itself was never the problem (the actual
       // protection is correct); only the missing explanation was.
-      toast.error('هذه الصفحة مخصصة للمشرفين فقط');
+      toast.error('هذه الصفحة مخصصة للمشرفين فقط', { id: 'admin-access-denied' });
       signalNavigationStart(ROUTES.dashboard);
       router.replace(ROUTES.dashboard);
       return;

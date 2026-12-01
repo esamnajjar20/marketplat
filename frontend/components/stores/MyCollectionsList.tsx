@@ -35,6 +35,9 @@ import { Spinner } from '@/components/ui/spinner';
 export function MyCollectionsList() {
   const { data: collections, isLoading, isError, refetch } = useMyCollections();
   const deleteCollection = useDeleteCollection();
+  // Bulk loops use a silent instance: each item would otherwise fire its own
+  // toast on top of the single summary toast shown at the end.
+  const deleteCollectionBulk = useDeleteCollection({ silent: true });
   const reorder = useReorderCollections();
 
   const [formOpen, setFormOpen] = useState(false);
@@ -97,7 +100,7 @@ export function MyCollectionsList() {
     let fail = 0;
     for (const id of ids) {
       try {
-        await deleteCollection.mutateAsync(id);
+        await deleteCollectionBulk.mutateAsync(id);
         ok += 1;
       } catch {
         fail += 1;

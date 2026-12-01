@@ -16,7 +16,6 @@ import { AdminFilterBar } from '@/components/admin/AdminFilterBar';
 import { useAdminProducts } from '@/hooks/queries/useAdmin';
 import { useAdminSetProductStatus } from '@/hooks/mutations/useAdminMutations';
 import { formatPrice } from '@/lib/formatters';
-import { toast } from 'sonner';
 import { AdminProductRow } from './AdminProductRow';
 import { AdminTableFrame, ADMIN_THEAD_CLASS } from '@/components/admin/AdminTableFrame';
 
@@ -56,13 +55,7 @@ export const AdminProductsTable = memo(function AdminProductsTable() {
   const totalPages = envelope?.meta?.pagination?.totalPages ?? 1;
 
   function pause(id: string) {
-    setStatus.mutate(
-      { id, status: 'PAUSED' },
-      {
-        onSuccess: () => toast.success('تم إيقاف المنتج'),
-        onError: () => toast.error('تعذّر التحديث'),
-      },
-    );
+    setStatus.mutate({ id, status: 'PAUSED' });
   }
 
   if (isLoading) return <TableSkeleton rows={8} />;
@@ -188,11 +181,7 @@ export const AdminProductsTable = memo(function AdminProductsTable() {
           setStatus.mutate(
             { id: deleteTarget.id, status: 'DELETED', reason },
             {
-              onSuccess: () => {
-                toast.success('تم حذف المنتج');
-                setDeleteTarget(null);
-              },
-              onError: () => toast.error('تعذّر الحذف'),
+              onSuccess: () => setDeleteTarget(null),
             },
           );
         }}

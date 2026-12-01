@@ -11,6 +11,7 @@ import { useAuthStore, selectIsAuthenticated, selectUser } from '@/store/auth.st
 import { ROUTES } from '@/lib/constants';
 import { signalNavigationStart } from '@/components/shared/NavigationProgress';
 import { toast } from 'sonner';
+import { TOAST_IDS } from '@/lib/toastIds';
 import { SuccessCard } from '@/components/shared/feedback/SuccessCard';
 
 interface Props {
@@ -71,6 +72,7 @@ export function ServiceRequestButton({ listingId, providerUserId, providerAvaila
           setDetails('');
           setSent(true);
           toast.success('تم إرسال الطلب', {
+            id: TOAST_IDS.serviceRequestCreated, // replaces the hook's generic toast
             description: 'تابع حالته من «طلباتي».',
             action: {
               label: 'طلباتي',

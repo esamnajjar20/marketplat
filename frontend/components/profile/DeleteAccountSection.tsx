@@ -30,6 +30,7 @@ export function DeleteAccountSection() {
   useEffect(() => {
     const url = new URL(window.location.href);
     const result = url.searchParams.get('delete');
+    const accountDeleted = url.searchParams.get('account') === 'deleted';
     if (result === 'failed') {
       toast.error('تعذر تأكيد الهوية عبر Google. تأكد من اختيار الحساب المرتبط ثم أعد المحاولة.');
     } else if (result === 'reauth_required') {
@@ -38,7 +39,8 @@ export function DeleteAccountSection() {
       toast.success('تم حذف الحساب وتسجيل الخروج من جميع الأجهزة.');
       url.searchParams.delete('account');
     }
-    if (result) {
+    if (result || accountDeleted) {
+      url.searchParams.delete('account');
       url.searchParams.delete('delete');
       url.searchParams.delete('error');
       window.history.replaceState(window.history.state, '', `${url.pathname}${url.search}${url.hash}`);

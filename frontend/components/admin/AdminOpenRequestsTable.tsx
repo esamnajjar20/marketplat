@@ -11,7 +11,6 @@ import { ConfirmDialog } from '@/components/shared/feedback/ConfirmDialog';
 import { AdminFilterBar } from '@/components/admin/AdminFilterBar';
 import { useAdminOpenRequests } from '@/hooks/queries/useAdmin';
 import { useAdminCancelOpenRequest } from '@/hooks/mutations/useAdminMutations';
-import { toast } from 'sonner';
 import { parseApiError } from '@/lib/errorParser';
 import type { RequestStatus, RequestType } from '@/types/request.types';
 import { adminPagination } from '@/lib/adminHubTabs';
@@ -133,11 +132,7 @@ export const AdminOpenRequestsTable = memo(function AdminOpenRequestsTable() {
           cancelMut.mutate(
             { id: cancelId },
             {
-              onSuccess: () => {
-                toast.success('تم إلغاء الطلب');
-                setCancelId(null);
-              },
-              onError: () => toast.error('تعذّر الإلغاء'),
+              onSuccess: () => setCancelId(null),
             },
           );
         }}
