@@ -16,6 +16,11 @@ const pageTtfb = new Trend('frontend_page_ttfb', true);
 const pageSuccess = new Rate('frontend_page_success');
 const pageRequests = new Counter('frontend_page_requests');
 const pageStatusErrors = new Counter('frontend_page_status_errors');
+// Named status counters make HTTP error reporting independent of tagged-submetric materialization.
+const statusCodeCounters = Object.fromEntries([400, 401, 403, 404, 408, 409, 422, 429, 500, 501, 502, 503, 504, 520, 522, 524].map((status) => {
+  const name = `frontend_http_status_${status}`;
+  return [status, { name, counter: new Counter(name) }];
+}));
 const pageCheckFailures = new Counter('frontend_page_check_failures');
 const pageAccessGuardResponses = new Counter('frontend_access_guard_responses');
 const adminHttpOkReviews = new Counter('frontend_admin_http_ok_requires_browser_review');
@@ -122,6 +127,7 @@ export default function () {
   }
   if (!statusOk) {
     pageStatusErrors.add(1, { status: String(response.status), route: route.template });
+    statusCodeCounters[response.status]?.counter.add(1);
   }
   if (!ok) {
     pageCheckFailures.add(1);
@@ -149,17 +155,6 @@ function fmt(value) {
   return Number.isFinite(value) ? Number(value).toFixed(1) : 'n/a';
 }
 
-function metricTags(metricName) {
-  const open = metricName.indexOf('{');
-  const close = metricName.lastIndexOf('}');
-  if (open < 0 || close < open) return {};
-  const tags = {};
-  for (const part of metricName.slice(open + 1, close).split(',')) {
-    const separator = part.indexOf(':');
-    if (separator > 0) tags[part.slice(0, separator)] = part.slice(separator + 1);
-  }
-  return tags;
-}
 
 export function handleSummary(data) {
   const metrics = data.metrics || {};
@@ -174,9 +169,8 @@ export function handleSummary(data) {
 
   const { rows, topSlow, groupCounts } = buildRouteSummary(metrics, ROUTES);
   const groupRows = Object.entries(groupCounts).sort((a, b) => b[1] - a[1]);
-  const statusErrors = Object.entries(metrics)
-    .filter(([name]) => name.startsWith('frontend_page_status_errors{'))
-    .map(([name, metric]) => ({ ...metricTags(name), count: metric.values?.count || 0 }))
+  const statusErrors = Object.entries(statusCodeCounters)
+    .map(([status, entry]) => ({ status, count: metrics[entry.name]?.values?.count || 0 }))
     .filter((item) => item.count > 0)
     .sort((a, b) => b.count - a.count);
   const md = [
@@ -227,6 +221,7 @@ export function handleSummary(data) {
     `- Explicitly seeded dynamic routes: ${INVENTORY.seededDynamicRouteCount ?? 0}`,
     `- Dynamic route templates to resolve from rendered links: ${INVENTORY.dynamicPatternCount ?? INVENTORY.dynamicPatterns?.length ?? 'n/a'}`,
     `- Dynamic routes included in load: ${INVENTORY.dynamicRouteCount ?? 0}`,
+    `- Optional integrations not configured (excluded from load): ${INVENTORY.optionalIntegrationsNotConfigured?.length ?? 0}`,
     `- Dynamic route patterns: ${INVENTORY.dynamicPatternCount ?? INVENTORY.dynamicPatterns?.length ?? 'n/a'}`,
     `- Admin routes excluded: ${INVENTORY.excludedRoutes?.length ?? 0}`,
     `- Dynamic discovery: ${INVENTORY.dynamicDiscovery || 'not recorded'}`,

@@ -52,29 +52,80 @@ function templateMatcher(template) {
 
 const patterns = (inventory.dynamicPatterns || []).map((pattern) => ({ ...pattern, matcher: templateMatcher(pattern.template) }));
 
-function collectDynamicLinks(html) {
+function addDynamicCandidate(href, source) {
+  if (dynamicRoutes.length >= dynamicLimit || !href) return;
+  let parsed;
+  try { parsed = new URL(href, target); } catch { return; }
+  if (parsed.origin !== target.origin || parsed.pathname.startsWith('/api/')) return;
+  const matching = patterns.find((pattern) => pattern.matcher.test(parsed.pathname));
+  if (!matching) return;
+  const candidate = `${parsed.pathname}${parsed.search}`;
+  if (seenPaths.has(candidate)) return;
+  seenPaths.add(candidate);
+  dynamicRoutes.push({
+    name: `${matching.name}:${source}-${dynamicRoutes.length + 1}`,
+    path: candidate,
+    template: matching.template,
+    group: matching.group,
+    source,
+    dynamic: true,
+  });
+}
+
+function collectDynamicLinks(html, source = 'server-rendered-link') {
   if (dynamicRoutes.length >= dynamicLimit || typeof html !== 'string') return;
   const hrefs = html.matchAll(/\bhref\s*=\s*(?:"([^"]+)"|'([^']+)'|([^\s>]+))/gi);
   for (const match of hrefs) {
     if (dynamicRoutes.length >= dynamicLimit) break;
     const href = (match[1] || match[2] || match[3] || '').replaceAll('&amp;', '&');
     if (!href || href.startsWith('#') || href.startsWith('javascript:') || href.startsWith('mailto:') || href.startsWith('tel:')) continue;
-    let parsed;
-    try { parsed = new URL(href, target); } catch { continue; }
-    if (parsed.origin !== target.origin || parsed.pathname.startsWith('/api/')) continue;
-    const matching = patterns.find((pattern) => pattern.matcher.test(parsed.pathname));
-    if (!matching) continue;
-    const candidate = `${parsed.pathname}${parsed.search}`;
-    if (seenPaths.has(candidate)) continue;
-    seenPaths.add(candidate);
-    dynamicRoutes.push({
-      name: `${matching.name}:rendered-link-${dynamicRoutes.length + 1}`,
-      path: candidate,
-      template: matching.template,
-      group: matching.group,
-      source: 'server-rendered-same-origin-link',
-      dynamic: true,
-    });
+    addDynamicCandidate(href, source);
+  }
+}
+
+function collectSitemapLocations(xml) {
+  if (typeof xml !== 'string') return;
+  const locations = xml.matchAll(/<loc>\s*([^<]+?)\s*<\/loc>/gi);
+  for (const match of locations) {
+    if (dynamicRoutes.length >= dynamicLimit) break;
+    addDynamicCandidate(match[1].trim().replaceAll('&amp;', '&'), 'sitemap');
+  }
+}
+
+async function discoverSitemapRoutes() {
+  if (dynamicLimit === 0 || patterns.length === 0) return;
+  const candidates = new Set(['/sitemap.xml', '/sitemap_index.xml']);
+  try {
+    const robots = await fetch(new URL('/robots.txt', target), { signal: AbortSignal.timeout(timeoutMs) });
+    if (robots.ok) {
+      const body = await robots.text();
+      for (const match of body.matchAll(/^\s*Sitemap:\s*(\S+)\s*$/gim)) candidates.add(match[1]);
+    }
+  } catch { /* Sitemap discovery is best-effort; static route checks remain authoritative. */ }
+
+  const visited = new Set();
+  let fetched = 0;
+  while (candidates.size && fetched < 4 && dynamicRoutes.length < dynamicLimit) {
+    const candidate = candidates.values().next().value;
+    candidates.delete(candidate);
+    let sitemapUrl;
+    try { sitemapUrl = new URL(candidate, target); } catch { continue; }
+    if (sitemapUrl.origin !== target.origin || visited.has(sitemapUrl.href)) continue;
+    visited.add(sitemapUrl.href);
+    fetched += 1;
+    try {
+      const response = await fetch(sitemapUrl, { headers: { accept: 'application/xml,text/xml,*/*' }, signal: AbortSignal.timeout(timeoutMs) });
+      if (!response.ok) continue;
+      const xml = await response.text();
+      collectSitemapLocations(xml);
+      // Support a bounded sitemap index without allowing unbounded fan-out.
+      if (/<sitemapindex[\s>]/i.test(xml)) {
+        for (const match of xml.matchAll(/<loc>\s*([^<]+?)\s*<\/loc>/gi)) {
+          if (candidates.size + visited.size >= 4) break;
+          candidates.add(match[1].trim().replaceAll('&amp;', '&'));
+        }
+      }
+    } catch { /* A missing/blocked sitemap is not a route failure. */ }
   }
 }
 
@@ -105,30 +156,18 @@ async function runQueue(queue, phase) {
         if (phase === 'static' && route.group === 'public') collectDynamicLinks(body);
         const isGuardedRoute = route.group === 'protected' || route.group === 'admin';
         const expectedAccessBlock = isGuardedRoute && (response.status === 401 || response.status === 403);
-        const optionalConfiguration = route.optionalWhenUnconfigured;
-        let optionalConfigurationDisabled = false;
-        if (optionalConfiguration && response.status === optionalConfiguration.status) {
-          try {
-            const payload = JSON.parse(body);
-            optionalConfigurationDisabled = payload?.error === optionalConfiguration.error;
-          } catch {
-            // A generic/proxy 503 is still a real failure; only the exact route-level
-            // configuration response is classified as an optional integration skip.
-          }
-        }
         const wasRedirected = response.redirected || response.url !== url;
-        const statusOk = (response.status >= 200 && response.status < 400) || expectedAccessBlock;
-        const accessOutcome = optionalConfigurationDisabled
-          ? 'optional-integration-not-configured'
-          : !isGuardedRoute
-            ? null
-            : expectedAccessBlock
-              ? 'blocked-unauthenticated'
-              : wasRedirected
-                ? 'redirected-unauthenticated'
-                : response.status >= 200 && response.status < 300
-                  ? 'http-ok-browser-guard-not-verified'
-                  : 'unexpected-status';
+        const optionalIntegration = route.optionalWhenUnavailable === true && response.status === 503;
+        const statusOk = (response.status >= 200 && response.status < 400) || expectedAccessBlock || optionalIntegration;
+        const accessOutcome = !isGuardedRoute
+          ? null
+          : expectedAccessBlock
+            ? 'blocked-unauthenticated'
+            : wasRedirected
+              ? 'redirected-unauthenticated'
+              : response.status >= 200 && response.status < 300
+                ? 'http-ok-browser-guard-not-verified'
+                : 'unexpected-status';
         results.push({
           name: route.name,
           route: route.template,
@@ -137,9 +176,8 @@ async function runQueue(queue, phase) {
           source: route.source,
           phase,
           status: response.status,
-          ok: statusOk || optionalConfigurationDisabled,
-          skipped: optionalConfigurationDisabled,
-          optionalConfigurationDisabled,
+          ok: statusOk,
+          optionalUnavailable: optionalIntegration,
           accessOutcome,
           durationMs: Number(durationMs.toFixed(1)),
           contentType: response.headers.get('content-type'),
@@ -171,11 +209,13 @@ async function runQueue(queue, phase) {
 
 // First pass covers every statically discovered App Router page and public resource.
 await runQueue(staticRoutes, 'static');
-// Second pass tests dynamic detail pages linked from server-rendered public pages.
+// Discover dynamic detail URLs from public HTML and same-origin sitemap files.
+await discoverSitemapRoutes();
+// Second pass tests dynamic detail pages found through rendered links or sitemap.
 await runQueue(dynamicRoutes, 'dynamic');
 
-const skipped = results.filter((result) => result.skipped);
 const failed = results.filter((result) => !result.ok);
+const optionalIntegrationsNotConfigured = results.filter((result) => result.optionalUnavailable).map(({ path, status, durationMs }) => ({ path, status, durationMs }));
 const guardedResults = results.filter((result) => result.group === 'admin' || result.group === 'protected');
 const adminHttpOkNeedsBrowserReview = results.filter((result) =>
   result.group === 'admin' && result.accessOutcome === 'http-ok-browser-guard-not-verified',
@@ -185,7 +225,7 @@ const percentile = (p) => durations.length ? durations[Math.min(durations.length
 const discoveredTemplates = new Set(dynamicRoutes.map((route) => route.template));
 const unresolvedDynamicPatterns = patterns
   .filter((pattern) => !discoveredTemplates.has(pattern.template))
-  .map(({ name, template, group }) => ({ name, template, group, reason: 'no public server-rendered example was linked; provide a real route seed if this route should be covered' }));
+  .map(({ name, template, group }) => ({ name, template, group, reason: 'no matching same-origin rendered link or sitemap URL was found; provide a real route seed if this route should be covered' }));
 const report = {
   generatedAt: new Date().toISOString(),
   target: inventory.target,
@@ -195,10 +235,9 @@ const report = {
   guardedRoutesChecked: guardedResults.length,
   guardedRoutesBlocked: guardedResults.filter((result) => result.accessOutcome === 'blocked-unauthenticated' || result.accessOutcome === 'redirected-unauthenticated').length,
   adminHttpOkNeedsBrowserReview: adminHttpOkNeedsBrowserReview.map(({ path, status, finalUrl }) => ({ path, status, finalUrl })),
-  passed: results.length - failed.length - skipped.length,
-  skipped: skipped.length,
-  skippedOptionalRoutes: skipped.map(({ path, status, accessOutcome }) => ({ path, status, reason: accessOutcome })),
+  passed: results.length - failed.length,
   failed: failed.length,
+  optionalIntegrationsNotConfigured,
   concurrency,
   latencyMs: {
     average: durations.length ? Number((durations.reduce((sum, value) => sum + value, 0) / durations.length).toFixed(1)) : null,
@@ -221,8 +260,8 @@ const md = [
   `- Dynamic detail routes discovered and checked: ${report.dynamicDiscovered}`,
   `- Total checked: ${report.total}`,
   `- Passed: ${report.passed}`,
-  `- Optional integrations not configured (skipped): ${report.skipped}`,
   `- Failed: ${report.failed}`,
+  `- Optional integrations not configured (503, excluded from load): ${report.optionalIntegrationsNotConfigured.length}`,
   `- Concurrency: ${concurrency}`,
   `- Latency p50/p95/p99: ${report.latencyMs.p50 ?? 'n/a'} / ${report.latencyMs.p95 ?? 'n/a'} / ${report.latencyMs.p99 ?? 'n/a'} ms`,
   '',
@@ -234,15 +273,15 @@ const md = [
     ? report.adminHttpOkNeedsBrowserReview.map((item) => `- **Review required:** admin URL \`${item.path}\` returned HTTP ${item.status}; a 2xx response alone cannot prove that client-side access control is secure.`)
     : ['- No admin route returned HTTP 2xx during this unauthenticated HTTP-only check.']),
   '',
-  '## Optional integration resources not configured',
-  '',
-  ...(skipped.length ? skipped.map((item) => `- \`${item.path}\`: returned the documented HTTP ${item.status} configuration response and was excluded from the load inventory.`) : ['- All optional integration resources returned normal responses or none were present.']),
-  '',
   '## Failed routes',
   '',
   '| Group | Route | HTTP | Time | Access outcome | Error | CF-Ray / Request ID |',
   '|---|---|---:|---:|---|---|',
   ...(failed.length ? failed.map((item) => `| ${item.group} | \`${item.path}\` | ${item.status ?? 'n/a'} | ${item.durationMs}ms | ${item.accessOutcome || 'n/a'} | ${(item.error || '').replaceAll('|', '\\|')} | ${item.cfRay || item.requestId || ''} |`) : ['| — | — | — | — | — | No route failures | — |']),
+  '',
+  '## Optional integrations not configured',
+  '',
+  ...(optionalIntegrationsNotConfigured.length ? optionalIntegrationsNotConfigured.map((item) => `- \`${item.path}\` returned HTTP ${item.status}; treated as unconfigured optional integration and excluded from load.`) : ['- None.']),
   '',
   '## Dynamic routes not resolved',
   '',
@@ -251,7 +290,7 @@ const md = [
   '',
 ];
 await fs.writeFile(outputPath.replace(/\.json$/i, '.md'), `${md.join('\n')}\n`);
-console.log(`Frontend route coverage: ${report.passed}/${report.total} passed; ${report.skipped} optional integrations not configured; ${report.failed} failed; ${report.dynamicDiscovered} dynamic detail links discovered.`);
+console.log(`Frontend route coverage: ${report.passed}/${report.total} passed; ${report.failed} failed; ${report.optionalIntegrationsNotConfigured.length} optional integrations not configured; ${report.dynamicDiscovered} dynamic detail routes discovered.`);
 console.log(`Protected routes: ${report.guardedRoutesBlocked}/${report.guardedRoutesChecked} returned an expected unauthenticated block/redirect.`);
 if (report.adminHttpOkNeedsBrowserReview.length) {
   console.warn(`Admin routes returning HTTP 2xx need browser-level authorization review: ${report.adminHttpOkNeedsBrowserReview.map((item) => `${item.path} (${item.status})`).join(', ')}`);

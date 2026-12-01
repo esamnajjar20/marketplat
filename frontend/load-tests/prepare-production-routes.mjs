@@ -113,37 +113,14 @@ async function main() {
   }
 
   // Non-page public resources served by the frontend deployment.
-  const publicResources = [
-    { path: '/robots.txt', name: 'system:robots' },
-    { path: '/manifest.webmanifest', name: 'system:manifest' },
-    { path: '/favicon.ico', name: 'system:favicon' },
-    {
-      path: '/.well-known/assetlinks.json',
-      name: 'system:assetlinks',
-      optionalWhenUnconfigured: {
-        status: 503,
-        error: 'Android App Links are not verified until ANDROID_APP_LINK_SHA256_CERT_FINGERPRINTS is configured.',
-      },
-    },
-    {
-      path: '/.well-known/apple-app-site-association',
-      name: 'system:apple-app-site-association',
-      optionalWhenUnconfigured: {
-        status: 503,
-        error: 'Universal Links are not verified until APPLE_TEAM_ID is configured.',
-      },
-    },
-  ];
-  for (const resource of publicResources) {
-    routes.push({
-      name: resource.name,
-      path: resource.path,
-      template: resource.path,
-      group: 'system',
-      source: 'frontend-public-resource',
-      dynamic: false,
-      ...(resource.optionalWhenUnconfigured ? { optionalWhenUnconfigured: resource.optionalWhenUnconfigured } : {}),
-    });
+  for (const resource of [
+    ['/robots.txt', 'system:robots'],
+    ['/manifest.webmanifest', 'system:manifest'],
+    ['/favicon.ico', 'system:favicon'],
+    ['/.well-known/assetlinks.json', 'system:assetlinks'],
+    ['/.well-known/apple-app-site-association', 'system:apple-app-site-association'],
+  ]) {
+    routes.push({ name: resource[1], path: resource[0], template: resource[0], group: 'system', source: 'frontend-public-resource', dynamic: false, optionalWhenUnavailable: resource[0] === '/.well-known/assetlinks.json' || resource[0] === '/.well-known/apple-app-site-association' });
   }
 
   // Optional route seeds are explicit, same-origin page paths. No API or sitemap
@@ -181,7 +158,7 @@ async function main() {
     dynamicPatterns: dynamicPatterns.map(({ name, template, group }) => ({ name, template, group })),
     unresolvedDynamicPatterns: dynamicPatterns.filter((pattern) => !seededDynamicRoutes.some((route) => route.template === pattern.template)).map(({ name, template, group }) => ({ name, template, group, reason: 'will be resolved from server-rendered same-origin links; otherwise needs a real ID/slug seed' })),
     excludedRoutes: excluded,
-    dynamicDiscovery: 'No sitemap/API fetch during preparation. Dynamic URLs are collected from same-origin links rendered by public Frontend pages, plus optional explicit route seeds.',
+    dynamicDiscovery: 'Dynamic URLs are collected from same-origin links rendered by public Frontend pages, same-origin sitemap.xml/sitemap_index.xml (including bounded sitemap indexes), plus optional explicit route seeds.',
     routes: allRoutes,
   };
   await fs.mkdir(path.dirname(path.resolve(outFile)), { recursive: true });

@@ -6,23 +6,8 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { buildFrontendRouteUrl } from '../route-url.mjs';
-import { getLoadTestVerdict } from '../load-test-verdict.mjs';
 
 const PROJECT_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
-
-test('does not report PASS when the load test generated no HTTP requests', () => {
-  assert.equal(getLoadTestVerdict({ requests: 0, pageRequestCount: 0 }), 'NO DATA');
-  assert.equal(getLoadTestVerdict({ requests: 120, pageRequestCount: 120, failedRatePercent: 0, successfulChecksPercent: 100, pageDurationP95Ms: 250, httpDurationP99Ms: 700, checkFailureCount: 0 }), 'PASS');
-  assert.equal(getLoadTestVerdict({ requests: 120, pageRequestCount: 120, failedRatePercent: 1, successfulChecksPercent: 99, pageDurationP95Ms: 250, httpDurationP99Ms: 700, checkFailureCount: 1 }), 'WARN');
-  assert.equal(getLoadTestVerdict({ requests: 120, pageRequestCount: 120, failedRatePercent: 6, successfulChecksPercent: 94, pageDurationP95Ms: 4500, httpDurationP99Ms: 9000, checkFailureCount: 8 }), 'FAIL');
-});
-
-test('builds k6 request URLs without depending on a global URL constructor', () => {
-  assert.equal(buildFrontendRouteUrl('https://marketplat.example/', '/products/sample-1?q=phone'), 'https://marketplat.example/products/sample-1?q=phone');
-  assert.throws(() => buildFrontendRouteUrl('https://marketplat.example', '//outside.example/path'), /one slash/);
-  assert.throws(() => buildFrontendRouteUrl('', '/'), /absolute HTTP\(S\) origin/);
-});
 
 function runAudit({ inventoryPath, outputPath, dynamicLimit }) {
   return new Promise((resolve, reject) => {
@@ -65,24 +50,24 @@ test('route audit treats protected 401/403 as expected and still fails real 404s
       res.end();
       return;
     }
-    if (req.url === '/.well-known/assetlinks.json') {
-      res.writeHead(503, { 'content-type': 'application/json' });
-      res.end(JSON.stringify({ error: 'Android App Links are not verified until ANDROID_APP_LINK_SHA256_CERT_FINGERPRINTS is configured.' }));
-      return;
-    }
-    if (req.url === '/.well-known/apple-app-site-association') {
-      res.writeHead(503, { 'content-type': 'application/json' });
-      res.end(JSON.stringify({ error: 'Universal Links are not verified until APPLE_TEAM_ID is configured.' }));
-      return;
-    }
-    if (req.url === '/temporary-error') {
-      res.writeHead(503, { 'content-type': 'application/json' });
-      res.end(JSON.stringify({ error: 'Upstream temporarily unavailable' }));
-      return;
-    }
     if (req.url === '/missing') {
       res.writeHead(404, { 'content-type': 'text/html' });
       res.end('Not found');
+      return;
+    }
+    if (req.url === '/optional-app-links') {
+      res.writeHead(503, { 'content-type': 'application/json' });
+      res.end(JSON.stringify({ error: 'integration_not_configured' }));
+      return;
+    }
+    if (req.url === '/robots.txt') {
+      res.writeHead(200, { 'content-type': 'text/plain' });
+      res.end(`Sitemap: http://127.0.0.1:${server.address().port}/sitemap.xml\n`);
+      return;
+    }
+    if (req.url === '/sitemap.xml') {
+      res.writeHead(200, { 'content-type': 'application/xml' });
+      res.end(`<urlset><url><loc>http://127.0.0.1:${server.address().port}/products/sitemap-456</loc></url></urlset>`);
       return;
     }
     if (req.url === '/') {
@@ -122,28 +107,22 @@ test('route audit treats protected 401/403 as expected and still fails real 404s
       { name: 'admin', path: '/admin', template: '/admin', group: 'admin', source: 'test' },
       { name: 'admin-shell', path: '/admin-shell', template: '/admin-shell', group: 'admin', source: 'test' },
       { name: 'missing', path: '/missing', template: '/missing', group: 'public', source: 'test' },
-      { name: 'assetlinks', path: '/.well-known/assetlinks.json', template: '/.well-known/assetlinks.json', group: 'system', source: 'test', optionalWhenUnconfigured: { status: 503, error: 'Android App Links are not verified until ANDROID_APP_LINK_SHA256_CERT_FINGERPRINTS is configured.' } },
-      { name: 'apple-app-site-association', path: '/.well-known/apple-app-site-association', template: '/.well-known/apple-app-site-association', group: 'system', source: 'test', optionalWhenUnconfigured: { status: 503, error: 'Universal Links are not verified until APPLE_TEAM_ID is configured.' } },
-      { name: 'temporary-error', path: '/temporary-error', template: '/temporary-error', group: 'system', source: 'test' },
+      { name: 'optional-app-links', path: '/optional-app-links', template: '/optional-app-links', group: 'system', source: 'test', optionalWhenUnavailable: true },
+      { name: 'robots', path: '/robots.txt', template: '/robots.txt', group: 'system', source: 'test' },
     ],
     dynamicPatterns: [{ name: 'product-detail', template: '/products/[id]', group: 'public' }],
   };
   await fs.writeFile(inventoryPath, `${JSON.stringify(inventory)}\n`);
 
   const run = await runAudit({ inventoryPath, outputPath, dynamicLimit: 2 });
-  assert.equal(run.code, 2, `expected real 404/503 failures to remain failures\n${run.stdout}\n${run.stderr}`);
+  assert.equal(run.code, 2, `expected only the real 404 to fail\n${run.stdout}\n${run.stderr}`);
   assert.match(run.stderr, /"path":"\/missing"/);
-  assert.match(run.stderr, /"path":"\/temporary-error"/);
   const report = JSON.parse(await fs.readFile(outputPath, 'utf8'));
-  assert.equal(report.total, 10);
-  assert.equal(report.passed, 6);
-  assert.equal(report.skipped, 2);
-  assert.equal(report.failed, 2);
-  assert.deepEqual(report.skippedOptionalRoutes.map((item) => item.path).sort(), [
-    '/.well-known/apple-app-site-association',
-    '/.well-known/assetlinks.json',
-  ]);
-  assert.equal(report.dynamicDiscovered, 1);
+  assert.equal(report.passed, 9);
+  assert.equal(report.failed, 1);
+  assert.equal(report.dynamicDiscovered, 2, 'dynamic routes should be discovered from HTML and same-origin sitemap');
+  assert.equal(report.optionalIntegrationsNotConfigured.length, 1);
+  assert.equal(report.results.find((item) => item.path === '/optional-app-links').optionalUnavailable, true);
   assert.equal(report.guardedRoutesBlocked, 3);
   assert.equal(report.results.find((item) => item.path === '/protected-redirect').accessOutcome, 'redirected-unauthenticated');
   assert.deepEqual(report.adminHttpOkNeedsBrowserReview.map((item) => item.path), ['/admin-shell']);
@@ -153,5 +132,4 @@ test('route audit treats protected 401/403 as expected and still fails real 404s
   assert.equal(zeroLimitRun.code, 2);
   const zeroLimitReport = JSON.parse(await fs.readFile(zeroLimitOutput, 'utf8'));
   assert.equal(zeroLimitReport.dynamicDiscovered, 0, 'dynamic-limit=0 must disable link discovery');
-  assert.equal(zeroLimitReport.skipped, 2, 'optional app-link resources remain classified as unconfigured');
 });

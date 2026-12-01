@@ -159,6 +159,9 @@ jobs:
             import fs from 'node:fs';
             const inventory = JSON.parse(fs.readFileSync(process.env.INVENTORY, 'utf8'));
             const audit = JSON.parse(fs.readFileSync(process.env.ROUTE_AUDIT, 'utf8'));
+            const optionalUnavailable = new Set((audit.optionalIntegrationsNotConfigured || []).map((item) => item.path));
+            inventory.routes = inventory.routes.filter((route) => !optionalUnavailable.has(route.path));
+            inventory.optionalIntegrationsNotConfigured = audit.optionalIntegrationsNotConfigured || [];
             const known = new Set(inventory.routes.map((route) => route.path));
             for (const result of audit.results || []) {
               if (result.phase !== 'dynamic' || known.has(result.path)) continue;
@@ -173,10 +176,11 @@ jobs:
               });
             }
             inventory.routeCount = inventory.routes.length;
+            inventory.staticRouteCount = inventory.routes.filter((route) => !route.dynamic).length;
             inventory.dynamicRouteCount = inventory.routes.filter((route) => route.dynamic).length;
             inventory.unresolvedDynamicPatterns = audit.unresolvedDynamicPatterns || [];
             fs.writeFileSync(process.env.INVENTORY, `${JSON.stringify(inventory, null, 2)}\n`);
-            console.log(`Final load inventory: ${inventory.routeCount} routes; ${inventory.dynamicRouteCount} dynamic.`);
+            console.log(`Final load inventory: ${inventory.routeCount} routes; ${inventory.dynamicRouteCount} dynamic; ${optionalUnavailable.size} optional unconfigured integrations excluded.`);
           NODE
           else
             echo 'Route audit report is missing; retaining the statically generated inventory.'
@@ -202,7 +206,6 @@ jobs:
         run: |
           mkdir -p frontend/load-tests/reports
           k6 run \
-            --summary-export "$RUNNER_TEMP/marketplat-frontend-k6-summary.json" \
             -e TARGET="$TARGET" \
             -e DURATION_SECONDS="$DURATION_SECONDS" \
             -e REQUESTS_PER_SECOND="$REQUESTS_PER_SECOND" \
@@ -215,7 +218,7 @@ jobs:
         env:
           K6_OUTCOME: ${{ steps.k6-load-test.outcome }}
           ROUTE_AUDIT_OUTCOME: ${{ steps.route-audit.outcome }}
-        run: node frontend/load-tests/verify-production-summary.mjs "$RUNNER_TEMP/marketplat-frontend-k6-summary.json"
+        run: node frontend/load-tests/verify-production-summary.mjs frontend/load-tests/reports/production-frontend-summary.json
 
       - name: Publish route inventory and load-test report
         if: always()
@@ -263,7 +266,6 @@ jobs:
           name: marketplat-production-frontend-load-test-${{ github.run_number }}
           path: |
             ${{ runner.temp }}/marketplat-frontend-routes.json
-            ${{ runner.temp }}/marketplat-frontend-k6-summary.json
             ${{ runner.temp }}/marketplat-frontend-route-audit.json
             ${{ runner.temp }}/marketplat-frontend-route-audit.md
             frontend/load-tests/reports/production-frontend-summary.md
