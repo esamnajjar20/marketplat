@@ -8,12 +8,12 @@ on:
         required: true
         type: string
       users:
-        description: 'Peak concurrent virtual users (1-100)'
+        description: 'Peak concurrent virtual users (positive integer; no configured upper limit)'
         required: true
         default: '10'
         type: string
       duration_minutes:
-        description: 'Steady-state duration at peak users (1-10 minutes)'
+        description: 'Steady-state duration at peak users (positive integer minutes; no configured upper limit)'
         required: true
         default: '2'
         type: string
@@ -29,7 +29,7 @@ permissions:
 jobs:
   user-journey-load:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 360
     steps:
       - name: Validate inputs
         env:
@@ -46,10 +46,13 @@ jobs:
           p = urlparse(u)
           if p.scheme != 'https' or not p.netloc or p.username or p.password or p.query or p.fragment:
               raise SystemExit('backend_url must be HTTPS, with no credentials, query, or fragment')
-          for name, low, high in [('USERS', 1, 100), ('DURATION_MINUTES', 1, 10), ('RAMP_SECONDS', 0, 120)]:
+          for name in ['USERS', 'DURATION_MINUTES']:
               try: value = int(os.environ[name])
               except ValueError: raise SystemExit(f'{name} must be an integer')
-              if not low <= value <= high: raise SystemExit(f'{name} must be between {low} and {high}')
+              if value < 1: raise SystemExit(f'{name} must be at least 1')
+          try: ramp = int(os.environ['RAMP_SECONDS'])
+          except ValueError: raise SystemExit('RAMP_SECONDS must be an integer')
+          if not 0 <= ramp <= 120: raise SystemExit('RAMP_SECONDS must be between 0 and 120')
           print(f'Inputs valid: peak VUs={os.environ["USERS"]}; steady={os.environ["DURATION_MINUTES"]}m; ramp={os.environ["RAMP_SECONDS"]}s')
           PY
 
