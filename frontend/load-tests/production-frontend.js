@@ -15,23 +15,32 @@ const pageStatusErrors = new Counter('frontend_page_status_errors');
 const pageCheckFailures = new Counter('frontend_page_check_failures');
 let loggedErrorSamples = 0;
 
-const profiles = {
-  smoke: { rate: 1, duration: '60s', preAllocatedVUs: 2, maxVUs: 3 },
-  light: { rate: 2, duration: '90s', preAllocatedVUs: 3, maxVUs: 5 },
-  standard: { rate: 4, duration: '120s', preAllocatedVUs: 5, maxVUs: 8 },
+function positiveInteger(name, fallback, min, max) {
+  const raw = __ENV[name];
+  const value = raw === undefined || raw === '' ? fallback : Number(raw);
+  if (!Number.isInteger(value) || value < min || value > max) {
+    throw new Error(`${name} must be an integer from ${min} to ${max}; received ${raw}`);
+  }
+  return value;
+}
+
+const RUN_CONFIG = {
+  durationSeconds: positiveInteger('DURATION_SECONDS', 60, 10, 900),
+  requestsPerSecond: positiveInteger('REQUESTS_PER_SECOND', 2, 1, 10),
+  virtualUsers: positiveInteger('VIRTUAL_USERS', 10, 1, 50),
 };
-const profileName = __ENV.PROFILE || 'smoke';
-const profile = profiles[profileName] || profiles.smoke;
 
 export const options = {
   scenarios: {
-    frontend_pages: {
+    frontend_mixed_routes: {
       executor: 'constant-arrival-rate',
-      rate: profile.rate,
+      // One iteration performs exactly one GET; redirects are disabled below.
+      rate: RUN_CONFIG.requestsPerSecond,
       timeUnit: '1s',
-      duration: profile.duration,
-      preAllocatedVUs: profile.preAllocatedVUs,
-      maxVUs: profile.maxVUs,
+      duration: `${RUN_CONFIG.durationSeconds}s`,
+      // This is the available concurrent VU pool, not a count of authenticated accounts.
+      preAllocatedVUs: RUN_CONFIG.virtualUsers,
+      maxVUs: RUN_CONFIG.virtualUsers,
       gracefulStop: '10s',
     },
   },
@@ -42,8 +51,9 @@ export const options = {
     frontend_page_duration: ['p(95)<4000'],
   },
   summaryTrendStats: ['avg', 'min', 'med', 'p(90)', 'p(95)', 'p(99)', 'max'],
-  discardResponseBodies: false,
-  userAgent: 'MarketPlat-Production-Frontend-LoadTest/1.0 (+GitHub Actions)',
+  // Keep the load generator's memory use low; status and headers are sufficient for these checks.
+  discardResponseBodies: true,
+  userAgent: 'MarketPlat-Production-Frontend-LoadTest/2.0 (+GitHub Actions)',
 };
 
 function selectedRoute() {
@@ -61,7 +71,8 @@ export default function () {
       'Accept-Language': 'ar,en;q=0.8',
     },
     tags: { group: route.group, route: route.template, route_name: route.name },
-    redirects: 5,
+    // Do not follow redirects: one iteration should issue exactly one GET.
+    redirects: 0,
     timeout: '20s',
   });
 
@@ -82,7 +93,7 @@ export default function () {
   }
   if (!ok) {
     pageCheckFailures.add(1, tags);
-    // Keep the log sample small and actionable; response bodies may contain app error details.
+    // Keep the error sample small; response bodies are intentionally discarded by k6.
     if (loggedErrorSamples < 10) {
       loggedErrorSamples += 1;
       console.error(JSON.stringify({
@@ -155,6 +166,13 @@ export function handleSummary(data) {
   }
   rows.sort((a, b) => b.p95 - a.p95);
   const topSlow = rows.slice(0, 15);
+  const groupCounts = {};
+  for (const [metricName, metric] of Object.entries(metrics)) {
+    if (!metricName.startsWith('frontend_page_requests{')) continue;
+    const group = metricTags(metricName).group || 'unknown';
+    groupCounts[group] = (groupCounts[group] || 0) + (metric.values?.count || 0);
+  }
+  const groupRows = Object.entries(groupCounts).sort((a, b) => b[1] - a[1]);
   const statusErrors = Object.entries(metrics)
     .filter(([name]) => name.startsWith('frontend_page_status_errors{'))
     .map(([name, metric]) => ({ ...metricTags(name), count: metric.values?.count || 0 }))
@@ -164,11 +182,15 @@ export function handleSummary(data) {
     '# MarketPlat — Production Frontend Load Test',
     '',
     `- **Target:** ${TARGET}`,
-    `- **Profile:** ${profileName}`,
+    `- **Load model:** constant arrival rate (one GET per iteration)`,
+    `- **Configured duration:** ${RUN_CONFIG.durationSeconds}s`,
+    `- **Target request rate:** ${RUN_CONFIG.requestsPerSecond} GET/s`,
+    `- **Configured maximum VUs:** ${RUN_CONFIG.virtualUsers}`,
     `- **Discovered routes:** ${ROUTES.length}`,
     `- **Run duration:** ${fmt(duration)}s`,
-    `- **Requests:** ${requests} (${duration > 0 ? fmt(requests / duration) : 'n/a'} req/s)`,
-    `- **Max VUs:** ${vusMax}`,
+    `- **Requests:** ${requests} (${fmt(requests / RUN_CONFIG.durationSeconds)} GET/s effective during load window)`,
+    `- **Max VUs observed:** ${vusMax}`,
+    `- **Dropped iterations:** ${metrics.dropped_iterations?.values?.count || 0}`,
     `- **Successful frontend checks:** ${fmt(successful)}%`,
     `- **HTTP failed rate:** ${fmt(failedRate)}%`,
     '',
@@ -177,6 +199,12 @@ export function handleSummary(data) {
     '| Metric | ms |',
     '|---|---:|',
     ...[['Average', 'avg'], ['Median', 'med'], ['p90', 'p(90)'], ['p95', 'p(95)'], ['p99', 'p(99)'], ['Maximum', 'max']].map(([label, key]) => `| ${label} | ${fmt(durationValues[key])} |`),
+    '',
+    '## Request mix by Frontend route group',
+    '',
+    '| Route group | Requests | Share |',
+    '|---|---:|---:|',
+    ...groupRows.map(([group, count]) => `| ${group} | ${count} | ${requests > 0 ? fmt((count / requests) * 100) : '0.0'}% |`),
     '',
     '## Slowest route templates (p95)',
     '',
@@ -220,9 +248,11 @@ export function handleSummary(data) {
     'frontend/load-tests/reports/production-frontend-summary.md': `${md.join('\n')}\n`,
     'frontend/load-tests/reports/production-frontend-summary.json': JSON.stringify({
       target: TARGET,
-      profile: profileName,
+      loadModel: 'constant-arrival-rate',
+      configuration: RUN_CONFIG,
       discoveredRouteCount: ROUTES.length,
-      overall: { durationSeconds: duration, requests, requestsPerSecond: duration > 0 ? requests / duration : 0, maxVus: vusMax, failedRatePercent: failedRate, successfulChecksPercent: successful, latency: durationValues },
+      overall: { actualRunDurationSeconds: duration, requests, actualRequestsPerSecond: requests / RUN_CONFIG.durationSeconds, targetRequestsPerSecond: RUN_CONFIG.requestsPerSecond, configuredVirtualUsers: RUN_CONFIG.virtualUsers, maxVusObserved: vusMax, droppedIterations: metrics.dropped_iterations?.values?.count || 0, failedRatePercent: failedRate, successfulChecksPercent: successful, latency: durationValues },
+      requestMixByGroup: groupCounts,
       slowestRoutes: topSlow,
       statusErrors,
       checkFailureCount: metrics.frontend_page_check_failures?.values?.count || 0,
