@@ -113,14 +113,37 @@ async function main() {
   }
 
   // Non-page public resources served by the frontend deployment.
-  for (const resource of [
-    ['/robots.txt', 'system:robots'],
-    ['/manifest.webmanifest', 'system:manifest'],
-    ['/favicon.ico', 'system:favicon'],
-    ['/.well-known/assetlinks.json', 'system:assetlinks'],
-    ['/.well-known/apple-app-site-association', 'system:apple-app-site-association'],
-  ]) {
-    routes.push({ name: resource[1], path: resource[0], template: resource[0], group: 'system', source: 'frontend-public-resource', dynamic: false });
+  const publicResources = [
+    { path: '/robots.txt', name: 'system:robots' },
+    { path: '/manifest.webmanifest', name: 'system:manifest' },
+    { path: '/favicon.ico', name: 'system:favicon' },
+    {
+      path: '/.well-known/assetlinks.json',
+      name: 'system:assetlinks',
+      optionalWhenUnconfigured: {
+        status: 503,
+        error: 'Android App Links are not verified until ANDROID_APP_LINK_SHA256_CERT_FINGERPRINTS is configured.',
+      },
+    },
+    {
+      path: '/.well-known/apple-app-site-association',
+      name: 'system:apple-app-site-association',
+      optionalWhenUnconfigured: {
+        status: 503,
+        error: 'Universal Links are not verified until APPLE_TEAM_ID is configured.',
+      },
+    },
+  ];
+  for (const resource of publicResources) {
+    routes.push({
+      name: resource.name,
+      path: resource.path,
+      template: resource.path,
+      group: 'system',
+      source: 'frontend-public-resource',
+      dynamic: false,
+      ...(resource.optionalWhenUnconfigured ? { optionalWhenUnconfigured: resource.optionalWhenUnconfigured } : {}),
+    });
   }
 
   // Optional route seeds are explicit, same-origin page paths. No API or sitemap

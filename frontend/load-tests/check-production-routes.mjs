@@ -105,17 +105,30 @@ async function runQueue(queue, phase) {
         if (phase === 'static' && route.group === 'public') collectDynamicLinks(body);
         const isGuardedRoute = route.group === 'protected' || route.group === 'admin';
         const expectedAccessBlock = isGuardedRoute && (response.status === 401 || response.status === 403);
+        const optionalConfiguration = route.optionalWhenUnconfigured;
+        let optionalConfigurationDisabled = false;
+        if (optionalConfiguration && response.status === optionalConfiguration.status) {
+          try {
+            const payload = JSON.parse(body);
+            optionalConfigurationDisabled = payload?.error === optionalConfiguration.error;
+          } catch {
+            // A generic/proxy 503 is still a real failure; only the exact route-level
+            // configuration response is classified as an optional integration skip.
+          }
+        }
         const wasRedirected = response.redirected || response.url !== url;
         const statusOk = (response.status >= 200 && response.status < 400) || expectedAccessBlock;
-        const accessOutcome = !isGuardedRoute
-          ? null
-          : expectedAccessBlock
-            ? 'blocked-unauthenticated'
-            : wasRedirected
-              ? 'redirected-unauthenticated'
-              : response.status >= 200 && response.status < 300
-                ? 'http-ok-browser-guard-not-verified'
-                : 'unexpected-status';
+        const accessOutcome = optionalConfigurationDisabled
+          ? 'optional-integration-not-configured'
+          : !isGuardedRoute
+            ? null
+            : expectedAccessBlock
+              ? 'blocked-unauthenticated'
+              : wasRedirected
+                ? 'redirected-unauthenticated'
+                : response.status >= 200 && response.status < 300
+                  ? 'http-ok-browser-guard-not-verified'
+                  : 'unexpected-status';
         results.push({
           name: route.name,
           route: route.template,
@@ -124,7 +137,9 @@ async function runQueue(queue, phase) {
           source: route.source,
           phase,
           status: response.status,
-          ok: statusOk,
+          ok: statusOk || optionalConfigurationDisabled,
+          skipped: optionalConfigurationDisabled,
+          optionalConfigurationDisabled,
           accessOutcome,
           durationMs: Number(durationMs.toFixed(1)),
           contentType: response.headers.get('content-type'),
@@ -159,6 +174,7 @@ await runQueue(staticRoutes, 'static');
 // Second pass tests dynamic detail pages linked from server-rendered public pages.
 await runQueue(dynamicRoutes, 'dynamic');
 
+const skipped = results.filter((result) => result.skipped);
 const failed = results.filter((result) => !result.ok);
 const guardedResults = results.filter((result) => result.group === 'admin' || result.group === 'protected');
 const adminHttpOkNeedsBrowserReview = results.filter((result) =>
@@ -179,7 +195,9 @@ const report = {
   guardedRoutesChecked: guardedResults.length,
   guardedRoutesBlocked: guardedResults.filter((result) => result.accessOutcome === 'blocked-unauthenticated' || result.accessOutcome === 'redirected-unauthenticated').length,
   adminHttpOkNeedsBrowserReview: adminHttpOkNeedsBrowserReview.map(({ path, status, finalUrl }) => ({ path, status, finalUrl })),
-  passed: results.length - failed.length,
+  passed: results.length - failed.length - skipped.length,
+  skipped: skipped.length,
+  skippedOptionalRoutes: skipped.map(({ path, status, accessOutcome }) => ({ path, status, reason: accessOutcome })),
   failed: failed.length,
   concurrency,
   latencyMs: {
@@ -203,6 +221,7 @@ const md = [
   `- Dynamic detail routes discovered and checked: ${report.dynamicDiscovered}`,
   `- Total checked: ${report.total}`,
   `- Passed: ${report.passed}`,
+  `- Optional integrations not configured (skipped): ${report.skipped}`,
   `- Failed: ${report.failed}`,
   `- Concurrency: ${concurrency}`,
   `- Latency p50/p95/p99: ${report.latencyMs.p50 ?? 'n/a'} / ${report.latencyMs.p95 ?? 'n/a'} / ${report.latencyMs.p99 ?? 'n/a'} ms`,
@@ -214,6 +233,10 @@ const md = [
   ...(report.adminHttpOkNeedsBrowserReview.length
     ? report.adminHttpOkNeedsBrowserReview.map((item) => `- **Review required:** admin URL \`${item.path}\` returned HTTP ${item.status}; a 2xx response alone cannot prove that client-side access control is secure.`)
     : ['- No admin route returned HTTP 2xx during this unauthenticated HTTP-only check.']),
+  '',
+  '## Optional integration resources not configured',
+  '',
+  ...(skipped.length ? skipped.map((item) => `- \`${item.path}\`: returned the documented HTTP ${item.status} configuration response and was excluded from the load inventory.`) : ['- All optional integration resources returned normal responses or none were present.']),
   '',
   '## Failed routes',
   '',
@@ -228,7 +251,7 @@ const md = [
   '',
 ];
 await fs.writeFile(outputPath.replace(/\.json$/i, '.md'), `${md.join('\n')}\n`);
-console.log(`Frontend route coverage: ${report.passed}/${report.total} passed; ${report.failed} failed; ${report.dynamicDiscovered} dynamic detail links discovered.`);
+console.log(`Frontend route coverage: ${report.passed}/${report.total} passed; ${report.skipped} optional integrations not configured; ${report.failed} failed; ${report.dynamicDiscovered} dynamic detail links discovered.`);
 console.log(`Protected routes: ${report.guardedRoutesBlocked}/${report.guardedRoutesChecked} returned an expected unauthenticated block/redirect.`);
 if (report.adminHttpOkNeedsBrowserReview.length) {
   console.warn(`Admin routes returning HTTP 2xx need browser-level authorization review: ${report.adminHttpOkNeedsBrowserReview.map((item) => `${item.path} (${item.status})`).join(', ')}`);

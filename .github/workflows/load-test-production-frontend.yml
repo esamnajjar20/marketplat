@@ -158,6 +158,13 @@ jobs:
             import fs from 'node:fs';
             const inventory = JSON.parse(fs.readFileSync(process.env.INVENTORY, 'utf8'));
             const audit = JSON.parse(fs.readFileSync(process.env.ROUTE_AUDIT, 'utf8'));
+            const skippedOptional = (audit.results || []).filter((result) => result.optionalConfigurationDisabled);
+            const skippedPaths = new Set(skippedOptional.map((result) => result.path));
+            if (skippedPaths.size) {
+              inventory.routes = inventory.routes.filter((route) => !skippedPaths.has(route.path));
+              inventory.skippedOptionalRoutes = skippedOptional.map(({ path, status, accessOutcome }) => ({ path, status, reason: accessOutcome }));
+              console.log(`Excluded ${skippedPaths.size} optional route(s) whose app-link configuration is not set.`);
+            }
             const known = new Set(inventory.routes.map((route) => route.path));
             for (const result of audit.results || []) {
               if (result.phase !== 'dynamic' || known.has(result.path)) continue;
@@ -172,10 +179,12 @@ jobs:
               });
             }
             inventory.routeCount = inventory.routes.length;
+            inventory.skippedOptionalRouteCount = skippedPaths.size;
+            inventory.staticRouteCount = inventory.routes.filter((route) => !route.dynamic).length;
             inventory.dynamicRouteCount = inventory.routes.filter((route) => route.dynamic).length;
             inventory.unresolvedDynamicPatterns = audit.unresolvedDynamicPatterns || [];
             fs.writeFileSync(process.env.INVENTORY, `${JSON.stringify(inventory, null, 2)}\n`);
-            console.log(`Final load inventory: ${inventory.routeCount} routes; ${inventory.dynamicRouteCount} dynamic.`);
+            console.log(`Final load inventory: ${inventory.routeCount} routes; ${inventory.dynamicRouteCount} dynamic; ${inventory.skippedOptionalRouteCount} optional integrations skipped.`);
           NODE
           else
             echo 'Route audit report is missing; retaining the statically generated inventory.'
@@ -232,6 +241,7 @@ jobs:
               console.log(`- Dynamic route patterns: ${v.dynamicPatternCount}`);
               console.log(`- Dynamic routes selected for load: ${v.dynamicRouteCount || v.seededDynamicRouteCount}`);
               console.log(`- Admin routes excluded: ${v.excludedRoutes.length}`);
+              console.log(`- Optional routes skipped (not configured): ${v.skippedOptionalRouteCount || 0}`);
               console.log(`- Dynamic discovery: ${v.dynamicDiscovery}`);
           NODE
             fi
@@ -261,3 +271,9 @@ jobs:
             frontend/load-tests/reports/production-frontend-summary.json
           if-no-files-found: warn
           retention-days: 14
+
+      - name: Enforce Frontend route-audit result
+        if: always() && steps.route-audit.outcome == 'failure'
+        run: |
+          echo '::error::Frontend route audit found unavailable routes. Review the route-audit artifact; documented unconfigured optional app-link endpoints are reported as skipped.'
+          exit 1
