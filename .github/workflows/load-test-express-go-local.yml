@@ -1,0 +1,404 @@
+name: Load Test — Express + Go (Local)
+
+on:
+  workflow_dispatch:
+    inputs:
+      express_cpu:
+        description: 'CPU cores allowed for the Express container (e.g. 0.5, 1, 2)'
+        required: true
+        type: number
+        default: 1
+      go_cpu:
+        description: 'CPU cores allowed for the Go container (e.g. 0.5, 1, 2)'
+        required: true
+        type: number
+        default: 1
+      concurrent_users:
+        description: 'Maximum concurrent k6 VUs per service'
+        required: true
+        type: number
+        default: 30
+      request_rate:
+        description: 'Target HTTP requests per second per service'
+        required: true
+        type: number
+        default: 30
+      duration_seconds:
+        description: 'Steady-state duration at target RPS, in seconds'
+        required: true
+        type: number
+        default: 60
+      ramp_seconds:
+        description: 'Ramp-up and ramp-down duration, in seconds each'
+        required: true
+        type: number
+        default: 15
+      p95_limit_ms:
+        description: 'Fail when either service p95 exceeds this value (milliseconds)'
+        required: true
+        type: number
+        default: 2500
+      error_rate_limit:
+        description: 'Maximum failed-request ratio per service (0.05 = 5%)'
+        required: true
+        type: string
+        default: '0.05'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: marketplat-local-express-go-load-test
+  cancel-in-progress: false
+
+jobs:
+  dual-backend-load-test:
+    name: Local Express + Go load test
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: classifieds_e2e_loadtest
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d classifieds_e2e_loadtest"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 20
+
+    env:
+      DB_NAME: classifieds_e2e_loadtest
+      DB_URL: postgresql://postgres:postgres@127.0.0.1:5432/classifieds_e2e_loadtest
+      DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/classifieds_e2e_loadtest?schema=public&connection_limit=4&pool_timeout=30
+      DIRECT_URL: postgresql://postgres:postgres@127.0.0.1:5432/classifieds_e2e_loadtest?schema=public&connection_limit=4&pool_timeout=30
+      GO_WORKER_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/classifieds_e2e_loadtest
+      GO_WORKER_TOKEN: local-load-test-only-token-change-me-2026
+      EXPRESS_URL: http://127.0.0.1:5000
+      GO_URL: http://127.0.0.1:8081
+
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Prepare report directory
+        run: mkdir -p tools/backend-load-test/reports
+
+      - name: Validate load and CPU settings
+        id: validate
+        shell: bash
+        env:
+          EXPRESS_CPU: ${{ inputs.express_cpu }}
+          GO_CPU: ${{ inputs.go_cpu }}
+          CONCURRENT_USERS: ${{ inputs.concurrent_users }}
+          REQUEST_RATE: ${{ inputs.request_rate }}
+          DURATION_SECONDS: ${{ inputs.duration_seconds }}
+          RAMP_SECONDS: ${{ inputs.ramp_seconds }}
+          P95_LIMIT_MS: ${{ inputs.p95_limit_ms }}
+          ERROR_RATE_LIMIT: ${{ inputs.error_rate_limit }}
+        run: |
+          set -euo pipefail
+          node <<'NODE'
+          const fs = require('node:fs');
+          const os = require('node:os');
+          const values = {
+            EXPRESS_CPU: Number(process.env.EXPRESS_CPU),
+            GO_CPU: Number(process.env.GO_CPU),
+            CONCURRENT_USERS: Number(process.env.CONCURRENT_USERS),
+            REQUEST_RATE: Number(process.env.REQUEST_RATE),
+            DURATION_SECONDS: Number(process.env.DURATION_SECONDS),
+            RAMP_SECONDS: Number(process.env.RAMP_SECONDS),
+            P95_LIMIT_MS: Number(process.env.P95_LIMIT_MS),
+            ERROR_RATE_LIMIT: Number(process.env.ERROR_RATE_LIMIT),
+          };
+          const fail = (message) => { console.error(`::error::${message}`); process.exit(1); };
+          const inRange = (name, min, max, integer = false) => {
+            const value = values[name];
+            if (!Number.isFinite(value) || value < min || value > max || (integer && !Number.isInteger(value))) {
+              fail(`${name} must be ${integer ? 'an integer' : 'a number'} between ${min} and ${max}.`);
+            }
+          };
+          inRange('EXPRESS_CPU', 0.25, 8);
+          inRange('GO_CPU', 0.25, 8);
+          inRange('CONCURRENT_USERS', 1, 1000, true);
+          inRange('REQUEST_RATE', 1, 1000, true);
+          inRange('DURATION_SECONDS', 15, 1800, true);
+          inRange('RAMP_SECONDS', 1, 300, true);
+          inRange('P95_LIMIT_MS', 100, 60000, true);
+          if (!(values.ERROR_RATE_LIMIT > 0 && values.ERROR_RATE_LIMIT < 1)) {
+            fail('ERROR_RATE_LIMIT must be greater than 0 and less than 1.');
+          }
+          const expressInstances = Math.max(1, Math.min(8, Math.ceil(values.EXPRESS_CPU)));
+          const runnerCpus = os.cpus().length;
+          const requestedCpu = values.EXPRESS_CPU + values.GO_CPU;
+          fs.appendFileSync(process.env.GITHUB_ENV, `EXPRESS_PM2_INSTANCES=${expressInstances}\n`);
+          fs.appendFileSync(process.env.GITHUB_ENV, `RUNNER_CPU_COUNT=${runnerCpus}\n`);
+          console.log(`Validated: Express=${values.EXPRESS_CPU} CPU, Go=${values.GO_CPU} CPU, requested combined=${requestedCpu}; runner reports ${runnerCpus} logical CPUs.`);
+          console.log(`Target load: ${values.REQUEST_RATE} RPS per service, ${values.CONCURRENT_USERS} VUs per service, steady ${values.DURATION_SECONDS}s.`);
+          if (requestedCpu > runnerCpus) {
+            console.log('::warning::The combined backend CPU quota exceeds runner logical CPUs. Containers will compete for CPU; this is valid for an oversubscription test, but interpret results accordingly.');
+          }
+          NODE
+
+      - name: Build local Express image
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker build --pull -f apps/api/Dockerfile -t marketplat-express-loadtest:${GITHUB_SHA} .
+          echo "EXPRESS_IMAGE=marketplat-express-loadtest:${GITHUB_SHA}" >> "$GITHUB_ENV"
+
+      - name: Build local Go worker image
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker build --pull -f Dockerfile -t marketplat-go-loadtest:${GITHUB_SHA} apps/go-worker
+          echo "GO_IMAGE=marketplat-go-loadtest:${GITHUB_SHA}" >> "$GITHUB_ENV"
+
+      - name: Apply Prisma migrations to disposable database
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker run --rm --network host \
+            -e NODE_ENV=development \
+            -e DATABASE_URL="$DATABASE_URL" \
+            -e DIRECT_URL="$DIRECT_URL" \
+            --entrypoint ./node_modules/.bin/prisma \
+            "$EXPRESS_IMAGE" migrate deploy --schema prisma/schema.prisma
+
+      - name: Seed E2E fixtures and synthetic load data
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker run --rm --network host \
+            -e DATABASE_URL="$DATABASE_URL" \
+            -e DB_CONNECTION_LIMIT=2 \
+            -e DB_POOL_TIMEOUT_SECONDS=30 \
+            --entrypoint node \
+            "$EXPRESS_IMAGE" dist/scripts/seedE2E.js
+
+          docker run --rm --network host \
+            -v "$GITHUB_WORKSPACE/tools/backend-load-test/seed-load-data.sql:/tmp/seed-load-data.sql:ro" \
+            postgres:16-alpine \
+            psql "$DB_URL" -v ON_ERROR_STOP=1 -f /tmp/seed-load-data.sql
+
+      - name: Start Express locally with its CPU quota
+        shell: bash
+        env:
+          EXPRESS_CPU: ${{ inputs.express_cpu }}
+        run: |
+          set -euo pipefail
+          docker run -d --name marketplat-express-loadtest --network host \
+            --cpus "$EXPRESS_CPU" \
+            -e NODE_ENV=development \
+            -e PORT=5000 \
+            -e DATABASE_URL="$DATABASE_URL" \
+            -e DIRECT_URL="$DIRECT_URL" \
+            -e DB_CONNECTION_LIMIT=4 \
+            -e DB_POOL_TIMEOUT_SECONDS=30 \
+            -e DB_APPLICATION_NAME=marketplat-express-loadtest \
+            -e JWT_SECRET=local-loadtest-jwt-secret-only-never-use-in-production-2026 \
+            -e JWT_REFRESH_SECRET=local-loadtest-refresh-secret-only-never-use-in-production-2026 \
+            -e REDIS_HOST=127.0.0.1 \
+            -e REDIS_PORT=6379 \
+            -e REDIS_TLS=false \
+            -e REDIS_CACHE_HOST=127.0.0.1 \
+            -e REDIS_CACHE_PORT=6379 \
+            -e REDIS_CACHE_TLS=false \
+            -e DISABLE_RATE_LIMIT=true \
+            -e PM2_INSTANCES="$EXPRESS_PM2_INSTANCES" \
+            -e RUN_MIGRATIONS_ON_BOOT=false \
+            -v "$GITHUB_WORKSPACE/apps/api/ecosystem.loadtest.config.cjs:/repo/apps/api/ecosystem.loadtest.config.cjs:ro" \
+            --entrypoint ./node_modules/.bin/pm2-runtime \
+            "$EXPRESS_IMAGE" ecosystem.loadtest.config.cjs
+
+      - name: Start Go worker locally with its CPU quota
+        shell: bash
+        env:
+          GO_CPU: ${{ inputs.go_cpu }}
+        run: |
+          set -euo pipefail
+          docker run -d --name marketplat-go-loadtest --network host \
+            --cpus "$GO_CPU" \
+            -e GO_WORKER_DATABASE_URL="$GO_WORKER_DATABASE_URL" \
+            -e GO_WORKER_TOKEN="$GO_WORKER_TOKEN" \
+            -e GO_WORKER_ADDR=:8081 \
+            -e DB_MAX_OPEN_CONNS=8 \
+            -e GO_WORKER_BUFFER_REDIS_HOST=127.0.0.1 \
+            -e GO_WORKER_BUFFER_REDIS_PORT=6379 \
+            -e GO_WORKER_CACHE_REDIS_HOST=127.0.0.1 \
+            -e GO_WORKER_CACHE_REDIS_PORT=6379 \
+            "$GO_IMAGE"
+
+      - name: Wait for both local backends and verify test routes
+        shell: bash
+        run: |
+          set -euo pipefail
+          wait_for() {
+            local name="$1" url="$2" attempts=90 code
+            for ((i=1; i<=attempts; i++)); do
+              code=$(curl --silent --output /dev/null --write-out '%{http_code}' --max-time 3 "$url" || true)
+              if [[ "$code" == "200" ]]; then
+                echo "$name is ready ($url)"
+                return 0
+              fi
+              sleep 2
+            done
+            echo "::error::$name did not become ready: $url"
+            return 1
+          }
+          wait_for "Express liveness" "$EXPRESS_URL/health"
+          wait_for "Express readiness" "$EXPRESS_URL/ready"
+          wait_for "Go liveness" "$GO_URL/healthz"
+          go_diagnostics=$(curl --fail --silent --show-error --max-time 10 \
+            -H "Authorization: Bearer $GO_WORKER_TOKEN" "$GO_URL/internal/diagnostics")
+          printf '%s' "$go_diagnostics" | jq -e '
+            .dependencies.postgres == "ok" and
+            .dependencies.redis == "ok" and
+            .dependencies.cacheRedis == "ok" and
+            .dependencies.viewBatchLedger == "ready" and
+            .dependencies.schedulerLedger == "ready" and
+            .dependencies.analyticsRollups == "ready" and
+            .dependencies.inventoryMonitoring == "ready" and
+            .dependencies.fraudMonitoring == "ready" and
+            .dependencies.mediaCleanupQueue == "ready"
+          ' >/dev/null || {
+            printf '%s\n' "$go_diagnostics"
+            echo '::error::Go diagnostics reported a required dependency or migration as not ready.'
+            exit 1
+          }
+          curl --fail --silent --show-error --max-time 15 "$EXPRESS_URL/api/v1/categories" >/dev/null
+          echo 'Read-only Express and Go preflight requests passed.'
+
+      - name: Install k6
+        shell: bash
+        run: |
+          set -euo pipefail
+          K6_VERSION="v1.8.3"
+          curl --fail --location --silent --show-error \
+            "https://github.com/grafana/k6/releases/download/${K6_VERSION}/k6-${K6_VERSION}-linux-amd64.tar.gz" \
+            --output /tmp/k6.tar.gz
+          tar -xzf /tmp/k6.tar.gz -C /tmp
+          sudo install "/tmp/k6-${K6_VERSION}-linux-amd64/k6" /usr/local/bin/k6
+          k6 version
+
+      - name: Warm up safe read-only routes
+        shell: bash
+        run: |
+          set -euo pipefail
+          for path in \
+            /api/v1/categories \
+            /api/v1/product-categories \
+            /api/v1/service-categories \
+            '/api/v1/ads?page=1&limit=12' \
+            '/api/v1/products?page=1&limit=12' \
+            /api/v1/home/static; do
+            curl --silent --output /dev/null --max-time 15 "$EXPRESS_URL$path" || true
+          done
+          curl --silent --output /dev/null --max-time 10 \
+            -H "Authorization: Bearer $GO_WORKER_TOKEN" "$GO_URL/internal/diagnostics" || true
+
+      - name: Run dual-service k6 workload and sample container resources
+        id: run_load
+        shell: bash
+        env:
+          CONCURRENT_USERS: ${{ inputs.concurrent_users }}
+          REQUEST_RATE: ${{ inputs.request_rate }}
+          DURATION_SECONDS: ${{ inputs.duration_seconds }}
+          RAMP_SECONDS: ${{ inputs.ramp_seconds }}
+          P95_LIMIT_MS: ${{ inputs.p95_limit_ms }}
+          ERROR_RATE_LIMIT: ${{ inputs.error_rate_limit }}
+          GO_TOKEN: ${{ env.GO_WORKER_TOKEN }}
+          EXPRESS_CPU: ${{ inputs.express_cpu }}
+          GO_CPU: ${{ inputs.go_cpu }}
+          RUN_ID: ${{ github.run_id }}-${{ github.run_attempt }}
+        run: |
+          set -euo pipefail
+          REPORT_DIR=tools/backend-load-test/reports
+          STATS_FILE="$REPORT_DIR/docker-stats.csv"
+          echo 'timestamp,container,cpu_percent,memory_usage,memory_percent,network_io,block_io' > "$STATS_FILE"
+
+          stats_sampler() {
+            while true; do
+              timestamp=$(date -u +'%Y-%m-%dT%H:%M:%SZ')
+              docker stats --no-stream \
+                --format '{{.Name}},{{.CPUPerc}},{{.MemUsage}},{{.MemPerc}},{{.NetIO}},{{.BlockIO}}' \
+                marketplat-express-loadtest marketplat-go-loadtest 2>/dev/null \
+                | while IFS= read -r row; do printf '%s,%s\n' "$timestamp" "$row"; done \
+                >> "$STATS_FILE" || true
+              sleep 2
+            done
+          }
+          stats_sampler &
+          STATS_PID=$!
+          cleanup_sampler() { kill "$STATS_PID" 2>/dev/null || true; wait "$STATS_PID" 2>/dev/null || true; }
+          trap cleanup_sampler EXIT
+
+          set +e
+          k6 run tools/backend-load-test/dual-service.js 2>&1 | tee "$REPORT_DIR/k6-console.log"
+          K6_EXIT=${PIPESTATUS[0]}
+          set -e
+          echo "k6 exit code: $K6_EXIT"
+          exit "$K6_EXIT"
+
+      - name: Collect backend logs and runtime metadata
+        if: always()
+        shell: bash
+        run: |
+          set +e
+          REPORT_DIR=tools/backend-load-test/reports
+          for name in marketplat-express-loadtest marketplat-go-loadtest; do
+            docker logs --timestamps "$name" > "$REPORT_DIR/${name}.log" 2>&1 || true
+            docker inspect "$name" --format '{{json .State}}' > "$REPORT_DIR/${name}-state.json" 2>/dev/null || true
+          done
+          {
+            echo "run_id=${GITHUB_RUN_ID}"
+            echo "run_attempt=${GITHUB_RUN_ATTEMPT}"
+            echo "commit=${GITHUB_SHA}"
+            echo "runner_cpu_count=${RUNNER_CPU_COUNT:-unknown}"
+            echo "express_cpu=${{ inputs.express_cpu }}"
+            echo "go_cpu=${{ inputs.go_cpu }}"
+            echo "concurrent_users_per_service=${{ inputs.concurrent_users }}"
+            echo "request_rate_per_service=${{ inputs.request_rate }}"
+            echo "duration_seconds=${{ inputs.duration_seconds }}"
+            echo "ramp_seconds=${{ inputs.ramp_seconds }}"
+            echo "express_image=${EXPRESS_IMAGE:-not-built}"
+            echo "go_image=${GO_IMAGE:-not-built}"
+          } > "$REPORT_DIR/run-metadata.txt"
+
+      - name: Publish Markdown report to workflow summary
+        if: always()
+        shell: bash
+        run: |
+          if [[ -f tools/backend-load-test/reports/latest-report.md ]]; then
+            cat tools/backend-load-test/reports/latest-report.md >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo 'The load test did not produce a Markdown report. Check the build, migration, seed, startup, and k6 console logs in the artifact.' >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Upload reports and service logs
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: marketplat-dual-backend-loadtest-${{ github.run_id }}-${{ github.run_attempt }}
+          path: tools/backend-load-test/reports/
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Stop local backend containers
+        if: always()
+        shell: bash
+        run: |
+          docker rm -f marketplat-express-loadtest marketplat-go-loadtest 2>/dev/null || true
