@@ -42,7 +42,7 @@ export default {
   // Operation headers override shared values.
   globalHeaders: {},
 
-  // Exact keys are "METHOD /path/from/route-inventory".
+  // Exact keys are operation IDs from route-inventory; cross-service collisions use a target prefix (for example, "go-worker:GET /metrics").
   // Per-operation overrides are intentionally explicit and easy to diff.
   operations: {
     'GET /ads': { enabled: true, weight: 10, query: { page: 1, limit: 20, sortBy: 'createdAt', sortOrder: 'desc' } },

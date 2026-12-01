@@ -309,12 +309,46 @@ for (const file of walk(frontendApiRoot).filter(file => file.endsWith('route.ts'
   }
 }
 
-const seen = new Set();
+// The same method/path may exist on different services (for example, the
+// Express API and the Go Worker both expose GET /metrics). Treat those as
+// separate operations, while still rejecting duplicate routes on the same
+// target. Keep the historical METHOD /path ID where it is unambiguous; add
+// a target prefix only when it is needed to disambiguate cross-service routes.
+const operationBuckets = new Map();
 for (const entry of entries) {
-  entry.id = operationId(entry.method, entry.path);
-  const duplicateKey = `${entry.method} ${entry.path}`;
-  if (seen.has(duplicateKey)) throw new Error(`Duplicate API operation discovered: ${duplicateKey}`);
-  seen.add(duplicateKey);
+  const baseId = operationId(entry.method, entry.path);
+  const bucket = operationBuckets.get(baseId) ?? [];
+  bucket.push(entry);
+  operationBuckets.set(baseId, bucket);
+}
+
+for (const [baseId, bucket] of operationBuckets) {
+  if (bucket.length === 1) {
+    bucket[0].id = baseId;
+    continue;
+  }
+
+  const targetScopes = bucket.map(entry => entry.targetKind ?? 'express-api');
+  const seenScopes = new Set();
+  for (const scope of targetScopes) {
+    if (seenScopes.has(scope)) {
+      throw new Error(`Duplicate API operation discovered on target ${scope}: ${baseId}`);
+    }
+    seenScopes.add(scope);
+  }
+
+  const hasDefaultApiTarget = bucket.some(entry => !entry.targetKind);
+  for (const entry of bucket) {
+    entry.id = !entry.targetKind && hasDefaultApiTarget
+      ? baseId
+      : `${entry.targetKind ?? 'express-api'}:${baseId}`;
+  }
+}
+
+const seenIds = new Set();
+for (const entry of entries) {
+  if (seenIds.has(entry.id)) throw new Error(`Duplicate load-test operation ID discovered: ${entry.id}`);
+  seenIds.add(entry.id);
   entry.pathParams = [...entry.path.matchAll(/:([A-Za-z][A-Za-z0-9_]*)/g)].map(match => match[1]);
   entry.writable = !entry.readOnly;
 }

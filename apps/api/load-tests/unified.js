@@ -278,7 +278,8 @@ for (const route of routeInventory) {
   };
   operation.multipartFiles = operation.bodyType === 'multipart' ? loadMultipartFiles(operation.body) : [];
   operation.payload = operation.bodyType === 'multipart' ? null : operation.body;
-  operation.slug = slug(`${route.method}_${route.path}`);
+  // Use the inventory ID so identical paths on separate services have distinct metric names.
+  operation.slug = slug(route.id);
   if (requestedOperations.some(existing => existing.slug === operation.slug)) {
     throw new Error(`Metric name collision for ${route.id}; adjust the slug function before running.`);
   }
