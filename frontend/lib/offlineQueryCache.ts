@@ -5,6 +5,7 @@ import type { QueryClient, QueryKey } from '@tanstack/react-query';
 import { LAST_CACHE_AT_KEY, getLastOfflineQueryCacheSavedAt } from './offlineQueryCacheMarker';
 import { safeStorageRemove, safeStorageSet } from '@/lib/browserStorage';
 import { stableSerialize } from '@/lib/cache/cacheKey';
+import { CACHE_POLICY } from '@/lib/cachePolicy';
 export { getLastOfflineQueryCacheSavedAt };
 
 export const OFFLINE_QUERY_CACHE_DB = 'marketplat-offline-query-cache-v1';
@@ -13,12 +14,15 @@ export const OFFLINE_QUERY_CACHE_STORE = 'queries';
 // homepage feed its own larger cap. It serializes several rails plus category
 // metadata and may exceed 512 KiB; rejecting it drops every homepage section.
 // The global store budget still limits aggregate IndexedDB usage.
-export const OFFLINE_QUERY_MAX_ENTRY_BYTES = 768 * 1024;
-export const OFFLINE_HOME_FEED_MAX_ENTRY_BYTES = 3 * 1024 * 1024;
-export const OFFLINE_QUERY_MAX_ENTRIES = 800;
-export const OFFLINE_QUERY_MAX_TOTAL_BYTES = 40 * 1024 * 1024;
-export const OFFLINE_QUERY_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
-const SAVE_DEBOUNCE_MS = 250;
+// Values live in shared/cache-policy.json -> storage.offlineQuery (single source).
+const OFFLINE_QUERY_POLICY = CACHE_POLICY.storage.offlineQuery;
+export const OFFLINE_QUERY_MAX_ENTRY_BYTES = OFFLINE_QUERY_POLICY.maxEntryBytes;
+export const OFFLINE_HOME_FEED_MAX_ENTRY_BYTES = OFFLINE_QUERY_POLICY.homeFeedMaxEntryBytes;
+export const OFFLINE_QUERY_MAX_ENTRIES = OFFLINE_QUERY_POLICY.maxEntries;
+export const OFFLINE_QUERY_MAX_TOTAL_BYTES = OFFLINE_QUERY_POLICY.maxTotalBytes;
+export const OFFLINE_QUERY_MAX_AGE_MS = OFFLINE_QUERY_POLICY.maxAgeMs;
+const SAVE_DEBOUNCE_MS = OFFLINE_QUERY_POLICY.saveDebounceMs;
+const FUTURE_SKEW_MS = OFFLINE_QUERY_POLICY.futureSkewMs;
 
 interface PersistedQuery { id: string; queryKey: QueryKey; data: unknown; dataUpdatedAt: number; savedAt: number; bytes: number }
 interface PersistedMeta { id: '__meta__'; savedAt: number; bytes: number }
@@ -45,8 +49,8 @@ export function isValidOfflineQueryCacheEntry(record: unknown, now = Date.now())
     if (!isPersistedQuery(record as PersistedRecord)) return false;
     const entry = record as PersistedQuery;
     if (!isOfflinePersistableQueryKey(entry.queryKey) || !isAcceptedEntryId(entry.id, entry.queryKey)) return false;
-    if (entry.dataUpdatedAt > now + 60_000 || now - entry.dataUpdatedAt > OFFLINE_QUERY_MAX_AGE_MS) return false;
-    if (entry.savedAt > now + 60_000 || now - entry.savedAt > OFFLINE_QUERY_MAX_AGE_MS) return false;
+    if (entry.dataUpdatedAt > now + FUTURE_SKEW_MS || now - entry.dataUpdatedAt > OFFLINE_QUERY_MAX_AGE_MS) return false;
+    if (entry.savedAt > now + FUTURE_SKEW_MS || now - entry.savedAt > OFFLINE_QUERY_MAX_AGE_MS) return false;
     const actualBytes = getOfflineQueryDataBytes(entry.data);
     return actualBytes !== null && actualBytes === entry.bytes && actualBytes <= maxEntryBytesForQueryKey(entry.queryKey);
   } catch {
@@ -310,7 +314,7 @@ export function getOfflineQueryDataBytes(data: unknown): number | null {
 export function selectPersistableQueries(queries: Array<{ queryKey: QueryKey; state: { data?: unknown; dataUpdatedAt: number } }>, now = Date.now()): PersistedQuery[] {
   const candidates: PersistedQuery[] = [];
   for (const query of queries) {
-    if (query.state.data === undefined || !Number.isFinite(query.state.dataUpdatedAt) || query.state.dataUpdatedAt <= 0 || query.state.dataUpdatedAt > now + 60_000 || now - query.state.dataUpdatedAt > OFFLINE_QUERY_MAX_AGE_MS || !isOfflinePersistableQueryKey(query.queryKey)) continue;
+    if (query.state.data === undefined || !Number.isFinite(query.state.dataUpdatedAt) || query.state.dataUpdatedAt <= 0 || query.state.dataUpdatedAt > now + FUTURE_SKEW_MS || now - query.state.dataUpdatedAt > OFFLINE_QUERY_MAX_AGE_MS || !isOfflinePersistableQueryKey(query.queryKey)) continue;
     const bytes = getOfflineQueryDataBytes(query.state.data);
     if (bytes === null || bytes > maxEntryBytesForQueryKey(query.queryKey)) continue;
     candidates.push({ id: keyIdentity(query.queryKey), queryKey: query.queryKey, data: query.state.data, dataUpdatedAt: query.state.dataUpdatedAt, savedAt: now, bytes });

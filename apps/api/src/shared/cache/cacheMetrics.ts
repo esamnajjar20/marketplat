@@ -3,6 +3,7 @@ import { register } from '../observability/metricsRegistry';
 
 /** Stable cache labels only. Never use user IDs, cache keys, URLs or query values here. */
 export type CacheMetricName =
+  | 'admin:stats'
   | 'ads:list'
   | 'generation'
   | 'home'
@@ -11,10 +12,13 @@ export type CacheMetricName =
   | 'list:service-listings'
   | 'list:service-providers'
   | 'list:stores'
+  | 'notifications:unread'
   | 'recommendations'
-  | 'users:profile';
+  | 'users:profile'
+  | 'users:snapshot';
 
 const CACHE_NAMES: ReadonlySet<string> = new Set([
+  'admin:stats',
   'ads:list',
   'generation',
   'home',
@@ -23,8 +27,10 @@ const CACHE_NAMES: ReadonlySet<string> = new Set([
   'list:service-listings',
   'list:service-providers',
   'list:stores',
+  'notifications:unread',
   'recommendations',
   'users:profile',
+  'users:snapshot',
 ]);
 
 export type CacheEvent =

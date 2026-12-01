@@ -5,6 +5,7 @@ import { invalidateCachedUserProfile } from './userProfileCache';
 import type Redis from 'ioredis';
 import { ttlWithJitter } from './ttlJitter';
 import { cachePolicy } from './cachePolicy';
+import { cacheMetrics } from './cacheMetrics';
 
 const USER_CACHE_PREFIX = 'user_cache:';
 const USER_SNAPSHOT_POLICY = cachePolicy('personal').server;
@@ -174,14 +175,22 @@ export const userCache = {
 
   get: async (userId: string): Promise<CachedUser | null> => {
     const local = l1Get(userId);
-    if (local) return local;
+    if (local) {
+      cacheMetrics.record('users:snapshot', 'hit');
+      return local;
+    }
     try {
       const cached = await redis.get(getUserCacheKey(userId));
-      if (!cached) return null;
+      if (!cached) {
+        cacheMetrics.record('users:snapshot', 'miss');
+        return null;
+      }
       const user = JSON.parse(cached) as CachedUser;
       l1Set(user);
+      cacheMetrics.record('users:snapshot', 'hit');
       return user;
     } catch (err) {
+      cacheMetrics.record('users:snapshot', 'bypass');
       // Redis is a cache, not the source of truth — a miss here falls
       // through to getOrFetch's DB read. Logged (not silent) so a
       // persistent Redis outage is visible; on a healthy cache this

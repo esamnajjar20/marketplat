@@ -3,6 +3,7 @@ import { logger } from '../observability/logger';
 import type Redis from 'ioredis';
 import { ttlWithJitter } from './ttlJitter';
 import { cachePolicy } from './cachePolicy';
+import { cacheMetrics } from './cacheMetrics';
 
 const UNREAD_COUNT_CACHE_PREFIX = 'unread_notifications_count:';
 const UNREAD_COUNT_POLICY = cachePolicy('messages').server;
@@ -107,16 +108,27 @@ export function stopUnreadNotificationsCacheInvalidationSubscriber(): void {
 export const unreadNotificationsCache = {
   get: async (userId: string): Promise<number | null> => {
     const local = l1Get(userId);
-    if (local !== null) return local;
+    if (local !== null) {
+      cacheMetrics.record('notifications:unread', 'hit');
+      return local;
+    }
 
     try {
       const cached = await redis.get(getUnreadNotificationsCacheKey(userId));
-      if (cached === null) return null;
+      if (cached === null) {
+        cacheMetrics.record('notifications:unread', 'miss');
+        return null;
+      }
       const parsed = Number(cached);
-      if (!Number.isFinite(parsed)) return null;
+      if (!Number.isFinite(parsed)) {
+        cacheMetrics.record('notifications:unread', 'miss');
+        return null;
+      }
       l1Set(userId, parsed);
+      cacheMetrics.record('notifications:unread', 'hit');
       return parsed;
     } catch (err) {
+      cacheMetrics.record('notifications:unread', 'bypass');
       // Cache miss falls through to the DB count — logged (not silent)
       // so a persistent Redis outage is visible.
       logger.warn('unreadNotificationsCache.get failed', { userId, err });

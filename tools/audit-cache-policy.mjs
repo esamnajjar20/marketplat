@@ -134,11 +134,83 @@ const POLICY_ONLY_TTL_FILES = [
   'apps/api/src/modules/discovery/home/home-feed.cache.ts', // server.homeFeed.*
   'apps/api/src/shared/resilience/cacheGuard.ts', // server.timeouts.*
   'apps/api/src/bootstrap/cacheWarmup.ts', // server.warmup.*
+  'frontend/lib/offlineQueryCache.ts', // storage.offlineQuery.*
 ];
 const TTL_LITERAL = /\b[A-Z][A-Z0-9_]*(?:TTL|MAX_AGE|_MS|DELAY|RATIO)[A-Z0-9_]*\s*(?::[^=]+)?=\s*[\d_.]+(?:\s*[*]\s*[\d_]+)*\s*[;,]|\b(?:adsList|adsDetail|staticDetail)\s*:\s*\d+\s*,/;
 for (const file of POLICY_ONLY_TTL_FILES) {
   const offending = read(file).split('\n').filter(line => !line.trim().startsWith('*') && !line.trim().startsWith('//') && TTL_LITERAL.test(line));
   assert.deepEqual(offending, [], `${file} must read TTLs from shared/cache-policy.json, not numeric literals`);
+}
+
+// Invalidation-gateway ratchet (cache report §5-B): new code must call invalidateCache() from
+// apps/api/src/shared/cache/serverCacheInvalidation.ts instead of the primitives. Files below
+// predate the gateway; migrate them one by one and delete them from this list (never add).
+const GATEWAY_FILE = 'apps/api/src/shared/cache/serverCacheInvalidation.ts';
+assert.ok(read(GATEWAY_FILE).includes('export async function invalidateCache'), 'server invalidation gateway is missing');
+const LEGACY_DIRECT_INVALIDATION_FILES = new Set([
+  'apps/api/src/modules/classifieds/ads/ads-pin.service.ts',
+  'apps/api/src/modules/classifieds/ads/ads-republish.service.ts',
+  'apps/api/src/modules/classifieds/ads/ads.cache.keys.ts',
+  'apps/api/src/modules/classifieds/ads/ads.service.ts',
+  'apps/api/src/modules/classifieds/categories/categories.service.ts',
+  'apps/api/src/modules/commerce/product-categories/product-categories.service.ts',
+  'apps/api/src/modules/commerce/products/products.service.ts',
+  'apps/api/src/modules/commerce/store-types/store-type-fields.service.ts',
+  'apps/api/src/modules/commerce/store-types/store-types.service.ts',
+  'apps/api/src/modules/commerce/stores/stores.service.ts',
+  'apps/api/src/modules/discovery/home/home.cache.keys.ts',
+  'apps/api/src/modules/discovery/home/home.cache.ts',
+  'apps/api/src/modules/discovery/recommendations/recommendations.cache.ts',
+  'apps/api/src/modules/identity/sellers/sellers.service.ts',
+  'apps/api/src/modules/identity/users/users.service.ts',
+  'apps/api/src/modules/platform/admin/admin.service.ts',
+  'apps/api/src/modules/services/service-listings/service-listings.service.ts',
+  'apps/api/src/modules/services/service-providers/service-providers.service.ts',
+  'apps/api/src/modules/services/service-types/service-types.service.ts',
+  'apps/api/src/modules/trust/fraud/fraud.service.ts',
+  'apps/api/src/modules/trust/reports/reports.service.ts',
+  'apps/api/src/scripts/demoteStaleAdBoosts.ts',
+  'apps/api/src/scripts/expireAds.ts',
+  'apps/api/src/shared/cache/publicListCache.ts',
+  'apps/api/src/shared/locks/adLock.ts',
+]);
+const DIRECT_PRIMITIVE = /\b(?:bumpPublicListCache|hidePublicEntities|bumpAdsCacheVersionAndHome|bumpAdsCacheVersion|bumpAdsCacheHard|invalidateHomeCache)\b/;
+const walkTs = dir => fs.readdirSync(dir, { withFileTypes: true }).flatMap(entry => {
+  const full = path.join(dir, entry.name);
+  return entry.isDirectory() ? walkTs(full) : entry.name.endsWith('.ts') ? [full] : [];
+});
+const newDirectCallers = walkTs(path.join(root, 'apps/api/src'))
+  .map(file => path.relative(root, file).split(path.sep).join('/'))
+  .filter(file => file !== GATEWAY_FILE && !LEGACY_DIRECT_INVALIDATION_FILES.has(file))
+  .filter(file => DIRECT_PRIMITIVE.test(fs.readFileSync(path.join(root, file), 'utf8')));
+assert.deepEqual(newDirectCallers, [], `use invalidateCache() from serverCacheInvalidation.ts instead of direct primitives in: ${newDirectCallers.join(', ')}`);
+
+// Redis contract parity: the legacy key families declared in contract.redis must equal the
+// literals in code, so renaming one without the other fails the audit.
+const redisContract = contract.redis;
+assert.ok(redisContract, 'contract.redis is missing');
+const expectLiteral = (file, literal) =>
+  assert.ok(read(file).includes(`'${literal}'`), `${file} must define '${literal}' (contract.redis)`);
+expectLiteral('apps/api/src/modules/classifieds/ads/ads.cache.keys.ts', redisContract.adsList.genKeys.hard);
+expectLiteral('apps/api/src/modules/classifieds/ads/ads.cache.keys.ts', redisContract.adsList.genKeys.soft);
+expectLiteral('apps/api/src/modules/discovery/home/home.cache.keys.ts', redisContract.home.keyPrefix);
+expectLiteral('apps/api/src/modules/discovery/home/home.cache.keys.ts', redisContract.home.genKeys.hard);
+expectLiteral('apps/api/src/modules/discovery/home/home.cache.keys.ts', redisContract.recommendations.genKeys.hard);
+expectLiteral('apps/api/src/modules/discovery/home/home-feed.cache.ts', redisContract.homeFeed.keyPrefix);
+expectLiteral('apps/api/src/modules/discovery/recommendations/recommendations.cache.ts', redisContract.recommendations.keyPrefix);
+expectLiteral('apps/api/src/shared/cache/userCache.ts', redisContract.userSnapshot.keyPrefix);
+expectLiteral('apps/api/src/shared/cache/unreadNotificationsCache.ts', redisContract.unreadNotifications.keyPrefix);
+expectLiteral('apps/api/src/shared/cache/adminStatsCache.ts', redisContract.adminStats.key);
+// dependsOn must only reference declared families, and the gateway's chain must match it.
+for (const [name, entry] of Object.entries(redisContract)) {
+  if (name.startsWith('_')) continue;
+  for (const dep of entry.dependsOn ?? []) assert.ok(redisContract[dep], `contract.redis.${name}.dependsOn references unknown '${dep}'`);
+}
+
+// F5 logout coverage: every unscoped browse-history localStorage store must be wiped when a session ends.
+const logoutStores = read('frontend/lib/authCleanupStores.ts');
+for (const fn of ['clearOfflineBrowseSnapshots', 'clearVisitedAds', 'clearVisitedProducts', 'clearVisitedPublicStores', 'clearVisitedPublicServiceListings']) {
+  assert.ok(logoutStores.includes(fn), `authCleanupStores.ts must call ${fn} on logout (shared-device privacy)`);
 }
 
 console.log(`[cache-policy-audit] PASS policy=v${policy.version} contract=v${contract.version} domains=${Object.keys(contract.domains).length} mobileRules=${contract.mobileMutationInvalidation.length}`);

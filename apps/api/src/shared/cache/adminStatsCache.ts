@@ -1,6 +1,7 @@
 import { cacheRedis as redis } from '../../config/redis';
 import { logger } from '../observability/logger';
 import { CACHE_POLICY } from './cachePolicy';
+import { cacheMetrics } from './cacheMetrics';
 
 const STATS_CACHE_KEY = 'admin_stats_cache';
 const CACHE_TTL_SECONDS = CACHE_POLICY.server.adminStatsTtlSec;
@@ -47,8 +48,10 @@ export const adminStatsCache = {
   get: async (): Promise<AdminStats | null> => {
     try {
       const cached = await redis.get(STATS_CACHE_KEY);
+      cacheMetrics.record('admin:stats', cached ? 'hit' : 'miss');
       return cached ? (JSON.parse(cached) as AdminStats) : null;
     } catch (err) {
+      cacheMetrics.record('admin:stats', 'bypass');
       logger.error('adminStatsCache.get failed', err);
       return null;
     }

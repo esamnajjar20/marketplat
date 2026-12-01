@@ -198,6 +198,15 @@ export const MOBILE_CACHE_POLICY = {
       "conversations": 80,
       "messagesPerConversation": 150,
       "savedAdsExplicit": 50
+    },
+    "offlineQuery": {
+      "maxEntryBytes": 786432,
+      "homeFeedMaxEntryBytes": 3145728,
+      "maxEntries": 800,
+      "maxTotalBytes": 41943040,
+      "maxAgeMs": 604800000,
+      "saveDebounceMs": 250,
+      "futureSkewMs": 60000
     }
   },
   "privateUserProfile": {

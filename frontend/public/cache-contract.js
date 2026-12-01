@@ -951,5 +951,54 @@ self.MARKET_CACHE_CONTRACT = {
       "service": "service",
       "category": "category"
     }
+  },
+  "redis": {
+    "_note": "Legacy Redis key families that are not yet built by canonicalCacheKey. Source of truth for audits; live keys are NOT renamed (no cold start). dependsOn = generations moved after this one on hard invalidation, in order.",
+    "adsList": {
+      "genKeys": {
+        "hard": "ads:gen:hard",
+        "soft": "ads:gen:soft"
+      },
+      "dependsOn": [
+        "home"
+      ]
+    },
+    "home": {
+      "keyPrefix": "home:v4:",
+      "genKeys": {
+        "hard": "home:gen"
+      },
+      "dependsOn": [
+        "recommendations"
+      ]
+    },
+    "homeFeed": {
+      "keyPrefix": "home:feed:v1:",
+      "genKeys": {
+        "hard": "home:gen",
+        "soft": "recs:gen"
+      },
+      "dependsOn": []
+    },
+    "recommendations": {
+      "keyPrefix": "recs:v1:",
+      "genKeys": {
+        "hard": "recs:gen"
+      },
+      "dependsOn": []
+    },
+    "userSnapshot": {
+      "keyPrefix": "user_cache:",
+      "redis": "session",
+      "dependsOn": []
+    },
+    "unreadNotifications": {
+      "keyPrefix": "unread_notifications_count:",
+      "dependsOn": []
+    },
+    "adminStats": {
+      "key": "admin_stats_cache",
+      "dependsOn": []
+    }
   }
 };

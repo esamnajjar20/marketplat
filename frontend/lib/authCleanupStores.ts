@@ -22,14 +22,43 @@ import { clearOfflineMessagesStore } from '@/lib/offlineMessagesStore';
 import { clearConversationMediaStore } from '@/lib/conversationMediaStore';
 import { clearAutoReadCache } from '@/lib/offlineAutoRead';
 import { clearPersonalWarmingState } from '@/lib/offlineWarmingState';
+import { clearOfflineBrowseSnapshots } from '@/lib/offlineBrowseSnapshots';
+import { clearVisitedAds } from '@/lib/offlineVisitedAds';
+import { clearVisitedProducts } from '@/lib/offlineVisitedProducts';
+import { clearVisitedPublicServiceListings, clearVisitedPublicStores } from '@/lib/offlineVisitedPublicEntities';
 
 /** Stage 1 — auto-read index + its Cache Storage bucket (visited ads, no user scoping). */
 export async function clearAutoReadStage(): Promise<void> {
   await clearAutoReadCache();
 }
 
+/**
+ * Browse history kept in localStorage: exact-query result snapshots (these include the
+ * user's search text `q`) and visited ad/product/store/service snapshots. None of it is
+ * user-scoped and, before this, it was only cleared by data-changing mutations — so on a
+ * shared device the next account saw the previous one's searches/visits offline.
+ * Mirrors what clearAutoReadStage already does for the auto-read visited-ads index.
+ */
+export function clearBrowseHistoryLocalStores(): void {
+  for (const clear of [
+    () => clearOfflineBrowseSnapshots('ads'),
+    () => clearOfflineBrowseSnapshots('products'),
+    clearVisitedAds,
+    clearVisitedProducts,
+    clearVisitedPublicStores,
+    clearVisitedPublicServiceListings,
+  ]) {
+    try {
+      clear();
+    } catch (err) {
+      console.warn('[auth-cleanup] browse history cleanup failed:', err);
+    }
+  }
+}
+
 /** Stage 2 — drafts, mutation queue, sales drafts, catalogs, messages, media, warming state. */
 export async function clearOfflineStoresStage(): Promise<void> {
+  clearBrowseHistoryLocalStores();
   try {
     await clearDraftOnlyAdDrafts();
   } catch (err) {
