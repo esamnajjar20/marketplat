@@ -3,6 +3,7 @@ package main
 import (
 	"strings"
 	"testing"
+	"time"
 
 	"marketplat/apps/go-worker/internal/analyticsretention"
 )
@@ -14,6 +15,7 @@ var workerEnvNames = []string{
 	"GO_WORKER_OUTBOX_ENABLED", "GO_WORKER_PUSH_DISPATCH_ENABLED", "GO_WORKER_SEARCH_INDEX_ENABLED", "GO_WORKER_RECOMMENDATION_INDEX_ENABLED",
 	"ANALYTICS_RETENTION_DAYS", "ANALYTICS_RETENTION_BATCH_SIZE", "DB_MAX_OPEN_CONNS",
 	"GO_WORKER_API_URL", "GO_WORKER_ADDR",
+	"GO_WORKER_INTERNAL_FLUSH_ENABLED", "GO_WORKER_INTERNAL_FLUSH_INTERVAL_SECONDS",
 	"GO_WORKER_BUFFER_REDIS_URL", "REDIS_BUFFER_URL", "GO_WORKER_REDIS_URL", "REDIS_URL",
 	"GO_WORKER_BUFFER_REDIS_HOST", "GO_WORKER_REDIS_HOST", "REDIS_HOST",
 	"GO_WORKER_WEBHOOK_URL", "GO_WORKER_WEBHOOK_SECRET",
@@ -332,4 +334,31 @@ func TestLoadConfigWebhookRequiresValidURLAndSecret(t *testing.T) {
 			t.Fatalf("expected all-worker connection pool validation, got %v", err)
 		}
 	})
+}
+
+func TestLoadConfigInternalFlushIsOptInAndRequiresRedis(t *testing.T) {
+	setMinimalWorkerEnv(t)
+	cfg, err := loadConfig()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.InternalFlushEnabled {
+		t.Fatal("internal flush must be disabled by default")
+	}
+	if cfg.InternalFlushInterval != defaultInternalFlushSeconds*time.Second {
+		t.Fatalf("interval = %v", cfg.InternalFlushInterval)
+	}
+
+	t.Setenv("GO_WORKER_INTERNAL_FLUSH_ENABLED", "true")
+	if _, err := loadConfig(); err == nil {
+		t.Fatal("expected an error when internal flush is enabled without Redis")
+	}
+	t.Setenv("REDIS_HOST", "redis.example")
+	if _, err := loadConfig(); err != nil {
+		t.Fatalf("enabled with Redis should load: %v", err)
+	}
+	t.Setenv("GO_WORKER_INTERNAL_FLUSH_INTERVAL_SECONDS", "5")
+	if _, err := loadConfig(); err == nil {
+		t.Fatal("expected an error for an interval below 10 seconds")
+	}
 }

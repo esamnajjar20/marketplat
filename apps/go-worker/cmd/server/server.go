@@ -30,6 +30,8 @@ type server struct {
 	searchIndexEnabled         bool
 	recommendationIndexEnabled bool
 	webhookEnabled             bool
+	internalFlushEnabled       bool
+	internalFlushInterval      time.Duration
 	webhookURL                 string
 	webhookSecret              string
 	webhookWorkerActive        atomic.Bool
@@ -67,6 +69,8 @@ func newServer(cfg config, db *sql.DB, logger *slog.Logger) *server {
 		searchIndexEnabled:         cfg.SearchIndexEnabled,
 		recommendationIndexEnabled: cfg.RecommendationIndexEnabled,
 		webhookEnabled:             cfg.WebhookEnabled,
+		internalFlushEnabled:       cfg.InternalFlushEnabled,
+		internalFlushInterval:      cfg.InternalFlushInterval,
 		webhookURL:                 cfg.WebhookURL,
 		webhookSecret:              cfg.WebhookSecret,
 		retentionDays:              cfg.RetentionDays,

@@ -13,6 +13,8 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
+	"syscall"
 	"time"
 )
 
@@ -33,6 +35,35 @@ type Conn struct {
 	// lastUsed is when the connection was dialed or last returned to the pool.
 	// The pool uses it to discard connections the server has likely closed.
 	lastUsed time.Time
+	// cfg lets a connection that died while idle be re-dialed transparently.
+	cfg *Config
+	// used is true once the connection has completed a command, so a failed
+	// write on it can be attributed to a stale socket rather than a bad server.
+	used bool
+}
+
+// Stats are process-wide Redis client counters exposed through /metrics.
+type Stats struct {
+	Dials          int64
+	DialErrors     int64
+	StaleDiscarded int64
+	Reconnects     int64
+	CommandErrors  int64
+}
+
+var stats struct {
+	dials, dialErrors, staleDiscarded, reconnects, commandErrors atomic.Int64
+}
+
+// Snapshot returns the current client counters.
+func Snapshot() Stats {
+	return Stats{
+		Dials:          stats.dials.Load(),
+		DialErrors:     stats.dialErrors.Load(),
+		StaleDiscarded: stats.staleDiscarded.Load(),
+		Reconnects:     stats.reconnects.Load(),
+		CommandErrors:  stats.commandErrors.Load(),
+	}
 }
 
 // ConfigFromEnv resolves the Go Worker buffer/core Redis service. The service-specific
@@ -187,8 +218,10 @@ func Dial(ctx context.Context, cfg *Config) (*Conn, error) {
 		return nil, errors.New("Redis is not configured")
 	}
 	dialer := &net.Dialer{Timeout: 4 * time.Second, KeepAlive: 10 * time.Second}
+	stats.dials.Add(1)
 	netConn, err := dialer.DialContext(ctx, "tcp", cfg.Addr)
 	if err != nil {
+		stats.dialErrors.Add(1)
 		return nil, fmt.Errorf("connect Redis: %w", err)
 	}
 	if cfg.TLS {
@@ -203,7 +236,7 @@ func Dial(ctx context.Context, cfg *Config) (*Conn, error) {
 		}
 		netConn = tlsConn
 	}
-	conn := &Conn{netConn: netConn, reader: bufio.NewReader(netConn), writer: bufio.NewWriter(netConn), lastUsed: time.Now()}
+	conn := &Conn{netConn: netConn, reader: bufio.NewReader(netConn), writer: bufio.NewWriter(netConn), lastUsed: time.Now(), cfg: cfg}
 	if cfg.Password != "" {
 		var authArgs []string
 		if cfg.Username != "" {
@@ -232,19 +265,62 @@ func (c *Conn) Close() error {
 	return c.netConn.Close()
 }
 
+// Do sends one command and returns its reply. If the write fails on a
+// connection that previously worked (the server or a NAT closed it while idle),
+// Do re-dials once and resends. Only write-phase failures are retried: a
+// command that failed to be written was never executed, so resending it is
+// safe even for non-idempotent commands. Read-phase failures are never retried.
 func (c *Conn) Do(ctx context.Context, args ...string) (any, error) {
+	value, err, writeFailed := c.exec(ctx, args)
+	if err != nil && writeFailed && c.used && c.cfg != nil && ctx.Err() == nil && isStaleConnError(err) {
+		if reconnectErr := c.reconnect(ctx); reconnectErr == nil {
+			stats.reconnects.Add(1)
+			value, err, _ = c.exec(ctx, args)
+		}
+	}
+	if err != nil {
+		stats.commandErrors.Add(1)
+	} else {
+		c.used = true
+	}
+	return value, err
+}
+
+// isStaleConnError reports errors that mean the socket is dead rather than that
+// Redis rejected the command.
+func isStaleConnError(err error) bool {
+	return errors.Is(err, syscall.EPIPE) || errors.Is(err, syscall.ECONNRESET) ||
+		errors.Is(err, net.ErrClosed) || errors.Is(err, io.EOF) || errors.Is(err, io.ErrClosedPipe)
+}
+
+// reconnect replaces the underlying socket with a fresh authenticated one.
+func (c *Conn) reconnect(ctx context.Context) error {
+	fresh, err := Dial(ctx, c.cfg)
+	if err != nil {
+		return err
+	}
+	_ = c.netConn.Close()
+	c.netConn, c.reader, c.writer = fresh.netConn, fresh.reader, fresh.writer
+	c.used = false
+	return nil
+}
+
+// exec performs one write+read round trip. writeFailed reports that the error
+// happened before the command was fully sent.
+func (c *Conn) exec(ctx context.Context, args []string) (value any, err error, writeFailed bool) {
 	if len(args) == 0 {
-		return nil, errors.New("Redis command is empty")
+		return nil, errors.New("Redis command is empty"), false
 	}
 	if err := ctx.Err(); err != nil {
-		return nil, err
+		return nil, err, false
 	}
 	deadline := time.Now().Add(10 * time.Second)
 	if ctxDeadline, ok := ctx.Deadline(); ok && ctxDeadline.Before(deadline) {
 		deadline = ctxDeadline
 	}
-	if err := c.netConn.SetDeadline(deadline); err != nil {
-		return nil, err
+	netConn := c.netConn
+	if err := netConn.SetDeadline(deadline); err != nil {
+		return nil, err, true
 	}
 
 	// net.Conn deadlines enforce context deadlines, but do not react to a
@@ -254,54 +330,43 @@ func (c *Conn) Do(ctx context.Context, args ...string) (any, error) {
 	cancelDone := make(chan struct{})
 	stopCancel := context.AfterFunc(ctx, func() {
 		defer close(cancelDone)
-		_ = c.netConn.SetDeadline(time.Now())
+		_ = netConn.SetDeadline(time.Now())
 	})
 	defer func() {
 		if !stopCancel() {
 			<-cancelDone
 		}
 	}()
-	// Stream RESP directly into the buffered socket writer. Building a complete
-	// command string first allocated a strings.Builder buffer and then copied it
-	// again through String/WriteString on every Redis operation. Strings are
-	// already byte sequences, so len(arg) is the correct RESP bulk length.
-	if err := writeRESPInt(c.writer, '*', len(args)); err != nil {
+	fail := func(err error) (any, error, bool) {
 		if ctx.Err() != nil {
-			return nil, ctx.Err()
+			return nil, ctx.Err(), true
 		}
-		return nil, err
+		return nil, err, true
+	}
+	// Stream RESP directly into the buffered socket writer. Strings are already
+	// byte sequences, so len(arg) is the correct RESP bulk length.
+	if err := writeRESPInt(c.writer, '*', len(args)); err != nil {
+		return fail(err)
 	}
 	for _, arg := range args {
 		if err := writeRESPInt(c.writer, '$', len(arg)); err != nil {
-			if ctx.Err() != nil {
-				return nil, ctx.Err()
-			}
-			return nil, err
+			return fail(err)
 		}
 		if _, err := c.writer.WriteString(arg); err != nil {
-			if ctx.Err() != nil {
-				return nil, ctx.Err()
-			}
-			return nil, err
+			return fail(err)
 		}
 		if _, err := c.writer.WriteString("\r\n"); err != nil {
-			if ctx.Err() != nil {
-				return nil, ctx.Err()
-			}
-			return nil, err
+			return fail(err)
 		}
 	}
 	if err := c.writer.Flush(); err != nil {
-		if ctx.Err() != nil {
-			return nil, ctx.Err()
-		}
-		return nil, err
+		return fail(err)
 	}
-	value, err := readReply(c.reader, 0)
+	value, err = readReply(c.reader, 0)
 	if err != nil && ctx.Err() != nil {
-		return nil, ctx.Err()
+		return nil, ctx.Err(), false
 	}
-	return value, err
+	return value, err, false
 }
 
 // writeRESPInt writes a RESP marker, decimal length, and trailing CRLF
@@ -398,15 +463,30 @@ type Pool struct {
 	available chan *Conn
 	slots     chan struct{}
 	closed    chan struct{}
-	once      sync.Once
-	mu        sync.Mutex
+	// idleTimeout is how long a pooled connection may sit unused before reuse.
+	idleTimeout time.Duration
+	once        sync.Once
+	mu          sync.Mutex
 }
 
-// poolIdleTimeout is how long a pooled connection may sit unused before it is
+// defaultPoolIdleTimeout is how long a pooled connection may sit unused before it is
 // discarded instead of reused. Managed Redis providers close idle TCP
 // connections after a few minutes; the worker's scheduled jobs run ~10 minutes
 // apart, so reusing an old connection failed with "write: broken pipe".
-const poolIdleTimeout = 30 * time.Second
+const defaultPoolIdleTimeout = 30 * time.Second
+
+// poolIdleTimeoutFromEnv reads GO_WORKER_REDIS_POOL_IDLE_SECONDS (1-3600).
+func poolIdleTimeoutFromEnv() time.Duration {
+	value := strings.TrimSpace(os.Getenv("GO_WORKER_REDIS_POOL_IDLE_SECONDS"))
+	if value == "" {
+		return defaultPoolIdleTimeout
+	}
+	seconds, err := strconv.Atoi(value)
+	if err != nil || seconds < 1 || seconds > 3600 {
+		return defaultPoolIdleTimeout
+	}
+	return time.Duration(seconds) * time.Second
+}
 
 // NewPool creates a lazy pool; connections are opened only when first needed.
 func NewPool(cfg *Config, maxConnections int) *Pool {
@@ -416,6 +496,7 @@ func NewPool(cfg *Config, maxConnections int) *Pool {
 	return &Pool{
 		config: cfg, available: make(chan *Conn, maxConnections),
 		slots: make(chan struct{}, maxConnections), closed: make(chan struct{}),
+		idleTimeout: poolIdleTimeoutFromEnv(),
 	}
 }
 
@@ -432,7 +513,8 @@ func (p *Pool) Acquire(ctx context.Context) (*Conn, error) {
 		}
 		select {
 		case conn := <-p.available:
-			if time.Since(conn.lastUsed) > poolIdleTimeout {
+			if time.Since(conn.lastUsed) > p.idleTimeout {
+				stats.staleDiscarded.Add(1)
 				// Likely closed by the server while idle; drop it and try again.
 				_ = conn.Close()
 				<-p.slots

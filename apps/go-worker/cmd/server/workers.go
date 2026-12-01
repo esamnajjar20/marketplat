@@ -42,6 +42,9 @@ func (s *server) startBackgroundWorkers(ctx context.Context) <-chan struct{} {
 	if s.webhookEnabled {
 		start(s.runWebhookDeliveryWorker)
 	}
+	if s.internalFlushEnabled {
+		start(s.runBufferFlushWorker)
+	}
 
 	done := make(chan struct{})
 	go func() {

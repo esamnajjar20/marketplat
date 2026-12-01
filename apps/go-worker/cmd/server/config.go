@@ -6,6 +6,7 @@ import (
 	"os"
 	"strconv"
 	"strings"
+	"time"
 
 	"marketplat/apps/go-worker/internal/analyticsretention"
 	"marketplat/apps/go-worker/internal/rediswire"
@@ -13,18 +14,19 @@ import (
 )
 
 const (
-	defaultListenAddr        = ":8081"
-	defaultRetentionDays     = 90
-	maxRetentionDays         = 3650
-	maxRetentionBatchSize    = 50000
-	defaultMaxOpenConns      = 2
-	maxAllowedOpenConns      = 16
-	minConnsForOutbox        = 2
-	minConnsForOutboxAndPush = 4
-	minConnsForWebhook       = 2
-	minConnsForOutboxWebhook = 3
-	minConnsForPushWebhook   = 3
-	minConnsForAllWorkers    = 5
+	defaultListenAddr           = ":8081"
+	defaultRetentionDays        = 90
+	maxRetentionDays            = 3650
+	maxRetentionBatchSize       = 50000
+	defaultMaxOpenConns         = 2
+	defaultInternalFlushSeconds = 60
+	maxAllowedOpenConns         = 16
+	minConnsForOutbox           = 2
+	minConnsForOutboxAndPush    = 4
+	minConnsForWebhook          = 2
+	minConnsForOutboxWebhook    = 3
+	minConnsForPushWebhook      = 3
+	minConnsForAllWorkers       = 5
 )
 
 // config is the validated, immutable process configuration. Parsing lives in
@@ -40,6 +42,8 @@ type config struct {
 	SearchIndexEnabled         bool
 	RecommendationIndexEnabled bool
 	WebhookEnabled             bool
+	InternalFlushEnabled       bool
+	InternalFlushInterval      time.Duration
 	WebhookURL                 string
 	WebhookSecret              string
 	RetentionDays              int
@@ -74,6 +78,14 @@ func loadConfig() (config, error) {
 	if cfg.RecommendationIndexEnabled, err = envBool("GO_WORKER_RECOMMENDATION_INDEX_ENABLED", false); err != nil {
 		return cfg, fmt.Errorf("invalid GO_WORKER_RECOMMENDATION_INDEX_ENABLED: %w", err)
 	}
+	if cfg.InternalFlushEnabled, err = envBool("GO_WORKER_INTERNAL_FLUSH_ENABLED", false); err != nil {
+		return cfg, fmt.Errorf("invalid GO_WORKER_INTERNAL_FLUSH_ENABLED: %w", err)
+	}
+	flushSeconds, err := envIntInRange("GO_WORKER_INTERNAL_FLUSH_INTERVAL_SECONDS", defaultInternalFlushSeconds, 10, 3600)
+	if err != nil {
+		return cfg, err
+	}
+	cfg.InternalFlushInterval = time.Duration(flushSeconds) * time.Second
 	cfg.WebhookURL = strings.TrimSpace(os.Getenv("GO_WORKER_WEBHOOK_URL"))
 	cfg.WebhookSecret = strings.TrimSpace(os.Getenv("GO_WORKER_WEBHOOK_SECRET"))
 	if err := webhookdelivery.ValidateConfig(webhookdelivery.Config{URL: cfg.WebhookURL, Secret: cfg.WebhookSecret}); err != nil {
@@ -138,6 +150,10 @@ func loadConfig() (config, error) {
 	}
 	if cfg.CacheRedis, err = rediswire.CacheConfigFromEnv(cfg.Redis); err != nil {
 		return cfg, fmt.Errorf("invalid cache Redis configuration: %w", err)
+	}
+
+	if cfg.InternalFlushEnabled && cfg.Redis == nil {
+		return cfg, errors.New("GO_WORKER_INTERNAL_FLUSH_ENABLED requires a configured buffer Redis connection")
 	}
 
 	cfg.APIBaseURL = strings.TrimSpace(os.Getenv("GO_WORKER_API_URL"))

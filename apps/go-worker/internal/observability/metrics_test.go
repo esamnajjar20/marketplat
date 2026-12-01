@@ -28,6 +28,8 @@ func TestWritePrometheusIncludesWorkerCountersAndRuntimeMetrics(t *testing.T) {
 		`marketplat_activity_rows_inserted_total`,
 		`marketplat_activity_rows_dead_lettered_total`,
 		`marketplat_push_dispatches_processed_total`,
+		`marketplat_redis_reconnects_total`,
+		`marketplat_redis_stale_connections_discarded_total`,
 		`go_goroutines`,
 	} {
 		if !strings.Contains(output.String(), expected) {

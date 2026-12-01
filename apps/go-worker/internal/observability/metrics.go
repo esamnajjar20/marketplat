@@ -8,6 +8,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"marketplat/apps/go-worker/internal/rediswire"
 )
 
 type jobMetric struct {
@@ -151,6 +153,10 @@ func WritePrometheus(writer io.Writer) error {
 		return err
 	}
 	if _, err := fmt.Fprintf(writer, "marketplat_push_dispatches_processed_total %d\nmarketplat_push_dispatches_failed_total %d\n", pushProcessed, pushFailed); err != nil {
+		return err
+	}
+	redisStats := rediswire.Snapshot()
+	if _, err := fmt.Fprintf(writer, "marketplat_redis_dials_total %d\nmarketplat_redis_dial_errors_total %d\nmarketplat_redis_stale_connections_discarded_total %d\nmarketplat_redis_reconnects_total %d\nmarketplat_redis_command_errors_total %d\n", redisStats.Dials, redisStats.DialErrors, redisStats.StaleDiscarded, redisStats.Reconnects, redisStats.CommandErrors); err != nil {
 		return err
 	}
 	var mem runtime.MemStats

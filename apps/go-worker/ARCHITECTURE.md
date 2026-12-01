@@ -51,3 +51,22 @@ batch. If unlock fails the connection is discarded so the lock cannot leak back 
 SIGTERM/SIGINT → cancel background workers → `http.Server.Shutdown` (20 s) → wait for
 workers (15 s). The process now waits for `Shutdown` to finish, so in-flight jobs are not
 cut off while holding an advisory lock.
+
+## Redis client resilience
+
+`internal/rediswire` discards pooled connections idle longer than
+`GO_WORKER_REDIS_POOL_IDLE_SECONDS` (default 30, range 1-3600), and `Conn.Do`
+re-dials and resends once when the *write* fails on a previously healthy
+connection (server/NAT closed it while idle). Read-phase failures are never
+retried. Counters are exported on `/metrics` as `marketplat_redis_*`
+(`dials`, `dial_errors`, `stale_connections_discarded`, `reconnects`,
+`command_errors`).
+
+## In-process buffer flush (opt-in)
+
+`GO_WORKER_INTERNAL_FLUSH_ENABLED=true` makes the worker flush the views,
+analytics and activity Redis buffers itself every
+`GO_WORKER_INTERNAL_FLUSH_INTERVAL_SECONDS` (default 60, range 10-3600), instead
+of waiting for Express to call the HTTP job endpoints. It requires a buffer Redis
+connection. It takes the same advisory locks as the HTTP jobs, so it can run
+beside Express without overlapping flushes. Disabled by default.
