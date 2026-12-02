@@ -3,6 +3,8 @@ import { InstallmentStatus, Prisma, SaleTransferMethod } from '@prisma/client';
 import { BadRequestError } from '../../../shared/errors/BadRequestError';
 import { NotFoundError } from '../../../shared/errors/NotFoundError';
 import { ConflictError } from '../../../shared/errors/ConflictError';
+import { salesAuditService } from './sales-audit.service';
+import type { UpdateInstallmentInput } from './installments.validation';
 
 const refreshStatus = (
   status: InstallmentStatus,
@@ -56,6 +58,130 @@ export const installmentsService = {
       ...r,
       status: refreshStatus(r.status, r.dueDate, Number(r.paidAmount ?? 0), Number(r.amount)),
     }));
+  },
+  update: async (sellerId: string, id: string, input: UpdateInstallmentInput) => {
+    const roundMoney = (value: number) => Math.round((value + Number.EPSILON) * 100) / 100;
+    const reference = await prisma.saleInstallment.findUnique({
+      where: { id },
+      select: { saleId: true },
+    });
+    if (!reference) throw new NotFoundError('Installment not found.', 'INSTALLMENT_NOT_FOUND');
+
+    return prisma.$transaction(async tx => {
+      // Same lock as every payment path, so an edit cannot race a collection.
+      const locked = await tx.$queryRaw<Array<{ id: string }>>(
+        Prisma.sql`SELECT "id" FROM "sale_records" WHERE "id" = ${reference.saleId} FOR UPDATE`
+      );
+      if (!locked.length) throw new NotFoundError('Installment not found.', 'INSTALLMENT_NOT_FOUND');
+      const sale = await tx.saleRecord.findUnique({ where: { id: reference.saleId } });
+      const installment = await tx.saleInstallment.findUnique({ where: { id } });
+      if (!sale || !installment || installment.saleId !== sale.id || sale.sellerId !== sellerId) {
+        throw new NotFoundError('Installment not found.', 'INSTALLMENT_NOT_FOUND');
+      }
+      const changesSchedule = input.amount !== undefined || input.dueDate !== undefined;
+      if (changesSchedule && installment.status === 'PAID') {
+        throw new BadRequestError(
+          'A paid installment cannot be rescheduled; void the payment first.',
+          'INSTALLMENT_ALREADY_PAID'
+        );
+      }
+      const paid = roundMoney(Number(installment.paidAmount ?? 0));
+      const nextAmount = input.amount === undefined ? Number(installment.amount) : input.amount;
+      const nextDueDate = input.dueDate ?? installment.dueDate;
+      if (nextAmount < paid) {
+        throw new BadRequestError(
+          'Installment amount cannot be lower than what was already collected.',
+          'INSTALLMENT_AMOUNT_BELOW_PAID'
+        );
+      }
+      if (input.amount !== undefined) {
+        const siblings = await tx.saleInstallment.findMany({
+          where: { saleId: sale.id, id: { not: id } },
+        });
+        const siblingsRemaining = siblings.reduce(
+          (sum, row) =>
+            row.status === 'PAID'
+              ? sum
+              : sum + Math.max(Number(row.amount) - Number(row.paidAmount ?? 0), 0),
+          0
+        );
+        if (roundMoney(siblingsRemaining + (nextAmount - paid)) > Number(sale.dueAmount)) {
+          throw new BadRequestError(
+            'Installments cannot exceed the remaining sale balance.',
+            'INSTALLMENTS_EXCEED_DUE'
+          );
+        }
+      }
+      const nextStatus: InstallmentStatus =
+        paid >= nextAmount
+          ? 'PAID'
+          : paid > 0
+            ? 'PARTIAL'
+            : installment.status === 'PAID'
+              ? 'PAID'
+              : nextDueDate < new Date()
+                ? 'OVERDUE'
+                : 'PENDING';
+      const updated = await tx.saleInstallment.update({
+        where: { id },
+        data: {
+          ...(input.amount !== undefined ? { amount: nextAmount } : {}),
+          ...(input.dueDate !== undefined ? { dueDate: input.dueDate } : {}),
+          ...(input.note !== undefined ? { note: input.note } : {}),
+          status: nextStatus,
+        },
+      });
+      await salesAuditService.record(tx, {
+        sellerId,
+        actorId: sellerId,
+        action: 'INSTALLMENT_UPDATED',
+        entityType: 'INSTALLMENT',
+        entityId: id,
+        saleId: sale.id,
+        customerId: sale.customerId,
+        reason: input.reason,
+        before: installment,
+        after: updated,
+      });
+      return updated;
+    });
+  },
+  remove: async (sellerId: string, id: string, reason: string) => {
+    const reference = await prisma.saleInstallment.findUnique({
+      where: { id },
+      select: { saleId: true },
+    });
+    if (!reference) throw new NotFoundError('Installment not found.', 'INSTALLMENT_NOT_FOUND');
+
+    await prisma.$transaction(async tx => {
+      const locked = await tx.$queryRaw<Array<{ id: string }>>(
+        Prisma.sql`SELECT "id" FROM "sale_records" WHERE "id" = ${reference.saleId} FOR UPDATE`
+      );
+      if (!locked.length) throw new NotFoundError('Installment not found.', 'INSTALLMENT_NOT_FOUND');
+      const sale = await tx.saleRecord.findUnique({ where: { id: reference.saleId } });
+      const installment = await tx.saleInstallment.findUnique({ where: { id } });
+      if (!sale || !installment || installment.saleId !== sale.id || sale.sellerId !== sellerId) {
+        throw new NotFoundError('Installment not found.', 'INSTALLMENT_NOT_FOUND');
+      }
+      if (Number(installment.paidAmount ?? 0) > 0) {
+        throw new BadRequestError(
+          'An installment with collected payments cannot be deleted; void its payments first.',
+          'INSTALLMENT_HAS_PAYMENTS'
+        );
+      }
+      await salesAuditService.record(tx, {
+        sellerId,
+        actorId: sellerId,
+        action: 'INSTALLMENT_DELETED',
+        entityType: 'INSTALLMENT',
+        entityId: id,
+        saleId: sale.id,
+        customerId: sale.customerId,
+        reason,
+        before: installment,
+      });
+      await tx.saleInstallment.delete({ where: { id } });
+    });
   },
   pay: async (
     sellerId: string,

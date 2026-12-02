@@ -2637,6 +2637,33 @@ model Customer {
   @@map("sales_customers")
 }
 
+// Append-only ledger of every sensitive change to the seller's sales book
+// (payment edits/voids, installment edits/deletes, sale edits/deletes,
+// customer edits/deletes). Rows are never updated or deleted: a database
+// trigger (see migration 20261202090000_sales_audit_log) rejects both, so a
+// seller or an employee cannot rewrite history after the fact.
+// sellerId/saleId/customerId are plain strings (no relations) on purpose, so
+// the history survives deleting the sale or the customer it describes.
+model SalesAuditEntry {
+  id         String   @id @default(cuid())
+  sellerId   String
+  actorId    String
+  action     String
+  entityType String
+  entityId   String
+  saleId     String?
+  customerId String?
+  reason     String?
+  before     Json?
+  after      Json?
+  createdAt  DateTime @default(now())
+
+  @@index([sellerId, createdAt])
+  @@index([saleId, createdAt])
+  @@index([customerId, createdAt])
+  @@map("sales_audit_log")
+}
+
 // Public store stats are intentionally separate from the private sales ledger.
 // The cache contains only aggregate trust/sales numbers safe for a public page.
 model SalesStatsCache {

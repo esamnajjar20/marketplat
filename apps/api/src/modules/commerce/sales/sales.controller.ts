@@ -2,6 +2,7 @@ import { Request, Response, NextFunction } from 'express';
 import { salesService } from './sales.service';
 import { salesAutomationService } from './sales-automation.service';
 import { salesInsightsService } from './sales-insights.service';
+import { salesAuditService } from './sales-audit.service';
 import { requestJsonWithGoFallback } from '../../../shared/go-worker/requestJsonWithFallback';
 import { streamCsvWithGoFallback } from '../../../shared/go-worker/streamCsvWithFallback';
 import { buildSalesReportCsvHeader, buildSalesReportCsvRows } from './sales-report-csv';
@@ -9,6 +10,10 @@ import {
   createSaleSchema,
   updateSaleSchema,
   saleIdSchema,
+  removeSaleSchema,
+  updatePaymentSchema,
+  voidPaymentSchema,
+  auditLogQuerySchema,
   listSalesSchema,
   addPaymentSchema,
   returnSaleSchema,
@@ -167,9 +172,58 @@ export const salesController = {
   remove: async (req: Request, res: Response, next: NextFunction) => {
     try {
       const user = requireUser(req);
-      const { params } = saleIdSchema.parse({ params: req.params });
-      await salesService.remove(user.userId, params.id);
+      const { params, body } = removeSaleSchema.parse({ params: req.params, body: req.body });
+      await salesService.remove(user.userId, params.id, body.reason);
       res.json(successResponse('Sale deleted'));
+    } catch (e) {
+      next(e);
+    }
+  },
+  updatePayment: async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const user = requireUser(req);
+      const parsed = updatePaymentSchema.parse({ params: req.params, body: req.body });
+      res.json(
+        successResponse(
+          'Payment updated',
+          await salesService.updatePayment(
+            user.userId,
+            parsed.params.id,
+            parsed.params.paymentId,
+            parsed.body
+          )
+        )
+      );
+    } catch (e) {
+      next(e);
+    }
+  },
+  voidPayment: async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const user = requireUser(req);
+      const parsed = voidPaymentSchema.parse({ params: req.params, body: req.body });
+      res.json(
+        successResponse(
+          'Payment voided',
+          await salesService.voidPayment(
+            user.userId,
+            parsed.params.id,
+            parsed.params.paymentId,
+            parsed.body
+          )
+        )
+      );
+    } catch (e) {
+      next(e);
+    }
+  },
+  auditLog: async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const user = requireUser(req);
+      const { query } = auditLogQuerySchema.parse({ query: req.query });
+      res.json(
+        successResponse('Sales audit log fetched', await salesAuditService.list(user.userId, query))
+      );
     } catch (e) {
       next(e);
     }

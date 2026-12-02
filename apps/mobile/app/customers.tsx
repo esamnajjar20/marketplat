@@ -8,7 +8,7 @@ import { Spinner, ListEmpty, ListStaleError, PaginatedFooter, Field, Notice, Pag
 
 import { pushOnce } from '@/lib/navigation';
 import { useAuthActions, useAuthSession, useAuthStatus, useAuthUser } from '@/features/auth/AuthContext';
-import { createCustomer, fetchCustomerSummary, fetchCustomers, updateCustomer, type CustomerRow, type CustomerSummary } from '@/features/sales/sales-extra.api';
+import { createCustomer, fetchCustomerSummary, fetchCustomers, updateCustomer, deleteCustomer, type CustomerRow, type CustomerSummary } from '@/features/sales/sales-extra.api';
 import { spacing } from '@/theme/tokens';
 import { confirmAlert } from '@/lib/confirm';
 import { usePaginatedList } from '@/hooks/usePaginatedList';
@@ -181,6 +181,25 @@ export default function CustomersScreen() {
     ]);
   };
 
+  const removeCustomer = (customer: CustomerRow) => {
+    if (Number(customer.totalDue ?? 0) > 0) {
+      setError(`لا يمكن حذف «${customer.name}» لأن عليه مبلغًا مستحقًا (${formatMoney(customer.totalDue)}). سدّد الدين أو صحّحه أولًا.`);
+      return;
+    }
+    confirmAlert('حذف العميل', `سيُحذف «${customer.name}» من سجل العملاء. تبقى مبيعاته القديمة باسمه ورقمه، وتُحفظ نسخة منه في سجل التعديلات.`, [
+      { text: 'إلغاء', style: 'cancel' },
+      { text: 'حذف', style: 'destructive', onPress: () => {
+        const token = getAccessToken();
+        if (!token || !user) return;
+        setBusyCustomerId(customer.id); setError(''); setMessage('');
+        void deleteCustomer(customer.id, undefined, token, csrfToken, user.id)
+          .then(async () => { setMessage('تم حذف العميل.'); await Promise.all([list.refresh(), loadSummary()]); })
+          .catch(cause => setError(cause instanceof Error ? cause.message : 'تعذر حذف العميل.'))
+          .finally(() => setBusyCustomerId(''));
+      } },
+    ]);
+  };
+
   if (!user) {
     return (
       <PageShell title="عملائي">
@@ -265,6 +284,7 @@ export default function CustomersScreen() {
                 <View style={{ flex: 1 }}><PrimaryButton label={item.isVip ? 'إزالة VIP' : 'تعيين VIP'} variant="secondary" size="sm" busy={busyCustomerId === item.id} disabled={Boolean(busyCustomerId)} onPress={() => toggleCustomerFlag(item, 'isVip')} /></View>
                 <View style={{ flex: 1 }}><PrimaryButton label={item.isBlacklisted ? 'إلغاء الحظر' : 'حظر العميل'} variant={item.isBlacklisted ? 'secondary' : 'danger'} size="sm" busy={busyCustomerId === item.id} disabled={Boolean(busyCustomerId)} onPress={() => toggleCustomerFlag(item, 'isBlacklisted')} /></View>
               </View>
+              <PrimaryButton label="حذف العميل" variant="danger" size="sm" busy={busyCustomerId === item.id} disabled={Boolean(busyCustomerId)} onPress={() => removeCustomer(item)} />
             </View>}
           </SectionCard>
         )}

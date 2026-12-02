@@ -11,3 +11,4 @@ customersRouter.get('/search', customersController.search);
 customersRouter.get('/:id', customersController.getById);
 customersRouter.post('/', customersController.create);
 customersRouter.patch('/:id', customersController.update);
+customersRouter.delete('/:id', customersController.remove);

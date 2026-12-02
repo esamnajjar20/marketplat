@@ -29,6 +29,11 @@ export const updateCustomerSchema = z.object({
   body: createCustomerSchema.shape.body.partial().strict(),
 });
 
+export const deleteCustomerSchema = z.object({
+  params: z.object({ id: z.string().min(1) }),
+  body: z.object({ reason: z.string().trim().min(3).max(500).optional() }).strict().default({}),
+});
+
 export const customerSearchSchema = z.object({
   query: z.object({ q: z.string().trim().min(1).max(100) }),
 });

@@ -12,7 +12,8 @@ jest.mock('../../src/config/prisma', () => ({
 const tx = {
   $queryRaw: jest.fn(),
   saleRecord: { findUnique: jest.fn(), update: jest.fn(), aggregate: jest.fn() },
-  saleInstallment: { findUnique: jest.fn(), update: jest.fn(), updateMany: jest.fn() },
+  saleInstallment: { findUnique: jest.fn(), findMany: jest.fn(), update: jest.fn(), updateMany: jest.fn(), delete: jest.fn() },
+  salesAuditEntry: { create: jest.fn() },
   salePayment: { create: jest.fn(), findUnique: jest.fn() },
   customer: { update: jest.fn() },
 };
@@ -189,5 +190,59 @@ describe('installmentsService.pay', () => {
     await expect(installmentsService.pay('seller-1', 'installment-1', 1)).rejects.toBeInstanceOf(BadRequestError);
     expect(tx.$queryRaw).toHaveBeenCalledTimes(1);
     expect(tx.saleInstallment.update).not.toHaveBeenCalled();
+  });
+});
+
+describe('installmentsService.update / remove', () => {
+  const dueSale = { ...sale, dueAmount: 80 };
+  const open = { id: 'installment-1', saleId: 'sale-1', installmentNo: 1, amount: 40, paidAmount: 0, status: 'PENDING', dueDate: new Date('2099-01-01') };
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    (prisma.$transaction as jest.Mock).mockImplementation(async (callback: (transactionClient: any) => unknown) => callback(tx));
+    (prisma.saleInstallment.findUnique as jest.Mock).mockResolvedValue({ id: open.id, saleId: 'sale-1' });
+    tx.$queryRaw.mockResolvedValue([{ id: 'sale-1' }]);
+    tx.saleRecord.findUnique.mockResolvedValue(dueSale);
+    tx.saleInstallment.findUnique.mockResolvedValue(open);
+    tx.saleInstallment.findMany.mockResolvedValue([{ id: 'installment-2', amount: 30, paidAmount: 0, status: 'PENDING' }]);
+  });
+
+  it('reschedules an installment and records before/after with the reason', async () => {
+    tx.saleInstallment.update.mockResolvedValue({ ...open, amount: 50 });
+    await installmentsService.update('seller-1', open.id, { amount: 50, reason: 'customer asked for a bigger instalment' });
+    expect(tx.saleInstallment.update).toHaveBeenCalledWith({
+      where: { id: open.id },
+      data: expect.objectContaining({ amount: 50, status: 'PENDING' }),
+    });
+    expect(tx.salesAuditEntry.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({ action: 'INSTALLMENT_UPDATED', reason: 'customer asked for a bigger instalment' }),
+    });
+  });
+
+  it('rejects a schedule that exceeds the remaining sale balance', async () => {
+    await expect(installmentsService.update('seller-1', open.id, { amount: 70, reason: 'too much' }))
+      .rejects.toMatchObject({ code: 'INSTALLMENTS_EXCEED_DUE' });
+    expect(tx.salesAuditEntry.create).not.toHaveBeenCalled();
+  });
+
+  it('rejects lowering an installment below what was already collected', async () => {
+    tx.saleInstallment.findUnique.mockResolvedValue({ ...open, paidAmount: 25, status: 'PARTIAL' });
+    await expect(installmentsService.update('seller-1', open.id, { amount: 20, reason: 'lowering' }))
+      .rejects.toMatchObject({ code: 'INSTALLMENT_AMOUNT_BELOW_PAID' });
+  });
+
+  it('refuses to delete an installment that has collected payments', async () => {
+    tx.saleInstallment.findUnique.mockResolvedValue({ ...open, paidAmount: 10, status: 'PARTIAL' });
+    await expect(installmentsService.remove('seller-1', open.id, 'cancelled plan'))
+      .rejects.toMatchObject({ code: 'INSTALLMENT_HAS_PAYMENTS' });
+    expect(tx.saleInstallment.delete).not.toHaveBeenCalled();
+  });
+
+  it('deletes an unpaid installment after writing its snapshot to the audit log', async () => {
+    await installmentsService.remove('seller-1', open.id, 'cancelled plan');
+    expect(tx.salesAuditEntry.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({ action: 'INSTALLMENT_DELETED', entityId: open.id, reason: 'cancelled plan' }),
+    });
+    expect(tx.saleInstallment.delete).toHaveBeenCalledWith({ where: { id: open.id } });
   });
 });

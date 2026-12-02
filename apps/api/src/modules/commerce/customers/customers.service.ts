@@ -1,4 +1,6 @@
 import { Prisma } from '@prisma/client';
+import { prisma } from '../../../config/prisma';
+import { salesAuditService } from '../sales/sales-audit.service';
 import { customersRepository } from './customers.repository';
 import { CreateCustomerInput, UpdateCustomerInput } from './customers.validation';
 import { ConflictError } from '../../../shared/errors/ConflictError';
@@ -75,6 +77,51 @@ export const customersService = {
       ...input,
       ...(input.phone !== undefined ? { phone } : {}),
     };
-    return customersRepository.update(id, data);
+    const changedKeys = Object.keys(data) as Array<keyof typeof customer>;
+    return prisma.$transaction(async tx => {
+      const updated = await tx.customer.update({ where: { id }, data });
+      await salesAuditService.record(tx, {
+        sellerId,
+        actorId: sellerId,
+        action: 'CUSTOMER_UPDATED',
+        entityType: 'CUSTOMER',
+        entityId: id,
+        customerId: id,
+        before: Object.fromEntries(changedKeys.map(k => [k, customer[k]])),
+        after: Object.fromEntries(changedKeys.map(k => [k, updated[k]])),
+      });
+      return updated;
+    });
+  },
+  remove: async (sellerId: string, id: string, reason?: string) => {
+    const customer = await customersRepository.findBySellerAndId(sellerId, id);
+    if (!customer) throw new NotFoundError('Customer not found.', 'CUSTOMER_NOT_FOUND');
+    await prisma.$transaction(async tx => {
+      // Re-check under a row lock: a payment settling the last debt (or a new credit sale)
+      // must not interleave with the delete.
+      const locked = await tx.$queryRaw<Array<{ id: string; totalDue: unknown }>>(
+        Prisma.sql`SELECT "id", "totalDue" FROM "sales_customers" WHERE "id" = ${id} AND "sellerId" = ${sellerId} FOR UPDATE`
+      );
+      if (!locked.length) throw new NotFoundError('Customer not found.', 'CUSTOMER_NOT_FOUND');
+      if (Number(locked[0]?.totalDue ?? 0) > 0) {
+        throw new ConflictError(
+          'This customer still owes money. Settle or correct the debt before deleting.',
+          'CUSTOMER_HAS_DUE'
+        );
+      }
+      const { sales, ...profile } = customer;
+      await salesAuditService.record(tx, {
+        sellerId,
+        actorId: sellerId,
+        action: 'CUSTOMER_DELETED',
+        entityType: 'CUSTOMER',
+        entityId: id,
+        customerId: id,
+        reason: reason ?? null,
+        before: { ...profile, linkedSalesCount: sales.length },
+      });
+      // Sales keep their history: SaleRecord.customerId is ON DELETE SET NULL and buyerName/phone are copied on the sale.
+      await tx.customer.delete({ where: { id } });
+    });
   },
 };

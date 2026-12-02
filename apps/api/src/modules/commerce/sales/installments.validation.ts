@@ -10,3 +10,22 @@ export const payInstallmentSchema = installmentIdSchema.extend({
     transferRef: z.string().trim().max(160).optional(),
   }),
 });
+
+const reasonSchema = z.string().trim().min(3).max(500);
+export const updateInstallmentSchema = installmentIdSchema.extend({
+  body: z
+    .object({
+      amount: positiveMoneySchema.max(99_999_999.99).optional(),
+      dueDate: z.coerce.date().optional(),
+      note: z.string().trim().max(500).nullable().optional(),
+      reason: reasonSchema,
+    })
+    .strict()
+    .refine(b => b.amount !== undefined || b.dueDate !== undefined || b.note !== undefined, {
+      message: 'Provide at least one field to change.',
+    }),
+});
+export const deleteInstallmentSchema = installmentIdSchema.extend({
+  body: z.object({ reason: reasonSchema }).strict(),
+});
+export type UpdateInstallmentInput = z.infer<typeof updateInstallmentSchema>['body'];

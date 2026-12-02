@@ -7,3 +7,5 @@ installmentsRouter.get('/overview', installmentsController.overview);
 installmentsRouter.get('/upcoming', installmentsController.upcoming);
 installmentsRouter.get('/overdue', installmentsController.overdue);
 installmentsRouter.post('/:id/pay', installmentsController.pay);
+installmentsRouter.patch('/:id', installmentsController.update);
+installmentsRouter.delete('/:id', installmentsController.remove);

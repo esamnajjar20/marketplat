@@ -1,8 +1,19 @@
 import { customersService } from '../../src/modules/commerce/customers/customers.service';
 import { customersRepository } from '../../src/modules/commerce/customers/customers.repository';
 import { ConflictError } from '../../src/shared/errors/ConflictError';
+import { salesAuditService } from '../../src/modules/commerce/sales/sales-audit.service';
 
 jest.mock('../../src/modules/commerce/customers/customers.repository');
+jest.mock('../../src/modules/commerce/sales/sales-audit.service', () => ({
+  salesAuditService: { record: jest.fn() },
+}));
+const mockTx = {
+  $queryRaw: jest.fn(),
+  customer: { update: jest.fn(), delete: jest.fn() },
+};
+jest.mock('../../src/config/prisma', () => ({
+  prisma: { $transaction: jest.fn(async (fn: (tx: unknown) => Promise<unknown>) => fn(mockTx)) },
+}));
 
 describe('customersService', () => {
   beforeEach(() => jest.clearAllMocks());
@@ -40,5 +51,26 @@ describe('customersService', () => {
   it('prevents duplicate phone numbers inside one seller ledger', async () => {
     (customersRepository.findByPhone as jest.Mock).mockResolvedValue({ id: 'existing' });
     await expect(customersService.create('u1', { name: 'Ali', phone: '0591234567', tags: [] })).rejects.toThrow(ConflictError);
+  });
+
+  it('deletes a customer without debt and records a snapshot in the audit log', async () => {
+    (customersRepository.findBySellerAndId as jest.Mock).mockResolvedValue({ id: 'c1', name: 'Ali', sales: [{ id: 's1' }] });
+    mockTx.$queryRaw.mockResolvedValue([{ id: 'c1', totalDue: 0 }]);
+
+    await customersService.remove('u1', 'c1', 'duplicate entry');
+
+    expect(salesAuditService.record).toHaveBeenCalledWith(mockTx, expect.objectContaining({
+      action: 'CUSTOMER_DELETED', entityId: 'c1', sellerId: 'u1', reason: 'duplicate entry',
+      before: expect.objectContaining({ name: 'Ali', linkedSalesCount: 1 }),
+    }));
+    expect(mockTx.customer.delete).toHaveBeenCalledWith({ where: { id: 'c1' } });
+  });
+
+  it('refuses to delete a customer who still owes money', async () => {
+    (customersRepository.findBySellerAndId as jest.Mock).mockResolvedValue({ id: 'c1', name: 'Ali', sales: [] });
+    mockTx.$queryRaw.mockResolvedValue([{ id: 'c1', totalDue: 25 }]);
+
+    await expect(customersService.remove('u1', 'c1')).rejects.toMatchObject({ code: 'CUSTOMER_HAS_DUE' });
+    expect(mockTx.customer.delete).not.toHaveBeenCalled();
   });
 });

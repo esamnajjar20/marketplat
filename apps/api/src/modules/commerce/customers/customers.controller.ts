@@ -5,6 +5,7 @@ import {
   updateCustomerSchema,
   customerIdSchema,
   customerSearchSchema,
+  deleteCustomerSchema,
   listCustomersSchema,
 } from './customers.validation';
 import { successResponse } from '../../../shared/types/api-response.types';
@@ -80,6 +81,16 @@ export const customersController = {
           await customersService.update(user.userId, parsed.params.id, parsed.body)
         )
       );
+    } catch (e) {
+      next(e);
+    }
+  },
+  remove: async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const user = requireUser(req);
+      const parsed = deleteCustomerSchema.parse({ params: req.params, body: req.body });
+      await customersService.remove(user.userId, parsed.params.id, parsed.body.reason);
+      res.json(successResponse('Customer deleted'));
     } catch (e) {
       next(e);
     }

@@ -240,6 +240,49 @@ export const addPaymentSchema = z.object({
   }),
 });
 
+const auditReasonSchema = z.string().trim().min(3).max(500);
+
+export const updatePaymentSchema = z.object({
+  params: z.object({ id: z.string().min(1), paymentId: z.string().min(1) }),
+  body: z
+    .object({
+      amount: positiveMoney.optional(),
+      method: z.nativeEnum(SaleTransferMethod).optional(),
+      transferRef: z.string().trim().max(160).nullable().optional(),
+      paidAt: z.coerce.date().optional(),
+      // Mandatory: every correction to money already collected must be justified in the audit log.
+      reason: auditReasonSchema,
+    })
+    .strict()
+    .refine(
+      b =>
+        b.amount !== undefined ||
+        b.method !== undefined ||
+        b.transferRef !== undefined ||
+        b.paidAt !== undefined,
+      { message: 'Provide at least one field to change.' }
+    ),
+});
+
+export const voidPaymentSchema = z.object({
+  params: z.object({ id: z.string().min(1), paymentId: z.string().min(1) }),
+  body: z.object({ reason: auditReasonSchema }).strict(),
+});
+
+export const removeSaleSchema = z.object({
+  params: z.object({ id: z.string().min(1) }),
+  body: z.object({ reason: auditReasonSchema.optional() }).strict().default({}),
+});
+
+export const auditLogQuerySchema = z.object({
+  query: paginationQuerySchema
+    .extend({
+      saleId: z.string().min(1).optional(),
+      customerId: z.string().min(1).optional(),
+    })
+    .refine(q => q.saleId || q.customerId, { message: 'saleId or customerId is required.' }),
+});
+
 export const returnSaleSchema = z.object({
   params: z.object({ id: z.string().min(1) }),
   body: z.object({
@@ -277,6 +320,8 @@ export type CreateSaleInput = z.infer<typeof createSaleSchema>['body'];
 export type UpdateSaleInput = z.infer<typeof updateSaleSchema>['body'];
 export type ListSalesQuery = z.infer<typeof listSalesSchema>['query'];
 export type AddPaymentInput = z.infer<typeof addPaymentSchema>['body'];
+export type UpdatePaymentInput = z.infer<typeof updatePaymentSchema>['body'];
+export type VoidPaymentInput = z.infer<typeof voidPaymentSchema>['body'];
 export type ReturnSaleInput = z.infer<typeof returnSaleSchema>['body'];
 
 export const updateCostSettingsSchema = z.object({

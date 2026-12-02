@@ -1,6 +1,10 @@
 import { Request, Response, NextFunction } from 'express';
 import { installmentsService } from './installments.service';
-import { payInstallmentSchema } from './installments.validation';
+import {
+  payInstallmentSchema,
+  updateInstallmentSchema,
+  deleteInstallmentSchema,
+} from './installments.validation';
 import { requireUser } from '../../../shared/auth/requireUser';
 import { successResponse } from '../../../shared/types/api-response.types';
 export const installmentsController = {
@@ -57,6 +61,30 @@ export const installmentsController = {
           )
         )
       );
+    } catch (e) {
+      next(e);
+    }
+  },
+  update: async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const u = requireUser(req);
+      const p = updateInstallmentSchema.parse({ params: req.params, body: req.body });
+      res.json(
+        successResponse(
+          'Installment updated',
+          await installmentsService.update(u.userId, p.params.id, p.body)
+        )
+      );
+    } catch (e) {
+      next(e);
+    }
+  },
+  remove: async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const u = requireUser(req);
+      const p = deleteInstallmentSchema.parse({ params: req.params, body: req.body });
+      await installmentsService.remove(u.userId, p.params.id, p.body.reason);
+      res.json(successResponse('Installment deleted'));
     } catch (e) {
       next(e);
     }

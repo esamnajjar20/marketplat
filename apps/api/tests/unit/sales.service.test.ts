@@ -34,11 +34,12 @@ jest.mock('../../src/config/prisma', () => ({
 const tx = {
   customer: { findFirst: jest.fn(), create: jest.fn(), update: jest.fn() },
   saleRecord: { update: jest.fn(), findUnique: jest.fn(), findMany: jest.fn(), aggregate: jest.fn(), delete: jest.fn() },
-  salePayment: { findUnique: jest.fn() },
+  salePayment: { findUnique: jest.fn(), findFirst: jest.fn(), update: jest.fn(), delete: jest.fn() },
   saleReturn: { findUnique: jest.fn() },
+  salesAuditEntry: { create: jest.fn() },
   stockMovement: { create: jest.fn() },
   product: { update: jest.fn() },
-  saleInstallment: { createMany: jest.fn() },
+  saleInstallment: { createMany: jest.fn(), findUnique: jest.fn(), findMany: jest.fn(), update: jest.fn() },
   saleItem: { create: jest.fn(), update: jest.fn(), updateMany: jest.fn() },
   $queryRaw: jest.fn(),
 };
@@ -433,6 +434,85 @@ describe('salesService', () => {
     (requireStoreAccess as jest.Mock).mockRejectedValue(new Error('denied'));
     await expect(salesService.create('user-1', { ...base, entityType: 'PRODUCT', entityId: 'p1' })).rejects.toThrow('denied');
     expect(salesRepository.create).not.toHaveBeenCalled();
+  });
+});
+
+describe('salesService payment corrections', () => {
+  const sale = {
+    id: 'sale-1', sellerId: 'user-1', customerId: null, totalPrice: 100, refundedAmount: 0,
+    paidAmount: 60, dueAmount: 40, dueDate: null, items: [],
+  };
+  const payment = { id: 'pay-1', saleId: 'sale-1', amount: 60, method: 'CASH', transferRef: null, note: null };
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    (prisma.$transaction as jest.Mock).mockImplementation(async (fn: any) => fn(tx));
+    (salesRepository.findById as jest.Mock).mockResolvedValue(sale);
+    (salesRepository.findByIdTx as jest.Mock).mockResolvedValue({ id: 'sale-1' });
+    (tx.$queryRaw as jest.Mock).mockResolvedValue([{ id: 'sale-1' }]);
+    (tx.saleRecord.findUnique as jest.Mock).mockResolvedValue(sale);
+    (tx.salePayment.findFirst as jest.Mock).mockResolvedValue(payment);
+  });
+
+  it('voids a payment, restores the debt and writes an audit entry with the reason', async () => {
+    await salesService.voidPayment('user-1', 'sale-1', 'pay-1', { reason: 'entered by mistake' });
+
+    expect(tx.salePayment.delete).toHaveBeenCalledWith({ where: { id: 'pay-1' } });
+    expect(tx.saleRecord.update).toHaveBeenCalledWith({
+      where: { id: 'sale-1' },
+      data: { paidAmount: 0, dueAmount: 100, paymentStatus: 'UNPAID' },
+    });
+    expect(tx.salesAuditEntry.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        action: 'PAYMENT_VOIDED', entityId: 'pay-1', saleId: 'sale-1', sellerId: 'user-1',
+        reason: 'entered by mistake',
+      }),
+    });
+  });
+
+  it('edits a payment amount, recalculates the balance and audits before/after', async () => {
+    (tx.salePayment.update as jest.Mock).mockResolvedValue({ ...payment, amount: 40 });
+
+    await salesService.updatePayment('user-1', 'sale-1', 'pay-1', { amount: 40, reason: 'wrong amount typed' });
+
+    expect(tx.saleRecord.update).toHaveBeenCalledWith({
+      where: { id: 'sale-1' },
+      data: { paidAmount: 40, dueAmount: 60, paymentStatus: 'PARTIAL' },
+    });
+    expect(tx.salesAuditEntry.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({ action: 'PAYMENT_UPDATED', reason: 'wrong amount typed' }),
+    });
+  });
+
+  it('rejects a corrected payment that would exceed the sale total', async () => {
+    await expect(
+      salesService.updatePayment('user-1', 'sale-1', 'pay-1', { amount: 150, reason: 'wrong amount typed' })
+    ).rejects.toMatchObject({ code: 'PAYMENT_EXCEEDS_SALE_TOTAL' });
+    expect(tx.salePayment.update).not.toHaveBeenCalled();
+    expect(tx.salesAuditEntry.create).not.toHaveBeenCalled();
+  });
+
+  it('refuses a payment that belongs to another sale', async () => {
+    (tx.salePayment.findFirst as jest.Mock).mockResolvedValue(null);
+    await expect(
+      salesService.voidPayment('user-1', 'sale-1', 'pay-x', { reason: 'not mine' })
+    ).rejects.toMatchObject({ code: 'PAYMENT_NOT_FOUND' });
+  });
+
+  it('moves the linked installment back when its payment is voided', async () => {
+    const installmentPayment = { ...payment, amount: 30, note: 'INSTALLMENT:2' };
+    (tx.salePayment.findFirst as jest.Mock).mockResolvedValue(installmentPayment);
+    (tx.saleInstallment.findUnique as jest.Mock).mockResolvedValue({
+      id: 'inst-2', amount: 30, paidAmount: 30, dueDate: new Date('2099-01-01'), paidAt: new Date(), status: 'PAID',
+    });
+    (tx.saleInstallment.findMany as jest.Mock).mockResolvedValue([]);
+
+    await salesService.voidPayment('user-1', 'sale-1', 'pay-1', { reason: 'bounced transfer' });
+
+    expect(tx.saleInstallment.update).toHaveBeenCalledWith({
+      where: { id: 'inst-2' },
+      data: { paidAmount: 0, status: 'PENDING', paidAt: null },
+    });
   });
 });
 

@@ -5,12 +5,15 @@ import { Prisma, SalePaymentStatus } from '@prisma/client';
 import { salesRepository } from './sales.repository';
 import { invoicesService } from './invoices.service';
 import { customersService } from '../customers/customers.service';
+import { salesAuditService } from './sales-audit.service';
 import { requireStoreAccess } from '../stores/store-members.service';
 import {
   CreateSaleInput,
   UpdateSaleInput,
   ListSalesQuery,
   AddPaymentInput,
+  UpdatePaymentInput,
+  VoidPaymentInput,
   ReturnSaleInput,
   UpdateCostSettingsInput,
   UpdateProductCostInput,
@@ -154,6 +157,71 @@ const computeStatus = (total: number, paid: number, dueDate?: Date | null): Sale
   if (paid <= 0 && dueDate && dueDate < new Date()) return 'OVERDUE';
   if (dueDate && dueDate < new Date()) return 'OVERDUE';
   return paid > 0 ? 'PARTIAL' : 'UNPAID';
+};
+
+const installmentNoFromPaymentNote = (note: string | null): number | null => {
+  const match = /^INSTALLMENT:(\d+)$/.exec(note ?? '');
+  return match ? Number(match[1]) : null;
+};
+
+const installmentStatusFor = (
+  amount: number,
+  paid: number,
+  dueDate: Date
+): 'PAID' | 'PARTIAL' | 'OVERDUE' | 'PENDING' => {
+  if (paid >= amount) return 'PAID';
+  if (paid > 0) return 'PARTIAL';
+  return dueDate < new Date() ? 'OVERDUE' : 'PENDING';
+};
+
+/**
+ * Keep installments consistent after a payment was edited or voided.
+ * - The installment the payment was collected against moves by the same delta.
+ * - If the sale was fully settled before (installments.pay force-closed the rest as PAID)
+ *   and is no longer settled, those force-closed installments are reopened.
+ */
+const reconcileInstallmentsAfterPaymentChange = async (
+  tx: Prisma.TransactionClient,
+  saleId: string,
+  paymentNote: string | null,
+  delta: number,
+  dueBefore: number,
+  dueAfter: number
+) => {
+  const installmentNo = installmentNoFromPaymentNote(paymentNote);
+  if (installmentNo !== null && delta !== 0) {
+    const installment = await tx.saleInstallment.findUnique({
+      where: { saleId_installmentNo: { saleId, installmentNo } },
+    });
+    if (installment) {
+      const nextPaid = roundMoney(Number(installment.paidAmount ?? 0) + delta);
+      if (nextPaid < 0 || nextPaid > Number(installment.amount)) {
+        throw new BadRequestError(
+          'Payment exceeds the installment balance.',
+          'PAYMENT_EXCEEDS_INSTALLMENT'
+        );
+      }
+      await tx.saleInstallment.update({
+        where: { id: installment.id },
+        data: {
+          paidAmount: nextPaid,
+          status: installmentStatusFor(Number(installment.amount), nextPaid, installment.dueDate),
+          paidAt: nextPaid >= Number(installment.amount) ? (installment.paidAt ?? new Date()) : null,
+        },
+      });
+    }
+  }
+  if (dueBefore <= 0 && dueAfter > 0) {
+    const closed = await tx.saleInstallment.findMany({ where: { saleId, status: 'PAID' } });
+    for (const row of closed) {
+      const paid = Number(row.paidAmount ?? 0);
+      if (paid >= Number(row.amount)) continue;
+      await tx.saleInstallment.update({
+        where: { id: row.id },
+        data: { status: installmentStatusFor(Number(row.amount), paid, row.dueDate), paidAt: null },
+      });
+    }
+  }
 };
 
 const getPeriodStart = (end: Date, period: 'day' | 'week' | 'month' | 'year'): Date => {
@@ -851,6 +919,18 @@ export const salesService = {
       if (sale.sellerId !== userId) throw new NotFoundError('Sale not found.', 'SALE_NOT_FOUND');
       const dueDate = input.dueDate === undefined ? sale.dueDate : input.dueDate;
       const netTotal = Number(sale.totalPrice) - Number(sale.refundedAmount);
+      const changedKeys = Object.keys(input) as Array<keyof typeof input>;
+      await salesAuditService.record(tx, {
+        sellerId: userId,
+        actorId: userId,
+        action: 'SALE_UPDATED',
+        entityType: 'SALE',
+        entityId: sale.id,
+        saleId: sale.id,
+        customerId: sale.customerId,
+        before: Object.fromEntries(changedKeys.map(k => [k, sale[k]])),
+        after: Object.fromEntries(changedKeys.map(k => [k, input[k]])),
+      });
       await tx.saleRecord.update({
         where: { id: sale.id },
         data: {
@@ -869,7 +949,7 @@ export const salesService = {
     });
   },
 
-  remove: async (userId: string, id: string) => {
+  remove: async (userId: string, id: string, reason?: string) => {
     // Keep the pre-transaction lookup for the usual authorization/error path,
     // then re-read under the sale row lock to serialize deletion with payments
     // and returns. All these operations lock the sale before any product row.
@@ -911,8 +991,145 @@ export const salesService = {
           });
         }
       }
+      // Full snapshot (payments, installments, items) is written in the same transaction
+      // as the delete: a deleted sale can never silently erase a debt or collected money.
+      const fullSale = await salesRepository.findByIdTx(tx, sale.id);
+      await salesAuditService.record(tx, {
+        sellerId: userId,
+        actorId: userId,
+        action: 'SALE_DELETED',
+        entityType: 'SALE',
+        entityId: sale.id,
+        saleId: sale.id,
+        customerId: sale.customerId,
+        reason: reason ?? null,
+        before: fullSale,
+      });
       await salesRepository.delete(tx, sale.id);
       if (sale.customerId) await recomputeCustomer(tx, userId, sale.customerId);
+    });
+  },
+
+  updatePayment: async (
+    userId: string,
+    saleId: string,
+    paymentId: string,
+    input: UpdatePaymentInput
+  ) => {
+    await salesService.getById(userId, saleId); // authorization before entering the transaction
+    return prisma.$transaction(async tx => {
+      const sale = await lockSaleForUpdate(tx, saleId);
+      if (sale.sellerId !== userId) throw new NotFoundError('Sale not found.', 'SALE_NOT_FOUND');
+      const payment = await tx.salePayment.findFirst({ where: { id: paymentId, saleId } });
+      if (!payment) throw new NotFoundError('Payment not found.', 'PAYMENT_NOT_FOUND');
+
+      const oldAmount = roundMoney(Number(payment.amount));
+      const newAmount = input.amount === undefined ? oldAmount : roundMoney(input.amount);
+      const netTotal = roundMoney(Number(sale.totalPrice) - Number(sale.refundedAmount));
+      const paidBefore = roundMoney(Number(sale.paidAmount));
+      const paidAfter = roundMoney(paidBefore - oldAmount + newAmount);
+      if (paidAfter > netTotal) {
+        throw new BadRequestError(
+          'Corrected payment would exceed the sale total.',
+          'PAYMENT_EXCEEDS_SALE_TOTAL'
+        );
+      }
+      const dueBefore = roundMoney(Math.max(netTotal - paidBefore, 0));
+      const dueAfter = roundMoney(Math.max(netTotal - paidAfter, 0));
+
+      const updated = await tx.salePayment.update({
+        where: { id: payment.id },
+        data: {
+          ...(input.amount !== undefined ? { amount: newAmount } : {}),
+          ...(input.method !== undefined ? { method: input.method } : {}),
+          ...(input.transferRef !== undefined ? { transferRef: input.transferRef } : {}),
+          ...(input.paidAt !== undefined ? { paidAt: input.paidAt } : {}),
+        },
+      });
+      await tx.saleRecord.update({
+        where: { id: sale.id },
+        data: {
+          paidAmount: paidAfter,
+          dueAmount: dueAfter,
+          paymentStatus: computeStatus(netTotal, paidAfter, sale.dueDate),
+        },
+      });
+      await reconcileInstallmentsAfterPaymentChange(
+        tx,
+        sale.id,
+        payment.note,
+        roundMoney(newAmount - oldAmount),
+        dueBefore,
+        dueAfter
+      );
+      await salesAuditService.record(tx, {
+        sellerId: userId,
+        actorId: userId,
+        action: 'PAYMENT_UPDATED',
+        entityType: 'PAYMENT',
+        entityId: payment.id,
+        saleId: sale.id,
+        customerId: sale.customerId,
+        reason: input.reason,
+        before: { payment, saleDueAmount: dueBefore, salePaidAmount: paidBefore },
+        after: { payment: updated, saleDueAmount: dueAfter, salePaidAmount: paidAfter },
+      });
+      if (sale.customerId) await recomputeCustomer(tx, userId, sale.customerId);
+      return salesRepository.findByIdTx(tx, sale.id);
+    });
+  },
+
+  voidPayment: async (
+    userId: string,
+    saleId: string,
+    paymentId: string,
+    input: VoidPaymentInput
+  ) => {
+    await salesService.getById(userId, saleId); // authorization before entering the transaction
+    return prisma.$transaction(async tx => {
+      const sale = await lockSaleForUpdate(tx, saleId);
+      if (sale.sellerId !== userId) throw new NotFoundError('Sale not found.', 'SALE_NOT_FOUND');
+      const payment = await tx.salePayment.findFirst({ where: { id: paymentId, saleId } });
+      if (!payment) throw new NotFoundError('Payment not found.', 'PAYMENT_NOT_FOUND');
+
+      const amount = roundMoney(Number(payment.amount));
+      const netTotal = roundMoney(Number(sale.totalPrice) - Number(sale.refundedAmount));
+      const paidBefore = roundMoney(Number(sale.paidAmount));
+      const paidAfter = roundMoney(Math.max(paidBefore - amount, 0));
+      const dueBefore = roundMoney(Math.max(netTotal - paidBefore, 0));
+      const dueAfter = roundMoney(Math.max(netTotal - paidAfter, 0));
+
+      await tx.salePayment.delete({ where: { id: payment.id } });
+      await tx.saleRecord.update({
+        where: { id: sale.id },
+        data: {
+          paidAmount: paidAfter,
+          dueAmount: dueAfter,
+          paymentStatus: computeStatus(netTotal, paidAfter, sale.dueDate),
+        },
+      });
+      await reconcileInstallmentsAfterPaymentChange(
+        tx,
+        sale.id,
+        payment.note,
+        -amount,
+        dueBefore,
+        dueAfter
+      );
+      await salesAuditService.record(tx, {
+        sellerId: userId,
+        actorId: userId,
+        action: 'PAYMENT_VOIDED',
+        entityType: 'PAYMENT',
+        entityId: payment.id,
+        saleId: sale.id,
+        customerId: sale.customerId,
+        reason: input.reason,
+        before: { payment, saleDueAmount: dueBefore, salePaidAmount: paidBefore },
+        after: { saleDueAmount: dueAfter, salePaidAmount: paidAfter },
+      });
+      if (sale.customerId) await recomputeCustomer(tx, userId, sale.customerId);
+      return salesRepository.findByIdTx(tx, sale.id);
     });
   },
 
