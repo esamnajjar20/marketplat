@@ -54,12 +54,14 @@ var EventTypes = []string{
 	outboxevents.UserActivityEvent,
 	outboxevents.FollowedActivityEvent,
 	outboxevents.SavedSearchMatchEvent,
+	outboxevents.MarketplaceOrderEvent,
 	outboxevents.CacheGenerationBumpEvent,
 }
 
 var notificationFanoutEventTypes = []string{
 	outboxevents.FollowedActivityEvent,
 	outboxevents.SavedSearchMatchEvent,
+	outboxevents.MarketplaceOrderEvent,
 }
 
 type Config struct {
@@ -272,7 +274,7 @@ func (w *Worker) processOne(ctx context.Context) (bool, error) {
 }
 
 func isNotificationFanoutEvent(eventType string) bool {
-	return eventType == outboxevents.SavedSearchMatchEvent || eventType == outboxevents.FollowedActivityEvent
+	return outboxevents.IsNotificationFanoutEvent(eventType)
 }
 
 // runNotificationFanoutLoop runs independently from event execution so a large

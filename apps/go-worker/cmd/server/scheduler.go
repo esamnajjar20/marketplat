@@ -291,6 +291,9 @@ func (s *server) invokeScheduledJob(ctx context.Context, apiBaseURL, name, dateK
 		}
 		return nil
 	}
+	if handled, _ := s.runNativeScheduledJob(ctx, name, dateKey); handled {
+		return nil
+	}
 	return s.invokeAPIScheduledJob(ctx, apiBaseURL, name, dateKey)
 }
 

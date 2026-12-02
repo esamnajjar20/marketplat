@@ -19,6 +19,7 @@ func TestEventTypesAreExplicitAndSupported(t *testing.T) {
 		outboxevents.UserActivityEvent,
 		outboxevents.FollowedActivityEvent,
 		outboxevents.SavedSearchMatchEvent,
+		outboxevents.MarketplaceOrderEvent,
 		outboxevents.CacheGenerationBumpEvent,
 	}
 	if len(EventTypes) != len(want) {
@@ -176,6 +177,9 @@ func TestNotificationFanoutEventAllowlist(t *testing.T) {
 	}
 	if !isNotificationFanoutEvent(outboxevents.FollowedActivityEvent) {
 		t.Fatal("followed-activity notifications must use the durable fan-out path")
+	}
+	if !isNotificationFanoutEvent(outboxevents.MarketplaceOrderEvent) {
+		t.Fatal("marketplace-order events require notification fan-out")
 	}
 	if isNotificationFanoutEvent(outboxevents.UserActivityEvent) || isNotificationFanoutEvent(outboxevents.CacheGenerationBumpEvent) {
 		t.Fatal("events without notification rows must not be claimed for notification fan-out")

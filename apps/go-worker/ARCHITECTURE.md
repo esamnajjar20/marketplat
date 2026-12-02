@@ -39,6 +39,19 @@ Rule of thumb: a handler authenticates, validates the body, and delegates to an
    `s.executeLockedJob(w, r, lockedJob{...})`.
 4. Register the route in `server.routes()` and add auth/body tests next to the others.
 
+## Native vs. delegated scheduled jobs
+
+`invokeScheduledJob` runs a job natively in Go only when it is listed in
+`nativeScheduledJobs()` (`scheduler_native.go`): `cleanup-tokens`,
+`seller-response-metrics`, `expire-open-requests`, and `cleanup-media-assets`
+(only when Cloudinary credentials are configured on Go), plus the opt-in
+`appointment-reminders` (`GO_WORKER_APPOINTMENT_REMINDERS_ENABLED=true`, requires the Go
+push-dispatch worker and `GO_WORKER_API_URL`; advisory lock `731904309`). Native runs use the same
+advisory-lock IDs as Express. If a native run fails, the scheduler falls back to
+the Express adapter for that job. Jobs with Express-owned post-commit effects
+(SSE/unread cache, ads cache bump) or an Express-side retention env stay on the
+adapter; `TestNativeScheduledJobsAreKnownAndGuarded` pins that boundary.
+
 ## Job locking contract
 
 `executeLockedJob` = local in-process gate → dedicated connection → `pg_try_advisory_lock`

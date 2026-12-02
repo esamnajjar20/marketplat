@@ -152,6 +152,8 @@ func run(ctx context.Context, db *sql.DB, request Request, cacheConfig *rediswir
 		err = processSavedSearchMatch(ctx, tx, event)
 	case FollowedActivityEvent:
 		err = processFollowedActivity(ctx, tx, event)
+	case MarketplaceOrderEvent:
+		err = processMarketplaceOrder(ctx, tx, event)
 	case CacheGenerationBumpEvent:
 		err = processCacheGenerationBump(ctx, tx, event, cacheConfig, cachePool)
 	default:
@@ -161,7 +163,7 @@ func run(ctx context.Context, db *sql.DB, request Request, cacheConfig *rediswir
 		return Result{}, err
 	}
 
-	requiresNotificationFanout := event.EventType == SavedSearchMatchEvent || event.EventType == FollowedActivityEvent
+	requiresNotificationFanout := IsNotificationFanoutEvent(event.EventType)
 	keepLeaseForExpress := shouldKeepNotificationFanoutLease(event.EventType, request)
 	ack, err := tx.ExecContext(ctx, `
 		UPDATE "outbox_events"
@@ -193,8 +195,13 @@ func run(ctx context.Context, db *sql.DB, request Request, cacheConfig *rediswir
 // publication and releases the event lease so its independent fan-out worker
 // (or Express recovery worker) can claim it immediately after commit.
 func shouldKeepNotificationFanoutLease(eventType string, request Request) bool {
-	requiresFanout := eventType == SavedSearchMatchEvent || eventType == FollowedActivityEvent
-	return requiresFanout && !request.DeferNotificationFanout
+	return IsNotificationFanoutEvent(eventType) && !request.DeferNotificationFanout
+}
+
+// IsNotificationFanoutEvent reports whether the event commits notification rows
+// that Express must publish (SSE/unread cache) after the Go transaction.
+func IsNotificationFanoutEvent(eventType string) bool {
+	return eventType == SavedSearchMatchEvent || eventType == FollowedActivityEvent || eventType == MarketplaceOrderEvent
 }
 
 // LoadNotifications returns one keyset page of durable notification rows for an

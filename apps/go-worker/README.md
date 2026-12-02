@@ -181,7 +181,7 @@ The API can independently route `sessions`, `rate limits`, `pub/sub`, `queues`, 
 The Go Outbox worker is disabled by default. After deploying the Go and API
 versions together, set `GO_WORKER_OUTBOX_ENABLED=true` on the Go service and
 keep `GO_WORKER_URL` plus `GO_WORKER_TOKEN` configured on the API. Go claims
-only the four event types implemented in `internal/outboxevents`; if an
+only the five event types implemented in `internal/outboxevents`; if an
 unrecognized pending event type appears, the protected status endpoint reports
 Go as not eligible and the Express worker keeps consuming the queue. Both
 consumers use the same PostgreSQL `SKIP LOCKED` claim and `lockedBy` lease
