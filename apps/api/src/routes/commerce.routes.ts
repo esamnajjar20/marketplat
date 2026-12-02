@@ -5,6 +5,7 @@ import { productsRouter } from '../modules/commerce/products';
 import { marketplaceOrdersRouter } from '../modules/commerce/marketplace-orders';
 import { productCategoriesRouter } from '../modules/commerce/product-categories';
 import { promotionsRouter } from '../modules/commerce/promotions';
+import { couponsRouter } from '../modules/commerce/coupons';
 import { collectionsRouter } from '../modules/commerce/collections';
 import { salesRouter, installmentsRouter, publicSalesStatsRouter } from '../modules/commerce/sales';
 import { customersRouter } from '../modules/commerce/customers';
@@ -22,6 +23,8 @@ export function registerCommerceRoutes(router: Router): void {
   // here (public consumers see effects via products' effectivePrice
   // fields instead).
   router.use('/promotions', promotionsRouter);
+  // Store coupon codes redeemed at POS checkout (sales create takes couponCode).
+  router.use('/coupons', couponsRouter);
   // COLLECTIONS (P1): owner CRUD + membership under /collections, plus
   // two public storefront reads (/collections/store/:storeId and
   // /collections/:id/products) — see collections.routes.ts's doc

@@ -1105,6 +1105,7 @@ model StoreDetails {
   storeType          StoreType         @relation(fields: [storeTypeId], references: [id])
   products           Product[]
   promotions         Promotion[]
+  coupons            Coupon[]
   followers          StoreFollower[]
   collections        StoreCollection[]
   marketplaceOrders  MarketplaceOrder[]
@@ -1269,6 +1270,32 @@ model Promotion {
   @@index([storeId, createdAt, id])
   @@index([productId, startsAt, endsAt])
   @@map("promotions")
+}
+
+// Store coupon code redeemed at POS checkout (sales.service.ts create). Percentage
+// or fixed discount on the cart subtotal; usageCount is bumped atomically inside
+// the sale transaction and released when the sale is deleted.
+model Coupon {
+  id            String       @id @default(cuid())
+  storeId       String
+  code          String       @db.VarChar(32)
+  description   String?      @db.VarChar(200)
+  discountType  DiscountType
+  discountValue Decimal      @db.Decimal(10, 2)
+  minPurchase   Decimal?     @db.Decimal(10, 2)
+  startsAt      DateTime?
+  endsAt        DateTime?
+  maxUses       Int?
+  usageCount    Int          @default(0)
+  isActive      Boolean      @default(true)
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+  store         StoreDetails @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  sales         SaleRecord[]
+
+  @@unique([storeId, code])
+  @@index([storeId, isActive])
+  @@map("coupons")
 }
 
 // COLLECTIONS (P1): lets a store owner group products into named
@@ -2500,6 +2527,13 @@ model SaleRecord {
   paidAmount         Decimal           @default(0) @db.Decimal(10, 2)
   dueAmount          Decimal           @default(0) @db.Decimal(10, 2)
   refundedAmount     Decimal           @default(0) @db.Decimal(10, 2)
+  // Coupon applied at POS checkout; couponDiscount is already subtracted from totalPrice.
+  couponId           String?
+  couponCode         String?
+  couponDiscount     Decimal           @default(0) @db.Decimal(10, 2)
+  // Loyalty points spent on this sale; loyaltyDiscount is already subtracted from totalPrice.
+  loyaltyPointsRedeemed Int            @default(0)
+  loyaltyDiscount    Decimal           @default(0) @db.Decimal(10, 2)
   dueDate            DateTime?
   note               String?
   internalNote       String?
@@ -2516,6 +2550,7 @@ model SaleRecord {
   seller         User              @relation("SellerSales", fields: [sellerId], references: [id], onDelete: Cascade)
   store          StoreDetails?     @relation(fields: [storeId], references: [id], onDelete: SetNull)
   customer       Customer?         @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  coupon         Coupon?           @relation(fields: [couponId], references: [id], onDelete: SetNull)
   payments       SalePayment[]
   returns        SaleReturn[]
   installments   SaleInstallment[]
@@ -2662,6 +2697,9 @@ model Customer {
   totalSpent      Decimal      @default(0) @db.Decimal(10, 2)
   totalDue        Decimal      @default(0) @db.Decimal(10, 2)
   purchaseCount   Int          @default(0)
+  // Derived balance: earned floor((totalSpent - totalDue) / 10) minus the points
+  // redeemed on sales; refreshed by recomputeCustomer.
+  loyaltyPoints   Int          @default(0)
   lastPurchaseAt  DateTime?
   firstPurchaseAt DateTime?
   isVip           Boolean      @default(false)

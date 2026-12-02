@@ -50,6 +50,8 @@ export const createSaleSchema = z.object({
       costPrice: money.optional().nullable(),
       currency: z.string().trim().min(3).max(8).default('ILS'),
       customerId: z.string().min(1).optional(),
+      couponCode: z.string().trim().min(3).max(32).optional(),
+      redeemPoints: z.coerce.number().int().positive().max(1_000_000).optional(),
       buyerName: z.string().trim().min(1).max(160),
       buyerPhone: z.string().trim().max(40).optional().nullable(),
       paymentStatus: z.nativeEnum(SalePaymentStatus).optional(),

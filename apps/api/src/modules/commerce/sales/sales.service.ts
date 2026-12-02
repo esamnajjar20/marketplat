@@ -5,6 +5,9 @@ import { Prisma, SalePaymentStatus } from '@prisma/client';
 import { salesRepository } from './sales.repository';
 import { invoicesService } from './invoices.service';
 import { customersService } from '../customers/customers.service';
+import { computeLoyaltyPoints, loyaltyPointsValue } from '../customers/loyalty';
+import { couponsService } from '../coupons/coupons';
+import { allocateDiscount } from '../coupons/coupons-math';
 import { salesAuditService } from './sales-audit.service';
 import { requireStoreAccess } from '../stores/store-members.service';
 import {
@@ -343,6 +346,21 @@ const ensureEntityOwnership = async (userId: string, input: CreateSaleInput) => 
   };
 };
 
+// Spread a cart-level discount over the POS line totals (the sum stays exact).
+const applyCartDiscount = (
+  pos: { items: Array<{ lineTotal: number }>; total: number },
+  discount: number
+) => {
+  const shares = allocateDiscount(
+    pos.items.map(item => item.lineTotal),
+    discount
+  );
+  pos.items.forEach((item, i) => {
+    item.lineTotal = roundMoney(item.lineTotal - shares[i]);
+  });
+  pos.total = roundMoney(pos.total - discount);
+};
+
 const resolveCustomer = async (
   tx: Prisma.TransactionClient,
   sellerId: string,
@@ -386,12 +404,21 @@ const recomputeCustomer = async (
   const totalSpent =
     Number(aggregate._sum.totalPrice ?? 0) - Number(aggregate._sum.refundedAmount ?? 0);
   const totalDue = Number(aggregate._sum.dueAmount ?? 0);
+  const redeemed = await tx.saleRecord.aggregate({
+    where: { sellerId, customerId },
+    _sum: { loyaltyPointsRedeemed: true },
+  });
   await tx.customer.update({
     where: { id: customerId },
     data: {
       totalSpent,
       totalDue,
       purchaseCount: aggregate._count._all,
+      loyaltyPoints: computeLoyaltyPoints(
+        totalSpent,
+        totalDue,
+        redeemed._sum.loyaltyPointsRedeemed ?? 0
+      ),
       firstPurchaseAt: aggregate._min.soldAt,
       lastPurchaseAt: aggregate._max.soldAt,
     },
@@ -641,6 +668,29 @@ export const salesService = {
     const entity = pos
       ? { storeId: pos.storeId, costPrice: null, imageUrl: pos.items[0]?.imageUrl ?? null }
       : await ensureEntityOwnership(userId, input);
+    // Coupon: POS carts only. The discount is spread over the line totals, so item
+    // totals, returns and margins keep summing to the sale total.
+    let appliedCoupon: { id: string; code: string; discount: number } | null = null;
+    if (input.couponCode) {
+      if (!pos)
+        throw new BadRequestError('Coupons apply to POS carts only.', 'COUPON_POS_ONLY');
+      const resolved = await couponsService.resolve(pos.storeId, input.couponCode, pos.total);
+      applyCartDiscount(pos, resolved.discount);
+      appliedCoupon = { id: resolved.coupon.id, code: resolved.coupon.code, discount: resolved.discount };
+    }
+    // Loyalty redemption: POS carts only, applied after the coupon. The balance itself
+    // is verified under the customer row lock inside the transaction.
+    let redeemedPoints = 0;
+    let loyaltyDiscount = 0;
+    if (input.redeemPoints) {
+      if (!pos)
+        throw new BadRequestError('Points apply to POS carts only.', 'LOYALTY_POS_ONLY');
+      loyaltyDiscount = loyaltyPointsValue(input.redeemPoints);
+      if (loyaltyDiscount > pos.total)
+        throw new BadRequestError('Points exceed the cart total.', 'LOYALTY_EXCEEDS_TOTAL');
+      redeemedPoints = input.redeemPoints;
+      applyCartDiscount(pos, loyaltyDiscount);
+    }
     const costTracking = await salesService.getCostSettings(userId);
     const effectiveCostPrice = costTracking.enabled ? entity.costPrice : null;
     const total =
@@ -655,6 +705,15 @@ export const salesService = {
     return prisma
       .$transaction(async tx => {
         const customer = await resolveCustomer(tx, userId, input);
+        if (redeemedPoints) {
+          if (!customer)
+            throw new BadRequestError('Redeeming points needs a customer.', 'LOYALTY_CUSTOMER_REQUIRED');
+          const locked = await tx.$queryRaw<Array<{ loyaltyPoints: number }>>(
+            Prisma.sql`SELECT "loyaltyPoints" FROM "sales_customers" WHERE "id" = ${customer.id} FOR UPDATE`
+          );
+          if (!locked.length || locked[0].loyaltyPoints < redeemedPoints)
+            throw new BadRequestError('Not enough loyalty points.', 'INSUFFICIENT_LOYALTY_POINTS');
+        }
         const invoiceNumber = await invoicesService.nextInvoiceNumber(tx, userId);
         const dueAmount = roundMoney(total - initialPaid);
         const status = computeStatus(total, initialPaid, input.dueDate);
@@ -680,8 +739,19 @@ export const salesService = {
             ? `${manualItems[0].title} + ${manualItems.length - 1} أصناف`
             : input.entityTitle;
 
+        if (appliedCoupon) await couponsService.consume(tx, appliedCoupon.id);
         const sale = await salesRepository.create(tx, {
           seller: { connect: { id: userId } },
+          ...(appliedCoupon
+            ? {
+                coupon: { connect: { id: appliedCoupon.id } },
+                couponCode: appliedCoupon.code,
+                couponDiscount: appliedCoupon.discount,
+              }
+            : {}),
+          ...(redeemedPoints
+            ? { loyaltyPointsRedeemed: redeemedPoints, loyaltyDiscount }
+            : {}),
           ...(entity.storeId ? { store: { connect: { id: entity.storeId } } } : {}),
           ...(customer ? { customer: { connect: { id: customer.id } } } : {}),
           ...(input.serviceRequestId
@@ -1109,6 +1179,7 @@ export const salesService = {
         reason: reason ?? null,
         before: fullSale,
       });
+      if (sale.couponId) await couponsService.release(tx, sale.couponId);
       await salesRepository.delete(tx, sale.id);
       if (sale.customerId) await recomputeCustomer(tx, userId, sale.customerId);
     });
