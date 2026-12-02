@@ -270,6 +270,10 @@ export default function CustomersScreen() {
             {item.totalSpent != null ? <Text tone="brand" strong>إجمالي المشتريات: {formatMoney(item.totalSpent)}</Text> : null}
             {item.totalDue != null ? <Text tone="muted">المبلغ المستحق: {formatMoney(item.totalDue)}</Text> : null}
             {item.purchaseCount != null ? <Text tone="muted" size={12}>عدد المشتريات: {item.purchaseCount}</Text> : null}
+            {editing?.id !== item.id ? <View style={{ flexDirection: 'row', gap: spacing.sm }}>
+              <View style={{ flex: 1 }}><PrimaryButton label="مبيعاته" size="sm" variant="secondary" onPress={() => pushOnce({ pathname: '/my-sales', params: { q: item.phone || item.name } })} /></View>
+              <View style={{ flex: 1 }}><PrimaryButton label="بيع جديد" size="sm" onPress={() => pushOnce({ pathname: '/sale-create', params: { customerId: item.id, customerName: item.name, customerPhone: item.phone ?? '' } })} /></View>
+            </View> : null}
             {editing?.id === item.id ? <View style={{ gap: spacing.sm }}>
               <Field label="اسم العميل" value={editing.name} onChangeText={value => setEditing(old => old ? { ...old, name: value } : old)} />
               <Field label="الهاتف" value={editing.phone} onChangeText={value => setEditing(old => old ? { ...old, phone: value } : old)} keyboardType="phone-pad" />

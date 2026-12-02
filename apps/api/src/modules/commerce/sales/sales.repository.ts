@@ -25,6 +25,17 @@ export const salesRepository = {
       ...(query.entityType ? { entityType: query.entityType } : {}),
       ...(query.customerId ? { customerId: query.customerId } : {}),
       ...(query.storeId ? { storeId: query.storeId } : {}),
+      ...(query.q
+        ? {
+            OR: [
+              { buyerName: { contains: query.q, mode: 'insensitive' as const } },
+              { buyerPhone: { contains: query.q } },
+              { entityTitle: { contains: query.q, mode: 'insensitive' as const } },
+              { invoiceNumber: { contains: query.q, mode: 'insensitive' as const } },
+              { customer: { is: { address: { contains: query.q, mode: 'insensitive' as const } } } },
+            ],
+          }
+        : {}),
       ...(query.from || query.to
         ? {
             soldAt: {

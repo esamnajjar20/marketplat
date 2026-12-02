@@ -9,7 +9,7 @@ jest.mock('../../src/modules/commerce/sales/sales-audit.service', () => ({
 }));
 const mockTx = {
   $queryRaw: jest.fn(),
-  customer: { update: jest.fn(), delete: jest.fn() },
+  customer: { findUnique: jest.fn(), update: jest.fn(), delete: jest.fn() },
 };
 jest.mock('../../src/config/prisma', () => ({
   prisma: { $transaction: jest.fn(async (fn: (tx: unknown) => Promise<unknown>) => fn(mockTx)) },
@@ -51,6 +51,32 @@ describe('customersService', () => {
   it('prevents duplicate phone numbers inside one seller ledger', async () => {
     (customersRepository.findByPhone as jest.Mock).mockResolvedValue({ id: 'existing' });
     await expect(customersService.create('u1', { name: 'Ali', phone: '0591234567', tags: [] })).rejects.toThrow(ConflictError);
+  });
+
+  it('locks the customer and audits the really stored before-state on update', async () => {
+    mockTx.$queryRaw.mockResolvedValue([{ id: 'c1' }]);
+    mockTx.customer.findUnique.mockResolvedValue({ id: 'c1', name: 'Old', note: null });
+    mockTx.customer.update.mockResolvedValue({ id: 'c1', name: 'New', note: null });
+
+    await customersService.update('u1', 'c1', { name: 'New' });
+
+    expect(mockTx.$queryRaw).toHaveBeenCalled();
+    expect(salesAuditService.record).toHaveBeenCalledWith(
+      mockTx,
+      expect.objectContaining({
+        action: 'CUSTOMER_UPDATED',
+        before: { name: 'Old' },
+        after: { name: 'New' },
+      })
+    );
+  });
+
+  it('rejects an update when the customer is not found under the lock', async () => {
+    mockTx.$queryRaw.mockResolvedValue([]);
+    await expect(customersService.update('u1', 'missing', { name: 'New' })).rejects.toMatchObject({
+      code: 'CUSTOMER_NOT_FOUND',
+    });
+    expect(mockTx.customer.update).not.toHaveBeenCalled();
   });
 
   it('deletes a customer without debt and records a snapshot in the audit log', async () => {

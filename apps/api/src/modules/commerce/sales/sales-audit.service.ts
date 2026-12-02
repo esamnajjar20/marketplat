@@ -9,10 +9,12 @@ export type SalesAuditAction =
   | 'INSTALLMENT_DELETED'
   | 'SALE_UPDATED'
   | 'SALE_DELETED'
+  | 'RETURN_VOIDED'
+  | 'INSTALLMENTS_SCHEDULED'
   | 'CUSTOMER_UPDATED'
   | 'CUSTOMER_DELETED';
 
-export type SalesAuditEntity = 'PAYMENT' | 'INSTALLMENT' | 'SALE' | 'CUSTOMER';
+export type SalesAuditEntity = 'PAYMENT' | 'INSTALLMENT' | 'SALE' | 'CUSTOMER' | 'RETURN';
 
 type AuditClient = Prisma.TransactionClient | typeof prisma;
 

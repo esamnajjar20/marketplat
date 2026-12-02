@@ -2,7 +2,7 @@ import { useAppTheme } from '@/theme/ThemeProvider';
 import { AppText as Text } from '@/components/ui/AppText';
 import { AccessiblePressable as Pressable } from '@/components/AccessiblePressable';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { View } from 'react-native';
+import { Linking, View } from 'react-native';
 import { BrandRefreshControl } from '@/components/ui/BrandRefreshControl';
 import { Spinner, ListEmpty, ListStaleError, PaginatedFooter, Notice, PageShell, PrimaryButton, SectionCard } from '@/components/ui';
 import { router } from 'expo-router';
@@ -13,11 +13,13 @@ import type { SaleRecord } from '@/features/sales/sales.api';
 import { fontSizes, spacing, fontWeights } from '@/theme/tokens';
 import { formatSafeDate } from '@/lib/date-format';
 import { formatMoney } from '@/lib/formatters';
+import { telUrl, whatsappUrl } from '@/lib/contact-links';
 import { usePaginatedList } from '@/hooks/usePaginatedList';
 import { AppFlashList } from '@/components/ui/AppFlashList';
 import { ListGapMd } from '@/components/ui/ListSeparator';
 
 const money = (n: unknown, c = 'ILS') => formatMoney(n, c);
+const openContact = (url: string) => { void Linking.openURL(url).catch(() => undefined); };
 
 export default function DebtsScreen() {
   const { colors } = useAppTheme();
@@ -145,6 +147,10 @@ export default function DebtsScreen() {
                 تاريخ الاستحقاق:{' '}
                 {sale.dueDate ? formatSafeDate(sale.dueDate, 'date') : 'غير محدد'}
               </Text>
+              {sale.buyerPhone ? <View style={{ flexDirection: 'row', gap: spacing.sm }}>
+                <View style={{ flex: 1 }}><PrimaryButton label="اتصال" size="sm" variant="secondary" onPress={() => openContact(telUrl(sale.buyerPhone as string))} /></View>
+                <View style={{ flex: 1 }}><PrimaryButton label="واتساب" size="sm" variant="secondary" onPress={() => openContact(whatsappUrl(sale.buyerPhone as string))} /></View>
+              </View> : null}
               <Text tone="brand" strong>عرض تفاصيل البيع ←</Text>
             </SectionCard>
           </Pressable>

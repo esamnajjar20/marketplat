@@ -35,7 +35,7 @@ const tx = {
   customer: { findFirst: jest.fn(), create: jest.fn(), update: jest.fn() },
   saleRecord: { update: jest.fn(), findUnique: jest.fn(), findMany: jest.fn(), aggregate: jest.fn(), delete: jest.fn() },
   salePayment: { findUnique: jest.fn(), findFirst: jest.fn(), update: jest.fn(), delete: jest.fn() },
-  saleReturn: { findUnique: jest.fn() },
+  saleReturn: { findUnique: jest.fn(), findFirst: jest.fn(), delete: jest.fn() },
   salesAuditEntry: { create: jest.fn() },
   stockMovement: { create: jest.fn() },
   product: { update: jest.fn() },
@@ -636,5 +636,227 @@ describe('salesService.debtOverview', () => {
       summary: null, debts: debtRows, failures: { summary: true, debts: false },
     });
     summarySpy.mockRestore();
+  });
+});
+
+describe('salesService edits, return cancellation and installment scheduling', () => {
+  const item = {
+    id: 'item-1', entityType: 'FREE', productId: null, quantity: 2, unitPrice: 50, lineTotal: 100,
+    returnedQuantity: 0, returns: [],
+  };
+  const sale = {
+    id: 'sale-1', sellerId: 'user-1', customerId: null, totalPrice: 100, refundedAmount: 0,
+    paidAmount: 40, dueAmount: 60, dueDate: null, items: [item],
+  };
+  const lockedSale = (overrides: Record<string, unknown> = {}) => {
+    const next = { ...sale, ...overrides };
+    (salesRepository.findById as jest.Mock).mockResolvedValue(next);
+    (tx.saleRecord.findUnique as jest.Mock).mockResolvedValue(next);
+    return next;
+  };
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    (tx.$queryRaw as jest.Mock).mockReset();
+    (tx.$queryRaw as jest.Mock).mockResolvedValue([{ id: 'sale-1' }]);
+    (prisma.$transaction as jest.Mock).mockImplementation(async (fn: any) => fn(tx));
+    (salesRepository.findByIdTx as jest.Mock).mockResolvedValue({ id: 'sale-1' });
+    (tx.saleInstallment.findMany as jest.Mock).mockResolvedValue([]);
+    lockedSale();
+  });
+
+  it('edits price and quantity, recomputes the balance and audits the stored values', async () => {
+    (tx.saleRecord.update as jest.Mock).mockResolvedValue({
+      id: 'sale-1', customerId: null, quantity: 2, unitPrice: 60, totalPrice: 120, dueAmount: 80, paymentStatus: 'PARTIAL',
+    });
+
+    await salesService.update('user-1', 'sale-1', { unitPrice: 60, quantity: 2, reason: 'price typo' });
+
+    expect(tx.saleItem.update).toHaveBeenCalledWith({
+      where: { id: 'item-1' },
+      data: { quantity: 2, unitPrice: 60, lineTotal: 120 },
+    });
+    expect(tx.saleRecord.update).toHaveBeenCalledWith({
+      where: { id: 'sale-1' },
+      data: expect.objectContaining({ totalPrice: 120, dueAmount: 80, paymentStatus: 'PARTIAL' }),
+    });
+    expect(tx.salesAuditEntry.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        action: 'SALE_UPDATED', reason: 'price typo',
+        after: expect.objectContaining({ totalPrice: 120, unitPrice: 60 }),
+      }),
+    });
+  });
+
+  it('rejects price edits on multi-item sales, sales with returns and discounted sales', async () => {
+    lockedSale({ items: [item, { ...item, id: 'item-2' }] });
+    await expect(
+      salesService.update('user-1', 'sale-1', { unitPrice: 10, reason: 'typo fix' })
+    ).rejects.toMatchObject({ code: 'SALE_EDIT_MULTI_ITEM' });
+
+    lockedSale({ refundedAmount: 10 });
+    await expect(
+      salesService.update('user-1', 'sale-1', { quantity: 3, reason: 'typo fix' })
+    ).rejects.toMatchObject({ code: 'SALE_EDIT_HAS_RETURNS' });
+
+    lockedSale({ items: [{ ...item, lineTotal: 90 }] });
+    await expect(
+      salesService.update('user-1', 'sale-1', { unitPrice: 10, reason: 'typo fix' })
+    ).rejects.toMatchObject({ code: 'SALE_EDIT_HAS_DISCOUNT' });
+    expect(tx.saleRecord.update).not.toHaveBeenCalled();
+  });
+
+  it('rejects a new total below what was already collected', async () => {
+    await expect(
+      salesService.update('user-1', 'sale-1', { unitPrice: 10, reason: 'typo fix' })
+    ).rejects.toMatchObject({ code: 'SALE_TOTAL_BELOW_PAID' });
+  });
+
+  it('rejects a new balance smaller than the open installments', async () => {
+    (tx.saleInstallment.findMany as jest.Mock).mockResolvedValue([{ amount: 50, paidAmount: 0 }]);
+    await expect(
+      salesService.update('user-1', 'sale-1', { unitPrice: 30, reason: 'typo fix' })
+    ).rejects.toMatchObject({ code: 'SALE_TOTAL_BELOW_INSTALLMENTS' });
+  });
+
+  it('adjusts product stock when the quantity of a linked sale changes', async () => {
+    const productItem = { ...item, entityType: 'PRODUCT', productId: 'p1' };
+    lockedSale({ items: [productItem] });
+    (tx.$queryRaw as jest.Mock)
+      .mockResolvedValueOnce([{ id: 'sale-1' }])
+      .mockResolvedValueOnce([{ id: 'p1', storeId: 's1', stockQuantity: 10, status: 'ACTIVE' }]);
+    (tx.saleRecord.update as jest.Mock).mockResolvedValue({ id: 'sale-1', customerId: null });
+
+    await salesService.update('user-1', 'sale-1', { quantity: 5, reason: 'bought more' });
+
+    expect(tx.product.update).toHaveBeenCalledWith({
+      where: { id: 'p1' },
+      data: expect.objectContaining({ stockQuantity: 7 }),
+    });
+    expect(tx.stockMovement.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({ delta: -3, reason: 'SALE_EDIT:sale-1:item-1' }),
+    });
+  });
+
+  it('refuses a quantity increase beyond available stock', async () => {
+    lockedSale({ items: [{ ...item, entityType: 'PRODUCT', productId: 'p1' }] });
+    (tx.$queryRaw as jest.Mock)
+      .mockResolvedValueOnce([{ id: 'sale-1' }])
+      .mockResolvedValueOnce([{ id: 'p1', storeId: 's1', stockQuantity: 2, status: 'ACTIVE' }]);
+    await expect(
+      salesService.update('user-1', 'sale-1', { quantity: 5, reason: 'bought more' })
+    ).rejects.toMatchObject({ code: 'INSUFFICIENT_STOCK' });
+    expect(tx.saleRecord.update).not.toHaveBeenCalled();
+  });
+
+  it('re-links the sale to another customer and refreshes both customers', async () => {
+    lockedSale({ customerId: 'old-c' });
+    (tx.customer.findFirst as jest.Mock).mockResolvedValue({ id: 'new-c', name: 'Sara', phone: '0599' });
+    (tx.saleRecord.aggregate as jest.Mock).mockResolvedValue({
+      _sum: { totalPrice: 0, refundedAmount: 0, dueAmount: 0 }, _count: { _all: 0 }, _min: {}, _max: {},
+    });
+    (tx.customer.update as jest.Mock).mockResolvedValue({});
+    (tx.saleRecord.update as jest.Mock).mockResolvedValue({ id: 'sale-1', customerId: 'new-c' });
+
+    await salesService.update('user-1', 'sale-1', { customerId: 'new-c', reason: 'wrong customer' });
+
+    expect(tx.saleRecord.update).toHaveBeenCalledWith({
+      where: { id: 'sale-1' },
+      data: expect.objectContaining({ customerId: 'new-c', buyerName: 'Sara', buyerPhone: '0599' }),
+    });
+    expect(tx.customer.update).toHaveBeenCalledTimes(2);
+  });
+
+  describe('removeReturn', () => {
+    const ret = {
+      id: 'ret-1', saleId: 'sale-1', itemId: 'item-1', quantity: 1, refundAmount: 30, restockedToInventory: true,
+    };
+    const productSale = () =>
+      lockedSale({
+        totalPrice: 100, refundedAmount: 30, paidAmount: 70, dueAmount: 0,
+        items: [{ ...item, entityType: 'PRODUCT', productId: 'p1', returnedQuantity: 1 }],
+      });
+
+    it('cancels a return: reverses stock, restores the refund balance and audits', async () => {
+      productSale();
+      (tx.saleReturn.findFirst as jest.Mock).mockResolvedValue(ret);
+      (tx.$queryRaw as jest.Mock)
+        .mockResolvedValueOnce([{ id: 'sale-1' }])
+        .mockResolvedValueOnce([{ id: 'p1', storeId: 's1', stockQuantity: 5, status: 'ACTIVE' }]);
+
+      await salesService.removeReturn('user-1', 'sale-1', 'ret-1', { reason: 'entered by mistake' });
+
+      expect(tx.product.update).toHaveBeenCalledWith({
+        where: { id: 'p1' },
+        data: expect.objectContaining({ stockQuantity: 4 }),
+      });
+      expect(tx.saleItem.update).toHaveBeenCalledWith({
+        where: { id: 'item-1' },
+        data: { returnedQuantity: { decrement: 1 } },
+      });
+      expect(tx.saleReturn.delete).toHaveBeenCalledWith({ where: { id: 'ret-1' } });
+      expect(tx.saleRecord.update).toHaveBeenCalledWith({
+        where: { id: 'sale-1' },
+        data: { refundedAmount: 0, dueAmount: 30, paymentStatus: 'PARTIAL' },
+      });
+      expect(tx.salesAuditEntry.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({ action: 'RETURN_VOIDED', entityId: 'ret-1', reason: 'entered by mistake' }),
+      });
+    });
+
+    it('refuses when the returned units were already sold again', async () => {
+      productSale();
+      (tx.saleReturn.findFirst as jest.Mock).mockResolvedValue(ret);
+      (tx.$queryRaw as jest.Mock)
+        .mockResolvedValueOnce([{ id: 'sale-1' }])
+        .mockResolvedValueOnce([{ id: 'p1', storeId: 's1', stockQuantity: 0, status: 'ACTIVE' }]);
+      await expect(
+        salesService.removeReturn('user-1', 'sale-1', 'ret-1', { reason: 'entered by mistake' })
+      ).rejects.toMatchObject({ code: 'RETURN_STOCK_ALREADY_SOLD' });
+      expect(tx.saleReturn.delete).not.toHaveBeenCalled();
+    });
+
+    it('refuses a return that belongs to another sale', async () => {
+      (tx.saleReturn.findFirst as jest.Mock).mockResolvedValue(null);
+      await expect(
+        salesService.removeReturn('user-1', 'sale-1', 'ret-x', { reason: 'not mine' })
+      ).rejects.toMatchObject({ code: 'RETURN_NOT_FOUND' });
+    });
+  });
+
+  describe('scheduleInstallments', () => {
+    const due = new Date('2099-01-01');
+
+    it('numbers new installments after the existing ones and audits them', async () => {
+      (tx.saleInstallment.findMany as jest.Mock).mockResolvedValue([
+        { installmentNo: 1, amount: 20, paidAmount: 0 },
+      ]);
+      await salesService.scheduleInstallments('user-1', 'sale-1', {
+        installments: [{ amount: 30, dueDate: due }],
+      });
+      expect(tx.saleInstallment.createMany).toHaveBeenCalledWith({
+        data: [expect.objectContaining({ saleId: 'sale-1', installmentNo: 2, amount: 30 })],
+      });
+      expect(tx.salesAuditEntry.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({ action: 'INSTALLMENTS_SCHEDULED', saleId: 'sale-1' }),
+      });
+    });
+
+    it('rejects installments that exceed the amount due', async () => {
+      (tx.saleInstallment.findMany as jest.Mock).mockResolvedValue([
+        { installmentNo: 1, amount: 20, paidAmount: 0 },
+      ]);
+      await expect(
+        salesService.scheduleInstallments('user-1', 'sale-1', { installments: [{ amount: 50, dueDate: due }] })
+      ).rejects.toMatchObject({ code: 'INSTALLMENTS_EXCEED_DUE' });
+      expect(tx.saleInstallment.createMany).not.toHaveBeenCalled();
+    });
+
+    it('rejects scheduling on a fully paid sale', async () => {
+      lockedSale({ paidAmount: 100, dueAmount: 0 });
+      await expect(
+        salesService.scheduleInstallments('user-1', 'sale-1', { installments: [{ amount: 10, dueDate: due }] })
+      ).rejects.toMatchObject({ code: 'SALE_NOTHING_DUE' });
+    });
   });
 });

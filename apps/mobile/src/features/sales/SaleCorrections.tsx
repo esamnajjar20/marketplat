@@ -50,23 +50,54 @@ const auditLabels: Record<SalesAuditEntryRow['action'], string> = {
   PAYMENT_VOIDED: 'إلغاء دفعة',
   INSTALLMENT_UPDATED: 'تعديل قسط',
   INSTALLMENT_DELETED: 'حذف قسط',
+  INSTALLMENTS_SCHEDULED: 'جدولة أقساط',
   SALE_UPDATED: 'تعديل بيع',
   SALE_DELETED: 'حذف بيع',
+  RETURN_VOIDED: 'إلغاء مرتجع',
   CUSTOMER_UPDATED: 'تعديل عميل',
   CUSTOMER_DELETED: 'حذف عميل',
 };
 
 const REASON_HELP = 'اكتب سبب التعديل (3 أحرف على الأقل). يُحفظ في سجل لا يمكن تغييره أو حذفه.';
 
+const FIELD_LABELS: Record<string, string> = {
+  amount: 'المبلغ', method: 'وسيلة الدفع', transferRef: 'مرجع التحويل', paidAt: 'تاريخ الدفع',
+  buyerName: 'اسم المشتري', buyerPhone: 'هاتف المشتري', note: 'ملاحظات', internalNote: 'ملاحظة داخلية',
+  dueDate: 'تاريخ الاستحقاق', soldAt: 'تاريخ البيع', unitPrice: 'سعر الوحدة', quantity: 'الكمية',
+  totalPrice: 'الإجمالي', dueAmount: 'المتبقي', customerId: 'العميل',
+  name: 'الاسم', phone: 'الهاتف', email: 'البريد', address: 'العنوان',
+};
+const MONEY_FIELDS = new Set(['amount', 'unitPrice', 'totalPrice', 'dueAmount']);
+const DATE_FIELDS = new Set(['paidAt', 'dueDate', 'soldAt']);
+type Snapshot = Record<string, unknown>;
+
+function diffLines(before: Snapshot | null | undefined, after: Snapshot | null | undefined, currency: string): string[] {
+  const show = (key: string, value: unknown) => {
+    if (value === null || value === undefined || value === '') return '—';
+    if (MONEY_FIELDS.has(key)) return formatMoney(value as number | string, currency);
+    if (DATE_FIELDS.has(key)) return formatDate(String(value), 'date');
+    if (key === 'method') return domainLabel('paymentMethod', String(value), String(value));
+    return String(value);
+  };
+  const keys = Object.keys({ ...(before ?? {}), ...(after ?? {}) }).filter(key => FIELD_LABELS[key]);
+  return keys
+    .filter(key => JSON.stringify(before?.[key]) !== JSON.stringify(after?.[key]))
+    .map(key => `${FIELD_LABELS[key]}: ${show(key, before?.[key])} ← ${show(key, after?.[key])}`);
+}
+
 function describeChange(entry: SalesAuditEntryRow, currency: string): string {
-  const before = entry.before as { payment?: { amount?: unknown }; amount?: unknown; dueDate?: unknown } | null | undefined;
-  const after = entry.after as { payment?: { amount?: unknown }; amount?: unknown; dueDate?: unknown } | null | undefined;
-  if (entry.action === 'PAYMENT_UPDATED' && before?.payment && after?.payment)
-    return `المبلغ: ${formatMoney(before.payment.amount, currency)} ← ${formatMoney(after.payment.amount, currency)}`;
-  if (entry.action === 'PAYMENT_VOIDED' && before?.payment) return `المبلغ الملغى: ${formatMoney(before.payment.amount, currency)}`;
-  if (entry.action === 'INSTALLMENT_UPDATED' && before && after)
-    return `القسط: ${formatMoney(before.amount, currency)} ← ${formatMoney(after.amount, currency)}`;
-  if (entry.action === 'INSTALLMENT_DELETED' && before) return `قيمة القسط المحذوف: ${formatMoney(before.amount, currency)}`;
+  const before = entry.before as Snapshot | null | undefined;
+  const after = entry.after as Snapshot | null | undefined;
+  if (entry.action === 'PAYMENT_UPDATED')
+    return diffLines(before?.payment as Snapshot | undefined, after?.payment as Snapshot | undefined, currency).join('\n');
+  if (entry.action === 'PAYMENT_VOIDED' && before?.payment)
+    return `المبلغ الملغى: ${formatMoney((before.payment as Snapshot).amount as number | string, currency)}`;
+  if (entry.action === 'INSTALLMENT_UPDATED') return diffLines(before, after, currency).join('\n');
+  if (entry.action === 'INSTALLMENT_DELETED' && before) return `قيمة القسط المحذوف: ${formatMoney(before.amount as number | string, currency)}`;
+  if (entry.action === 'RETURN_VOIDED' && before?.return)
+    return `الاسترداد الملغى: ${formatMoney((before.return as Snapshot).refundAmount as number | string, currency)}`;
+  if (entry.action === 'INSTALLMENTS_SCHEDULED' && Array.isArray(after?.added)) return `أُضيف ${after.added.length} قسط`;
+  if (entry.action === 'SALE_UPDATED' || entry.action === 'CUSTOMER_UPDATED') return diffLines(before, after, currency).join('\n');
   return '';
 }
 

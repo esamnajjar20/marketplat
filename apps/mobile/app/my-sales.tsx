@@ -4,10 +4,11 @@ import { AppText as Text } from '@/components/ui/AppText';
 import { AccessiblePressable as Pressable } from '@/components/AccessiblePressable';
 import { AppHeader, EmptyState, ErrorState, LoadingState, PageShell } from '@/components/ui';
 import { useCallback, useEffect, useRef, useState, useMemo } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { BrandRefreshControl } from '@/components/ui/BrandRefreshControl';
 import { ScreenFrame } from '@/components/ui/ScreenFrame';
 
+import { useLocalSearchParams } from 'expo-router';
 import { pushOnce } from '@/lib/navigation';
 import { fontSizes, radius, spacing, fontWeights, insets } from '@/theme/tokens';
 import { useAuthSession, useAuthStatus, useAuthUser } from '@/features/auth/AuthContext';
@@ -66,6 +67,14 @@ export default function MySalesScreen() {
     const userId = user?.id;
     const [period, setPeriod] = useState<SalesPeriod>('month');
     const [status, setStatus] = useState<SalePaymentStatus | 'ALL'>('ALL');
+    const params = useLocalSearchParams<{ q?: string | string[] }>();
+    const initialQuery = (Array.isArray(params.q) ? params.q[0] : params.q) ?? '';
+    const [searchInput, setSearchInput] = useState(initialQuery);
+    const [search, setSearch] = useState(initialQuery.trim());
+    useEffect(() => {
+        const timer = setTimeout(() => setSearch(searchInput.trim()), 400);
+        return () => clearTimeout(timer);
+    }, [searchInput]);
     const [summary, setSummary] = useState<SalesSummary | null>(null);
     const [summaryLoading, setSummaryLoading] = useState(true);
     const [summaryError, setSummaryError] = useState('');
@@ -74,13 +83,13 @@ export default function MySalesScreen() {
     const [refreshingSummary, setRefreshingSummary] = useState(false);
     const summaryControllerRef = useRef<AbortController | null>(null);
     const list = usePaginatedList<SaleRecord>({
-        key: `sales:${user?.id ?? 'guest'}:${status}`,
+        key: `sales:${user?.id ?? 'guest'}:${status}:${search}`,
         pageSize: 15,
         enabled: Boolean(accessToken && user && !isRestoring),
         fetchPage: async (page, signal) => {
             if (!accessToken)
                 throw new Error('سجّل الدخول لعرض مبيعاتك.');
-            const result = await fetchSales(accessToken, page, status === 'ALL' ? undefined : status, user?.id, signal);
+            const result = await fetchSales(accessToken, page, status === 'ALL' ? undefined : status, user?.id, signal, search);
             return {
                 items: result.items, meta: result.meta
             };
@@ -133,7 +142,7 @@ export default function MySalesScreen() {
     }, [refreshList, loadSummary]);
     if (!user)
         return <PageShell title="مبيعاتي"><EmptyState title="مبيعاتي" description="سجّل الدخول لعرض سجل مبيعاتك." actionLabel="تسجيل الدخول" onAction={() => pushOnce('/login')}/></PageShell>;
-    return <ScreenFrame><AppHeader title="مبيعاتي"/><AppFlashList ItemSeparatorComponent={ListGapLg} data={list.items} keyExtractor={(sale) => sale.id} renderItem={() => null} contentContainerStyle={s.content} refreshControl={<BrandRefreshControl refreshing={list.refreshing || refreshingSummary} onRefresh={() => void refreshAll()} />} ListHeaderComponent={<>
+    return <ScreenFrame><AppHeader title="مبيعاتي" right={<Pressable accessibilityRole="button" accessibilityLabel="بيع جديد" onPress={() => pushOnce('/sale-create')} style={s.newSale}><Text style={s.newSaleText}>+ بيع جديد</Text></Pressable>}/><AppFlashList ItemSeparatorComponent={ListGapLg} data={list.items} keyExtractor={(sale) => sale.id} renderItem={() => null} contentContainerStyle={s.content} refreshControl={<BrandRefreshControl refreshing={list.refreshing || refreshingSummary} onRefresh={() => void refreshAll()} />} ListHeaderComponent={<>
     
     <Text style={s.subtitle}>سجل عمليات البيع والمدفوعات والمبالغ المستحقة.</Text>
     <Text style={s.sectionTitle}>ملخص المبيعات</Text>
@@ -148,10 +157,11 @@ export default function MySalesScreen() {
         <View style={s.metric}><Text style={s.metricLabel}>المبالغ المستردة</Text><Text style={s.metricValue}>{money(visibleSummary.totalRefunded)}</Text></View>
       </View> : null}
       <View style={s.listHeading}><Text style={s.sectionTitle}>سجل عمليات البيع</Text><Text style={s.count}>{list.items.length ? `المعروض ${list.items.length}` : 'لا توجد نتائج'}</Text></View>
+      <TextInput accessibilityLabel="بحث في المبيعات" value={searchInput} onChangeText={setSearchInput} placeholder="ابحث بالاسم أو الهاتف أو العنوان أو رقم الفاتورة" placeholderTextColor={colors.muted} returnKeyType="search" style={s.search} />
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.filterRow}>{statusOptions.map(option => <Pressable key={option.value} accessibilityRole="button" accessibilityLabel={`فلتر الحالة: ${option.label}`} accessibilityState={{ selected: status === option.value }} onPress={() => setStatus(option.value)} style={[s.filter, status === option.value && s.filterActive]}><Text style={[s.filterText, status === option.value && s.filterTextActive]}>{option.label}</Text></Pressable>)}</ScrollView>
       {summaryError ? <Text style={s.error}>{summaryError}</Text> : null}{list.error ? <Pressable accessibilityRole="button" onPress={() => void list.retry()}><Text style={s.error}>{list.error} — إعادة المحاولة</Text></Pressable> : null}
       </>}
-ListEmptyComponent={list.error ? <ErrorState title="تعذر تحميل المبيعات" description={list.error} onAction={() => void list.retry()} /> : <EmptyState title="لا توجد مبيعات هنا بعد" description="ستظهر عمليات البيع المسجلة في حسابك في هذه القائمة." />}
+ListEmptyComponent={list.error ? <ErrorState title="تعذر تحميل المبيعات" description={list.error} onAction={() => void list.retry()} /> : <EmptyState title={search ? 'لا توجد نتائج للبحث' : 'لا توجد مبيعات هنا بعد'} description={search ? 'جرّب اسمًا أو رقمًا آخر.' : 'ستظهر عمليات البيع المسجلة في حسابك في هذه القائمة.'} actionLabel={search ? undefined : 'بيع جديد'} onAction={search ? undefined : () => pushOnce('/sale-create')} />}
 renderItem={({ item: sale }: {
                 item: SaleRecord;
             }) => (<Pressable accessibilityRole="button" accessibilityLabel={`فتح تفاصيل بيع ${sale.entityTitle}، فاتورة ${sale.invoiceNumber || sale.id}`} onPress={() => pushOnce({ pathname: '/sales/[id]', params: { id: sale.id } })} style={({ pressed }) => [s.saleCard, pressed && { opacity: 0.78 }]}>
@@ -238,6 +248,13 @@ const createThemeS = (colors: ColorPalette) => StyleSheet.create({ content: {
         flexDirection: 'row', justifyContent: 'space-between', flexWrap: 'wrap', gap: spacing.sm, borderTopWidth: 1, borderTopColor: colors.border, paddingTop: spacing.md, marginTop: spacing.xxs
     }, amountLabel: {
         color: colors.muted, fontSize: fontSizes[12], fontWeight: fontWeights.bold
+    },
+    newSale: {
+        minHeight: 44, justifyContent: 'center', paddingHorizontal: spacing.md, borderRadius: radius.md, backgroundColor: colors.brand
+    }, newSaleText: {
+        color: colors.onBrand, fontWeight: fontWeights.bold, fontSize: fontSizes[13]
+    }, search: {
+        minHeight: 44, borderWidth: 1, borderColor: colors.controlBorder, borderRadius: radius.md, backgroundColor: colors.surface, color: colors.ink, paddingHorizontal: spacing.md, textAlign: 'right'
     },
     state: {
         alignItems: 'center', justifyContent: 'center', gap: spacing.md, padding: spacing.xl, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: radius.lg

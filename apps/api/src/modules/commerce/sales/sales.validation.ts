@@ -209,8 +209,19 @@ export const updateSaleSchema = z.object({
       internalNote: z.string().trim().max(2000).nullable().optional(),
       dueDate: z.coerce.date().nullable().optional(),
       soldAt: z.coerce.date().optional(),
+      customerId: z.string().min(1).nullable().optional(),
+      unitPrice: money.optional(),
+      quantity: z.coerce.number().int().positive().max(1_000_000).optional(),
+      // Mandatory when money, quantity or the linked customer changes (checked below).
+      reason: z.string().trim().min(3).max(500).optional(),
     })
-    .strict(),
+    .strict()
+    .refine(
+      b =>
+        !(b.unitPrice !== undefined || b.quantity !== undefined || b.customerId !== undefined) ||
+        !!b.reason,
+      { message: 'reason is required when price, quantity or customer changes.', path: ['reason'] }
+    ),
 });
 
 export const saleIdSchema = z.object({ params: z.object({ id: z.string().min(1) }) });
@@ -222,6 +233,7 @@ export const listSalesSchema = z.object({
       entityType: z.nativeEnum(SaleEntityType).optional(),
       customerId: z.string().optional(),
       storeId: z.string().optional(),
+      q: z.string().trim().max(100).optional(),
       from: z.coerce.date().optional(),
       to: z.coerce.date().optional(),
     })
@@ -274,13 +286,35 @@ export const removeSaleSchema = z.object({
   body: z.object({ reason: auditReasonSchema.optional() }).strict().default({}),
 });
 
+// saleId / customerId are optional: without a filter the seller gets their latest changes.
 export const auditLogQuerySchema = z.object({
-  query: paginationQuerySchema
-    .extend({
-      saleId: z.string().min(1).optional(),
-      customerId: z.string().min(1).optional(),
+  query: paginationQuerySchema.extend({
+    saleId: z.string().min(1).optional(),
+    customerId: z.string().min(1).optional(),
+  }),
+});
+
+export const removeReturnSchema = z.object({
+  params: z.object({ id: z.string().min(1), returnId: z.string().min(1) }),
+  body: z.object({ reason: auditReasonSchema }).strict(),
+});
+
+export const scheduleInstallmentsSchema = z.object({
+  params: z.object({ id: z.string().min(1) }),
+  body: z
+    .object({
+      installments: z
+        .array(
+          z.object({
+            amount: positiveMoney,
+            dueDate: z.coerce.date(),
+            note: z.string().trim().max(500).optional(),
+          })
+        )
+        .min(1)
+        .max(60),
     })
-    .refine(q => q.saleId || q.customerId, { message: 'saleId or customerId is required.' }),
+    .strict(),
 });
 
 export const returnSaleSchema = z.object({
@@ -323,6 +357,8 @@ export type AddPaymentInput = z.infer<typeof addPaymentSchema>['body'];
 export type UpdatePaymentInput = z.infer<typeof updatePaymentSchema>['body'];
 export type VoidPaymentInput = z.infer<typeof voidPaymentSchema>['body'];
 export type ReturnSaleInput = z.infer<typeof returnSaleSchema>['body'];
+export type RemoveReturnInput = z.infer<typeof removeReturnSchema>['body'];
+export type ScheduleInstallmentsInput = z.infer<typeof scheduleInstallmentsSchema>['body'];
 
 export const updateCostSettingsSchema = z.object({
   body: z.object({ enabled: z.boolean() }),

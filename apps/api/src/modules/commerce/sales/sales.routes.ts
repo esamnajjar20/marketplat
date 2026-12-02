@@ -32,3 +32,5 @@ salesRouter.post('/:id/payments', salesController.addPayment);
 salesRouter.patch('/:id/payments/:paymentId', salesController.updatePayment);
 salesRouter.delete('/:id/payments/:paymentId', salesController.voidPayment);
 salesRouter.post('/:id/return', salesController.addReturn);
+salesRouter.delete('/:id/returns/:returnId', salesController.removeReturn);
+salesRouter.post('/:id/installments', salesController.scheduleInstallments);

@@ -14,6 +14,8 @@ import {
   updatePaymentSchema,
   voidPaymentSchema,
   auditLogQuerySchema,
+  removeReturnSchema,
+  scheduleInstallmentsSchema,
   listSalesSchema,
   addPaymentSchema,
   returnSaleSchema,
@@ -250,6 +252,39 @@ export const salesController = {
         successResponse(
           'Return recorded',
           await salesService.addReturn(user.userId, parsed.params.id, parsed.body)
+        )
+      );
+    } catch (e) {
+      next(e);
+    }
+  },
+  removeReturn: async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const user = requireUser(req);
+      const parsed = removeReturnSchema.parse({ params: req.params, body: req.body });
+      res.json(
+        successResponse(
+          'Return cancelled',
+          await salesService.removeReturn(
+            user.userId,
+            parsed.params.id,
+            parsed.params.returnId,
+            parsed.body
+          )
+        )
+      );
+    } catch (e) {
+      next(e);
+    }
+  },
+  scheduleInstallments: async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const user = requireUser(req);
+      const parsed = scheduleInstallmentsSchema.parse({ params: req.params, body: req.body });
+      res.json(
+        successResponse(
+          'Installments scheduled',
+          await salesService.scheduleInstallments(user.userId, parsed.params.id, parsed.body)
         )
       );
     } catch (e) {

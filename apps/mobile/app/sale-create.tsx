@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { View } from 'react-native';
 import NetInfo from '@react-native-community/netinfo';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useAppTheme } from '@/theme/ThemeProvider';
 import { AppText as Text } from '@/components/ui/AppText';
 import { AccessiblePressable as Pressable } from '@/components/AccessiblePressable';
@@ -34,6 +34,14 @@ const money = (n: number) => formatMoney(n);
 const num = (value: string) => Number(normalizeNumericInput(value));
 const roundMoney = (value: number) => Math.round((value + Number.EPSILON) * 100) / 100;
 
+const dateAfter = (days: number) => {
+  const d = new Date(); d.setDate(d.getDate() + days);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+};
+const DATE_SHORTCUTS: Array<[string, number]> = [['بعد أسبوع', 7], ['بعد 15 يومًا', 15], ['بعد شهر', 30]];
+const CASH_CUSTOMER_NAME = 'عميل نقدي';
+
 function isValidDateOnly(value: string): boolean {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
   const [year, month, day] = value.split('-').map(Number);
@@ -53,6 +61,7 @@ export default function SaleCreateScreen() {
   const { colors } = useAppTheme();
   const { user } = useAuthUser();
   const { accessToken, csrfToken } = useAuthSession();
+  const params = useLocalSearchParams<{ customerId?: string; customerName?: string; customerPhone?: string }>();
   const [mode, setMode] = useState<'single' | 'multiple'>('single');
   const [singleEntityType, setSingleEntityType] = useState<SingleEntityType>('FREE');
   const [selectedEntityId, setSelectedEntityId] = useState('');
@@ -70,7 +79,11 @@ export default function SaleCreateScreen() {
   const [quantity, setQuantity] = useState('1');
   const [unitPrice, setUnitPrice] = useState('');
   const [lines, setLines] = useState<SaleLine[]>([makeLine(), makeLine()]);
-  const [paid, setPaid] = useState('0');
+  const [payMode, setPayMode] = useState<'full' | 'partial' | 'debt'>('full');
+  const [paid, setPaid] = useState('');
+  const [customerQuery, setCustomerQuery] = useState('');
+  const [entityQuery, setEntityQuery] = useState('');
+  const [pickedProduct, setPickedProduct] = useState<ProductSummary | null>(null);
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('CASH');
   const [mixedPayments, setMixedPayments] = useState(false);
   const [secondPaymentMethod, setSecondPaymentMethod] = useState<PaymentMethod>('JAWWAL_PAY');
@@ -82,6 +95,13 @@ export default function SaleCreateScreen() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const operationIdRef = useRef(createMobileOperationId('sale-create'));
+  const presetCustomerId = Array.isArray(params.customerId) ? params.customerId[0] : params.customerId;
+  const presetCustomerName = Array.isArray(params.customerName) ? params.customerName[0] : params.customerName;
+  const presetCustomerPhone = Array.isArray(params.customerPhone) ? params.customerPhone[0] : params.customerPhone;
+  useEffect(() => {
+    if (!presetCustomerId) return;
+    setCustomerId(presetCustomerId); setBuyer(presetCustomerName ?? ''); setPhone(presetCustomerPhone ?? '');
+  }, [presetCustomerId, presetCustomerName, presetCustomerPhone]);
 
   useEffect(() => {
     if (!accessToken) return;
@@ -109,6 +129,28 @@ export default function SaleCreateScreen() {
     return () => { active = false; };
   }, [accessToken, user?.id]);
 
+  useEffect(() => {
+    if (!accessToken || !modeCustomerPicker) return;
+    const controller = new AbortController();
+    const timer = setTimeout(() => {
+      void fetchCustomers(accessToken, customerQuery.trim(), 1, controller.signal, user?.id)
+        .then(result => { if (!controller.signal.aborted) setCustomers(result.items); })
+        .catch(() => { /* keep the last list; manual entry still works */ });
+    }, 350);
+    return () => { clearTimeout(timer); controller.abort(); };
+  }, [accessToken, modeCustomerPicker, customerQuery, user?.id]);
+
+  useEffect(() => {
+    if (!accessToken || singleEntityType !== 'PRODUCT') return;
+    const controller = new AbortController();
+    const timer = setTimeout(() => {
+      void fetchMyProducts(accessToken, entityQuery.trim(), { page: 1, limit: 30, signal: controller.signal })
+        .then(result => { if (!controller.signal.aborted) setProducts(result.items); })
+        .catch(() => { /* keep the last list */ });
+    }, 350);
+    return () => { clearTimeout(timer); controller.abort(); };
+  }, [accessToken, singleEntityType, entityQuery]);
+
   const parsedLines = useMemo(() => lines.map(line => ({
     title: line.title.trim(), quantity: num(line.quantity), unitPrice: num(line.unitPrice),
   })), [lines]);
@@ -117,20 +159,24 @@ export default function SaleCreateScreen() {
   const singleQuantity = num(quantity);
   const singleUnitPrice = num(unitPrice);
   const total = mode === 'multiple' ? roundMoney(multipleTotal) : roundMoney(singleQuantity * singleUnitPrice);
-  const parsedPaidAmount = num(paid || '0');
+  const parsedPaidAmount = payMode === 'full' ? total : payMode === 'debt' ? 0 : num(paid || '0');
   const dueAmount = roundMoney(Number.isFinite(parsedPaidAmount) ? Math.max(0, total - parsedPaidAmount) : 0);
-  const selectedProduct = products.find(item => item.id === selectedEntityId) ?? null;
+  const selectedProduct = (pickedProduct && pickedProduct.id === selectedEntityId ? pickedProduct : products.find(item => item.id === selectedEntityId)) ?? null;
   const selectedAd = ads.find(item => item.id === selectedEntityId) ?? null;
   const selectedService = services.find(item => item.id === selectedEntityId) ?? null;
-  const entityChoices = singleEntityType === 'PRODUCT' ? products : singleEntityType === 'AD' ? ads : singleEntityType === 'SERVICE' ? services : [];
+  const entityNeedle = entityQuery.trim().toLowerCase();
+  const entityChoices = singleEntityType === 'PRODUCT' ? products
+    : singleEntityType === 'AD' ? ads.filter(item => !entityNeedle || item.title.toLowerCase().includes(entityNeedle))
+    : singleEntityType === 'SERVICE' ? services.filter(item => !entityNeedle || item.title.toLowerCase().includes(entityNeedle)) : [];
 
   const selectEntityType = (kind: SingleEntityType) => {
-    setSingleEntityType(kind); setSelectedEntityId(''); setTitle(''); setUnitPrice(''); setError('');
+    setSingleEntityType(kind); setSelectedEntityId(''); setPickedProduct(null); setEntityQuery(''); setTitle(''); setUnitPrice(''); setError('');
   };
   const selectEntity = (id: string) => {
     setSelectedEntityId(id);
     if (singleEntityType === 'PRODUCT') {
       const item = products.find(value => value.id === id); if (!item) return;
+      setPickedProduct(item);
       setTitle(item.name); setUnitPrice(String(item.effectivePrice?.amount ?? item.effectivePrice?.price ?? item.discountPrice ?? item.price));
     } else if (singleEntityType === 'AD') {
       const item = ads.find(value => value.id === id); if (!item) return;
@@ -145,11 +191,22 @@ export default function SaleCreateScreen() {
   };
   const updateLine = (id: string, patch: Partial<SaleLine>) => setLines(current => current.map(line => line.id === id ? { ...line, ...patch } : line));
 
+  const resetForm = () => {
+    setSelectedEntityId(''); setPickedProduct(null); setEntityQuery(''); setCustomerId(''); setCustomerQuery(''); setModeCustomerPicker(false);
+    setTitle(''); setBuyer(''); setPhone(''); setQuantity('1'); setUnitPrice(''); setLines([makeLine(), makeLine()]);
+    setPayMode('full'); setPaid(''); setMixedPayments(false); setSecondPaymentAmount('');
+    setDueDate(''); setInstallmentCount('0'); setFirstInstallmentDate(''); setNote(''); setError('');
+  };
+
   const submit = async () => {
     if (!accessToken) { pushOnce('/login'); return; }
-    const paidAmount = num(paid);
-    if (buyer.trim().length < 2 || !Number.isFinite(paidAmount) || paidAmount < 0 || paidAmount > total) {
-      setError('تحقق من اسم المشتري والمبلغ المدفوع، ويجب ألا يتجاوز المدفوع إجمالي الفاتورة.'); return;
+    const paidAmount = roundMoney(parsedPaidAmount);
+    const buyerName = buyer.trim() || CASH_CUSTOMER_NAME;
+    if (buyer.trim().length === 1) { setError('اسم المشتري قصير جدًا. اتركه فارغًا للبيع النقدي.'); return; }
+    if (payMode !== 'full' && !buyer.trim() && !customerId) { setError('اكتب اسم المشتري أو اختر عميلًا مسجلًا عند البيع بالدين أو بدفعة جزئية.'); return; }
+    if (payMode === 'partial' && !(paidAmount > 0 && paidAmount < total)) { setError('الدفعة الجزئية يجب أن تكون أكبر من صفر وأقل من إجمالي الفاتورة.'); return; }
+    if (!Number.isFinite(paidAmount) || paidAmount < 0 || paidAmount > total) {
+      setError('تحقق من المبلغ المدفوع، ويجب ألا يتجاوز إجمالي الفاتورة.'); return;
     }
     if (mixedPayments) {
       const second = num(secondPaymentAmount);
@@ -200,7 +257,7 @@ export default function SaleCreateScreen() {
     })() : undefined;
     payload = {
       ...payload,
-      ...(customerId ? { customerId } : {}), buyerName: buyer.trim(), ...(phone.trim() ? { buyerPhone: phone.trim() } : {}),
+      ...(customerId ? { customerId } : {}), buyerName, ...(phone.trim() ? { buyerPhone: phone.trim() } : {}),
       paidAmount: roundMoney(paidAmount), paymentStatus: paidAmount === 0 ? 'UNPAID' : paidAmount >= lineTotal ? 'PAID' : 'PARTIAL',
       ...(dueAmount > 0 && dueDate ? { dueDate: new Date(`${dueDate}T12:00:00.000Z`).toISOString() } : {}),
       ...paymentFields, ...(installments ? { installments } : {}),
@@ -213,16 +270,19 @@ export default function SaleCreateScreen() {
         if (!user?.id) throw new Error('تعذر تحديد الحساب لحفظ البيع دون اتصال.');
         await enqueueOfflineCreate(String(user.id), operationId, 'create-sale', payload);
         operationIdRef.current = createMobileOperationId('sale-create');
+        resetForm();
         showToast('حُفظ البيع على الجهاز', 'لم يُسجّل البيع على الخادم بعد. سيُرسل عند عودة الإنترنت؛ لا تعتبره بيعًا مسجلًا حتى تظهر رسالة التأكيد.', 'info', { label: 'عرض العمليات', onPress: () => router.replace('/offline-queue') });
       } else {
         try {
           await createSale(payload, accessToken, csrfToken, operationId, user?.id);
           operationIdRef.current = createMobileOperationId('sale-create');
+          resetForm();
           showToast('تم تسجيل البيع', 'أكد الخادم تسجيل عملية البيع.', 'success', { label: 'عرض المبيعات', onPress: () => router.replace('/my-sales') });
         } catch (requestError) {
           if (requestError instanceof ApiError && requestError.status == null && user?.id) {
             await enqueueOfflineCreate(String(user.id), operationId, 'create-sale', payload);
             operationIdRef.current = createMobileOperationId('sale-create');
+            resetForm();
             showToast('حُفظ البيع للمزامنة', 'انقطع الاتصال قبل تأكيد النتيجة. احتُفظ بالمعرّف نفسه لمنع تكرار البيع، وسيؤكد التطبيق حالته بعد المزامنة.', 'warning', { label: 'عرض العمليات', onPress: () => router.replace('/offline-queue') });
             return;
           }
@@ -240,7 +300,7 @@ export default function SaleCreateScreen() {
     <View style={{ flexDirection: 'row', gap: spacing.md }}>{([{ value: 'single', label: 'بيع أحادي' }, { value: 'multiple', label: 'بيع متعدد الأصناف' }] as const).map(option => chip(option.label, mode === option.value, () => { setMode(option.value); setError(''); }, option.value))}</View>
     {mode === 'single' ? <>
       <Text tone="ink" strong>نوع العنصر</Text><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>{([['FREE','يدوي'],['PRODUCT','منتج'],['AD','إعلان'],['SERVICE','خدمة']] as [SingleEntityType,string][]).map(([value,label]) => chip(label, singleEntityType === value, () => selectEntityType(value), value))}</View>
-      {singleEntityType !== 'FREE' ? <><Text tone="ink" strong>اختر العنصر</Text>{referenceLoading ? <Notice tone="muted">جارٍ تحميل العناصر…</Notice> : null}<View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>{entityChoices.slice(0, 50).map(item => { const itemId = item.id; const label = 'name' in item ? item.name : item.title; return chip(label, selectedEntityId === itemId, () => selectEntity(itemId), itemId); })}</View>{entityChoices.length === 0 && !referenceLoading ? <Notice tone="muted">لا توجد عناصر متاحة في هذا القسم؛ اختر التسجيل اليدوي أو أضف عنصرًا أولًا.</Notice> : null}</> : null}
+      {singleEntityType !== 'FREE' ? <><Text tone="ink" strong>اختر العنصر</Text><Field label="بحث" value={entityQuery} onChangeText={setEntityQuery} placeholder="ابحث بالاسم" />{referenceLoading ? <Notice tone="muted">جارٍ تحميل العناصر…</Notice> : null}<View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>{entityChoices.slice(0, 50).map(item => { const itemId = item.id; const label = 'name' in item ? item.name : item.title; return chip(label, selectedEntityId === itemId, () => selectEntity(itemId), itemId); })}</View>{entityChoices.length === 0 && !referenceLoading ? <Notice tone="muted">لا توجد عناصر متاحة في هذا القسم؛ اختر التسجيل اليدوي أو أضف عنصرًا أولًا.</Notice> : null}</> : null}
       <Field label="اسم السلعة أو الخدمة المباعة" value={title} onChangeText={setTitle} maxLength={300} editable={singleEntityType === 'FREE'} placeholder="اسم السلعة" />
       <Field label="الكمية" value={quantity} onChangeText={value => setQuantity(normalizeNumericInput(value))} keyboardType="numeric" />
       <Field label="سعر الوحدة (شيكل)" value={unitPrice} onChangeText={value => setUnitPrice(normalizeNumericInput(value))} keyboardType="numeric" placeholder="0.00" />
@@ -256,15 +316,18 @@ export default function SaleCreateScreen() {
       <View style={{ padding: spacing.md, backgroundColor: colors.brandSoft, borderRadius: radius.md, gap: spacing.sm }}><Text style={{ color: colors.brandOnSoft, textAlign: 'right', fontWeight: fontWeights.bold }}>عدد الأصناف: {lines.length}</Text><Text style={{ color: colors.brandOnSoft, textAlign: 'right', fontWeight: fontWeights.bold, fontSize: fontSizes[18] }}>إجمالي الفاتورة: {money(total)}</Text></View>
     </>}
     <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}><Text tone="ink" strong>العميل</Text>{chip(modeCustomerPicker ? 'إخفاء العملاء' : 'اختيار عميل مسجل', modeCustomerPicker, () => setModeCustomerPicker(value => !value), 'customer-toggle')}</View>
-    {modeCustomerPicker ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>{customers.map(customer => chip(`${customer.name}${customer.phone ? ` · ${customer.phone}` : ''}`, customerId === customer.id, () => selectCustomer(customer), customer.id))}{customers.length === 0 ? <Text tone="muted">لا توجد نتائج في أول صفحة العملاء. يمكنك إدخال العميل يدويًا.</Text> : null}</View> : null}
-    <Field label="اسم المشتري" value={buyer} onChangeText={value => { setBuyer(value); setCustomerId(''); }} maxLength={160} placeholder="اسم المشتري" />
+    {modeCustomerPicker ? <Field label="بحث عن عميل" value={customerQuery} onChangeText={setCustomerQuery} placeholder="الاسم أو رقم الهاتف" /> : null}
+    {modeCustomerPicker ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>{customers.map(customer => chip(`${customer.name}${customer.phone ? ` · ${customer.phone}` : ''}`, customerId === customer.id, () => selectCustomer(customer), customer.id))}{customers.length === 0 ? <Text tone="muted">لا يوجد عميل مطابق. يمكنك إدخال الاسم يدويًا.</Text> : null}</View> : null}
+    <Field label="اسم المشتري (اختياري للبيع النقدي)" value={buyer} onChangeText={value => { setBuyer(value); setCustomerId(''); }} maxLength={160} placeholder={CASH_CUSTOMER_NAME} />
     <Field label="هاتف المشتري (اختياري)" value={phone} onChangeText={setPhone} keyboardType="phone-pad" maxLength={40} placeholder="رقم الهاتف" />
-    <Field label={`المبلغ المدفوع من إجمالي ${money(total)}`} value={paid} onChangeText={value => setPaid(normalizeNumericInput(value))} keyboardType="numeric" placeholder="0.00" />
-    {num(paid || '0') > 0 ? <><Text tone="ink" strong>وسيلة الدفع</Text><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>{PAYMENT_METHODS.map(method => chip(method.label, paymentMethod === method.value, () => setPaymentMethod(method.value), method.value))}</View>
+    <Text tone="ink" strong>الدفع</Text>
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>{([['full', 'مدفوع بالكامل'], ['partial', 'دفعة جزئية'], ['debt', 'دين']] as const).map(([value, label]) => chip(label, payMode === value, () => { setPayMode(value); setError(''); }, `pay-${value}`))}</View>
+    {payMode === 'partial' ? <Field label={`المبلغ المدفوع من إجمالي ${money(total)}`} value={paid} onChangeText={value => setPaid(normalizeNumericInput(value))} keyboardType="numeric" placeholder="0.00" /> : <Text tone="muted">{payMode === 'full' ? `سيُسجَّل تحصيل ${money(total)} كاملًا.` : 'لن يُسجَّل أي تحصيل، وسيظهر المبلغ كله في الديون.'}</Text>}
+    {parsedPaidAmount > 0 ? <><Text tone="ink" strong>وسيلة الدفع</Text><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>{PAYMENT_METHODS.map(method => chip(method.label, paymentMethod === method.value, () => setPaymentMethod(method.value), method.value))}</View>
       {chip(mixedPayments ? 'إلغاء تعدد وسائل الدفع' : 'توزيع المدفوع على وسيلتين', mixedPayments, () => setMixedPayments(value => !value), 'mixed-payment')}
-      {mixedPayments ? <><Field label="المبلغ عبر الوسيلة الثانية" value={secondPaymentAmount} onChangeText={value => setSecondPaymentAmount(normalizeNumericInput(value))} keyboardType="numeric" placeholder="0.00" /><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>{PAYMENT_METHODS.filter(method => method.value !== paymentMethod).map(method => chip(method.label, secondPaymentMethod === method.value, () => setSecondPaymentMethod(method.value), `second-${method.value}`))}</View><Text tone="muted">المبلغ الأول: {money(Math.max(0, num(paid) - num(secondPaymentAmount)))} · المبلغ الثاني: {money(Math.max(0, num(secondPaymentAmount)))}</Text></> : null}
+      {mixedPayments ? <><Field label="المبلغ عبر الوسيلة الثانية" value={secondPaymentAmount} onChangeText={value => setSecondPaymentAmount(normalizeNumericInput(value))} keyboardType="numeric" placeholder="0.00" /><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>{PAYMENT_METHODS.filter(method => method.value !== paymentMethod).map(method => chip(method.label, secondPaymentMethod === method.value, () => setSecondPaymentMethod(method.value), `second-${method.value}`))}</View><Text tone="muted">المبلغ الأول: {money(Math.max(0, parsedPaidAmount - num(secondPaymentAmount)))} · المبلغ الثاني: {money(Math.max(0, num(secondPaymentAmount)))}</Text></> : null}
     </> : null}
-    {dueAmount > 0 ? <><Field label="تاريخ استحقاق الرصيد (اختياري، YYYY-MM-DD)" value={dueDate} onChangeText={setDueDate} placeholder="2026-12-01" /><Field label="عدد الأقساط (0 بدون تقسيط)" value={installmentCount} onChangeText={value => setInstallmentCount(normalizeNumericInput(value))} keyboardType="numeric" placeholder="0" />{num(installmentCount) > 0 ? <Field label="تاريخ أول قسط (YYYY-MM-DD)" value={firstInstallmentDate} onChangeText={setFirstInstallmentDate} placeholder="2026-12-01" /> : null}<Text tone="muted">الرصيد المتبقي: {money(dueAmount)}{num(installmentCount) > 0 ? ` · قسط تقريبي: ${money(dueAmount / Math.max(1, num(installmentCount)))}` : ''}</Text></> : null}
+    {dueAmount > 0 ? <><Field label="تاريخ استحقاق الرصيد (اختياري، YYYY-MM-DD)" value={dueDate} onChangeText={setDueDate} placeholder="2026-12-01" /><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>{DATE_SHORTCUTS.map(([label, days]) => chip(label, dueDate === dateAfter(days), () => setDueDate(dateAfter(days)), `due-${days}`))}</View><Field label="عدد الأقساط (0 بدون تقسيط)" value={installmentCount} onChangeText={value => setInstallmentCount(normalizeNumericInput(value))} keyboardType="numeric" placeholder="0" />{num(installmentCount) > 0 ? <><Field label="تاريخ أول قسط (YYYY-MM-DD)" value={firstInstallmentDate} onChangeText={setFirstInstallmentDate} placeholder="2026-12-01" /><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>{DATE_SHORTCUTS.map(([label, days]) => chip(label, firstInstallmentDate === dateAfter(days), () => setFirstInstallmentDate(dateAfter(days)), `first-${days}`))}</View></> : null}<Text tone="muted">الرصيد المتبقي: {money(dueAmount)}{num(installmentCount) > 0 ? ` · قسط تقريبي: ${money(dueAmount / Math.max(1, num(installmentCount)))}` : ''}</Text></> : null}
     <Field label="ملاحظات (اختياري)" value={note} onChangeText={setNote} maxLength={1000} multiline placeholder="ملاحظات البيع" />
     {referenceError ? <Notice tone="muted">{referenceError}</Notice> : null}
     {error ? <Text tone="danger">{error}</Text> : null}

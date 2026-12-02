@@ -56,8 +56,8 @@ function unwrap<T>(response: Envelope<T>, fallback: string): T {
   if (response?.success !== true || response.data === undefined) throw new Error(response?.message || fallback);
   return response.data;
 }
-export async function fetchSales(token: string, page = 1, status?: SalePaymentStatus, ownerId?: string | null, signal?: AbortSignal): Promise<SalesPage> {
-  const params = buildFilterParams({ page, limit: 15, status }, { profile: 'salesBrowse' });
+export async function fetchSales(token: string, page = 1, status?: SalePaymentStatus, ownerId?: string | null, signal?: AbortSignal, q = ''): Promise<SalesPage> {
+  const params = buildFilterParams({ page, limit: 15, status, q: q.trim() || undefined }, { profile: 'salesBrowse' });
   const data = unwrap(await apiRequest<Envelope<SalesPage>>(`/api/v1/sales?${params}`, { token, signal, cacheOwnerId: ownerId ?? undefined }), 'تعذر تحميل المبيعات.');
   if (!Array.isArray(data.items) || !data.meta) throw new Error('استجابة المبيعات غير صالحة.');
   return data;

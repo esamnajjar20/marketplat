@@ -298,7 +298,7 @@ export const FILTER_PROFILES = {
   providerAnalytics: { keys: ['period'], params: ['period'] },
   activity: { keys: ['group', 'q'], params: ['group', 'q', 'type', 'page', 'limit'] },
   salesCostProducts: { keys: ['q'], params: ['q', 'page', 'limit'] },
-  salesBrowse: { keys: ['status', 'entityType', 'customerId', 'storeId', 'from', 'to'], params: ['status', 'entityType', 'customerId', 'storeId', 'from', 'to', 'page', 'limit'] },
+  salesBrowse: { keys: ['status', 'entityType', 'customerId', 'storeId', 'q', 'from', 'to'], params: ['status', 'entityType', 'customerId', 'storeId', 'q', 'from', 'to', 'page', 'limit'] },
   salesReports: { keys: ['status', 'from', 'to'], params: ['status', 'from', 'to', 'storeId', 'page', 'limit'] },
   salesChart: { keys: ['from', 'to', 'period'], params: ['from', 'to', 'period'] },
   marketplaceOrders: { keys: ['status'], params: ['status', 'page', 'limit'] },

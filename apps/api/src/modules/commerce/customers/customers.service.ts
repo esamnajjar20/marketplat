@@ -1,4 +1,4 @@
-import { Prisma } from '@prisma/client';
+import { Prisma, Customer } from '@prisma/client';
 import { prisma } from '../../../config/prisma';
 import { salesAuditService } from '../sales/sales-audit.service';
 import { customersRepository } from './customers.repository';
@@ -62,8 +62,6 @@ export const customersService = {
     });
   },
   update: async (sellerId: string, id: string, input: UpdateCustomerInput) => {
-    const customer = await customersRepository.findBySellerAndId(sellerId, id);
-    if (!customer) throw new NotFoundError('Customer not found.', 'CUSTOMER_NOT_FOUND');
     const phone = input.phone === undefined ? undefined : normalizePhone(input.phone);
     if (phone) {
       const existing = await customersRepository.findByPhone(sellerId, phone);
@@ -77,8 +75,15 @@ export const customersService = {
       ...input,
       ...(input.phone !== undefined ? { phone } : {}),
     };
-    const changedKeys = Object.keys(data) as Array<keyof typeof customer>;
+    const changedKeys = Object.keys(data) as Array<keyof Customer>;
     return prisma.$transaction(async tx => {
+      // Lock, then read: the audit "before" must be what is really stored, not a pre-transaction snapshot.
+      const locked = await tx.$queryRaw<Array<{ id: string }>>(
+        Prisma.sql`SELECT "id" FROM "sales_customers" WHERE "id" = ${id} AND "sellerId" = ${sellerId} FOR UPDATE`
+      );
+      if (!locked.length) throw new NotFoundError('Customer not found.', 'CUSTOMER_NOT_FOUND');
+      const before = await tx.customer.findUnique({ where: { id } });
+      if (!before) throw new NotFoundError('Customer not found.', 'CUSTOMER_NOT_FOUND');
       const updated = await tx.customer.update({ where: { id }, data });
       await salesAuditService.record(tx, {
         sellerId,
@@ -87,7 +92,7 @@ export const customersService = {
         entityType: 'CUSTOMER',
         entityId: id,
         customerId: id,
-        before: Object.fromEntries(changedKeys.map(k => [k, customer[k]])),
+        before: Object.fromEntries(changedKeys.map(k => [k, before[k]])),
         after: Object.fromEntries(changedKeys.map(k => [k, updated[k]])),
       });
       return updated;

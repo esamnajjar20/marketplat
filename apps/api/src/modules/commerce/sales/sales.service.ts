@@ -15,6 +15,8 @@ import {
   UpdatePaymentInput,
   VoidPaymentInput,
   ReturnSaleInput,
+  RemoveReturnInput,
+  ScheduleInstallmentsInput,
   UpdateCostSettingsInput,
   UpdateProductCostInput,
   ReportQuery,
@@ -914,12 +916,116 @@ export const salesService = {
     // payment fields from a pre-transaction snapshot could otherwise overwrite
     // a payment/return committed while this edit was waiting to write.
     await salesService.getById(userId, id); // preserve the usual not-found path
+    const { reason, customerId, unitPrice, quantity, ...plain } = input;
     return prisma.$transaction(async tx => {
       const sale = await lockSaleForUpdate(tx, id);
       if (sale.sellerId !== userId) throw new NotFoundError('Sale not found.', 'SALE_NOT_FOUND');
+      const data: Prisma.SaleRecordUncheckedUpdateInput = { ...plain };
       const dueDate = input.dueDate === undefined ? sale.dueDate : input.dueDate;
-      const netTotal = Number(sale.totalPrice) - Number(sale.refundedAmount);
-      const changedKeys = Object.keys(input) as Array<keyof typeof input>;
+      const paid = roundMoney(Number(sale.paidAmount));
+      let totalPrice = roundMoney(Number(sale.totalPrice));
+
+      // Re-link the sale to another customer (or detach it).
+      let newCustomerId: string | null | undefined;
+      if (customerId !== undefined) {
+        if (customerId !== null) {
+          const customer = await tx.customer.findFirst({
+            where: { id: customerId, sellerId: userId },
+          });
+          if (!customer) throw new NotFoundError('Customer not found.', 'CUSTOMER_NOT_FOUND');
+          if (plain.buyerName === undefined) data.buyerName = customer.name;
+          if (plain.buyerPhone === undefined && customer.phone) data.buyerPhone = customer.phone;
+        }
+        newCustomerId = customerId;
+        data.customerId = customerId;
+      }
+
+      // Price / quantity: only for a plain single-line sale, so no line total, return or discount can drift.
+      if (unitPrice !== undefined || quantity !== undefined) {
+        if (sale.items.length !== 1)
+          throw new BadRequestError(
+            'Price and quantity can only be edited on a single-item sale.',
+            'SALE_EDIT_MULTI_ITEM'
+          );
+        const item = sale.items[0];
+        if (Number(sale.refundedAmount) > 0 || item.returnedQuantity > 0)
+          throw new BadRequestError(
+            'Cancel the returns before editing price or quantity.',
+            'SALE_EDIT_HAS_RETURNS'
+          );
+        if (
+          roundMoney(Number(item.unitPrice) * item.quantity) !== roundMoney(Number(item.lineTotal)) ||
+          roundMoney(Number(item.lineTotal)) !== totalPrice
+        )
+          throw new BadRequestError(
+            'This sale has a discount, so its price cannot be edited.',
+            'SALE_EDIT_HAS_DISCOUNT'
+          );
+        const nextQty = quantity ?? item.quantity;
+        const nextPrice = roundMoney(unitPrice ?? Number(item.unitPrice));
+        const nextTotal = roundMoney(nextPrice * nextQty);
+        if (nextTotal < paid)
+          throw new BadRequestError(
+            'The new total is lower than the amount already collected.',
+            'SALE_TOTAL_BELOW_PAID'
+          );
+        const nextDue = roundMoney(nextTotal - paid);
+        const openInstallments = await tx.saleInstallment.findMany({
+          where: { saleId: sale.id, status: { not: 'PAID' } },
+        });
+        const openAmount = roundMoney(
+          openInstallments.reduce(
+            (sum, row) => sum + Math.max(Number(row.amount) - Number(row.paidAmount ?? 0), 0),
+            0
+          )
+        );
+        if (openAmount > nextDue)
+          throw new BadRequestError(
+            'The remaining installments exceed the new balance. Edit the installments first.',
+            'SALE_TOTAL_BELOW_INSTALLMENTS'
+          );
+
+        const delta = nextQty - item.quantity;
+        if (delta !== 0 && item.entityType === 'PRODUCT' && item.productId) {
+          const product = await lockProduct(tx, item.productId, { allowDeleted: true });
+          if (product.stockQuantity !== null) {
+            const next = product.stockQuantity - delta;
+            if (next < 0)
+              throw new BadRequestError('Insufficient stock for this product.', 'INSUFFICIENT_STOCK');
+            await tx.stockMovement.create({
+              data: {
+                productId: product.id,
+                storeId: product.storeId,
+                changedByUserId: userId,
+                previousQuantity: product.stockQuantity,
+                newQuantity: next,
+                delta: -delta,
+                reason: `SALE_EDIT:${sale.id}:${item.id}`,
+              },
+            });
+            await tx.product.update({
+              where: { id: product.id },
+              data: { stockQuantity: next, availability: availabilityForStock(next) },
+            });
+          }
+        }
+        await tx.saleItem.update({
+          where: { id: item.id },
+          data: { quantity: nextQty, unitPrice: nextPrice, lineTotal: nextTotal },
+        });
+        data.quantity = nextQty;
+        data.unitPrice = nextPrice;
+        data.totalPrice = nextTotal;
+        totalPrice = nextTotal;
+      }
+
+      const netTotal = roundMoney(totalPrice - Number(sale.refundedAmount));
+      data.paymentStatus = computeStatus(netTotal, paid, dueDate);
+      data.dueAmount = roundMoney(Math.max(netTotal - paid, 0));
+      const updated = await tx.saleRecord.update({ where: { id: sale.id }, data });
+
+      // Audit what was really stored (read from the updated row), not what was requested.
+      const changedKeys = Object.keys(data) as Array<keyof typeof updated>;
       await salesAuditService.record(tx, {
         sellerId: userId,
         actorId: userId,
@@ -927,24 +1033,22 @@ export const salesService = {
         entityType: 'SALE',
         entityId: sale.id,
         saleId: sale.id,
-        customerId: sale.customerId,
-        before: Object.fromEntries(changedKeys.map(k => [k, sale[k]])),
-        after: Object.fromEntries(changedKeys.map(k => [k, input[k]])),
+        customerId: updated.customerId,
+        reason: reason ?? null,
+        before: Object.fromEntries(changedKeys.map(k => [k, sale[k as keyof typeof sale]])),
+        after: Object.fromEntries(changedKeys.map(k => [k, updated[k]])),
       });
-      await tx.saleRecord.update({
-        where: { id: sale.id },
-        data: {
-          ...input,
-          paymentStatus: computeStatus(netTotal, Number(sale.paidAmount), dueDate),
-          dueAmount: roundMoney(Math.max(netTotal - Number(sale.paidAmount), 0)),
-        },
-      });
-      // Customer purchase boundaries are derived from soldAt. If a sale date
-      // is edited, recompute these aggregates in the same transaction so the
-      // customer's first/last purchase dates cannot remain stale.
-      if (sale.customerId && input.soldAt !== undefined) {
-        await recomputeCustomer(tx, userId, sale.customerId);
-      }
+
+      // Customer aggregates depend on totals, due amounts and soldAt.
+      const affected = new Set<string>();
+      if (sale.customerId) affected.add(sale.customerId);
+      if (newCustomerId) affected.add(newCustomerId);
+      const aggregatesChanged =
+        input.soldAt !== undefined ||
+        unitPrice !== undefined ||
+        quantity !== undefined ||
+        newCustomerId !== undefined;
+      if (aggregatesChanged) for (const cid of affected) await recomputeCustomer(tx, userId, cid);
       return salesRepository.findByIdTx(tx, sale.id);
     });
   },
@@ -1362,6 +1466,130 @@ export const salesService = {
       throw error;
     }
   },
+  removeReturn: async (userId: string, saleId: string, returnId: string, input: RemoveReturnInput) => {
+    await salesService.getById(userId, saleId); // authorization before entering the transaction
+    return prisma.$transaction(async tx => {
+      const sale = await lockSaleForUpdate(tx, saleId);
+      if (sale.sellerId !== userId) throw new NotFoundError('Sale not found.', 'SALE_NOT_FOUND');
+      const ret = await tx.saleReturn.findFirst({ where: { id: returnId, saleId } });
+      if (!ret) throw new NotFoundError('Return not found.', 'RETURN_NOT_FOUND');
+      const item = ret.itemId ? sale.items.find(i => i.id === ret.itemId) : undefined;
+
+      // A restocked return added units back: take them out again, unless they were already sold.
+      if (ret.restockedToInventory && item?.entityType === 'PRODUCT' && item.productId) {
+        const product = await lockProduct(tx, item.productId, { allowDeleted: true });
+        if (product.stockQuantity !== null) {
+          const next = product.stockQuantity - ret.quantity;
+          if (next < 0)
+            throw new ConflictError(
+              'The returned units were already sold again.',
+              'RETURN_STOCK_ALREADY_SOLD'
+            );
+          await tx.stockMovement.create({
+            data: {
+              productId: product.id,
+              storeId: product.storeId,
+              changedByUserId: userId,
+              previousQuantity: product.stockQuantity,
+              newQuantity: next,
+              delta: -ret.quantity,
+              reason: `RETURN_VOID:${sale.id}:${ret.id}`,
+            },
+          });
+          await tx.product.update({
+            where: { id: product.id },
+            data: { stockQuantity: next, availability: availabilityForStock(next) },
+          });
+        }
+      }
+      if (item)
+        await tx.saleItem.update({
+          where: { id: item.id },
+          data: { returnedQuantity: { decrement: ret.quantity } },
+        });
+      await tx.saleReturn.delete({ where: { id: ret.id } });
+
+      const total = roundMoney(Number(sale.totalPrice));
+      const paid = roundMoney(Number(sale.paidAmount));
+      const refundedBefore = roundMoney(Number(sale.refundedAmount));
+      const refundedAfter = roundMoney(Math.max(refundedBefore - Number(ret.refundAmount), 0));
+      const dueBefore = roundMoney(Math.max(total - refundedBefore - paid, 0));
+      const dueAfter = roundMoney(Math.max(total - refundedAfter - paid, 0));
+      await tx.saleRecord.update({
+        where: { id: sale.id },
+        data: {
+          refundedAmount: refundedAfter,
+          dueAmount: dueAfter,
+          paymentStatus: computeStatus(total - refundedAfter, paid, sale.dueDate),
+        },
+      });
+      await reconcileInstallmentsAfterPaymentChange(tx, sale.id, null, 0, dueBefore, dueAfter);
+      await salesAuditService.record(tx, {
+        sellerId: userId,
+        actorId: userId,
+        action: 'RETURN_VOIDED',
+        entityType: 'RETURN',
+        entityId: ret.id,
+        saleId: sale.id,
+        customerId: sale.customerId,
+        reason: input.reason,
+        before: { return: ret, saleRefundedAmount: refundedBefore, saleDueAmount: dueBefore },
+        after: { saleRefundedAmount: refundedAfter, saleDueAmount: dueAfter },
+      });
+      if (sale.customerId) await recomputeCustomer(tx, userId, sale.customerId);
+      return salesRepository.findByIdTx(tx, sale.id);
+    });
+  },
+
+  scheduleInstallments: async (userId: string, saleId: string, input: ScheduleInstallmentsInput) => {
+    await salesService.getById(userId, saleId); // authorization before entering the transaction
+    return prisma.$transaction(async tx => {
+      const sale = await lockSaleForUpdate(tx, saleId);
+      if (sale.sellerId !== userId) throw new NotFoundError('Sale not found.', 'SALE_NOT_FOUND');
+      const due = roundMoney(
+        Math.max(Number(sale.totalPrice) - Number(sale.refundedAmount) - Number(sale.paidAmount), 0)
+      );
+      if (due <= 0) throw new BadRequestError('This sale has nothing due.', 'SALE_NOTHING_DUE');
+      const existing = await tx.saleInstallment.findMany({
+        where: { saleId },
+        orderBy: { installmentNo: 'asc' },
+      });
+      const openExisting = roundMoney(
+        existing.reduce(
+          (sum, row) => sum + Math.max(Number(row.amount) - Number(row.paidAmount ?? 0), 0),
+          0
+        )
+      );
+      const added = roundMoney(input.installments.reduce((sum, row) => sum + row.amount, 0));
+      if (roundMoney(openExisting + added) > due)
+        throw new BadRequestError(
+          'Installments exceed the amount due on this sale.',
+          'INSTALLMENTS_EXCEED_DUE'
+        );
+      const startNo = existing.length ? existing[existing.length - 1].installmentNo : 0;
+      await tx.saleInstallment.createMany({
+        data: input.installments.map((row, index) => ({
+          saleId,
+          installmentNo: startNo + index + 1,
+          amount: row.amount,
+          dueDate: row.dueDate,
+          note: row.note,
+        })),
+      });
+      await salesAuditService.record(tx, {
+        sellerId: userId,
+        actorId: userId,
+        action: 'INSTALLMENTS_SCHEDULED',
+        entityType: 'INSTALLMENT',
+        entityId: saleId,
+        saleId,
+        customerId: sale.customerId,
+        after: { added: input.installments, saleDueAmount: due },
+      });
+      return salesRepository.findByIdTx(tx, saleId);
+    });
+  },
+
   summary: async (userId: string, period: 'day' | 'week' | 'month' | 'year') => {
     const end = new Date();
     const start = getPeriodStart(end, period);
