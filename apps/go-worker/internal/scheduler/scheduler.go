@@ -42,6 +42,7 @@ func Definitions() []Definition {
 		{Name: "report:weekly-store-views", Hour: 8, Minute: 15, Weekdays: []time.Weekday{time.Monday}},
 		{Name: "report:weekly-service-views", Hour: 8, Minute: 30, Weekdays: []time.Weekday{time.Monday}},
 		{Name: "report:expire-open-requests", Hour: -2, Minute: 20},
+		{Name: "report:appointment-reminders", Hour: 8, Minute: 45},
 	}
 }
 

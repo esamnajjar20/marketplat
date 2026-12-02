@@ -79,6 +79,7 @@ func TestDefinitionsPreserveLegacyScheduleNamesAndOrder(t *testing.T) {
 		"report:weekly-store-views",
 		"report:weekly-service-views",
 		"report:expire-open-requests",
+		"report:appointment-reminders",
 	}
 	if len(jobs) != len(want) {
 		t.Fatalf("Definitions() returned %d jobs, want %d", len(jobs), len(want))
@@ -94,8 +95,8 @@ func TestDueJobsIncludesOnlyConfiguredWeekdayJobsAndKeepsOrder(t *testing.T) {
 	location := gazaLocation(t)
 	monday := time.Date(2026, time.November, 2, 4, 0, 0, 0, location)
 	jobs := DueJobs(monday, location)
-	if len(jobs) != 18 {
-		t.Fatalf("DueJobs() returned %d jobs on Monday, want 13 daily, 3 Monday, and 2 Sunday catch-up jobs", len(jobs))
+	if len(jobs) != 19 {
+		t.Fatalf("DueJobs() returned %d jobs on Monday, want 14 daily, 3 Monday, and 2 Sunday catch-up jobs", len(jobs))
 	}
 	if jobs[14].Definition.Name != "report:weekly-ad-views" ||
 		jobs[15].Definition.Name != "report:weekly-store-views" ||
@@ -105,7 +106,7 @@ func TestDueJobsIncludesOnlyConfiguredWeekdayJobsAndKeepsOrder(t *testing.T) {
 
 	tuesday := monday.AddDate(0, 0, 1)
 	jobs = DueJobs(tuesday, location)
-	if len(jobs) != 16 {
-		t.Fatalf("DueJobs() returned %d jobs on Tuesday, want 13 daily jobs plus 3 Monday catch-up jobs", len(jobs))
+	if len(jobs) != 17 {
+		t.Fatalf("DueJobs() returned %d jobs on Tuesday, want 14 daily jobs plus 3 Monday catch-up jobs", len(jobs))
 	}
 }

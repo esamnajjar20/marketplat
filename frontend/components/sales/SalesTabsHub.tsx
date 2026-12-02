@@ -4,7 +4,11 @@ import dynamic from 'next/dynamic';
 import { Suspense, useCallback, useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import IntentPrefetchLink from '@/components/navigation/IntentPrefetchLink';
-import { BarChart3, Brain, ClipboardList, LayoutDashboard, ReceiptText, Users, WalletCards, FileSpreadsheet } from 'lucide-react';
+import { useQueryClient } from '@tanstack/react-query';
+import { BarChart3, Brain, ClipboardList, LayoutDashboard, Plus, ReceiptText, Users, WalletCards, FileSpreadsheet } from 'lucide-react';
+import { PullToRefresh } from '@/components/shared/ui/PullToRefresh';
+import { queryKeys } from '@/lib/queryKeys';
+import { invalidateCustomerCaches } from '@/lib/queryInvalidation';
 import { TabsHub } from '@/components/shared/hub/TabsHub';
 import { Button } from '@/components/shared/ui/Button';
 import { useSalesCostSettings } from '@/hooks/queries/useSales';
@@ -41,6 +45,15 @@ const SalesDashboard = dynamic(() =>
 );
 const SalesReports = dynamic(() =>
   import('./SalesReports').then((module) => module.SalesReports),
+);
+const AddSaleDialog = dynamic(() =>
+  import('./AddSaleDialog').then((module) => module.AddSaleDialog),
+);
+const SalesAnalyticsKpis = dynamic(() =>
+  import('./SalesAnalyticsExtras').then((module) => module.SalesAnalyticsKpis),
+);
+const SalesAnalyticsTops = dynamic(() =>
+  import('./SalesAnalyticsExtras').then((module) => module.SalesAnalyticsTops),
 );
 const SalesCompareCard = dynamic(() =>
   import('./SalesCompareCard').then((module) => module.SalesCompareCard),
@@ -90,7 +103,9 @@ function TabBody({ tab }: { tab: SalesHubTab }) {
             <div><h2 className="text-xl font-extrabold">إحصائيات المبيعات</h2><p className="text-sm text-muted-foreground">تابع الأداء والمقارنة بين الفترات.</p></div>
             <Button size="sm" asChild><IntentPrefetchLink href={`${SALES_HUB_PATH}?tab=sales`} prefetch={false}>سجل المبيعات</IntentPrefetchLink></Button>
           </div>
-          <div className="grid gap-4 lg:grid-cols-[1.7fr_1fr]"><SalesChart /><SalesCompareCard /></div>
+          <SalesAnalyticsKpis />
+          <div className="grid gap-4 lg:grid-cols-[1.7fr_1fr] [&>*]:min-w-0"><SalesChart /><SalesCompareCard /></div>
+          <SalesAnalyticsTops />
         </div>
       );
     case 'overview':
@@ -114,7 +129,18 @@ export function SalesTabsHub() {
     const tab = resolveSalesHubTab(value ?? '') ?? DEFAULT_SALES_HUB_TAB;
     return tab === 'costs' && costSettings.data?.enabled === false ? DEFAULT_SALES_HUB_TAB : tab;
   };
+  const queryClient = useQueryClient();
+  const [saleOpen, setSaleOpen] = useState(false);
+  // Mount the dialog on first use only; it stays mounted afterwards so closing animates.
+  const [saleMounted, setSaleMounted] = useState(false);
+  const refresh = useCallback(async () => {
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: queryKeys.sales.all() }),
+      invalidateCustomerCaches(queryClient),
+    ]);
+  }, [queryClient]);
   return (
+    <PullToRefresh onRefresh={refresh}>
     <TabsHub<SalesHubTab>
       idPrefix="sales"
       sectionLabel="لوحة المبيعات"
@@ -128,5 +154,17 @@ export function SalesTabsHub() {
       renderTab={(tab) => <TabBody tab={tab} />}
       onActiveChange={handleActiveChange}
     />
+    {/* بيع سريع: متاح من كل تبويبات مبيعاتي. يرتفع فوق الشريط السفلي في الجوال. */}
+    <button
+      type="button"
+      onClick={() => { setSaleMounted(true); setSaleOpen(true); }}
+      className="fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] end-4 z-30 inline-flex h-12 items-center gap-2 rounded-full bg-primary px-4 text-sm font-extrabold text-primary-foreground shadow-lg transition-transform active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 lg:bottom-6"
+      aria-label="تسجيل بيع سريع"
+    >
+      <Plus className="h-5 w-5" aria-hidden="true" />
+      بيع سريع
+    </button>
+    {saleMounted ? <AddSaleDialog open={saleOpen} onOpenChange={setSaleOpen} /> : null}
+    </PullToRefresh>
   );
 }

@@ -10,7 +10,7 @@ import { LoadingGate } from '@/components/shared/feedback/LoadingGate';
 import { Skeleton } from '@/components/shared/ui/Skeleton';
 import { buildWhatsAppUrl } from '@/lib/whatsapp';
 import { openExternal } from '@/lib/openExternal';
-import { formatMoney, formatNumber } from '@/lib/formatters';
+import { formatMoney, formatNumber, formatShortDate } from '@/lib/formatters';
 
 export function SalesDebtsSection() {
   const router = useRouter();
@@ -19,7 +19,11 @@ export function SalesDebtsSection() {
   const query = useDebts({ page, limit: 20 });
   const summary = query.data?.summary;
   const debtPage = query.data?.debts ?? null;
-  const debtRows = debtPage?.rows ?? [];
+  const [overdueOnly, setOverdueOnly] = useState(false);
+  // The server already orders debts by due date (oldest first); this narrows the loaded page to late ones.
+  const allRows = debtPage?.rows ?? [];
+  const isLate = (due: string | null) => Boolean(due) && new Date(due as string).getTime() < Date.now();
+  const debtRows = overdueOnly ? allRows.filter((sale) => isLate(sale.dueDate)) : allRows;
 
   return (
     <div className="space-y-4 lg:space-y-5">
@@ -57,6 +61,12 @@ export function SalesDebtsSection() {
         </div>
       </div>
 
+      <div className="flex gap-1.5" role="group" aria-label="تصفية الديون">
+        {([[false, 'كل الديون'], [true, 'متأخر فقط']] as const).map(([v, l]) => (
+          <button key={l} type="button" aria-pressed={overdueOnly === v} onClick={() => setOverdueOnly(v)} className={`min-h-9 rounded-full border px-3 text-xs font-semibold ${overdueOnly === v ? 'border-primary/30 bg-primary/10 text-primary' : 'text-muted-foreground'}`}>{l}</button>
+        ))}
+      </div>
+
       {query.isLoading ? (
         <LoadingGate
           loading={query.isLoading}
@@ -75,12 +85,13 @@ export function SalesDebtsSection() {
         <div className="py-12 text-center text-destructive">تعذر تحميل الديون.</div>
       ) : !debtRows.length ? (
         <div className="rounded-2xl border border-dashed p-10 text-center text-muted-foreground">
-          لا توجد ديون مستحقة.
+          {overdueOnly && allRows.length ? 'لا توجد ديون متأخرة في هذه الصفحة.' : 'لا توجد ديون مستحقة.'}
         </div>
       ) : (
         <div className="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-3 sm:gap-3">
           {debtRows.map((sale) => {
-            const text = `مرحبًا ${sale.buyerName}، تذكير بوجود مبلغ مستحق قدره ${formatMoney(Number(sale.dueAmount))} على الفاتورة ${sale.invoiceNumber ?? ''}.`;
+            const late = isLate(sale.dueDate);
+            const text = `مرحبًا ${sale.buyerName}، تذكير ودّي بوجود مبلغ مستحق قدره ${formatMoney(Number(sale.dueAmount))}${sale.invoiceNumber ? ` على الفاتورة ${sale.invoiceNumber}` : ''} (${sale.entityTitle})${sale.dueDate ? `، وموعد السداد ${formatShortDate(sale.dueDate)}` : ''}. شكرًا لتعاملك معنا.`;
             const href = buildWhatsAppUrl({ phone: sale.buyerPhone, text });
             return (
               <article key={sale.id} className="rounded-2xl border border-border/70 bg-card p-3.5 shadow-sm">
@@ -91,6 +102,11 @@ export function SalesDebtsSection() {
                       {sale.entityTitle}
                       {sale.invoiceNumber ? ` · ${sale.invoiceNumber}` : ''}
                     </p>
+                    {sale.dueDate ? (
+                      <p className={`mt-1 text-2xs-tight font-semibold ${late ? 'text-destructive' : 'text-muted-foreground'}`}>
+                        {late ? 'متأخر · ' : 'الاستحقاق · '}{formatShortDate(sale.dueDate)}
+                      </p>
+                    ) : null}
                   </div>
                   <div className="text-end">
                     <p className="text-2xs-tight text-muted-foreground">المتبقي</p>

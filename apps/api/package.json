@@ -45,6 +45,7 @@
     "report:cleanup-failed-tasks": "ts-node-dev --transpile-only --exit-child src/scripts/cleanupFailedBackgroundTasks.ts",
     "report:demote-stale-boosts": "ts-node-dev --transpile-only --exit-child src/scripts/demoteStaleAdBoosts.ts",
     "report:expire-open-requests": "ts-node-dev --transpile-only --exit-child src/scripts/expireOpenRequests.ts",
+    "report:appointment-reminders": "ts-node-dev --transpile-only --exit-child src/scripts/appointmentReminders.ts",
     "report:expire-service-requests": "ts-node-dev --transpile-only --exit-child src/scripts/expireStaleServiceRequests.ts",
     "cron:scheduled": "ts-node-dev --transpile-only --exit-child src/scripts/runScheduledJobs.ts",
     "report:expire-ads": "ts-node-dev --transpile-only --exit-child src/scripts/expireAds.ts",

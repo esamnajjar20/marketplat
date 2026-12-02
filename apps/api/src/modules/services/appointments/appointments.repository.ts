@@ -36,7 +36,13 @@ export const appointmentsRepository = {
 
   create: (
     providerId: string,
-    data: { requestId?: string; scheduledStart: Date; scheduledEnd: Date; notes?: string }
+    data: {
+      requestId?: string;
+      scheduledStart: Date;
+      scheduledEnd: Date;
+      notes?: string;
+      depositAmount?: number | null;
+    }
   ): Promise<Appointment> =>
     prisma.appointment.create({
       data: {
@@ -45,6 +51,7 @@ export const appointmentsRepository = {
         scheduledStart: data.scheduledStart,
         scheduledEnd: data.scheduledEnd,
         notes: data.notes,
+        depositAmount: data.depositAmount ?? null,
       },
     }),
 
@@ -69,6 +76,12 @@ export const appointmentsRepository = {
     }
     return prisma.appointment.findUniqueOrThrow({ where: { id } });
   },
+
+  setDepositPaid: (id: string, providerId: string, paid: boolean) =>
+    prisma.appointment.updateMany({
+      where: { id, providerId, depositAmount: { not: null } },
+      data: { depositPaidAt: paid ? new Date() : null },
+    }),
 
   // Feeds the "available times" derivation (workingHours minus these).
   findManyInRange: (providerId: string, rangeStart: Date, rangeEnd: Date): Promise<Appointment[]> =>

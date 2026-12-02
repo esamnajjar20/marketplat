@@ -106,6 +106,7 @@ const PRODUCTION_SCHEDULED_JOB_SCRIPTS: Readonly<Record<string, string>> = Objec
   'report:weekly-store-views': 'weeklyStoreViewsReport',
   'report:weekly-service-views': 'weeklyServiceViewsReport',
   'report:expire-open-requests': 'expireOpenRequests',
+  'report:appointment-reminders': 'appointmentReminders',
 });
 
 export function getProductionScheduledJobScript(name: string): string | null {

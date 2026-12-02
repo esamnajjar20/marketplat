@@ -16,10 +16,12 @@ import { blockedUsersService } from '../../trust/blocked-users';
 import { notificationEvents } from '../../engagement/notifications/notifications.service';
 import { logger } from '../../../shared/observability/logger';
 import { serviceTypesRepository } from '../service-types/service-types.repository';
+import { providerSchedulingService } from '../service-providers/provider-scheduling';
 import { getServiceTypeCapabilities } from '../service-types/service-types.service';
 import {
   WorkingHoursMap,
   fitsWorkingHours,
+  getZonedParts,
   weekdayKeyForDateStr,
   workingWindowUtc,
 } from '../../../shared/utils/marketTime';
@@ -160,6 +162,19 @@ export const appointmentsService = {
       if (stillConflict)
         throw new ConflictError('This time slot is already booked', 'TIME_SLOT_ALREADY_BOOKED');
 
+      // Time off + daily cap are evaluated per Gaza-local day inside the
+      // provider schedule lock so two concurrent bookings cannot both pass the cap.
+      const dayStr = getZonedParts(input.scheduledStart).dateStr;
+      if (await providerSchedulingService.isDayOff(provider!.id, dayStr)) {
+        throw new BadRequestError('The provider is on time off that day.', 'PROVIDER_TIME_OFF');
+      }
+      if (provider!.maxAppointmentsPerDay != null) {
+        const booked = await providerSchedulingService.countDayBookings(provider!.id, dayStr);
+        if (booked >= provider!.maxAppointmentsPerDay) {
+          throw new ConflictError('No more bookings are available that day.', 'DAILY_LIMIT_REACHED');
+        }
+      }
+
       let appointment: Appointment;
       try {
         appointment = await appointmentsRepository.create(provider!.id, {
@@ -167,6 +182,9 @@ export const appointmentsService = {
           scheduledStart: input.scheduledStart,
           scheduledEnd: input.scheduledEnd,
           notes: input.notes,
+          depositAmount: linkedRequest?.listing.depositAmount
+            ? Number(linkedRequest.listing.depositAmount)
+            : null,
         });
       } catch (error: unknown) {
         if (isAppointmentOverlapConstraintError(error)) {
@@ -233,6 +251,19 @@ export const appointmentsService = {
       }
       return appointment;
     });
+  },
+
+  // Provider confirms (or retracts) receipt of the deposit that was snapshotted at booking.
+  setDepositPaid: async (userId: string, id: string, paid: boolean): Promise<Appointment> => {
+    const provider = await requireOwnProvider(userId);
+    const result = await appointmentsRepository.setDepositPaid(id, provider.id, paid);
+    if (result.count !== 1) {
+      throw new NotFoundError(
+        'Appointment not found or has no deposit.',
+        'APPOINTMENT_DEPOSIT_NOT_FOUND'
+      );
+    }
+    return appointmentsRepository.findById(id) as Promise<Appointment>;
   },
 
   getMyAppointments: async (
@@ -369,6 +400,16 @@ export const appointmentsService = {
 
     if (!daySchedule) {
       return { date: dateStr, available: false, freeRanges: [] };
+    }
+
+    if (await providerSchedulingService.isDayOff(providerId, dateStr)) {
+      return { date: dateStr, available: false, freeRanges: [] };
+    }
+    if (provider.maxAppointmentsPerDay != null) {
+      const booked = await providerSchedulingService.countDayBookings(providerId, dateStr);
+      if (booked >= provider.maxAppointmentsPerDay) {
+        return { date: dateStr, available: false, freeRanges: [] };
+      }
     }
 
     const { start: rangeStart, end: rangeEnd } = workingWindowUtc(dateStr, daySchedule);

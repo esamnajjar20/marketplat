@@ -44,6 +44,7 @@ export const createServiceListingSchema = z.object({
       price: positiveMoneySchema
         .optional(),
       durationEstimate: z.string().max(100).optional(),
+      depositAmount: positiveMoneySchema.optional(),
       attributes: serviceAttributesSchema,
       serviceLocation: z.nativeEnum(ServiceLocationType).default('AT_PROVIDER'),
       directImagePublicIds: directImagePublicIdsSchema,
@@ -79,6 +80,7 @@ export const updateServiceListingSchema = z.object({
       pricingType: z.nativeEnum(ServicePricingType).optional(),
       price: positiveMoneySchema.nullable().optional(),
       durationEstimate: z.string().max(100).nullable().optional(),
+      depositAmount: positiveMoneySchema.nullable().optional(),
       attributes: serviceAttributesSchema,
       serviceLocation: z.nativeEnum(ServiceLocationType).optional(),
       status: serviceListingStatusSchema.exclude(['DELETED']).optional(),

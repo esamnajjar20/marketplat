@@ -49,7 +49,7 @@ import { useUIStore, selectIsMobileNavOpen } from '@/store/ui.store';
 import { useAuthStore, selectHydratedIsAuthenticated, selectIsAdmin, selectHydratedUser } from '@/store/auth.store';
 import { useLogout } from '@/hooks/mutations/useAuthMutations';
 import { ROUTES } from '@/lib/constants';
-import { BROWSE_LINKS, SERVICES_GROUP, STORE_GROUP, settingsGroupFor, navChildIsActive, type NavDisclosureGroup } from '@/lib/navigation';
+import { BROWSE_LINKS, SERVICES_GROUP, STORE_GROUP, SALES_GROUP, settingsGroupFor, navChildIsActive, type NavDisclosureGroup } from '@/lib/navigation';
 import { useIsSeller } from '@/hooks/queries/useSellers';
 import { useIsProvider } from '@/hooks/queries/useServiceProviders';
 import { useTheme } from 'next-themes';
@@ -199,7 +199,7 @@ function NavSection({
 function DisclosureGroup({
   group, pathname, onNavigate, search = '',
 }: {
-  group: typeof SERVICES_GROUP | typeof STORE_GROUP | NavDisclosureGroup;
+  group: typeof SERVICES_GROUP | typeof STORE_GROUP | typeof SALES_GROUP | NavDisclosureGroup;
   pathname: string;
   onNavigate: () => void;
   search?: string;
@@ -550,6 +550,15 @@ export function MobileNav({ hideTrigger = false }: { hideTrigger?: boolean } = {
                     )}
                     {isSeller && (
                       <DisclosureGroup group={STORE_GROUP} pathname={pathname} onNavigate={closeMobileNav} />
+                    )}
+                    {(isSeller || isProvider) && (
+                      <Suspense fallback={<DisclosureGroup group={SALES_GROUP} pathname={pathname} onNavigate={closeMobileNav} />}>
+                        <WithSearch>
+                          {(search) => (
+                            <DisclosureGroup group={SALES_GROUP} pathname={pathname} onNavigate={closeMobileNav} search={search} />
+                          )}
+                        </WithSearch>
+                      </Suspense>
                     )}
 
                     {TRAILING_LINKS.map((link) => {

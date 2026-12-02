@@ -5,6 +5,7 @@ import {
   updateAppointmentStatusSchema,
   availabilitySchema,
   getAppointmentsSchema,
+  setDepositPaidSchema,
 } from './appointments.validation';
 import { successResponse } from '../../../shared/types/api-response.types';
 import { requireUser } from '../../../shared/auth/requireUser';
@@ -51,6 +52,17 @@ export const appointmentsController = {
         body.status
       );
       res.status(200).json(successResponse('Appointment updated', appointment));
+    } catch (error) {
+      next(error);
+    }
+  },
+
+  setDepositPaid: async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const user = requireUser(req);
+      const { params, body } = setDepositPaidSchema.parse({ params: req.params, body: req.body });
+      const appointment = await appointmentsService.setDepositPaid(user.userId, params.id, body.paid);
+      res.status(200).json(successResponse('Deposit status updated', appointment));
     } catch (error) {
       next(error);
     }

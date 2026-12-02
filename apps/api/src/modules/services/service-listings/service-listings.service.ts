@@ -202,6 +202,7 @@ export const serviceListingsService = {
           pricingType: input.pricingType,
           price: input.price,
           durationEstimate: input.durationEstimate,
+          depositAmount: input.depositAmount,
           serviceLocation: input.serviceLocation,
           offlineOperationId: offlineOperationId ?? null,
         });

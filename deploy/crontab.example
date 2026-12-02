@@ -25,3 +25,6 @@ RUN=bash $BACKEND/scripts/run-job.sh
 
 # Open requests expiry
 20 * * * *    $RUN expire-open-requests
+
+# Appointment reminders + review requests (idempotent, hourly)
+5 * * * *     $RUN appointment-reminders

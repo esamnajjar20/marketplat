@@ -9,6 +9,7 @@ export interface SalesListQueryParams {
   entityType?: SaleEntityType;
   customerId?: string;
   storeId?: string;
+  q?: string;
   from?: string;
   to?: string;
 }

@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { serviceProvidersController } from './service-providers.controller';
+import { providerSchedulingController } from './provider-scheduling.controller';
 import { authenticate } from '../../../middlewares/auth.middleware';
 import { CACHE } from '../../../middlewares/cacheControl.middleware';
 import { uploadMiddleware } from '../../../middlewares/upload.middleware';
@@ -57,6 +58,26 @@ serviceProvidersRouter.patch(
   serviceProviderMutationRateLimit,
   CACHE.NONE,
   serviceProvidersController.updateMyServiceTypeProfile
+);
+
+// Provider time off (vacations / closed days). Registered with the other /me
+// routes so the public /:id route never swallows them.
+serviceProvidersRouter.get('/me/time-off', authenticate, CACHE.NONE, providerSchedulingController.list);
+serviceProvidersRouter.post(
+  '/me/time-off',
+  authenticate,
+  requireVerifiedEmail,
+  serviceProviderMutationRateLimit,
+  CACHE.NONE,
+  providerSchedulingController.create
+);
+serviceProvidersRouter.delete(
+  '/me/time-off/:id',
+  authenticate,
+  requireVerifiedEmail,
+  serviceProviderMutationRateLimit,
+  CACHE.NONE,
+  providerSchedulingController.remove
 );
 
 // ANALYTICS — owner-only. Registered alongside the other /me routes,

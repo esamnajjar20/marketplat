@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { RefreshCw, Users } from 'lucide-react';
+import { Plus, RefreshCw, Repeat, Users } from 'lucide-react';
 import { useCustomers } from '@/hooks/queries/useCustomers';
 import { Button } from '@/components/shared/ui/Button';
 import { Input } from '@/components/shared/ui/Input';
@@ -9,6 +9,7 @@ import { LoadingGate } from '@/components/shared/feedback/LoadingGate';
 import { Skeleton } from '@/components/shared/ui/Skeleton';
 import { cn } from '@/lib/utils';
 import { formatMoney } from '@/lib/formatters';
+import { useCustomerSaleDialog } from './useCustomerSaleDialog';
 
 function debtBadge(due: number, overdue?: boolean) {
   if (overdue || due > 0 && overdue) {
@@ -24,6 +25,7 @@ export function SalesCustomersSection() {
   const [q, setQ] = useState('');
   const query = useCustomers({ page: 1, limit: 30, q: q.trim() || undefined });
   const items = query.data?.items ?? [];
+  const { sellTo, repeatLast, busyId, dialog } = useCustomerSaleDialog();
 
   return (
     <div className="space-y-4 lg:space-y-5">
@@ -116,11 +118,24 @@ export function SalesCustomersSection() {
                     <strong className="mt-0.5 block tabular-nums">{customer.purchaseCount}</strong>
                   </div>
                 </div>
+                <div className="mt-3 flex gap-2">
+                  <Button size="sm" className="min-h-10 flex-1 rounded-xl font-bold" onClick={() => sellTo(customer)}>
+                    <Plus className="ms-1.5 h-4 w-4" />
+                    بيع جديد
+                  </Button>
+                  {customer.purchaseCount > 0 ? (
+                    <Button size="sm" variant="outline" className="min-h-10 flex-1 rounded-xl font-bold" disabled={busyId === customer.id} onClick={() => void repeatLast(customer)}>
+                      <Repeat className="ms-1.5 h-4 w-4" />
+                      كرّر آخر بيع
+                    </Button>
+                  ) : null}
+                </div>
               </article>
             );
           })}
         </div>
       )}
+      {dialog}
     </div>
   );
 }

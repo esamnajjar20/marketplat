@@ -8,6 +8,12 @@ import {
   streamStoreProductsCsv,
 } from './products-inventory-csv';
 import { BadRequestError } from '../../../shared/errors/BadRequestError';
+import {
+  bulkPriceSchema,
+  bulkUpdatePrices,
+  getStaleProducts,
+  staleProductsQuerySchema,
+} from './products-insights';
 
 export const productsBulkController = {
   exportCatalog: async (req: Request, res: Response, next: NextFunction): Promise<void> => {
@@ -25,6 +31,28 @@ export const productsBulkController = {
         response: res,
         runExpressFallback: async () => streamStoreProductsCsv(store.id),
       });
+    } catch (error) {
+      next(error);
+    }
+  },
+
+  staleProducts: async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const user = requireUser(req);
+      const { query } = staleProductsQuerySchema.parse({ query: req.query });
+      const report = await getStaleProducts(user.userId, query);
+      res.status(200).json(successResponse('Stale products fetched', report));
+    } catch (error) {
+      next(error);
+    }
+  },
+
+  bulkPrice: async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const user = requireUser(req);
+      const { body } = bulkPriceSchema.parse({ body: req.body });
+      const result = await bulkUpdatePrices(user.userId, body);
+      res.status(200).json(successResponse('Bulk price update completed', result));
     } catch (error) {
       next(error);
     }

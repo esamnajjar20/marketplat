@@ -1,6 +1,6 @@
 'use client';
 import { useState } from 'react';
-import { Users, RefreshCw, Plus, Star, Ban } from 'lucide-react';
+import { Users, RefreshCw, Plus, Star, Ban, Repeat } from 'lucide-react';
 import { useCustomers, useCustomerOverview } from '@/hooks/queries/useCustomers';
 import { useCreateCustomer, useUpdateCustomer } from '@/hooks/mutations/useCustomerMutations';
 import { Button } from '@/components/shared/ui/Button';
@@ -10,6 +10,7 @@ import { LoadingGate } from '@/components/shared/feedback/LoadingGate';
 import { Skeleton } from '@/components/shared/ui/Skeleton';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/shared/ui/Dialog';
 import { formatMoney, formatShortDate } from '@/lib/formatters';
+import { useCustomerSaleDialog } from './useCustomerSaleDialog';
 
 export default function CustomersPage() {
   const [q, setQ] = useState('');
@@ -20,6 +21,7 @@ export default function CustomersPage() {
   const query = useCustomers({ page: 1, limit: 50, q: q.trim() || undefined }, hasSearch);
   const create = useCreateCustomer();
   const update = useUpdateCustomer();
+  const { sellTo, repeatLast, busyId, dialog } = useCustomerSaleDialog();
   const items = hasSearch ? (query.data?.items ?? []) : (overview.data?.customers?.items ?? []);
   const summary = overview.data?.summary;
   const isLoading = hasSearch ? query.isLoading : overview.isLoading;
@@ -103,7 +105,13 @@ export default function CustomersPage() {
             </strong>
           </div>
         </div>
-        <div className="mt-3 flex gap-2">
+        <div className="mt-3 flex flex-wrap gap-2">
+          <Button size="sm" disabled={c.isBlacklisted} onClick={() => sellTo(c)}>
+            <Plus className="ms-1 h-4 w-4" />بيع جديد
+          </Button>
+          {c.purchaseCount > 0 ? <Button size="sm" variant="outline" disabled={c.isBlacklisted || busyId === c.id} onClick={() => void repeatLast(c)}>
+            <Repeat className="ms-1 h-4 w-4" />كرّر آخر بيع
+          </Button> : null}
           <Button size="sm" variant="outline" onClick={() => void update.mutateAsync({ id: c.id, payload: { isVip: !c.isVip } })}>
             {c.isVip ? 'إزالة VIP' : 'تعيين VIP'}
           </Button>
@@ -134,5 +142,6 @@ export default function CustomersPage() {
         </DialogFooter>
       </DialogContent>
     </Dialog>
+    {dialog}
   </main>
 }

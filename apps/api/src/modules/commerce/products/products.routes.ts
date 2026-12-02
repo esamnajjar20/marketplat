@@ -35,9 +35,17 @@ productsRouter.get(
 // Inventory reads are scoped to the caller's store by the service layer.
 productsRouter.get('/stock/summary', authenticate, CACHE.NONE, productsStockController.getSummary);
 productsRouter.get('/stock/history', authenticate, CACHE.NONE, productsStockController.getHistory);
+productsRouter.get('/stale', authenticate, CACHE.NONE, productsBulkController.staleProducts);
 productsRouter.get('/:id', CACHE.STATIC_DETAIL, productsController.getProductById);
 
 // Protected — owner-only, enforced in products.service.ts
+productsRouter.post(
+  '/bulk/price',
+  authenticate,
+  requireVerifiedEmail,
+  productInventoryImportRateLimit,
+  productsBulkController.bulkPrice
+);
 productsRouter.post(
   '/import/inventory',
   authenticate,

@@ -204,9 +204,25 @@ model User {
   storeMemberships   StoreMember[]  @relation("StoreMemberships")
   storeMemberInvites StoreMember[]  @relation("StoreMemberInvites")
   FavoriteList       FavoriteList[]
+  quickReplies       QuickReply[]
 
   @@index([isActive, createdAt])
   @@map("users")
+}
+
+/// Seller canned chat replies ("متوفر", "السعر نهائي", ...). Per user, capped in the service.
+model QuickReply {
+  id        String   @id @default(cuid())
+  userId    String
+  title     String   @db.VarChar(60)
+  body      String   @db.VarChar(500)
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, sortOrder, createdAt])
+  @@map("quick_replies")
 }
 
 model DirectUploadIntent {
@@ -631,6 +647,8 @@ model ServiceProviderDetails {
   availabilityStatus     ServiceAvailability          @default(AVAILABLE)
   latitude               Decimal?                     @db.Decimal(9, 6)
   longitude              Decimal?                     @db.Decimal(9, 6)
+  /// Max SCHEDULED/COMPLETED appointments per Gaza-local day; NULL = unlimited.
+  maxAppointmentsPerDay  Int?
   completedRequestsCount Int                          @default(0)
   fulfillmentRate        Decimal?                     @db.Decimal(5, 2)
   createdAt              DateTime                     @default(now())
@@ -639,6 +657,7 @@ model ServiceProviderDetails {
   listings               ServiceListing[]
   sellerProfile          SellerProfile                @relation(fields: [sellerProfileId], references: [id], onDelete: Cascade)
   serviceTypeProfiles    ServiceProviderServiceType[]
+  timeOff                ProviderTimeOff[]
 
   @@index([availabilityStatus])
   @@index([latitude, longitude])
@@ -747,6 +766,8 @@ model ServiceListing {
   pricingType        ServicePricingType     @default(NEGOTIABLE)
   price              Decimal?               @db.Decimal(10, 2)
   durationEstimate   String?
+  /// Optional deposit the customer pays to confirm a booking (manually confirmed by the provider).
+  depositAmount      Decimal?               @db.Decimal(10, 2)
   serviceLocation    ServiceLocationType    @default(AT_PROVIDER)
   status             ServiceListingStatus   @default(ACTIVE)
   views              Int                    @default(0)
@@ -820,6 +841,12 @@ model Appointment {
   scheduledEnd   DateTime
   status         AppointmentStatus      @default(SCHEDULED)
   notes          String?                @db.VarChar(500)
+  /// Idempotency markers for the appointment-reminders job.
+  reminderSentAt    DateTime?
+  reviewRequestedAt DateTime?
+  /// Snapshot of ServiceListing.depositAmount at booking time; paid = provider confirmed receipt.
+  depositAmount     Decimal?            @db.Decimal(10, 2)
+  depositPaidAt     DateTime?
   createdAt      DateTime               @default(now())
   updatedAt      DateTime               @updatedAt
   provider       ServiceProviderDetails @relation(fields: [providerId], references: [id], onDelete: Cascade)
@@ -830,6 +857,20 @@ model Appointment {
   // index remains useful for the overlap/range lookup's provider filter.
   @@index([providerId, scheduledStart, scheduledEnd])
   @@map("appointments")
+}
+
+/// Provider vacation / closed days. Dates are Gaza-local calendar days (inclusive).
+model ProviderTimeOff {
+  id         String                 @id @default(cuid())
+  providerId String
+  startDate  DateTime               @db.Date
+  endDate    DateTime               @db.Date
+  reason     String?                @db.VarChar(200)
+  createdAt  DateTime               @default(now())
+  provider   ServiceProviderDetails @relation(fields: [providerId], references: [id], onDelete: Cascade)
+
+  @@index([providerId, startDate, endDate])
+  @@map("provider_time_off")
 }
 
 model ServiceReview {

@@ -64,6 +64,7 @@ export const updateServiceProviderSchema = z.object({
       .transform(cities => Array.from(new Set(cities)))
       .optional(),
     workingHours: workingHoursSchema.optional(),
+    maxAppointmentsPerDay: z.number().int().min(1).max(100).nullable().optional(),
     contactPhone: contactPhoneSchema.optional(),
     availabilityStatus: serviceAvailabilitySchema.optional(),
     latitude: latitudeNumberSchema.nullable().optional(),

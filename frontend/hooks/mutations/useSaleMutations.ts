@@ -4,6 +4,7 @@ import { salesApi } from '@/api/sales.api';
 import { queryKeys } from '@/lib/queryKeys';
 import { invalidateProductBrowseCaches, invalidateCustomerCaches } from '@/lib/queryInvalidation';
 import { toast } from 'sonner';
+import { useRouter } from 'next/navigation';
 import type { CreateSalePayload } from '@/types/sale.types';
 import { createSaleWithOfflineSupport } from '@/lib/sales-offline/salesSync';
 import { useAuthStore, selectUser } from '@/store/auth.store';
@@ -11,6 +12,7 @@ import { useAuthStore, selectUser } from '@/store/auth.store';
 export function useCreateSale() {
   const userId = useAuthStore(selectUser)?.id ?? null;
   const queryClient = useQueryClient();
+  const router = useRouter();
   return useMutation({
     mutationFn: async (payload: CreateSalePayload) => {
       if (!userId) throw new Error('يجب تسجيل الدخول لتسجيل البيع');
@@ -18,11 +20,12 @@ export function useCreateSale() {
       if (outcome.queued) throw { code: 'OFFLINE_SALE_QUEUED', message: 'تم حفظ البيع محليًا وسيُرسل عند عودة الاتصال.', queued: true };
       return outcome.result;
     },
-    onSuccess: () => {
+    onSuccess: (sale) => {
       void queryClient.invalidateQueries({ queryKey: queryKeys.sales.all() });
       // The products root includes stock summary/history keys.
       void invalidateProductBrowseCaches(queryClient, { includeStock: true, includeStockHistory: true, includeAllDetails: true });
-      toast.success('تم تسجيل البيع بنجاح');
+      const saleId = (sale as { id?: string } | undefined)?.id;
+      toast.success('تم تسجيل البيع بنجاح', saleId ? { action: { label: 'مشاركة الإيصال', onClick: () => router.push(`/account/sales/${encodeURIComponent(saleId)}/receipt`) } } : undefined);
     },
     onError: (error: unknown) => {
       if ((error as { code?: string })?.code === 'OFFLINE_SALE_QUEUED') {

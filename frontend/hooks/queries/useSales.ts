@@ -43,10 +43,10 @@ export function useSalesSummary(period: 'day' | 'week' | 'month' | 'year' = 'mon
   });
 }
 
-export function useSalesChart(period: 'day' | 'week' | 'month' = 'day') {
+export function useSalesChart(period: 'day' | 'week' | 'month' = 'day', range?: { from?: string; to?: string }) {
   return useQuery({
-    queryKey: queryKeys.sales.chart(period),
-    queryFn: ({ signal }) => salesApi.chart({ period }, { signal }).then((r) => r.data.data ?? []),
+    queryKey: queryKeys.sales.chart(period, range),
+    queryFn: ({ signal }) => salesApi.chart({ period, ...range }, { signal }).then((r) => r.data.data ?? []),
     staleTime: CACHE_TTL.salesData,
   });
 }

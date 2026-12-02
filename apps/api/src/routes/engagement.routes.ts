@@ -7,6 +7,7 @@ import { conversationsRouter } from '../modules/engagement/conversations';
 import { badgesRouter } from '../modules/engagement/badges';
 import { activityRouter } from '../modules/engagement/activity';
 import { savedSearchesRouter } from '../modules/engagement/saved-searches';
+import { quickRepliesRouter } from '../modules/engagement/quick-replies';
 
 /** Everything a signed-in user does around listings: follow, favorite, chat, get notified. */
 export function registerEngagementRoutes(router: Router): void {
@@ -16,6 +17,7 @@ export function registerEngagementRoutes(router: Router): void {
   router.use('/conversations', conversationsRouter);
   router.use('/notifications', notificationsRouter);
   router.use('/saved-searches', savedSearchesRouter);
+  router.use('/quick-replies', quickRepliesRouter);
   // BADGES (P1): computed, not stored — see badges.types.ts's
   // computeBadges. Only VERIFIED/HIGHLY_RATED/POPULAR/NEW_STORE are
   // implemented; TOP_SELLER is not yet wired to checkout/sales metrics,

@@ -25,6 +25,7 @@ const JOBS: ScheduledJobDefinition[] = [
   { name: 'report:weekly-store-views', hour: 8, minute: 15, weekdays: [1] },
   { name: 'report:weekly-service-views', hour: 8, minute: 30, weekdays: [1] },
   { name: 'report:expire-open-requests', hour: -2, minute: 20 },
+  { name: 'report:appointment-reminders', hour: 8, minute: 45 },
 ];
 
 function getGazaTime(): { hour: number; minute: number; weekday: number; dateKey: string } {

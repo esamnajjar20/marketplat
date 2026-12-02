@@ -21,12 +21,13 @@ describe('Go scheduler production job adapter allowlist', () => {
       'report:weekly-store-views': 'weeklyStoreViewsReport',
       'report:weekly-service-views': 'weeklyServiceViewsReport',
       'report:expire-open-requests': 'expireOpenRequests',
+      'report:appointment-reminders': 'appointmentReminders',
     };
 
     for (const [name, script] of Object.entries(expected)) {
       expect(getProductionScheduledJobScript(name)).toBe(script);
     }
-    expect(Object.keys(expected)).toHaveLength(18);
+    expect(Object.keys(expected)).toHaveLength(19);
   });
 
   it('does not allow arbitrary npm scripts or filesystem paths', () => {

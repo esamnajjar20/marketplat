@@ -1403,4 +1403,71 @@ export const notificationEvents = {
       data: { requestId, ...(appointmentId ? { appointmentId } : {}), status: kind.toUpperCase() },
     });
   },
+
+  /** Customer reminder before a SCHEDULED appointment (sent once by appointmentReminders.ts). */
+  onAppointmentReminder: async (
+    recipientUserId: string,
+    requestId: string,
+    listingTitle: string,
+    scheduledStart: Date,
+    appointmentId: string
+  ) => {
+    if (!(await userAllowsPref(recipientUserId, 'serviceQuotes'))) return null;
+    const title = 'تذكير بموعدك';
+    const body = `موعدك لخدمة "${listingTitle}" — ${formatGazaDateTime(scheduledStart)}`;
+    void notificationDispatcher
+      .pushUser(recipientUserId, {
+        title,
+        body,
+        url: `/service-requests/${requestId}`,
+        tag: `appointment-${appointmentId}-reminder`,
+        type: 'APPOINTMENT_UPDATE',
+      })
+      .catch(error =>
+        reportBackgroundFailure(
+          'apps/api/src/modules/engagement/notifications/notifications.service.ts',
+          error
+        )
+      );
+    return notificationsRepository.create({
+      userId: recipientUserId,
+      type: 'APPOINTMENT_UPDATE',
+      title,
+      body,
+      data: { requestId, appointmentId, status: 'REMINDER' },
+    });
+  },
+
+  /** Asks the customer to rate a COMPLETED appointment (sent once by appointmentReminders.ts). */
+  onServiceReviewRequest: async (
+    recipientUserId: string,
+    requestId: string,
+    listingTitle: string,
+    appointmentId: string
+  ) => {
+    if (!(await userAllowsPref(recipientUserId, 'serviceQuotes'))) return null;
+    const title = 'قيّم الخدمة';
+    const body = `كيف كانت تجربتك مع "${listingTitle}"؟ شاركنا تقييمك`;
+    void notificationDispatcher
+      .pushUser(recipientUserId, {
+        title,
+        body,
+        url: `/service-requests/${requestId}`,
+        tag: `appointment-${appointmentId}-review`,
+        type: 'APPOINTMENT_UPDATE',
+      })
+      .catch(error =>
+        reportBackgroundFailure(
+          'apps/api/src/modules/engagement/notifications/notifications.service.ts',
+          error
+        )
+      );
+    return notificationsRepository.create({
+      userId: recipientUserId,
+      type: 'APPOINTMENT_UPDATE',
+      title,
+      body,
+      data: { requestId, appointmentId, status: 'REVIEW_REQUEST' },
+    });
+  },
 };

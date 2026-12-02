@@ -134,6 +134,7 @@ export const serviceProvidersRepository = {
       description: string;
       serviceAreaCities: string[];
       workingHours: Prisma.InputJsonValue;
+      maxAppointmentsPerDay: number | null;
       contactPhone: string;
       availabilityStatus: 'AVAILABLE' | 'BUSY' | 'UNAVAILABLE';
       latitude: number | null;

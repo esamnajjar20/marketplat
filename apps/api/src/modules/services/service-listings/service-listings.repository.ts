@@ -40,6 +40,7 @@ const serviceListingListSelect = {
   pricingType: true,
   price: true,
   durationEstimate: true,
+  depositAmount: true,
   serviceLocation: true,
   status: true,
   views: true,
@@ -93,6 +94,7 @@ export const serviceListingsRepository = {
       pricingType: 'FIXED' | 'STARTING_FROM' | 'NEGOTIABLE';
       price?: number;
       durationEstimate?: string;
+      depositAmount?: number;
       serviceLocation: 'AT_CUSTOMER' | 'AT_PROVIDER' | 'REMOTE';
       serviceTypeId: string;
       attributes?: Record<string, unknown>;
@@ -109,6 +111,7 @@ export const serviceListingsRepository = {
         pricingType: data.pricingType,
         price: data.price,
         durationEstimate: data.durationEstimate,
+        depositAmount: data.depositAmount,
         serviceLocation: data.serviceLocation,
         serviceTypeId: data.serviceTypeId,
         attributes: data.attributes as unknown as Prisma.InputJsonValue | undefined,
@@ -135,6 +138,7 @@ export const serviceListingsRepository = {
       pricingType: 'FIXED' | 'STARTING_FROM' | 'NEGOTIABLE';
       price: number | null;
       durationEstimate: string | null;
+      depositAmount: number | null;
       serviceLocation: 'AT_CUSTOMER' | 'AT_PROVIDER' | 'REMOTE';
       serviceTypeId?: string;
       attributes?: Record<string, unknown>;

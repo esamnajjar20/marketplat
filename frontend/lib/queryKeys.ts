@@ -59,6 +59,7 @@ export interface SalesListQueryParams {
   entityType?: SaleEntityType;
   customerId?: string;
   storeId?: string;
+  q?: string;
   from?: string;
   to?: string;
 }
@@ -138,7 +139,7 @@ export const queryKeys = {
     list: (params?: SalesListQueryParams) => ['sales', 'list', params ?? {}] as const,
     detail: (id: string) => ['sales', 'detail', id] as const,
     summary: (period?: string) => ['sales', 'summary', period ?? 'month'] as const,
-    chart: (period?: string) => period === undefined ? ['sales', 'chart'] as const : ['sales', 'chart', period] as const,
+    chart: (period?: string, range?: { from?: string; to?: string }) => period === undefined ? ['sales', 'chart'] as const : range?.from || range?.to ? ['sales', 'chart', period, range] as const : ['sales', 'chart', period] as const,
     debts: (page = 1, limit = 20) => ['sales', 'debts', { page, limit }] as const,
     debtSummary: () => ['sales', 'debts', 'summary'] as const,
     debtOverview: (page = 1, limit = 20) => ['sales', 'debts', 'overview', { page, limit }] as const,

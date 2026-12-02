@@ -37,6 +37,13 @@ appointmentsRouter.post(
   appointmentsController.createAppointment
 );
 appointmentsRouter.patch(
+  '/:id/deposit',
+  authenticate,
+  requireVerifiedEmail,
+  appointmentUpdateRateLimit,
+  appointmentsController.setDepositPaid
+);
+appointmentsRouter.patch(
   '/:id/status',
   authenticate,
   requireVerifiedEmail,
