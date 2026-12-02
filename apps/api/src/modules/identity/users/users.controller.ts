@@ -1,4 +1,6 @@
 import { Request, Response, NextFunction } from 'express';
+import { Readable } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
 import { usersService } from './users.service';
 import {
   updateProfileSchema,
@@ -13,8 +15,41 @@ import { requireUser } from '../../../shared/auth/requireUser';
 import { getBearerToken } from '../../../middlewares/auth.middleware';
 import { paginationQuerySchema } from '../../../shared/http/pagination';
 import { BadRequestError } from '../../../shared/errors/BadRequestError';
+import { getGoWorkerBaseUrl, getGoWorkerToken } from '../../../shared/go-worker/goWorkerConfig';
+import { ServiceUnavailableError } from '../../../shared/errors/ServiceUnavailableError';
+import { ErrorCode } from '../../../shared/errors/errorCodes';
 
 export const usersController = {
+  exportMyData: async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const user = requireUser(req);
+      const baseUrl = getGoWorkerBaseUrl();
+      const token = getGoWorkerToken();
+      if (!baseUrl || !token) {
+        throw new ServiceUnavailableError('خدمة تصدير البيانات غير متاحة حاليًا.', ErrorCode.USER_EXPORT_UNAVAILABLE);
+      }
+      const response = await fetch(`${baseUrl.replace(/\/$/, '')}/internal/exports/user.json`, {
+        method: 'POST',
+        redirect: 'error',
+        signal: AbortSignal.timeout(9 * 60 * 1000),
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ userId: user.userId }),
+      });
+      if (!response.ok || !response.body) {
+        throw new ServiceUnavailableError('تعذر إنشاء نسخة بيانات الحساب.', ErrorCode.USER_EXPORT_FAILED);
+      }
+      res.status(200);
+      res.setHeader('Content-Type', response.headers.get('content-type') ?? 'application/json; charset=utf-8');
+      res.setHeader('Content-Disposition', response.headers.get('content-disposition') ?? 'attachment; filename="marketplat-my-data.json"');
+      res.setHeader('Cache-Control', 'no-store, private');
+      res.setHeader('X-Content-Type-Options', 'nosniff');
+      await pipeline(Readable.fromWeb(response.body as any), res);
+    } catch (error) {
+      if (!res.headersSent) next(error);
+      else res.destroy(error as Error);
+    }
+  },
+
   getMe: async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
       const user = requireUser(req);

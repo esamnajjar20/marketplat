@@ -1,6 +1,7 @@
 // Package scheduler owns the business-date rules for the durable MarketPlat
-// scheduled-job ledger. Job execution remains delegated to the API's compiled
-// job adapters so their post-commit cache/SSE/edge effects are preserved.
+// scheduled-job ledger. CPU/DB-heavy jobs use Go-native implementations where
+// parity has been established; narrowly-scoped Express adapters remain for
+// history, cache/SSE publication, and domain workflows not yet ported.
 package scheduler
 
 import "time"
@@ -43,6 +44,12 @@ func Definitions() []Definition {
 		{Name: "report:weekly-service-views", Hour: 8, Minute: 30, Weekdays: []time.Weekday{time.Monday}},
 		{Name: "report:expire-open-requests", Hour: -2, Minute: 20},
 		{Name: "report:appointment-reminders", Hour: 8, Minute: 45},
+		{Name: "report:admin-stats-snapshot", Hour: 2, Minute: 10},
+		{Name: "report:admin-trend-snapshot", Hour: 2, Minute: 15},
+		{Name: "report:counter-reconciliation", Hour: 2, Minute: 25, Weekdays: []time.Weekday{time.Sunday}},
+		{Name: "report:conversation-retention", Hour: 2, Minute: 35},
+		{Name: "report:coupon-expiry", Hour: 2, Minute: 45},
+		{Name: "report:marketplace-order-expiry", Hour: 2, Minute: 50},
 	}
 }
 

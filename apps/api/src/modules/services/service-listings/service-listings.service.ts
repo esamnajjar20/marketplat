@@ -31,7 +31,6 @@ import { sellersRepository } from '../../identity/sellers/sellers.repository';
 import { activityService, activityTemplates } from '../../engagement/activity';
 import { fraudService } from '../../trust/fraud';
 import { followsService } from '../../engagement/follows/follows.service';
-import { savedSearchEvents } from '../../engagement/saved-searches';
 import { withServiceListingImagesLock } from '../../../shared/locks/adLock';
 import { createEntityImageOperations } from '../../../shared/media/entityImageOperations';
 import { logger } from '../../../shared/observability/logger';
@@ -222,6 +221,37 @@ export const serviceListingsService = {
           update: {},
         });
 
+        // Commit the saved-search intent atomically with the listing. Go scans
+        // matching saved searches in bounded pages after this transaction.
+        const databaseClock = await tx.$queryRaw<Array<{ snapshotAt: Date }>>`
+          SELECT clock_timestamp() AS "snapshotAt"
+        `;
+        if (!databaseClock[0]?.snapshotAt) {
+          throw new Error('Unable to capture the database snapshot time for saved-search matching');
+        }
+        await tx.outboxEvent.create({
+          data: {
+            eventType: 'SAVED_SEARCH_MATCH_SCAN',
+            aggregateType: 'SERVICE_LISTING',
+            aggregateId: createdListing.id,
+            ownerUserId: userId,
+            idempotencyKey: `saved-search-match-scan:service-created:${createdListing.id}`,
+            payload: {
+              entityType: 'SERVICE_LISTING',
+              entityId: createdListing.id,
+              entityTitle: createdListing.title,
+              listingId: createdListing.id,
+              ownerUserId: userId,
+              title: createdListing.title,
+              description: createdListing.description,
+              categoryId: createdListing.categoryId,
+              price: createdListing.price === null ? null : String(createdListing.price),
+              snapshotAt: databaseClock[0].snapshotAt.toISOString(),
+              cursor: null,
+            },
+          },
+        });
+
         return createdListing;
       });
     } catch (error: unknown) {
@@ -299,17 +329,6 @@ export const serviceListingsService = {
           )
         );
 
-      // PLATFORM-WIDE-01: notify saved-search owners (type 'services')
-      // whose criteria match this new listing — same fire-and-forget
-      // contract as ads.service.ts's createAd -> savedSearchEvents
-      // .onAdCreated / products.service.ts's createProduct ->
-      // .onProductCreated.
-      savedSearchEvents.onServiceListingCreated(listing, userId).catch(err =>
-        logger.error('Failed to process saved-search matches for new service listing', {
-          err,
-          listingId: listing.id,
-        })
-      );
     }
 
     return listing;

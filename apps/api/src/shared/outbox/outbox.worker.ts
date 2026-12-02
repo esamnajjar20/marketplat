@@ -222,8 +222,14 @@ function parseSavedSearchMatchPayload(value: unknown): SavedSearchMatchPayload {
 }
 
 interface SavedSearchMatchScanPayload {
+  entityType: 'AD' | 'PRODUCT' | 'SERVICE_LISTING';
+  entityId: string;
+  entityTitle: string;
+  // Legacy Ad fields remain accepted so already-enqueued rows drain safely.
   adId: string;
   adTitle: string;
+  productId: string | null;
+  listingId: string | null;
   ownerUserId: string;
   title: string;
   description: string | null;
@@ -241,21 +247,44 @@ function nullableString(value: unknown): string | null {
 
 function parseSavedSearchMatchScanPayload(value: unknown): SavedSearchMatchScanPayload {
   const payload = asRecord(value, 'Saved-search scan');
+  const legacyAdId = typeof payload.adId === 'string' ? payload.adId : '';
+  const entityType = payload.entityType === 'PRODUCT' || payload.entityType === 'SERVICE_LISTING'
+    ? payload.entityType
+    : 'AD';
+  const entityId = typeof payload.entityId === 'string' && payload.entityId
+    ? payload.entityId
+    : entityType === 'PRODUCT'
+      ? (typeof payload.productId === 'string' ? payload.productId : '')
+      : entityType === 'SERVICE_LISTING'
+        ? (typeof payload.listingId === 'string' ? payload.listingId : '')
+        : legacyAdId;
+  const entityTitle = typeof payload.entityTitle === 'string'
+    ? payload.entityTitle
+    : typeof payload.title === 'string'
+      ? payload.title
+      : typeof payload.adTitle === 'string'
+        ? payload.adTitle
+        : '';
   if (
-    typeof payload.adId !== 'string' ||
-    !payload.adId ||
-    typeof payload.adTitle !== 'string' ||
+    !entityId ||
+    !entityTitle ||
     typeof payload.ownerUserId !== 'string' ||
+    !payload.ownerUserId ||
     typeof payload.snapshotAt !== 'string' ||
     Number.isNaN(new Date(payload.snapshotAt).getTime())
   ) {
     throw new Error('Saved-search scan payload is missing required fields');
   }
   return {
-    adId: payload.adId,
-    adTitle: payload.adTitle,
+    entityType,
+    entityId,
+    entityTitle,
+    adId: legacyAdId,
+    adTitle: typeof payload.adTitle === 'string' ? payload.adTitle : entityTitle,
+    productId: nullableString(payload.productId),
+    listingId: nullableString(payload.listingId),
     ownerUserId: payload.ownerUserId,
-    title: typeof payload.title === 'string' ? payload.title : payload.adTitle,
+    title: entityTitle,
     description: nullableString(payload.description),
     city: nullableString(payload.city),
     categoryId: nullableString(payload.categoryId),
@@ -266,8 +295,8 @@ function parseSavedSearchMatchScanPayload(value: unknown): SavedSearchMatchScanP
   };
 }
 
-/** Mirrors saved-searches.service matchesAdFilters, but against the outbox payload snapshot. */
-function savedSearchMatchesAd(filtersJson: unknown, ad: SavedSearchMatchScanPayload): boolean {
+/** Matches saved-searches.service's entity-specific predicates on an outbox snapshot. */
+function savedSearchMatchesEntity(filtersJson: unknown, entity: SavedSearchMatchScanPayload): boolean {
   const filters = (filtersJson && typeof filtersJson === 'object' && !Array.isArray(filtersJson)
     ? filtersJson
     : {}) as {
@@ -279,14 +308,23 @@ function savedSearchMatchesAd(filtersJson: unknown, ad: SavedSearchMatchScanPayl
     minPrice?: number;
     maxPrice?: number;
   };
-  // Rows saved before the `type` field existed default to ad searches.
-  if ((filters.type ?? 'ads') !== 'ads') return false;
-  if (filters.q && !matchesSearchQuery([ad.title, ad.description], filters.q)) return false;
-  if (filters.city && (ad.city ?? '').toLowerCase() !== filters.city.toLowerCase()) return false;
-  if (filters.categoryId && ad.categoryId !== filters.categoryId) return false;
-  if (filters.condition && ad.condition !== filters.condition) return false;
+  const expectedType = entity.entityType === 'PRODUCT'
+    ? 'products'
+    : entity.entityType === 'SERVICE_LISTING'
+      ? 'services'
+      : 'ads';
+  // Rows saved before the `type` field existed default to Ad searches.
+  if ((filters.type ?? 'ads') !== expectedType) return false;
+  if (filters.q && !matchesSearchQuery([entity.title, entity.description], filters.q)) return false;
+  if (entity.entityType === 'AD') {
+    if (filters.city && (entity.city ?? '').toLowerCase() !== filters.city.toLowerCase()) return false;
+    if (filters.categoryId && entity.categoryId !== filters.categoryId) return false;
+    if (filters.condition && entity.condition !== filters.condition) return false;
+  } else if (filters.categoryId && entity.categoryId !== filters.categoryId) {
+    return false;
+  }
 
-  const price = ad.price !== null ? Number(ad.price) : null;
+  const price = entity.price !== null ? Number(entity.price) : null;
   if (filters.minPrice !== undefined && (price === null || price < filters.minPrice)) return false;
   if (filters.maxPrice !== undefined && (price === null || price > filters.maxPrice)) return false;
   return true;
@@ -867,14 +905,79 @@ async function processSavedSearchMatchEvent(
 }
 
 /**
+ * Execute exactly one saved-search scan page in Go. A non-final page deliberately
+ * releases the lease and remains pending; returning "continued" prevents the
+ * current Express callback from racing the next Go/Express claim with a local
+ * Node scan. If Go is unavailable or still owns the untouched lease, the
+ * established Node fallback remains eligible.
+ */
+async function tryExecuteSavedSearchScanPageInGo(
+  event: OutboxEvent,
+  workerId: string
+): Promise<'completed' | 'continued' | null> {
+  const baseUrl = getGoWorkerBaseUrl();
+  const token = getGoWorkerToken();
+  if (!baseUrl || !token) return null;
+
+  let acceptedPage = false;
+  try {
+    const response = await fetch(`${baseUrl}/internal/outbox/execute-event`, {
+      method: 'POST',
+      redirect: 'error',
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ eventId: event.id, workerId }),
+      signal: AbortSignal.timeout(95_000),
+    });
+    if (response.ok) {
+      const result: unknown = await response.json().catch(() => undefined);
+      if (
+        result && typeof result === 'object' && !Array.isArray(result) &&
+        (result as Record<string, unknown>).eventId === event.id &&
+        (result as Record<string, unknown>).eventType === event.eventType &&
+        typeof (result as Record<string, unknown>).processed === 'boolean'
+      ) {
+        const processed = (result as Record<string, unknown>).processed === true;
+        if (processed) return 'completed';
+        acceptedPage = true;
+      }
+    }
+  } catch (error) {
+    logger.warn('Go saved-search scan page unavailable; checking lease before Node fallback', {
+      eventId: event.id,
+      errorType: error instanceof Error ? error.name : 'unknown',
+    });
+  }
+
+  const state = await prisma.outboxEvent.findUnique({
+    where: { id: event.id },
+    select: { processedAt: true, lockedBy: true },
+  });
+  if (!state) throw new Error(`Saved-search scan event ${event.id} disappeared`);
+  if (state.processedAt && state.lockedBy === workerId) return 'completed';
+  if (!state.processedAt && state.lockedBy === null && acceptedPage) return 'continued';
+  if (!state.processedAt && state.lockedBy === workerId) return null;
+  throw new Error(`Saved-search scan event ${event.id} lease changed during Go execution`);
+}
+
+/**
  * Durable keyset scan for saved searches. Each 500-row page advances the
  * outbox payload cursor in the same DB transaction as its notifications and
  * push-dispatch records. A crash resumes from the last committed cursor.
  */
 async function processSavedSearchMatchScanEvent(
   event: OutboxEvent,
-  workerId: string
+  workerId: string,
+  allowGoExecution = true
 ): Promise<void> {
+  const goPage = allowGoExecution
+    ? await tryExecuteSavedSearchScanPageInGo(event, workerId)
+    : null;
+  if (goPage === 'continued') return; // Go committed one page and released the lease; a later worker pass resumes it.
+  if (goPage === 'completed') {
+    await publishOutboxEventNotificationsByEvent(event.id, 'Saved-search scan', workerId);
+    return;
+  }
+
   while (true) {
     const result = await prisma.$transaction(async tx => {
       const current = await tx.outboxEvent.findFirst({
@@ -895,7 +998,7 @@ async function processSavedSearchMatchScanEvent(
         select: { id: true, userId: true, label: true, filters: true },
       });
       const matching = searches.filter(
-        search => search.userId !== payload.ownerUserId && savedSearchMatchesAd(search.filters, payload)
+        search => search.userId !== payload.ownerUserId && savedSearchMatchesEntity(search.filters, payload)
       );
 
       if (matching.length > 0) {
@@ -913,9 +1016,20 @@ async function processSavedSearchMatchScanEvent(
               data: eligible.map(search => ({
                 userId: search.userId,
                 type: NotificationType.SAVED_SEARCH_MATCH,
-                title: 'إعلان جديد يطابق بحثك المحفوظ',
-                body: `"${payload.adTitle}" يطابق بحثك المحفوظ "${search.label}"`,
-                data: { adId: payload.adId, savedSearchId: search.id } as Prisma.InputJsonValue,
+                title: payload.entityType === 'PRODUCT'
+                  ? 'منتج جديد يطابق بحثك المحفوظ'
+                  : payload.entityType === 'SERVICE_LISTING'
+                    ? 'خدمة جديدة تطابق بحثك المحفوظ'
+                    : 'إعلان جديد يطابق بحثك المحفوظ',
+                body: `"${payload.entityTitle}" يطابق بحثك المحفوظ "${search.label}"`,
+                data: {
+                  ...(payload.entityType === 'PRODUCT'
+                    ? { productId: payload.entityId }
+                    : payload.entityType === 'SERVICE_LISTING'
+                      ? { listingId: payload.entityId }
+                      : { adId: payload.entityId }),
+                  savedSearchId: search.id,
+                } as Prisma.InputJsonValue,
                 idempotencyKey: `outbox:${event.id}:saved-search:${search.id}:recipient:${search.userId}`,
               })),
               skipDuplicates: true,
@@ -928,10 +1042,17 @@ async function processSavedSearchMatchScanEvent(
             data: inserted.map(row => {
               const data = asPlainObject(row.data);
               const savedSearchId = data?.savedSearchId ? String(data.savedSearchId) : event.id;
+              const entityPath = data?.productId
+                ? `/products/${String(data.productId)}`
+                : data?.listingId
+                  ? `/services/${String(data.listingId)}`
+                  : data?.adId
+                    ? `/ads/${String(data.adId)}`
+                    : '/';
               const pushPayload: PushPayload = {
                 title: row.title,
                 body: row.body,
-                url: data?.adId ? `/ads/${String(data.adId)}` : '/',
+                url: entityPath,
                 tag: `saved-search-${savedSearchId}`,
                 type: row.type,
               };
@@ -1190,6 +1311,7 @@ async function claimBatch(workerId: string, expressOnly = false): Promise<Outbox
             'USER_ACTIVITY_RECORD',
             'FOLLOWED_ACTIVITY_NOTIFICATION',
             'SAVED_SEARCH_MATCH_NOTIFICATION',
+            'SAVED_SEARCH_MATCH_SCAN',
             'CACHE_GENERATION_BUMP'
           )
         )
@@ -2241,7 +2363,7 @@ export async function processOutboxBatch(
         else if (event.eventType === 'SAVED_SEARCH_MATCH_NOTIFICATION')
           await processSavedSearchMatchEvent(event, workerId, allowGoExecution);
         else if (event.eventType === 'SAVED_SEARCH_MATCH_SCAN')
-          await processSavedSearchMatchScanEvent(event, workerId);
+          await processSavedSearchMatchScanEvent(event, workerId, allowGoExecution);
         else if (event.eventType === 'MARKETPLACE_ORDER_NOTIFICATION')
           await processMarketplaceOrderNotificationEvent(event, workerId);
         else if (event.eventType === 'CACHE_GENERATION_BUMP')

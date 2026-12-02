@@ -191,7 +191,8 @@ export async function processEmailFallback(job: Job<EmailFallbackJobData>): Prom
 
   const sent = await emailService.sendNotificationDigestEmail(
     user.email,
-    summarizeDigest(items, total)
+    summarizeDigest(items, total),
+    job.id ? String(job.id) : undefined
   );
   if (!sent) {
     // Release the claim so the retry (or the next notification) can try again.

@@ -25,7 +25,6 @@ import { withUserAdCreationLock } from '../../../shared/locks/adLock';
 import { env } from '../../../config/env';
 import { logger } from '../../../shared/observability/logger';
 import { bumpAdsCacheVersion } from './ads.service';
-import { savedSearchEvents } from '../../engagement/saved-searches';
 import { activityService, activityTemplates } from '../../engagement/activity';
 import { fraudService } from '../../trust/fraud';
 import { recordFailedTask } from '../../../shared/jobs/failedBackgroundTasks';
@@ -135,13 +134,6 @@ export const adsRepublishService = {
       }
 
       const created = await prisma.$transaction(async tx => {
-        // `ad` is passed to
-        // savedSearchEvents.onAdCreated() after the transaction commits
-        // — that call site expects the AdWithAuthor shape (user +
-        // category included), matching what createAd passes. Without
-        // this include the freshly-created row had no user/category
-        // relations attached, and TypeScript caught it as a build
-        // error the moment the pipeline was wired in.
         const ad = await tx.ad.create({
           data: {
             title: source.title,
@@ -170,6 +162,37 @@ export const adsRepublishService = {
             category: { select: { id: true, name: true, nameAr: true } },
           },
         });
+        const databaseClock = await tx.$queryRaw<Array<{ snapshotAt: Date }>>`
+          SELECT clock_timestamp() AS "snapshotAt"
+        `;
+        if (!databaseClock[0]?.snapshotAt) {
+          throw new Error('Unable to capture the database snapshot time for saved-search matching');
+        }
+        await tx.outboxEvent.create({
+          data: {
+            eventType: 'SAVED_SEARCH_MATCH_SCAN',
+            aggregateType: 'AD',
+            aggregateId: ad.id,
+            ownerUserId: userId,
+            idempotencyKey: `saved-search-match-scan:ad-republished:${ad.id}`,
+            payload: {
+              entityType: 'AD',
+              entityId: ad.id,
+              entityTitle: ad.title,
+              adId: ad.id,
+              adTitle: ad.title,
+              ownerUserId: ad.userId,
+              title: ad.title,
+              description: ad.description,
+              city: ad.city,
+              categoryId: ad.categoryId,
+              condition: ad.condition,
+              price: ad.price === null ? null : String(ad.price),
+              snapshotAt: databaseClock[0].snapshotAt.toISOString(),
+              cursor: null,
+            },
+          },
+        });
         return ad;
       });
 
@@ -188,13 +211,6 @@ export const adsRepublishService = {
       // createAd: a failure in any of them must never fail the ad
       // that already exists.
       await bumpAdsCacheVersion({ adId: created.id, city: created.city ?? null, kind: 'create' });
-
-      savedSearchEvents.onAdCreated(created).catch(err =>
-        logger.error('Failed to process saved-search matches for republished ad', {
-          err,
-          adId: created.id,
-        })
-      );
 
       activityService.record({
         userId,

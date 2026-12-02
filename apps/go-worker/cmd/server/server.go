@@ -9,45 +9,65 @@ import (
 	"sync/atomic"
 	"time"
 
+	"marketplat/apps/go-worker/internal/emailoutbox"
 	"marketplat/apps/go-worker/internal/fcmpush"
 	"marketplat/apps/go-worker/internal/loadtracker"
 	"marketplat/apps/go-worker/internal/rediswire"
 	"marketplat/apps/go-worker/internal/storycleanup"
+	"marketplat/apps/go-worker/internal/webpush"
 )
 
 type server struct {
-	db                         *sql.DB
-	load                       *loadtracker.Tracker
-	redisConfig                *rediswire.Config
-	redisPool                  *rediswire.Pool
-	cacheRedisConfig           *rediswire.Config
-	cacheRedisPool             *rediswire.Pool
-	token                      string
-	apiBaseURL                 string
-	outboxEnabled              bool
-	outboxWorkerActive         atomic.Bool
-	pushDispatchEnabled        bool
-	searchIndexEnabled         bool
-	recommendationIndexEnabled bool
-	webhookEnabled             bool
-	internalFlushEnabled       bool
-	internalFlushInterval      time.Duration
-	webhookURL                 string
-	webhookSecret              string
-	webhookWorkerActive        atomic.Bool
-	pushDispatchActive         atomic.Bool
-	retentionDays              int
-	batchSize                  int
-	logger                     *slog.Logger
-	cloudinary                 *storycleanup.Client
-	fcmPush                    *fcmpush.Client
-	outboxCoverage             outboxCoverageCache
-	jobGates                   sync.Map // map[int64]*sync.Mutex; process-local fast gate before the DB advisory lock.
+	db                                 *sql.DB
+	load                               *loadtracker.Tracker
+	redisConfig                        *rediswire.Config
+	redisPool                          *rediswire.Pool
+	cacheRedisConfig                   *rediswire.Config
+	cacheRedisPool                     *rediswire.Pool
+	presenceRedisPool                  *rediswire.Pool
+	token                              string
+	apiBaseURL                         string
+	outboxEnabled                      bool
+	outboxWorkerActive                 atomic.Bool
+	emailOutboxWorkerActive            atomic.Bool
+	pushDispatchEnabled                bool
+	emailOutboxEnabled                 bool
+	notificationQueueEnabled           bool
+	notificationQueueWorkerActive      atomic.Bool
+	nativeEmailFallbackEnabled         bool
+	failedTaskReplayEnabled            bool
+	adminStatsSnapshotEnabled          bool
+	nativeEmailFallbackActive          atomic.Bool
+	nativeEmailFallbackExpressFallback atomic.Bool
+	frontendURL                        string
+	emailFallbackGapMinutes            int
+	emailOutboxConfig                  emailoutbox.Config
+	searchIndexEnabled                 bool
+	recommendationIndexEnabled         bool
+	webhookEnabled                     bool
+	internalFlushEnabled               bool
+	internalFlushInterval              time.Duration
+	webhookURL                         string
+	webhookSecret                      string
+	webhookWorkerActive                atomic.Bool
+	pushDispatchActive                 atomic.Bool
+	retentionDays                      int
+	failedTaskRetentionDays            int
+	conversationRetentionDays          int
+	marketplaceOrderPendingTTLHours    int
+	batchSize                          int
+	logger                             *slog.Logger
+	cloudinary                         *storycleanup.Client
+	fcmPush                            *fcmpush.Client
+	webPush                            *webpush.Client
+	outboxCoverage                     outboxCoverageCache
+	jobGates                           sync.Map // map[int64]*sync.Mutex; process-local fast gate before the DB advisory lock.
 }
 
 func newServer(cfg config, db *sql.DB, logger *slog.Logger) *server {
 	primaryRedisPool := rediswire.NewPool(cfg.Redis, 2)
 	cacheRedisPool := primaryRedisPool
+	presenceRedisPool := rediswire.NewPool(cfg.PresenceRedis, 1)
 	if !sameRedisConfig(cfg.Redis, cfg.CacheRedis) {
 		// Cache-generation bumps are serial in the Outbox worker. A dedicated
 		// cache endpoint therefore needs only one connection; when both roles
@@ -56,32 +76,45 @@ func newServer(cfg config, db *sql.DB, logger *slog.Logger) *server {
 		cacheRedisPool = rediswire.NewPool(cfg.CacheRedis, 1)
 	}
 	return &server{
-		db:                         db,
-		load:                       loadtracker.New(),
-		redisConfig:                cfg.Redis,
-		redisPool:                  primaryRedisPool,
-		cacheRedisConfig:           cfg.CacheRedis,
-		cacheRedisPool:             cacheRedisPool,
-		token:                      cfg.Token,
-		apiBaseURL:                 cfg.APIBaseURL,
-		outboxEnabled:              cfg.OutboxEnabled,
-		pushDispatchEnabled:        cfg.PushDispatchEnabled,
-		searchIndexEnabled:         cfg.SearchIndexEnabled,
-		recommendationIndexEnabled: cfg.RecommendationIndexEnabled,
-		webhookEnabled:             cfg.WebhookEnabled,
-		internalFlushEnabled:       cfg.InternalFlushEnabled,
-		internalFlushInterval:      cfg.InternalFlushInterval,
-		webhookURL:                 cfg.WebhookURL,
-		webhookSecret:              cfg.WebhookSecret,
-		retentionDays:              cfg.RetentionDays,
-		batchSize:                  cfg.BatchSize,
-		logger:                     logger,
+		db:                              db,
+		load:                            loadtracker.New(),
+		redisConfig:                     cfg.Redis,
+		redisPool:                       primaryRedisPool,
+		cacheRedisConfig:                cfg.CacheRedis,
+		cacheRedisPool:                  cacheRedisPool,
+		presenceRedisPool:               presenceRedisPool,
+		token:                           cfg.Token,
+		apiBaseURL:                      cfg.APIBaseURL,
+		outboxEnabled:                   cfg.OutboxEnabled,
+		pushDispatchEnabled:             cfg.PushDispatchEnabled,
+		emailOutboxEnabled:              cfg.EmailOutboxEnabled,
+		notificationQueueEnabled:        cfg.NotificationQueueEnabled,
+		nativeEmailFallbackEnabled:      cfg.NativeEmailFallbackEnabled,
+		failedTaskReplayEnabled:         cfg.FailedTaskReplayEnabled,
+		adminStatsSnapshotEnabled:       cfg.AdminStatsSnapshotEnabled,
+		frontendURL:                     cfg.FrontendURL,
+		emailFallbackGapMinutes:         cfg.EmailFallbackGapMinutes,
+		emailOutboxConfig:               cfg.EmailOutbox,
+		searchIndexEnabled:              cfg.SearchIndexEnabled,
+		recommendationIndexEnabled:      cfg.RecommendationIndexEnabled,
+		webhookEnabled:                  cfg.WebhookEnabled,
+		internalFlushEnabled:            cfg.InternalFlushEnabled,
+		internalFlushInterval:           cfg.InternalFlushInterval,
+		webhookURL:                      cfg.WebhookURL,
+		webhookSecret:                   cfg.WebhookSecret,
+		retentionDays:                   cfg.RetentionDays,
+		failedTaskRetentionDays:         cfg.FailedTaskRetentionDays,
+		conversationRetentionDays:       cfg.ConversationRetentionDays,
+		marketplaceOrderPendingTTLHours: cfg.MarketplaceOrderPendingTTLHours,
+		batchSize:                       cfg.BatchSize,
+		logger:                          logger,
 		cloudinary: storycleanup.NewClient(
 			os.Getenv("CLOUDINARY_CLOUD_NAME"),
 			os.Getenv("CLOUDINARY_API_KEY"),
 			os.Getenv("CLOUDINARY_API_SECRET"),
 		),
 		fcmPush: fcmpush.NewFromEnv(),
+		webPush: cfg.WebPush,
 	}
 }
 
@@ -144,6 +177,7 @@ func (s *server) routes() *http.ServeMux {
 	// Exports and reports.
 	mux.HandleFunc("GET /internal/exports/products.csv", s.exportProductsCSV)
 	mux.HandleFunc("GET /internal/exports/users.csv", s.exportUsersCSV)
+	mux.HandleFunc("POST /internal/exports/user.json", s.exportUserJSON)
 	mux.HandleFunc("GET /internal/exports/reports.csv", s.exportReportsCSV)
 	mux.HandleFunc("POST /internal/exports/sales.csv", s.exportSalesCSV)
 	mux.HandleFunc("POST /internal/reports/sales-insights", s.getSalesInsights)

@@ -2,7 +2,7 @@ import { reportBackgroundFailure } from '../jobs/backgroundTask';
 import { deleteMedia } from '../../config/cloudinary';
 import { prisma } from '../../config/prisma';
 import { randomUUID } from 'node:crypto';
-import type { Prisma } from '@prisma/client';
+import { Prisma } from '@prisma/client';
 import { logger } from '../observability/logger';
 import { env } from '../../config/env';
 
@@ -80,6 +80,44 @@ export async function queueCloudinaryAssetCleanup(
       "updatedAt" = NOW()
     WHERE "media_cleanup_jobs"."status" IN ('COMPLETED', 'DEAD')
   `;
+}
+
+/**
+ * Batch variant used by account deletion. It keeps the queue durable in the
+ * same business transaction while avoiding one SQL round-trip per image.
+ * Chunks are bounded so a large seller account cannot create an oversized
+ * statement or exceed PostgreSQL's bind-parameter limit.
+ */
+export async function queueCloudinaryAssetCleanupBatch(
+  publicIds: string[],
+  resourceType: CloudinaryResourceType = 'image',
+  executor: MediaCleanupQueueExecutor = prisma
+): Promise<void> {
+  const normalized = Array.from(
+    new Set(publicIds.map(value => value.trim()).filter(value => value.length > 0 && value.length <= 512))
+  );
+  for (let offset = 0; offset < normalized.length; offset += 250) {
+    const rows = normalized.slice(offset, offset + 250).map(publicId =>
+      Prisma.sql`(${randomUUID()}::uuid, ${publicId}, ${resourceType}, 'PENDING', 0, NOW(), NOW(), NOW())`
+    );
+    if (rows.length === 0) continue;
+    await executor.$executeRaw(Prisma.sql`
+      INSERT INTO "media_cleanup_jobs" (
+        "id", "publicId", "resourceType", "status", "attempts",
+        "nextAttemptAt", "createdAt", "updatedAt"
+      ) VALUES ${Prisma.join(rows)}
+      ON CONFLICT ("resourceType", "publicId") DO UPDATE SET
+        "status" = 'PENDING',
+        "attempts" = 0,
+        "nextAttemptAt" = NOW(),
+        "lockedAt" = NULL,
+        "leaseToken" = NULL,
+        "lastError" = NULL,
+        "completedAt" = NULL,
+        "updatedAt" = NOW()
+      WHERE "media_cleanup_jobs"."status" IN ('COMPLETED', 'DEAD')
+    `);
+  }
 }
 
 /**

@@ -12,8 +12,18 @@ describe('Go-owned background workers with Express fallback', () => {
     expect(worker).toContain("process.env.GO_WORKER_OUTBOX_PRIMARY_ENABLED?.trim().toLowerCase() !== 'true'");
     expect(worker).toContain('AbortSignal.timeout(2_000)');
     expect(worker).toContain('goOutboxPrimaryCached = false');
-    expect(worker).toContain('const count = goPrimaryActive ? 0 : await processOutboxBatch(undefined, allowGoExecution)');
+    expect(worker).toContain('const count = goPrimaryActive');
+    expect(worker).toContain('processOutboxBatch(undefined, false, true)');
     expect(worker).toContain('const allowGoExecution = !primaryConfigured');
+  });
+
+  it('routes saved-search scans through Go with a bounded Express fallback', () => {
+    expect(worker).toContain("event.eventType === 'SAVED_SEARCH_MATCH_SCAN'");
+    expect(worker).toContain('tryExecuteSavedSearchScanPageInGo');
+    expect(worker).toContain("'SAVED_SEARCH_MATCH_SCAN'");
+    expect(worker).toContain('allowGoExecution = true');
+    expect(worker).toContain('savedSearchMatchesEntity(search.filters, payload)');
+    expect(worker).toContain('cursor: searches.length ? searches[searches.length - 1]!.id : payload.cursor');
   });
 
   it('keeps Express Push Dispatch as fallback until Go confirms its own worker is active', () => {

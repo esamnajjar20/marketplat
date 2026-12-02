@@ -250,8 +250,8 @@ export const conversationsRepository = {
   },
 
   /** Every conversation the caller is a party to, as either buyer or
-   * seller, most-recently-active first (updatedAt bumps on every new
-   * message — see touchUpdatedAt).
+   * seller, most-recently-active first (updatedAt is bumped atomically
+   * by messagesRepository.create for every newly committed message).
    *
    * now also returns unreadCount per conversation — was
    * previously only available in aggregate across every conversation
@@ -357,12 +357,6 @@ export const conversationsRepository = {
     };
   },
 
-  /** Bumps updatedAt so the thread resorts to the top of the caller's
-   * list — called alongside every new message, same "touch the parent
-   * row" idea as ServiceRequest.respondedAt on a status transition. */
-  touchUpdatedAt: (id: string): Promise<Conversation> =>
-    prisma.conversation.update({ where: { id }, data: { updatedAt: new Date() } }),
-
   getUserSetting: (conversationId: string, userId: string) =>
     prisma.conversationUserSetting.findUnique({
       where: { conversationId_userId: { conversationId, userId } },
@@ -428,6 +422,15 @@ export const messagesRepository = {
       await tx.conversationUserSetting.updateMany({
         where: { conversationId },
         data: { deletedAt: null, archivedAt: null },
+      });
+      // A new message makes a retained thread active again. Clear the Go
+      // retention marker in the same transaction so it can be archived again
+      // only after another full idle-retention window.
+      // Keep the parent last-activity timestamp in this same transaction;
+      // callers must not issue a second post-commit touch write.
+      await tx.conversation.update({
+        where: { id: conversationId },
+        data: { retentionArchivedAt: null, updatedAt: new Date() },
       });
       return message;
     }),

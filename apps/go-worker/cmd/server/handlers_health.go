@@ -42,10 +42,13 @@ func (s *server) health(w http.ResponseWriter, r *http.Request) {
 // should not restart a worker merely because an optional integration is down.
 func (s *server) readyz(w http.ResponseWriter, r *http.Request) {
 	dependencies := map[string]string{
-		"postgres":     "unhealthy",
-		"outbox":       "disabled",
-		"pushDispatch": "disabled",
-		"webhooks":     "disabled",
+		"postgres":            "unhealthy",
+		"outbox":              "disabled",
+		"emailOutbox":         "disabled",
+		"notificationQueue":   "disabled",
+		"nativeEmailFallback": "disabled",
+		"pushDispatch":        "disabled",
+		"webhooks":            "disabled",
 	}
 	ready := true
 	if s.db == nil {
@@ -69,6 +72,33 @@ func (s *server) readyz(w http.ResponseWriter, r *http.Request) {
 			ready = false
 		}
 	}
+	if s.emailOutboxEnabled {
+		dependencies["emailOutbox"] = "starting"
+		if s.emailOutboxWorkerActive.Load() {
+			dependencies["emailOutbox"] = "ready"
+		} else {
+			ready = false
+		}
+	}
+	if s.notificationQueueEnabled {
+		dependencies["notificationQueue"] = "starting"
+		if s.notificationQueueWorkerActive.Load() {
+			dependencies["notificationQueue"] = "ready"
+		} else {
+			ready = false
+		}
+	}
+	if s.nativeEmailFallbackEnabled {
+		dependencies["nativeEmailFallback"] = "starting"
+		if s.nativeEmailFallbackActive.Load() {
+			dependencies["nativeEmailFallback"] = "ready"
+		} else if s.nativeEmailFallbackExpressFallback.Load() {
+			dependencies["nativeEmailFallback"] = "express_fallback"
+		} else {
+			ready = false
+		}
+	}
+
 	if s.pushDispatchEnabled {
 		dependencies["pushDispatch"] = "starting"
 		if s.pushDispatchActive.Load() {

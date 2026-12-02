@@ -108,6 +108,7 @@ const rateLimitHandler =
 // No behavior change — same values, named once.
 const FIFTEEN_MIN_MS = 15 * 60 * 1000;
 const ONE_HOUR_MS = 60 * 60 * 1000;
+const ONE_DAY_MS = 24 * ONE_HOUR_MS;
 
 const bypassRateLimit = env.rateLimit.disabled;
 
@@ -250,6 +251,20 @@ export const usersRateLimit = rateLimit({
 // behavior (failOpen=false): unlike most read-ish endpoints, a
 // password-verification endpoint should NOT silently allow unlimited
 // attempts through if Redis (the rate-limit store) becomes unavailable.
+// User data exports execute a repeatable-read snapshot and can scan many
+// user-owned tables. Keep the budget low and fail closed if the shared Redis
+// limiter is unavailable; the Go worker additionally caps concurrent exports
+// per process.
+export const userExportRateLimit = rateLimit({
+  keyGenerator: userOrIpKey,
+  windowMs: ONE_DAY_MS,
+  max: 2,
+  standardHeaders: true,
+  legacyHeaders: false,
+  store: createRedisStore('user_export', false),
+  handler: rateLimitHandler('Too many data exports, please try again tomorrow'),
+});
+
 export const changePasswordRateLimit = rateLimit({
   keyGenerator: userOrIpKey,
   windowMs: FIFTEEN_MIN_MS,
@@ -319,8 +334,8 @@ export const favoritesRateLimit = rateLimit({
 // favoriting, which can be a quick per-ad toggle) — a tighter budget
 // than favoritesRateLimit is still generous for legitimate use while
 // bounding a script that tries to create hundreds of throwaway searches
-// (each one gets checked against every future ad — see
-// saved-searches.service.ts's onAdCreated scale note).
+// (each new listing is checked against the stored searches by the Go
+// keyset-scanning worker — see the saved-search matching worker docs).
 export const savedSearchRateLimit = rateLimit({
   keyGenerator: userOrIpKey,
   windowMs: ONE_HOUR_MS,

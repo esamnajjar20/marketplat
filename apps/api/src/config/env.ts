@@ -192,6 +192,8 @@ const envSchema = z.object({
   // uses Resend over HTTPS; otherwise it falls through to the legacy
   // SMTP path (which still works on Render's paid tiers and in dev).
   RESEND_API_KEY: z.string().optional(),
+  EMAIL_OUTBOX_ENABLED: z.string().transform(v => v === 'true').default('false'),
+  EMAIL_OUTBOX_ENCRYPTION_KEY: z.string().optional(),
   // Gmail REST API over HTTPS (port 443).
   // No domain required, accepts any recipient. Refresh token is
   // generated once via OAuth Playground / a local script, then stored
@@ -681,6 +683,45 @@ if (!parsed.success) {
 
 const _env = parsed.data;
 
+// The Go-owned email queue is an explicit staged cutover. Refuse to boot the
+// API in queue mode unless both the authenticated-encryption key and at least
+// one complete provider are configured; otherwise password-reset requests
+// could be durably accepted but never deliverable.
+if (_env.EMAIL_OUTBOX_ENABLED) {
+  const encryptionKey = (_env.EMAIL_OUTBOX_ENCRYPTION_KEY || '').trim();
+  let decodedKey: Buffer;
+  try {
+    decodedKey = Buffer.from(encryptionKey, 'base64url');
+  } catch {
+    decodedKey = Buffer.alloc(0);
+  }
+  const hasValidKey = /^[A-Za-z0-9_-]{43}=?$/.test(encryptionKey) && decodedKey.length === 32;
+  const hasGmail = Boolean(
+    _env.GMAIL_USER &&
+      _env.GOOGLE_REFRESH_TOKEN &&
+      _env.GOOGLE_CLIENT_ID &&
+      _env.GOOGLE_CLIENT_SECRET
+  );
+  const hasResend = Boolean(_env.RESEND_API_KEY && _env.SMTP_FROM_EMAIL);
+  const hasSmtp = Boolean(
+    _env.SMTP_HOST && _env.SMTP_USER && _env.SMTP_PASSWORD && _env.SMTP_FROM_EMAIL
+  );
+  if (!hasValidKey || !(hasGmail || hasResend || hasSmtp)) {
+    const fieldErrors = {
+      ...(hasValidKey ? {} : { EMAIL_OUTBOX_ENCRYPTION_KEY: ['Must be a base64url-encoded 32-byte key'] }),
+      ...(hasGmail || hasResend || hasSmtp
+        ? {}
+        : { EMAIL_OUTBOX_ENABLED: ['Requires a complete Gmail OAuth, Resend, or SMTP provider configuration'] }),
+    };
+    console.error('❌ Invalid email outbox environment:');
+    console.error(fieldErrors);
+    if (process.env.JEST_WORKER_ID !== undefined || process.env.VITEST !== undefined || process.env.NODE_ENV === 'test') {
+      throw new Error(`Invalid email outbox environment: ${JSON.stringify(fieldErrors)}`);
+    }
+    process.exit(1);
+  }
+}
+
 // parses JWT_EXPIRES_IN ("15m", "1h", "3600", …) into a
 // plain integer of seconds. jsonwebtoken accepts this same string
 // format via the `ms` package internally, but `ms` is only a
@@ -901,6 +942,8 @@ export const env = {
     // enough to attempt a real SMTP connection.
     // "configured" now means any of the
     // three senders is usable: Gmail OAuth, Resend, or
+    outboxEnabled: _env.EMAIL_OUTBOX_ENABLED,
+    outboxEncryptionKey: (_env.EMAIL_OUTBOX_ENCRYPTION_KEY || '').trim(),
     isConfigured: Boolean(
       (_env.GMAIL_USER &&
         _env.GOOGLE_REFRESH_TOKEN &&

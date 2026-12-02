@@ -439,9 +439,10 @@ export const adsService = {
         // heuristic rules (rapid posting, suspicious price, off-platform
         // contact patterns, duplicate listings, ...) and auto-flags it
         // for admin review if the combined riskScore crosses the
-        // configured threshold. Fire-and-forget, same contract as
-        // savedSearchEvents.onAdCreated above — scoring must never fail
-        // or delay ad creation itself.
+        // configured threshold. This remains a best-effort post-commit
+        // side effect; unlike saved-search matching, it has not yet been
+        // converted to a durable Go outbox consumer and must not delay
+        // ad creation itself.
         //
         // FIX M-012: previously a transient failure here (the .catch
         // below) just logged and vanished — the ad would then never be

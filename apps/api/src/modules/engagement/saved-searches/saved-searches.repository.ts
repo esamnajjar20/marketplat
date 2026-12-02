@@ -2,10 +2,9 @@ import { Prisma, SavedSearch } from '@prisma/client';
 import { prisma } from '../../../config/prisma';
 import type { SavedSearchFilters } from './saved-searches.validation';
 
-// Saved-search matching is performed in Node because the match rules vary by
-// listing kind and are intentionally kept in the service layer. Read the rows
-// through a stable keyset stream rather than materializing a platform-wide
-// array. The snapshot cutoff excludes searches created after this scan starts.
+// The Go outbox worker owns normal saved-search matching. Express retains this
+// bounded keyset iterator for compatibility fallback and operational recovery;
+// the snapshot cutoff excludes searches created after the scan starts.
 const MATCHING_BATCH_SIZE = 500;
 
 export const savedSearchesRepository = {

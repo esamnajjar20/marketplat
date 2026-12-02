@@ -54,6 +54,7 @@ var EventTypes = []string{
 	outboxevents.UserActivityEvent,
 	outboxevents.FollowedActivityEvent,
 	outboxevents.SavedSearchMatchEvent,
+	outboxevents.SavedSearchMatchScanEvent,
 	outboxevents.MarketplaceOrderEvent,
 	outboxevents.CacheGenerationBumpEvent,
 }
@@ -61,6 +62,7 @@ var EventTypes = []string{
 var notificationFanoutEventTypes = []string{
 	outboxevents.FollowedActivityEvent,
 	outboxevents.SavedSearchMatchEvent,
+	outboxevents.SavedSearchMatchScanEvent,
 	outboxevents.MarketplaceOrderEvent,
 }
 

@@ -12,16 +12,30 @@
 import { env } from '../../config/env';
 import { logger } from '../observability/logger';
 import { isEmailFallbackType } from './notificationEmailFallback';
+import { scheduleGoEmailFallback } from '../notifications/goNotificationQueue';
 
 export function maybeScheduleEmailFallback(userId: string, type: string): void {
-  if (env.notificationQueue?.enabled !== true) return;
   if (!isEmailFallbackType(type)) return;
+  if (process.env.GO_WORKER_NOTIFICATION_QUEUE_ENABLED === 'true') {
+    void scheduleGoEmailFallback(userId).catch(async err => {
+      logger.warn('Go Email fallback scheduling failed; trying BullMQ fallback', {
+        userId, err: err instanceof Error ? err.message : String(err),
+      });
+      if (env.notificationQueue?.enabled !== true) return;
+      try {
+        const queue = await import('../queue/notificationQueue');
+        await queue.scheduleEmailFallback(userId);
+      } catch (fallbackError) {
+        logger.error('Both Go and BullMQ Email fallback scheduling failed', {
+          userId,
+          error: fallbackError instanceof Error ? fallbackError.message : String(fallbackError),
+        });
+      }
+    });
+    return;
+  }
+  if (env.notificationQueue?.enabled !== true) return;
   void import('../queue/notificationQueue')
     .then(q => q.scheduleEmailFallback(userId))
-    .catch(err =>
-      logger.warn('Email fallback scheduling failed', {
-        userId,
-        err: err instanceof Error ? err.message : String(err),
-      })
-    );
+    .catch(err => logger.warn('Email fallback scheduling failed', { userId, err: err instanceof Error ? err.message : String(err) }));
 }

@@ -23,6 +23,7 @@ import {
   extractCloudinaryPublicId,
   cleanupUploadedImages,
   deleteCloudinaryAsset,
+  queueCloudinaryAssetCleanupBatch,
 } from '../../../shared/media/cloudinaryHelpers';
 import { presence } from '../../../shared/realtime/presence';
 import { followsService } from '../../engagement/follows/follows.service';
@@ -304,10 +305,9 @@ export const usersService = {
     const user = await usersRepository.findById(userId);
     if (!user) throw new NotFoundError('User not found', 'USER_NOT_FOUND');
 
-    // collect every Cloudinary publicId
-    // this user owns — avatar + every image of every ad they have ever
-    // posted (not just ACTIVE ones; a SOLD ad's images also belong to
-    // them). Before this, account deletion only flipped isActive=false
+    // Collect Cloudinary public IDs owned by this account: avatar, ads,
+    // store products, provider listings, store branding and attached request
+    // images. Before this, account deletion only flipped isActive=false
     // and DELETED their ACTIVE ads; the underlying images kept living
     // on Cloudinary indefinitely, at the operator's cost and in
     // violation of the deletion promise the user just made. Same
@@ -315,21 +315,58 @@ export const usersService = {
     // failure must never block the deletion itself (the DB state is
     // the source of truth, the images are recoverable from the audit
     // trail if a cleanup is ever needed later).
-    const [avatarPublicId, adImages] = await Promise.all([
-      user.avatarUrl
-        ? Promise.resolve(extractCloudinaryPublicId(user.avatarUrl))
-        : Promise.resolve(null),
-      prisma.ad.findMany({
-        where: { userId },
+    const [adImages, products, serviceListings, serviceRequests, requests, stores, collections, stories, offlineImageOperations, directUploadIntents, sellerProfile, serviceProvider] = await Promise.all([
+      prisma.ad.findMany({ where: { userId }, select: { images: true } }),
+      prisma.product.findMany({
+        where: { store: { sellerProfile: { userId } } },
         select: { images: true },
       }),
+      prisma.serviceListing.findMany({
+        where: { provider: { sellerProfile: { userId } } },
+        select: { images: true },
+      }),
+      prisma.serviceRequest.findMany({ where: { customerId: userId }, select: { attachedImages: true } }),
+      prisma.request.findMany({ where: { customerId: userId }, select: { attachedImages: true } }),
+      prisma.storeDetails.findMany({
+        where: { sellerProfile: { userId } },
+        select: { logoUrl: true, coverImageUrl: true },
+      }),
+      prisma.storeCollection.findMany({ where: { store: { sellerProfile: { userId } } }, select: { imageUrl: true } }),
+      prisma.story.findMany({ where: { userId }, select: { mediaUrl: true, mediaPublicId: true } }),
+      prisma.adImageOfflineOperation.findMany({ where: { userId }, select: { imageUrls: true } }),
+      prisma.directUploadIntent.findMany({ where: { userId }, select: { publicId: true } }),
+      prisma.sellerProfile.findUnique({ where: { userId }, select: { avatarUrl: true } }),
+      prisma.serviceProviderDetails.findFirst({
+        where: { sellerProfile: { userId } },
+        select: { logoUrl: true },
+      }),
     ]);
-    const adPublicIds: string[] = [];
-    for (const ad of adImages) {
-      for (const img of ad.images ?? []) {
-        const pid = extractCloudinaryPublicId(img);
-        if (pid) adPublicIds.push(pid);
-      }
+    const mediaPublicIds = new Set<string>();
+    const addMediaUrl = (url: string | null | undefined): void => {
+      if (!url) return;
+      const publicId = extractCloudinaryPublicId(url);
+      if (publicId) mediaPublicIds.add(publicId);
+    };
+    addMediaUrl(user.avatarUrl);
+    addMediaUrl(sellerProfile?.avatarUrl);
+    addMediaUrl(serviceProvider?.logoUrl);
+    for (const ad of adImages) for (const url of ad.images ?? []) addMediaUrl(url);
+    for (const product of products) for (const url of product.images ?? []) addMediaUrl(url);
+    for (const listing of serviceListings) for (const url of listing.images ?? []) addMediaUrl(url);
+    for (const request of serviceRequests) for (const url of request.attachedImages ?? []) addMediaUrl(url);
+    for (const request of requests) for (const url of request.attachedImages ?? []) addMediaUrl(url);
+    for (const collection of collections) addMediaUrl(collection.imageUrl);
+    for (const story of stories) {
+      addMediaUrl(story.mediaUrl);
+      if (story.mediaPublicId) mediaPublicIds.add(story.mediaPublicId);
+    }
+    for (const operation of offlineImageOperations) for (const url of operation.imageUrls ?? []) addMediaUrl(url);
+    for (const intent of directUploadIntents) {
+      if (intent.publicId) mediaPublicIds.add(intent.publicId);
+    }
+    for (const store of stores) {
+      addMediaUrl(store.logoUrl);
+      addMediaUrl(store.coverImageUrl);
     }
 
     // anonymize the account so the email/phone/name
@@ -352,8 +389,9 @@ export const usersService = {
     // there is no window where the account is "still half-alive".
     const anonEmail = `deleted-${userId}@deleted.invalid`;
     const anonPhone = `deleted-${userId}`;
-    await prisma.$transaction([
-      prisma.user.update({
+    const toDelete = [...mediaPublicIds];
+    await prisma.$transaction(async tx => {
+      await tx.user.update({
         where: { id: userId },
         data: {
           isActive: false,
@@ -369,16 +407,22 @@ export const usersService = {
           bio: null,
           avatarUrl: null,
         },
-      }),
-      prisma.ad.updateMany({
+      });
+      await tx.ad.updateMany({
         where: { userId, status: AdStatus.ACTIVE },
         data: { status: AdStatus.DELETED },
-      }),
-      prisma.passwordResetToken.deleteMany({ where: { userId } }),
-      prisma.emailVerificationToken.deleteMany({ where: { userId } }),
-      prisma.pushSubscription.deleteMany({ where: { userId } }),
-      prisma.fcmDeviceToken.deleteMany({ where: { userId } }),
-    ]);
+      });
+      await tx.passwordResetToken.deleteMany({ where: { userId } });
+      await tx.emailVerificationToken.deleteMany({ where: { userId } });
+      await tx.pushSubscription.deleteMany({ where: { userId } });
+      await tx.fcmDeviceToken.deleteMany({ where: { userId } });
+
+      // Cloudinary deletion is committed with anonymization. Go's bounded
+      // media-cleanup worker performs the network I/O and owns retries; the
+      // API request never fans out provider calls after commit. This includes
+      // all user-owned listing/store images and customer request attachments.
+      await queueCloudinaryAssetCleanupBatch(toDelete, 'image', tx);
+    });
 
     // Redis sessions were revoked before the database transaction. Now
     // invalidate the cached account projection and every public projection
@@ -389,16 +433,9 @@ export const usersService = {
       hidePublicEntities(...ALL_PUBLIC_LIST_NAMESPACES),
     ]);
 
-    // Cloudinary cleanup is deliberately after the transaction (the
-    // DB state is authoritative; the images are orphaned-by-design
-    // once the row is anonymized) and best-effort (a Cloudinary
-    // failure must never fail a deletion that already succeeded).
-    const toDelete = [...(avatarPublicId ? [avatarPublicId] : []), ...adPublicIds];
-    if (toDelete.length > 0) {
-      await cleanupUploadedImages(toDelete).catch(error =>
-        reportBackgroundFailure('apps/api/src/modules/identity/users/users.service.ts', error)
-      );
-    }
+    // Media cleanup is now durably enqueued in the same transaction as
+    // anonymization. The Go worker performs deletion with bounded concurrency,
+    // retries and dead-letter handling, so an API restart cannot lose the work.
   },
 
   /**

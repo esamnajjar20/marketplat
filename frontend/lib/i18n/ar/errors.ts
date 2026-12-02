@@ -89,6 +89,8 @@ export const errorMessages: Record<KnownErrorCode, ErrorMessageEntry> = {
 
   // ── Users ────────────────────────────────────────────────────────
   USER_NOT_FOUND: 'المستخدم غير موجود',
+  USER_EXPORT_UNAVAILABLE: 'خدمة تصدير بيانات الحساب غير متاحة حالياً',
+  USER_EXPORT_FAILED: 'تعذّر إنشاء نسخة بيانات الحساب، حاول لاحقاً',
   NO_FILE_ATTACHED: 'لم يتم إرفاق أي ملف',
 
   // ── Admin ────────────────────────────────────────────────────────

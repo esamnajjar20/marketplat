@@ -2,6 +2,7 @@ import nodemailer, { Transporter } from 'nodemailer';
 import { env } from '../../config/env';
 import { logger } from '../observability/logger';
 import { sleep } from '../utils/sleep';
+import { enqueueEmailOutbox } from './emailOutbox';
 
 /**
  * this is the missing piece flagged as the single
@@ -62,6 +63,8 @@ interface SendEmailOptions {
   subject: string;
   html: string;
   text: string;
+  /** Stable queue generation ID for repeatable notification digests. */
+  idempotencyScope?: string;
 }
 
 // sendEmail is awaited synchronously inside the calling
@@ -335,6 +338,13 @@ async function sendViaGmailOAuth(options: SendEmailOptions): Promise<boolean> {
 }
 
 async function sendEmail(options: SendEmailOptions): Promise<boolean> {
+  if (env.email.outboxEnabled) {
+    return enqueueEmailOutbox(options);
+  }
+
+  // Legacy direct-send mode remains available during a staged rollout.
+  // Once EMAIL_OUTBOX_ENABLED=true is deployed on the API and the Go worker
+  // is healthy, auth email requests only persist the encrypted outbox row.
   // Gmail OAuth is the primary path when
   // GMAIL_USER + GOOGLE_REFRESH_TOKEN are set. It accepts any recipient
   // (unlike Resend's sandbox) and needs no domain (unlike Resend
@@ -647,13 +657,14 @@ export const emailService = {
    */
   sendNotificationDigestEmail: async (
     toEmail: string,
-    summary: { subject: string; shown: { title: string; body: string }[]; more: number }
+    summary: { subject: string; shown: { title: string; body: string }[]; more: number },
+    idempotencyScope?: string
   ): Promise<boolean> => {
     const { html, text } = notificationDigestEmail(
       summary,
       `${env.frontendUrl}/notifications`,
       `${env.frontendUrl}/settings?tab=notifications`
     );
-    return sendEmail({ to: toEmail, subject: summary.subject, html, text });
+    return sendEmail({ to: toEmail, subject: summary.subject, html, text, idempotencyScope });
   },
 };

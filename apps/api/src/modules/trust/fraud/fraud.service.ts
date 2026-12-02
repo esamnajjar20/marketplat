@@ -185,8 +185,8 @@ export const fraudService = {
    * FraudSignal row per signal that fired, and updates the ad's
    * riskScore/flaggedForReview. Deliberately never throws outward past
    * its own logging — every call site (ads.service.ts's createAd) runs
-   * this fire-and-forget, same contract as savedSearchEvents.onAdCreated
-   * and activityService.record: a scoring failure must never fail the
+   * this as a best-effort post-commit action alongside activity recording;
+   * a scoring failure must never fail the
    * ad creation/update it's scoring.
    */
   scoreAd: (input: ScoreAdInput): Promise<void> =>

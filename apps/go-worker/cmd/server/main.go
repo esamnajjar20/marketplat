@@ -33,6 +33,9 @@ func run() int {
 		logger.Error("invalid Go worker configuration", "error", err)
 		return 1
 	}
+	if cfg.NativeEmailFallbackDisabledReason != "" {
+		logger.Warn("Native Go email fallback disabled; using the Express callback path", "reason", cfg.NativeEmailFallbackDisabledReason)
+	}
 	db, err := openDatabase(cfg)
 	if err != nil {
 		logger.Error("database startup failed", "error", err)
@@ -43,8 +46,9 @@ func run() int {
 	s := newServer(cfg, db, logger)
 	defer s.redisPool.Close()
 	defer s.cacheRedisPool.Close()
+	defer s.presenceRedisPool.Close()
 	httpServer := s.newHTTPServer(cfg.Addr)
-	logger.Info("MarketPlat Go worker listening", "addr", cfg.Addr, "retentionDays", cfg.RetentionDays, "batchSize", cfg.BatchSize, "outboxEnabled", cfg.OutboxEnabled, "pushDispatchEnabled", cfg.PushDispatchEnabled, "searchIndexEnabled", cfg.SearchIndexEnabled, "recommendationIndexEnabled", cfg.RecommendationIndexEnabled, "webhookEnabled", cfg.WebhookEnabled)
+	logger.Info("MarketPlat Go worker listening", "addr", cfg.Addr, "retentionDays", cfg.RetentionDays, "batchSize", cfg.BatchSize, "outboxEnabled", cfg.OutboxEnabled, "pushDispatchEnabled", cfg.PushDispatchEnabled, "emailOutboxEnabled", cfg.EmailOutboxEnabled, "nativeEmailFallbackEnabled", cfg.NativeEmailFallbackEnabled, "searchIndexEnabled", cfg.SearchIndexEnabled, "recommendationIndexEnabled", cfg.RecommendationIndexEnabled, "failedTaskReplayEnabled", cfg.FailedTaskReplayEnabled, "adminStatsSnapshotEnabled", cfg.AdminStatsSnapshotEnabled, "webhookEnabled", cfg.WebhookEnabled)
 
 	workerCtx, stopWorkers := context.WithCancel(context.Background())
 	defer stopWorkers()

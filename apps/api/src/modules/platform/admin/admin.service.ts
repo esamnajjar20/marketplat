@@ -148,6 +148,34 @@ export const adminService = {
     const cached = await adminStatsCache.get();
     if (cached) return cached;
 
+    // Prefer the Go-maintained snapshot when it is recent. On a missing or
+    // stale snapshot, preserve the existing live-query fallback so a worker
+    // outage never makes the admin dashboard unavailable.
+    try {
+      const snapshots = await prisma.$queryRaw<Array<{ payload: unknown }>>`
+        SELECT "payload" FROM "admin_stats_snapshots"
+        WHERE "snapshotKey" = 'platform'
+          AND "computedAt" >= NOW() - INTERVAL '15 minutes'
+        LIMIT 1`;
+      const payload = snapshots[0]?.payload as Record<string, unknown> | undefined;
+      const required = ['totalAds', 'activeAds', 'totalUsers', 'activeUsers', 'openReports',
+        'viewsToday', 'newUsersToday', 'newUsersThisWeek', 'newUsersThisMonth'];
+      if (payload && required.every(key => Number.isFinite(Number(payload[key])))) {
+        const stats = Object.fromEntries(required.map(key => [key, Number(payload[key])])) as {
+          totalAds: number; activeAds: number; totalUsers: number; activeUsers: number;
+          openReports: number; viewsToday: number; newUsersToday: number;
+          newUsersThisWeek: number; newUsersThisMonth: number;
+        };
+        await adminStatsCache.set(stats);
+        return stats;
+      }
+    } catch (error) {
+      // The migration may not yet be applied during a rolling deployment.
+      logger.warn('Go admin statistics snapshot unavailable; using live query fallback', {
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
+
     const startOfToday = new Date();
     startOfToday.setHours(0, 0, 0, 0);
 
@@ -908,21 +936,36 @@ export const adminService = {
     start.setHours(0, 0, 0, 0);
     start.setDate(start.getDate() - (safeDays - 1));
 
-    // Keep the three independent daily aggregates, but return them through
-    // one PostgreSQL request so this dashboard does not check out three
-    // pooled connections at once on Neon.
-    const trendRows = await prisma.$queryRaw<Array<{ d: Date; kind: string; c: bigint }>>`
-      SELECT date_trunc('day', "createdAt") AS d, 'users'::text AS kind, COUNT(*)::bigint AS c
-      FROM users WHERE "createdAt" >= ${start}
-      GROUP BY 1
-      UNION ALL
-      SELECT date_trunc('day', "createdAt") AS d, 'ads'::text AS kind, COUNT(*)::bigint AS c
-      FROM ads WHERE "createdAt" >= ${start}
-      GROUP BY 1
-      UNION ALL
-      SELECT date_trunc('day', "createdAt") AS d, 'reports'::text AS kind, COUNT(*)::bigint AS c
-      FROM reports WHERE "createdAt" >= ${start}
-      GROUP BY 1`;
+    // Prefer Go's daily materialized trend rows. The original single-statement
+    // aggregate remains the compatibility path until the snapshot is complete.
+    let trendRows: Array<{ d: Date; kind: string; c: bigint }> = [];
+    try {
+      const snapshotRows = await prisma.$queryRaw<Array<{ d: Date; kind: string; c: bigint }>>`
+        SELECT "day" AS d, "kind", "count" AS c
+        FROM "admin_trend_snapshots"
+        WHERE "day" >= ${start}::date
+          AND "day" <= CURRENT_DATE
+        ORDER BY "day" ASC`;
+      if (snapshotRows.length >= safeDays * 3) trendRows = snapshotRows;
+    } catch (error) {
+      logger.warn('Go admin trend snapshots unavailable; using live aggregate fallback', {
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
+    if (trendRows.length === 0) {
+      trendRows = await prisma.$queryRaw<Array<{ d: Date; kind: string; c: bigint }>>`
+        SELECT date_trunc('day', "createdAt") AS d, 'users'::text AS kind, COUNT(*)::bigint AS c
+        FROM users WHERE "createdAt" >= ${start}
+        GROUP BY 1
+        UNION ALL
+        SELECT date_trunc('day', "createdAt") AS d, 'ads'::text AS kind, COUNT(*)::bigint AS c
+        FROM ads WHERE "createdAt" >= ${start}
+        GROUP BY 1
+        UNION ALL
+        SELECT date_trunc('day', "createdAt") AS d, 'reports'::text AS kind, COUNT(*)::bigint AS c
+        FROM reports WHERE "createdAt" >= ${start}
+        GROUP BY 1`;
+    }
 
     const mapCount = (rows: Array<{ d: Date; c: bigint }>) => {
       const m = new Map<string, number>();

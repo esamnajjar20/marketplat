@@ -458,7 +458,8 @@ async function fanOutSameContentNotification(
   pushUrl: string,
   pushTag: string,
   prefKey?: PrefKey,
-  pushImage?: string
+  pushImage?: string,
+  idempotencySeed?: string
 ): Promise<{ count: number }> {
   const { title, body, data } = content;
   let totalCreated = 0;
@@ -472,15 +473,19 @@ async function fanOutSameContentNotification(
     if (recipients.length === 0) continue;
 
     const inserted = await notificationsRepository.createMany(
-      recipients.map(userId => ({ userId, type, title, body, data }))
+      recipients.map(userId => ({
+        userId, type, title, body, data,
+        ...(idempotencySeed ? { idempotencyKey: `failed-task:${idempotencySeed}:${userId}` } : {}),
+      }))
     );
     totalCreated += inserted.count;
+    const deliveredRecipients = idempotencySeed ? inserted.createdUserIds : recipients;
 
     // Wait for this bounded push slice before pulling the next recipient
     // page. This applies backpressure instead of accumulating one detached
     // network fan-out promise for every page of a very large audience.
-    await notificationDispatcher
-      .pushUsers(recipients, {
+    if (deliveredRecipients.length > 0) await notificationDispatcher
+      .pushUsers(deliveredRecipients, {
         title,
         body,
         url: pushUrl,
@@ -885,7 +890,8 @@ export const notificationEvents = {
     favoriterUserIds: FanOutRecipientSource,
     adId: string,
     adTitle: string,
-    imageUrl?: string
+    imageUrl?: string,
+    idempotencySeed?: string
   ): Promise<{ count: number }> =>
     fanOutSameContentNotification(
       favoriterUserIds,
@@ -894,7 +900,8 @@ export const notificationEvents = {
       `/ads/${adId}`,
       `ad-${adId}`,
       'favAdUpdated',
-      imageUrl
+      imageUrl,
+      idempotencySeed
     ),
 
   /** ads.service.ts's updateAd calls this after an ACTIVE -> SOLD
@@ -908,7 +915,8 @@ export const notificationEvents = {
     favoriterUserIds: FanOutRecipientSource,
     adId: string,
     adTitle: string,
-    imageUrl?: string
+    imageUrl?: string,
+    idempotencySeed?: string
   ): Promise<{ count: number }> =>
     fanOutSameContentNotification(
       favoriterUserIds,
@@ -917,12 +925,15 @@ export const notificationEvents = {
       `/ads/${adId}`,
       `ad-${adId}`,
       'favAdUpdated',
-      imageUrl
+      imageUrl,
+      idempotencySeed
     ),
 
-  /** saved-searches.service.ts's onAdCreated/onProductCreated/
-   * onServiceListingCreated call this after finding every SavedSearch a
-   * newly created ad/product/service listing matches — one notification
+  /** Legacy saved-searches.service.ts direct-dispatch helpers call this
+   * after finding every SavedSearch a newly created ad/product/service listing
+   * matches. Normal publishing now writes a transactional outbox scan event;
+   * Go creates the same per-search durable notification and push intents —
+   * one notification
    * per (user, savedSearch) match, fanned out via createMany. A user
    * with two saved searches that both match the same entity gets two
    * notifications, one per search, since each carries a different

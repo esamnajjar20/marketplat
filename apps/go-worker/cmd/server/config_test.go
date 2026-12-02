@@ -6,20 +6,26 @@ import (
 	"time"
 
 	"marketplat/apps/go-worker/internal/analyticsretention"
+	"marketplat/apps/go-worker/internal/failedtaskretention"
 )
 
 // workerEnvNames lists every variable loadConfig (directly or through
 // rediswire) reads, so each test starts from a known-empty environment.
 var workerEnvNames = []string{
 	"GO_WORKER_DATABASE_URL", "DIRECT_URL", "DATABASE_URL", "GO_WORKER_TOKEN",
-	"GO_WORKER_OUTBOX_ENABLED", "GO_WORKER_PUSH_DISPATCH_ENABLED", "GO_WORKER_SEARCH_INDEX_ENABLED", "GO_WORKER_RECOMMENDATION_INDEX_ENABLED",
-	"ANALYTICS_RETENTION_DAYS", "ANALYTICS_RETENTION_BATCH_SIZE", "DB_MAX_OPEN_CONNS",
+	"GO_WORKER_OUTBOX_ENABLED", "GO_WORKER_PUSH_DISPATCH_ENABLED", "GO_WORKER_EMAIL_OUTBOX_ENABLED", "GO_WORKER_NOTIFICATION_QUEUE_ENABLED", "GO_WORKER_NATIVE_EMAIL_FALLBACK_ENABLED", "GO_WORKER_FAILED_TASK_REPLAY_ENABLED", "GO_WORKER_ADMIN_STATS_SNAPSHOT_ENABLED", "EMAIL_OUTBOX_ENCRYPTION_KEY",
+	"RESEND_API_KEY", "GMAIL_USER", "GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET", "GOOGLE_REFRESH_TOKEN",
+	"SMTP_HOST", "SMTP_PORT", "SMTP_USER", "SMTP_PASSWORD", "SMTP_FROM_EMAIL", "SMTP_FROM_NAME", "SMTP_SECURE",
+	"VAPID_PUBLIC_KEY", "VAPID_PRIVATE_KEY", "VAPID_SUBJECT",
+	"GO_WORKER_SEARCH_INDEX_ENABLED", "GO_WORKER_RECOMMENDATION_INDEX_ENABLED",
+	"ANALYTICS_RETENTION_DAYS", "ANALYTICS_RETENTION_BATCH_SIZE", "FAILED_TASK_RETENTION_DAYS", "CONVERSATION_RETENTION_DAYS", "MARKETPLACE_ORDER_PENDING_TTL_HOURS", "DB_MAX_OPEN_CONNS",
 	"GO_WORKER_API_URL", "GO_WORKER_ADDR",
 	"GO_WORKER_INTERNAL_FLUSH_ENABLED", "GO_WORKER_INTERNAL_FLUSH_INTERVAL_SECONDS",
 	"GO_WORKER_BUFFER_REDIS_URL", "REDIS_BUFFER_URL", "GO_WORKER_REDIS_URL", "REDIS_URL",
 	"GO_WORKER_BUFFER_REDIS_HOST", "GO_WORKER_REDIS_HOST", "REDIS_HOST",
 	"GO_WORKER_WEBHOOK_URL", "GO_WORKER_WEBHOOK_SECRET",
 	"GO_WORKER_CACHE_REDIS_URL", "REDIS_CACHE_URL", "GO_WORKER_CACHE_REDIS_HOST", "REDIS_CACHE_HOST",
+	"GO_WORKER_PRESENCE_REDIS_URL", "REDIS_PRESENCE_URL", "GO_WORKER_PRESENCE_REDIS_USERNAME", "GO_WORKER_PRESENCE_REDIS_PASSWORD", "FRONTEND_URL", "NOTIFICATION_EMAIL_FALLBACK_GAP_MINUTES",
 }
 
 func resetWorkerEnv(t *testing.T) {
@@ -63,14 +69,54 @@ func TestLoadConfigAppliesDefaults(t *testing.T) {
 	if cfg.BatchSize != analyticsretention.DefaultBatchSize {
 		t.Fatalf("BatchSize = %d, want %d", cfg.BatchSize, analyticsretention.DefaultBatchSize)
 	}
+	if cfg.FailedTaskRetentionDays != failedtaskretention.DefaultRetentionDays {
+		t.Fatalf("FailedTaskRetentionDays = %d, want %d", cfg.FailedTaskRetentionDays, failedtaskretention.DefaultRetentionDays)
+	}
+	if cfg.ConversationRetentionDays != defaultConversationRetentionDays {
+		t.Fatalf("ConversationRetentionDays = %d, want %d", cfg.ConversationRetentionDays, defaultConversationRetentionDays)
+	}
+	if cfg.MarketplaceOrderPendingTTLHours != 0 {
+		t.Fatalf("MarketplaceOrderPendingTTLHours = %d, want disabled default 0", cfg.MarketplaceOrderPendingTTLHours)
+	}
 	if cfg.MaxOpenConns != defaultMaxOpenConns {
 		t.Fatalf("MaxOpenConns = %d, want %d", cfg.MaxOpenConns, defaultMaxOpenConns)
 	}
-	if cfg.OutboxEnabled || cfg.PushDispatchEnabled || cfg.SearchIndexEnabled || cfg.RecommendationIndexEnabled || cfg.WebhookEnabled {
+	if cfg.EmailFallbackGapMinutes != 60 {
+		t.Fatalf("EmailFallbackGapMinutes = %d, want 60", cfg.EmailFallbackGapMinutes)
+	}
+	if cfg.OutboxEnabled || cfg.PushDispatchEnabled || cfg.EmailOutboxEnabled || cfg.NotificationQueueEnabled || cfg.NativeEmailFallbackEnabled || cfg.FailedTaskReplayEnabled || cfg.AdminStatsSnapshotEnabled || cfg.SearchIndexEnabled || cfg.RecommendationIndexEnabled || cfg.WebhookEnabled {
 		t.Fatal("optional background workers must be disabled by default")
 	}
 	if cfg.Token != "secret" {
 		t.Fatalf("Token = %q, want secret", cfg.Token)
+	}
+}
+
+func TestLoadConfigNewWorkerFlagsAreOptInAndValidated(t *testing.T) {
+	setMinimalWorkerEnv(t)
+	cfg, err := loadConfig()
+	if err != nil {
+		t.Fatalf("default config: %v", err)
+	}
+	if cfg.FailedTaskReplayEnabled || cfg.AdminStatsSnapshotEnabled {
+		t.Fatal("failed-task replay and frequent admin snapshots must be disabled by default")
+	}
+
+	t.Setenv("GO_WORKER_FAILED_TASK_REPLAY_ENABLED", "true")
+	t.Setenv("GO_WORKER_ADMIN_STATS_SNAPSHOT_ENABLED", "true")
+	t.Setenv("GO_WORKER_API_URL", "https://api.example.test")
+	cfg, err = loadConfig()
+	if err != nil {
+		t.Fatalf("valid enabled config: %v", err)
+	}
+	if !cfg.FailedTaskReplayEnabled || !cfg.AdminStatsSnapshotEnabled {
+		t.Fatal("expected both opt-in flags to be enabled")
+	}
+
+	setMinimalWorkerEnv(t)
+	t.Setenv("GO_WORKER_FAILED_TASK_REPLAY_ENABLED", "invalid")
+	if _, err := loadConfig(); err == nil {
+		t.Fatal("expected invalid failed-task replay flag to fail validation")
 	}
 }
 
@@ -265,6 +311,59 @@ func TestLoadConfigOutboxRequirements(t *testing.T) {
 	})
 }
 
+func TestLoadConfigEmailOutboxRequirements(t *testing.T) {
+	setMinimalWorkerEnv(t)
+	t.Setenv("GO_WORKER_EMAIL_OUTBOX_ENABLED", "true")
+	if _, err := loadConfig(); err == nil || !strings.Contains(err.Error(), "EMAIL_OUTBOX_ENCRYPTION_KEY") {
+		t.Fatalf("expected missing encryption key to be rejected, got %v", err)
+	}
+	t.Setenv("EMAIL_OUTBOX_ENCRYPTION_KEY", strings.Repeat("A", 43))
+	t.Setenv("RESEND_API_KEY", "test-resend-key")
+	t.Setenv("SMTP_FROM_EMAIL", "noreply@example.com")
+	cfg, err := loadConfig()
+	if err != nil || !cfg.EmailOutboxEnabled {
+		t.Fatalf("valid email outbox config should load, cfg=%+v err=%v", cfg, err)
+	}
+
+	t.Run("email plus outbox requires three connections", func(t *testing.T) {
+		setMinimalWorkerEnv(t)
+		t.Setenv("GO_WORKER_EMAIL_OUTBOX_ENABLED", "true")
+		t.Setenv("EMAIL_OUTBOX_ENCRYPTION_KEY", strings.Repeat("A", 43))
+		t.Setenv("RESEND_API_KEY", "test-resend-key")
+		t.Setenv("SMTP_FROM_EMAIL", "noreply@example.com")
+		t.Setenv("GO_WORKER_OUTBOX_ENABLED", "true")
+		t.Setenv("REDIS_URL", "redis://localhost:6379")
+		t.Setenv("GO_WORKER_API_URL", "http://localhost:3000")
+		t.Setenv("DB_MAX_OPEN_CONNS", "2")
+		if _, err := loadConfig(); err == nil || !strings.Contains(err.Error(), "at least 3") {
+			t.Fatalf("expected email plus outbox pool validation, got %v", err)
+		}
+		t.Setenv("DB_MAX_OPEN_CONNS", "3")
+		if _, err := loadConfig(); err != nil {
+			t.Fatalf("three connections should satisfy email plus outbox: %v", err)
+		}
+	})
+	t.Run("email plus outbox and push requires five connections", func(t *testing.T) {
+		setMinimalWorkerEnv(t)
+		t.Setenv("GO_WORKER_EMAIL_OUTBOX_ENABLED", "true")
+		t.Setenv("EMAIL_OUTBOX_ENCRYPTION_KEY", strings.Repeat("A", 43))
+		t.Setenv("RESEND_API_KEY", "test-resend-key")
+		t.Setenv("SMTP_FROM_EMAIL", "noreply@example.com")
+		t.Setenv("GO_WORKER_OUTBOX_ENABLED", "true")
+		t.Setenv("GO_WORKER_PUSH_DISPATCH_ENABLED", "true")
+		t.Setenv("REDIS_URL", "redis://localhost:6379")
+		t.Setenv("GO_WORKER_API_URL", "http://localhost:3000")
+		t.Setenv("DB_MAX_OPEN_CONNS", "4")
+		if _, err := loadConfig(); err == nil || !strings.Contains(err.Error(), "at least 5") {
+			t.Fatalf("expected email plus outbox and push pool validation, got %v", err)
+		}
+		t.Setenv("DB_MAX_OPEN_CONNS", "5")
+		if _, err := loadConfig(); err != nil {
+			t.Fatalf("five connections should satisfy email plus outbox and push: %v", err)
+		}
+	})
+}
+
 func TestNormalizeDatabaseURLRejectsUnsupportedSchemes(t *testing.T) {
 	if _, err := normalizeDatabaseURL("http://example.com/db"); err == nil {
 		t.Fatal("expected a non-postgres scheme to be rejected")
@@ -361,4 +460,105 @@ func TestLoadConfigInternalFlushIsOptInAndRequiresRedis(t *testing.T) {
 	if _, err := loadConfig(); err == nil {
 		t.Fatal("expected an error for an interval below 10 seconds")
 	}
+}
+
+func TestLoadConfigFailedTaskRetentionRange(t *testing.T) {
+	for _, value := range []string{"0", "3651", "thirty"} {
+		t.Run(value, func(t *testing.T) {
+			setMinimalWorkerEnv(t)
+			t.Setenv("FAILED_TASK_RETENTION_DAYS", value)
+			if _, err := loadConfig(); err == nil {
+				t.Fatalf("expected invalid FAILED_TASK_RETENTION_DAYS %q to fail", value)
+			}
+		})
+	}
+}
+
+func TestLoadConfigPlatformJobOptionBounds(t *testing.T) {
+	t.Run("conversation retention minimum and maximum", func(t *testing.T) {
+		for _, value := range []string{"29", "3651", "invalid"} {
+			setMinimalWorkerEnv(t)
+			t.Setenv("CONVERSATION_RETENTION_DAYS", value)
+			if _, err := loadConfig(); err == nil {
+				t.Fatalf("expected CONVERSATION_RETENTION_DAYS=%q to be rejected", value)
+			}
+		}
+	})
+	t.Run("marketplace pending order TTL bounds", func(t *testing.T) {
+		for _, value := range []string{"-1", "721", "invalid"} {
+			setMinimalWorkerEnv(t)
+			t.Setenv("MARKETPLACE_ORDER_PENDING_TTL_HOURS", value)
+			if _, err := loadConfig(); err == nil {
+				t.Fatalf("expected MARKETPLACE_ORDER_PENDING_TTL_HOURS=%q to be rejected", value)
+			}
+		}
+		setMinimalWorkerEnv(t)
+		t.Setenv("MARKETPLACE_ORDER_PENDING_TTL_HOURS", "48")
+		cfg, err := loadConfig()
+		if err != nil || cfg.MarketplaceOrderPendingTTLHours != 48 {
+			t.Fatalf("valid 48h TTL should load, cfg=%+v err=%v", cfg, err)
+		}
+	})
+}
+
+func TestLoadConfigNativeEmailFallbackRequirements(t *testing.T) {
+	t.Run("requires notification queue and email outbox", func(t *testing.T) {
+		setMinimalWorkerEnv(t)
+		t.Setenv("GO_WORKER_NATIVE_EMAIL_FALLBACK_ENABLED", "true")
+		cfg, err := loadConfig()
+		if err != nil {
+			t.Fatalf("missing optional native prerequisites should not stop the worker: %v", err)
+		}
+		if cfg.NativeEmailFallbackEnabled || !strings.Contains(cfg.NativeEmailFallbackDisabledReason, "notification queue and email outbox") {
+			t.Fatalf("expected native fallback to disable with a clear reason, cfg=%+v", cfg)
+		}
+	})
+
+	t.Run("requires presence redis and a valid frontend URL", func(t *testing.T) {
+		setMinimalWorkerEnv(t)
+		t.Setenv("GO_WORKER_NATIVE_EMAIL_FALLBACK_ENABLED", "true")
+		t.Setenv("GO_WORKER_NOTIFICATION_QUEUE_ENABLED", "true")
+		t.Setenv("GO_WORKER_EMAIL_OUTBOX_ENABLED", "true")
+		t.Setenv("EMAIL_OUTBOX_ENCRYPTION_KEY", strings.Repeat("A", 43))
+		t.Setenv("GO_WORKER_API_URL", "https://api.example.com")
+		cfg, err := loadConfig()
+		if err != nil || cfg.NativeEmailFallbackEnabled || !strings.Contains(cfg.NativeEmailFallbackDisabledReason, "REDIS_PRESENCE_URL") {
+			t.Fatalf("expected missing presence Redis to disable native fallback only, cfg=%+v err=%v", cfg, err)
+		}
+		t.Setenv("REDIS_PRESENCE_URL", "redis://localhost:6379")
+		cfg, err = loadConfig()
+		if err != nil || cfg.NativeEmailFallbackEnabled || !strings.Contains(cfg.NativeEmailFallbackDisabledReason, "FRONTEND_URL") {
+			t.Fatalf("expected missing frontend URL to disable native fallback only, cfg=%+v err=%v", cfg, err)
+		}
+		t.Setenv("FRONTEND_URL", "javascript:alert(1)")
+		cfg, err = loadConfig()
+		if err != nil || cfg.NativeEmailFallbackEnabled || !strings.Contains(cfg.NativeEmailFallbackDisabledReason, "absolute http(s) URL") {
+			t.Fatalf("expected invalid frontend URL to disable native fallback only, cfg=%+v err=%v", cfg, err)
+		}
+	})
+
+	t.Run("accepts a complete opt-in configuration", func(t *testing.T) {
+		setMinimalWorkerEnv(t)
+		t.Setenv("GO_WORKER_NATIVE_EMAIL_FALLBACK_ENABLED", "true")
+		t.Setenv("GO_WORKER_NOTIFICATION_QUEUE_ENABLED", "true")
+		t.Setenv("GO_WORKER_EMAIL_OUTBOX_ENABLED", "true")
+		t.Setenv("EMAIL_OUTBOX_ENCRYPTION_KEY", strings.Repeat("A", 43))
+		t.Setenv("GO_WORKER_API_URL", "https://api.example.com")
+		t.Setenv("REDIS_PRESENCE_URL", "rediss://presence.example.com:6380")
+		t.Setenv("FRONTEND_URL", "https://market.example")
+		t.Setenv("NOTIFICATION_EMAIL_FALLBACK_GAP_MINUTES", "75")
+		cfg, err := loadConfig()
+		if err != nil {
+			t.Fatalf("complete native fallback config should be accepted: %v", err)
+		}
+		if !cfg.NativeEmailFallbackEnabled || cfg.NativeEmailFallbackDisabledReason != "" || !cfg.NotificationQueueEnabled || !cfg.EmailOutboxEnabled {
+			t.Fatal("expected native fallback and both prerequisite workers enabled")
+		}
+		if cfg.PresenceRedis == nil || !cfg.PresenceRedis.TLS {
+			t.Fatal("expected a TLS presence Redis config")
+		}
+		if cfg.EmailFallbackGapMinutes != 75 {
+			t.Fatalf("EmailFallbackGapMinutes = %d, want 75", cfg.EmailFallbackGapMinutes)
+		}
+	})
 }

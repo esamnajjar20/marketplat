@@ -1,6 +1,8 @@
 name: DB Backup
 
 on:
+  schedule:
+    - cron: '37 1 * * *'
   workflow_dispatch:
 
 concurrency:
@@ -13,7 +15,7 @@ permissions:
 jobs:
   backup:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 45
     steps:
       - name: Install PostgreSQL 17 client
         run: |
@@ -68,3 +70,12 @@ jobs:
           retention-days: 30
           compression-level: 0
           if-no-files-found: error
+
+      - name: Restore into an isolated PostgreSQL instance and verify schema
+        env:
+          POSTGRES_DB: marketplat_restore_verify
+        run: |
+          set -euo pipefail
+          chmod +x apps/api/scripts/verify-backup-restore.sh
+          apps/api/scripts/verify-backup-restore.sh "$FILE"
+

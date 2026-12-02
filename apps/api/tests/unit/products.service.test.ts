@@ -98,13 +98,19 @@ describe('productsService', () => {
   afterEach(() => jest.restoreAllMocks());
 
   describe('createProduct', () => {
+    let createOutboxEvent: jest.Mock;
+
     beforeEach(() => {
       (requireStoreAccessForProducts as jest.Mock).mockResolvedValue(mockActiveStore);
       (productCategoriesRepository.findById as jest.Mock).mockResolvedValue(mockCategory);
       (uploadImage as jest.Mock).mockResolvedValue({ url: 'http://img', publicId: 'pub-1' });
-      jest.spyOn(prisma, '$transaction').mockImplementation(async (cb: any) =>
-        cb({ stockMovement: { create: jest.fn().mockResolvedValue({ id: 'movement-1' }) } }) as any
-      );
+      createOutboxEvent = jest.fn().mockResolvedValue({});
+      const tx = {
+        stockMovement: { create: jest.fn().mockResolvedValue({ id: 'movement-1' }) },
+        $queryRaw: jest.fn().mockResolvedValue([{ snapshotAt: new Date('2026-12-02T00:00:00.000Z') }]),
+        outboxEvent: { create: createOutboxEvent },
+      };
+      jest.spyOn(prisma, '$transaction').mockImplementation(async (cb: any) => cb(tx) as any);
       (productsRepository.create as jest.Mock).mockResolvedValue({ id: 'product-1' });
     });
 
@@ -112,6 +118,13 @@ describe('productsService', () => {
       const result = await productsService.createProduct('user-1', validInput, validFiles);
       expect(result).toEqual({ id: 'product-1' });
       expect(productsRepository.create).toHaveBeenCalled();
+      expect(createOutboxEvent).toHaveBeenCalledWith(expect.objectContaining({
+        data: expect.objectContaining({
+          eventType: 'SAVED_SEARCH_MATCH_SCAN',
+          aggregateType: 'PRODUCT',
+          aggregateId: 'product-1',
+        }),
+      }));
     });
 
     it('derives OUT_OF_STOCK availability when stockQuantity is 0', async () => {

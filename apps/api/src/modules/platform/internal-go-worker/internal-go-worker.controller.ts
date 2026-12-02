@@ -6,6 +6,10 @@ import { fcmPushService } from '../../../shared/notifications/fcmPushService';
 import { pushService } from '../../../shared/notifications/pushService';
 import { logger } from '../../../shared/observability/logger';
 import { notificationDispatcher } from '../../../shared/notifications/notificationDispatcher';
+import { marketplaceOrdersService } from '../../commerce/marketplace-orders/marketplace-orders.service';
+import { processNotificationEmailFallback } from '../../../shared/email/processNotificationEmailFallback';
+import { favoritesRepository } from '../../engagement/favorites/favorites.repository';
+import { notificationEvents } from '../../engagement/notifications';
 import {
   parseDurableNotificationsRequest,
   parseOutboxNotificationsRequest,
@@ -92,6 +96,92 @@ export const internalGoWorkerController = {
     const { notificationIds } = parsed.value;
     await notificationDispatcher.publishDurable(prisma, notificationIds, 'inventory-monitor');
     res.status(200).json({ accepted: notificationIds.length });
+  },
+
+  /** Applies the existing user preference, quiet-hours, presence and digest rules. */
+  async processEmailFallback(req: Request, res: Response): Promise<void> {
+    const userId = typeof req.body?.userId === 'string' ? req.body.userId.trim() : '';
+    const deferrals = Number.isInteger(req.body?.deferrals) ? req.body.deferrals : 0;
+    const jobId = typeof req.body?.jobId === 'string' ? req.body.jobId.trim() : '';
+    if (!userId || userId.length > 128 || deferrals < 0 || deferrals > 2 || jobId.length > 128) {
+      res.status(400).json({ error: 'invalid email fallback request' });
+      return;
+    }
+    await processNotificationEmailFallback(userId, deferrals, jobId || undefined);
+    res.status(200).json({ userId, status: 'processed' });
+  },
+
+  /**
+   * Safe replay adapter for the two favorited-ad fan-outs. Their notification
+   * rows use taskId+recipient idempotency keys, so retries after partial commits
+   * do not create duplicate in-app notifications or repeat pushes.
+   */
+  async replayFailedTask(req: Request, res: Response): Promise<void> {
+    const taskId = typeof req.body?.taskId === 'string' ? req.body.taskId.trim() : '';
+    const taskType = typeof req.body?.taskType === 'string' ? req.body.taskType : '';
+    const payload = req.body?.payload && typeof req.body.payload === 'object' && !Array.isArray(req.body.payload)
+      ? req.body.payload as Record<string, unknown>
+      : null;
+    const adId = typeof payload?.adId === 'string' ? payload.adId.trim() : '';
+    const title = typeof payload?.title === 'string' ? payload.title.trim() : '';
+    if (!taskId || taskId.length > 128 || !payload || !adId || adId.length > 128 || !title || title.length > 256) {
+      res.status(400).json({ error: 'invalid failed-task replay payload' });
+      return;
+    }
+    const recipients = favoritesRepository.findUserIdsByAdId(adId);
+    if (taskType === 'FAVORITED_AD_PRICE_CHANGED') {
+      const result = await notificationEvents.onFavoritedAdPriceChanged(recipients, adId, title, undefined, taskId);
+      res.status(200).json({ taskId, status: 'replayed', notificationsCreated: result.count });
+      return;
+    }
+    if (taskType === 'FAVORITED_AD_SOLD') {
+      const result = await notificationEvents.onFavoritedAdSold(recipients, adId, title, undefined, taskId);
+      res.status(200).json({ taskId, status: 'replayed', notificationsCreated: result.count });
+      return;
+    }
+    res.status(422).json({ error: 'task type is not eligible for automatic replay' });
+  },
+
+  /**
+   * Marketplace expiration adapter. Go owns discovery, durable retry and
+   * scheduling; Express executes the existing serializable domain transition
+   * so stock restoration, stock-movement audit and outbox notification stay
+   * transactionally identical to a buyer cancellation.
+   */
+  async expireMarketplaceOrder(req: Request, res: Response): Promise<void> {
+    const orderId = typeof req.body?.orderId === 'string' ? req.body.orderId.trim() : '';
+    if (!orderId || orderId.length > 128) {
+      res.status(400).json({ error: 'invalid orderId' });
+      return;
+    }
+    const order = await prisma.marketplaceOrder.findUnique({
+      where: { id: orderId },
+      select: { buyerId: true, status: true, paymentStatus: true, paymentMethod: true },
+    });
+    if (!order) {
+      res.status(200).json({ orderId, status: 'skipped', reason: 'not_found' });
+      return;
+    }
+    if (order.status !== 'PENDING' || order.paymentStatus !== 'UNPAID' || order.paymentMethod === 'CASH_ON_DELIVERY') {
+      res.status(200).json({ orderId, status: 'skipped', reason: 'no_longer_eligible' });
+      return;
+    }
+    try {
+      await marketplaceOrdersService.updateStatus(order.buyerId, orderId, 'CANCELLED');
+      res.status(200).json({ orderId, status: 'expired' });
+    } catch (error) {
+      // A user or seller may have advanced the order between Go's scan and
+      // this transaction. Re-read before deciding whether this is a retryable
+      // failure or a completed no-op.
+      const latest = await prisma.marketplaceOrder.findUnique({
+        where: { id: orderId }, select: { status: true },
+      });
+      if (!latest || latest.status !== 'PENDING') {
+        res.status(200).json({ orderId, status: 'skipped', reason: 'concurrent_transition' });
+        return;
+      }
+      throw error;
+    }
   },
 
   /**

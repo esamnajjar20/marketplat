@@ -5,11 +5,11 @@
  * search.repository.ts, etc. "smart" — letter-shape-insensitive,
  * diacritic-insensitive, word-order-insensitive full-text matching via
  * to_tsvector/plainto_tsquery. Saved-search matching (this module) runs
- * in Node against every stored SavedSearch row for one newly created
- * ad/product/listing, not as a DB query — so it can't call the SQL
- * function directly. This file exists so it doesn't have to fall back
- * to naive `.includes()` (literal, order-sensitive, letter-shape-
- * sensitive) instead.
+ * in the Go worker against every stored SavedSearch row for one newly
+ * created ad/product/listing, not as a DB query — so it can't call the SQL
+ * function directly. This TypeScript implementation is retained as the
+ * bounded Express compatibility fallback and as the reference implementation
+ * for Go parity tests; it does not own normal background matching.
  *
  * SAME EQUIVALENCE CLASSES, ON PURPOSE: this folds exactly the
  * characters arabic_normalize() folds (أإآٱى → ا/ي), strips exactly
@@ -21,11 +21,12 @@
  * or saved-search matching will silently drift from what GET /ads
  * ?search= considers a match.
  *
- * BEYOND arabic_normalize(): saved-search matching runs once per new
- * listing against every user's stored query, and users type saved
- * searches the same casual way they'd type a live search box — a
- * product/brand word plus a few descriptive words (color, condition)
- * tacked on. Two gaps that made this "dumber" than it should be:
+ * BEYOND arabic_normalize(): saved-search scans run once per new listing
+ * against every stored query (in bounded keyset pages in Go, with this
+ * TypeScript matcher retained as fallback). Users type saved searches the
+ * same casual way they'd type a live search box — a product/brand word plus
+ * a few descriptive words (color, condition) tacked on. Two gaps that made
+ * this "dumber" than it should be:
  *
  * 1. WHOLE-PHRASE AND: every single word had to appear, so a 4-word
  *    saved search ("بوت اديدس اسود وابيض") never matched a 2-word ad

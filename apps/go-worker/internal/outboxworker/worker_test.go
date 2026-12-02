@@ -19,6 +19,7 @@ func TestEventTypesAreExplicitAndSupported(t *testing.T) {
 		outboxevents.UserActivityEvent,
 		outboxevents.FollowedActivityEvent,
 		outboxevents.SavedSearchMatchEvent,
+		outboxevents.SavedSearchMatchScanEvent,
 		outboxevents.MarketplaceOrderEvent,
 		outboxevents.CacheGenerationBumpEvent,
 	}
@@ -174,6 +175,9 @@ func TestCheckCacheRedisRejectsMissingPool(t *testing.T) {
 func TestNotificationFanoutEventAllowlist(t *testing.T) {
 	if !isNotificationFanoutEvent(outboxevents.SavedSearchMatchEvent) {
 		t.Fatal("saved-search notifications must use the durable fan-out path")
+	}
+	if !isNotificationFanoutEvent(outboxevents.SavedSearchMatchScanEvent) {
+		t.Fatal("saved-search scan notifications must use the durable fan-out path")
 	}
 	if !isNotificationFanoutEvent(outboxevents.FollowedActivityEvent) {
 		t.Fatal("followed-activity notifications must use the durable fan-out path")

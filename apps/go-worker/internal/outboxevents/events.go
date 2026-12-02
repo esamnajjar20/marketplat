@@ -8,9 +8,12 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strconv"
 	"strings"
+	"time"
 
 	"marketplat/apps/go-worker/internal/rediswire"
+	"marketplat/apps/go-worker/internal/savedsearchmatch"
 )
 
 var ErrEventNotOwned = errors.New("outbox event is not owned by this worker")
@@ -18,10 +21,11 @@ var ErrEventAlreadyProcessing = errors.New("outbox event is already being proces
 var ErrUnsupportedEvent = errors.New("unsupported outbox event type")
 
 const (
-	UserActivityEvent        = "USER_ACTIVITY_RECORD"
-	FollowedActivityEvent    = "FOLLOWED_ACTIVITY_NOTIFICATION"
-	SavedSearchMatchEvent    = "SAVED_SEARCH_MATCH_NOTIFICATION"
-	CacheGenerationBumpEvent = "CACHE_GENERATION_BUMP"
+	UserActivityEvent         = "USER_ACTIVITY_RECORD"
+	FollowedActivityEvent     = "FOLLOWED_ACTIVITY_NOTIFICATION"
+	SavedSearchMatchEvent     = "SAVED_SEARCH_MATCH_NOTIFICATION"
+	SavedSearchMatchScanEvent = "SAVED_SEARCH_MATCH_SCAN"
+	CacheGenerationBumpEvent  = "CACHE_GENERATION_BUMP"
 )
 
 type Request struct {
@@ -77,6 +81,34 @@ type savedSearchPayload struct {
 		Label         string `json:"label"`
 	} `json:"matches"`
 }
+
+type savedSearchScanPayload struct {
+	EntityType  string          `json:"entityType"`
+	EntityID    string          `json:"entityId"`
+	EntityTitle string          `json:"entityTitle"`
+	AdID        string          `json:"adId"`
+	AdTitle     string          `json:"adTitle"`
+	ProductID   string          `json:"productId"`
+	ListingID   string          `json:"listingId"`
+	OwnerUserID string          `json:"ownerUserId"`
+	Title       string          `json:"title"`
+	Description *string         `json:"description"`
+	City        *string         `json:"city"`
+	CategoryID  *string         `json:"categoryId"`
+	Condition   *string         `json:"condition"`
+	Price       json.RawMessage `json:"price"`
+	SnapshotAt  string          `json:"snapshotAt"`
+	Cursor      string          `json:"cursor"`
+}
+
+type savedSearchCandidate struct {
+	ID      string
+	UserID  string
+	Label   string
+	Filters json.RawMessage
+}
+
+const savedSearchScanBatchSize = 500
 
 type followedPayload struct {
 	Targets []struct {
@@ -145,11 +177,31 @@ func run(ctx context.Context, db *sql.DB, request Request, cacheConfig *rediswir
 	}
 
 	result := Result{EventID: event.ID, EventType: event.EventType, Processed: true, Created: []Notification{}}
+	savedSearchScanComplete := true
 	switch event.EventType {
 	case UserActivityEvent:
 		err = processUserActivity(ctx, tx, event)
 	case SavedSearchMatchEvent:
 		err = processSavedSearchMatch(ctx, tx, event)
+	case SavedSearchMatchScanEvent:
+		var nextPayload []byte
+		nextPayload, savedSearchScanComplete, err = processSavedSearchMatchScanPage(ctx, tx, event)
+		if err == nil && !savedSearchScanComplete {
+			result.Processed = false
+			_, err = tx.ExecContext(ctx, `
+				UPDATE "outbox_events"
+				SET "payload" = $3::jsonb, "lockedAt" = NULL, "lockedBy" = NULL,
+				    "availableAt" = NOW(), "lastError" = NULL
+				WHERE "id" = $1 AND "lockedBy" = $2 AND "processedAt" IS NULL
+			`, event.ID, request.WorkerID, string(nextPayload))
+			if err == nil {
+				if commitErr := tx.Commit(); commitErr != nil {
+					err = fmt.Errorf("commit saved-search scan checkpoint: %w", commitErr)
+				} else {
+					return result, nil
+				}
+			}
+		}
 	case FollowedActivityEvent:
 		err = processFollowedActivity(ctx, tx, event)
 	case MarketplaceOrderEvent:
@@ -201,7 +253,7 @@ func shouldKeepNotificationFanoutLease(eventType string, request Request) bool {
 // IsNotificationFanoutEvent reports whether the event commits notification rows
 // that Express must publish (SSE/unread cache) after the Go transaction.
 func IsNotificationFanoutEvent(eventType string) bool {
-	return eventType == SavedSearchMatchEvent || eventType == FollowedActivityEvent || eventType == MarketplaceOrderEvent
+	return eventType == SavedSearchMatchEvent || eventType == SavedSearchMatchScanEvent || eventType == FollowedActivityEvent || eventType == MarketplaceOrderEvent
 }
 
 // LoadNotifications returns one keyset page of durable notification rows for an
@@ -378,6 +430,194 @@ func processSavedSearchMatch(ctx context.Context, tx *sql.Tx, event eventRow) er
 		}
 	}
 	return nil
+}
+
+func processSavedSearchMatchScanPage(ctx context.Context, tx *sql.Tx, event eventRow) ([]byte, bool, error) {
+	var payload savedSearchScanPayload
+	if err := json.Unmarshal(event.Payload, &payload); err != nil {
+		return nil, false, fmt.Errorf("decode saved-search scan payload: %w", err)
+	}
+	if payload.EntityType == "" {
+		payload.EntityType = string(savedsearchmatch.AdEntity)
+	}
+	if payload.EntityID == "" {
+		switch payload.EntityType {
+		case string(savedsearchmatch.AdEntity):
+			payload.EntityID = payload.AdID
+		case string(savedsearchmatch.ProductEntity):
+			payload.EntityID = payload.ProductID
+		case string(savedsearchmatch.ServiceEntity):
+			payload.EntityID = payload.ListingID
+		}
+	}
+	if payload.EntityTitle == "" {
+		payload.EntityTitle = payload.Title
+	}
+	if payload.EntityTitle == "" {
+		payload.EntityTitle = payload.AdTitle
+	}
+	if payload.EntityID == "" || payload.OwnerUserID == "" || payload.EntityTitle == "" ||
+		(len(payload.EntityTitle) > 2000) || !oneOf(payload.EntityType, string(savedsearchmatch.AdEntity), string(savedsearchmatch.ProductEntity), string(savedsearchmatch.ServiceEntity)) {
+		return nil, false, errors.New("saved-search scan payload is invalid")
+	}
+	snapshotAt, err := time.Parse(time.RFC3339Nano, payload.SnapshotAt)
+	if err != nil {
+		return nil, false, fmt.Errorf("saved-search snapshotAt is invalid: %w", err)
+	}
+
+	rows, err := tx.QueryContext(ctx, `
+		SELECT "id", "userId", "label", "filters"
+		FROM "saved_searches"
+		WHERE "createdAt" <= $1 AND ($2 = '' OR "id" > $2)
+		ORDER BY "id" ASC
+		LIMIT $3
+	`, snapshotAt, payload.Cursor, savedSearchScanBatchSize)
+	if err != nil {
+		return nil, false, fmt.Errorf("load saved-search scan page: %w", err)
+	}
+	searches := make([]savedSearchCandidate, 0, savedSearchScanBatchSize)
+	for rows.Next() {
+		var candidate savedSearchCandidate
+		if err := rows.Scan(&candidate.ID, &candidate.UserID, &candidate.Label, &candidate.Filters); err != nil {
+			_ = rows.Close()
+			return nil, false, fmt.Errorf("scan saved-search candidate: %w", err)
+		}
+		searches = append(searches, candidate)
+	}
+	rowsErr, closeErr := rows.Err(), rows.Close()
+	if rowsErr != nil {
+		return nil, false, fmt.Errorf("iterate saved-search candidates: %w", rowsErr)
+	}
+	if closeErr != nil {
+		return nil, false, fmt.Errorf("close saved-search candidates: %w", closeErr)
+	}
+
+	listing := savedsearchmatch.Listing{
+		Type: savedsearchmatch.EntityType(payload.EntityType), OwnerUserID: payload.OwnerUserID,
+		Title: payload.EntityTitle, Description: stringOrEmpty(payload.Description),
+		City: stringOrEmpty(payload.City), CategoryID: stringOrEmpty(payload.CategoryID),
+		Condition: stringOrEmpty(payload.Condition), Price: decodePrice(payload.Price),
+	}
+	type match struct {
+		UserID        string `json:"userId"`
+		SavedSearchID string `json:"savedSearchId"`
+		Label         string `json:"label"`
+	}
+	matches := make([]match, 0, len(searches))
+	searchIDs := make([]string, 0, len(searches))
+	for _, candidate := range searches {
+		if candidate.UserID == payload.OwnerUserID {
+			continue
+		}
+		if savedsearchmatch.Matches(candidate.Filters, listing) {
+			matches = append(matches, match{UserID: candidate.UserID, SavedSearchID: candidate.ID, Label: candidate.Label})
+			searchIDs = append(searchIDs, candidate.ID)
+		}
+	}
+	if len(matches) > 0 {
+		encoded, marshalErr := json.Marshal(matches)
+		if marshalErr != nil {
+			return nil, false, marshalErr
+		}
+		var notificationTitle string
+		var urlPrefix string
+		var dataKey string
+		switch listing.Type {
+		case savedsearchmatch.ProductEntity:
+			notificationTitle, urlPrefix, dataKey = "منتج جديد يطابق بحثك المحفوظ", "/products/", "productId"
+		case savedsearchmatch.ServiceEntity:
+			notificationTitle, urlPrefix, dataKey = "خدمة جديدة تطابق بحثك المحفوظ", "/services/", "listingId"
+		default:
+			notificationTitle, urlPrefix, dataKey = "إعلان جديد يطابق بحثك المحفوظ", "/ads/", "adId"
+		}
+		var insertedCount int64
+		err = tx.QueryRowContext(ctx, `
+			WITH matches AS (
+				SELECT DISTINCT m."userId", m."savedSearchId", m."label"
+				FROM jsonb_to_recordset($1::jsonb) AS m("userId" text, "savedSearchId" text, "label" text)
+			), eligible AS (
+				SELECT m."userId", m."savedSearchId", m."label"
+				FROM matches m INNER JOIN "users" u ON u."id" = m."userId"
+				WHERE COALESCE((u."notificationPreferences" ->> 'savedSearch') <> 'false', TRUE) = TRUE
+			), inserted AS (
+				INSERT INTO "notifications" ("id", "idempotencyKey", "userId", "type", "title", "body", "data", "createdAt")
+				SELECT 'go_' || md5(random()::text || clock_timestamp()::text || e."userId" || e."savedSearchId"),
+					'outbox:' || $2 || ':saved-search:' || e."savedSearchId" || ':recipient:' || e."userId",
+					e."userId", 'SAVED_SEARCH_MATCH', $3,
+					'"' || $4 || '" يطابق بحثك المحفوظ "' || COALESCE(e."label", '') || '"',
+					jsonb_build_object($6::text, $5::text, 'savedSearchId', e."savedSearchId"), NOW()
+				FROM eligible e
+				ON CONFLICT ("idempotencyKey") DO NOTHING
+				RETURNING "id", "userId", "type", "title", "body", "data"
+			), dispatch AS (
+				INSERT INTO "notification_push_dispatches" ("id", "notificationId", "userId", "payload", "idempotencyKey")
+				SELECT 'go_' || md5(random()::text || clock_timestamp()::text || i."id"), i."id", i."userId",
+					jsonb_build_object('title', i."title", 'body', i."body", 'url', $7::text || $5::text,
+					'tag', 'saved-search-' || (i."data" ->> 'savedSearchId'), 'type', i."type"),
+					'notification-push:' || i."id"
+				FROM inserted i
+				ON CONFLICT ("idempotencyKey") DO NOTHING
+				RETURNING "id"
+			)
+			SELECT COUNT(*) FROM inserted
+		`, string(encoded), event.ID, notificationTitle, listing.Title, listingEntityID(payload), dataKey, urlPrefix).Scan(&insertedCount)
+		if err != nil {
+			return nil, false, fmt.Errorf("insert saved-search notification page: %w", err)
+		}
+		_ = insertedCount // notification and push rows commit atomically with the scan cursor.
+		if _, err := tx.ExecContext(ctx, `UPDATE "saved_searches" SET "lastNotifiedAt" = NOW() WHERE "id" = ANY($1::text[])`, searchIDs); err != nil {
+			return nil, false, fmt.Errorf("update saved-search notification timestamps: %w", err)
+		}
+	}
+
+	if len(searches) > 0 {
+		payload.Cursor = searches[len(searches)-1].ID
+	}
+	nextPayload, err := json.Marshal(payload)
+	if err != nil {
+		return nil, false, fmt.Errorf("encode saved-search scan checkpoint: %w", err)
+	}
+	return nextPayload, len(searches) < savedSearchScanBatchSize, nil
+}
+
+func stringOrEmpty(value *string) string {
+	if value == nil {
+		return ""
+	}
+	return *value
+}
+
+func decodePrice(raw json.RawMessage) *float64 {
+	if len(raw) == 0 || string(raw) == "null" {
+		return nil
+	}
+	var value any
+	if err := json.Unmarshal(raw, &value); err != nil {
+		return nil
+	}
+	switch parsed := value.(type) {
+	case float64:
+		return &parsed
+	case string:
+		if n, err := strconv.ParseFloat(parsed, 64); err == nil {
+			return &n
+		}
+	}
+	return nil
+}
+
+func listingEntityID(payload savedSearchScanPayload) string {
+	if payload.EntityID != "" {
+		return payload.EntityID
+	}
+	switch payload.EntityType {
+	case string(savedsearchmatch.ProductEntity):
+		return payload.ProductID
+	case string(savedsearchmatch.ServiceEntity):
+		return payload.ListingID
+	default:
+		return payload.AdID
+	}
 }
 
 func processFollowedActivity(ctx context.Context, tx *sql.Tx, event eventRow) error {

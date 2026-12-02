@@ -1,4 +1,4 @@
-#!/bin/sh
+#!/usr/bin/env bash
 #
 # scripts/verify-backup-restore.sh
 #
@@ -21,7 +21,7 @@
 #      live production backup volume without any risk to the live
 #      database.
 #   3. Restores the dump into that disposable container.
-#   4. Runs sanity checks: every expected table exists, and at least
+#   4. Runs sanity checks: every expected relation exists, and each one is
 #      confirms row counts are queryable (not "still zero everywhere",
 #      which usually means the restore silently did nothing).
 #   5. Tears the disposable container down either way and reports a
@@ -37,19 +37,18 @@
 # file for what to double-check on that first run.
 #
 # Usage:
-#   ./scripts/verify-backup-restore.sh [path-to-backup-volume]
+#   ./scripts/verify-backup-restore.sh /path/to/backup.sql.gz
+#   ./scripts/verify-backup-restore.sh /path/to/backup-directory
 #
-# Defaults to the same named volume docker-compose.yml's db_backup
-# service writes to. Requires: docker, a POSTGRES_PASSWORD env var (or
-# .env file in this directory) matching whatever the real backup was
-# taken with — restoring INTO the throwaway container uses its own
-# fresh credentials, this is only needed to read POSTGRES_DB/USER for
-# consistency in reporting, not to authenticate against anything real.
+# A direct file path is preferred (CI passes the exact artifact created by
+# pg_dump). A directory path selects the newest *.sql.gz inside it. The old
+# docker-volume default is intentionally removed: it did not match the current
+# Neon/GitHub Actions backup workflow and silently encouraged stale paths.
 
-set -e
+set -euo pipefail
 
-BACKUP_VOLUME_PATH="${1:-/var/lib/docker/volumes/classifieds-backend_db_backups/_data}"
-POSTGRES_DB_NAME="${POSTGRES_DB:-classifieds_db}"
+BACKUP_INPUT="${1:-}"
+POSTGRES_DB_NAME="${POSTGRES_DB:-marketplat_restore_verify}"
 THROWAWAY_CONTAINER_NAME="classifieds-restore-verify-$$"
 THROWAWAY_DB_PASSWORD="restore-verify-throwaway-password"
 # Default restore image. The actual major is derived from the dump header below
@@ -60,14 +59,12 @@ POSTGRES_IMAGE_TAG="${RESTORE_POSTGRES_IMAGE_TAG:-15-alpine}"
 RESTORE_SQL_FILE="${TMPDIR:-/tmp}/restore-verify-$$.sql"
 RESTORE_LOG_FILE="${TMPDIR:-/tmp}/restore-verify-$$.log"
 
-# Tables this app's schema.prisma actually defines (@@map names) — the
-# restore is considered structurally sound only if ALL of these exist
-# afterward, not just "some tables exist." Kept as an explicit list
-# (not queried from information_schema and compared against nothing)
-# so this script fails LOUDLY and specifically if the schema and this
-# list drift apart, rather than silently checking fewer tables than the
-# app actually has after someone adds a migration and forgets this file.
-EXPECTED_TABLES="users categories ads favorites reports audit_logs password_reset_tokens"
+# Every Prisma model table (its @@map name, or the model name when unmapped)
+# plus _prisma_migrations. The explicit list deliberately covers the full schema,
+# not just a handful of high-profile tables. Update it whenever a model/table is
+# added; the full restore test should fail on schema drift rather than silently
+# certifying a backup that is missing newly introduced business data.
+EXPECTED_TABLES="AdImageOfflineOperation _prisma_migrations admin_stats_snapshots admin_trend_snapshots ads aggregation_dirty_entities analytics_event_daily_rollups analytics_events analytics_rollup_days appointments audit_logs categories conversation_user_settings conversations counter_reconciliation_runs coupons direct_upload_intents email_outbox email_verification_tokens failed_background_tasks favorite_lists favorites fcm_device_tokens follows fraud_monitor_check_snapshots fraud_monitor_scan_runs fraud_signals go_notification_delivery_targets go_notification_jobs invoice_counters marketplace_order_expiry_jobs marketplace_order_items marketplace_orders media_cleanup_jobs message_pins message_stars messages notification_email_fallback_limits notification_push_delivery_targets notification_push_dispatches notifications outbox_event_idempotency outbox_events password_reset_tokens platform_settings product_categories products promotions provider_time_off push_subscriptions quick_replies recommendation_affinity_index_state recommendation_item_affinity_mv reports request_offers requests sale_installments sale_items sale_payments sale_records sale_returns sales_audit_log sales_automation_events sales_customers sales_stats_cache saved_searches scheduled_job_runs search_query_trends_mv search_suggestion_index_state search_suggestions_mv seller_profiles seller_ratings service_categories service_listings service_provider_details service_provider_service_types service_requests service_reviews service_type_fields service_types stock_movements store_collection_products store_collections store_details store_followers store_members store_reviews store_type_fields store_types stories story_views user_activities user_blocks users view_buffer_flush_batches webhook_deliveries"
 
 log() { echo "[verify-backup-restore] $1"; }
 fail() {
@@ -88,22 +85,27 @@ cleanup() {
 }
 trap cleanup EXIT INT TERM
 
-# ── Step 1: find the most recent backup file ──────────────────────
-log "Looking for backups under $BACKUP_VOLUME_PATH ..."
-
-if [ ! -d "$BACKUP_VOLUME_PATH" ]; then
-  fail "Backup volume path does not exist: $BACKUP_VOLUME_PATH (pass the real path as \$1, or check the volume actually has data — an empty/missing volume here IS itself a finding worth acting on, not just a script error)"
+# ── Step 1: resolve the exact backup file ─────────────────────────
+if [ -z "$BACKUP_INPUT" ]; then
+  fail "Pass the exact .sql.gz file or a directory containing backups. The legacy docker-volume default was removed because this repository's current Neon backup uses GitHub Actions artifacts."
 fi
-
-# shellcheck source=scripts/lib/find-latest-backup.sh
-. "$(dirname "$0")/lib/find-latest-backup.sh"
-LATEST_BACKUP=$(find_latest_backup "$BACKUP_VOLUME_PATH" "$POSTGRES_DB_NAME")
-
-if [ -z "$LATEST_BACKUP" ]; then
-  fail "No backup files found matching ${POSTGRES_DB_NAME}-*.sql.gz under $BACKUP_VOLUME_PATH/{last,daily} — either db_backup has never run successfully, or POSTGRES_DB doesn't match what backups were actually taken with."
+if [ -f "$BACKUP_INPUT" ]; then
+  LATEST_BACKUP="$BACKUP_INPUT"
+elif [ -d "$BACKUP_INPUT" ]; then
+  LATEST_BACKUP="$(find "$BACKUP_INPUT" -maxdepth 2 -type f -name '*.sql.gz' -printf '%T@ %p\n' | sort -nr | head -n1 | cut -d' ' -f2-)"
+else
+  fail "Backup input does not exist: $BACKUP_INPUT"
 fi
-
+if [ -z "$LATEST_BACKUP" ] || [ ! -s "$LATEST_BACKUP" ]; then
+  fail "No non-empty .sql.gz backup found at $BACKUP_INPUT"
+fi
 log "Found: $LATEST_BACKUP"
+CHECKSUM_FILE="$(dirname "$LATEST_BACKUP")/SHA256SUMS"
+BACKUP_BASENAME="$(basename "$LATEST_BACKUP")"
+if [ -f "$CHECKSUM_FILE" ] && grep -Fq "  $BACKUP_BASENAME" "$CHECKSUM_FILE"; then
+  log "Validating backup SHA-256 checksum..."
+  (cd "$(dirname "$LATEST_BACKUP")" && grep -F "  $BACKUP_BASENAME" SHA256SUMS | sha256sum -c -) || fail "Backup SHA-256 checksum validation failed"
+fi
 # Uses GNU date's `-r <file>` (file mtime) — correct on the Linux hosts
 # this is actually meant to run on (the docker-entrypoint.sh/Dockerfile
 # in this repo are Linux-only already). NOT portable to macOS's BSD
@@ -122,6 +124,10 @@ if [ "$BACKUP_AGE_HOURS" -gt 48 ]; then
   # scheduled run of this script exists to surface, so it's flagged
   # loudly rather than silently proceeding as if everything's normal.
   log "WARNING: latest backup is over 48h old — if SCHEDULE is @daily (the docker-compose.yml default), this likely means db_backup has been failing silently. Investigate before treating this restore test as reassuring."
+fi
+
+if ! command -v docker >/dev/null 2>&1 || ! docker info >/dev/null 2>&1; then
+  fail "Docker daemon is unavailable; restore verification requires an isolated disposable PostgreSQL container."
 fi
 
 # ── Step 1b: validate + decompress the dump, pick matching Postgres major ──
@@ -188,42 +194,44 @@ fi
 log "Restore command completed with no errors in the output."
 
 # ── Step 4: sanity checks ───────────────────────────────────────────
-log "Verifying expected tables exist..."
+log "Verifying all expected database relations exist..."
 
-MISSING_TABLES=""
+MISSING_RELATIONS=""
 for TABLE in $EXPECTED_TABLES; do
   EXISTS=$(docker exec "$THROWAWAY_CONTAINER_NAME" psql -U postgres -d "$POSTGRES_DB_NAME" -tAc \
-    "SELECT EXISTS (SELECT 1 FROM information_schema.tables WHERE table_name = '$TABLE');")
+    "SELECT to_regclass(format('public.%I', '$TABLE')) IS NOT NULL;")
   if [ "$(echo "$EXISTS" | tr -d '[:space:]')" != "t" ]; then
-    MISSING_TABLES="$MISSING_TABLES $TABLE"
+    MISSING_RELATIONS="$MISSING_RELATIONS $TABLE"
   fi
 done
 
-if [ -n "$MISSING_TABLES" ]; then
-  fail "Restored database is missing expected table(s):$MISSING_TABLES — the dump may be from an old schema version, or the restore silently dropped data. Cross-check against prisma/schema.prisma's current @@map names."
+if [ -n "$MISSING_RELATIONS" ]; then
+  fail "Restored database is missing expected relation(s):$MISSING_RELATIONS — the dump may be from an old schema version, or the restore silently dropped data. Cross-check against prisma/schema.prisma's current @@map names."
 fi
 
-log "All expected tables present: $EXPECTED_TABLES"
+log "All expected relations present: $EXPECTED_TABLES"
 
-log "Checking row counts (informational — a 0-row table is not automatically a failure on a genuinely new/empty deployment, but is worth a human glance if you expected data)..."
+log "Checking every expected table/view/materialized-view is queryable after restore..."
 for TABLE in $EXPECTED_TABLES; do
-  COUNT=$(docker exec "$THROWAWAY_CONTAINER_NAME" psql -U postgres -d "$POSTGRES_DB_NAME" -tAc \
-    "SELECT COUNT(*) FROM \"$TABLE\";")
-  log "  $TABLE: $(echo "$COUNT" | tr -d '[:space:]') rows"
+  if ! docker exec "$THROWAWAY_CONTAINER_NAME" psql -v ON_ERROR_STOP=1 -U postgres -d "$POSTGRES_DB_NAME" \
+    -c "SELECT * FROM \"$TABLE\" LIMIT 0" > /dev/null 2>&1; then
+    fail "Expected relation is not queryable after restore: $TABLE"
+  fi
+  log "  $TABLE: queryable"
 done
 
 log ""
 log "=== RESULT: backup restore verification PASSED ==="
 log "Backup file:  $LATEST_BACKUP"
 log "Backup age:   ~${BACKUP_AGE_HOURS}h"
-log "All expected tables present and queryable after a real restore into a disposable container."
+log "All expected relations present and queryable after a real restore into a disposable container."
 log ""
 log "Reminder — what this DOES and does NOT confirm:"
 log "  - CONFIRMS: the dump file is not corrupt, restores cleanly, and matches this app's current expected schema."
 log "  - Does NOT confirm the backup's DATA is what you expect content-wise beyond row counts existing — add"
 log "    application-specific checks below (e.g. 'at least one ACTIVE ad exists') if that distinction matters"
 log "    for your own confidence level."
-log "  - Does NOT test restoring onto the SAME Postgres major version as production if POSTGRES_IMAGE_TAG"
-log "    above has drifted from docker-compose.yml's real db service tag — keep those in sync manually."
+log "  - Does NOT compare against a production database or prove application-level semantic integrity."
+log "  - Uses the dump's source major when present; set RESTORE_POSTGRES_IMAGE_TAG to override."
 
 # cleanup runs via the EXIT trap regardless of how this script exits.

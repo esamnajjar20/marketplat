@@ -302,10 +302,9 @@ export function SearchResults({ pageSize = 10 }: { pageSize?: number }) {
           server-side, so SaveSearchButton now asks which kind to save
           as when `type` is omitted (see its own TYPE-PICK-STEP doc)
           rather than hiding entirely on "الكل". 'stores' still has no
-          entry point at all — stores.service.ts's createStore doesn't
-          call savedSearchEvents, unlike ads/products/services, so
-          there is no matcher a stores-typed SavedSearch could ever
-          fire against. */}
+          entry point at all — stores.service.ts's createStore does not
+          enqueue SAVED_SEARCH_MATCH_SCAN (unlike ads/products/services),
+          so there is no matcher a stores-typed SavedSearch can fire against. */}
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-card)] border border-border/60 bg-card/70 px-3 py-2.5 sm:px-4">
         <p className="text-sm-tight font-extrabold text-foreground" role="status" aria-live="polite" aria-atomic="true">
           <span>{total > 0 ? `${total} نتيجة` : 'لا توجد نتائج'}</span>

@@ -1,0 +1,434 @@
+[
+  {
+    "query": "جوال سامسونج",
+    "title": "هاتف سامسونج جالاكسي",
+    "description": "مستعمل بحالة ممتازة",
+    "want": true
+  },
+  {
+    "query": "موبايل galaxy",
+    "title": "هاتف سامسونج جالاكسي",
+    "description": "",
+    "want": true
+  },
+  {
+    "query": "سامسونق",
+    "title": "هاتف سامسونج جالاكسي",
+    "description": "",
+    "want": true
+  },
+  {
+    "query": "ايفون",
+    "title": "هاتف سامسونج جالاكسي",
+    "description": "",
+    "want": false
+  },
+  {
+    "query": "السيارات",
+    "title": "سيارة تويوتا",
+    "description": "",
+    "want": true
+  },
+  {
+    "query": "سيارات",
+    "title": "سيارة تويوتا",
+    "description": "",
+    "want": true
+  },
+  {
+    "query": "شقق للايجار",
+    "title": "شقة مفروشة للإيجار",
+    "description": "",
+    "want": true
+  },
+  {
+    "query": "اديديس اسود",
+    "title": "بوت اديداس",
+    "description": "",
+    "want": false
+  },
+  {
+    "query": "اديديس اسود",
+    "title": "حذاء نايك",
+    "description": "",
+    "want": false
+  },
+  {
+    "query": "سامسنج موبايل",
+    "title": "جوال سامسونج",
+    "description": "",
+    "want": true
+  },
+  {
+    "query": "كامري تويوتا",
+    "title": "تويوتا موديل 2020",
+    "description": "كامري بحالة ممتازة",
+    "want": true
+  },
+  {
+    "query": "بدي سيارة",
+    "title": "سيارة للبيع",
+    "description": "",
+    "want": true
+  },
+  {
+    "query": "جوال+سامسونج",
+    "title": "هاتف سامسونج",
+    "description": "",
+    "want": true
+  },
+  {
+    "query": "iphone ١٣",
+    "title": "iPhone 13 Pro",
+    "description": "",
+    "want": true
+  },
+  {
+    "query": "iphone ١٣",
+    "title": "iPhone ١٣ Pro",
+    "description": "",
+    "want": false
+  },
+  {
+    "query": "جوال ١٢",
+    "title": "هاتف 12",
+    "description": "",
+    "want": true
+  },
+  {
+    "query": "جوال ١٢",
+    "title": "هاتف ١٢",
+    "description": "",
+    "want": false
+  },
+  {
+    "query": "flat",
+    "title": "شاشة تلفزيون",
+    "description": "",
+    "want": true
+  },
+  {
+    "query": "flat",
+    "title": "شقة سكنية",
+    "description": "",
+    "want": true
+  },
+  {
+    "query": "scooter",
+    "title": "موتوسيكل",
+    "description": "",
+    "want": true
+  },
+  {
+    "query": "سكوتر",
+    "title": "دراجة نارية",
+    "description": "",
+    "want": true
+  },
+  {
+    "query": "مكيفات",
+    "title": "تصليح مكيف",
+    "description": "",
+    "want": true
+  },
+  {
+    "query": "خدمات صيانة",
+    "title": "صيانة كهرباء",
+    "description": "",
+    "want": false
+  },
+  {
+    "query": "كهرباء+تصليح",
+    "title": "فني كهربائي",
+    "description": "تصليح أعطال المنازل",
+    "want": true
+  },
+  {
+    "query": "لابتوب ديل",
+    "title": "حاسوب محمول",
+    "description": "ديل latitude",
+    "want": true
+  },
+  {
+    "query": "وايفاي راوتر",
+    "title": "راوتر لاسلكي",
+    "description": "انترنت منزلي",
+    "want": true
+  },
+  {
+    "query": "بيك اب",
+    "title": "سيارة بيك أب",
+    "description": "",
+    "want": true
+  },
+  {
+    "query": "شاحن سريع",
+    "title": "شاحن جوال سريع",
+    "description": "",
+    "want": true
+  },
+  {
+    "query": "حيوان قط",
+    "title": "قطة منزلية",
+    "description": "",
+    "want": false
+  },
+  {
+    "query": "دروس انجليزي",
+    "title": "مدرس لغة إنجليزية",
+    "description": "دروس خصوصية",
+    "want": true
+  },
+  {
+    "query": "بدي جديد",
+    "title": "سيارة مستعملة",
+    "description": "",
+    "want": false
+  },
+  {
+    "query": "اسود",
+    "title": "هاتف اسود",
+    "description": "",
+    "want": true
+  },
+  {
+    "query": "وابيض",
+    "title": "حذاء أبيض",
+    "description": "",
+    "want": true
+  },
+  {
+    "query": "فجديد",
+    "title": "منتج جديد",
+    "description": "",
+    "want": true
+  },
+  {
+    "query": "سيارهه",
+    "title": "سيارة للبيع",
+    "description": "",
+    "want": true
+  },
+  {
+    "query": "اديدس",
+    "title": "أديداس",
+    "description": "",
+    "want": true
+  },
+  {
+    "query": "nike",
+    "title": "نايكي",
+    "description": "",
+    "want": true
+  },
+  {
+    "query": "car",
+    "title": "cars for sale",
+    "description": "",
+    "want": true
+  },
+  {
+    "query": "pc",
+    "title": "computer",
+    "description": "",
+    "want": false
+  },
+  {
+    "query": "غزة",
+    "title": "غزة",
+    "description": "",
+    "want": true
+  },
+  {
+    "query": "رفح",
+    "title": "غزة",
+    "description": "",
+    "want": false
+  },
+  {
+    "query": "في من على",
+    "title": "عنوان عام",
+    "description": "",
+    "want": false
+  },
+  {
+    "query": "جوال / سامسونج",
+    "title": "هاتف سامسونج",
+    "description": "",
+    "want": true
+  },
+  {
+    "query": "جوال, سامسونج",
+    "title": "هاتف سامسونج",
+    "description": "",
+    "want": true
+  },
+  {
+    "query": "جوال؛ سامسونج",
+    "title": "هاتف سامسونج",
+    "description": "",
+    "want": true
+  },
+  {
+    "query": "  جوال   سامسونج  ",
+    "title": "هاتف سامسونج",
+    "description": "",
+    "want": true
+  },
+  {
+    "query": "سامسونج اس ٢٣",
+    "title": "Samsung S23",
+    "description": "",
+    "want": false
+  },
+  {
+    "query": "سامسونج s23",
+    "title": "Samsung S23",
+    "description": "",
+    "want": true
+  },
+  {
+    "query": "البيت",
+    "title": "بيت مستقل",
+    "description": "",
+    "want": true
+  },
+  {
+    "query": "سيارة جديدة",
+    "title": "سيارة",
+    "description": "",
+    "want": true
+  },
+  {
+    "query": "سيارة مستعمله",
+    "title": "سيارة بحالة قديمة",
+    "description": "",
+    "want": true
+  },
+  {
+    "query": "خياطة",
+    "title": "خياط ملابس",
+    "description": "",
+    "want": true
+  },
+  {
+    "query": "دليفري",
+    "title": "خدمة توصيل",
+    "description": "",
+    "want": true
+  },
+  {
+    "query": "متجر",
+    "title": "محل تجاري",
+    "description": "",
+    "want": true
+  },
+  {
+    "query": "جهاز",
+    "title": "أداة كهربائية",
+    "description": "",
+    "want": true
+  },
+  {
+    "query": "بلايستيشن",
+    "title": "PlayStation 5",
+    "description": "",
+    "want": true
+  },
+  {
+    "query": "بطارية",
+    "title": "باوربانك",
+    "description": "",
+    "want": true
+  },
+  {
+    "query": "كاميرا",
+    "title": "تصوير كانون",
+    "description": "",
+    "want": true
+  },
+  {
+    "query": "تلفزيون",
+    "title": "شاشة LED",
+    "description": "",
+    "want": true
+  },
+  {
+    "query": "دراجة",
+    "title": "بسكليت",
+    "description": "",
+    "want": true
+  },
+  {
+    "query": "طفل",
+    "title": "ألعاب أطفال",
+    "description": "",
+    "want": true
+  },
+  {
+    "query": "غسالة",
+    "title": "غسالة سامسونج",
+    "description": "",
+    "want": true
+  },
+  {
+    "query": "طابعة",
+    "title": "طابعة HP",
+    "description": "",
+    "want": true
+  },
+  {
+    "query": "سعر رخيص جوال",
+    "title": "هاتف جوال",
+    "description": "",
+    "want": true
+  },
+  {
+    "query": "لابتوب ممتاز",
+    "title": "لابتوب مستعمل",
+    "description": "",
+    "want": true
+  },
+  {
+    "query": "ايفونن",
+    "title": "ايفون 14",
+    "description": "",
+    "want": true
+  },
+  {
+    "query": "جواال",
+    "title": "موبايل للبيع",
+    "description": "",
+    "want": true
+  },
+  {
+    "query": "كمبيتر",
+    "title": "كمبيوتر مكتبي",
+    "description": "",
+    "want": true
+  },
+  {
+    "query": "ثلاجهه",
+    "title": "ثلاجة منزلية",
+    "description": "",
+    "want": true
+  },
+  {
+    "query": "سكوترر",
+    "title": "سكوتر كهربائي",
+    "description": "",
+    "want": true
+  },
+  {
+    "query": "تصليح سباكه",
+    "title": "سباك صيانة",
+    "description": "",
+    "want": true
+  },
+  {
+    "query": "الكترونيات",
+    "title": "أجهزة كهربائية",
+    "description": "",
+    "want": false
+  }
+]

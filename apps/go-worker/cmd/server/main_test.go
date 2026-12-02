@@ -917,8 +917,22 @@ func TestReadyzReturns503WhenDatabaseIsUnavailable(t *testing.T) {
 		t.Fatalf("status=%d, want %d; body=%s", recorder.Code, http.StatusServiceUnavailable, recorder.Body.String())
 	}
 	if !strings.Contains(recorder.Body.String(), `"status":"not_ready"`) ||
-		!strings.Contains(recorder.Body.String(), `"postgres":"unhealthy"`) {
+		!strings.Contains(recorder.Body.String(), `"postgres":"unhealthy"`) ||
+		!strings.Contains(recorder.Body.String(), `"emailOutbox":"disabled"`) {
 		t.Fatalf("readiness response does not report unavailable PostgreSQL: %s", recorder.Body.String())
+	}
+}
+
+func TestReadyzReportsNotificationQueueReadiness(t *testing.T) {
+	s := &server{notificationQueueEnabled: true}
+	req := httptest.NewRequest(http.MethodGet, "/readyz", nil)
+	recorder := httptest.NewRecorder()
+	securityHeaders(s.routes()).ServeHTTP(recorder, req)
+	if recorder.Code != http.StatusServiceUnavailable {
+		t.Fatalf("status=%d, want %d; body=%s", recorder.Code, http.StatusServiceUnavailable, recorder.Body.String())
+	}
+	if !strings.Contains(recorder.Body.String(), `"notificationQueue":"starting"`) {
+		t.Fatalf("readiness response must expose notification queue startup: %s", recorder.Body.String())
 	}
 }
 

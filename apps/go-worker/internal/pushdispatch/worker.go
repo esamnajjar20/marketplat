@@ -4,7 +4,9 @@ import (
 	"bytes"
 	"context"
 	"crypto/rand"
+	"crypto/sha256"
 	"database/sql"
+	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -22,6 +24,7 @@ import (
 	"marketplat/apps/go-worker/internal/fcmpush"
 	"marketplat/apps/go-worker/internal/loadtracker"
 	"marketplat/apps/go-worker/internal/observability"
+	"marketplat/apps/go-worker/internal/webpush"
 )
 
 const (
@@ -49,6 +52,7 @@ type Config struct {
 	APIBaseURL  string
 	APIToken    string
 	FCM         *fcmpush.Client
+	WebPush     *webpush.Client
 	LoadTracker *loadtracker.Tracker
 }
 
@@ -106,6 +110,7 @@ type Worker struct {
 	apiBaseURL  string
 	apiToken    string
 	fcm         *fcmpush.Client
+	webPush     *webpush.Client
 	httpClient  *http.Client
 	workerID    string
 	loadTracker *loadtracker.Tracker
@@ -121,6 +126,7 @@ func New(db *sql.DB, logger *slog.Logger, config Config) *Worker {
 		apiBaseURL:  strings.TrimRight(strings.TrimSpace(config.APIBaseURL), "/"),
 		apiToken:    strings.TrimSpace(config.APIToken),
 		fcm:         config.FCM,
+		webPush:     config.WebPush,
 		httpClient:  &http.Client{Timeout: providerTimeout, CheckRedirect: func(_ *http.Request, _ []*http.Request) error { return http.ErrUseLastResponse }},
 		workerID:    randomWorkerID(),
 		loadTracker: config.LoadTracker,
@@ -142,8 +148,16 @@ func (w *Worker) CheckReady(ctx context.Context) error {
 	if w.db == nil {
 		return errors.New("push dispatch database is required")
 	}
-	if w.apiBaseURL == "" || w.apiToken == "" {
-		return errors.New("push dispatch requires GO_WORKER_API_URL and GO_WORKER_TOKEN for the Web Push adapter")
+	adapterConfigured := w.apiBaseURL != "" && w.apiToken != ""
+	nativeWebPushReady := w.webPush != nil
+	nativeFCMReady := w.fcm != nil && w.fcm.ConfigurationStatus() == "ready"
+	// Go may own the whole dispatch queue only when it can deliver both
+	// supported channels itself, or when the authenticated Express adapter
+	// is available for whichever provider is not configured natively. This
+	// prevents a worker with only VAPID or only FCM credentials from claiming
+	// work for the other channel and turning it into a retry/dead-letter.
+	if (!nativeWebPushReady || !nativeFCMReady) && !adapterConfigured {
+		return errors.New("push dispatch requires both native VAPID and FCM providers, or the authenticated Express adapter for fallback channels")
 	}
 	var ready bool
 	err := w.db.QueryRowContext(ctx, `
@@ -168,22 +182,24 @@ func (w *Worker) CheckReady(ctx context.Context) error {
 	if !ready {
 		return errors.New("notification push dispatch schema or target lease columns are missing")
 	}
-	requestCtx, cancel := context.WithTimeout(ctx, 3*time.Second)
-	defer cancel()
-	request, err := http.NewRequestWithContext(requestCtx, http.MethodGet, w.apiBaseURL+"/internal/go-worker/push-adapter/health", nil)
-	if err != nil {
-		return fmt.Errorf("build Express push adapter readiness request: %w", err)
-	}
-	request.Header.Set("Authorization", "Bearer "+w.apiToken)
-	request.Header.Set("Accept", "application/json")
-	response, err := w.httpClient.Do(request)
-	if err != nil {
-		return fmt.Errorf("Express push adapter is unreachable: %w", err)
-	}
-	defer response.Body.Close()
-	if response.StatusCode != http.StatusOK {
-		_, _ = io.Copy(io.Discard, io.LimitReader(response.Body, 1024))
-		return fmt.Errorf("Express push adapter readiness returned HTTP %d", response.StatusCode)
+	if adapterConfigured {
+		requestCtx, cancel := context.WithTimeout(ctx, 3*time.Second)
+		defer cancel()
+		request, err := http.NewRequestWithContext(requestCtx, http.MethodGet, w.apiBaseURL+"/internal/go-worker/push-adapter/health", nil)
+		if err != nil {
+			return fmt.Errorf("build Express push adapter readiness request: %w", err)
+		}
+		request.Header.Set("Authorization", "Bearer "+w.apiToken)
+		request.Header.Set("Accept", "application/json")
+		response, err := w.httpClient.Do(request)
+		if err != nil {
+			return fmt.Errorf("Express push adapter is unreachable: %w", err)
+		}
+		defer response.Body.Close()
+		if response.StatusCode != http.StatusOK {
+			_, _ = io.Copy(io.Discard, io.LimitReader(response.Body, 1024))
+			return fmt.Errorf("Express push adapter readiness returned HTTP %d", response.StatusCode)
+		}
 	}
 	return nil
 }
@@ -597,10 +613,56 @@ func (w *Worker) sendTarget(parent context.Context, userID string, item target, 
 	defer cancel()
 	switch item.Channel {
 	case "WEB_PUSH":
-		return w.sendViaAPI(ctx, item.Channel, userID, item.TargetID, payload)
+		if w.webPush == nil {
+			if w.adapterConfigured() {
+				return w.sendViaAPI(ctx, item.Channel, userID, item.TargetID, payload)
+			}
+			return outcomeUnconfigured
+		}
+		var subscription webpush.Subscription
+		err := w.db.QueryRowContext(ctx, `
+			SELECT "endpoint", "p256dh", "auth"
+			FROM "push_subscriptions"
+			WHERE "id" = $1 AND "userId" = $2
+			LIMIT 1
+		`, item.TargetID, userID).Scan(&subscription.Endpoint, &subscription.P256DH, &subscription.Auth)
+		if errors.Is(err, sql.ErrNoRows) {
+			return outcomeMissing
+		}
+		if err != nil {
+			w.logger.Warn("Go Web Push subscription lookup failed", "targetId", item.TargetID)
+			return outcomeTransient
+		}
+		body, err := json.Marshal(payload)
+		if err != nil {
+			return outcomeFailed
+		}
+		ttl := 24 * time.Hour
+		if payload.Urgent {
+			ttl = 3 * time.Hour
+		}
+		topic := ""
+		if payload.Tag != "" {
+			sum := sha256.Sum256([]byte(payload.Tag))
+			encoded := base64.RawURLEncoding.EncodeToString(sum[:])
+			if len(encoded) > 32 {
+				encoded = encoded[:32]
+			}
+			topic = encoded
+		}
+		result := w.webPush.Send(ctx, subscription, body, ttl, payload.Urgent, topic)
+		if result == webpush.OutcomeGone {
+			if _, err := w.db.ExecContext(ctx, `DELETE FROM "push_subscriptions" WHERE "id" = $1 AND "userId" = $2`, item.TargetID, userID); err != nil {
+				w.logger.Warn("Go could not prune stale Web Push subscription", "targetId", item.TargetID, "error", err)
+			}
+		}
+		return outcome(result)
 	case "FCM":
 		if w.fcm == nil || w.fcm.ConfigurationStatus() != "ready" {
-			return w.sendViaAPI(ctx, item.Channel, userID, item.TargetID, payload)
+			if w.adapterConfigured() {
+				return w.sendViaAPI(ctx, item.Channel, userID, item.TargetID, payload)
+			}
+			return outcomeUnconfigured
 		}
 		var deviceToken string
 		err := w.db.QueryRowContext(ctx, `
@@ -635,7 +697,12 @@ type apiSendRequest struct {
 	Payload  Payload `json:"payload"`
 }
 
+func (w *Worker) adapterConfigured() bool { return w.apiBaseURL != "" && w.apiToken != "" }
+
 func (w *Worker) sendViaAPI(ctx context.Context, channel, userID, targetID string, payload Payload) outcome {
+	if !w.adapterConfigured() {
+		return outcomeUnconfigured
+	}
 	body, err := json.Marshal(apiSendRequest{Channel: channel, UserID: userID, TargetID: targetID, Payload: payload})
 	if err != nil {
 		return outcomeFailed

@@ -19,6 +19,8 @@ export interface CreateNotificationInput {
   title: string;
   body: string;
   data?: Prisma.InputJsonValue;
+  /** Set only for replayable fan-out work; stable per task and recipient. */
+  idempotencyKey?: string;
 }
 
 // the { endpoint, keys: { p256dh, auth } } shape is
@@ -57,13 +59,16 @@ export const notificationsRepository = {
    * alert reaching every favoriter of one ad. createManyAndReturn provides
    * the persisted rows required by the shared post-commit lifecycle, while
    * bounded chunks keep INSERT RETURNING and live-event fan-out predictable. */
-  createMany: async (inputs: CreateNotificationInput[]): Promise<Prisma.BatchPayload> => {
+  createMany: async (
+    inputs: CreateNotificationInput[]
+  ): Promise<Prisma.BatchPayload & { createdUserIds: string[] }> => {
     // Keep INSERT RETURNING, cache invalidation, and SSE publication bounded.
     // The service fan-out path already streams 500 recipients at a time; this
     // repository guard also protects admin/internal callers that pass a large
     // array directly.
     const BATCH_SIZE = 500;
     let totalCreated = 0;
+    const createdUserIds: string[] = [];
 
     for (let offset = 0; offset < inputs.length; offset += BATCH_SIZE) {
       const batch = inputs.slice(offset, offset + BATCH_SIZE);
@@ -71,6 +76,10 @@ export const notificationsRepository = {
 
       const created = await prisma.notification.createManyAndReturn({
         data: batch,
+        // Replayable notifications carry a unique idempotency key. PostgreSQL
+        // skips rows already inserted by an earlier attempt and returns only
+        // newly-created recipients, so their push is not repeated.
+        skipDuplicates: true,
         select: {
           id: true,
           userId: true,
@@ -81,13 +90,14 @@ export const notificationsRepository = {
         },
       });
       totalCreated += created.length;
+      createdUserIds.push(...created.map(record => record.userId));
 
       // All post-commit effects (unread cache, SSE and email fallback) share
       // the same lifecycle dispatcher used by Outbox and Go-created rows.
       await notificationDispatcher.publishCreated(created, 'notifications.repository.createMany');
     }
 
-    return { count: totalCreated };
+    return { count: totalCreated, createdUserIds };
   },
 
   findManyForUser: async (

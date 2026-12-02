@@ -35,6 +35,8 @@ const mockProvider = {
 const mockCategory = { id: 'cat-1', isActive: true, serviceTypeId: 'st_general' };
 
 describe('ServiceListingsService', () => {
+  let createOutboxEvent: jest.Mock;
+
   beforeEach(() => {
     jest.clearAllMocks();
     (serviceTypesRepository.findActiveById as jest.Mock).mockResolvedValue({
@@ -76,9 +78,13 @@ describe('ServiceListingsService', () => {
       );
       (serviceCategoriesRepository.findById as jest.Mock).mockResolvedValue(mockCategory);
       (uploadImage as jest.Mock).mockResolvedValue({ url: 'http://img', publicId: 'pub-1' });
-      jest.spyOn(prisma, '$transaction').mockImplementation(async (cb: any) =>
-        cb({ serviceProviderServiceType: { upsert: jest.fn().mockResolvedValue({}) } }) as any
-      );
+      createOutboxEvent = jest.fn().mockResolvedValue({});
+      const tx = {
+        serviceProviderServiceType: { upsert: jest.fn().mockResolvedValue({}) },
+        $queryRaw: jest.fn().mockResolvedValue([{ snapshotAt: new Date('2026-12-02T00:00:00.000Z') }]),
+        outboxEvent: { create: createOutboxEvent },
+      };
+      jest.spyOn(prisma, '$transaction').mockImplementation(async (cb: any) => cb(tx) as any);
       (serviceListingsRepository.create as jest.Mock).mockResolvedValue({ id: 'listing-1' });
 
       const result = await serviceListingsService.createServiceListing(
@@ -88,6 +94,13 @@ describe('ServiceListingsService', () => {
       );
 
       expect(result).toEqual({ id: 'listing-1' });
+      expect(createOutboxEvent).toHaveBeenCalledWith(expect.objectContaining({
+        data: expect.objectContaining({
+          eventType: 'SAVED_SEARCH_MATCH_SCAN',
+          aggregateType: 'SERVICE_LISTING',
+          aggregateId: 'listing-1',
+        }),
+      }));
     });
 
     it('allows listing creation when the provider is BUSY (only UNAVAILABLE blocks)', async () => {
@@ -98,9 +111,13 @@ describe('ServiceListingsService', () => {
       });
       (serviceCategoriesRepository.findById as jest.Mock).mockResolvedValue(mockCategory);
       (uploadImage as jest.Mock).mockResolvedValue({ url: 'http://img', publicId: 'pub-1' });
-      jest.spyOn(prisma, '$transaction').mockImplementation(async (cb: any) =>
-        cb({ serviceProviderServiceType: { upsert: jest.fn().mockResolvedValue({}) } }) as any
-      );
+      createOutboxEvent = jest.fn().mockResolvedValue({});
+      const tx = {
+        serviceProviderServiceType: { upsert: jest.fn().mockResolvedValue({}) },
+        $queryRaw: jest.fn().mockResolvedValue([{ snapshotAt: new Date('2026-12-02T00:00:00.000Z') }]),
+        outboxEvent: { create: createOutboxEvent },
+      };
+      jest.spyOn(prisma, '$transaction').mockImplementation(async (cb: any) => cb(tx) as any);
       (serviceListingsRepository.create as jest.Mock).mockResolvedValue({ id: 'listing-2' });
 
       const result = await serviceListingsService.createServiceListing(

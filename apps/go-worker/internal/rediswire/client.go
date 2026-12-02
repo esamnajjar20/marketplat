@@ -131,6 +131,18 @@ func ConfigFromEnv() (*Config, error) {
 	}, nil
 }
 
+// PresenceConfigFromEnv reads the dedicated presence Redis endpoint used by
+// Express heartbeat keys. It intentionally does not fall back to the buffer or
+// cache Redis services: those services may be isolated databases with different
+// keyspaces and cannot be assumed to contain presence markers.
+func PresenceConfigFromEnv() (*Config, error) {
+	rawURL := strings.TrimSpace(firstEnv("GO_WORKER_PRESENCE_REDIS_URL", "REDIS_PRESENCE_URL"))
+	if rawURL == "" {
+		return nil, nil
+	}
+	return parseRedisURL(rawURL, "GO_WORKER_PRESENCE_REDIS_USERNAME", "GO_WORKER_PRESENCE_REDIS_PASSWORD")
+}
+
 // CacheConfigFromEnv mirrors Express cacheRedis selection: when a dedicated
 // cache Redis host is configured it is used; otherwise the primary Redis
 // connection is shared. A URL may override the host/port/ACL/TLS tuple.

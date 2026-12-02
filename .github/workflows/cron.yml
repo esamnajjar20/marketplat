@@ -1,8 +1,8 @@
 name: Scheduled Jobs (daily)
 
-# Go owns the daily scheduler and durable scheduled_job_runs ledger. It
-# delegates each allowlisted job to the compiled Express adapter so existing
-# Go-first/Express-fallback logic and post-commit effects remain intact.
+# Go owns the daily scheduler and durable scheduled_job_runs ledger. Jobs with
+# verified native Go implementations run there directly; remaining jobs use
+# the authenticated Express adapter/fallback to preserve domain side effects.
 # GitHub Actions cron is UTC; due dates use Asia/Gaza with one-day catch-up.
 #
 # 04:00 UTC = 06:00 or 07:00 Gaza depending on DST — a quiet hour with

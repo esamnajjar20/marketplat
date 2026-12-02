@@ -114,6 +114,20 @@ async function loadQuietHoursDecision(
 
 /** switch. Optional chaining: older test mocks of `env` have no such key. */
 const queueEnabled = (): boolean => env.notificationQueue?.enabled === true;
+const goNotificationQueueEnabled = (): boolean => process.env.GO_WORKER_NOTIFICATION_QUEUE_ENABLED === 'true';
+
+async function viaGoNotificationQueue(userId: string, payload: PushPayload, delayMs = 0): Promise<boolean> {
+  try {
+    const queue = await import('./goNotificationQueue');
+    await queue.enqueueGoPush(userId, payload, delayMs);
+    return true;
+  } catch (error) {
+    logger.warn('Go PostgreSQL notification queue unavailable; using existing fallback', {
+      userId, error: error instanceof Error ? error.message : String(error),
+    });
+    return false;
+  }
+}
 
 /**
  * Runs `op` against the (lazily imported) queue module. Any failure — bullmq
@@ -242,11 +256,13 @@ export const pushService = {
     if (!payload.bypassQuietHours) quiet = await loadQuietHoursDecision(userId, payload.urgent);
 
     if (quiet.blocked) {
-      // with the queue on, hold the push until the window ends
-      // (collapsed per tag) instead of dropping it. Queue off/unavailable →
-      // the previous behaviour: skip.
+      // Prefer the Go-owned PostgreSQL queue. It persists the wake-up without
+      // requiring a separate Redis/BullMQ service or a request-held timer.
+      if (goNotificationQueueEnabled()) {
+        const queued = await viaGoNotificationQueue(userId, payload, quiet.resumeInMs);
+        if (queued) return;
+      }
       if (queueEnabled()) {
-        // Copy out of the narrowed `let` — TS drops narrowing inside closures.
         const resumeInMs = quiet.resumeInMs;
         const deferred = await viaQueue(q => q.deferPush(userId, payload, resumeInMs));
         if (deferred) return;
@@ -255,6 +271,10 @@ export const pushService = {
       return;
     }
 
+    if (goNotificationQueueEnabled()) {
+      const queued = await viaGoNotificationQueue(userId, payload);
+      if (queued) return;
+    }
     if (queueEnabled()) {
       const queued = await viaQueue(q => q.enqueuePush(userId, payload));
       if (queued) return;

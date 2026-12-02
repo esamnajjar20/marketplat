@@ -52,6 +52,7 @@ func TestSupportedEventTypesAreExplicit(t *testing.T) {
 	if UserActivityEvent != "USER_ACTIVITY_RECORD" ||
 		FollowedActivityEvent != "FOLLOWED_ACTIVITY_NOTIFICATION" ||
 		SavedSearchMatchEvent != "SAVED_SEARCH_MATCH_NOTIFICATION" ||
+		SavedSearchMatchScanEvent != "SAVED_SEARCH_MATCH_SCAN" ||
 		MarketplaceOrderEvent != "MARKETPLACE_ORDER_NOTIFICATION" ||
 		CacheGenerationBumpEvent != "CACHE_GENERATION_BUMP" {
 		t.Fatal("outbox event contract changed unexpectedly")
@@ -64,6 +65,9 @@ func TestShouldKeepNotificationFanoutLeaseByExecutionMode(t *testing.T) {
 	}
 	if !shouldKeepNotificationFanoutLease(FollowedActivityEvent, Request{WorkerID: "express-outbox-1"}) {
 		t.Fatal("Express compatibility path must retain its lease for followed-activity fan-out")
+	}
+	if !shouldKeepNotificationFanoutLease(SavedSearchMatchScanEvent, Request{WorkerID: "express-outbox-1"}) {
+		t.Fatal("Express compatibility path must retain its lease for saved-search scan fan-out")
 	}
 	if shouldKeepNotificationFanoutLease(SavedSearchMatchEvent, Request{WorkerID: "go-outbox-1", DeferNotificationFanout: true}) {
 		t.Fatal("native Go worker must release the event lease for independent fan-out")

@@ -25,15 +25,12 @@ const MAX_SAVED_SEARCHES_PER_USER = 20;
  * (Arabic letter-shape variants, diacritics, tatweel) and why matching
  * is AND-of-words rather than a literal whole-phrase substring.
  *
- * AUDIT-FIX (5.11/9.7): this previously checked `title` only, with a
- * comment claiming `description` "isn't loaded onto AdWithAuthor's
- * select in every caller" — but AdWithAuthor is built from `include`
- * (not `select`), so it always carries every scalar Ad column
- * including description, and matchesFilters has exactly one caller
- * (savedSearchEvents.onAdCreated below), fed directly from
- * ads.service.ts's `tx.ad.create({ include: {...} })` result. An ad
- * that matched a saved search's `q` only through its description (not
- * its title) previously never triggered the match notification at all.
+ * Historical correctness note: description is part of AdWithAuthor (Prisma
+ * `include` retains scalar Ad columns), so query matching must inspect both
+ * title and description. The normal publishing path no longer invokes this
+ * legacy helper directly: it writes SAVED_SEARCH_MATCH_SCAN in the entity
+ * transaction and the Go worker evaluates it. The equivalent Node matcher in
+ * outbox.worker.ts is retained for worker-unavailable fallback.
  *
  * AUDIT-FIX (saved-search q matching): `q` matching was previously a
  * literal, case-folded-only substring check — no Arabic letter-shape
@@ -143,10 +140,11 @@ export const savedSearchesService = {
 };
 
 /**
- * Event-triggered matcher — called after a new ad/product/service listing is
- * published. Search rules remain in Node for clarity, while the repository
- * streams saved searches in stable, bounded pages so platform growth cannot
- * truncate matching or materialize the full search table in memory.
+ * Legacy direct-dispatch matcher retained for compatibility and unit tests.
+ * Normal publish flows enqueue SAVED_SEARCH_MATCH_SCAN transactionally; the
+ * actual Node fallback for those outbox events lives in outbox.worker.ts.
+ * Keep these exported helpers aligned with Go while older integrations/tests
+ * still reference this surface.
  */
 export const savedSearchEvents = {
   onAdCreated: async (ad: AdWithAuthor): Promise<void> => {

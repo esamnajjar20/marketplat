@@ -24,7 +24,6 @@ import { requireStoreAccessForProducts } from '../stores/store-members.service';
 import { productCategoriesRepository } from '../product-categories/product-categories.repository';
 import { storeFollowersRepository } from '../stores/store-followers.repository';
 import { notificationEvents } from '../../engagement/notifications/notifications.service';
-import { savedSearchEvents } from '../../engagement/saved-searches';
 import { activityService, activityTemplates } from '../../engagement/activity';
 import { logger } from '../../../shared/observability/logger';
 import { withProductImagesLock, withStoreProductCreationLock } from '../../../shared/locks/adLock';
@@ -266,6 +265,38 @@ export const productsService = {
               },
             });
           }
+
+          // Saved-search matching is a durable post-commit worker operation.
+          // Enqueue in this transaction so the intent cannot be lost if the
+          // API process exits immediately after product creation.
+          const databaseClock = await tx.$queryRaw<Array<{ snapshotAt: Date }>>`
+            SELECT clock_timestamp() AS "snapshotAt"
+          `;
+          if (!databaseClock[0]?.snapshotAt) {
+            throw new Error('Unable to capture the database snapshot time for saved-search matching');
+          }
+          await tx.outboxEvent.create({
+            data: {
+              eventType: 'SAVED_SEARCH_MATCH_SCAN',
+              aggregateType: 'PRODUCT',
+              aggregateId: created.id,
+              ownerUserId: userId,
+              idempotencyKey: `saved-search-match-scan:product-created:${created.id}`,
+              payload: {
+                entityType: 'PRODUCT',
+                entityId: created.id,
+                entityTitle: created.name,
+                productId: created.id,
+                ownerUserId: userId,
+                title: created.name,
+                description: created.description,
+                categoryId: created.categoryId,
+                price: String(created.price),
+                snapshotAt: databaseClock[0].snapshotAt.toISOString(),
+                cursor: null,
+              },
+            },
+          });
           return created;
         });
       });
@@ -330,18 +361,6 @@ export const productsService = {
             error
           )
         );
-
-      // PLATFORM-WIDE-01: notify saved-search owners (type 'products')
-      // whose criteria match this new product — same fire-and-forget
-      // contract as ads.service.ts's createAd -> savedSearchEvents
-      // .onAdCreated call, for the same reason: a matching failure must
-      // never fail product creation itself.
-      savedSearchEvents.onProductCreated(product, userId).catch(err =>
-        logger.error('Failed to process saved-search matches for new product', {
-          err,
-          productId: product.id,
-        })
-      );
 
       // Gap #10: fire-and-forget, same contract as activityService
       // .record()'s own doc comment — never awaited, never fails product

@@ -18,6 +18,21 @@ internalGoWorkerRouter.post(
   internalGoWorkerController.runScheduledJob
 );
 internalGoWorkerRouter.post(
+  '/process-email-fallback',
+  requireToken,
+  internalGoWorkerController.processEmailFallback
+);
+internalGoWorkerRouter.post(
+  '/expire-marketplace-order',
+  requireToken,
+  internalGoWorkerController.expireMarketplaceOrder
+);
+internalGoWorkerRouter.post(
+  '/replay-failed-task',
+  requireToken,
+  internalGoWorkerController.replayFailedTask
+);
+internalGoWorkerRouter.post(
   '/publish-outbox-notifications',
   requireToken,
   internalGoWorkerController.publishOutboxNotifications

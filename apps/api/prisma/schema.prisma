@@ -171,6 +171,7 @@ model User {
   messagePins               MessagePin[]              @relation("MessagePins")
   messageStars              MessageStar[]             @relation("MessageStars")
   notifications             Notification[]
+  notificationEmailFallbackLimit NotificationEmailFallbackLimit?
   pushSubscriptions         PushSubscription[]
   fcmDeviceTokens           FcmDeviceToken[]
   passwordResetTokens       PasswordResetToken[]
@@ -1519,6 +1520,7 @@ model Conversation {
   // MSG-FEAT: pin/archive — pinned threads float to top; archived hidden from default list
   pinnedAt         DateTime?
   archivedAt       DateTime?
+  retentionArchivedAt DateTime?
   // CHAT-CONTEXT: immutable structured listing context for product/service conversations.
   context          Json?
   createdAt        DateTime                  @default(now())
@@ -1972,6 +1974,37 @@ model EmailVerificationToken {
   @@map("email_verification_tokens")
 }
 
+// Per-user cooldown and lease state for the native Go notification email fallback.
+model NotificationEmailFallbackLimit {
+  userId        String   @id
+  nextAllowedAt DateTime
+  claimToken    String?  @db.VarChar(64)
+  claimUntil    DateTime?
+  updatedAt     DateTime @default(now())
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+  @@map("notification_email_fallback_limits")
+}
+
+model EmailOutbox {
+  id             String    @id @default(cuid())
+  idempotencyKey String    @unique @db.VarChar(64)
+  payload        Bytes     @db.ByteA
+  status         String    @default("PENDING") @db.VarChar(16)
+  attempts       Int       @default(0)
+  availableAt    DateTime  @default(now())
+  lockedAt       DateTime?
+  lockedBy       String?   @db.VarChar(100)
+  sentAt         DateTime?
+  deadLetterAt   DateTime?
+  lastError      String?   @db.VarChar(1000)
+  createdAt      DateTime  @default(now())
+
+  // Partial queue indexes are created by the SQL migration to keep indexes
+  // limited to PENDING/DEAD rows; Prisma schema syntax does not model them.
+  @@map("email_outbox")
+}
+
 // FIX M-011 / M-012: this app has no message queue (BullMQ or
 // otherwise) — fire-and-forget side effects (notifications, fraud
 // scoring, ...) that fail transiently just log an error and vanish,
@@ -1998,6 +2031,13 @@ model FailedBackgroundTask {
   errorMessage String
   resolved     Boolean   @default(false)
   resolvedAt   DateTime?
+  attempts     Int       @default(0)
+  nextAttemptAt DateTime?
+  lockedAt     DateTime?
+  lockedBy     String?   @db.VarChar(120)
+  lastAttemptAt DateTime?
+  replayStatus String    @default("UNATTEMPTED") @db.VarChar(16)
+  replayError  String?   @db.VarChar(1000)
   createdAt    DateTime  @default(now())
 
   @@index([taskType, resolved, createdAt])
