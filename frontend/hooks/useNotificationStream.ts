@@ -192,13 +192,13 @@ function updateConversationListsFromLiveMessage(
 
     foundConversation = true;
     const current = cached.items[index];
-    const currentTime = Date.parse(current.lastMessage?.createdAt ?? current.updatedAt);
+    const currentTime = Date.parse(current?.lastMessage?.createdAt ?? current?.updatedAt ?? "");
     const incomingTime = Date.parse(message.createdAt);
     if (Number.isFinite(currentTime) && Number.isFinite(incomingTime) && incomingTime <= currentTime) {
       continue;
     }
 
-    const previousUnread = current.unreadCount > 0;
+    const previousUnread = (current?.unreadCount ?? 0) > 0;
     if (incomingIsUnread && !previousUnread) unreadConversationBecameUnread = true;
     const items = cached.items.map(item => item.id === conversationId
       ? {

@@ -76,6 +76,16 @@ const reopenConversationForUser = async (
  * for either party. Applied at every read path, not just deleteMessage's
  * own response, since a message can be deleted by one party and then
  * read by the other via getMessages moments later. */
+type MessageWithReply = Message & {
+  replyToMessage?: {
+    id: string;
+    senderId: string;
+    body: string;
+    deletedAt: Date | null;
+    createdAt: Date;
+  } | null;
+};
+
 const redactIfDeleted = (message: Message): Message =>
   message.deletedAt
     ? {
@@ -95,7 +105,7 @@ const redactIfDeleted = (message: Message): Message =>
 /** Redacts both the message itself and a quoted preview before any API response.
  * A quote is a small denormalized preview only; never leak its body after a
  * concurrent delete or an idempotent replay of a message sent earlier. */
-const redactMessageForResponse = (message: Message): Message => {
+const redactMessageForResponse = (message: Message): MessageWithReply => {
   const safeMessage = redactIfDeleted(message);
   const reply = (message as Message & {
     replyToMessage?: { id: string; senderId: string; body: string; deletedAt: Date | null; createdAt: Date } | null;
@@ -390,7 +400,7 @@ export const conversationsService = {
       replyToMessageId?: string;
     },
     offlineOperationId?: string | null
-  ): Promise<Message> => {
+  ): Promise<MessageWithReply> => {
     const conversation = await requireActiveConversation(conversationId, userId);
 
     // A block applies to an existing thread too, not just to starting a

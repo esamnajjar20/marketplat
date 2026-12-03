@@ -67,7 +67,7 @@ export function MessageInput({ conversationId, disabled, replyToMessage = null, 
   const queryClient = useQueryClient();
   const currentUser = useAuthStore(selectUser);
   const quickRepliesKey = ['quick-replies', currentUser?.id ?? 'anonymous'];
-  const quickRepliesQuery = useQuery<QuickReply[]>({ queryKey: quickRepliesKey, queryFn: quickRepliesApi.list, enabled: Boolean(currentUser?.id), staleTime: 5 * 60 * 1000, gcTime: 30 * 60 * 1000 });
+  const quickRepliesQuery = useQuery<QuickReply[]>({ queryKey: quickRepliesKey, queryFn: async () => (await quickRepliesApi.list()) ?? [], enabled: Boolean(currentUser?.id), staleTime: 5 * 60 * 1000, gcTime: 30 * 60 * 1000 });
   const quickReplies = quickRepliesQuery.data ?? [];
   const bodyEditorRef = useRef<MessageBodyEditorHandle>(null);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -118,6 +118,7 @@ export function MessageInput({ conversationId, disabled, replyToMessage = null, 
     setSavingQuickReply(true);
     try {
       const created = await quickRepliesApi.create({ title, body });
+      if (!created) return;
       queryClient.setQueryData<QuickReply[]>(quickRepliesKey, (current = []) => [...current, created].sort((a, b) => a.sortOrder - b.sortOrder));
       setQuickReplyTitle('');
       setQuickReplyBody('');

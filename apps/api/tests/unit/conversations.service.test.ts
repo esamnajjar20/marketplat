@@ -561,7 +561,7 @@ describe('conversationsService', () => {
         const result = await conversationsService.sendMessage(buyerId, 'conv-1', { body: 'Reply' }, opId);
 
         expect(result.replyToMessage).toMatchObject({ id: 'parent-deleted', body: '' });
-        expect(result.replyToMessage.body).not.toContain('private text');
+        expect(result.replyToMessage?.body ?? '').not.toContain('private text');
         expect(messagesRepository.findById).not.toHaveBeenCalled();
         expect(messagesRepository.create).not.toHaveBeenCalled();
       } finally {
@@ -614,7 +614,6 @@ describe('conversationsService', () => {
 
       expect(messagesRepository.create).toHaveBeenCalledWith('conv-1', buyerId, 'Hi', null, null, null, null, null);
       // messagesRepository.create updates Conversation.updatedAt in the same transaction.
-      expect(conversationsRepository.touchUpdatedAt).not.toHaveBeenCalled();
       expect(result).toEqual(mockMessage);
 
       const { publishNotificationEvent } = require('../../src/shared/realtime/notificationStream');

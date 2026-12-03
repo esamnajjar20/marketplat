@@ -437,7 +437,7 @@ describe('UsersService', () => {
         'user-3': { online: true, lastSeenAt: null },
       });
 
-      const result = await usersService.getPresence(['user-1', 'user-2', 'user-3']);
+      const result = await usersService.getPresence('viewer-1', ['user-1', 'user-2', 'user-3']);
 
       expect(result).toEqual({
         'user-1': { online: true, lastSeenAt: null },
@@ -449,7 +449,7 @@ describe('UsersService', () => {
     it('returns an empty object for an empty id list', async () => {
       (presence.getPresence as jest.Mock).mockResolvedValue({});
 
-      const result = await usersService.getPresence([]);
+      const result = await usersService.getPresence('viewer-1', []);
 
       expect(result).toEqual({});
     });

@@ -322,8 +322,8 @@ export const conversationsRepository = {
       // plus ad/service contexts; exclude product-originated store conversations.
       andFilters.push({
         OR: [
-          { context: Prisma.DbNull },
-          { context: Prisma.JsonNull },
+          { context: { equals: Prisma.DbNull } },
+          { context: { equals: Prisma.JsonNull } },
           { NOT: { context: { path: ['type'], equals: 'product' } } },
         ],
       });

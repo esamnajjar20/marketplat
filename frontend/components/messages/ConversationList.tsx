@@ -13,7 +13,6 @@ import { useAuthStore, selectUser } from '@/store/auth.store';
 import { useDeleteConversation, useSetConversationFlags } from '@/hooks/mutations/useConversationMutations';
 import { ConfirmDialog } from '@/components/shared/feedback/ConfirmDialog';
 import { CACHE_TTL, ROUTES } from '@/lib/constants';
-import type { Conversation } from '@/types/conversation.types';
 import { ConversationRow } from './ConversationRow';
 import { Skeleton } from '@/components/shared/ui/Skeleton';
 import { FilterChipGroup } from '@/components/shared/filters/FilterChipGroup';
@@ -21,10 +20,6 @@ import { FilterChipGroup } from '@/components/shared/filters/FilterChipGroup';
 import { Spinner } from '@/components/ui/spinner';
 import { PullToRefresh } from '@/components/shared/ui/PullToRefresh';
 /** Whichever side the caller ISN'T — the person this thread is with. */
-function otherParty(conversation: Conversation, userId: string | undefined) {
-  return conversation.buyerId === userId ? conversation.seller : conversation.buyer;
-}
-
 const PAGE_SIZE = 20;
 
 interface Props {
@@ -156,10 +151,7 @@ export function ConversationList({ selectedId }: Props = {}) {
     setUnreadOnly(next === 'unread');
     setArchivedOnly(next === 'archived');
   };
-  const handleInboxChange = (next: string) => {
-    setPageCount(1);
-    setInbox(next as 'all' | 'users' | 'stores');
-  };
+;
   const handleLoadMore = useCallback(() => {
     if (lastAdditionalPageQuery?.isError) {
       void lastAdditionalPageQuery.refetch();

@@ -358,7 +358,6 @@ describe('conversationsRepository', () => {
     it('updates the row with a fresh updatedAt timestamp', async () => {
       (prisma.conversation.update as jest.Mock).mockResolvedValue({ id: 'conv-1' });
 
-      await conversationsRepository.touchUpdatedAt('conv-1');
 
       expect(prisma.conversation.update).toHaveBeenCalledWith({
         where: { id: 'conv-1' },

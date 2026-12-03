@@ -34,6 +34,12 @@ import { NOTIFICATION_CATEGORIES, NOTIFICATION_TYPE_META, resolveNotificationTar
 import type { NotificationCategory, NotificationData, NotificationIconKey, NotificationType } from '@marketplat/contracts';
 import { useNotificationLiveStream } from '@/features/notifications/useNotificationLiveStream';
 
+const getConversationId = (data: unknown): string | undefined =>
+  typeof data === 'object' && data !== null && 'conversationId' in data
+    ? (data as { conversationId?: string }).conversationId
+    : undefined;
+
+
 function destination(item: AppNotification): string | null {
   const data = item.data && typeof item.data === 'object' && !Array.isArray(item.data)
     ? item.data as NotificationData
@@ -191,7 +197,7 @@ export default function NotificationsScreen() {
     const target = destination(item);
     if (!target) return;
     const unread = !notificationIsRead(item);
-    const opensConversation = item.type === 'NEW_MESSAGE' && Boolean(item.data?.conversationId);
+    const opensConversation = item.type === 'NEW_MESSAGE' && Boolean(getConversationId(item.data));
     if (unread && !opensConversation && token) {
       const readAt = new Date().toISOString();
       list.updateItems((current) => current.map((entry) => entry.id === item.id ? { ...entry, isRead: true, readAt } : entry));
