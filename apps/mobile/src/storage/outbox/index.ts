@@ -27,5 +27,6 @@ export {
   listPendingDue,
   listExhausted,
   clearNonProcessing,
+  renewItemLease,
   type LeaseTableConfig,
 } from './core';

@@ -8,7 +8,7 @@ type ApiEnvelope<T> = SharedApiEnvelope<T>;
 
 // Keep the request deadline comfortably below the SQLite lease duration used by
 // outbox-sync.ts. A timed-out request remains retryable with the same operation ID.
-export export const MAX_OUTBOX_IMAGE_SIZE_BYTES = 5 * 1024 * 1024;
+const MAX_OUTBOX_IMAGE_SIZE_BYTES = 5 * 1024 * 1024;
 
 /** Verify persisted image files immediately before upload; picker cache URIs may have expired. */
 async function verifyOutboxImages(images: Array<{ uri: string; name: string; type: string }>): Promise<number> {
