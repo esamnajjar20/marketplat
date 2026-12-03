@@ -116,7 +116,9 @@ export function ChatWindow({ conversationId }: Props) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const initialScrollConversationRef = useRef<string | null>(null);
   const initialScrollFrameRef = useRef<number | null>(null);
-  const pendingScrollAnchorRef = useRef<{ scrollHeight: number; scrollTop: number } | null>(null);
+  // Anchored on a real message row (id + its offset from the pane top), not on a
+  // raw scrollTop number that goes stale while the older page is in flight.
+  const pendingScrollAnchorRef = useRef<{ id: string; top: number } | null>(null);
   const [confirmBlockOpen, setConfirmBlockOpen] = useState(false);
   const [showSafetyTip, setShowSafetyTip] = useState(false);
   const [showMedia, setShowMedia] = useState(false);
@@ -197,6 +199,9 @@ export function ChatWindow({ conversationId }: Props) {
     ]);
     const fresh = olderPageData.items.filter((message) => !knownIds.has(message.id));
     if (fresh.length > 0) {
+      // Capture at the last moment before the DOM grows, so a user who kept
+      // scrolling while the request was in flight is anchored where they are now.
+      captureMessageScrollAnchor();
       setOlderMessages((prev) => {
         const previousIds = new Set(prev.map((message) => message.id));
         const additions = fresh.filter((message) => !previousIds.has(message.id));
@@ -354,24 +359,22 @@ export function ChatWindow({ conversationId }: Props) {
   function captureMessageScrollAnchor() {
     const el = scrollRef.current;
     if (!el) return;
-    pendingScrollAnchorRef.current = {
-      scrollHeight: el.scrollHeight,
-      scrollTop: el.scrollTop,
-    };
+    const paneTop = el.getBoundingClientRect().top;
+    const row = Array.from(el.querySelectorAll<HTMLElement>('[data-message-id]'))
+      .find((candidate) => candidate.getBoundingClientRect().bottom > paneTop + 8);
+    pendingScrollAnchorRef.current = row?.dataset.messageId
+      ? { id: row.dataset.messageId, top: row.getBoundingClientRect().top - paneTop }
+      : null;
   }
 
   function handleLoadOlder() {
     if (fetchingOlder) return;
     if (olderPageError) {
-      // Re-capture on retry so scrolling after a failed request cannot use a
-      // stale offset from the first attempt.
-      captureMessageScrollAnchor();
       void refetchOlder();
       return;
     }
     const cursor = (hasLoadedOlder ? nextOlderCursor : messagesPage?.meta?.nextCursor) ?? null;
     if (!cursor) return;
-    captureMessageScrollAnchor();
     setOlderCursorToFetch(cursor);
   }
 
@@ -379,8 +382,13 @@ export function ChatWindow({ conversationId }: Props) {
     const el = scrollRef.current;
     const anchor = pendingScrollAnchorRef.current;
     if (!el || !anchor) return;
-    el.scrollTop = anchor.scrollTop + (el.scrollHeight - anchor.scrollHeight);
     pendingScrollAnchorRef.current = null;
+    const row = Array.from(el.querySelectorAll<HTMLElement>('[data-message-id]'))
+      .find((candidate) => candidate.dataset.messageId === anchor.id);
+    if (!row) return;
+    // Move by the anchor row's drift only, relative to where the pane is now.
+    const drift = row.getBoundingClientRect().top - el.getBoundingClientRect().top - anchor.top;
+    if (drift !== 0) el.scrollTop += drift;
   }, [olderMessages.length]);
 
   // FIX CHAT-AUTOSCROLL-CONTEXT-01: only auto-scroll to the newest
@@ -427,6 +435,27 @@ export function ChatWindow({ conversationId }: Props) {
     el.addEventListener('scroll', onScroll, { passive: true });
     return () => el.removeEventListener('scroll', onScroll);
   }, []);
+
+  // Load the next older page before the user reaches the top, so history
+  // arrives while they are still reading and scrolling never stalls on a button.
+  // The button below stays as the fallback (errors, short threads, no observer).
+  const topSentinelRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const sentinel = topSentinelRef.current;
+    const root = scrollRef.current;
+    if (!sentinel || !root || typeof IntersectionObserver === 'undefined') return;
+    if (messagesLoading || !hasMoreOlder || fetchingOlder || olderPageError) return;
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry?.isIntersecting && !isNearBottomRef.current) handleLoadOlder();
+      },
+      { root, rootMargin: '600px 0px 0px 0px' },
+    );
+    observer.observe(sentinel);
+    return () => observer.disconnect();
+    // handleLoadOlder only reads the values listed here.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [messagesLoading, hasMoreOlder, fetchingOlder, olderPageError, olderMessages.length, conversationId]);
 
   // Always open a thread at its newest message, including when navigating
   // between conversations whose cached pages happen to have the same length.
@@ -738,7 +767,8 @@ export function ChatWindow({ conversationId }: Props) {
         ) : (
           <>
             {hasMoreOlder && (
-              <div className="flex justify-center pb-1">
+              <div className="flex min-h-9 justify-center pb-1">
+                <div ref={topSentinelRef} aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-px" />
                 <Button variant="ghost" size="sm" disabled={fetchingOlder} onClick={handleLoadOlder}>
                   {fetchingOlder ? <Spinner size="sm" /> : olderPageError ? 'إعادة محاولة تحميل الرسائل الأقدم' : 'تحميل رسائل أقدم'}
                 </Button>

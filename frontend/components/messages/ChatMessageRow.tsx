@@ -47,8 +47,11 @@ export const ChatMessageRow = memo(function ChatMessageRow({ message, showDay, t
     && !message.audioUrl
     && !message.fileUrl;
 
+  // No content-visibility:auto on chat rows: off-screen rows were measured at an
+  // estimated 112px, so scrollHeight changed while scrolling up and the thread
+  // jumped. data-message-id lets ChatWindow anchor on a real, measured row.
   return (
-    <div className={cn('flex w-full flex-col [content-visibility:auto] [contain-intrinsic-size:auto_112px]', tight ? 'mt-0.5' : 'mt-0')}>
+    <div data-message-id={message.id} className={cn('flex w-full flex-col', tight ? 'mt-0.5' : 'mt-0')}>
       {showDay && <div className="my-3 flex justify-center"><span className="rounded-full border bg-card/90 px-3 py-0.5 text-2xs-tight font-medium text-muted-foreground shadow-sm">{now === null ? '—' : messageDayLabel(message.createdAt, now ? new Date(now) : new Date(0))}</span></div>}
       <div className={cn('group flex flex-col gap-1 max-w-[min(92%,28rem)] sm:max-w-[min(88%,32rem)]', isMine ? 'items-end self-end' : 'items-start self-start')}>
         <div className="flex items-center gap-1">
