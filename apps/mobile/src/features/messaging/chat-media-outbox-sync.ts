@@ -35,10 +35,10 @@ async function runSync(snapshot: ChatMediaSyncSnapshot): Promise<ChatMediaSyncRe
     try {
       const asset = { uri: item.uri, fileName: item.fileName, mimeType: item.mimeType };
       const message = item.kind === 'image'
-        ? await sendChatImage(item.conversationId, asset, snapshot.token, snapshot.csrfToken, undefined, item.operationId, snapshot.signal)
+        ? await sendChatImage(item.conversationId, asset, snapshot.token, snapshot.csrfToken, undefined, item.operationId, snapshot.signal, item.replyToMessageId)
         : item.kind === 'audio'
-          ? await sendChatAudio(item.conversationId, asset, snapshot.token, snapshot.csrfToken, item.operationId, snapshot.signal)
-          : await sendChatFile(item.conversationId, asset, snapshot.token, snapshot.csrfToken, item.operationId, snapshot.signal);
+          ? await sendChatAudio(item.conversationId, asset, snapshot.token, snapshot.csrfToken, item.operationId, snapshot.signal, item.replyToMessageId)
+          : await sendChatFile(item.conversationId, asset, snapshot.token, snapshot.csrfToken, item.operationId, snapshot.signal, item.replyToMessageId);
       // Persist for offline reading (works with no conversation screen mounted) BEFORE the queue row and
       // file are removed, so a crash/SQLite failure can never leave neither a queue entry nor a local copy.
       // On failure the row is kept and retried: the server de-duplicates by operationId (24h window),

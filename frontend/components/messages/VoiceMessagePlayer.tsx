@@ -1,7 +1,7 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState, type MouseEvent, type TouchEvent } from 'react';
-import { Play, Pause, AlertTriangle } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
+import { Play, Pause, AlertTriangle, AudioLines } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 import { Spinner } from '@/components/ui/spinner';
@@ -30,6 +30,7 @@ function formatTime(sec: number): string {
  */
 export function VoiceMessagePlayer({ src, variant = 'theirs', className, onError }: Props) {
   const audioRef = useRef<HTMLAudioElement>(null);
+  const errorNotifiedRef = useRef(false);
   const [playing, setPlaying] = useState(false);
   const [duration, setDuration] = useState(0);
   const [current, setCurrent] = useState(0);
@@ -38,7 +39,18 @@ export function VoiceMessagePlayer({ src, variant = 'theirs', className, onError
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(false);
 
+  const notifyError = useCallback(() => {
+    setLoading(false);
+    setError(true);
+    if (!errorNotifiedRef.current) {
+      errorNotifiedRef.current = true;
+      onError?.();
+    }
+  }, [onError]);
+
   useEffect(() => {
+    errorNotifiedRef.current = false;
+    audioRef.current?.pause();
     setPlaying(false);
     setDuration(0);
     setCurrent(0);
@@ -53,19 +65,16 @@ export function VoiceMessagePlayer({ src, variant = 'theirs', className, onError
       el.pause();
     } else {
       setLoading(true);
-      void el.play().catch(() => {
-        setError(true);
-        setLoading(false);
-        onError?.();
-      });
+      void el.play().catch(notifyError);
     }
-  }, [playing, error, onError]);
+  }, [playing, error, notifyError]);
 
   const seekAt = useCallback(
     (clientX: number, track: HTMLDivElement) => {
       const el = audioRef.current;
       if (!el || !duration || error) return;
       const rect = track.getBoundingClientRect();
+      if (rect.width <= 0) return;
       const ratio = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
       el.currentTime = ratio * duration;
       setCurrent(ratio * duration);
@@ -73,10 +82,48 @@ export function VoiceMessagePlayer({ src, variant = 'theirs', className, onError
     [duration, error],
   );
 
-  const onClick = (e: MouseEvent<HTMLDivElement>) => seekAt(e.clientX, e.currentTarget);
-  const onTouch = (e: TouchEvent<HTMLDivElement>) => {
-    const t = e.touches[0];
-    if (t) seekAt(t.clientX, e.currentTarget);
+  const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
+    if (!duration || error) return;
+    event.currentTarget.setPointerCapture(event.pointerId);
+    seekAt(event.clientX, event.currentTarget);
+  };
+  const onPointerMove = (event: PointerEvent<HTMLDivElement>) => {
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+      seekAt(event.clientX, event.currentTarget);
+    }
+  };
+  const onSeekKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    const el = audioRef.current;
+    if (!el || !duration || error) return;
+    const step = event.shiftKey ? 10 : 2;
+    let next: number | null = null;
+    switch (event.key) {
+      case 'ArrowRight':
+      case 'ArrowUp':
+        next = Math.min(duration, el.currentTime + step);
+        break;
+      case 'ArrowLeft':
+      case 'ArrowDown':
+        next = Math.max(0, el.currentTime - step);
+        break;
+      case 'PageUp':
+        next = Math.min(duration, el.currentTime + 10);
+        break;
+      case 'PageDown':
+        next = Math.max(0, el.currentTime - 10);
+        break;
+      case 'Home':
+        next = 0;
+        break;
+      case 'End':
+        next = duration;
+        break;
+      default:
+        return;
+    }
+    event.preventDefault();
+    el.currentTime = next;
+    setCurrent(next);
   };
 
   const pct = duration > 0 ? (current / duration) * 100 : 0;
@@ -90,7 +137,14 @@ export function VoiceMessagePlayer({ src, variant = 'theirs', className, onError
   const fillBg = isMine ? 'bg-primary-foreground' : 'bg-primary';
 
   return (
-    <div className={cn('flex w-56 max-w-full items-center gap-2.5', className)} dir="ltr">
+    <div
+      className={cn(
+        'flex w-64 max-w-full items-center gap-3 rounded-xl border px-3 py-2.5',
+        isMine ? 'border-primary-foreground/15 bg-primary-foreground/10' : 'border-border/70 bg-muted/40',
+        className,
+      )}
+      dir="ltr"
+    >
       <audio
         ref={audioRef}
         src={src}
@@ -107,11 +161,7 @@ export function VoiceMessagePlayer({ src, variant = 'theirs', className, onError
           setCurrent(0);
           if (audioRef.current) audioRef.current.currentTime = 0;
         }}
-        onError={() => {
-          setLoading(false);
-          setError(true);
-          onError?.();
-        }}
+        onError={notifyError}
         onWaiting={() => setLoading(true)}
         onPlaying={() => setLoading(false)}
         onCanPlay={() => setLoading(false)}
@@ -120,9 +170,9 @@ export function VoiceMessagePlayer({ src, variant = 'theirs', className, onError
         type="button"
         onClick={toggle}
         disabled={error}
-        aria-label={playing ? 'إيقاف التسجيل' : 'تشغيل التسجيل'}
+        aria-label={playing ? 'إيقاف مؤقت للتسجيل الصوتي' : 'تشغيل التسجيل الصوتي'}
         className={cn(
-          'flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition-colors',
+          'flex h-11 w-11 min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60',
           buttonClass,
           error && 'cursor-not-allowed opacity-50',
         )}
@@ -139,27 +189,26 @@ export function VoiceMessagePlayer({ src, variant = 'theirs', className, onError
       </button>
 
       <div className="min-w-0 flex-1">
+        <div className={cn('mb-0.5 flex items-center justify-between gap-2 text-2xs font-semibold', timeColor)}>
+          <span className="inline-flex min-w-0 items-center gap-1.5">
+            <AudioLines className="h-3.5 w-3.5 shrink-0 opacity-80" />
+            <span className="truncate">رسالة صوتية</span>
+          </span>
+          <span className="shrink-0 tabular-nums">{error ? '—' : duration > 0 ? formatTime(duration) : '--:--'}</span>
+        </div>
         <div
           role="slider"
-          aria-label="موضع التشغيل"
+          aria-label="موضع تشغيل التسجيل الصوتي"
           aria-valuemin={0}
           aria-valuemax={Math.round(duration)}
           aria-valuenow={Math.round(current)}
-          tabIndex={0}
-          onClick={onClick}
-          onTouchStart={onTouch}
-          onKeyDown={(e) => {
-            const el = audioRef.current;
-            if (!el || !duration) return;
-            if (e.key === 'ArrowRight') {
-              el.currentTime = Math.min(duration, el.currentTime + 2);
-              setCurrent(el.currentTime);
-            } else if (e.key === 'ArrowLeft') {
-              el.currentTime = Math.max(0, el.currentTime - 2);
-              setCurrent(el.currentTime);
-            }
-          }}
-          className="cursor-pointer py-1.5 focus-visible:outline-none"
+          aria-valuetext={duration > 0 ? `${formatTime(current)} من ${formatTime(duration)}` : 'مدة التسجيل غير متاحة بعد'}
+          aria-disabled={!duration || error}
+          tabIndex={duration > 0 && !error ? 0 : -1}
+          onPointerDown={onPointerDown}
+          onPointerMove={onPointerMove}
+          onKeyDown={onSeekKeyDown}
+          className={cn('flex min-h-11 select-none items-center py-2 touch-pan-y focus-visible:rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60', duration > 0 && !error ? 'cursor-pointer' : 'cursor-not-allowed opacity-60')}
         >
           <div className={cn('relative h-1.5 w-full overflow-hidden rounded-full', trackBg)}>
             <div
@@ -168,9 +217,9 @@ export function VoiceMessagePlayer({ src, variant = 'theirs', className, onError
             />
           </div>
         </div>
-        <div className={cn('flex items-center justify-between text-2xs font-medium tabular-nums', timeColor)}>
+        <div className={cn('flex items-center justify-between text-[10px] font-medium tabular-nums', timeColor)}>
           <span>{formatTime(current)}</span>
-          <span>{error ? 'فشل التحميل' : formatTime(duration)}</span>
+          <span>{error ? 'تعذر التشغيل' : playing ? 'قيد التشغيل' : 'اضغط للاستماع'}</span>
         </div>
       </div>
     </div>

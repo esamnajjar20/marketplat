@@ -14,7 +14,7 @@
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { renderWithProviders as render } from '@/test-support/render';
-import { screen, act } from '@testing-library/react';
+import { screen, act, fireEvent } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ReactElement } from 'react';
 
@@ -210,6 +210,19 @@ describe('MessageInput', () => {
 
     expect(mockMutate).not.toHaveBeenCalled();
     expect(screen.getByLabelText('إرسال')).toBeDisabled();
+  });
+
+  it('prevents selecting a file and image together in the same message', () => {
+    renderWithClient(<MessageInput conversationId="conv-1" />);
+
+    const fileInput = document.querySelector<HTMLInputElement>('input[type="file"][accept^=".pdf"]');
+    expect(fileInput).not.toBeNull();
+    const attachment = new File(['report'], 'report.pdf', { type: 'application/pdf' });
+    fireEvent.change(fileInput!, { target: { files: [attachment] } });
+
+    expect(screen.getByLabelText('إرفاق صورة')).toBeDisabled();
+    expect(screen.getByLabelText('إرفاق ملف')).not.toBeDisabled();
+    expect(screen.getByLabelText('إزالة الملف')).toBeInTheDocument();
   });
 
   it('marks the composer busy and blocks attachments (but keeps the editor enabled) while a send is pending', () => {

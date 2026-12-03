@@ -34,6 +34,10 @@ export function useNotificationLiveStream(options: Options): void {
       void callbacksRef.current.refreshList();
       void callbacksRef.current.refreshUnreadCounts();
     };
+    const refreshListOnly = () => {
+      if (!focused || AppState.currentState !== 'active') return;
+      void callbacksRef.current.refreshList();
+    };
     const scheduleRefresh = () => {
       if (!focused || refreshTimer) return;
       refreshTimer = setTimeout(() => {
@@ -51,7 +55,8 @@ export function useNotificationLiveStream(options: Options): void {
     };
     const startFallback = () => {
       if (!focused || AppState.currentState !== 'active' || fallbackPoll) return;
-      refresh();
+      // Initial list/count loads already belong to usePaginatedList and
+      // useUnreadCounts. Start the safety poll without duplicating them.
       fallbackPoll = setInterval(refresh, 30_000);
     };
     const startStream = () => {
@@ -69,7 +74,8 @@ export function useNotificationLiveStream(options: Options): void {
       });
     };
 
-    refresh();
+    // First list fetch is owned by usePaginatedList; the unread-count hook
+    // refreshes its own values on focus. Avoid firing the same requests again.
     startStream();
     const appStateSubscription = AppState.addEventListener('change', state => {
       if (state === 'active') {
@@ -79,7 +85,9 @@ export function useNotificationLiveStream(options: Options): void {
         } else {
           startStream();
         }
-        refresh();
+        // useUnreadCounts has its own AppState listener for both badges.
+        // Only the list needs an explicit foreground refresh here.
+        refreshListOnly();
       } else {
         stopStream();
         stopFallback();

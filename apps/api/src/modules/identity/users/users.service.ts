@@ -46,11 +46,18 @@ export const usersService = {
   },
 
   /** GET /users/presence?ids=... — bulk online lookup for however many
-   * user IDs the caller's current view needs a dot for. */
+   * user IDs the caller's current view needs a dot for. Only the caller
+   * themself and users they share a conversation with are returned; any other
+   * id is omitted so the endpoint cannot be used to probe arbitrary users. */
   getPresence: async (
+    viewerId: string,
     userIds: string[]
-  ): Promise<Record<string, { online: boolean; lastSeenAt: string | null }>> =>
-    presence.getPresence(userIds),
+  ): Promise<Record<string, { online: boolean; lastSeenAt: string | null }>> => {
+    const others = userIds.filter(id => id !== viewerId);
+    const peerIds = await usersRepository.findConversationPeerIds(viewerId, others);
+    const allowed = userIds.filter(id => id === viewerId || peerIds.includes(id));
+    return presence.getPresence(allowed);
+  },
 
   /**
    * Viewer-specific state used together by the public-profile header. This

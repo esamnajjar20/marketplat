@@ -204,19 +204,11 @@ export function NotificationBell() {
   const displayUnread = unreadCount + (pwaReg ? 1 : 0);
 
   function handleNotificationClick(notification: Notification) {
-    const siblingIds =
-      notification.type === 'NEW_MESSAGE' && notification.data?.conversationId
-        ? items
-            .filter(
-              (n) =>
-                n.type === 'NEW_MESSAGE' &&
-                !n.readAt &&
-                n.data?.conversationId === notification.data?.conversationId,
-            )
-            .map((n) => n.id)
-        : [notification.id];
-
-    for (const id of siblingIds) markRead.mutate(id);
+    // Opening the thread calls GET /conversations/:id/messages, whose
+    // backend lifecycle marks every NEW_MESSAGE notification for that
+    // conversation read in one bulk update. Avoid one PATCH per sibling.
+    if (notification.type === 'NEW_MESSAGE' && notification.data?.conversationId) return;
+    markRead.mutate(notification.id);
   }
 
   return (

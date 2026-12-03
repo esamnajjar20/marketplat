@@ -278,6 +278,7 @@ export function MessageMediaGallery({
 
     <MessageImageViewer
       images={imageItems.map((item) => ({ id: item.id, imageUrl: getUrl(item, 'image')!, alt: 'صورة من المحادثة' }))}
+      conversationId={conversationId}
       initialIndex={previewIndex ?? 0}
       open={previewIndex !== null}
       onOpenChange={(open) => !open && setPreviewIndex(null)}

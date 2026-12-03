@@ -181,6 +181,27 @@ export type PublicUser = PublicUserQueryResult & {
 };
 
 export const usersRepository = {
+  /**
+   * Of `candidateIds`, returns those that share a conversation with `viewerId`
+   * (the viewer is either buyer or seller). Used to scope presence lookups to
+   * people the viewer actually talks to.
+   */
+  findConversationPeerIds: async (viewerId: string, candidateIds: string[]): Promise<string[]> => {
+    if (candidateIds.length === 0) return [];
+    const rows = await prisma.conversation.findMany({
+      where: {
+        OR: [
+          { buyerId: viewerId, sellerId: { in: candidateIds } },
+          { sellerId: viewerId, buyerId: { in: candidateIds } },
+        ],
+      },
+      select: { buyerId: true, sellerId: true },
+    });
+    const peers = new Set<string>();
+    for (const row of rows) peers.add(row.buyerId === viewerId ? row.sellerId : row.buyerId);
+    return Array.from(peers);
+  },
+
   findById: async (id: string): Promise<SafeUser | null> =>
     prisma.user.findUnique({ where: { id }, select: safeUserSelect }),
 

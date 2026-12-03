@@ -56,6 +56,34 @@ describe('UsersService', () => {
 
   afterEach(() => jest.restoreAllMocks());
 
+  describe('getPresence', () => {
+    it('returns presence only for the viewer and users they share a conversation with', async () => {
+      (usersRepository.findConversationPeerIds as jest.Mock).mockResolvedValue(['peer-1']);
+      (presence.getPresence as jest.Mock).mockResolvedValue({
+        'viewer-1': { online: true, lastSeenAt: null },
+        'peer-1': { online: false, lastSeenAt: '2026-12-01T10:00:00.000Z' },
+      });
+
+      const result = await usersService.getPresence('viewer-1', ['viewer-1', 'peer-1', 'stranger-1']);
+
+      expect(usersRepository.findConversationPeerIds).toHaveBeenCalledWith('viewer-1', ['peer-1', 'stranger-1']);
+      expect(presence.getPresence).toHaveBeenCalledWith(['viewer-1', 'peer-1']);
+      expect(result).toEqual({
+        'viewer-1': { online: true, lastSeenAt: null },
+        'peer-1': { online: false, lastSeenAt: '2026-12-01T10:00:00.000Z' },
+      });
+    });
+
+    it('never asks Redis about users with no shared conversation', async () => {
+      (usersRepository.findConversationPeerIds as jest.Mock).mockResolvedValue([]);
+      (presence.getPresence as jest.Mock).mockResolvedValue({});
+
+      await usersService.getPresence('viewer-1', ['stranger-1', 'stranger-2']);
+
+      expect(presence.getPresence).toHaveBeenCalledWith([]);
+    });
+  });
+
   describe('getProfileInteractionState', () => {
     it('combines follow status and presence in parallel for another user', async () => {
       (followsService.status as jest.Mock).mockResolvedValue(true);

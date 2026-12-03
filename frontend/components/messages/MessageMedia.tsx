@@ -22,6 +22,7 @@ type Props = { message: DisplayMessage; conversationId: string; isMine: boolean 
 
 export const MessageMedia = memo(function MessageMedia({ message, conversationId, isMine }: Props) {
   const [imagePreviewOpen, setImagePreviewOpen] = useState(false);
+  const [useOriginalThumbnail, setUseOriginalThumbnail] = useState(false);
   const [filePreviewOpen, setFilePreviewOpen] = useState(false);
   const [filePreviewUrl, setFilePreviewUrl] = useState<string | null>(null);
   const [filePreviewLoading, setFilePreviewLoading] = useState(false);
@@ -37,6 +38,10 @@ export const MessageMedia = memo(function MessageMedia({ message, conversationId
       previewRequestRef.current += 1;
     };
   }, []);
+
+  useEffect(() => {
+    setUseOriginalThumbnail(false);
+  }, [message.imageUrl]);
 
   useEffect(() => {
     if (!filePreviewUrl) return;
@@ -114,7 +119,7 @@ export const MessageMedia = memo(function MessageMedia({ message, conversationId
         <div className="mb-2 max-w-full space-y-1.5">
           <button
             type="button"
-            className="block max-w-full cursor-zoom-in overflow-hidden rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
+            className="block max-w-full cursor-zoom-in overflow-hidden rounded-xl bg-transparent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
             onClick={(event) => {
               event.stopPropagation();
               setImagePreviewOpen(true);
@@ -123,9 +128,12 @@ export const MessageMedia = memo(function MessageMedia({ message, conversationId
             title="اضغط لعرض الصورة بالحجم الكامل"
           >
             <SafeImg
-              src={getThumbnailUrl(message.imageUrl, 480, 360)}
+              src={useOriginalThumbnail ? message.imageUrl : getThumbnailUrl(message.imageUrl, 480, 360)}
               alt="صورة مرفقة"
-              className="block h-auto max-h-56 max-w-full object-contain"
+              onError={() => {
+                if (!useOriginalThumbnail) setUseOriginalThumbnail(true);
+              }}
+              className="block h-auto max-h-72 max-w-full rounded-xl object-contain"
             />
           </button>
           <div className="flex items-center gap-1">
@@ -134,6 +142,7 @@ export const MessageMedia = memo(function MessageMedia({ message, conversationId
           {imagePreviewOpen && (
             <MessageImageViewer
               images={[{ id: message.id, imageUrl: message.imageUrl, alt: 'صورة مرفقة في المحادثة' }]}
+              conversationId={conversationId}
               initialIndex={0}
               open
               onOpenChange={setImagePreviewOpen}

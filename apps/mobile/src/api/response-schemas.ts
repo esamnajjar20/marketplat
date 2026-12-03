@@ -73,6 +73,9 @@ export const chatMessageResponseSchema = z.object({
   deletedAt: optionalNullableString,
   isPinned: z.boolean().optional(),
   isStarredByMe: z.boolean().optional(),
+  replyToMessageId: optionalNullableString,
+  replyToMessage: z.object({ id: z.string().min(1), senderId: z.string().min(1), body: z.string(), deletedAt: optionalNullableString, createdAt: z.string() }).nullable().optional(),
+  reactions: z.array(z.object({ emoji: z.string().min(1), count: z.number().int().nonnegative(), reactedByMe: z.boolean() })).optional(),
   readAt: optionalNullableString,
   outboxAttempts: z.number().finite().int().nonnegative().optional(),
   outboxStatus: z.string().optional(),
@@ -88,12 +91,20 @@ const serviceListingContextSchema = z.object({
   title: z.string().optional(),
   images: z.array(z.string()).optional(),
 }).passthrough();
+const conversationContextSchema = z.object({
+  type: z.enum(['ad', 'product', 'service']),
+  id: z.string().min(1),
+  title: z.string().min(1),
+  imageUrl: optionalNullableString,
+  url: z.string().optional(),
+}).passthrough();
 const conversationResponseSchema = z.object({
   id: z.string().min(1),
   buyerId: z.string().min(1),
   sellerId: z.string().min(1),
   buyer: chatUserResponseSchema,
   seller: chatUserResponseSchema,
+  context: conversationContextSchema.nullable().optional(),
   ad: conversationAdContextSchema.nullable().optional(),
   serviceRequest: z.object({
     id: z.string().min(1),
@@ -103,6 +114,8 @@ const conversationResponseSchema = z.object({
   lastMessage: chatMessageResponseSchema.nullable().optional(),
   unreadCount: z.number().finite().int().nonnegative().optional(),
   updatedAt: z.string().optional(),
+  isBlockedByMe: z.boolean().optional(),
+  otherPartyPresence: z.object({ online: z.boolean(), lastSeenAt: optionalNullableString }).optional(),
   mySettings: z.object({
     pinnedAt: optionalNullableString,
     archivedAt: optionalNullableString,

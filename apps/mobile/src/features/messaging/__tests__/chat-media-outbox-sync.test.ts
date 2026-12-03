@@ -32,7 +32,7 @@ import { ApiError } from '@/api/client';
 import { subscribeChatMediaOutboxSent, syncChatMediaOutbox } from '../chat-media-outbox-sync';
 
 const SNAP = { isOnline: true, token: 'token', csrfToken: 'csrf', ownerId: 'user-1' };
-const item = { id: 'media-1', ownerId: 'user-1', conversationId: 'conv-1', operationId: 'media-op-1', kind: 'image' as const, uri: 'file:///image.jpg', fileName: 'image.jpg', mimeType: 'image/jpeg', attempts: 0 };
+const item = { id: 'media-1', ownerId: 'user-1', conversationId: 'conv-1', operationId: 'media-op-1', kind: 'image' as const, uri: 'file:///image.jpg', fileName: 'image.jpg', mimeType: 'image/jpeg', replyToMessageId: 'parent-message', attempts: 0 };
 const message = { id: 'm1', conversationId: 'conv-1', senderId: 'user-1', createdAt: '2026-01-01T00:00:00.000Z' };
 
 beforeEach(() => {
@@ -52,16 +52,16 @@ beforeEach(() => {
 describe('chat media outbox sync', () => {
   it('dispatches image/audio/file by media kind and preserves local asset metadata', async () => {
     await syncChatMediaOutbox(SNAP);
-    expect(mocks.sendChatImage).toHaveBeenCalledWith('conv-1', { uri: item.uri, fileName: item.fileName, mimeType: item.mimeType }, 'token', 'csrf', undefined, 'media-op-1', undefined);
+    expect(mocks.sendChatImage).toHaveBeenCalledWith('conv-1', { uri: item.uri, fileName: item.fileName, mimeType: item.mimeType }, 'token', 'csrf', undefined, 'media-op-1', undefined, 'parent-message');
     expect(mocks.acknowledgeChatMedia).toHaveBeenCalledWith('media-op-1', 'user-1');
 
     mocks.listDueChatMediaOutbox.mockResolvedValueOnce([{ ...item, kind: 'audio', operationId: 'audio-op' }]);
     await syncChatMediaOutbox(SNAP);
-    expect(mocks.sendChatAudio).toHaveBeenCalledWith('conv-1', expect.objectContaining({ uri: item.uri }), 'token', 'csrf', 'audio-op', undefined);
+    expect(mocks.sendChatAudio).toHaveBeenCalledWith('conv-1', expect.objectContaining({ uri: item.uri }), 'token', 'csrf', 'audio-op', undefined, 'parent-message');
 
     mocks.listDueChatMediaOutbox.mockResolvedValueOnce([{ ...item, kind: 'file', operationId: 'file-op' }]);
     await syncChatMediaOutbox(SNAP);
-    expect(mocks.sendChatFile).toHaveBeenCalledWith('conv-1', expect.objectContaining({ uri: item.uri }), 'token', 'csrf', 'file-op', undefined);
+    expect(mocks.sendChatFile).toHaveBeenCalledWith('conv-1', expect.objectContaining({ uri: item.uri }), 'token', 'csrf', 'file-op', undefined, 'parent-message');
   });
 
   it('notifies subscribers and caches the delivered message even when no chat screen is mounted', async () => {

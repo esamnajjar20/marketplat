@@ -11,6 +11,7 @@ import { CACHE } from '../../../middlewares/cacheControl.middleware';
 import {
   startConversationRateLimit,
   sendMessageRateLimit,
+  messageReactionRateLimit,
 } from '../../../middlewares/rateLimit.middleware';
 
 export const conversationsRouter = Router();
@@ -118,6 +119,19 @@ conversationsRouter.delete(
   authenticate,
   sendMessageRateLimit,
   conversationsController.unstarMessage
+);
+
+conversationsRouter.post(
+  '/:id/messages/:messageId/reactions',
+  authenticate,
+  messageReactionRateLimit,
+  conversationsController.setMessageReaction
+);
+conversationsRouter.delete(
+  '/:id/messages/:messageId/reactions/:emoji',
+  authenticate,
+  messageReactionRateLimit,
+  conversationsController.removeMessageReaction
 );
 
 conversationsRouter.delete(

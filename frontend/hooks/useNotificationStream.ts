@@ -11,6 +11,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { API_BASE_URL } from '@/lib/constants';
 import { useAuthStore, selectIsAuthenticated, selectAccessToken, selectUser } from '@/store/auth.store';
 import { queryKeys } from '@/lib/queryKeys';
+import { isNewestConversationMessagesQueryKey } from '@/lib/conversationMessageCache';
 import { subscribeNetworkLifecycle } from '@/lib/networkLifecycle';
 import type { Message, ConversationListItem } from '@/types/conversation.types';
 import type { MessagingLiveEvent } from '@marketplat/contracts';
@@ -35,6 +36,7 @@ export type LiveMessageNewPayload = Extract<MessagingLiveEvent, { type: 'message
 export type LiveMessageDeletedPayload = Extract<MessagingLiveEvent, { type: 'message:deleted' }>;
 
 export type LiveMessageReadPayload = Extract<MessagingLiveEvent, { type: 'message:read' }>;
+export type LiveMessageReactionPayload = Extract<MessagingLiveEvent, { type: 'message:reaction' }>;
 
 export type LiveConversationUpdatedPayload = Extract<MessagingLiveEvent, { type: 'conversation:updated' }>;
 
@@ -43,6 +45,7 @@ export type LiveStreamPayload =
   | LiveMessageNewPayload
   | LiveMessageDeletedPayload
   | LiveMessageReadPayload
+  | LiveMessageReactionPayload
   | LiveConversationUpdatedPayload;
 
 type Options = {
@@ -105,59 +108,131 @@ function appendMessageToCaches(
   conversationId: string,
   message: Message,
 ) {
-  queryClient.setQueriesData<MessagesPage>(
-    { queryKey: queryKeys.conversations.messagesRoot(conversationId) },
-    (old) => {
-      if (!old?.items) return old;
-      if (old.items.some((m) => m.id === message.id)) return old;
-      // FIX CHAT-OPTIMISTIC-SSE-DUP-01: drop matching optimistic rows so
-      // SSE-first delivery does not leave optimistic-* + server id both
-      // visible until the next invalidate.
-      const withoutOptimistic = old.items.filter((m) => {
-        if (!m.id.startsWith('optimistic-')) return true;
-        if (m.senderId !== message.senderId) return true;
-        const sameBody = (m.body || '') === (message.body || '');
-        const sameImage =
-          (m.imageUrl || null) === (message.imageUrl || null);
-        return !(sameBody && sameImage);
-      });
-      // If this server event replaces an optimistic row, the optimistic
-      // send already incremented total; do not count the same message twice.
-      const replacedOptimistic = withoutOptimistic.length < old.items.length;
-      return {
-        ...old,
-        items: [...withoutOptimistic, message],
-        meta: old.meta
-          ? {
-              ...old.meta,
-              total: Math.max(0, (old.meta.total ?? old.items.length) + (replacedOptimistic ? 0 : 1)),
-            }
-          : old.meta,
-      };
-    },
-  );
-  // Keep the conversation preview current from the same SSE event; do not
-  // refetch the entire conversation list after every incoming message.
-  queryClient.setQueriesData<PaginatedResponse<ConversationListItem>>(
-    { queryKey: queryKeys.conversations.mineRoot() },
-    (old) => {
-      if (!old?.items) return old;
-      const items = old.items.map((item) => {
-        if (item.id !== conversationId) return item;
-        const currentTime = Date.parse(item.lastMessage?.createdAt ?? item.updatedAt);
-        const incomingTime = Date.parse(message.createdAt);
-        if (Number.isFinite(currentTime) && Number.isFinite(incomingTime) && incomingTime < currentTime) return item;
-        return { ...item, lastMessage: message, updatedAt: message.createdAt };
-      });
-      return {
-        ...old,
-        items: items.sort((a, b) => {
-          if (Boolean(a.mySettings?.pinnedAt) !== Boolean(b.mySettings?.pinnedAt)) return a.mySettings?.pinnedAt ? -1 : 1;
-          return Date.parse(b.updatedAt) - Date.parse(a.updatedAt);
-        }),
-      };
-    },
-  );
+  const pages = queryClient.getQueriesData<MessagesPage>({
+    queryKey: queryKeys.conversations.messagesRoot(conversationId),
+  });
+  for (const [key, old] of pages) {
+    // An incoming message belongs only to the newest window. Mutating older
+    // cursor pages makes the same message reappear when history is paged.
+    if (!isNewestConversationMessagesQueryKey(key) || !old?.items || old.items.some((item) => item.id === message.id)) continue;
+    // Drop a matching optimistic row so SSE-first delivery does not leave
+    // optimistic-* + server id both visible until the next invalidate.
+    const withoutOptimistic = old.items.filter((item) => {
+      if (!item.id.startsWith('optimistic-')) return true;
+      if (item.senderId !== message.senderId) return true;
+      return !((item.body || '') === (message.body || '') && (item.imageUrl || null) === (message.imageUrl || null));
+    });
+    const replacedOptimistic = withoutOptimistic.length < old.items.length;
+    const items = [...withoutOptimistic, message].sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt));
+    queryClient.setQueryData<MessagesPage>(key, {
+      ...old,
+      items,
+      meta: old.meta
+        ? { ...old.meta, total: Math.max(0, (old.meta.total ?? old.items.length) + (replacedOptimistic ? 0 : 1)) }
+        : old.meta,
+    });
+  }
+}
+
+/**
+ * Apply an incoming message to inbox query caches. A message event already
+ * contains the new preview and timestamp, so refetching every cached inbox
+ * page is unnecessary when the conversation is present locally. A REST
+ * reconciliation is retained when the row is not loaded (or a server-side
+ * search/unread result may now include it).
+ */
+function updateConversationListsFromLiveMessage(
+  queryClient: ReturnType<typeof useQueryClient>,
+  conversationId: string,
+  message: Message,
+  currentUserId: string,
+) {
+  const incomingIsUnread =
+    message.senderId !== currentUserId && !message.readAt && !message.deletedAt;
+  let foundConversation = false;
+  let shouldRefetchList = false;
+  let unreadConversationBecameUnread = false;
+
+  const listQueries = queryClient.getQueryCache().findAll({
+    queryKey: queryKeys.conversations.mineRoot(),
+  });
+
+  for (const query of listQueries) {
+    const cached = queryClient.getQueryData<PaginatedResponse<ConversationListItem>>(query.queryKey);
+    if (!cached?.items) continue;
+    const params = (query.queryKey[2] ?? {}) as {
+      page?: number;
+      q?: string;
+      unreadOnly?: boolean;
+      archivedOnly?: boolean;
+      source?: 'users' | 'stores';
+    };
+    const index = cached.items.findIndex(item => item.id === conversationId);
+
+    if (index < 0) {
+      // A new message can move a row from a later page to page one. For a
+      // search result, only reconcile when the new text can satisfy that
+      // search; unread-only needs reconciliation only for an inbound event.
+      if (
+        // Archived-only views cannot gain a row from an ordinary new message.
+        !params.archivedOnly && (
+          // A new message can promote a later-page conversation to page one.
+          ((!params.q && !params.unreadOnly && !params.source) && (params.page ?? 1) === 1) ||
+          // Search also matches participant/listing names, which are not part
+          // of the message event, so body-only matching would miss valid rows.
+          Boolean(params.q) ||
+          Boolean(params.source) ||
+          (Boolean(params.unreadOnly) && incomingIsUnread)
+        )
+      ) {
+        shouldRefetchList = true;
+      }
+      continue;
+    }
+
+    foundConversation = true;
+    const current = cached.items[index];
+    const currentTime = Date.parse(current.lastMessage?.createdAt ?? current.updatedAt);
+    const incomingTime = Date.parse(message.createdAt);
+    if (Number.isFinite(currentTime) && Number.isFinite(incomingTime) && incomingTime <= currentTime) {
+      continue;
+    }
+
+    const previousUnread = current.unreadCount > 0;
+    if (incomingIsUnread && !previousUnread) unreadConversationBecameUnread = true;
+    const items = cached.items.map(item => item.id === conversationId
+      ? {
+          ...item,
+          lastMessage: message,
+          updatedAt: message.createdAt,
+          unreadCount: item.unreadCount + (incomingIsUnread ? 1 : 0),
+        }
+      : item);
+    items.sort((a, b) => {
+      if (Boolean(a.mySettings?.pinnedAt) !== Boolean(b.mySettings?.pinnedAt)) {
+        return a.mySettings?.pinnedAt ? -1 : 1;
+      }
+      return Date.parse(b.updatedAt) - Date.parse(a.updatedAt);
+    });
+    queryClient.setQueryData(query.queryKey, { ...cached, items });
+
+    if ((params.page ?? 1) > 1 && !params.q && !params.unreadOnly && !params.archivedOnly) {
+      shouldRefetchList = true;
+    }
+  }
+
+  if (shouldRefetchList) {
+    void queryClient.invalidateQueries({ queryKey: queryKeys.conversations.mineRoot() });
+  }
+
+  if (incomingIsUnread) {
+    const unreadCount = queryClient.getQueryData<number>(queryKeys.conversations.unreadCount());
+    if (unreadConversationBecameUnread && typeof unreadCount === 'number' && !shouldRefetchList && foundConversation) {
+      queryClient.setQueryData<number>(queryKeys.conversations.unreadCount(), unreadCount + 1);
+    } else if (!foundConversation || shouldRefetchList || typeof unreadCount !== 'number') {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.conversations.unreadCount() });
+    }
+  }
 }
 
 function markDeletedInCaches(
@@ -172,13 +247,41 @@ function markDeletedInCaches(
       if (!old?.items) return old;
       return {
         ...old,
-        items: old.items.map((m) =>
-          m.id === messageId
-            ? { ...m, body: '', imageUrl: null, audioUrl: null, fileUrl: null, fileName: null, fileMimeType: null, fileSize: null, deletedAt }
-            : m,
-        ),
+        items: old.items.map((m) => {
+          if (m.id === messageId) {
+            return { ...m, body: '', imageUrl: null, audioUrl: null, fileUrl: null, fileName: null, fileMimeType: null, fileSize: null, reactions: [], deletedAt };
+          }
+          if (m.replyToMessageId === messageId && m.replyToMessage) {
+            return { ...m, replyToMessage: { ...m.replyToMessage, body: '', deletedAt } };
+          }
+          return m;
+        }),
       };
     },
+  );
+}
+
+export function updateMessageReactionInCaches(
+  queryClient: ReturnType<typeof useQueryClient>,
+  conversationId: string,
+  messageId: string,
+  emoji: string,
+  count: number,
+  reactedByMe: boolean,
+) {
+  queryClient.setQueriesData<MessagesPage>(
+    { queryKey: queryKeys.conversations.messagesRoot(conversationId) },
+    old => old?.items
+      ? {
+          ...old,
+          items: old.items.map(message => {
+            if (message.id !== messageId) return message;
+            const reactions = (message.reactions ?? []).filter(item => item.emoji !== emoji);
+            if (count > 0) reactions.push({ emoji, count, reactedByMe });
+            return { ...message, reactions };
+          }),
+        }
+      : old,
   );
 }
 
@@ -213,6 +316,7 @@ const SSE_HEARTBEAT_TIMEOUT_MS = 45_000;
 // some hosting paths. Short clean closes still need backoff; otherwise a 200
 // response followed by an immediate EOF reconnects forever at the base delay.
 const SSE_STABLE_CONNECTION_MS = 25_000;
+const NOTIFICATION_REFRESH_DEBOUNCE_MS = 180;
 const SSE_LAST_EVENT_STORAGE_KEY = 'marketplat:sse:last-event-id';
 
 export function useNotificationStream(options?: Options) {
@@ -268,6 +372,41 @@ export function useNotificationStream(options?: Options) {
     let everConnected = false;
     let failures = 0;
     let connectionStartedAt = 0;
+    let notificationRefreshTimer: ReturnType<typeof setTimeout> | undefined;
+    let pendingServiceDataRefresh = false;
+    const flushNotificationRefresh = () => {
+      if (useAuthStore.getState().user?.id !== sessionUserId) {
+        pendingServiceDataRefresh = false;
+        return;
+      }
+      // Coalesce rapid created/updated/read/deleted events. The database is
+      // the source of truth, so one reconciliation after the burst is enough.
+      void queryClient.invalidateQueries({ queryKey: queryKeys.notifications.mineRoot() });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.notifications.unreadCount() });
+      if (pendingServiceDataRefresh) {
+        void queryClient.invalidateQueries({ queryKey: queryKeys.serviceRequests.all() });
+        void queryClient.invalidateQueries({ queryKey: queryKeys.appointments.all() });
+      }
+      pendingServiceDataRefresh = false;
+    };
+    const scheduleNotificationRefresh = (notificationType?: string) => {
+      if (
+        notificationType === 'SERVICE_REQUEST_NEW' ||
+        notificationType === 'SERVICE_REQUEST_UPDATE' ||
+        notificationType === 'APPOINTMENT_UPDATE'
+      ) {
+        pendingServiceDataRefresh = true;
+      }
+      if (notificationRefreshTimer) return;
+      notificationRefreshTimer = setTimeout(() => {
+        notificationRefreshTimer = undefined;
+        if (closed || ac.signal.aborted) {
+          pendingServiceDataRefresh = false;
+          return;
+        }
+        flushNotificationRefresh();
+      }, NOTIFICATION_REFRESH_DEBOUNCE_MS);
+    };
     const nextDelay = () =>
       Math.min(RECONNECT_MAX_MS, RECONNECT_BASE_MS * 2 ** Math.min(failures, 5)) *
       (0.75 + Math.random() * 0.5); // jitter: don't reconnect a whole fleet in lockstep
@@ -372,12 +511,12 @@ export function useNotificationStream(options?: Options) {
               if (payload.type === 'message:new') {
                 appendMessageToCaches(queryClient, payload.conversationId, payload.message);
                 void upsertCachedMessage(payload.conversationId, payload.message, sessionUserId);
-                // The recipient's unread count changes, and a previously hidden
-                // (deleted/archived) thread can reappear after the new message.
-                void queryClient.invalidateQueries({ queryKey: queryKeys.conversations.mineRoot() });
-                if (payload.message.senderId !== sessionUserId) {
-                  void queryClient.invalidateQueries({ queryKey: queryKeys.conversations.unreadCount() });
-                }
+                updateConversationListsFromLiveMessage(
+                  queryClient,
+                  payload.conversationId,
+                  payload.message,
+                  sessionUserId,
+                );
               } else if (payload.type === 'message:deleted') {
                 markDeletedInCaches(
                   queryClient,
@@ -388,6 +527,8 @@ export function useNotificationStream(options?: Options) {
                 void markCachedMessageDeleted(payload.conversationId, payload.messageId, payload.deletedAt, sessionUserId);
                 void queryClient.invalidateQueries({ queryKey: queryKeys.conversations.mineRoot() });
                 void queryClient.invalidateQueries({ queryKey: queryKeys.conversations.unreadCount() });
+              } else if (payload.type === 'message:reaction') {
+                updateMessageReactionInCaches(queryClient, payload.conversationId, payload.messageId, payload.emoji, payload.count, payload.reactedByMe);
               } else if (payload.type === 'message:read') {
                 markReadInCaches(queryClient, payload.conversationId, payload.messageIds, payload.readAt);
                 void markCachedMessagesRead(payload.conversationId, payload.messageIds, payload.readAt, sessionUserId);
@@ -402,22 +543,9 @@ export function useNotificationStream(options?: Options) {
                 void queryClient.invalidateQueries({ queryKey: queryKeys.conversations.mineRoot() });
                 void queryClient.invalidateQueries({ queryKey: queryKeys.conversations.unreadCount() });
               } else if (payload.type === 'notification') {
-                void queryClient.invalidateQueries({ queryKey: queryKeys.notifications.mineRoot() });
-                void queryClient.invalidateQueries({
-                  queryKey: queryKeys.notifications.unreadCount(),
-                });
-                // Service-request / appointment notifications mean the
-                // request page or the lists behind it are now stale —
-                // refresh them so an open page updates without waiting
-                // for a manual reload.
-                if (
-                  payload.notificationType === 'SERVICE_REQUEST_NEW' ||
-                  payload.notificationType === 'SERVICE_REQUEST_UPDATE' ||
-                  payload.notificationType === 'APPOINTMENT_UPDATE'
-                ) {
-                  void queryClient.invalidateQueries({ queryKey: queryKeys.serviceRequests.all() });
-                  void queryClient.invalidateQueries({ queryKey: queryKeys.appointments.all() });
-                }
+                // Event callbacks/toasts remain immediate; only the REST
+                // reconciliation is debounced across a burst of notifications.
+                scheduleNotificationRefresh(payload.notificationType);
               }
 
               // FIX-F1-ORDER-01: advance lastEventId only after the handler
@@ -479,6 +607,14 @@ export function useNotificationStream(options?: Options) {
       closed = true;
       ac.abort();
       if (retryTimer) clearTimeout(retryTimer);
+      if (notificationRefreshTimer) {
+        clearTimeout(notificationRefreshTimer);
+        notificationRefreshTimer = undefined;
+        // Do not lose a delivered event just because the stream component
+        // unmounted before its debounce window elapsed (unless account changed).
+        flushNotificationRefresh();
+      }
+      pendingServiceDataRefresh = false;
       setConnected(false);
       streamConnected = false;
     };

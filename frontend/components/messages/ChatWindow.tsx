@@ -4,10 +4,13 @@ import { HydrationSafeRelativeTime } from '@/components/shared/HydrationSafeRela
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import IntentPrefetchLink from '@/components/navigation/IntentPrefetchLink';
 import { useRouter } from 'next/navigation';
+import { useQueryClient } from '@tanstack/react-query';
+import { updateMessageReactionInCaches } from '@/hooks/useNotificationStream';
 import { SafeImage } from '@/components/shared/ui/SafeImage';
 import { AlertTriangle, ChevronRight, ChevronDown, MoreVertical, UserX, UserCheck, ShieldAlert, X as XIcon, Archive, Pin } from 'lucide-react';
 import { toast } from 'sonner';
 import { useSetConversationFlags, useMessageMarkMutation } from '@/hooks/mutations/useConversationMutations';
+import { conversationsApi } from '@/api/conversations.api';
 import {
   sameCalendarDay,
   isTightFollowUp,
@@ -108,11 +111,14 @@ function otherParty(conversation: Conversation, userId: string | undefined) {
  */
 export function ChatWindow({ conversationId }: Props) {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const user = useAuthStore(selectUser);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const pendingScrollAnchorRef = useRef<{ scrollHeight: number; scrollTop: number } | null>(null);
   const [confirmBlockOpen, setConfirmBlockOpen] = useState(false);
   const [showSafetyTip, setShowSafetyTip] = useState(false);
   const [showMedia, setShowMedia] = useState(false);
+  const [replyMessage, setReplyMessage] = useState<Message | null>(null);
   const {
     data: conversation,
     isLoading: conversationLoading,
@@ -174,7 +180,7 @@ export function ChatWindow({ conversationId }: Props) {
   const [nextOlderCursor, setNextOlderCursor] = useState<string | null>(null);
   const [hasLoadedOlder, setHasLoadedOlder] = useState(false);
 
-  const { data: olderPageData, isFetching: fetchingOlder } = useMessages(
+  const { data: olderPageData, isFetching: fetchingOlder, isError: olderPageError, refetch: refetchOlder } = useMessages(
     conversationId,
     olderCursorToFetch !== null
       ? { before: olderCursorToFetch, limit: MESSAGES_PAGE_SIZE }
@@ -183,18 +189,28 @@ export function ChatWindow({ conversationId }: Props) {
 
   useEffect(() => {
     if (olderCursorToFetch === null || !olderPageData) return;
-    setOlderMessages((prev) => {
-      const seen = new Set(prev.map((m) => m.id));
-      const fresh = olderPageData.items.filter((m) => !seen.has(m.id));
-      return fresh.length ? [...fresh, ...prev] : prev;
-    });
+    const knownIds = new Set([
+      ...olderMessages.map((message) => message.id),
+      ...(messagesPage?.items ?? []).map((message) => message.id),
+    ]);
+    const fresh = olderPageData.items.filter((message) => !knownIds.has(message.id));
+    if (fresh.length > 0) {
+      setOlderMessages((prev) => {
+        const previousIds = new Set(prev.map((message) => message.id));
+        const additions = fresh.filter((message) => !previousIds.has(message.id));
+        return additions.length ? [...additions, ...prev] : prev;
+      });
+    } else {
+      // Do not leave an anchor armed when the cursor returned only duplicates.
+      pendingScrollAnchorRef.current = null;
+    }
     setNextOlderCursor(olderPageData.meta.nextCursor ?? null);
     setHasLoadedOlder(true);
     // Disable the query again; the next click explicitly requests the
     // frontier stored in nextOlderCursor. This avoids auto-fetching the
     // entire history just because the previous cursor advanced.
     setOlderCursorToFetch(null);
-  }, [olderCursorToFetch, olderPageData]);
+  }, [olderCursorToFetch, olderPageData, olderMessages, messagesPage?.items]);
 
   const liveMessages = messagesPage?.items ?? [];
   // FIX UX-GAP-03 (dedup bug): the effect above only deduped a newly
@@ -288,6 +304,28 @@ export function ChatWindow({ conversationId }: Props) {
     markMessage(input, { onSettled: () => setPendingMarkMessageId(null) });
   }, [markMessage]);
 
+  const handleReplyRequest = useCallback((message: DisplayMessage) => {
+    if (message.deletedAt || message.id.startsWith('optimistic-') || message.id.startsWith('queued-')) return;
+    setReplyMessage(message);
+  }, []);
+
+  const handleToggleReaction = useCallback(async (input: { messageId: string; emoji: string; active: boolean }) => {
+    try {
+      const response = input.active
+        ? await conversationsApi.addReaction(conversationId, input.messageId, input.emoji)
+        : await conversationsApi.removeReaction(conversationId, input.messageId, input.emoji);
+      // Apply the server's exact state now so the reaction shows even if the
+      // realtime stream is disconnected. The later SSE event carries the same
+      // absolute count, so applying both is idempotent.
+      const state = response?.data?.data;
+      if (state) {
+        updateMessageReactionInCaches(queryClient, conversationId, input.messageId, state.emoji, state.count, state.reactedByMe);
+      }
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'تعذر تحديث التفاعل');
+    }
+  }, [conversationId, queryClient]);
+
   const handleEditQueued = useCallback((message: DisplayMessage) => {
     window.dispatchEvent(new CustomEvent('offline-message-edit', {
       detail: { conversationId, body: message.body === '📷' || message.body === '🎤 رسالة صوتية' ? '' : message.body },
@@ -311,18 +349,28 @@ export function ChatWindow({ conversationId }: Props) {
   // them forward. Anchor + useLayoutEffect keyed to olderMessages.length
   // runs synchronously after the commit that includes the new rows, before
   // paint, with the correct post-prepend scrollHeight.
-  const pendingScrollAnchorRef = useRef<{ scrollHeight: number; scrollTop: number } | null>(null);
+  function captureMessageScrollAnchor() {
+    const el = scrollRef.current;
+    if (!el) return;
+    pendingScrollAnchorRef.current = {
+      scrollHeight: el.scrollHeight,
+      scrollTop: el.scrollTop,
+    };
+  }
 
   function handleLoadOlder() {
-    const el = scrollRef.current;
-    if (el) {
-      pendingScrollAnchorRef.current = {
-        scrollHeight: el.scrollHeight,
-        scrollTop: el.scrollTop,
-      };
+    if (fetchingOlder) return;
+    if (olderPageError) {
+      // Re-capture on retry so scrolling after a failed request cannot use a
+      // stale offset from the first attempt.
+      captureMessageScrollAnchor();
+      void refetchOlder();
+      return;
     }
     const cursor = (hasLoadedOlder ? nextOlderCursor : messagesPage?.meta?.nextCursor) ?? null;
-    if (cursor) setOlderCursorToFetch(cursor);
+    if (!cursor) return;
+    captureMessageScrollAnchor();
+    setOlderCursorToFetch(cursor);
   }
 
   useLayoutEffect(() => {
@@ -355,6 +403,8 @@ export function ChatWindow({ conversationId }: Props) {
     setNextOlderCursor(null);
     setHasLoadedOlder(false);
     setOlderMessages([]);
+    setReplyMessage(null);
+    pendingScrollAnchorRef.current = null;
     isNearBottomRef.current = true;
     setShowJumpToLatest(false);
     prevLiveCountRef.current = 0;
@@ -606,7 +656,7 @@ export function ChatWindow({ conversationId }: Props) {
 
       <div
         ref={scrollRef}
-        className="relative flex min-h-0 flex-1 flex-col gap-3 overflow-x-hidden overflow-y-auto overscroll-contain touch-pan-y bg-surface-1/50 px-3 py-3 sm:px-4 sm:py-4"
+        className="relative flex min-h-0 flex-1 flex-col gap-3 overflow-x-hidden overflow-y-auto overscroll-contain touch-pan-y [overflow-anchor:none] bg-surface-1/50 px-3 py-3 sm:px-4 sm:py-4"
         role="log"
         aria-relevant="additions"
         aria-label="سجل الرسائل"
@@ -637,7 +687,7 @@ export function ChatWindow({ conversationId }: Props) {
             {hasMoreOlder && (
               <div className="flex justify-center pb-1">
                 <Button variant="ghost" size="sm" disabled={fetchingOlder} onClick={handleLoadOlder}>
-                  {fetchingOlder ? <Spinner size="sm" /> : 'تحميل رسائل أقدم'}
+                  {fetchingOlder ? <Spinner size="sm" /> : olderPageError ? 'إعادة محاولة تحميل الرسائل الأقدم' : 'تحميل رسائل أقدم'}
                 </Button>
               </div>
             )}
@@ -658,6 +708,8 @@ export function ChatWindow({ conversationId }: Props) {
                   markPending={pendingMarkMessageId === message.id}
                   onMarkMessage={handleMarkMessage}
                   onDeleteRequest={setConfirmDeleteMessageId}
+                  onReplyRequest={handleReplyRequest}
+                  onToggleReaction={handleToggleReaction}
                   onRetryQueued={handleRetryQueued}
                   onDiscardQueued={handleDiscardQueued}
                   onCancelQueued={handleCancelQueued}
@@ -690,7 +742,7 @@ export function ChatWindow({ conversationId }: Props) {
       </div>
 
       <div className="native-chat-composer shrink-0">
-        <MessageInput conversationId={conversationId} disabled={isBlocked} />
+        <MessageInput conversationId={conversationId} disabled={isBlocked} replyToMessage={replyMessage} onClearReply={() => setReplyMessage(null)} />
       </div>
 
       <ConfirmDialog

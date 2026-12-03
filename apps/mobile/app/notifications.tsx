@@ -135,7 +135,7 @@ export default function NotificationsScreen() {
   const { csrfToken } = useAuthSession();
   const { isRestoring } = useAuthStatus();
   const { getAccessToken } = useAuthActions();
-  const { counts, refresh: refreshUnreadCounts } = useUnreadCounts();
+  const { counts, refresh: refreshUnreadCounts, adjustNotificationCount } = useUnreadCounts();
   const token = getAccessToken();
   const [activeCategory, setActiveCategory] = useState<'all' | NotificationCategory>('all');
   const list = usePaginatedList<AppNotification>({
@@ -168,7 +168,6 @@ export default function NotificationsScreen() {
     useCallback(() => {
       if (hasFocusedRef.current) void refreshListRef.current();
       hasFocusedRef.current = true;
-      void refreshCountsRef.current();
     }, []),
   );
 
@@ -179,7 +178,7 @@ export default function NotificationsScreen() {
     try {
       await markAllNotificationsRead(token, csrfToken, user?.id);
       list.updateItems((current) => current.map((item) => ({ ...item, isRead: true, readAt: item.readAt || new Date().toISOString() })));
-      void refreshUnreadCounts();
+      adjustNotificationCount(-counts.notifications);
     } catch (e) {
       showToast('تعذر تحديث الإشعارات', e instanceof Error ? e.message : COPY.tryAgain, 'error');
     } finally {
@@ -192,16 +191,20 @@ export default function NotificationsScreen() {
     const target = destination(item);
     if (!target) return;
     const unread = !notificationIsRead(item);
-    if (unread) {
+    const opensConversation = item.type === 'NEW_MESSAGE' && Boolean(item.data?.conversationId);
+    if (unread && !opensConversation && token) {
       const readAt = new Date().toISOString();
       list.updateItems((current) => current.map((entry) => entry.id === item.id ? { ...entry, isRead: true, readAt } : entry));
-      void refreshUnreadCounts();
+      adjustNotificationCount(-1);
       // Navigation must not wait for a weak mobile connection.
-      if (token) void markNotificationRead(item.id, token, csrfToken, user?.id).catch(() => {
+      void markNotificationRead(item.id, token, csrfToken, user?.id).catch(() => {
         list.updateItems((current) => current.map((entry) => entry.id === item.id ? { ...entry, isRead: false, readAt: null } : entry));
-        void refreshUnreadCounts();
+        adjustNotificationCount(1);
       });
     }
+    // Opening a thread fetches its newest message page; the backend marks all
+    // NEW_MESSAGE notifications for that conversation read in one updateMany.
+    // Avoid a duplicate per-row PATCH and its extra cache/SSE invalidation.
     pushOnce(toAppHref(target));
   };
 

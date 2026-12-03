@@ -547,6 +547,19 @@ export const sendMessageRateLimit = rateLimit({
   handler: rateLimitHandler('Too many messages sent, please slow down'),
 });
 
+// Emoji reactions are cheap, frequent toggles. They get their own bucket so a
+// burst of reactions cannot exhaust the sendMessageRateLimit allowance and
+// block the user from actually sending messages.
+export const messageReactionRateLimit = rateLimit({
+  keyGenerator: userOrIpKey,
+  windowMs: FIFTEEN_MIN_MS,
+  max: 300,
+  standardHeaders: true,
+  legacyHeaders: false,
+  store: createRedisStore('message_reaction'),
+  handler: rateLimitHandler('Too many reactions, please slow down'),
+});
+
 // Stores module: same rationale as createSellerProfileRateLimit /
 // createServiceProviderRateLimit — a one-time (per seller profile)
 // write, still worth guarding against scripted retry storms against

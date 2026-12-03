@@ -132,6 +132,31 @@ describe('NotificationsPage', () => {
     expect(await screen.findByText('لديك رسالة من أحمد')).toBeInTheDocument();
   });
 
+
+  it('requests unread notifications from the server when the unread tab is selected', async () => {
+    const user = setupUser();
+    render(<NotificationsPage />);
+
+    await user.click(screen.getAllByRole('button', { name: /غير مقروء/ })[0]);
+
+    expect(vi.mocked(useMyNotifications).mock.calls.some(([params]) => params?.unreadOnly === true)).toBe(true);
+  });
+
+  it('keeps consecutive similar notifications individually actionable', () => {
+    mockPage({
+      items: [
+        baseNotification({ id: 'same-1', type: 'PROMOTION', title: 'تنبيه المتجر' }),
+        baseNotification({ id: 'same-2', type: 'PROMOTION', title: 'تنبيه المتجر' }),
+        baseNotification({ id: 'same-3', type: 'PROMOTION', title: 'تنبيه المتجر' }),
+      ],
+      unreadCount: 3,
+    });
+    render(<NotificationsPage />);
+
+    expect(screen.getAllByText('تنبيه المتجر')).toHaveLength(3);
+    expect(screen.getAllByRole('button', { name: 'حذف الإشعار' })).toHaveLength(3);
+  });
+
   it('shows mark-all-read when there are unread notifications', () => {
     render(<NotificationsPage />);
     expect(screen.getByRole('button', { name: /تعليم الكل كمقروء/ })).toBeInTheDocument();

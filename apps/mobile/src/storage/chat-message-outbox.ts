@@ -20,6 +20,7 @@ export type ChatMessageOutboxItem = {
   ownerId: string;
   conversationId: string;
   body: string;
+  replyToMessageId: string | null;
   operationId: string;
   createdAt: number;
   attempts: number;
@@ -32,6 +33,7 @@ type ChatMessageOutboxRow = {
   owner_id: string;
   conversation_id: string;
   body: string;
+  reply_to_message_id: string | null;
   operation_id: string;
   created_at: number;
   attempts: number;
@@ -51,6 +53,7 @@ async function database(): Promise<SQLite.SQLiteDatabase> {
           owner_id TEXT NOT NULL,
           conversation_id TEXT NOT NULL,
           body TEXT NOT NULL,
+          reply_to_message_id TEXT,
           operation_id TEXT NOT NULL UNIQUE,
           created_at INTEGER NOT NULL,
           attempts INTEGER NOT NULL DEFAULT 0,
@@ -62,6 +65,12 @@ async function database(): Promise<SQLite.SQLiteDatabase> {
         CREATE INDEX IF NOT EXISTS chat_message_outbox_due_idx
           ON chat_message_outbox(owner_id, next_attempt_at, created_at);
       `);
+        // Existing encrypted databases are upgraded in place; queued messages
+        // created by earlier app versions remain readable with a NULL reply id.
+        const columns = await db.getAllAsync<{ name: string }>('PRAGMA table_info(chat_message_outbox)');
+        if (!columns.some((column) => column.name === 'reply_to_message_id')) {
+          await db.execAsync('ALTER TABLE chat_message_outbox ADD COLUMN reply_to_message_id TEXT;');
+        }
         return db;
       })
       .catch((error) => {
@@ -78,6 +87,7 @@ function mapRow(row: ChatMessageOutboxRow): ChatMessageOutboxItem {
     ownerId: row.owner_id,
     conversationId: row.conversation_id,
     body: row.body,
+    replyToMessageId: row.reply_to_message_id ?? null,
     operationId: row.operation_id,
     createdAt: row.created_at,
     attempts: row.attempts,
@@ -90,6 +100,7 @@ export async function enqueueChatMessage(input: {
   ownerId: string;
   conversationId: string;
   body: string;
+  replyToMessageId?: string | null;
   operationId: string;
 }): Promise<ChatMessageOutboxItem> {
   const body = input.body.trim();
@@ -113,7 +124,8 @@ export async function enqueueChatMessage(input: {
       if (
         existing.owner_id !== input.ownerId ||
         existing.conversation_id !== input.conversationId ||
-        existing.body !== body
+        existing.body !== body ||
+        (existing.reply_to_message_id ?? null) !== (input.replyToMessageId ?? null)
       ) {
         throw new Error('معرّف العملية مستخدم لرسالة مختلفة؛ لم تُستبدل الرسالة المحفوظة.');
       }
@@ -127,12 +139,13 @@ export async function enqueueChatMessage(input: {
       throw new Error('طابور الرسائل دون اتصال ممتلئ. اتصل بالإنترنت لمزامنة الرسائل أولًا.');
     }
     await txn.runAsync(
-      `INSERT INTO chat_message_outbox (id, owner_id, conversation_id, body, operation_id, created_at, attempts, next_attempt_at, last_error)
-       VALUES (?, ?, ?, ?, ?, ?, 0, 0, NULL)`,
+      `INSERT INTO chat_message_outbox (id, owner_id, conversation_id, body, reply_to_message_id, operation_id, created_at, attempts, next_attempt_at, last_error)
+       VALUES (?, ?, ?, ?, ?, ?, ?, 0, 0, NULL)`,
       `chat-outbox:${input.operationId}`,
       input.ownerId,
       input.conversationId,
       body,
+      input.replyToMessageId ?? null,
       input.operationId,
       createdAt,
     );

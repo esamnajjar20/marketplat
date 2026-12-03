@@ -11,6 +11,7 @@ jest.mock('../../src/config/prisma', () => {
   const message = {
     create: jest.fn(), findMany: jest.fn(), count: jest.fn(), update: jest.fn(), updateMany: jest.fn(),
   };
+  const messageReaction = { upsert: jest.fn(), deleteMany: jest.fn(), findMany: jest.fn() };
   const conversationUserSetting = {
     createMany: jest.fn().mockResolvedValue({ count: 0 }),
     findMany: jest.fn().mockResolvedValue([]),
@@ -22,6 +23,7 @@ jest.mock('../../src/config/prisma', () => {
   return {
     prisma: {
       ...tx,
+      messageReaction,
       $executeRaw: executeRaw,
       $queryRaw: queryRaw,
       $transaction: jest.fn(async (arg: unknown) =>
@@ -249,6 +251,49 @@ describe('conversationsRepository', () => {
       expect(prisma.conversation.count).toHaveBeenCalledWith({ where: expectedWhere });
     });
 
+    it('combines search, unread, and source filters without overwriting the participant scope', async () => {
+      (prisma.conversation.findMany as jest.Mock).mockResolvedValue([]);
+      (prisma.conversation.count as jest.Mock).mockResolvedValue(0);
+
+      await conversationsRepository.findManyForUser(buyerId, {
+        q: 'دراجة',
+        unreadOnly: true,
+        source: 'stores',
+      });
+
+      const where = (prisma.conversation.findMany as jest.Mock).mock.calls[0][0].where;
+      expect(where.OR).toEqual([{ buyerId }, { sellerId: buyerId }]);
+      expect(where.userSettings).toEqual({
+        some: { userId: buyerId, archivedAt: null, deletedAt: null },
+      });
+      expect(where.AND).toEqual(expect.arrayContaining([
+        { messages: { some: { senderId: { not: buyerId }, readAt: null, deletedAt: null } } },
+        { context: { path: ['type'], equals: 'product' } },
+        { OR: expect.arrayContaining([
+          { buyer: { is: { name: { contains: 'دراجة', mode: 'insensitive' } } } },
+          { seller: { is: { name: { contains: 'دراجة', mode: 'insensitive' } } } },
+        ]) },
+      ]));
+      expect(prisma.conversation.count).toHaveBeenCalledWith({ where });
+    });
+
+    it('includes null-context conversations in the non-store source filter', async () => {
+      (prisma.conversation.findMany as jest.Mock).mockResolvedValue([]);
+      (prisma.conversation.count as jest.Mock).mockResolvedValue(0);
+
+      await conversationsRepository.findManyForUser(buyerId, { source: 'users' });
+
+      const where = (prisma.conversation.findMany as jest.Mock).mock.calls[0][0].where;
+      expect(where.OR).toEqual([{ buyerId }, { sellerId: buyerId }]);
+      expect(where.AND).toEqual(expect.arrayContaining([
+        { OR: expect.arrayContaining([
+          { context: Prisma.DbNull },
+          { context: Prisma.JsonNull },
+          { NOT: { context: { path: ['type'], equals: 'product' } } },
+        ]) },
+      ]));
+    });
+
     it('applies pagination skip/take from page and limit', async () => {
       (prisma.conversation.findMany as jest.Mock).mockResolvedValue([]);
       (prisma.conversation.count as jest.Mock).mockResolvedValue(0);
@@ -345,8 +390,23 @@ describe('messagesRepository', () => {
           fileMimeType: null,
           fileSize: null,
           clientOperationId: null,
+          replyToMessageId: null,
+        },
+        include: {
+          replyToMessage: { select: { id: true, senderId: true, body: true, deletedAt: true, createdAt: true } },
         },
       });
+    });
+
+    it('persists a reply target and loads only the quoted-message preview', async () => {
+      (prisma.message.create as jest.Mock).mockResolvedValue({ id: 'msg-reply' });
+
+      await messagesRepository.create('conv-1', buyerId, 'Reply', null, null, null, 'op-1', 'msg-parent');
+
+      expect(prisma.message.create).toHaveBeenCalledWith(expect.objectContaining({
+        data: expect.objectContaining({ replyToMessageId: 'msg-parent' }),
+        include: { replyToMessage: { select: { id: true, senderId: true, body: true, deletedAt: true, createdAt: true } } },
+      }));
     });
   });
 
@@ -358,6 +418,30 @@ describe('messagesRepository', () => {
     expect(prisma.conversationUserSetting.updateMany).toHaveBeenCalledWith({
       where: { conversationId: 'conv-1' },
       data: { deletedAt: null, archivedAt: null },
+    });
+  });
+
+  describe('reactions', () => {
+    it('uses the composite key to add a reaction idempotently', async () => {
+      (prisma.messageReaction.upsert as jest.Mock).mockResolvedValue({ messageId: 'msg-1' });
+
+      await messagesRepository.setReaction('msg-1', buyerId, '❤️', true);
+
+      expect(prisma.messageReaction.upsert).toHaveBeenCalledWith({
+        where: { messageId_userId_emoji: { messageId: 'msg-1', userId: buyerId, emoji: '❤️' } },
+        create: { messageId: 'msg-1', userId: buyerId, emoji: '❤️' },
+        update: {},
+      });
+    });
+
+    it('removes only the current user reaction for the selected emoji', async () => {
+      (prisma.messageReaction.deleteMany as jest.Mock).mockResolvedValue({ count: 1 });
+
+      await messagesRepository.setReaction('msg-1', buyerId, '❤️', false);
+
+      expect(prisma.messageReaction.deleteMany).toHaveBeenCalledWith({
+        where: { messageId: 'msg-1', userId: buyerId, emoji: '❤️' },
+      });
     });
   });
 

@@ -32,7 +32,7 @@ async function runSync(snapshot: ChatOutboxSyncSnapshot): Promise<ChatOutboxSync
     if (snapshot.signal?.aborted) { stoppedReason = 'signed-out'; break; }
     if (AppState.currentState !== 'active') { stoppedReason = 'offline'; break; }
     try {
-      const message = await sendMessage(item.conversationId, item.body, snapshot.token, snapshot.csrfToken, item.operationId, snapshot.signal);
+      const message = await sendMessage(item.conversationId, item.body, snapshot.token, snapshot.csrfToken, item.operationId, snapshot.signal, item.replyToMessageId);
       await acknowledgeChatMessage(item.operationId, ownerId);
       sent.push({ operationId: item.operationId, message });
       for (const listener of listeners) listener(item.operationId, message);

@@ -5,7 +5,7 @@ import { memo } from 'react';
 import IntentPrefetchLink from '@/components/navigation/IntentPrefetchLink';
 import { Circle, MailOpen, Trash2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { hrefFor } from '@/lib/notificationMeta';
+import { hrefFor, iconFor } from '@/lib/notificationMeta';
 import type { Notification } from '@/types/notification.types';
 
 type Props = {
@@ -33,6 +33,7 @@ export const NotificationRow = memo(function NotificationRow({
   deletePending,
 }: Props) {
   const href = hrefFor(n);
+  const Icon = iconFor(n.type);
   const unread = !n.readAt;
 
   const inner = (
@@ -43,6 +44,12 @@ export const NotificationRow = memo(function NotificationRow({
         '[content-visibility:auto] [contain-intrinsic-size:auto_88px]',
       )}
     >
+      <div className={cn(
+        'mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl',
+        unread ? 'bg-primary/10 text-primary' : 'bg-muted text-muted-foreground',
+      )}>
+        <Icon className="h-4 w-4" aria-hidden="true" />
+      </div>
       <div className="min-w-0 flex-1">
         <div className="flex items-start justify-between gap-3">
           <p
@@ -115,7 +122,7 @@ export const NotificationRow = memo(function NotificationRow({
   );
 
   return (
-    <li>
+    <div>
       {href ? (
         <IntentPrefetchLink href={href} onClick={() => onOpen(n)} className="block" prefetch={false}>
           {inner}
@@ -125,6 +132,6 @@ export const NotificationRow = memo(function NotificationRow({
           {inner}
         </button>
       )}
-    </li>
+    </div>
   );
 });

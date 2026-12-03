@@ -8,7 +8,7 @@
  * `aria-current="page"` / highlight for the DESKTOP-SPLIT-01 split view.
  */
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ReactElement } from 'react';
 
@@ -18,16 +18,22 @@ function renderWithClient(ui: ReactElement) {
 }
 import { setupUser } from '@/test-support/user-event';
 import { ConversationList } from '@/components/messages/ConversationList';
-import { useMyConversations } from '@/hooks/queries/useConversations';
+import { useMyConversations, useUnreadConversationCount } from '@/hooks/queries/useConversations';
 import { usePresence } from '@/hooks/queries/usePresence';
+import { conversationsApi } from '@/api/conversations.api';
 import { useAuthStore } from '@/store/auth.store';
 
 vi.mock('@/hooks/queries/useConversations', () => ({
   useMyConversations: vi.fn(),
+  useUnreadConversationCount: vi.fn(),
 }));
 
 vi.mock('@/hooks/queries/usePresence', () => ({
   usePresence: vi.fn(),
+}));
+
+vi.mock('@/api/conversations.api', () => ({
+  conversationsApi: { getMine: vi.fn() },
 }));
 
 vi.mock('@/store/auth.store', () => ({
@@ -44,7 +50,9 @@ vi.mock('@/store/auth.store', () => ({
 }));
 
 const mockUseMyConversations = vi.mocked(useMyConversations);
+const mockUseUnreadConversationCount = vi.mocked(useUnreadConversationCount);
 const mockUsePresence = vi.mocked(usePresence);
+const mockGetConversationsPage = vi.mocked(conversationsApi.getMine);
 const mockUseAuthStore = vi.mocked(useAuthStore);
 
 const me = { id: 'user-me', name: 'أنا' };
@@ -79,6 +87,7 @@ describe('ConversationList', () => {
     vi.clearAllMocks();
     mockAuthState(me);
     mockUsePresence.mockReturnValue({ data: {} } as never);
+    mockUseUnreadConversationCount.mockReturnValue({ data: 0 } as never);
   });
 
   it('shows a loading spinner while fetching', () => {
@@ -177,6 +186,33 @@ describe('ConversationList', () => {
 
     expect(screen.getByText('متجر أ')).toBeInTheDocument();
     expect(screen.getByText('متجر ب')).toBeInTheDocument();
+  });
+
+  it('loads the next inbox page as an independent request', async () => {
+    mockUseMyConversations.mockReturnValue({
+      data: { items: [makeConversation({ id: 'conv-page-1' })], meta: { hasNextPage: true } },
+      isLoading: false,
+      isError: false,
+      refetch: vi.fn(),
+    } as never);
+    mockGetConversationsPage.mockResolvedValue({
+      data: {
+        data: {
+          items: [makeConversation({ id: 'conv-page-2', seller: { ...seller, name: 'متجر الصفحة الثانية' } })],
+          meta: { page: 2, hasNextPage: false },
+        },
+      },
+    } as never);
+
+    const user = setupUser();
+    renderWithClient(<ConversationList />);
+    await user.click(screen.getByRole('button', { name: 'تحميل المزيد' }));
+
+    await waitFor(() => expect(mockGetConversationsPage).toHaveBeenCalledWith(
+      expect.objectContaining({ page: 2, limit: 20 }),
+      expect.anything(),
+    ));
+    expect(await screen.findByText('متجر الصفحة الثانية')).toBeInTheDocument();
   });
 
   describe('filter empty states', () => {
@@ -302,6 +338,17 @@ describe('ConversationList', () => {
       renderWithClient(<ConversationList />);
 
       expect(screen.getAllByLabelText(/رسالة غير مقروءة/)).toHaveLength(1);
+    });
+
+    it('uses the server aggregate unread-conversation count instead of the loaded page count', () => {
+      mockUseMyConversations.mockReturnValue({
+        data: { items: [makeConversation({ unreadCount: 1 })] },
+        isLoading: false, isError: false, refetch: vi.fn(),
+      } as never);
+      mockUseUnreadConversationCount.mockReturnValue({ data: 37 } as never);
+      renderWithClient(<ConversationList />);
+
+      expect(screen.getByRole('button', { name: /غير مقروء.*37/ })).toBeInTheDocument();
     });
   });
 });

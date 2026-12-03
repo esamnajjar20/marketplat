@@ -83,6 +83,13 @@ export interface ConversationListItem extends Conversation {
   lastMessage: Message | null;
 }
 
+/** A single emoji's state on a message, from the viewer's perspective. */
+export interface MessageReactionState {
+  emoji: string;
+  count: number;
+  reactedByMe: boolean;
+}
+
 export interface Message {
   id: string;
   conversationId: string;
@@ -104,6 +111,9 @@ export interface Message {
   createdAt: string;
   isPinned?: boolean;
   isStarredByMe?: boolean;
+  replyToMessageId?: string | null;
+  replyToMessage?: { id: string; senderId: string; body: string; deletedAt: string | null; createdAt: string } | null;
+  reactions?: MessageReactionState[];
 }
 
 // ── Payloads ─────────────────────────────────────────────────────
@@ -124,11 +134,18 @@ export type StartConversationPayload =
 export interface SendMessagePayload {
   body?: string;
   imageUrl?: string;
+  replyToMessageId?: string;
 }
 
 export interface ConversationsQuery {
   page?: number;
   limit?: number;
+  /** Server-side inbox search across participants, linked listings and message text. */
+  q?: string;
+  /** Return only conversations with at least one unread inbound message. */
+  unreadOnly?: boolean;
+  /** Filter by conversation origin: product/store context or other conversations. */
+  source?: 'users' | 'stores';
   includeArchived?: boolean;
   archivedOnly?: boolean;
   role?: 'buying' | 'selling';

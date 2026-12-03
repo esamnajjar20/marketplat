@@ -10,17 +10,22 @@ const MAX_ATTEMPTS = 8;
 const MAX_MEDIA_BYTES = 15 * 1024 * 1024;
 const OP_ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/;
 export type ChatMediaKind = 'image' | 'audio' | 'file';
-export type ChatMediaOutboxItem = { id: string; ownerId: string; conversationId: string; kind: ChatMediaKind; uri: string; fileName: string; mimeType: string; sizeBytes: number; operationId: string; createdAt: number; attempts: number; lastError: string | null };
-type Row = { id: string; owner_id: string; conversation_id: string; kind: string; uri: string; file_name: string; mime_type: string; size_bytes: number; operation_id: string; created_at: number; attempts: number; next_attempt_at: number; last_error: string | null };
+export type ChatMediaOutboxItem = { id: string; ownerId: string; conversationId: string; kind: ChatMediaKind; uri: string; fileName: string; mimeType: string; sizeBytes: number; replyToMessageId: string | null; operationId: string; createdAt: number; attempts: number; lastError: string | null };
+type Row = { id: string; owner_id: string; conversation_id: string; kind: string; uri: string; file_name: string; mime_type: string; size_bytes: number; reply_to_message_id: string | null; operation_id: string; created_at: number; attempts: number; next_attempt_at: number; last_error: string | null };
 let dbPromise: Promise<SQLite.SQLiteDatabase> | null = null;
 async function database() {
   if (!dbPromise) dbPromise = openEncryptedDatabaseAsync(DATABASE_NAME).then(async db => {
-    await db.execAsync(`CREATE TABLE IF NOT EXISTS chat_media_outbox (id TEXT PRIMARY KEY NOT NULL, owner_id TEXT NOT NULL, conversation_id TEXT NOT NULL, kind TEXT NOT NULL, uri TEXT NOT NULL, file_name TEXT NOT NULL, mime_type TEXT NOT NULL, size_bytes INTEGER NOT NULL, operation_id TEXT NOT NULL UNIQUE, created_at INTEGER NOT NULL, attempts INTEGER NOT NULL DEFAULT 0, next_attempt_at INTEGER NOT NULL DEFAULT 0, last_error TEXT); CREATE INDEX IF NOT EXISTS chat_media_outbox_owner_created_idx ON chat_media_outbox(owner_id, created_at);`);
+    await db.execAsync(`CREATE TABLE IF NOT EXISTS chat_media_outbox (id TEXT PRIMARY KEY NOT NULL, owner_id TEXT NOT NULL, conversation_id TEXT NOT NULL, kind TEXT NOT NULL, uri TEXT NOT NULL, file_name TEXT NOT NULL, mime_type TEXT NOT NULL, size_bytes INTEGER NOT NULL, reply_to_message_id TEXT, operation_id TEXT NOT NULL UNIQUE, created_at INTEGER NOT NULL, attempts INTEGER NOT NULL DEFAULT 0, next_attempt_at INTEGER NOT NULL DEFAULT 0, last_error TEXT); CREATE INDEX IF NOT EXISTS chat_media_outbox_owner_created_idx ON chat_media_outbox(owner_id, created_at);`);
+    // Upgrade previously encrypted local databases without discarding pending uploads.
+    const columns = await db.getAllAsync<{ name: string }>('PRAGMA table_info(chat_media_outbox)');
+    if (!columns.some((column) => column.name === 'reply_to_message_id')) {
+      await db.execAsync('ALTER TABLE chat_media_outbox ADD COLUMN reply_to_message_id TEXT;');
+    }
     return db;
   }).catch(error => { dbPromise = null; throw error; });
   return dbPromise;
 }
-function map(row: Row): ChatMediaOutboxItem { return { id: row.id, ownerId: row.owner_id, conversationId: row.conversation_id, kind: row.kind as ChatMediaKind, uri: row.uri, fileName: row.file_name, mimeType: row.mime_type, sizeBytes: row.size_bytes, operationId: row.operation_id, createdAt: row.created_at, attempts: row.attempts, lastError: row.last_error }; }
+function map(row: Row): ChatMediaOutboxItem { return { id: row.id, ownerId: row.owner_id, conversationId: row.conversation_id, kind: row.kind as ChatMediaKind, uri: row.uri, fileName: row.file_name, mimeType: row.mime_type, sizeBytes: row.size_bytes, replyToMessageId: row.reply_to_message_id ?? null, operationId: row.operation_id, createdAt: row.created_at, attempts: row.attempts, lastError: row.last_error }; }
 function safeName(value: string): string { return value.replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 100) || 'attachment.bin'; }
 function isOwnedMediaUri(uri: unknown): uri is string {
   if (typeof uri !== 'string' || !uri.startsWith(MEDIA_DIRECTORY)) return false;
@@ -28,7 +33,7 @@ function isOwnedMediaUri(uri: unknown): uri is string {
   return Boolean(fileName && fileName !== '.' && fileName !== '..' && /^[A-Za-z0-9._-]+$/.test(fileName));
 }
 export function createChatMediaOperationId(kind: ChatMediaKind): string { return `chat-${kind}:${Date.now()}:${secureRandomToken(8)}`; }
-export async function enqueueChatMedia(input: { ownerId: string; conversationId: string; kind: ChatMediaKind; uri: string; fileName: string; mimeType: string; operationId?: string }): Promise<ChatMediaOutboxItem> {
+export async function enqueueChatMedia(input: { ownerId: string; conversationId: string; kind: ChatMediaKind; uri: string; fileName: string; mimeType: string; replyToMessageId?: string | null; operationId?: string }): Promise<ChatMediaOutboxItem> {
   if (!input.ownerId.trim() || !input.conversationId.trim()) throw new Error('يجب تحديد الحساب والمحادثة قبل حفظ المرفق.');
   if (!/^(file|content):\/\//i.test(input.uri)) throw new Error('تعذر حفظ المرفق؛ أعد اختياره من الجهاز.');
   if (!FileSystem.documentDirectory) throw new Error('مساحة الحفظ الدائم غير متاحة على الجهاز.');
@@ -39,6 +44,8 @@ export async function enqueueChatMedia(input: { ownerId: string; conversationId:
   const operationId = input.operationId || createChatMediaOperationId(input.kind);
   if (!OP_ID_PATTERN.test(operationId)) throw new Error('معرّف عملية المرفق غير صالح.');
   const fileName = safeName(input.fileName);
+  const replyToMessageId = input.replyToMessageId?.trim() || null;
+  if (replyToMessageId && replyToMessageId.length > 128) throw new Error('معرّف الرسالة المقتبسة غير صالح.');
   const destination = `${MEDIA_DIRECTORY}${Date.now()}-${Math.random().toString(36).slice(2, 10)}-${fileName}`;
   await FileSystem.copyAsync({ from: input.uri, to: destination });
   const copied = await FileSystem.getInfoAsync(destination);
@@ -48,7 +55,7 @@ export async function enqueueChatMedia(input: { ownerId: string; conversationId:
     await db.withExclusiveTransactionAsync(async txn => {
       const count = await txn.getFirstAsync<{ count: number }>('SELECT COUNT(*) AS count FROM chat_media_outbox WHERE owner_id = ?', input.ownerId);
       if ((count?.count ?? 0) >= MAX_PENDING_MEDIA) throw new Error('طابور المرفقات ممتلئ. أرسل المرفقات المحفوظة أولًا.');
-      await txn.runAsync('INSERT INTO chat_media_outbox (id, owner_id, conversation_id, kind, uri, file_name, mime_type, size_bytes, operation_id, created_at, attempts, next_attempt_at, last_error) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0, NULL)', `chat-media:${operationId}`, input.ownerId, input.conversationId, input.kind, destination, fileName, input.mimeType, copied.size, operationId, Date.now());
+      await txn.runAsync('INSERT INTO chat_media_outbox (id, owner_id, conversation_id, kind, uri, file_name, mime_type, size_bytes, reply_to_message_id, operation_id, created_at, attempts, next_attempt_at, last_error) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0, NULL)', `chat-media:${operationId}`, input.ownerId, input.conversationId, input.kind, destination, fileName, input.mimeType, copied.size, replyToMessageId, operationId, Date.now());
     });
   } catch (error) { await FileSystem.deleteAsync(destination, { idempotent: true }).catch(() => undefined); throw error; }
   const row = await db.getFirstAsync<Row>('SELECT * FROM chat_media_outbox WHERE operation_id = ?', operationId);

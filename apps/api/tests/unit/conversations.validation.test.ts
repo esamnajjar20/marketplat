@@ -4,6 +4,7 @@ import {
   getConversationsSchema,
   sendMessageSchema,
   getMessagesSchema,
+  messageReactionSchema,
 } from '../../src/modules/engagement/conversations/conversations.validation';
 
 describe('conversations.validation', () => {
@@ -72,12 +73,40 @@ describe('conversations.validation', () => {
     it('rejects a limit above the maximum', () => {
       expect(() => getConversationsSchema.parse({ query: { limit: '101' } })).toThrow();
     });
+
+    it('accepts and trims server-side search and source filters', () => {
+      const result = getConversationsSchema.parse({
+        query: { q: '  دراجة  ', unreadOnly: 'true', source: 'stores' },
+      });
+      expect(result.query.q).toBe('دراجة');
+      expect(result.query.unreadOnly).toBe(true);
+      expect(result.query.source).toBe('stores');
+    });
+
+    it('rejects search terms shorter than three characters and terms over 100 characters', () => {
+      expect(() => getConversationsSchema.parse({ query: { q: 'سه' } })).toThrow();
+      expect(() => getConversationsSchema.parse({ query: { q: 'x'.repeat(101) } })).toThrow();
+    });
+
+    it('rejects unknown conversation sources', () => {
+      expect(() => getConversationsSchema.parse({ query: { source: 'products' } })).toThrow();
+    });
   });
 
   describe('sendMessageSchema', () => {
     it('accepts a valid non-empty body', () => {
       const result = sendMessageSchema.parse({ params: { id: 'conv-1' }, body: { body: 'Hi there' } });
       expect(result.body.body).toBe('Hi there');
+    });
+
+    it('accepts a reply target id with a message body', () => {
+      const result = sendMessageSchema.parse({ params: { id: 'conv-1' }, body: { body: 'Reply', replyToMessageId: 'message-1' } });
+      expect(result.body.replyToMessageId).toBe('message-1');
+    });
+
+    it('rejects an empty or oversized reply target id', () => {
+      expect(() => sendMessageSchema.parse({ params: { id: 'conv-1' }, body: { body: 'Reply', replyToMessageId: '' } })).toThrow();
+      expect(() => sendMessageSchema.parse({ params: { id: 'conv-1' }, body: { body: 'Reply', replyToMessageId: 'x'.repeat(129) } })).toThrow();
     });
 
     it('rejects an empty message body', () => {
@@ -104,6 +133,17 @@ describe('conversations.validation', () => {
       expect(() =>
         sendMessageSchema.parse({ params: { id: '' }, body: { body: 'Hi' } })
       ).toThrow();
+    });
+  });
+
+  describe('messageReactionSchema', () => {
+    it('accepts one of the supported reaction emojis', () => {
+      expect(messageReactionSchema.parse({ params: { id: 'conv-1', messageId: 'msg-1' }, body: { emoji: '❤️' } }).body.emoji).toBe('❤️');
+    });
+
+    it('rejects unsupported emojis and missing message ids', () => {
+      expect(() => messageReactionSchema.parse({ params: { id: 'conv-1', messageId: 'msg-1' }, body: { emoji: '🔥' } })).toThrow();
+      expect(() => messageReactionSchema.parse({ params: { id: 'conv-1' }, body: { emoji: '👍' } })).toThrow();
     });
   });
 

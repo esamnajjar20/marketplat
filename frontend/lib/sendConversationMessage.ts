@@ -8,9 +8,9 @@ const API_BASE_URL = getRawApiUrl() || '';
 
 export type ConversationMessageRequest =
   | { kind: 'text'; payload: SendMessagePayload }
-  | { kind: 'image'; file: File; body?: string }
-  | { kind: 'file'; file: File; body?: string }
-  | { kind: 'audio'; file: File; body?: string };
+  | { kind: 'image'; file: File; body?: string; replyToMessageId?: string }
+  | { kind: 'file'; file: File; body?: string; replyToMessageId?: string }
+  | { kind: 'audio'; file: File; body?: string; replyToMessageId?: string };
 
 function messagePath(conversationId: string, kind: ConversationMessageRequest['kind']) {
   const suffix = kind === 'text' ? '' : `/${kind}`;
@@ -66,6 +66,7 @@ export async function sendConversationMessage(
     const field = request.kind === 'image' ? 'image' : request.kind;
     form.append(field, request.file);
     if (request.body?.trim()) form.append('body', request.body.trim());
+    if (request.replyToMessageId) form.append('replyToMessageId', request.replyToMessageId);
     body = form;
   }
 

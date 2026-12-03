@@ -266,6 +266,9 @@ export const conversationsRepository = {
     query: {
       page?: number;
       limit?: number;
+      q?: string;
+      unreadOnly?: boolean;
+      source?: 'users' | 'stores';
       // the endpoint accepted these two flags
       // since setConversationFlags shipped (validation parsed them,
       // service forwarded them), but this function's signature narrowed
@@ -283,8 +286,48 @@ export const conversationsRepository = {
       role?: 'buying' | 'selling';
     }
   ): Promise<{ conversations: ConversationListItem[]; total: number }> => {
-    const { page = 1, limit = 20, includeArchived, archivedOnly, role } = query;
+    const { page = 1, limit = 20, includeArchived, archivedOnly, role, q, unreadOnly, source } = query;
     const { skip, take } = getPaginationParams(page, limit);
+
+    const andFilters: Prisma.ConversationWhereInput[] = [];
+
+    if (unreadOnly) {
+      andFilters.push({
+        messages: {
+          some: { senderId: { not: userId }, readAt: null, deletedAt: null },
+        },
+      });
+    }
+
+    if (q) {
+      andFilters.push({
+        OR: [
+          { buyer: { is: { name: { contains: q, mode: 'insensitive' } } } },
+          { seller: { is: { name: { contains: q, mode: 'insensitive' } } } },
+          { ad: { is: { title: { contains: q, mode: 'insensitive' } } } },
+          {
+            serviceRequest: {
+              is: { listing: { is: { title: { contains: q, mode: 'insensitive' } } } },
+            },
+          },
+          { messages: { some: { body: { contains: q, mode: 'insensitive' }, deletedAt: null } } },
+        ],
+      });
+    }
+
+    if (source === 'stores') {
+      andFilters.push({ context: { path: ['type'], equals: 'product' } });
+    } else if (source === 'users') {
+      // Include conversations without a listing context (SQL NULL or JSON null),
+      // plus ad/service contexts; exclude product-originated store conversations.
+      andFilters.push({
+        OR: [
+          { context: Prisma.DbNull },
+          { context: Prisma.JsonNull },
+          { NOT: { context: { path: ['type'], equals: 'product' } } },
+        ],
+      });
+    }
 
     const where: Prisma.ConversationWhereInput = {
       ...(role === 'buying'
@@ -303,6 +346,7 @@ export const conversationsRepository = {
           deletedAt: null,
         },
       },
+      ...(andFilters.length > 0 ? { AND: andFilters } : {}),
     };
 
     const [conversations, total] = await Promise.all([
@@ -398,7 +442,8 @@ export const messagesRepository = {
     imageUrl?: string | null,
     audioUrl?: string | null,
     file?: { url: string; name: string; mimeType: string; size: number } | null,
-    clientOperationId?: string | null
+    clientOperationId?: string | null,
+    replyToMessageId?: string | null
   ): Promise<Message> =>
     // The message row and per-user inbox restoration are one atomic write.
     // A new message re-surfaces a conversation that either participant had
@@ -417,6 +462,10 @@ export const messagesRepository = {
           fileMimeType: file?.mimeType ?? null,
           fileSize: file?.size ?? null,
           clientOperationId: clientOperationId ?? null,
+          replyToMessageId: replyToMessageId ?? null,
+        },
+        include: {
+          replyToMessage: { select: { id: true, senderId: true, body: true, deletedAt: true, createdAt: true } },
         },
       });
       await tx.conversationUserSetting.updateMany({
@@ -441,6 +490,9 @@ export const messagesRepository = {
   ): Promise<Message | null> =>
     prisma.message.findUnique({
       where: { senderId_clientOperationId: { senderId, clientOperationId } },
+      include: {
+        replyToMessage: { select: { id: true, senderId: true, body: true, deletedAt: true, createdAt: true } },
+      },
     }),
 
   findById: (id: string): Promise<Message | null> => prisma.message.findUnique({ where: { id } }),
@@ -504,6 +556,18 @@ export const messagesRepository = {
   unstarMessage: (messageId: string, userId: string): Promise<void> =>
     prisma.messageStar.deleteMany({ where: { messageId, userId } }).then(() => undefined),
 
+  setReaction: (messageId: string, userId: string, emoji: string, active: boolean): Promise<void> =>
+    active
+      ? prisma.messageReaction.upsert({
+          where: { messageId_userId_emoji: { messageId, userId, emoji } },
+          create: { messageId, userId, emoji },
+          update: {},
+        }).then(() => undefined)
+      : prisma.messageReaction.deleteMany({ where: { messageId, userId, emoji } }).then(() => undefined),
+
+  findManyReactions: (messageId: string) =>
+    prisma.messageReaction.findMany({ where: { messageId }, select: { userId: true, emoji: true } }),
+
   findManyByConversationId: async (
     conversationId: string,
     query: { page?: number; limit?: number; before?: string; cursor?: boolean },
@@ -529,6 +593,8 @@ export const messagesRepository = {
       take: limit + 1,
       include: {
         pin: true,
+        replyToMessage: { select: { id: true, senderId: true, body: true, deletedAt: true, createdAt: true } },
+        reactions: { select: { userId: true, emoji: true } },
         ...(viewerId ? { stars: { where: { userId: viewerId }, select: { userId: true } } } : {}),
       },
     });

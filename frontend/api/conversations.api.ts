@@ -11,6 +11,7 @@ import type {
   Conversation,
   ConversationListItem,
   Message,
+  MessageReactionState,
   StartConversationPayload,
   SendMessagePayload,
   ConversationsQuery,
@@ -54,6 +55,8 @@ export const conversationsApi = {
   unpinMessage: (id: string, messageId: string) => apiClient.delete<ApiResponse<void>>(`/conversations/${id}/messages/${messageId}/pin`),
   starMessage: (id: string, messageId: string) => apiClient.post<ApiResponse<void>>(`/conversations/${id}/messages/${messageId}/star`),
   unstarMessage: (id: string, messageId: string) => apiClient.delete<ApiResponse<void>>(`/conversations/${id}/messages/${messageId}/star`),
+  addReaction: (id: string, messageId: string, emoji: string) => apiClient.post<ApiResponse<MessageReactionState>>(`/conversations/${id}/messages/${messageId}/reactions`, { emoji }),
+  removeReaction: (id: string, messageId: string, emoji: string) => apiClient.delete<ApiResponse<MessageReactionState>>(`/conversations/${id}/messages/${messageId}/reactions/${encodeURIComponent(emoji)}`),
 
   setFlags: (id: string, flags: { pinned?: boolean; archived?: boolean; mutedUntil?: string | null }) =>
     apiClient.patch<ApiResponse<Conversation>>(`/conversations/${id}/flags`, flags),

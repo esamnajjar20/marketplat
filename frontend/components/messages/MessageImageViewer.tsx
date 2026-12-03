@@ -6,11 +6,13 @@ import { ChevronLeft, ChevronRight, Download, Minus, Plus, RotateCcw, X } from '
 import { Dialog, DialogContent, DialogTitle } from '@/components/shared/ui/Dialog';
 import { cn } from '@/lib/utils';
 import { getFullscreenImageUrl, getGalleryThumbnailUrl } from '@/lib/cloudinary';
+import { MediaDownloadButton } from './MediaDownloadButton';
 
 type ImageItem = { id: string; imageUrl: string; alt?: string };
 
 interface Props {
   images: ImageItem[];
+  conversationId: string;
   initialIndex: number;
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -21,13 +23,21 @@ const MAX_SCALE = 4;
 const SCALE_STEP = 0.5;
 const SWIPE_THRESHOLD = 56;
 
-export function MessageImageViewer({ images, initialIndex, open, onOpenChange }: Props) {
+export function MessageImageViewer({ images, conversationId, initialIndex, open, onOpenChange }: Props) {
   const [index, setIndex] = useState(initialIndex);
   const [scale, setScale] = useState(1);
   const [offset, setOffset] = useState({ x: 0, y: 0 });
+  const [optimizedImageFailedFor, setOptimizedImageFailedFor] = useState<string | null>(null);
+  const [originalImageFailedFor, setOriginalImageFailedFor] = useState<string | null>(null);
+  const [galleryThumbnailFallbacks, setGalleryThumbnailFallbacks] = useState<string[]>([]);
   const dragRef = useRef<{ x: number; y: number; offsetX: number; offsetY: number } | null>(null);
 
   const current = images[index];
+  const optimizedImageUrl = current ? getFullscreenImageUrl(current.imageUrl) : '';
+  const useOriginalImage = Boolean(current && optimizedImageFailedFor === current.id);
+  const displayedImageUrl = useOriginalImage && current ? current.imageUrl : optimizedImageUrl;
+  const imageFailed = Boolean(current && originalImageFailedFor === current.id);
+  const isLocalImageSource = Boolean(current && (current.imageUrl.startsWith('blob:') || current.imageUrl.startsWith('data:')));
 
   const resetView = useCallback(() => {
     setScale(1);
@@ -45,6 +55,11 @@ export function MessageImageViewer({ images, initialIndex, open, onOpenChange }:
     setIndex(Math.min(Math.max(initialIndex, 0), Math.max(images.length - 1, 0)));
     resetView();
   }, [open, initialIndex, images.length, resetView]);
+
+  useEffect(() => {
+    setOptimizedImageFailedFor(null);
+    setOriginalImageFailedFor(null);
+  }, [current?.id, current?.imageUrl]);
 
   useEffect(() => {
     if (!open) return;
@@ -106,7 +121,25 @@ export function MessageImageViewer({ images, initialIndex, open, onOpenChange }:
               <span className="min-w-12 text-center text-xs tabular-nums">{Math.round(scale * 100)}%</span>
               <button type="button" onClick={() => zoom(SCALE_STEP)} disabled={scale >= MAX_SCALE} className="inline-flex min-h-10 min-w-10 items-center justify-center rounded-full p-2 hover:bg-white/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-black disabled:opacity-35" aria-label="تكبير"><Plus className="h-4 w-4" /></button>
               <button type="button" onClick={resetView} className="inline-flex min-h-10 min-w-10 items-center justify-center rounded-full p-2 hover:bg-white/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-black" aria-label="إعادة ضبط"><RotateCcw className="h-4 w-4" /></button>
-              <a href={current.imageUrl} download className="inline-flex min-h-10 min-w-10 items-center justify-center rounded-full p-2 hover:bg-white/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-black" aria-label="تنزيل الصورة"><Download className="h-4 w-4" /></a>
+              {isLocalImageSource ? (
+                <a
+                  href={current.imageUrl}
+                  download={`image-${current.id}.jpg`}
+                  className="inline-flex min-h-10 min-w-10 items-center justify-center gap-1.5 rounded-full px-2 text-xs font-medium text-white hover:bg-white/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+                  aria-label="تنزيل الصورة المحفوظة محليًا"
+                >
+                  <Download className="h-4 w-4" />
+                  <span>تنزيل</span>
+                </a>
+              ) : (
+                <MediaDownloadButton
+                  conversationId={conversationId}
+                  messageId={current.id}
+                  kind="image"
+                  label="تنزيل الصورة"
+                  className="h-10 min-h-10 min-w-10 rounded-full px-2 text-white hover:bg-white/15 focus-visible:ring-white"
+                />
+              )}
               <button type="button" onClick={() => onOpenChange(false)} className="inline-flex min-h-10 min-w-10 items-center justify-center rounded-full p-2 hover:bg-white/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-black" aria-label="إغلاق"><X className="h-4 w-4" /></button>
             </div>
           </div>
@@ -124,14 +157,37 @@ export function MessageImageViewer({ images, initialIndex, open, onOpenChange }:
             onPointerCancel={() => { dragRef.current = null; }}
             onDoubleClick={() => scale === 1 ? setScale(2) : resetView()}
           >
-            <img
-              key={current.id}
-              src={getFullscreenImageUrl(current.imageUrl)}
-              alt={current.alt ?? 'صورة من المحادثة'}
-              draggable={false}
-              className="max-h-full max-w-full object-contain transition-transform duration-150 will-change-transform"
-              style={{ transform: `translate3d(${offset.x}px, ${offset.y}px, 0) scale(${scale})` }}
-            />
+            {imageFailed ? (
+              <div className="flex max-w-sm flex-col items-center gap-3 rounded-xl border border-white/15 bg-white/5 px-5 py-6 text-center text-sm text-white/80" role="status">
+                <span>تعذّر تحميل الصورة من مصدرها.</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOriginalImageFailedFor(null);
+                    setOptimizedImageFailedFor(null);
+                  }}
+                  className="rounded-lg bg-white/15 px-3 py-2 font-semibold text-white hover:bg-white/25"
+                >
+                  إعادة المحاولة
+                </button>
+              </div>
+            ) : (
+              <img
+                key={`${current.id}:${displayedImageUrl}`}
+                src={displayedImageUrl}
+                alt={current.alt ?? 'صورة من المحادثة'}
+                draggable={false}
+                onError={() => {
+                  if (!useOriginalImage && optimizedImageUrl !== current.imageUrl) {
+                    setOptimizedImageFailedFor(current.id);
+                    return;
+                  }
+                  setOriginalImageFailedFor(current.id);
+                }}
+                className="max-h-full max-w-full object-contain transition-transform duration-150 will-change-transform"
+                style={{ transform: `translate3d(${offset.x}px, ${offset.y}px, 0) scale(${scale})` }}
+              />
+            )}
           </div>
 
           {images.length > 1 && (
@@ -139,7 +195,17 @@ export function MessageImageViewer({ images, initialIndex, open, onOpenChange }:
               <div className="mx-auto flex w-max gap-2">
                 {images.map((image, thumbnailIndex) => (
                   <button key={image.id} type="button" onClick={() => goTo(thumbnailIndex)} className={cn('h-14 w-14 overflow-hidden rounded-lg border-2 opacity-60 transition hover:opacity-100', thumbnailIndex === index && 'border-white opacity-100')} aria-label={`الصورة ${thumbnailIndex + 1}`}>
-                    <img src={getGalleryThumbnailUrl(image.imageUrl, 120)} alt="" className="h-full w-full object-cover" draggable={false} />
+                    <img
+                      src={galleryThumbnailFallbacks.includes(image.id) ? image.imageUrl : getGalleryThumbnailUrl(image.imageUrl, 120)}
+                      alt=""
+                      className="h-full w-full object-cover"
+                      draggable={false}
+                      onError={(event) => {
+                        if (event.currentTarget.src !== image.imageUrl && !galleryThumbnailFallbacks.includes(image.id)) {
+                          setGalleryThumbnailFallbacks((currentFallbacks) => [...currentFallbacks, image.id]);
+                        }
+                      }}
+                    />
                   </button>
                 ))}
               </div>

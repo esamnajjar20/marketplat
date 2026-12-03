@@ -11,7 +11,7 @@ import {
   WifiOff,
   Smartphone,
 } from 'lucide-react';
-import { useMyNotifications, useUnreadNotificationCount } from '@/hooks/queries/useNotifications';
+import { useInfiniteMyNotifications, useUnreadNotificationCount } from '@/hooks/queries/useNotifications';
 import {
   useMarkNotificationRead,
   useMarkAllNotificationsRead,
@@ -23,7 +23,6 @@ import { Button } from '@/components/shared/ui/Button';
 import {
   NOTIFICATION_CATEGORIES,
   groupNotificationsByDay,
-  groupNotificationsByContext,
   type NotificationCategoryId,
 } from '@/lib/notificationMeta';
 import { ROUTES } from '@/lib/constants';
@@ -38,12 +37,13 @@ import {
 
 import { Spinner } from '@/components/ui/spinner';
 import { DeleteReadNotificationsAction } from '@/components/notifications/DeleteReadNotificationsAction';
+import { VirtualNotificationList } from '@/components/notifications/VirtualNotificationList';
 import { formatDateTimeMedium } from '@/lib/formatters';
 const PAGE_SIZE = 20;
 const NotificationRow = dynamic(
   () => import('@/components/notifications/NotificationRow').then((m) => m.NotificationRow),
   {
-    loading: () => <li className="h-28 loading-pulse bg-muted/30" aria-hidden />,
+    loading: () => <div className="h-28 loading-pulse bg-muted/30" aria-hidden />,
   },
 );
 
@@ -52,7 +52,6 @@ type ReadTab = 'all' | 'unread';
 export function NotificationsPage() {
   const [readTab, setReadTab] = useState<ReadTab>('all');
   const [category, setCategory] = useState<NotificationCategoryId>('all');
-  const [limit, setLimit] = useState(PAGE_SIZE);
   const [pwaReg, setPwaReg] = useState<ServiceWorkerRegistration | null>(null);
   // PHASE-A: device push permission for empty-state CTA + status chip
   const [pushPerm, setPushPerm] = useState<'granted' | 'denied' | 'default' | 'unsupported'>('default');
@@ -75,49 +74,44 @@ export function NotificationsPage() {
 
   const { data: unreadCount = 0 } = useUnreadNotificationCount();
 
-  // الطلب الأساسي بدون unreadOnly ليعمل الأوفلاين من الكاش؛
-  // الفلترة تُطبَّق محلياً + category يُرسل للخادم عند الاتصال.
+  // The first page can be seeded from the offline snapshot. Online unread pages
+  // are fetched from the server, so older unread rows remain reachable.
   const queryParams = useMemo(
     () => ({
-      page: 1,
-      limit,
+      limit: PAGE_SIZE,
+      ...(readTab === 'unread' ? { unreadOnly: true } : {}),
       ...(category !== 'all' ? { category } : {}),
     }),
-    [limit, category],
+    [category, readTab],
   );
 
-  const { data, isLoading, isFetching, isError, refetch, dataUpdatedAt } =
-    useMyNotifications(queryParams);
+  const { data, isLoading, isFetchingNextPage, isError, refetch, dataUpdatedAt, hasNextPage, fetchNextPage } =
+    useInfiniteMyNotifications(queryParams);
   const markRead = useMarkNotificationRead();
   const markUnread = useMarkNotificationUnread();
   const markAllRead = useMarkAllNotificationsRead();
   const deleteOne = useDeleteNotification();
 
-  const items = data?.items ?? [];
+  const items = useMemo(() => {
+    const seen = new Set<string>();
+    return (data?.pages ?? []).flatMap((page) => page.items).filter((item) => {
+      if (seen.has(item.id)) return false;
+      seen.add(item.id);
+      return true;
+    });
+  }, [data?.pages]);
   const filteredByRead = useMemo(
     () => readTab === 'unread' ? items.filter((n) => !n.readAt) : items,
     [items, readTab],
   );
-  const groups = useMemo(() => {
-    return groupNotificationsByDay(filteredByRead).map((day) => ({
-      ...day,
-      items: groupNotificationsByContext(day.items).flatMap((ctx) => {
-        if (ctx.items.length <= 1) return ctx.items;
-        // Represent stack as the newest item with a combined title
-        const head = { ...ctx.items[0]! };
-        head.title = ctx.label;
-        head.body =
-          ctx.items.length > 1
-            ? `${ctx.items.length} إشعارات مشابهة`
-            : head.body;
-        return [head];
-      }),
-    }));
-  }, [filteredByRead]);
-  const hasMore = Boolean(data?.meta?.hasNextPage);
-  const loadingMore = isFetching && !isLoading;
+  // Keep each durable notification as its own actionable row. Collapsing
+  // same-title rows into a synthetic item hid sibling IDs, leaving some rows
+  // impossible to mark read or delete from the UI.
+  const groups = useMemo(() => groupNotificationsByDay(filteredByRead), [filteredByRead]);
+  const hasMore = Boolean(hasNextPage);
+  const loadingMore = isFetchingNextPage;
   const showHardError = isError && items.length === 0;
-  const showStaleNotice = !online && items.length > 0;
+  const showStaleNotice = !online && (items.length > 0 || unreadCount > 0);
 
   const onRowClick = useCallback((n: Notification) => {
     if (!n.readAt) {
@@ -161,16 +155,7 @@ export function NotificationsPage() {
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          {unreadCount > 0 ? (
-            <p className="text-sm font-medium text-muted-foreground">
-              {unreadCount} غير مقروء
-            </p>
-          ) : (
-            <p className="text-sm text-muted-foreground">لا يوجد غير مقروء</p>
-          )}
-        </div>
+      <div className="flex flex-wrap items-center justify-end gap-3">
         <div className="flex flex-wrap items-center gap-2">
           {unreadCount > 0 && (
             <Button
@@ -214,7 +199,6 @@ export function NotificationsPage() {
             type="button"
             onClick={() => {
               setCategory(c.id);
-              setLimit(PAGE_SIZE);
             }}
             className={cn(
               'shrink-0 min-h-10 rounded-full border px-3 py-2 text-xs font-medium transition-[background-color,border-color,color,box-shadow] duration-fast',
@@ -235,7 +219,7 @@ export function NotificationsPage() {
             { id: 'all' as const, label: 'الكل' },
             {
               id: 'unread' as const,
-              label: unreadCount > 0 ? `غير مقروء (${unreadCount})` : 'غير مقروء',
+              label: category === 'all' && unreadCount > 0 ? `غير مقروء (${unreadCount})` : 'غير مقروء',
             },
           ] as const
         ).map((t) => (
@@ -244,7 +228,6 @@ export function NotificationsPage() {
             type="button"
             onClick={() => {
               setReadTab(t.id);
-              setLimit(PAGE_SIZE);
             }}
             className={cn(
               'flex-1 rounded-lg px-3 py-2 text-sm font-medium transition-colors',
@@ -355,29 +338,21 @@ export function NotificationsPage() {
               </IntentPrefetchLink>
             )}
 
-            {groups.map((group) => (
-              <div key={group.label}>
-                <div className="sticky top-0 z-[1] flex items-center justify-between border-b border-border bg-surface-1/95 px-4 py-2.5 backdrop-blur-sm">
-                  <span className="text-sm-tight font-bold text-primary">{group.label}</span>
-                  <span className="text-xs tabular-nums text-muted-foreground">{group.items.length}</span>
-                </div>
-                <ul className="divide-y">
-                  {group.items.map((n) => (
-                    <NotificationRow
-                      key={n.id}
-                      notification={n}
-                      onOpen={onRowClick}
-                      onMarkRead={onMarkRead}
-                      onMarkUnread={onMarkUnread}
-                      onDelete={onDelete}
-                      markReadPending={pendingReadId === n.id}
-                      markUnreadPending={pendingUnreadId === n.id}
-                      deletePending={pendingDeleteId === n.id}
-                    />
-                  ))}
-                </ul>
-              </div>
-            ))}
+            <VirtualNotificationList
+              groups={groups}
+              renderNotification={(n) => (
+                <NotificationRow
+                  notification={n}
+                  onOpen={onRowClick}
+                  onMarkRead={onMarkRead}
+                  onMarkUnread={onMarkUnread}
+                  onDelete={onDelete}
+                  markReadPending={pendingReadId === n.id}
+                  markUnreadPending={pendingUnreadId === n.id}
+                  deletePending={pendingDeleteId === n.id}
+                />
+              )}
+            />
           </div>
         )}
 
@@ -388,7 +363,7 @@ export function NotificationsPage() {
               variant="ghost"
               size="sm"
               disabled={loadingMore}
-              onClick={() => setLimit((l) => l + PAGE_SIZE)}
+              onClick={() => { void fetchNextPage(); }}
               className="gap-2"
             >
               {loadingMore ? <Spinner size="sm" /> : null}

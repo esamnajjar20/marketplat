@@ -15,6 +15,8 @@ export interface MessagingLiveMessage {
   readAt: string | null;
   deletedAt: string | null;
   createdAt: string;
+  replyToMessageId?: string | null;
+  replyToMessage?: { id: string; senderId: string; body: string; deletedAt: string | null; createdAt: string } | null;
 }
 
 export type MessagingLiveEvent =
@@ -28,6 +30,14 @@ export type MessagingLiveEvent =
       conversationId: string;
       messageId: string;
       deletedAt: string;
+    }
+  | {
+      type: 'message:reaction';
+      conversationId: string;
+      messageId: string;
+      emoji: string;
+      count: number;
+      reactedByMe: boolean;
     }
   | {
       type: 'message:read';

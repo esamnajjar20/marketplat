@@ -10,15 +10,17 @@ import { sendConversationMessage } from '@/lib/sendConversationMessage';
 import type { SendMessagePayload, Message, ConversationListItem } from '@/types/conversation.types';
 import type { PaginatedResponse } from '@/types/api.types';
 import { toastMutationError } from '@/lib/mutationFeedback';
+import { isNewestConversationMessagesQueryKey } from '@/lib/conversationMessageCache';
 
 export type SendMessageVariables = SendMessagePayload & { operationId?: string };
 
 export { useStartConversation } from './useStartConversation';
 
+
 /**
- * POST /conversations/:id/messages. Optimistically updates both the thread
- * and every cached conversation-list page so the latest-message preview and
- * ordering respond immediately, then reconciles or rolls back on completion.
+ * POST /conversations/:id/messages. Optimistically updates the newest thread
+ * window and cached conversation-list pages so the latest-message preview
+ * and ordering respond immediately, then reconciles or rolls back on completion.
  * The server refetch remains the source of truth.
  *
  * UX-FIX (perceived-latency): previously did nothing to the cache until
@@ -69,9 +71,16 @@ export function useSendMessage(conversationId: string) {
     onMutate: async (payload) => {
       if (!currentUser) return;
 
-      await queryClient.cancelQueries({
+      const newestQueries = queryClient.getQueryCache().findAll({
         queryKey: queryKeys.conversations.messagesRoot(conversationId),
-      });
+      }).filter((query) => isNewestConversationMessagesQueryKey(query.queryKey));
+      // Do not cancel an in-flight historical-page request just because the
+      // user sent a new message. Only the newest window can race the optimistic
+      // append/reconciliation below.
+      await Promise.all(newestQueries.map((query) => queryClient.cancelQueries({
+        queryKey: query.queryKey,
+        exact: true,
+      })));
 
       const optimisticMessage: Message = {
         // FIX OPTIMISTIC-ID-COLLISION-01: append a short random
@@ -91,14 +100,11 @@ export function useSendMessage(conversationId: string) {
         createdAt: new Date().toISOString(),
       };
 
-      // Every currently-mounted `messages` query for this conversation
-      // (there's normally just one — ChatWindow's live page — but this
-      // stays correct even if params ever differ) gets the optimistic
-      // message appended, matching useMessages' own "oldest → newest"
-      // ordering (it reverses the backend's newest-first response).
+      // Only the newest message window gets the optimistic row. Historical
+      // cursor pages must not be mutated by a message created after them.
       const matches = queryClient.getQueriesData<PaginatedResponse<Message>>({
         queryKey: queryKeys.conversations.messagesRoot(conversationId),
-      });
+      }).filter(([key]) => isNewestConversationMessagesQueryKey(key));
 
       const previousConversations = queryClient.getQueriesData<PaginatedResponse<ConversationListItem>>({
         queryKey: queryKeys.conversations.mineRoot(),
@@ -170,7 +176,7 @@ export function useSendMessage(conversationId: string) {
       }
       const matches = queryClient.getQueriesData<PaginatedResponse<Message>>({
         queryKey: queryKeys.conversations.messagesRoot(conversationId),
-      });
+      }).filter(([key]) => isNewestConversationMessagesQueryKey(key));
       for (const [key, data] of matches) {
         if (!data?.items) continue;
         // FIX CHAT-OPTIMISTIC-SSE-DUP-02: drop ONLY the optimistic row.
@@ -206,7 +212,7 @@ export function useSendMessage(conversationId: string) {
         // update that arrived after onMutate but before this request failed.
         const messageQueries = queryClient.getQueriesData<PaginatedResponse<Message>>({
           queryKey: queryKeys.conversations.messagesRoot(conversationId),
-        });
+        }).filter(([key]) => isNewestConversationMessagesQueryKey(key));
         for (const [key] of messageQueries) {
           queryClient.setQueryData<PaginatedResponse<Message>>(key, (current) => {
             if (!current?.items?.some((message) => message.id === optimisticId)) return current;
@@ -226,7 +232,7 @@ export function useSendMessage(conversationId: string) {
         // rolled back and must not be resurrected by this later failure.
         const latestMessageQueries = queryClient.getQueriesData<PaginatedResponse<Message>>({
           queryKey: queryKeys.conversations.messagesRoot(conversationId),
-        });
+        }).filter(([key]) => isNewestConversationMessagesQueryKey(key));
         const latestMessages = latestMessageQueries.flatMap(([, data]) => data?.items ?? []);
         const latestStableMessage = latestMessages
           .filter((message) => !message.id.startsWith('optimistic-'))

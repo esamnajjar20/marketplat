@@ -275,45 +275,75 @@ export const notificationsRepository = {
     title: string;
     body: string;
   }): Promise<Notification> => {
-    const existing = await prisma.notification.findFirst({
-      where: {
-        userId: input.userId,
-        type: 'NEW_MESSAGE',
-        readAt: null,
-        data: { path: ['conversationId'], equals: input.conversationId },
-      },
-      orderBy: { createdAt: 'desc' },
-    });
-    if (existing) {
-      // data.count = unread messages folded into this row. Rows written
-      // before this field existed count as 1, so the first refresh yields 2.
-      const prev =
-        existing.data && typeof existing.data === 'object' && !Array.isArray(existing.data)
+    // Serialize only this user's updates for this conversation across every
+    // API instance. The transaction-scoped advisory lock closes the previous
+    // findFirst -> update/create race without adding a schema migration or
+    // forcing unrelated conversations to wait on one another.
+    const lockKey = `notification:new-message:${input.userId}:${input.conversationId}`;
+    const result = await prisma.$transaction(async (tx) => {
+      // pg_advisory_xact_lock returns void, which Prisma cannot deserialize
+      // through $queryRaw. $executeRaw discards the result set (same pattern
+      // as invoices.service.ts).
+      await tx.$executeRaw`
+        SELECT pg_advisory_xact_lock(hashtextextended(${lockKey}, 0))
+      `;
+
+      const existing = await tx.notification.findFirst({
+        where: {
+          userId: input.userId,
+          type: 'NEW_MESSAGE',
+          readAt: null,
+          data: { path: ['conversationId'], equals: input.conversationId },
+        },
+        orderBy: { createdAt: 'desc' },
+      });
+
+      if (existing) {
+        // data.count = unread messages folded into this row. Rows written
+        // before this field existed count as 1, so the first refresh yields 2.
+        const prev = existing.data && typeof existing.data === 'object' && !Array.isArray(existing.data)
           ? (existing.data as Record<string, unknown>)
           : {};
-      const prevCount =
-        typeof prev.count === 'number' && Number.isFinite(prev.count) && prev.count >= 1
+        const prevCount = typeof prev.count === 'number' && Number.isFinite(prev.count) && prev.count >= 1
           ? Math.floor(prev.count)
           : 1;
-      const updated = await prisma.notification.update({
-        where: { id: existing.id },
+        const notification = await tx.notification.update({
+          where: { id: existing.id },
+          data: {
+            title: input.title,
+            body: input.body,
+            createdAt: new Date(),
+            data: { ...prev, conversationId: input.conversationId, count: prevCount + 1 },
+          },
+        });
+        return { notification, created: false };
+      }
+
+      const notification = await tx.notification.create({
         data: {
+          userId: input.userId,
+          type: 'NEW_MESSAGE',
           title: input.title,
           body: input.body,
-          createdAt: new Date(),
-          data: { ...prev, conversationId: input.conversationId, count: prevCount + 1 },
+          data: { conversationId: input.conversationId, count: 1 },
         },
       });
-      await notificationDispatcher.publishStateChange({ userId: input.userId, action: 'updated', notificationId: updated.id, label: 'notifications.repository.refreshNewMessage' });
-      return updated;
-    }
-    return notificationsRepository.create({
-      userId: input.userId,
-      type: 'NEW_MESSAGE',
-      title: input.title,
-      body: input.body,
-      data: { conversationId: input.conversationId, count: 1 },
+      return { notification, created: true };
     });
+
+    // Publish only after commit: subscribers and unread-count caches must
+    // never observe a notification row that later rolls back.
+    if (result.created) {
+      await notificationDispatcher.publishCreated([result.notification], 'notifications.repository.createOrRefreshNewMessage');
+    } else {
+      await notificationDispatcher.publishStateChange({
+        userId: input.userId,
+        action: 'updated',
+        notificationId: result.notification.id,
+        label: 'notifications.repository.refreshNewMessage',
+      });
+    }
+    return result.notification;
   },
 
   markUnreadNewMessagesForConversation: async (

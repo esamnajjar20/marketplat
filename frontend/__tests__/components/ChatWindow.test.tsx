@@ -489,6 +489,36 @@ describe('ChatWindow', () => {
       expect(screen.queryByText('تحميل رسائل أقدم')).not.toBeInTheDocument();
     });
 
+    it('offers a working retry when an older cursor page fails', async () => {
+      const retryOlder = vi.fn();
+      mockUseMessages.mockImplementation(((_id: string, params?: { before?: string; limit?: number }) => {
+        if (params?.before === 'older-cursor') {
+          return {
+            data: undefined,
+            isLoading: false,
+            isFetching: false,
+            isError: true,
+            refetch: retryOlder,
+          };
+        }
+        return {
+          data: { items: [recentMessage], meta: { nextCursor: 'older-cursor' } },
+          isLoading: false,
+          isFetching: false,
+          isError: false,
+          refetch: vi.fn(),
+        };
+      }) as never);
+
+      const user = setupUser();
+      render(<ChatWindow conversationId="conv-1" />);
+      await user.click(screen.getByText('تحميل رسائل أقدم'));
+
+      const retryButton = await screen.findByText('إعادة محاولة تحميل الرسائل الأقدم');
+      await user.click(retryButton);
+      expect(retryOlder).toHaveBeenCalledTimes(1);
+    });
+
     it('does not duplicate a message that appears in both the live and an older page fetch', async () => {
       mockUseMessages.mockImplementation(((_id: string, params?: { before?: string; limit?: number }) => {
         if (params?.before === 'older-cursor') {

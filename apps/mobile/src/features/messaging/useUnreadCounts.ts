@@ -26,6 +26,27 @@ export function useUnreadCounts() {
     }
   }, [accessToken]);
 
+  // The inbox SSE handler knows when a thread crosses the unread boundary
+  // (0 → 1 or 1 → 0), so it can keep the badge accurate without fetching both
+  // message and notification counts after every incoming event.
+  const adjustMessageCount = useCallback((delta: number) => {
+    if (!Number.isFinite(delta) || delta === 0) return;
+    sequence.current += 1;
+    setCounts(previous => ({
+      ...previous,
+      messages: Math.max(0, previous.messages + Math.trunc(delta)),
+    }));
+  }, []);
+
+  const adjustNotificationCount = useCallback((delta: number) => {
+    if (!Number.isFinite(delta) || delta === 0) return;
+    sequence.current += 1;
+    setCounts(previous => ({
+      ...previous,
+      notifications: Math.max(0, previous.notifications + Math.trunc(delta)),
+    }));
+  }, []);
+
   useFocusEffect(useCallback(() => {
     void refresh();
     const subscription = AppState.addEventListener('change', (state) => {
@@ -37,5 +58,5 @@ export function useUnreadCounts() {
     };
   }, [refresh]));
 
-  return { counts, refresh };
+  return { counts, refresh, adjustMessageCount, adjustNotificationCount };
 }

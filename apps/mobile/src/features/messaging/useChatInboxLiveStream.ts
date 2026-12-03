@@ -5,21 +5,24 @@ import { subscribeChatLiveStream } from '@/features/messaging/chat-live-stream';
 import { discardChatMessagesForConversation } from '@/storage/chat-message-outbox';
 import { discardChatMediaForConversation } from '@/storage/chat-media-outbox';
 import { clearCachedChatMessagesForConversation } from '@/storage/chat-message-cache';
+import type { ChatLiveEvent } from '@/features/messaging/chat-live-stream';
 
 type Options = {
   userId?: string;
   getToken: () => string | null | undefined;
   refreshInbox: () => Promise<void>;
   refreshUnreadCounts: () => Promise<void>;
+  /** Return true only when the inbox needs a REST reconciliation for this event. */
+  onEvent?: (event: ChatLiveEvent) => boolean;
 };
 
 /** Keeps the native conversation list and unread badge in sync while the inbox is focused. */
 export function useChatInboxLiveStream(options: Options): void {
-  const { userId, getToken, refreshInbox, refreshUnreadCounts } = options;
+  const { userId, getToken, refreshInbox, refreshUnreadCounts, onEvent } = options;
   const lastEventIdRef = useRef<string | null>(null);
   const currentUserIdRef = useRef<string | undefined>(undefined);
-  const callbacksRef = useRef({ getToken, refreshInbox, refreshUnreadCounts });
-  callbacksRef.current = { getToken, refreshInbox, refreshUnreadCounts };
+  const callbacksRef = useRef({ getToken, refreshInbox, refreshUnreadCounts, onEvent });
+  callbacksRef.current = { getToken, refreshInbox, refreshUnreadCounts, onEvent };
 
   if (currentUserIdRef.current !== userId) {
     currentUserIdRef.current = userId;
@@ -76,13 +79,17 @@ export function useChatInboxLiveStream(options: Options): void {
               discardChatMediaForConversation(userId, event.conversationId),
             ]).catch(() => undefined);
           }
-          if (
-            event.type === 'message:new' ||
-            event.type === 'message:deleted' ||
-            event.type === 'message:read' ||
-            event.type === 'conversation:updated' ||
-            event.type === 'resync'
-          ) scheduleRefresh();
+          if (event.type === 'resync') {
+            scheduleRefresh();
+            return;
+          }
+          const needsRefresh = callbacksRef.current.onEvent
+            ? callbacksRef.current.onEvent(event)
+            : event.type === 'message:new' ||
+              event.type === 'message:deleted' ||
+              event.type === 'message:read' ||
+              event.type === 'conversation:updated';
+          if (needsRefresh) scheduleRefresh();
         },
         onUnsupported: startFallback,
       });

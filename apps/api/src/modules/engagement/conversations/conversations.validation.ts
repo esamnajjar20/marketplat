@@ -36,6 +36,11 @@ export const getConversationsSchema = z.object({
   query: z.object({
     page: optionalQueryNumber(z.number().int().min(1).max(1000)),
     limit: optionalQueryNumber(z.number().int().min(1).max(100)),
+    // Search is executed by the API before pagination so results are not
+    // silently limited to whichever inbox pages happen to be loaded locally.
+    q: z.string().trim().min(3).max(100).optional(),
+    unreadOnly: optionalQueryBooleanSchema,
+    source: z.enum(['users', 'stores']).optional(),
     /** include archived threads (default: exclude them) */
     includeArchived: optionalQueryBooleanSchema,
     /** only archived */
@@ -54,6 +59,7 @@ export const sendMessageSchema = z.object({
       imageUrl: z.string().url().optional(),
       audioUrl: z.string().url().optional(),
       fileUrl: z.string().url().optional(),
+      replyToMessageId: z.string().min(1).max(128).optional(),
     })
     .refine(d => Boolean((d.body && d.body.trim().length > 0) || d.imageUrl || d.audioUrl || d.fileUrl), {
       message: 'Provide a non-empty body or an attachment',
@@ -94,6 +100,11 @@ export const setConversationFlagsSchema = z.object({
     .refine(d => d.pinned !== undefined || d.archived !== undefined || d.mutedUntil !== undefined, {
       message: 'Provide a conversation setting',
     }),
+});
+
+export const messageReactionSchema = z.object({
+  params: z.object({ id: z.string().min(1), messageId: z.string().min(1) }),
+  body: z.object({ emoji: z.enum(['👍', '❤️', '😂', '😮', '😢', '🙏']) }),
 });
 
 export const messageMarkSchema = z.object({

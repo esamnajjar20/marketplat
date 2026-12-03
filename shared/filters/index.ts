@@ -302,7 +302,7 @@ export const FILTER_PROFILES = {
   salesReports: { keys: ['status', 'from', 'to'], params: ['status', 'from', 'to', 'storeId', 'page', 'limit'] },
   salesChart: { keys: ['from', 'to', 'period'], params: ['from', 'to', 'period'] },
   marketplaceOrders: { keys: ['status'], params: ['status', 'page', 'limit'] },
-  conversations: { keys: ['archivedOnly', 'includeArchived'], params: ['archivedOnly', 'includeArchived', 'role', 'page', 'limit'] },
+  conversations: { keys: ['archivedOnly', 'includeArchived', 'unreadOnly', 'source'], params: ['archivedOnly', 'includeArchived', 'unreadOnly', 'source', 'role', 'q', 'page', 'limit'] },
   notifications: { keys: ['unreadOnly'], params: ['unreadOnly', 'type', 'category', 'page', 'limit'] },
   promotions: { keys: ['storeId'], params: ['storeId', 'page', 'limit'] },
   homeFeed: { keys: ['city'], params: ['city'] },

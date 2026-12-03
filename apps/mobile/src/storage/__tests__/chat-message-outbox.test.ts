@@ -62,6 +62,21 @@ describe('chat-message-outbox', () => {
     expect(await listChatMessagesForOwner(OWNER)).toHaveLength(1);
   });
 
+  it('persists reply target with the queued message', async () => {
+    const id = opId();
+    const queued = await enqueueChatMessage({ ownerId: OWNER, conversationId: CONV, body: 'رد', replyToMessageId: 'message-original', operationId: id });
+    const items = await listChatMessagesForOwner(OWNER);
+    expect(queued.replyToMessageId).toBe('message-original');
+    expect(items[0]?.replyToMessageId).toBe('message-original');
+  });
+
+  it('treats a different reply target as a different offline operation payload', async () => {
+    const id = opId();
+    await enqueueChatMessage({ ownerId: OWNER, conversationId: CONV, body: 'رد', replyToMessageId: 'message-a', operationId: id });
+    await expect(enqueueChatMessage({ ownerId: OWNER, conversationId: CONV, body: 'رد', replyToMessageId: 'message-b', operationId: id }))
+      .rejects.toThrow(/مستخدم لرسالة مختلفة/);
+  });
+
   it('throws when operationId reused with different values', async () => {
     const id = opId();
     await enqueueChatMessage({ ownerId: OWNER, conversationId: CONV, body: 'first', operationId: id });

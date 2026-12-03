@@ -11,9 +11,10 @@ import {
   clearMessageDraft,
 } from '@/lib/messageUtils';
 import { queryKeys } from '@/lib/queryKeys';
+import { isNewestConversationMessagesQueryKey } from '@/lib/conversationMessageCache';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
-import { useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { RecordingTimer } from './RecordingTimer';
 import { MessageBodyEditor, type MessageBodyEditorHandle } from './MessageBodyEditor';
 import { useOnlineStatus } from '@/hooks/useOnlineStatus';
@@ -22,9 +23,13 @@ import type { Message, ConversationListItem } from '@/types/conversation.types';
 import type { PaginatedResponse } from '@/types/api.types';
 
 import { Spinner } from '@/components/ui/spinner';
+import { quickRepliesApi, type QuickReply } from '@/api/quickReplies.api';
+import { useAuthStore, selectUser } from '@/store/auth.store';
 interface Props {
   conversationId: string;
   disabled?: boolean;
+  replyToMessage?: Message | null;
+  onClearReply?: () => void;
 }
 
 const QUICK_TEMPLATES = [
@@ -34,7 +39,7 @@ const QUICK_TEMPLATES = [
   'ممكن صور إضافية؟',
 ] as const;
 
-export function MessageInput({ conversationId, disabled }: Props) {
+export function MessageInput({ conversationId, disabled, replyToMessage = null, onClearReply }: Props) {
   const [lastSendError, setLastSendError] = useState<string | null>(null);
   const [hasBody, setHasBody] = useState(false);
   const [imageFile, setImageFile] = useState<File | null>(null);
@@ -43,6 +48,10 @@ export function MessageInput({ conversationId, disabled }: Props) {
   const [uploading, setUploading] = useState(false);
   const [uploadKind, setUploadKind] = useState<'image' | 'audio' | 'file' | null>(null);
   const [recording, setRecording] = useState(false);
+  const [quickReplyManagerOpen, setQuickReplyManagerOpen] = useState(false);
+  const [quickReplyTitle, setQuickReplyTitle] = useState('');
+  const [quickReplyBody, setQuickReplyBody] = useState('');
+  const [savingQuickReply, setSavingQuickReply] = useState(false);
   const cancelRecordingRef = useRef(false);
   const [recordingStartedAt, setRecordingStartedAt] = useState<number | null>(null);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
@@ -56,6 +65,10 @@ export function MessageInput({ conversationId, disabled }: Props) {
   const sendMessage = useSendMessage(conversationId);
   const isOnline = useOnlineStatus();
   const queryClient = useQueryClient();
+  const currentUser = useAuthStore(selectUser);
+  const quickRepliesKey = ['quick-replies', currentUser?.id ?? 'anonymous'];
+  const quickRepliesQuery = useQuery<QuickReply[]>({ queryKey: quickRepliesKey, queryFn: quickRepliesApi.list, enabled: Boolean(currentUser?.id), staleTime: 5 * 60 * 1000, gcTime: 30 * 60 * 1000 });
+  const quickReplies = quickRepliesQuery.data ?? [];
   const bodyEditorRef = useRef<MessageBodyEditorHandle>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const attachmentRef = useRef<HTMLInputElement>(null);
@@ -63,13 +76,20 @@ export function MessageInput({ conversationId, disabled }: Props) {
   // Successful media POSTs already return the canonical message. Update the
   // active thread and list preview directly instead of issuing follow-up GETs.
   function cacheSentMessage(message: Message) {
-    queryClient.setQueriesData<PaginatedResponse<Message>>(
-      { queryKey: queryKeys.conversations.messagesRoot(conversationId) },
-      (current) => {
-        if (!current?.items || current.items.some((item) => item.id === message.id)) return current;
-        return { ...current, items: [...current.items, message] };
-      },
-    );
+    // Never inject a newly sent message into historical cursor pages. Doing
+    // so duplicates it when the user later loads the next older page and can
+    // corrupt the chronological boundary. Reconcile only the newest window.
+    const messagePages = queryClient.getQueriesData<PaginatedResponse<Message>>({
+      queryKey: queryKeys.conversations.messagesRoot(conversationId),
+    });
+    for (const [key, current] of messagePages) {
+      if (!isNewestConversationMessagesQueryKey(key)) continue;
+      if (!current?.items || current.items.some((item) => item.id === message.id)) continue;
+      queryClient.setQueryData<PaginatedResponse<Message>>(key, {
+        ...current,
+        items: [...current.items, message].sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt)),
+      });
+    }
     queryClient.setQueriesData<PaginatedResponse<ConversationListItem>>(
       { queryKey: queryKeys.conversations.mineRoot() },
       (current) => {
@@ -89,6 +109,34 @@ export function MessageInput({ conversationId, disabled }: Props) {
         }) };
       },
     );
+  }
+
+  async function saveQuickReply() {
+    const title = quickReplyTitle.trim();
+    const body = quickReplyBody.trim();
+    if (!title || !body || savingQuickReply) return;
+    setSavingQuickReply(true);
+    try {
+      const created = await quickRepliesApi.create({ title, body });
+      queryClient.setQueryData<QuickReply[]>(quickRepliesKey, (current = []) => [...current, created].sort((a, b) => a.sortOrder - b.sortOrder));
+      setQuickReplyTitle('');
+      setQuickReplyBody('');
+      toast.success('تم حفظ الرد السريع');
+    } catch (error) {
+      toast.error(parseApiError(error).message || 'تعذر حفظ الرد السريع');
+    } finally {
+      setSavingQuickReply(false);
+    }
+  }
+
+  async function removeQuickReply(id: string) {
+    try {
+      await quickRepliesApi.remove(id);
+      queryClient.setQueryData<QuickReply[]>(quickRepliesKey, (current = []) => current.filter((item) => item.id !== id));
+      toast.success('تم حذف الرد السريع');
+    } catch (error) {
+      toast.error(parseApiError(error).message || 'تعذر حذف الرد السريع');
+    }
   }
 
   useEffect(() => {
@@ -144,6 +192,10 @@ export function MessageInput({ conversationId, disabled }: Props) {
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file) return;
+    if (attachmentFile) {
+      toast.error('أرسل الملف الحالي أو أزله قبل اختيار صورة.');
+      return;
+    }
     if (!file.type.startsWith('image/')) {
       toast.error('يُسمح بالصور فقط');
       return;
@@ -161,7 +213,20 @@ export function MessageInput({ conversationId, disabled }: Props) {
     setImageFile(file);
   }
 
-  function onPickAttachment(e: ChangeEvent<HTMLInputElement>) { const file=e.target.files?.[0]; e.target.value=''; if(!file)return; if(file.size>15*1024*1024){toast.error('الحد الأقصى للملف 15 ميغابايت');return;} setAttachmentFile(file); }
+  function onPickAttachment(e: ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    if (imageFile) {
+      toast.error('أرسل الصورة الحالية أو أزلها قبل اختيار ملف.');
+      return;
+    }
+    if (file.size > 15 * 1024 * 1024) {
+      toast.error('الحد الأقصى للملف 15 ميغابايت');
+      return;
+    }
+    setAttachmentFile(file);
+  }
   function clearAttachment() { setAttachmentFile(null); }
 
   function clearImage() {
@@ -249,6 +314,7 @@ export function MessageInput({ conversationId, disabled }: Props) {
             kind: 'audio',
             file,
             body: bodyEditorRef.current?.getValue().trim() ?? '',
+            ...(replyToMessage?.id ? { replyToMessageId: replyToMessage.id } : {}),
           });
           cacheSentMessage(sentMessage);
           if (mountedRef.current && lifecycleRef.current === startGeneration) {
@@ -259,6 +325,7 @@ export function MessageInput({ conversationId, disabled }: Props) {
             setUploadKind(null);
           }
           clearMessageDraft(conversationId);
+          onClearReply?.();
         } catch (err) {
           const parsed = parseApiError(err);
           if (parsed.queued) {
@@ -268,6 +335,7 @@ export function MessageInput({ conversationId, disabled }: Props) {
               setLastSendError(null);
             }
             clearMessageDraft(conversationId);
+            onClearReply?.();
           } else if (mountedRef.current && lifecycleRef.current === startGeneration) {
             setLastSendError(parsed.message);
             toast.error(parsed.message);
@@ -320,15 +388,19 @@ export function MessageInput({ conversationId, disabled }: Props) {
     e.preventDefault();
     const trimmed = bodyEditorRef.current?.getValue().trim() ?? '';
     if ((!trimmed && !imageFile && !attachmentFile) || sendMessage.isPending || uploading || disabled) return;
+    if (imageFile && attachmentFile) {
+      toast.error('يمكن إرسال مرفق واحد في كل رسالة. أزل أحد المرفقين ثم حاول مجددًا.');
+      return;
+    }
 
     if (attachmentFile) {
       setUploading(true); setUploadKind('file');
       try {
-        const sentMessage = await sendConversationMessage(conversationId, { kind: 'file', file: attachmentFile, body: trimmed });
+        const sentMessage = await sendConversationMessage(conversationId, { kind: 'file', file: attachmentFile, body: trimmed, ...(replyToMessage?.id ? { replyToMessageId: replyToMessage.id } : {}) });
         cacheSentMessage(sentMessage);
-        bodyEditorRef.current?.clear(); setHasBody(false); clearMessageDraft(conversationId); clearAttachment(); setLastSendError(null); void hapticMessageSent();
+        bodyEditorRef.current?.clear(); setHasBody(false); clearMessageDraft(conversationId); clearAttachment(); setLastSendError(null); onClearReply?.(); void hapticMessageSent();
       }
-      catch(err){const parsed=parseApiError(err); if(parsed.queued){bodyEditorRef.current?.clear(); setHasBody(false);clearMessageDraft(conversationId);clearAttachment();setLastSendError(null);void hapticMessageSent();}else{setLastSendError(parsed.message);void hapticMessageError();toast.error(parsed.message);}} finally{setUploading(false);setUploadKind(null);} keepComposerFocus(); return;
+      catch(err){const parsed=parseApiError(err); if(parsed.queued){bodyEditorRef.current?.clear(); setHasBody(false);clearMessageDraft(conversationId);clearAttachment();setLastSendError(null);onClearReply?.();void hapticMessageSent();}else{setLastSendError(parsed.message);void hapticMessageError();toast.error(parsed.message);}} finally{setUploading(false);setUploadKind(null);} keepComposerFocus(); return;
     }
 
     if (imageFile) {
@@ -348,7 +420,7 @@ export function MessageInput({ conversationId, disabled }: Props) {
         }
         const sentMessage = await sendConversationMessage(
           conversationId,
-          { kind: 'image', file: uploadImage, body: trimmed },
+          { kind: 'image', file: uploadImage, body: trimmed, ...(replyToMessage?.id ? { replyToMessageId: replyToMessage.id } : {}) },
           newOfflineOperationId(),
         );
         cacheSentMessage(sentMessage);
@@ -356,6 +428,7 @@ export function MessageInput({ conversationId, disabled }: Props) {
         setLastSendError(null);
         clearMessageDraft(conversationId);
         clearImage();
+        onClearReply?.();
       } catch (err) {
         // FIX N3-IMG-OFFLINE-QUEUED: mirror the text-path behaviour —
         // SW returns 202 {queued:true} which the interceptor rejects as
@@ -368,6 +441,7 @@ export function MessageInput({ conversationId, disabled }: Props) {
           setLastSendError(null);
           clearMessageDraft(conversationId);
           clearImage();
+          onClearReply?.();
         } else {
           setLastSendError(parsed.message);
           toast.error(parsed.message);
@@ -384,7 +458,7 @@ export function MessageInput({ conversationId, disabled }: Props) {
     bodyEditorRef.current?.clear(); setHasBody(false);
     clearMessageDraft(conversationId);
     sendMessage.mutate(
-      { body: trimmed, operationId: newOfflineOperationId() },
+      { body: trimmed, operationId: newOfflineOperationId(), ...(replyToMessage?.id ? { replyToMessageId: replyToMessage.id } : {}) },
       {
         onError: (err) => {
           const parsed = parseApiError(err);
@@ -394,11 +468,13 @@ export function MessageInput({ conversationId, disabled }: Props) {
             setLastSendError(parsed.message || 'تعذّر الإرسال');
             void hapticMessageError();
           } else {
+            onClearReply?.();
             void hapticMessageSent();
           }
         },
         onSuccess: () => {
           setLastSendError(null);
+          onClearReply?.();
           void hapticMessageSent();
         },
       },
@@ -464,26 +540,40 @@ export function MessageInput({ conversationId, disabled }: Props) {
         </div>
       )}
 
+      {replyToMessage && (
+        <div className="mx-3 mt-2 flex items-center gap-2 rounded-xl border border-primary/20 bg-primary/5 px-3 py-2" role="status">
+          <div className="min-w-0 flex-1 border-s-2 border-primary ps-2">
+            <p className="text-[11px] font-semibold text-primary">الرد على رسالة</p>
+            <p className="truncate text-xs text-muted-foreground">{replyToMessage.deletedAt ? 'رسالة محذوفة' : (replyToMessage.body || 'مرفق')}</p>
+          </div>
+          <button type="button" onClick={onClearReply} className="min-h-10 min-w-10 rounded-full text-muted-foreground hover:bg-muted" aria-label="إلغاء الرد"><X className="mx-auto h-4 w-4" /></button>
+        </div>
+      )}
+
       {!composerBusy && !hasBody && !imageFile && !attachmentFile && (
-        <div
-          className="flex gap-2 overflow-x-auto overscroll-x-contain px-3 pt-2.5 pb-1 snap-x snap-mandatory [&::-webkit-scrollbar]:hidden"
-          role="group"
-          aria-label="رسائل سريعة"
-        >
-          {QUICK_TEMPLATES.map((label) => (
-            <button
-              key={label}
-              type="button"
-              onClick={() => {
-                bodyEditorRef.current?.setValue(label);
-                setHasBody(true);
-                keepComposerFocus();
-              }}
-              className="snap-start shrink-0 rounded-full border border-border/80 bg-background px-3.5 py-1.5 text-xs font-medium text-foreground shadow-sm transition-colors min-h-10 hover:border-primary/30 hover:bg-primary/5 active:scale-[0.98]"
-            >
-              {label}
-            </button>
-          ))}
+        <div className="flex items-center gap-2 px-3 pt-2.5 pb-1">
+          <div className="flex min-w-0 flex-1 gap-2 overflow-x-auto overscroll-x-contain snap-x snap-mandatory [&::-webkit-scrollbar]:hidden" role="group" aria-label="ردود سريعة">
+            {(quickReplies.length ? quickReplies : QUICK_TEMPLATES.map((body, index) => ({ id: `default-${index}`, title: body, body, sortOrder: index, createdAt: '', updatedAt: '' }))).map((item) => (
+              <button key={item.id} type="button" onClick={() => { bodyEditorRef.current?.setValue(item.body); setHasBody(true); keepComposerFocus(); }} className="snap-start shrink-0 rounded-full border border-border/80 bg-background px-3.5 py-1.5 text-xs font-medium text-foreground shadow-sm transition-colors min-h-10 hover:border-primary/30 hover:bg-primary/5 active:scale-[0.98]">
+                {item.title}
+              </button>
+            ))}
+          </div>
+          <button type="button" onClick={() => setQuickReplyManagerOpen((value) => !value)} className="min-h-10 shrink-0 rounded-full px-2 text-xs font-medium text-primary hover:bg-primary/5" aria-expanded={quickReplyManagerOpen}>إدارة</button>
+        </div>
+      )}
+
+      {quickReplyManagerOpen && (
+        <div className="mx-3 mb-2 rounded-xl border border-border bg-background p-3 space-y-2">
+          <p className="text-xs font-semibold">إدارة الردود السريعة</p>
+          <div className="flex flex-wrap gap-2">
+            {quickReplies.map((item) => <div key={item.id} className="flex items-center gap-1 rounded-full bg-muted px-2 py-1 text-xs"><span className="max-w-40 truncate">{item.title}</span><button type="button" onClick={() => void removeQuickReply(item.id)} className="rounded-full p-1 text-muted-foreground hover:text-destructive" aria-label={`حذف ${item.title}`}><X className="h-3 w-3" /></button></div>)}
+          </div>
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            <input value={quickReplyTitle} onChange={(event) => setQuickReplyTitle(event.target.value)} maxLength={60} placeholder="اسم الرد" aria-label="اسم الرد السريع" className="min-h-10 rounded-lg border bg-card px-3 text-xs" />
+            <input value={quickReplyBody} onChange={(event) => setQuickReplyBody(event.target.value)} maxLength={500} placeholder="نص الرد" aria-label="نص الرد السريع" className="min-h-10 rounded-lg border bg-card px-3 text-xs" />
+          </div>
+          <div className="flex justify-end"><button type="button" onClick={() => void saveQuickReply()} disabled={!quickReplyTitle.trim() || !quickReplyBody.trim() || savingQuickReply} className="min-h-10 rounded-lg bg-primary px-4 text-xs font-semibold text-primary-foreground disabled:opacity-50">{savingQuickReply ? 'جارٍ الحفظ…' : 'حفظ الرد'}</button></div>
         </div>
       )}
 
@@ -526,7 +616,7 @@ export function MessageInput({ conversationId, disabled }: Props) {
             type="file"
             accept=".pdf,.txt,.csv,.json,.zip,.7z,.rar,.doc,.docx,.xls,.xlsx,.ppt,.pptx"
             className="hidden"
-            disabled={composerBusy}
+            disabled={composerBusy || disabled || Boolean(imageFile)}
             onChange={onPickAttachment}
           />
           <input
@@ -534,15 +624,15 @@ export function MessageInput({ conversationId, disabled }: Props) {
             type="file"
             accept="image/jpeg,image/png,image/webp"
             className="hidden"
-            disabled={composerBusy}
+            disabled={composerBusy || disabled || Boolean(attachmentFile)}
             onChange={onPickImage}
           />
-          <button type="button" aria-label="إرفاق ملف" onClick={() => attachmentRef.current?.click()} disabled={composerBusy || disabled} className="mb-0.5 flex h-11 w-11 min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-muted disabled:opacity-50" title="إرفاق ملف"><Paperclip className="h-5 w-5" /></button>
+          <button type="button" aria-label="إرفاق ملف" onClick={() => attachmentRef.current?.click()} disabled={composerBusy || disabled || Boolean(imageFile)} className="mb-0.5 flex h-11 w-11 min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-muted disabled:opacity-50" title="إرفاق ملف"><Paperclip className="h-5 w-5" /></button>
           <button
             type="button"
             aria-label="إرفاق صورة"
             onClick={() => fileRef.current?.click()}
-            disabled={composerBusy}
+            disabled={composerBusy || disabled || Boolean(attachmentFile)}
             className="mb-0.5 flex h-11 w-11 min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-50"
           >
             <ImagePlus className="h-5 w-5" />

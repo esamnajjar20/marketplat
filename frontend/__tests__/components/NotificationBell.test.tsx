@@ -9,16 +9,14 @@
  * Key behaviors:
  *  - unread badge: hidden at 0, shows the count, caps display at "99+"
  *  - loading / empty / populated list states
- *  - hrefFor(): NEW_MESSAGE links to the conversation, FAV_AD_* and
- *    SAVED_SEARCH_MATCH link to the ad, everything else (or missing
- *    data) renders as a button with no href and no mark-read-on-click
- *    navigation side effect
- *  - clicking an unread row marks it read; clicking an already-read
+ *  - hrefFor(): NEW_MESSAGE with a conversationId links to the thread;
+ *    other known types link to their destination; malformed/unroutable
+ *    rows remain buttons. An orphaned NEW_MESSAGE is marked read individually.
+ *  - clicking an unread ordinary row marks it read; clicking an already-read
  *    row does not call the mutation again
- *  - clicking an unread NEW_MESSAGE row also marks every other unread
- *    NEW_MESSAGE row sharing the same conversationId — not rows from a
- *    different conversation, not already-read siblings, not other
- *    notification types
+ *  - clicking an unread NEW_MESSAGE row with a conversationId does not
+ *    send per-row PATCH requests; opening the thread performs one backend
+ *    bulk read transition for that conversation
  *  - groupNotifications(): runs of 3+ consecutive same-type items
  *    collapse into one expandable group row; runs of 1-2 stay
  *    individual rows, even if the same type reappears non-consecutively
@@ -204,7 +202,7 @@ describe('NotificationBell', () => {
       expect(link).toHaveAttribute('href', '/');
     });
 
-    it('renders NEW_MESSAGE with NO conversationId as a plain button (no href for missing data)', async () => {
+    it('renders NEW_MESSAGE with NO conversationId as a plain button', async () => {
       (useMyNotifications as ReturnType<typeof vi.fn>).mockReturnValue({
         data: {
           items: [makeNotification({ type: 'NEW_MESSAGE', title: 'رسالة بلا رابط', data: null })],
@@ -217,6 +215,8 @@ describe('NotificationBell', () => {
 
       const row = await screen.findByText('رسالة بلا رابط');
       expect(row.closest('a')).toBeNull();
+      await user.click(row);
+      expect(mockMarkReadMutate).toHaveBeenCalledWith('notif-1');
     });
 
     // PROMO-1 (): always links to the promotions dashboard
@@ -300,17 +300,11 @@ describe('NotificationBell', () => {
       expect(mockMarkReadMutate).not.toHaveBeenCalled();
     });
 
-    // CONV-READ FIX: clicking one NEW_MESSAGE notification also marks
-    // every other unread NEW_MESSAGE row sharing the same
-    // conversationId — see NotificationBell's handleNotificationClick.
+    // Opening a conversation triggers the backend's bulk notification
+    // read transition from conversations.service.getMessages. No client
+    // PATCH-per-notification fan-out is needed here.
     describe('conversation-scoped mark-read for NEW_MESSAGE', () => {
       function sameConversationBurst(): Notification[] {
-        // groupNotifications collapses runs of 3+ consecutive same-type
-        // items into one expandable row — individual titles like
-        // "رسالة 1" would not be in the DOM until expanded. Interleave
-        // a different type so each NEW_MESSAGE renders as its own row
-        // (the conversation-scoped mark-read logic under test does not
-        // depend on consecutive ordering).
         return [
           makeNotification({
             id: 'm-1', type: 'NEW_MESSAGE', title: 'رسالة 1', data: { conversationId: 'conv-1' },
@@ -337,7 +331,7 @@ describe('NotificationBell', () => {
         ];
       }
 
-      it('marks every other unread NEW_MESSAGE row in the same conversation as read', async () => {
+      it('does not send individual mark-read requests for a conversation notification', async () => {
         (useMyNotifications as ReturnType<typeof vi.fn>).mockReturnValue({
           data: { items: sameConversationBurst() },
           isLoading: false,
@@ -348,12 +342,10 @@ describe('NotificationBell', () => {
 
         await user.click(await screen.findByText('رسالة 1'));
 
-        expect(mockMarkReadMutate).toHaveBeenCalledWith('m-1');
-        expect(mockMarkReadMutate).toHaveBeenCalledWith('m-2');
-        expect(mockMarkReadMutate).toHaveBeenCalledTimes(2);
+        expect(mockMarkReadMutate).not.toHaveBeenCalled();
       });
 
-      it('does not mark a NEW_MESSAGE row from a different conversation', async () => {
+      it('does not send PATCHes for other conversations or read siblings', async () => {
         (useMyNotifications as ReturnType<typeof vi.fn>).mockReturnValue({
           data: { items: sameConversationBurst() },
           isLoading: false,
@@ -365,9 +357,10 @@ describe('NotificationBell', () => {
         await user.click(await screen.findByText('رسالة 1'));
 
         expect(mockMarkReadMutate).not.toHaveBeenCalledWith('m-3');
+        expect(mockMarkReadMutate).not.toHaveBeenCalled();
       });
 
-      it('does not re-send an already-read sibling in the same conversation', async () => {
+      it('leaves conversation-wide read state to the backend, including already-read siblings', async () => {
         (useMyNotifications as ReturnType<typeof vi.fn>).mockReturnValue({
           data: { items: sameConversationBurst() },
           isLoading: false,
@@ -378,7 +371,7 @@ describe('NotificationBell', () => {
 
         await user.click(await screen.findByText('رسالة 1'));
 
-        expect(mockMarkReadMutate).not.toHaveBeenCalledWith('m-4');
+        expect(mockMarkReadMutate).not.toHaveBeenCalled();
       });
 
       it('does not pull in other notification types even if unread', async () => {
@@ -397,9 +390,7 @@ describe('NotificationBell', () => {
 
         await user.click(await screen.findByText('رسالة 1'));
 
-        expect(mockMarkReadMutate).toHaveBeenCalledWith('m-1');
-        expect(mockMarkReadMutate).not.toHaveBeenCalledWith('p-1');
-        expect(mockMarkReadMutate).toHaveBeenCalledTimes(1);
+        expect(mockMarkReadMutate).not.toHaveBeenCalled();
       });
     });
   });

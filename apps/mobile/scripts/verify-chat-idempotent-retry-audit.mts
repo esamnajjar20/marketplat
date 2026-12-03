@@ -15,8 +15,8 @@ assert.match(backend, /req\.headers\['x-offline-op-id'\]/, 'backend controller s
 assert.match(service, /findBySenderAndOperationId\(userId, opId\)/, 'backend should return an existing message for a replayed operation');
 assert.match(queue, /CREATE TABLE IF NOT EXISTS chat_message_outbox/, 'chat messages must be stored durably in SQLite');
 assert.match(queue, /operation_id TEXT NOT NULL UNIQUE/, 'operation IDs must be unique in the durable queue');
-assert.match(screen, /enqueueChatMessage\(\{ ownerId: user\.id, conversationId: id, body, operationId \}\)/, 'screen must persist the message before network sync');
-assert.match(sync, /sendMessage\(item\.conversationId, item\.body, snapshot\.token, snapshot\.csrfToken, item\.operationId, snapshot\.signal\)/, 'outbox sync must reuse the durable operation ID');
+assert.match(screen, /enqueueChatMessage\(\{ ownerId: user\.id, conversationId: id, body, replyToMessageId: replyTarget\?\.id \?\? null, operationId \}\)/, 'screen must persist the message and its reply target before network sync');
+assert.match(sync, /sendMessage\(item\.conversationId, item\.body, snapshot\.token, snapshot\.csrfToken, item\.operationId, snapshot\.signal, item\.replyToMessageId\)/, 'outbox sync must reuse the durable operation ID and preserve its reply target');
 assert.match(sync, /deferChatMessage\(item\.operationId, ownerId, error\)/, 'failed messages must remain queued with retry metadata');
 assert.match(pkg.scripts['verify:static'], /run-all-verifications\.mts/, 'verify:static must invoke the discovery runner');
 assert.match(readFileSync(new URL('./run-all-verifications.mts', import.meta.url), 'utf8'), /startsWith\('verify-'\)[\s\S]*endsWith\('\.mts'\)/, 'idempotent retry audit should run in npm test');

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { ImgHTMLAttributes } from 'react';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MessageMedia } from '@/components/messages/MessageMedia';
 import type { DisplayMessage } from '@/components/messages/messageTypes';
@@ -12,12 +12,14 @@ vi.mock('@/components/shared/ui/SafeImg', () => ({
 vi.mock('@/components/messages/MessageImageViewer', () => ({
   MessageImageViewer: ({
     images,
+    conversationId,
     onOpenChange,
   }: {
     images: Array<{ imageUrl: string }>;
+    conversationId: string;
     onOpenChange: (open: boolean) => void;
   }) => (
-    <div role="dialog" aria-label="عارض الصورة" data-image-url={images[0]?.imageUrl}>
+    <div role="dialog" aria-label="عارض الصورة" data-image-url={images[0]?.imageUrl} data-conversation-id={conversationId}>
       <button type="button" onClick={() => onOpenChange(false)}>إغلاق عارض الصورة</button>
     </div>
   ),
@@ -52,6 +54,7 @@ describe('MessageMedia image preview', () => {
       'data-image-url',
       message.imageUrl,
     );
+    expect(screen.getByRole('dialog', { name: 'عارض الصورة' })).toHaveAttribute('data-conversation-id', 'conversation-1');
   });
 
   it('closes the in-app preview without changing the page URL', async () => {
@@ -61,5 +64,15 @@ describe('MessageMedia image preview', () => {
     await user.click(screen.getByRole('button', { name: 'إغلاق عارض الصورة' }));
 
     expect(screen.queryByRole('dialog', { name: 'عارض الصورة' })).not.toBeInTheDocument();
+  });
+
+  it('falls back to the original image when the Cloudinary thumbnail transform fails', () => {
+    const view = render(<MessageMedia message={message} conversationId="conversation-1" isMine />);
+    const image = screen.getByAltText('صورة مرفقة') as HTMLImageElement;
+
+    expect(image.src).not.toBe(message.imageUrl);
+    fireEvent.error(image);
+    expect((screen.getByAltText('صورة مرفقة') as HTMLImageElement).src).toBe(message.imageUrl);
+    expect(view.container.querySelector('a[href*="res.cloudinary.com"]')).toBeNull();
   });
 });

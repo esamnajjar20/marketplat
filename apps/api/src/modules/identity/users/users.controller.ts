@@ -82,8 +82,9 @@ export const usersController = {
 
   getPresence: async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
+      const user = requireUser(req);
       const { query } = getPresenceSchema.parse({ query: req.query });
-      const result = await usersService.getPresence(query.ids);
+      const result = await usersService.getPresence(user.userId, query.ids);
       res.status(200).json(successResponse('Presence fetched', result));
     } catch (error) {
       next(error);

@@ -8,6 +8,7 @@ jest.mock('../../src/shared/realtime/notificationStream', () => ({
 }));
 jest.mock('../../src/config/prisma', () => ({
   prisma: {
+    $transaction: jest.fn(),
     notification: {
       create: jest.fn(),
       createMany: jest.fn(),
@@ -130,6 +131,47 @@ describe('notificationsRepository', () => {
           event: expect.objectContaining({ notificationId: 'n2' }),
         },
       ]);
+    });
+  });
+
+  describe('createOrRefreshNewMessage', () => {
+    it('takes a transaction-scoped conversation lock before reading and incrementing the unread row', async () => {
+      const existing = {
+        id: 'notif-existing',
+        userId,
+        type: 'NEW_MESSAGE',
+        title: 'رسالة جديدة',
+        body: 'رسالة سابقة',
+        readAt: null,
+        data: { conversationId: 'conv-1', count: 4 },
+      };
+      const tx = {
+        $executeRaw: jest.fn().mockResolvedValue(0),
+        notification: {
+          findFirst: jest.fn().mockResolvedValue(existing),
+          update: jest.fn().mockResolvedValue({ ...existing, data: { conversationId: 'conv-1', count: 5 } }),
+          create: jest.fn(),
+        },
+      };
+      (prisma.$transaction as jest.Mock).mockImplementation(async (callback: (client: typeof tx) => Promise<unknown>) => callback(tx));
+
+      const result = await notificationsRepository.createOrRefreshNewMessage({
+        userId,
+        conversationId: 'conv-1',
+        title: 'رسالة جديدة',
+        body: 'رسالة حديثة',
+      });
+
+      expect(tx.$executeRaw).toHaveBeenCalledTimes(1);
+      expect(tx.$executeRaw.mock.invocationCallOrder[0]).toBeLessThan(
+        tx.notification.findFirst.mock.invocationCallOrder[0],
+      );
+      expect(tx.notification.update).toHaveBeenCalledWith(expect.objectContaining({
+        where: { id: 'notif-existing' },
+        data: expect.objectContaining({ data: { conversationId: 'conv-1', count: 5 } }),
+      }));
+      expect(tx.notification.create).not.toHaveBeenCalled();
+      expect(result.id).toBe('notif-existing');
     });
   });
 

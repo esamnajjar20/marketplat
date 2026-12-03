@@ -1,16 +1,19 @@
 'use client';
 
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useQueries } from '@tanstack/react-query';
 import IntentPrefetchLink from '@/components/navigation/IntentPrefetchLink';
 import { MessageSquare, Search, X } from 'lucide-react';
 import { Button } from '@/components/shared/ui/Button';
-import { useMyConversations } from '@/hooks/queries/useConversations';
+import { useMyConversations, useUnreadConversationCount } from '@/hooks/queries/useConversations';
+import { conversationsApi } from '@/api/conversations.api';
+import { queryKeys } from '@/lib/queryKeys';
 import { usePresence } from '@/hooks/queries/usePresence';
 import { useAuthStore, selectUser } from '@/store/auth.store';
 import { useDeleteConversation, useSetConversationFlags } from '@/hooks/mutations/useConversationMutations';
 import { ConfirmDialog } from '@/components/shared/feedback/ConfirmDialog';
-import { ROUTES } from '@/lib/constants';
-import type { Conversation, ConversationListItem } from '@/types/conversation.types';
+import { CACHE_TTL, ROUTES } from '@/lib/constants';
+import type { Conversation } from '@/types/conversation.types';
 import { ConversationRow } from './ConversationRow';
 import { Skeleton } from '@/components/shared/ui/Skeleton';
 import { FilterChipGroup } from '@/components/shared/filters/FilterChipGroup';
@@ -22,13 +25,6 @@ function otherParty(conversation: Conversation, userId: string | undefined) {
   return conversation.buyerId === userId ? conversation.seller : conversation.buyer;
 }
 
-function contextLabel(conversation: ConversationListItem): string | null {
-  if (conversation.context?.title) return conversation.context.title;
-  if (conversation.ad?.title) return conversation.ad.title;
-  if (conversation.serviceRequest?.listing?.title) return conversation.serviceRequest.listing.title;
-  return null;
-}
-
 const PAGE_SIZE = 20;
 
 interface Props {
@@ -37,8 +33,9 @@ interface Props {
 
 export function ConversationList({ selectedId }: Props = {}) {
   const user = useAuthStore(selectUser);
-  const [limit, setLimit] = useState(PAGE_SIZE);
+  const [pageCount, setPageCount] = useState(1);
   const [query, setQuery] = useState('');
+  const [debouncedQuery, setDebouncedQuery] = useState('');
   const [unreadOnly, setUnreadOnly] = useState(false);
   const [archivedOnly, setArchivedOnly] = useState(false);
   const [inbox, setInbox] = useState<'all' | 'users' | 'stores'>('all');
@@ -53,6 +50,7 @@ export function ConversationList({ selectedId }: Props = {}) {
     setUnreadOnly(false);
     setArchivedOnly(false);
     setInbox('all');
+    setPageCount(1);
   }, []);
 
   const handleSetFlags = useCallback((input: { id: string; pinned?: boolean; archived?: boolean; mutedUntil?: string | null }) => {
@@ -61,20 +59,74 @@ export function ConversationList({ selectedId }: Props = {}) {
   }, [setFlags]);
 
   const { mutate: deleteConversation, isPending: deletingConversation } = useDeleteConversation();
-  const { data, isLoading, isError, refetch, isFetching } = useMyConversations({
-    page: 1,
-    limit,
+  const { data: unreadConversationCount = 0 } = useUnreadConversationCount();
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedQuery(query.trim());
+      setPageCount(1);
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [query]);
+
+  const conversationFilters = useMemo(() => ({
     ...(archivedOnly ? { archivedOnly: true } : {}),
+    ...(unreadOnly ? { unreadOnly: true } : {}),
+    ...(inbox !== 'all' ? { source: inbox } : {}),
+    ...(debouncedQuery.length >= 3 ? { q: debouncedQuery } : {}),
+  }), [archivedOnly, unreadOnly, inbox, debouncedQuery]);
+
+  const { data, isLoading, isError, refetch } = useMyConversations({
+    page: 1,
+    limit: PAGE_SIZE,
+    ...conversationFilters,
   });
 
-  const items = useMemo(() => [...(data?.items ?? [])].sort((a, b) => {
-    const ap = Boolean(a.mySettings?.pinnedAt);
-    const bp = Boolean(b.mySettings?.pinnedAt);
-    if (ap !== bp) return ap ? -1 : 1;
-    return new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime();
-  }), [data?.items]);
-  const hasMore = Boolean(data?.meta?.hasNextPage);
-  const loadingMore = isFetching && !isLoading;
+  // Each additional page has its own query key/cache entry. Loading page 3
+  // therefore fetches only page 3 instead of re-downloading pages 1 and 2.
+  const additionalPageQueries = useQueries({
+    queries: Array.from({ length: Math.max(0, pageCount - 1) }, (_, index) => {
+      const page = index + 2;
+      const params = { page, limit: PAGE_SIZE, ...conversationFilters };
+      return {
+        queryKey: queryKeys.conversations.mine(params),
+        queryFn: async ({ signal }: { signal: AbortSignal }) => {
+          const response = await conversationsApi.getMine(params, { signal });
+          const payload = response.data.data;
+          if (!payload || !Array.isArray(payload.items) || !payload.meta) {
+            throw new Error('استجابة صفحة المحادثات غير صالحة.');
+          }
+          return payload;
+        },
+        staleTime: CACHE_TTL.conversations,
+        refetchOnWindowFocus: false,
+        refetchOnReconnect: false,
+      };
+    }),
+  });
+
+  const loadedPages = useMemo(() => [
+    ...(data ? [data] : []),
+    ...additionalPageQueries.flatMap((result) => result.data ? [result.data] : []),
+  ], [data, additionalPageQueries]);
+  const items = useMemo(() => {
+    const byId = new Map<string, (typeof loadedPages)[number]['items'][number]>();
+    for (const page of loadedPages) {
+      for (const item of page.items) byId.set(item.id, item);
+    }
+    return [...byId.values()].sort((a, b) => {
+      const ap = Boolean(a.mySettings?.pinnedAt);
+      const bp = Boolean(b.mySettings?.pinnedAt);
+      if (ap !== bp) return ap ? -1 : 1;
+      return new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime();
+    });
+  }, [loadedPages]);
+  const lastLoadedPage = loadedPages[loadedPages.length - 1];
+  const lastAdditionalPageQuery = additionalPageQueries[additionalPageQueries.length - 1];
+  const hasMore = Boolean(lastLoadedPage?.meta?.hasNextPage);
+  const searchTooShort = query.trim().length > 0 && query.trim().length < 3;
+  const loadingMore = Boolean(lastAdditionalPageQuery?.isFetching);
+  const loadMoreError = Boolean(lastAdditionalPageQuery?.isError);
 
   const otherPartyIds = useMemo(
     () => items.slice(0, 50).map((c) => (c.buyerId === user?.id ? c.seller : c.buyer).id),
@@ -82,29 +134,11 @@ export function ConversationList({ selectedId }: Props = {}) {
   );
   const { data: onlineMap } = usePresence(otherPartyIds);
 
-  const filtered = useMemo(() => {
-    let list = items;
-    if (inbox === 'stores') list = list.filter((c) => c.context?.type === 'product');
-    if (inbox === 'users') list = list.filter((c) => c.context?.type !== 'product');
-    if (unreadOnly) list = list.filter((c) => c.unreadCount > 0);
-    const q = query.trim().toLowerCase();
-    if (!q) return list;
-    return list.filter((c) => {
-      const party = otherParty(c, user?.id);
-      const ctx = contextLabel(c) ?? '';
-      const preview = c.lastMessage?.body ?? '';
-      return (
-        party.name.toLowerCase().includes(q) ||
-        ctx.toLowerCase().includes(q) ||
-        preview.toLowerCase().includes(q)
-      );
-    });
-  }, [items, query, unreadOnly, inbox, user?.id]);
+  // Search, unread, and source filters are applied before server pagination.
+  const filtered = searchTooShort ? [] : items;
 
-  const totalUnread = useMemo(
-    () => items.reduce((sum, c) => sum + (c.unreadCount > 0 ? 1 : 0), 0),
-    [items],
-  );
+  // This is the server aggregate, not a count of only the currently loaded page.
+  const totalUnread = unreadConversationCount;
 
   const inboxOptions = [
     { value: 'all', label: 'الكل' },
@@ -118,9 +152,23 @@ export function ConversationList({ selectedId }: Props = {}) {
     { value: 'archived', label: 'الأرشيف' },
   ] as const;
   const handleStatusChange = (next: string) => {
+    setPageCount(1);
     setUnreadOnly(next === 'unread');
     setArchivedOnly(next === 'archived');
   };
+  const handleInboxChange = (next: string) => {
+    setPageCount(1);
+    setInbox(next as 'all' | 'users' | 'stores');
+  };
+  const handleLoadMore = useCallback(() => {
+    if (lastAdditionalPageQuery?.isError) {
+      void lastAdditionalPageQuery.refetch();
+      return;
+    }
+    if (hasMore && !lastAdditionalPageQuery?.isFetching) {
+      setPageCount((current) => current + 1);
+    }
+  }, [hasMore, lastAdditionalPageQuery]);
 
   if (isLoading) {
     return (
@@ -154,7 +202,7 @@ export function ConversationList({ selectedId }: Props = {}) {
   // active. `archivedOnly` is applied server-side, so an empty archive also
   // yields `items.length === 0`; returning early there would hide the filter
   // tabs and leave the user stuck in the archive with no way to clear it.
-  const hasActiveFilter = archivedOnly || unreadOnly || inbox !== 'all' || query.trim() !== '';
+  const hasActiveFilter = archivedOnly || unreadOnly || inbox !== 'all' || debouncedQuery !== '' || query.trim() !== '';
   if (items.length === 0 && !hasActiveFilter) {
     return (
       <div className="mx-4 my-8 rounded-2xl border border-border bg-card p-7 text-center shadow-xs">
@@ -282,10 +330,10 @@ export function ConversationList({ selectedId }: Props = {}) {
         />
       </div>
 
-      {(query.trim() || unreadOnly || archivedOnly || inbox !== 'all') && filtered.length > 0 && (
+      {(debouncedQuery || query.trim() || unreadOnly || archivedOnly || inbox !== 'all') && filtered.length > 0 && (
         <div className="flex items-center gap-2 border-b bg-muted/20 px-3 py-2 text-xs text-muted-foreground">
-          <span className="font-medium text-foreground">{filtered.length}</span>
-          <span>محادثة مطابقة للفلاتر الحالية</span>
+          <span className="font-medium text-foreground">{data?.meta?.total ?? filtered.length}</span>
+          <span>نتيجة مطابقة على الخادم</span>
           <button
             type="button"
             onClick={clearFilters}
@@ -299,7 +347,9 @@ export function ConversationList({ selectedId }: Props = {}) {
       {filtered.length === 0 ? (
         <div className="mx-4 my-6 rounded-2xl border border-border bg-card p-6 text-center shadow-xs">
           <p className="text-base font-bold text-foreground">
-            {query.trim()
+            {searchTooShort
+              ? 'اكتب ثلاثة أحرف على الأقل للبحث'
+              : (query.trim() || debouncedQuery)
               ? `لا نتائج لـ «${query}»`
               : unreadOnly
                 ? 'لا محادثات غير مقروءة'
@@ -312,7 +362,7 @@ export function ConversationList({ selectedId }: Props = {}) {
                     : 'لا نتائج'}
           </p>
           <p className="mt-1.5 text-sm text-muted-foreground">
-            محادثة مطابقة للفلاتر الحالية: 0
+            {searchTooShort ? 'يبدأ البحث من ثلاثة أحرف للاستفادة من فهرسة البحث وتقليل الاستعلامات الواسعة.' : 'محادثة مطابقة للفلاتر الحالية: 0'}
           </p>
           {(query.trim() || unreadOnly || archivedOnly || inbox !== 'all') && (
             <Button type="button" size="sm" variant="outline" className="mt-4 rounded-xl" onClick={clearFilters}>
@@ -339,17 +389,17 @@ export function ConversationList({ selectedId }: Props = {}) {
             );
           })}
 
-          {hasMore && !query.trim() && (
+          {(hasMore || loadMoreError) && (
             <div className="flex justify-center border-t p-3">
               <Button
                 variant="ghost"
                 size="sm"
                 disabled={loadingMore}
-                onClick={() => setLimit((l) => l + PAGE_SIZE)}
+                onClick={handleLoadMore}
                 className="gap-2"
               >
                 {loadingMore ? <Spinner size="sm" /> : null}
-                تحميل المزيد
+                {loadMoreError ? 'إعادة محاولة تحميل المزيد' : 'تحميل المزيد'}
               </Button>
             </div>
           )}

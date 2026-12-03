@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect } from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
 import { notificationsApi } from '@/api/notifications.api';
 import { queryKeys } from '@/lib/queryKeys';
 import { CACHE_TTL } from '@/lib/constants';
@@ -19,10 +19,10 @@ import { offlineMeta } from '@/lib/apiPagination';
 /**
  * GET /notifications — powers NotificationsDropdown's list.
  *
- * OFFLINE: للطلب غير المُصفّى (بدون unreadOnly، وهو ما تعرضه صفحة
- * الإشعارات وتبني منه تبويب "غير مقروء" محليًا) تُبذَر أحدث نسخة محفوظة
- * بعد أول render في المتصفح، حتى تبقى HTML الخادم وأول render للعميل
- * متطابقين. وتُحدَّث النسخة المحلية تلقائيًا كلما نجح طلب جديد من الخادم.
+ * OFFLINE: تُبذَر أحدث نسخة محفوظة للعرض الأساسي بعد أول render في المتصفح.
+ * عند انقطاع الاتصال فقط، يُشتق تبويب "غير مقروء" من هذه اللقطة المحلية؛ أما
+ * أثناء الاتصال فيُرسل unreadOnly للخادم حتى لا تُخفى عناصر أقدم بسبب حدّ اللقطة.
+ * وتُحدَّث النسخة المحلية تلقائيًا كلما نجح طلب العرض الأساسي من الخادم.
  */
 export function useMyNotifications(params?: NotificationsQuery, options?: { enabled?: boolean }) {
   const isAuthenticated = useAuthStore(selectIsAuthenticated);
@@ -41,6 +41,13 @@ export function useMyNotifications(params?: NotificationsQuery, options?: { enab
     !params?.unreadOnly &&
     !params?.type &&
     !params?.category;
+  // The base snapshot is the only durable local list. While offline, seed an
+  // unread-only query from that snapshot as well; online unread queries must
+  // come from the server so older unread rows are not hidden by the 30-row cap.
+  const canSeedOfflineView =
+    !params?.type &&
+    !params?.category &&
+    (!params?.unreadOnly || !isOnline);
   const queryClient = useQueryClient();
   const queryKey = queryKeys.notifications.mine(params);
   const queryKeyJson = JSON.stringify(queryKey);
@@ -48,19 +55,22 @@ export function useMyNotifications(params?: NotificationsQuery, options?: { enab
   // Hydration-safe offline seed: the browser-only notification snapshot is
   // applied after the first render, never as render-time initialData.
   useEffect(() => {
-    if (!isBaseView) return;
+    if (!canSeedOfflineView) return;
     let stableKey: readonly unknown[];
     try { stableKey = JSON.parse(queryKeyJson) as readonly unknown[]; } catch { return; }
     if (queryClient.getQueryData(stableKey) !== undefined) return;
     const cached = getNotificationsCache();
     if (!cached?.items.length) return;
+    const items = params?.unreadOnly
+      ? cached.items.filter((item) => !item.readAt)
+      : cached.items;
     const savedAt = Date.parse(cached.savedAt);
     queryClient.setQueryData(
       stableKey,
-      { items: cached.items, meta: offlineMeta(cached.items.length) },
+      { items, meta: offlineMeta(items.length) },
       { updatedAt: Number.isFinite(savedAt) && savedAt > 0 ? savedAt : Date.now() },
     );
-  }, [isBaseView, queryClient, queryKeyJson]);
+  }, [canSeedOfflineView, isBaseView, params?.unreadOnly, queryClient, queryKeyJson]);
 
   const query = useQuery({
     queryKey,
@@ -76,6 +86,64 @@ export function useMyNotifications(params?: NotificationsQuery, options?: { enab
       saveNotificationsItemsCache(query.data.items);
     }
   }, [isBaseView, query.data]);
+
+  return query;
+}
+
+
+
+/** Paginated notification centre: fetches only the next page on demand. */
+export function useInfiniteMyNotifications(
+  params: Omit<NotificationsQuery, 'page' | 'limit'> & { limit?: number },
+  options?: { enabled?: boolean },
+) {
+  const isAuthenticated = useAuthStore(selectIsAuthenticated);
+  const hasToken = useAuthStore(selectHasAccessToken);
+  const isOnline = useOnlineStatus();
+  const queryClient = useQueryClient();
+  const limit = params.limit ?? 20;
+  const queryKey = ['notifications', 'me', 'infinite', { ...params, limit }] as const;
+  const queryKeyJson = JSON.stringify(queryKey);
+  const isBaseView = !params.unreadOnly && !params.type && !params.category;
+  // Never seed an online query from the capped offline snapshot: doing so
+  // could make a fresh cache look like the complete server-side list.
+  const canSeedOfflineView = !isOnline && !params.type && !params.category;
+
+  useEffect(() => {
+    if (!canSeedOfflineView || queryClient.getQueryData(queryKey)) return;
+    const cached = getNotificationsCache();
+    if (!cached?.items.length) return;
+    const items = params.unreadOnly ? cached.items.filter((item) => !item.readAt) : cached.items;
+    const savedAt = Date.parse(cached.savedAt);
+    queryClient.setQueryData(queryKey, {
+      pages: [{ items, meta: offlineMeta(items.length) }],
+      pageParams: [1],
+    }, { updatedAt: Number.isFinite(savedAt) && savedAt > 0 ? savedAt : Date.now() });
+  // queryKeyJson keeps the effect stable across equivalent parameter objects.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [canSeedOfflineView, queryClient, queryKeyJson]);
+
+  const query = useInfiniteQuery({
+    queryKey,
+    initialPageParam: 1,
+    queryFn: ({ pageParam, signal }) => notificationsApi
+      .getMine({ ...params, page: Number(pageParam), limit }, { signal })
+      .then((response) => {
+        const page = response.data.data;
+        if (!page) throw new Error('Unexpected empty notifications response');
+        return page;
+      }),
+    getNextPageParam: (lastPage) => lastPage.meta?.hasNextPage
+      ? (lastPage.meta.page ?? 1) + 1
+      : undefined,
+    staleTime: CACHE_TTL.notifications,
+    enabled: (options?.enabled ?? true) && isAuthenticated && (hasToken || !isOnline),
+  });
+
+  useEffect(() => {
+    const firstPageItems = query.data?.pages[0]?.items;
+    if (isBaseView && firstPageItems) saveNotificationsItemsCache(firstPageItems);
+  }, [isBaseView, query.data?.pages]);
 
   return query;
 }

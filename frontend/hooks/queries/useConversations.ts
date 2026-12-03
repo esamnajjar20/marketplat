@@ -46,6 +46,12 @@ export function useMyConversations(params?: ConversationsQuery) {
         return data;
       } catch (err) {
         if (signal.aborted) throw err;
+        // The local snapshot contains only the cached inbox window and cannot
+        // prove that a full-text, source, unread, or archive filter is complete.
+        // Do not return unrelated rows or pretend a partial offline search is global.
+        if (params?.q || params?.source || params?.unreadOnly || params?.archivedOnly || params?.includeArchived) {
+          throw err;
+        }
         const cached = await getConversationsList(userId);
         if (cached.length > 0) {
           return { items: cached, meta: offlineMeta(cached.length) };

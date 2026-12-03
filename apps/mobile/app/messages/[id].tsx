@@ -4,19 +4,20 @@ import { useAppTheme } from '@/theme/ThemeProvider';
 import { denseListPerf } from '@/lib/listPerformance';
 import { AppText as Text } from '@/components/ui/AppText';
 import { AccessiblePressable as Pressable } from '@/components/AccessiblePressable';
-import { useCallback, useEffect, useRef, useState , useMemo} from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, KeyboardAvoidingView, Platform, StyleSheet, TextInput, View } from 'react-native';
 import { Spinner } from '@/components/ui';
 import { confirmAlert } from '@/lib/confirm';
 import * as ImagePicker from 'expo-image-picker';
 import * as DocumentPicker from 'expo-document-picker';
 import { AudioModule, RecordingPresets, setAudioModeAsync, useAudioRecorder, useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
-import { useLocalSearchParams } from 'expo-router';import { goBack } from '@/lib/navigation';
+import { useLocalSearchParams } from 'expo-router';
+import { goBack, pushOnce } from '@/lib/navigation';
 import { ScreenFrame } from '@/components/ui/ScreenFrame';
 import { useIsOnline } from '@/lib/connectivity';
 import { useAuthSession, useAuthUser } from '@/features/auth/AuthContext';
 import { ApiError } from '@/api/client';
-import { deleteChatMessage, fetchConversation, fetchMessagesPage, setMessageMark, type ChatMessage, type ConversationItem } from '@/features/messaging/messaging.api';
+import { deleteChatMessage, fetchConversation, fetchMessagesPage, fetchQuickReplies, setConversationFlags, setMessageMark, setMessageReaction, type ChatMessage, type ConversationItem, type QuickReply } from '@/features/messaging/messaging.api';
 import { subscribeChatMediaOutboxSent, syncChatMediaOutbox } from '@/features/messaging/chat-media-outbox-sync';
 import { createChatMediaOperationId, enqueueChatMedia, listChatMediaOutbox, discardFailedChatMessage, enqueueChatMessage, listChatMessagesForConversation, retryChatMessage, type ChatMediaKind } from '@/storage/outbox-manager';
 import { subscribeChatOutboxSent, syncChatMessageOutbox } from '@/features/messaging/chat-message-outbox-sync';
@@ -28,11 +29,19 @@ import { discardChatMessagesForConversation } from '@/storage/chat-message-outbo
 import { discardChatMediaForConversation } from '@/storage/chat-media-outbox';
 import { fontSizes, elevation, radius, sizes, spacing, typography, ux, fontWeights } from '@/theme/tokens';
 import ConversationMessageRow, { type ConversationScreenMessage } from '@/features/messaging/ConversationMessageRow';
+import { Avatar } from '@/components/ui/Avatar';
 import { isAllowedMediaUrl } from '@/lib/safe-media-url';
 import { showToast } from '@/lib/toast';
 import { ActionSheet } from '@/components/ActionSheet';
 
 type ScreenMessage = ConversationScreenMessage;
+
+const DEFAULT_QUICK_REPLIES: QuickReply[] = [
+  { id: 'default-availability', title: 'هل ما زال متوفراً؟', body: 'هل ما زال متوفراً؟', sortOrder: 0 },
+  { id: 'default-price', title: 'ما آخر سعر؟', body: 'ما آخر سعر؟', sortOrder: 1 },
+  { id: 'default-pickup', title: 'أين مكان الاستلام؟', body: 'أين مكان الاستلام؟', sortOrder: 2 },
+  { id: 'default-photos', title: 'ممكن صور إضافية؟', body: 'ممكن صور إضافية؟', sortOrder: 3 },
+];
 
 function mergeFetchedMessages(fetched: ScreenMessage[], current: ScreenMessage[]): ScreenMessage[] {
   const byId = new Map<string, ScreenMessage>();
@@ -81,7 +90,20 @@ export default function ConversationScreen() {
   const audioPlayerStatus = useAudioPlayerStatus(audioPlayer);
   const [playingAudioUrl, setPlayingAudioUrl] = useState<string | null>(null);
   const [actionMessage, setActionMessage] = useState<ScreenMessage | null>(null);
-  useEffect(() => { lastEventIdRef.current = null; }, [id]); const audioRecorder = useAudioRecorder({ ...RecordingPresets.HIGH_QUALITY, directory: 'document' }); const sessionAbort = useRef(new AbortController()); const [conversation, setConversation] = useState<ConversationItem | null>(null); const [messages, setMessages] = useState<ScreenMessage[]>([]); const [draft, setDraft] = useState(''); const [searchOpen, setSearchOpen] = useState(false); const [messageSearch, setMessageSearch] = useState(''); const [uploadingImage, setUploadingImage] = useState(false); const [isRecordingAudio, setIsRecordingAudio] = useState(false); const [pendingMediaCount, setPendingMediaCount] = useState(0); const [loading, setLoading] = useState(true); const [sending, setSending] = useState(false); const [loadingOlder, setLoadingOlder] = useState(false); const [nextCursor, setNextCursor] = useState<string | null>(null); const olderRequest = useRef(false); const hasLoadedOlder = useRef(false); const activeConversationId = useRef(id); const hasRenderableMessages = useRef(false); const previousConnectivity = useRef<boolean | null>(null); const [error, setError] = useState<string | null>(null); const listRef = useRef<FlatList<ScreenMessage>>(null); const loadSequence = useRef(0); const initialScrollDone = useRef(false); const userScrolledAway = useRef(false);
+  const [replyingTo, setReplyingTo] = useState<ScreenMessage | null>(null);
+  const [quickReplies, setQuickReplies] = useState<QuickReply[]>([]);
+  const [quickRepliesOpen, setQuickRepliesOpen] = useState(false); const [conversationActionsOpen, setConversationActionsOpen] = useState(false); const [composerActionsOpen, setComposerActionsOpen] = useState(false); const [savingConversationFlags, setSavingConversationFlags] = useState(false);
+  useEffect(() => { lastEventIdRef.current = null; setReplyingTo(null); setDraft(''); }, [id]); const audioRecorder = useAudioRecorder({ ...RecordingPresets.HIGH_QUALITY, directory: 'document' }); const sessionAbort = useRef(new AbortController()); const [conversation, setConversation] = useState<ConversationItem | null>(null); const [messages, setMessages] = useState<ScreenMessage[]>([]); const [draft, setDraft] = useState(''); const [searchOpen, setSearchOpen] = useState(false); const [messageSearch, setMessageSearch] = useState(''); const [uploadingImage, setUploadingImage] = useState(false); const [isRecordingAudio, setIsRecordingAudio] = useState(false); const [pendingMediaCount, setPendingMediaCount] = useState(0); const [loading, setLoading] = useState(true); const [sending, setSending] = useState(false); const [loadingOlder, setLoadingOlder] = useState(false); const [nextCursor, setNextCursor] = useState<string | null>(null); const olderRequest = useRef(false); const hasLoadedOlder = useRef(false); const activeConversationId = useRef(id); const hasRenderableMessages = useRef(false); const previousConnectivity = useRef<boolean | null>(null); const [error, setError] = useState<string | null>(null); const listRef = useRef<FlatList<ScreenMessage>>(null); const loadSequence = useRef(0); const initialScrollDone = useRef(false); const userScrolledAway = useRef(false);
+  useEffect(() => {
+    setQuickReplies([]);
+    if (!accessToken) return;
+    const controller = new AbortController();
+    fetchQuickReplies(accessToken, controller.signal).then(setQuickReplies).catch(() => {
+      if (!controller.signal.aborted) setQuickReplies([]);
+    });
+    return () => controller.abort();
+  }, [accessToken]);
+
   const load = useCallback(async (showLoader = true) => {
     const currentToken = accessTokenRef.current;
     if (activeConversationId.current !== id) {
@@ -107,7 +129,7 @@ export default function ConversationScreen() {
         user?.id ? listChatMessagesForConversation(user.id, id) : Promise.resolve([]),
       ]);
       if (sequence !== loadSequence.current) return;
-      const queuedMessages: ScreenMessage[] = queued.map((item) => ({ id: `pending-${item.operationId}`, conversationId: item.conversationId, senderId: item.ownerId, body: item.body, createdAt: new Date(item.createdAt).toISOString(), outboxAttempts: item.attempts, outboxLastError: item.lastError }));
+      const queuedMessages: ScreenMessage[] = queued.map((item) => ({ id: `pending-${item.operationId}`, conversationId: item.conversationId, senderId: item.ownerId, body: item.body, replyToMessageId: item.replyToMessageId, createdAt: new Date(item.createdAt).toISOString(), outboxAttempts: item.attempts, outboxLastError: item.lastError }));
       if (cached.length) {
         hasLocalSnapshot = true;
         hasRenderableMessages.current = true;
@@ -196,10 +218,25 @@ export default function ConversationScreen() {
     }
     if (event.type === 'message:deleted' && event.conversationId === id && event.messageId) {
       const deletedAt = event.deletedAt || new Date().toISOString();
-      setMessages((current) => current.map((message) => message.id === event.messageId
-        ? { ...message, body: '', imageUrl: null, audioUrl: null, fileUrl: null, fileName: null, fileMimeType: null, fileSize: null, deletedAt }
-        : message));
+      setMessages((current) => current.map((message) => {
+        if (message.id === event.messageId) {
+          return { ...message, body: '', imageUrl: null, audioUrl: null, fileUrl: null, fileName: null, fileMimeType: null, fileSize: null, reactions: [], deletedAt };
+        }
+        if (message.replyToMessageId === event.messageId && message.replyToMessage) {
+          return { ...message, replyToMessage: { ...message.replyToMessage, body: '', deletedAt } };
+        }
+        return message;
+      }));
       if (user?.id) void markCachedChatMessageDeleted(user.id, id, event.messageId, deletedAt);
+    }
+    if (event.type === 'message:reaction' && event.conversationId === id && event.messageId && event.emoji) {
+      setMessages(current => current.map(message => {
+        if (message.id !== event.messageId) return message;
+        const reactions = (message.reactions ?? []).filter(item => item.emoji !== event.emoji);
+        if (event.count > 0) reactions.push({ emoji: event.emoji, count: event.count, reactedByMe: event.reactedByMe });
+        return { ...message, reactions };
+      }));
+      return;
     }
     if (event.type === 'message:read' && event.conversationId === id && Array.isArray(event.messageIds)) {
       const messageIds = event.messageIds;
@@ -295,9 +332,11 @@ export default function ConversationScreen() {
     try {
       // Persist before any network request so a process death or lost response
       // cannot erase the user's message or change its idempotency key.
-      const queued = await enqueueChatMessage({ ownerId: user.id, conversationId: id, body, operationId });
+      const replyTarget = replyingTo;
+      const queued = await enqueueChatMessage({ ownerId: user.id, conversationId: id, body, replyToMessageId: replyTarget?.id ?? null, operationId });
       persisted = true;
-      const optimistic: ScreenMessage = { id: `pending-${queued.operationId}`, conversationId: id, senderId: user.id, body: queued.body, createdAt: new Date(queued.createdAt).toISOString(), outboxAttempts: queued.attempts, outboxLastError: queued.lastError };
+      setReplyingTo(null);
+      const optimistic: ScreenMessage = { id: `pending-${queued.operationId}`, conversationId: id, senderId: user.id, body: queued.body, replyToMessageId: queued.replyToMessageId, replyToMessage: replyTarget ? { id: replyTarget.id, senderId: replyTarget.senderId, body: replyTarget.body ?? '', deletedAt: replyTarget.deletedAt ?? null, createdAt: replyTarget.createdAt } : null, createdAt: new Date(queued.createdAt).toISOString(), outboxAttempts: queued.attempts, outboxLastError: queued.lastError };
       setMessages((current) => current.some((message) => message.id === optimistic.id) ? current : [...current, optimistic]);
       if (!isOnline) {
         showToast('حُفظت الرسالة', 'لا يوجد اتصال حاليًا. حُفظت الرسالة على هذا الجهاز وستُرسل عند عودة الاتصال.', 'success');
@@ -354,13 +393,14 @@ export default function ConversationScreen() {
   }, [user?.id]);
   const queueAndTryMedia = useCallback(async (kind: ChatMediaKind, asset: { uri: string; fileName: string; mimeType: string }) => {
     if (!accessToken || !id || !user?.id) return;
-    const queued = await enqueueChatMedia({ ownerId: user.id, conversationId: id, kind, ...asset, operationId: createChatMediaOperationId(kind) });
+    const queued = await enqueueChatMedia({ ownerId: user.id, conversationId: id, kind, ...asset, replyToMessageId: replyingTo?.id ?? null, operationId: createChatMediaOperationId(kind) });
+    setReplyingTo(null);
     setPendingMediaCount(current => current + 1);
     await flushMediaOutbox();
     const remaining = await listChatMediaOutbox(user.id);
     setPendingMediaCount(remaining.length);
     if (remaining.some(item => item.operationId === queued.operationId)) showToast('حُفظ المرفق للإرسال', 'حُفظ المرفق داخل التطبيق، وستتم إعادة المحاولة عند توفر الاتصال.', 'success');
-  }, [accessToken, flushMediaOutbox, id, user?.id]);
+  }, [accessToken, flushMediaOutbox, id, replyingTo?.id, user?.id]);
   const chooseAndSendImage = useCallback(async () => {
     if (!accessToken || !id || !user?.id || uploadingImage) return;
     setUploadingImage(true);
@@ -427,6 +467,34 @@ export default function ConversationScreen() {
         : row)))
       .catch((e) => showToast('تعذر تحديث الرسالة', e instanceof Error ? e.message : 'حاول مرة أخرى.', 'error'));
   }, [accessToken, csrfToken, id]);
+  const toggleMessageReaction = useCallback(async (message: ScreenMessage, emoji: string, active: boolean) => {
+    if (!accessToken || !id || message.id.startsWith('pending-') || message.deletedAt) return;
+    try {
+      await setMessageReaction(id, message.id, emoji, active, accessToken, csrfToken);
+      setMessages((current) => current.map((row) => {
+        if (row.id !== message.id) return row;
+        const reactions = [...(row.reactions ?? [])];
+        const index = reactions.findIndex((reaction) => reaction.emoji === emoji);
+        if (active) {
+          if (index >= 0) reactions[index] = { ...reactions[index], count: reactions[index].count + (reactions[index].reactedByMe ? 0 : 1), reactedByMe: true };
+          else reactions.push({ emoji, count: 1, reactedByMe: true });
+        } else if (index >= 0) {
+          const count = Math.max(0, reactions[index].count - (reactions[index].reactedByMe ? 1 : 0));
+          if (count === 0) reactions.splice(index, 1);
+          else reactions[index] = { ...reactions[index], count, reactedByMe: false };
+        }
+        return { ...row, reactions };
+      }));
+    } catch (error) {
+      showToast('تعذر تحديث التفاعل', error instanceof Error ? error.message : 'حاول مرة أخرى.', 'error');
+    }
+  }, [accessToken, csrfToken, id]);
+
+  // Stable reference so memoized message rows are not re-rendered on every list render.
+  const handleToggleReaction = useCallback((message: ScreenMessage, emoji: string, active: boolean) => {
+    void toggleMessageReaction(message, emoji, active);
+  }, [toggleMessageReaction]);
+
   const confirmDeleteOwnMessage = useCallback((message: ScreenMessage) => {
     if (!accessToken || !id || message.senderId !== user?.id) return;
     confirmAlert('حذف الرسالة؟', 'سيتم حذف محتوى الرسالة من المحادثة.', [
@@ -447,18 +515,86 @@ export default function ConversationScreen() {
     setActionMessage(message);
   }, [accessToken, id]);
   const normalizedSearch = messageSearch.trim().toLocaleLowerCase();
+  const updateConversationFlags = useCallback(async (flags: { pinned?: boolean; archived?: boolean; mutedUntil?: string | null }) => {
+    const token = accessTokenRef.current;
+    if (!token || !id || savingConversationFlags) return;
+    setSavingConversationFlags(true);
+    try {
+      await setConversationFlags(id, flags, token, csrfToken);
+      const changedAt = new Date().toISOString();
+      setConversation(previous => previous ? {
+        ...previous,
+        mySettings: {
+          ...(previous.mySettings ?? {}),
+          ...(flags.pinned !== undefined ? { pinnedAt: flags.pinned ? changedAt : null } : {}),
+          ...(flags.archived !== undefined ? { archivedAt: flags.archived ? changedAt : null } : {}),
+          ...(flags.mutedUntil !== undefined ? { mutedUntil: flags.mutedUntil } : {}),
+        },
+      } : previous);
+      showToast('تم تحديث المحادثة', 'تم حفظ إعدادات المحادثة.', 'success');
+    } catch (error) {
+      showToast('تعذر تحديث المحادثة', error instanceof Error ? error.message : 'حاول مرة أخرى.', 'error');
+    } finally {
+      setSavingConversationFlags(false);
+    }
+  }, [id, csrfToken, savingConversationFlags]);
   const visibleMessages = normalizedSearch ? messages.filter(message => (message.body || '').toLocaleLowerCase().includes(normalizedSearch)) : messages;
   const other = conversation && user ? (conversation.buyerId === user.id ? conversation.seller : conversation.buyer) : null;
+  const contextTitle = conversation?.context?.title || conversation?.ad?.title || conversation?.serviceRequest?.listing?.title;
+  const mutedUntil = conversation?.mySettings?.mutedUntil;
+  const isMuted = Boolean(mutedUntil && Date.parse(mutedUntil) > Date.now());
+  const otherPresence = conversation?.otherPartyPresence;
+  const presenceLabel = otherPresence?.online
+    ? 'متصل الآن'
+    : otherPresence?.lastSeenAt
+      ? `آخر ظهور ${new Date(otherPresence.lastSeenAt).toLocaleString('ar-PS', { dateStyle: 'short', timeStyle: 'short' })}`
+      : otherPresence
+        ? 'غير متصل'
+        : '';
   return <ScreenFrame><KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <ActionSheet
+      visible={conversationActionsOpen}
+      title="خيارات المحادثة"
+      description="إدارة المحادثة أو الانتقال إلى ملف الطرف الآخر."
+      onClose={() => setConversationActionsOpen(false)}
+      options={[
+        ...(other?.id ? [{ key: 'profile', label: 'عرض الملف الشخصي', onPress: () => pushOnce({ pathname: '/profile/[id]', params: { id: other.id } }) }] : []),
+        { key: 'pin', label: conversation?.mySettings?.pinnedAt ? 'إلغاء تثبيت المحادثة' : 'تثبيت المحادثة', onPress: () => void updateConversationFlags({ pinned: !conversation?.mySettings?.pinnedAt }) },
+        { key: 'archive', label: conversation?.mySettings?.archivedAt ? 'إلغاء أرشفة المحادثة' : 'أرشفة المحادثة', onPress: () => void updateConversationFlags({ archived: !conversation?.mySettings?.archivedAt }) },
+        { key: 'mute', label: isMuted ? 'تشغيل إشعارات المحادثة' : 'كتم المحادثة لمدة 8 ساعات', onPress: () => void updateConversationFlags({ mutedUntil: isMuted ? null : new Date(Date.now() + 8 * 60 * 60 * 1000).toISOString() }) },
+      ]}
+    />
+    <ActionSheet
+      visible={composerActionsOpen}
+      title="إضافة إلى المحادثة"
+      description="اختر نوع المرفق. سيُحفظ للإرسال عند انقطاع الاتصال."
+      onClose={() => setComposerActionsOpen(false)}
+      options={[
+        { key: 'image', label: 'إرسال صورة', onPress: () => void chooseAndSendImage() },
+        { key: 'file', label: 'إرسال ملف', onPress: () => void chooseAndSendFile() },
+        { key: 'audio', label: isRecordingAudio ? 'إيقاف التسجيل الصوتي وإرساله' : 'تسجيل رسالة صوتية', onPress: () => void toggleAudioRecording() },
+      ]}
+    />
+    <ActionSheet
+      visible={quickRepliesOpen}
+      title="الردود السريعة"
+      description="اختر ردًا محفوظًا لإضافته إلى محرر الرسالة."
+      onClose={() => setQuickRepliesOpen(false)}
+      options={(quickReplies.length ? quickReplies : DEFAULT_QUICK_REPLIES).map((item) => ({ key: item.id, label: item.title, onPress: () => setDraft(current => current ? `${current} ${item.body}` : item.body) }))}
+    />
     <ActionSheet
       visible={Boolean(actionMessage)}
       title="خيارات الرسالة"
       description="اختر إجراءً لإدارة الرسالة."
       onClose={() => setActionMessage(null)}
       options={actionMessage ? [
-        { key: 'pin', label: actionMessage.isPinned ? 'إلغاء التثبيت' : 'تثبيت', onPress: () => toggleMessageMark(actionMessage, 'pin') },
-        { key: 'star', label: actionMessage.isStarredByMe ? 'إزالة من المفضلة' : 'إضافة للمفضلة', onPress: () => toggleMessageMark(actionMessage, 'star') },
-        ...(actionMessage.senderId === user?.id ? [{ key: 'delete', label: 'حذف الرسالة', tone: 'danger' as const, onPress: () => confirmDeleteOwnMessage(actionMessage) }] : []),
+        ...(!actionMessage.deletedAt && !actionMessage.id.startsWith('pending-') ? [
+          { key: 'reply', label: 'الرد على هذه الرسالة', onPress: () => setReplyingTo(actionMessage) },
+          ...(['👍', '❤️', '😂', '😮', '😢', '🙏'] as const).map((emoji) => ({ key: `reaction-${emoji}`, label: `${emoji} ${actionMessage.reactions?.some((reaction) => reaction.emoji === emoji && reaction.reactedByMe) ? 'إزالة التفاعل' : 'تفاعل'}`, onPress: () => void toggleMessageReaction(actionMessage, emoji, !actionMessage.reactions?.some((reaction) => reaction.emoji === emoji && reaction.reactedByMe)) })),
+          { key: 'pin', label: actionMessage.isPinned ? 'إلغاء التثبيت' : 'تثبيت', onPress: () => toggleMessageMark(actionMessage, 'pin') },
+          { key: 'star', label: actionMessage.isStarredByMe ? 'إزالة من المفضلة' : 'إضافة للمفضلة', onPress: () => toggleMessageMark(actionMessage, 'star') },
+        ] : []),
+        ...(actionMessage.senderId === user?.id && !actionMessage.deletedAt && !actionMessage.id.startsWith('pending-') ? [{ key: 'delete', label: 'حذف الرسالة', tone: 'danger' as const, onPress: () => confirmDeleteOwnMessage(actionMessage) }] : []),
       ] : []}
     />
     <View style={styles.header}>
@@ -470,15 +606,33 @@ export default function ConversationScreen() {
       >
         <Text style={styles.link}>رجوع</Text>
       </Pressable>
-      <View style={styles.headerCenter}>
-        <Text numberOfLines={1} style={styles.heading}>{other?.name || 'المحادثة'}</Text>
-        {conversation?.ad?.title ? (
-          <Text numberOfLines={1} style={styles.context}>{conversation.ad.title}</Text>
-        ) : null}
-      </View>
+      <Pressable
+        onPress={() => other?.id && pushOnce({ pathname: '/profile/[id]', params: { id: other.id } })}
+        accessibilityRole="button"
+        accessibilityLabel={`عرض الملف الشخصي لـ ${other?.name || 'الطرف الآخر'}`}
+        style={({ pressed }) => [styles.headerCenter, pressed && styles.pressed]}
+      >
+        <Avatar uri={other?.avatarUrl} name={other?.name} size="sm" />
+        <View style={styles.headerText}>
+          <Text numberOfLines={1} style={styles.heading}>{other?.name || 'المحادثة'}</Text>
+          {other && presenceLabel ? <Text numberOfLines={1} style={[styles.presence, otherPresence?.online && { color: colors.success }]}>{presenceLabel}</Text> : null}
+          {contextTitle ? <Text numberOfLines={1} style={styles.context}>{`بخصوص: ${contextTitle}`}</Text> : null}
+        </View>
+      </Pressable>
+      <Pressable
+        onPress={() => setConversationActionsOpen(true)}
+        accessibilityRole="button"
+        accessibilityLabel="خيارات المحادثة"
+        accessibilityState={{ disabled: savingConversationFlags }}
+        disabled={savingConversationFlags}
+        style={({ pressed }) => [styles.headerBtn, pressed && styles.pressed]}
+      >
+        <Text style={styles.link}>خيارات</Text>
+      </Pressable>
       <Pressable
         onPress={() => setSearchOpen(value => !value)}
         accessibilityRole="button"
+        accessibilityLabel={searchOpen ? 'إغلاق البحث' : 'بحث في الرسائل'}
         style={({ pressed }) => [styles.headerBtn, pressed && styles.pressed]}
       >
         <Text style={styles.link}>{searchOpen ? 'إغلاق' : 'بحث'}</Text>
@@ -494,11 +648,15 @@ export default function ConversationScreen() {
           onRetry={retryFailedMessage}
           onDiscard={confirmDiscardFailedMessage}
           onPlayAudio={playChatAudio}
+          onToggleReaction={handleToggleReaction}
           playingAudioUrl={playingAudioUrl}
           audioBuffering={audioPlayerStatus.isBuffering}
+          audioPlaying={playingAudioUrl === item.audioUrl && audioPlayerStatus.playing}
+          audioCurrentTime={playingAudioUrl === item.audioUrl ? audioPlayerStatus.currentTime : 0}
+          audioDuration={playingAudioUrl === item.audioUrl ? audioPlayerStatus.duration : 0}
         />
       )} />
-      <>{pendingMediaCount > 0 ? <Text style={styles.pendingMedia}>مرفقات محفوظة للإرسال: {pendingMediaCount}</Text> : null}<View style={styles.composer}><Pressable accessibilityRole="button" disabled={uploadingImage || !accessToken} onPress={() => void chooseAndSendImage()} style={[styles.attach, uploadingImage && styles.disabled]}><Text style={styles.attachText}>{uploadingImage ? '…' : '＋ صورة'}</Text></Pressable><Pressable accessibilityRole="button" disabled={uploadingImage || !accessToken} onPress={() => void chooseAndSendFile()} style={[styles.attach, uploadingImage && styles.disabled]}><Text style={styles.attachText}>＋ ملف</Text></Pressable><Pressable accessibilityRole="button" disabled={uploadingImage || !accessToken} onPress={() => void toggleAudioRecording()} style={[styles.attach, isRecordingAudio && styles.recording, uploadingImage && styles.disabled]}><Text style={styles.attachText}>{isRecordingAudio ? '■ إيقاف' : '♫ صوت'}</Text></Pressable><TextInput allowFontScaling maxFontSizeMultiplier={1.3} value={draft} onChangeText={setDraft} placeholder="اكتب رسالتك…" placeholderTextColor={colors.muted} multiline maxLength={2000} textAlign="right" style={styles.input} accessibilityLabel="نص الرسالة"/><Pressable accessibilityRole="button" disabled={!draft.trim() || sending} onPress={() => void submit()} style={[styles.send, (!draft.trim() || sending) && styles.disabled]}><Text style={styles.sendText}>{sending ? '…' : 'إرسال'}</Text></Pressable></View></>
+      <>{pendingMediaCount > 0 ? <Text style={styles.pendingMedia}>مرفقات محفوظة للإرسال: {pendingMediaCount}</Text> : null}{replyingTo ? <View style={styles.replyingBanner}><View style={styles.replyingText}><Text style={styles.replyingTitle}>الرد على رسالة</Text><Text numberOfLines={1} style={styles.replyingBody}>{replyingTo.deletedAt ? 'رسالة محذوفة' : replyingTo.body || 'رسالة أو مرفق'}</Text></View><Pressable accessibilityRole="button" accessibilityLabel="إلغاء الرد" onPress={() => setReplyingTo(null)} style={styles.replyingClose}><Text style={styles.replyingCloseText}>×</Text></Pressable></View> : null}<View style={styles.composer}><Pressable accessibilityRole="button" accessibilityLabel="إضافة صورة أو ملف أو تسجيل صوتي" disabled={!accessToken || uploadingImage} onPress={() => isRecordingAudio ? void toggleAudioRecording() : setComposerActionsOpen(true)} style={[styles.attach, (uploadingImage || isRecordingAudio) && styles.disabled]}><Text style={styles.attachText}>{uploadingImage ? '…' : isRecordingAudio ? '■' : '＋'}</Text></Pressable><Pressable accessibilityRole="button" accessibilityLabel="الردود السريعة" onPress={() => setQuickRepliesOpen(true)} style={styles.quickReplyButton}><Text style={styles.quickReplyText}>رد</Text></Pressable><TextInput allowFontScaling maxFontSizeMultiplier={1.3} value={draft} onChangeText={setDraft} placeholder="اكتب رسالتك…" placeholderTextColor={colors.muted} multiline maxLength={2000} textAlign="right" style={styles.input} accessibilityLabel="نص الرسالة"/><Pressable accessibilityRole="button" accessibilityLabel="إرسال الرسالة" disabled={!draft.trim() || sending} onPress={() => void submit()} style={[styles.send, (!draft.trim() || sending) && styles.disabled]}><Text style={styles.sendText}>{sending ? '…' : 'إرسال'}</Text></Pressable></View></>
     </>}
   </KeyboardAvoidingView></ScreenFrame>;
 }
@@ -518,18 +676,25 @@ const createThemeStyles = (colors: ColorPalette) => StyleSheet.create({
     ...elevation.xs,
   },
   headerBtn: {
-    minWidth: 52,
+    minWidth: 44,
     minHeight: sizes.touchTarget,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: spacing.sm,
+    paddingHorizontal: spacing.xs,
     borderRadius: radius.sm,
     backgroundColor: colors.brandSoft,
   },
-  headerCenter: { flex: 1, alignItems: 'flex-start', gap: spacing.xxs },
+  headerCenter: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  headerText: { flex: 1, minWidth: 0, alignItems: 'flex-start', gap: spacing.xxs },
   heading: {
     ...typography.subtitle,
     color: colors.ink,
+    textAlign: 'right',
+    width: '100%',
+  },
+  presence: {
+    ...typography.caption,
+    color: colors.muted,
     textAlign: 'right',
     width: '100%',
   },
@@ -617,6 +782,14 @@ const createThemeStyles = (colors: ColorPalette) => StyleSheet.create({
     fontWeight: fontWeights.bold,
     color: colors.brand,
   },
+  replyingBanner: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginHorizontal: spacing.md, marginTop: spacing.sm, padding: spacing.sm, borderRadius: radius.md, borderWidth: 1, borderColor: colors.brand, backgroundColor: colors.brandSoft },
+  replyingText: { flex: 1, minWidth: 0, gap: 2 },
+  replyingTitle: { color: colors.brandOnSoft, fontSize: fontSizes[11], fontWeight: fontWeights.bold, textAlign: 'right' },
+  replyingBody: { color: colors.ink, fontSize: fontSizes[12], textAlign: 'right' },
+  replyingClose: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center', borderRadius: radius.pill },
+  replyingCloseText: { color: colors.brand, fontSize: fontSizes[22] },
+  quickReplyButton: { minHeight: 44, minWidth: 44, alignItems: 'center', justifyContent: 'center', paddingHorizontal: spacing.xs, borderRadius: radius.md, backgroundColor: colors.brandSoft },
+  quickReplyText: { color: colors.brandOnSoft, fontSize: fontSizes[12], fontWeight: fontWeights.bold },
   pendingMedia: {
     fontSize: fontSizes[11],
     color: colors.brand,

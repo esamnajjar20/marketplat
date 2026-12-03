@@ -196,20 +196,28 @@ export async function markCachedChatMessageDeleted(
   if (!ownerId.trim() || !conversationId.trim() || !messageId.trim()) return;
   try {
     const db = await database();
-    const row = await db.getFirstAsync<CachedMessageRow>(
+    const rows = await db.getAllAsync<CachedMessageRow>(
       `SELECT message_id, value_json, created_at FROM chat_message_cache
-       WHERE owner_id = ? AND conversation_id = ? AND message_id = ? LIMIT 1`,
-      ownerId, conversationId, messageId,
+       WHERE owner_id = ? AND conversation_id = ?`,
+      ownerId, conversationId,
     );
-    if (!row || row.value_json.length > MAX_MESSAGE_JSON_CHARS) return;
-    const parsed: unknown = JSON.parse(row.value_json);
-    if (!validMessage(parsed)) return;
-    const redacted: ChatMessage = { ...parsed, body: '', imageUrl: null, audioUrl: null, fileUrl: null, fileName: null, fileMimeType: null, fileSize: null, deletedAt };
-    await db.runAsync(
-      `UPDATE chat_message_cache SET value_json = ?
-       WHERE owner_id = ? AND conversation_id = ? AND message_id = ?`,
-      JSON.stringify(redacted), ownerId, conversationId, messageId,
-    );
+    for (const row of rows) {
+      if (row.value_json.length > MAX_MESSAGE_JSON_CHARS) continue;
+      const parsed: unknown = JSON.parse(row.value_json);
+      if (!validMessage(parsed)) continue;
+      let updated: ChatMessage | null = null;
+      if (parsed.id === messageId) {
+        updated = { ...parsed, body: '', imageUrl: null, audioUrl: null, fileUrl: null, fileName: null, fileMimeType: null, fileSize: null, reactions: [], deletedAt };
+      } else if (parsed.replyToMessageId === messageId && parsed.replyToMessage) {
+        updated = { ...parsed, replyToMessage: { ...parsed.replyToMessage, body: '', deletedAt } };
+      }
+      if (!updated) continue;
+      await db.runAsync(
+        `UPDATE chat_message_cache SET value_json = ?
+         WHERE owner_id = ? AND conversation_id = ? AND message_id = ?`,
+        JSON.stringify(updated), ownerId, conversationId, row.message_id,
+      );
+    }
   } catch {
     // Deletion propagation is best-effort; the next authorized REST sync is authoritative.
   }

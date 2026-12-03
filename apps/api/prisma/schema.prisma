@@ -170,6 +170,7 @@ model User {
   messagesSent              Message[]                 @relation("MessagesSent")
   messagePins               MessagePin[]              @relation("MessagePins")
   messageStars              MessageStar[]             @relation("MessageStars")
+  messageReactions          MessageReaction[]         @relation("MessageReactions")
   notifications             Notification[]
   notificationEmailFallbackLimit NotificationEmailFallbackLimit?
   pushSubscriptions         PushSubscription[]
@@ -1584,6 +1585,8 @@ model Message {
   fileName          String?
   fileMimeType      String?
   fileSize          Int?
+  // Optional reply reference. A deleted source message is retained as a soft-deleted row.
+  replyToMessageId  String?
   readAt            DateTime?
   // Soft-delete: set by the sender via DELETE /conversations/:id/messages/:messageId.
   // The row is kept (not physically removed) so the other party's thread
@@ -1599,6 +1602,9 @@ model Message {
   sender            User          @relation("MessagesSent", fields: [senderId], references: [id], onDelete: Cascade)
   pin               MessagePin?   @relation("MessagePin")
   stars             MessageStar[] @relation("MessageStars")
+  reactions         MessageReaction[] @relation("MessageReactions")
+  replyToMessage   Message?      @relation("MessageReplies", fields: [replyToMessageId], references: [id], onDelete: SetNull)
+  replies           Message[]     @relation("MessageReplies")
 
   @@unique([senderId, clientOperationId])
   @@index([conversationId, createdAt, id])
@@ -1608,6 +1614,7 @@ model Message {
   // IS NULL, sent by the other party), which [conversationId,
   // createdAt] above doesn't cover.
   @@index([conversationId, senderId, readAt])
+  @@index([replyToMessageId])
   @@map("messages")
 }
 
@@ -1632,6 +1639,20 @@ model MessageStar {
   @@id([messageId, userId])
   @@index([userId, createdAt])
   @@map("message_stars")
+}
+
+model MessageReaction {
+  messageId String
+  userId    String
+  emoji     String   @db.VarChar(16)
+  createdAt DateTime @default(now())
+  message   Message  @relation("MessageReactions", fields: [messageId], references: [id], onDelete: Cascade)
+  user      User     @relation("MessageReactions", fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([messageId, userId, emoji])
+  @@index([messageId, emoji])
+  @@index([userId, createdAt])
+  @@map("message_reactions")
 }
 
 model Notification {
