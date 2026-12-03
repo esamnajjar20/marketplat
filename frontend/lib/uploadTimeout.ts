@@ -10,7 +10,7 @@
  * دالة صرفة (بلا وصول إلى الشبكة أو DOM) كي يسهل اختبارها.
  */
 
-export const UPLOAD_TIMEOUT_CEILING_MS = 4 * 60 * 1000;
+export const UPLOAD_TIMEOUT_CEILING_MS = 10 * 60 * 1000;
 const UPLOAD_OVERHEAD_MS = 10_000;
 const DEFAULT_BASE_TIMEOUT_MS = 30_000;
 

@@ -13,6 +13,21 @@ export type AdWithAuthor = Prisma.AdGetPayload<{
   };
 }>;
 
+/** Detail-only projection joins public-owner security state without extra reads. */
+export const adPublicDetailWithRelations = {
+  user: { select: { id: true, name: true, city: true, avatarUrl: true, isActive: true } },
+  category: { select: { id: true, name: true, nameAr: true } },
+  sellerProfile: {
+    select: {
+      verified: true, averageRating: true, totalRatings: true, suspended: true,
+      user: { select: { isActive: true } },
+    },
+  },
+  store: { select: { id: true, name: true, slug: true, logoUrl: true, status: true } },
+} satisfies Prisma.AdInclude;
+
+export type AdPublicDetail = Prisma.AdGetPayload<{ include: typeof adPublicDetailWithRelations }>;
+
 const adWithRelations = {
   user: { select: { id: true, name: true, city: true, avatarUrl: true } },
   category: { select: { id: true, name: true, nameAr: true } },
@@ -367,6 +382,9 @@ export const adsRepository = {
 
   findById: async (id: string): Promise<AdWithAuthor | null> =>
     prisma.ad.findUnique({ where: { id }, include: adWithRelations }),
+
+  findPublicDetailById: (id: string): Promise<AdPublicDetail | null> =>
+    prisma.ad.findUnique({ where: { id }, include: adPublicDetailWithRelations }),
 
   // (dashboard stats, superseded): DashboardStats.tsx
   // previously computed activeAds/soldAds/totalViews by fetching up to

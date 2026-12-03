@@ -16,7 +16,7 @@
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { renderWithProviders as render } from '@/test-support/render';
-import { screen } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import { setupUser } from '@/test-support/user-event';
 import { ChatWindow } from '@/components/messages/ChatWindow';
 import { useConversation, useMessages } from '@/hooks/queries/useConversations';
@@ -122,6 +122,17 @@ beforeEach(() => {
 });
 
 describe('ChatWindow', () => {
+  it('opens the thread at the newest position and keeps a native vertical touch scroll surface', async () => {
+    render(<ChatWindow conversationId="conv-1" />);
+    const log = screen.getByRole('log', { name: 'سجل الرسائل' });
+    Object.defineProperty(log, 'scrollHeight', { configurable: true, value: 1400 });
+    Object.defineProperty(log, 'clientHeight', { configurable: true, value: 600 });
+
+    await waitFor(() => expect(log.scrollTop).toBe(1400));
+    expect(log.className).toContain('touch-pan-y');
+    expect(log.className).toContain('overscroll-y-contain');
+  });
+
   it('shows a loading spinner while the conversation is loading', () => {
     mockUseConversation.mockReturnValue({ data: undefined, isLoading: true, isError: false } as never);
     render(<ChatWindow conversationId="conv-1" />);

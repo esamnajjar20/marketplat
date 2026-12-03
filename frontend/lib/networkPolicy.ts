@@ -65,10 +65,13 @@ function getTier(
   const effectiveType = conn?.effectiveType?.toLowerCase();
   const downlink = conn?.downlink;
 
+  const rtt = conn?.rtt;
+
   if (
     effectiveType === 'slow-2g' ||
     effectiveType === '2g' ||
     (typeof downlink === 'number' && downlink > 0 && downlink < 0.4) ||
+    (typeof rtt === 'number' && rtt >= 2000) ||
     (avgMs != null && avgMs >= 4000)
   ) {
     return 'very-slow';
@@ -77,6 +80,7 @@ function getTier(
   if (
     effectiveType === '3g' ||
     (typeof downlink === 'number' && downlink > 0 && downlink < 1.5) ||
+    (typeof rtt === 'number' && rtt >= 800) ||
     (avgMs != null && avgMs >= 1800) ||
     quality === 'slow'
   ) {
@@ -137,11 +141,11 @@ export function getNetworkPolicy(): NetworkPolicy {
       rttMs: conn?.rtt ?? avgMs,
       consecutiveFailures: failures,
       allowPrefetch: false,
-      allowBackgroundWarming: failures < 3 && !saveData,
+      allowBackgroundWarming: false,
       allowBackgroundSync: true,
       allowOriginalImages: false,
       pageSizeMultiplier: 0.4,
-      maxPrefetchDistancePx: 100,
+      maxPrefetchDistancePx: 0,
       maxPrefetchConcurrency: 0,
       queueConcurrency: 1,
       uploadConcurrency: 1,
@@ -207,18 +211,20 @@ export function getNetworkPolicy(): NetworkPolicy {
     downlinkMbps: conn?.downlink ?? null,
     rttMs: conn?.rtt ?? avgMs,
     consecutiveFailures: failures,
-    allowPrefetch: !saveData,
-    allowBackgroundWarming: failures < 3 && !saveData,
+    // Unknown is intentionally conservative: do not spend bandwidth on
+    // speculative work until a real request/connection sample is available.
+    allowPrefetch: false,
+    allowBackgroundWarming: false,
     allowBackgroundSync: true,
     allowOriginalImages: false,
-    pageSizeMultiplier: 0.8,
-    maxPrefetchDistancePx: 500,
-    maxPrefetchConcurrency: saveData ? 0 : 1,
+    pageSizeMultiplier: 0.65,
+    maxPrefetchDistancePx: 0,
+    maxPrefetchConcurrency: 0,
     queueConcurrency: 1,
     uploadConcurrency: 1,
     uploadTimeoutMs: 35_000,
-    uploadRetryDelaysMs: [2000],
-    requestTimeoutMs: 18_000,
+    uploadRetryDelaysMs: [],
+    requestTimeoutMs: 25_000,
   };
 }
 

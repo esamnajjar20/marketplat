@@ -21,6 +21,7 @@ import {
   listExhaustedMutations,
   retryExhaustedMutation,
   claimMutation,
+  renewMutationLease,
   markMutationFailed,
   acknowledgeMutation,
   clearMutationOutbox,
@@ -344,5 +345,22 @@ describe('acknowledge / retry / discard / clear', () => {
     expect(list).toHaveLength(1);
     expect(list[0].id).toBe(b.id);
     expect(list[0].state).toBe('processing');
+  });
+});
+
+
+describe('renewMutationLease', () => {
+  beforeEach(async () => { (await mock)._clearAll(); });
+
+  it('renews only a live lease owned by the same worker', async () => {
+    const item = input();
+    await enqueueMutation(item);
+    await claimMutation(item.id, 'worker-a', 30_000, OWNER);
+    const raw = await rawDb();
+    const before = raw.prepare('SELECT lease_until FROM mutation_outbox WHERE id=?').get(item.id) as { lease_until: number };
+    expect(await renewMutationLease(item.id, 'worker-a', 90_000)).toBe(true);
+    const after = raw.prepare('SELECT lease_until FROM mutation_outbox WHERE id=?').get(item.id) as { lease_until: number };
+    expect(after.lease_until).toBeGreaterThan(before.lease_until);
+    expect(await renewMutationLease(item.id, 'worker-b', 90_000)).toBe(false);
   });
 });

@@ -47,6 +47,7 @@ import { toast } from 'sonner';
 import { isNativePlatform } from '@/lib/capacitor/platform';
 import { takeOrPickNativePhoto } from '@/lib/capacitor/nativeCamera';
 import { compressImageForPublish } from '@/lib/imageOffline';
+import { getNetworkPolicy } from '@/lib/networkPolicy';
 
 /** فوق هذا الحجم نصغّر الصورة قبل الرفع حتى لو كانت ضمن الحد المسموح. */
 const PREUPLOAD_COMPRESS_ABOVE_BYTES = 1.5 * 1024 * 1024;
@@ -226,12 +227,13 @@ export function ImageUpload({
       const prepared: File[] = [];
       for (const f of candidates.slice(0, slotsLeft)) {
         try {
-          // FIX WEAK-NET-IMAGE-01: كنا نضغط فقط ما يتجاوز الحد (5MB) أو HEIC، فصورة
-          // 4.8MB من الهاتف تُرفع كما هي على 2G/3G وتفشل بالمهلة. compressImageForPublish
-          // تتجاوز تلقائيًا الصور ≤ 1.5MB وتعيد الأصل إن لم يصغر الناتج، فاستدعاؤها
-          // لكل ملف كبير آمن. ضغط الصور الأصغر من الحد اختياري: فشله لا يرفض الملف.
+          // نطبق ميزانية حجم متكيفة مع الشبكة حتى على الصور التي تقل عن الحد العام 5MB.
+          // دالة الضغط لا تغيّر الصورة إذا كانت ضمن ميزانية فئة الاتصال الحالية.
           const needsCompression = f.size > maxBytes || f.type === 'image/heic' || f.type === 'image/heif';
-          if (needsCompression || f.size > PREUPLOAD_COMPRESS_ABOVE_BYTES) {
+          const tier = getNetworkPolicy().tier;
+          const weakLink = tier === 'very-slow' || tier === 'slow' || tier === 'unknown';
+          const shouldOptimize = needsCompression || f.size > PREUPLOAD_COMPRESS_ABOVE_BYTES || weakLink;
+          if (shouldOptimize) {
             let compressed: File;
             try {
               compressed = await compressImageForPublish(f);

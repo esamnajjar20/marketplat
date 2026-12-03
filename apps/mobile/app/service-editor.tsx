@@ -1,3 +1,4 @@
+import { getMobileImagePickerQuality } from '@/lib/connectivity-state';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { View } from 'react-native';
 import NetInfo from '@react-native-community/netinfo';
@@ -137,7 +138,7 @@ export default function ServiceEditorScreen() {
       if (!permission.granted) throw new Error('اسمح للتطبيق بالوصول إلى الصور.');
       const room = Math.max(0, 10 - selectedImages.length);
       if (!room) throw new Error('وصلت إلى الحد الأقصى وهو 10 صور.');
-      const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsMultipleSelection: true, selectionLimit: room, allowsEditing: false, quality: 0.85 });
+      const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsMultipleSelection: true, selectionLimit: room, allowsEditing: false, quality: getMobileImagePickerQuality() });
       if (result.canceled || !result.assets.length) return;
       const saved = await Promise.all(result.assets.map(async (asset, index) => {
         const mime = asset.mimeType || 'image/jpeg';

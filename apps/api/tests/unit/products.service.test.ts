@@ -92,6 +92,7 @@ describe('productsService', () => {
     (storeFollowersRepository.findUserIdsByStoreId as jest.Mock).mockResolvedValue([]);
     (notificationEvents.onStoreNewProduct as jest.Mock).mockResolvedValue({ count: 0 });
     (promotionsService.getEffectivePrice as jest.Mock).mockResolvedValue(mockEffectivePrice);
+    (promotionsService.getEffectivePriceFromLoadedPromotion as jest.Mock).mockReturnValue(mockEffectivePrice);
     (promotionsService.getEffectivePrices as jest.Mock).mockResolvedValue(new Map());
   });
 
@@ -359,10 +360,11 @@ describe('productsService', () => {
 
   describe('getProductById', () => {
     it('returns the product with effectivePrice and fires a view-count increment', async () => {
-      (productsRepository.findPublicById as jest.Mock).mockResolvedValue({
+      (productsRepository.findPublicDetailById as jest.Mock).mockResolvedValue({
         id: 'product-1',
         status: 'ACTIVE',
-        store: { status: 'ACTIVE', sellerProfile: { suspended: false } },
+        store: { status: 'ACTIVE', sellerProfile: { suspended: false, user: { isActive: true } } },
+        promotions: [],
       });
       (viewsBuffer.increment as jest.Mock).mockResolvedValue(true);
 
@@ -378,14 +380,14 @@ describe('productsService', () => {
     });
 
     it('throws NotFoundError when the product does not exist', async () => {
-      (productsRepository.findPublicById as jest.Mock).mockResolvedValue(null);
+      (productsRepository.findPublicDetailById as jest.Mock).mockResolvedValue(null);
 
       await expect(productsService.getProductById('missing')).rejects.toThrow(NotFoundError);
       expect(viewsBuffer.increment).not.toHaveBeenCalled();
     });
 
     it('throws NotFoundError when the product is soft-deleted', async () => {
-      (productsRepository.findPublicById as jest.Mock).mockResolvedValue({
+      (productsRepository.findPublicDetailById as jest.Mock).mockResolvedValue({
         id: 'product-1',
         status: 'DELETED',
       });
@@ -395,10 +397,11 @@ describe('productsService', () => {
     });
 
     it('does not fail the read when the buffered view increment is unavailable', async () => {
-      (productsRepository.findPublicById as jest.Mock).mockResolvedValue({
+      (productsRepository.findPublicDetailById as jest.Mock).mockResolvedValue({
         id: 'product-1',
         status: 'ACTIVE',
-        store: { status: 'ACTIVE', sellerProfile: { suspended: false } },
+        store: { status: 'ACTIVE', sellerProfile: { suspended: false, user: { isActive: true } } },
+        promotions: [],
       });
       (viewsBuffer.increment as jest.Mock).mockResolvedValue(false);
 

@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import NetInfo from '@react-native-community/netinfo';
-import { setHardOffline } from '@/lib/connectivity-state';
+import { setHardOffline, setMobileNetworkProfile } from '@/lib/connectivity-state';
 
 /**
  * Single source of truth for online/offline across the app.
@@ -19,8 +19,16 @@ function normalize(state: { isConnected: boolean | null; isInternetReachable: bo
   return true;
 }
 
-function track(state: { isConnected: boolean | null }): void {
+function track(state: { isConnected: boolean | null; type?: string | null; details?: unknown }): void {
   setHardOffline(state.isConnected === false);
+  const details = state.details && typeof state.details === 'object'
+    ? state.details as { cellularGeneration?: string | null; isConnectionExpensive?: boolean | null }
+    : {};
+  setMobileNetworkProfile({
+    type: state.type ?? null,
+    cellularGeneration: details.cellularGeneration ?? null,
+    isConnectionExpensive: details.isConnectionExpensive ?? null,
+  });
 }
 
 export function ConnectivityProvider({ children }: { children: ReactNode }) {

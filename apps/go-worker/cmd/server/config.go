@@ -49,6 +49,7 @@ type config struct {
 	OutboxEnabled                     bool
 	PushDispatchEnabled               bool
 	EmailOutboxEnabled                bool
+	EmailOutboxDisabledReason         string
 	NotificationQueueEnabled          bool
 	NativeEmailFallbackEnabled        bool
 	NativeEmailFallbackDisabledReason string
@@ -136,6 +137,10 @@ func loadConfig() (config, error) {
 	if cfg.EmailOutboxEnabled && cfg.EmailOutbox.EncryptionKey == "" {
 		return cfg, errors.New("GO_WORKER_EMAIL_OUTBOX_ENABLED requires EMAIL_OUTBOX_ENCRYPTION_KEY")
 	}
+	if cfg.EmailOutboxEnabled && !cfg.EmailOutbox.ProviderConfigured() {
+		cfg.EmailOutboxEnabled = false
+		cfg.EmailOutboxDisabledReason = "no complete Gmail OAuth, Resend, or SMTP provider is configured; email delivery remains disabled"
+	}
 	if cfg.SearchIndexEnabled, err = envBool("GO_WORKER_SEARCH_INDEX_ENABLED", false); err != nil {
 		return cfg, fmt.Errorf("invalid GO_WORKER_SEARCH_INDEX_ENABLED: %w", err)
 	}
@@ -220,7 +225,10 @@ func loadConfig() (config, error) {
 	}
 
 	if cfg.NotificationQueueEnabled {
-		required := 2
+		// notificationqueue can persist up to three target outcomes concurrently
+		// while its parent/target lease heartbeat needs another connection.
+		// Keep this minimum aligned with targetConcurrency=3 in the worker.
+		required := 4
 		if cfg.OutboxEnabled && cfg.PushDispatchEnabled {
 			required = 5
 		}

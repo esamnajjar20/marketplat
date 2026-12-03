@@ -350,6 +350,9 @@ export const CACHE_TTL = {
   // mutations invalidate the sales query family so a short client cache is safe.
   salesData: cachePolicy('queryDefaults').salesData.staleTimeMs,
   salesList: cachePolicy('queryDefaults').salesList.staleTimeMs,
+  quickReplies: cachePolicy('queryDefaults').quickReplies.staleTimeMs,
+  // Explicit opt-out for workflows that must not reuse cached data.
+  forceFresh: cachePolicy('queryDefaults').forceFresh.staleTimeMs,
   // A user's saved-search list changes only when they explicitly
   // create/delete one — no server-side process mutates it in the
   // background the way a conversation or notification does. Matches
@@ -397,4 +400,5 @@ export const CACHE_TTL = {
 /** Query garbage-collection windows, kept separate from freshness TTLs. */
 export const CACHE_GC_TTL = {
   publicFeatureFlags: cachePolicy('queryDefaults').publicFeatureFlags.gcTimeMs,
+  quickReplies: cachePolicy('queryDefaults').quickReplies.gcTimeMs,
 } as const;

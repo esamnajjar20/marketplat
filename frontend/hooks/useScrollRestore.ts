@@ -37,9 +37,13 @@ export function useScrollRestore(enabled = true, searchParam?: string) {
   // key. Callers that can observe search-param changes (see ScrollRestore) pass
   // them here so both effects re-run and the key follows the full URL.
   const search = searchParam ?? '';
+  // Conversation threads own an inner scroll container. Restoring the document
+  // scroll position on /messages would compete with the chat's bottom anchor
+  // and can make the thread appear at its beginning on mobile WebViews.
+  const isConversationRoute = pathname === '/messages' || pathname.startsWith('/messages/');
 
   useEffect(() => {
-    if (!enabled || typeof window === 'undefined') return;
+    if (!enabled || isConversationRoute || typeof window === 'undefined') return;
 
     const currentSearch = searchParam !== undefined ? search : (window.location.search || '');
     const key = storageKey(pathname, currentSearch);
@@ -117,10 +121,10 @@ export function useScrollRestore(enabled = true, searchParam?: string) {
       window.removeEventListener('pointerdown', stopRestoration, true);
       window.removeEventListener('keydown', stopRestoration, true);
     };
-  }, [pathname, search, enabled, searchParam]);
+  }, [pathname, search, enabled, searchParam, isConversationRoute]);
 
   useEffect(() => {
-    if (!enabled || typeof window === 'undefined') return;
+    if (!enabled || isConversationRoute || typeof window === 'undefined') return;
 
     const currentSearch = searchParam !== undefined ? search : (window.location.search || '');
     const key = storageKey(pathname, currentSearch);
@@ -148,5 +152,5 @@ export function useScrollRestore(enabled = true, searchParam?: string) {
         /* ignore */
       }
     };
-  }, [pathname, search, enabled, searchParam]);
+  }, [pathname, search, enabled, searchParam, isConversationRoute]);
 }

@@ -515,68 +515,38 @@ export const adsService = {
   },
 
   getAdById: async (id: string, viewerIp?: string): Promise<AdWithAuthor> => {
-    const ad = await adsRepository.findById(id);
+    const ad = await adsRepository.findPublicDetailById(id);
     if (!ad || ad.status === 'DELETED') throw new NotFoundError('Ad not found', 'AD_NOT_FOUND');
 
-    // SEC-FIX: findMany's list query already excludes ads from
-    // suspended sellers (see ads.repository.ts), but this direct-by-id
-    // lookup didn't — a suspended seller's ad page stayed fully
-    // viewable/contactable by anyone with (or guessing) its id even
-    // after it had dropped out of every list/search result. findById
-    // here is shared with ownership/edit paths (adsService's update,
-    // delete, image mutation flows) where a suspended seller must
-    // still be able to see their own ad, so the check is scoped to
-    // this public-read path only, not folded into findById itself.
-    // sellerProfileId is nullable on Ad (legacy/edge-case ads with no
-    // linked seller profile) — those have nothing to suspend, so skip.
-    if (ad.sellerProfileId) {
-      const sellerProfile = await sellersRepository.findById(ad.sellerProfileId);
-      if (sellerProfile?.suspended) {
-        throw new ForbiddenError('This account is blocked or unavailable.', 'PUBLIC_ACCOUNT_BLOCKED');
-      }
-      if (sellerProfile) {
-        const sellerOwner = await prisma.user.findUnique({
-          where: { id: sellerProfile.userId },
-          select: { isActive: true },
-        });
-        if (!sellerOwner?.isActive) {
-          throw new ForbiddenError('This account is blocked or unavailable.', 'PUBLIC_ACCOUNT_BLOCKED');
-        }
-      }
-    }
-    // Ads can be created by authorized store members, so check the actual
-    // publisher as well as the owning seller profile above.
-    const publisher = await prisma.user.findUnique({ where: { id: ad.userId }, select: { isActive: true } });
-    if (!publisher?.isActive) {
+    // These checks use the detail projection, so all three states arrive in
+    // one PostgreSQL round-trip while preserving the original authorization
+    // behavior for publisher, seller owner, suspension and store status.
+    if (ad.sellerProfile?.suspended) {
       throw new ForbiddenError('This account is blocked or unavailable.', 'PUBLIC_ACCOUNT_BLOCKED');
     }
-
-    // AUDIT-FIX (store BLOCKED): direct URL must not surface ads of a
-    // blocked/pending store. Personal ads (no storeId) unaffected.
-    if (ad.storeId) {
-      const storeStatus = (ad as { store?: { status?: string } | null }).store?.status;
-      if (storeStatus && storeStatus !== 'ACTIVE') {
-        throw new NotFoundError('Ad not found', 'AD_NOT_FOUND');
-      }
-      // If include omitted store, load status once
-      if (!storeStatus) {
-        const storeRow = await prisma.storeDetails.findUnique({
-          where: { id: ad.storeId },
-          select: { status: true },
-        });
-        if (!storeRow || storeRow.status !== 'ACTIVE') {
-          throw new NotFoundError('Ad not found', 'AD_NOT_FOUND');
-        }
-      }
+    if (ad.sellerProfile && !ad.sellerProfile.user.isActive) {
+      throw new ForbiddenError('This account is blocked or unavailable.', 'PUBLIC_ACCOUNT_BLOCKED');
+    }
+    if (!ad.user.isActive) {
+      throw new ForbiddenError('This account is blocked or unavailable.', 'PUBLIC_ACCOUNT_BLOCKED');
+    }
+    if (ad.storeId && (!ad.store || ad.store.status !== 'ACTIVE')) {
+      throw new NotFoundError('Ad not found', 'AD_NOT_FOUND');
     }
 
     // P-06: buffered view counting — deduped per IP, flushed to DB every 60s
     // Prevents N DB writes per N pageviews; Redis absorbs the burst
     if (viewerIp) {
-      await viewsBuffer.increment('AD', id, viewerIp);
+      // View buffering is best-effort and already catches Redis failures.
+      // Do not hold the public detail response open on a Redis round-trip.
+      void viewsBuffer.increment('AD', id, viewerIp);
     }
 
-    return ad;
+    const { isActive: _publisherActive, ...publicPublisher } = ad.user;
+    const publicSellerProfile = ad.sellerProfile
+      ? (({ suspended: _suspended, user: _sellerOwner, ...fields }) => fields)(ad.sellerProfile)
+      : null;
+    return { ...ad, user: publicPublisher, sellerProfile: publicSellerProfile } as AdWithAuthor;
   },
 
   getMyAds: async (userId: string, query: GetMyAdsQuery): Promise<PaginatedResult<AdListRow>> => {

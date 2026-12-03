@@ -155,6 +155,31 @@ describe('pushService', () => {
       );
     });
 
+    it('limits inline device fan-out to three concurrent sends', async () => {
+      mockFindManyByUserId.mockResolvedValue(Array.from({ length: 8 }, (_, index) => ({
+        id: `sub-${index + 1}`,
+        userId: 'user-1',
+        endpoint: `https://push/${index + 1}`,
+        p256dh: `p${index + 1}`,
+        auth: `a${index + 1}`,
+      })));
+      let active = 0;
+      let maxActive = 0;
+      mockSendNotification.mockImplementation(async () => {
+        active += 1;
+        maxActive = Math.max(maxActive, active);
+        await new Promise(resolve => setTimeout(resolve, 5));
+        active -= 1;
+      });
+      const { pushService } = require('../../src/shared/notifications/pushService');
+
+      await pushService.notifyUser('user-1', payload);
+
+      expect(mockSendNotification).toHaveBeenCalledTimes(8);
+      expect(maxActive).toBeLessThanOrEqual(3);
+      expect(maxActive).toBeGreaterThan(1);
+    });
+
     it('does not throw when a send fails with a non-Gone error, and logs it as a warning', async () => {
       mockFindManyByUserId.mockResolvedValue([
         { id: 'sub-1', userId: 'user-1', endpoint: 'https://push/1', p256dh: 'p1', auth: 'a1' },

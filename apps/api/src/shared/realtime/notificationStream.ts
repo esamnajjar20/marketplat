@@ -67,6 +67,10 @@ const REPLAY_READ_TIMEOUT_MS = 1_500;
  * If exceeded, the client is forced to resync from the durable API instead of
  * allowing a slow connection to grow an unbounded in-memory queue. */
 const MAX_PENDING_EVENTS = 250;
+const MAX_PENDING_BYTES = 256 * 1024;
+/** Per-socket output bounds after replay has completed. */
+const MAX_CLIENT_OUTBOUND_EVENTS = 100;
+const MAX_CLIENT_OUTBOUND_BYTES = 256 * 1024;
 
 type Client = {
   res: Response;
@@ -74,6 +78,7 @@ type Client = {
   /** False while the replay for a reconnect is being written; live events queue in `pending` meanwhile. */
   ready: boolean;
   pending: Array<{ id?: string; payload: LiveStreamEvent }>;
+  pendingBytes: number;
   pendingOverflowed: boolean;
   /** Highest id written to this client — drops duplicates between replay and live. */
   lastSentId?: string;
@@ -85,6 +90,11 @@ type Client = {
    * the same as real arrival order under Promise.all).
    */
   duringReplay: boolean;
+  outbound: Array<{ frame: string; bytes: number; isResync?: boolean }>;
+  outboundBytes: number;
+  blocked: boolean;
+  resyncPending: boolean;
+  onDrain: () => void;
 };
 
 const localClients = new Map<string, Set<Client>>();
@@ -114,8 +124,70 @@ function eventNameFor(payload: LiveStreamEvent): 'message' | 'notification' {
     : 'notification';
 }
 
-function writeSse(res: Response, event: string, data: unknown, id?: string): void {
-  res.write(`${id ? `id: ${id}\n` : ''}event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
+function encodeSse(event: string, data: unknown, id?: string): string {
+  return `${id ? `id: ${id}\n` : ''}event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
+}
+
+function writeFrame(client: Client, frame: string): boolean {
+  if (client.res.destroyed || client.res.writableEnded) return false;
+  try {
+    const writable = client.res.write(frame);
+    if (!writable) client.blocked = true;
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function flushOutbound(client: Client): void {
+  if (client.blocked || client.res.destroyed || client.res.writableEnded) return;
+  while (client.outbound.length > 0) {
+    const next = client.outbound.shift()!;
+    client.outboundBytes = Math.max(0, client.outboundBytes - next.bytes);
+    if (!writeFrame(client, next.frame)) return;
+    if (next.isResync) client.resyncPending = false;
+    if (client.blocked) return;
+  }
+}
+
+/**
+ * Queue at most a bounded amount per client. On overflow, discard the volatile
+ * queue and send one resync marker; the durable API is the recovery source.
+ */
+function enqueueSse(client: Client, event: string, data: unknown, id?: string): boolean {
+  if (client.res.destroyed || client.res.writableEnded) return false;
+  if (client.resyncPending && event !== 'resync') return false;
+  const frame = encodeSse(event, data, id);
+  const bytes = Buffer.byteLength(frame);
+  const queueRequired = client.blocked || client.outbound.length > 0;
+  if (!queueRequired && bytes <= MAX_CLIENT_OUTBOUND_BYTES) {
+    if (writeFrame(client, frame)) return true;
+    return false;
+  }
+
+  if (bytes > MAX_CLIENT_OUTBOUND_BYTES ||
+      client.outbound.length >= MAX_CLIENT_OUTBOUND_EVENTS ||
+      client.outboundBytes + bytes > MAX_CLIENT_OUTBOUND_BYTES) {
+    if (!client.ready) {
+      client.pending.length = 0;
+      client.pendingBytes = 0;
+      client.pendingOverflowed = true;
+    }
+    client.outbound.length = 0;
+    client.outboundBytes = 0;
+    client.resyncPending = true;
+    const marker = encodeSse('resync', { reason: 'slow_consumer' });
+    const markerBytes = Buffer.byteLength(marker);
+    client.outbound.push({ frame: marker, bytes: markerBytes, isResync: true });
+    client.outboundBytes = markerBytes;
+    if (!client.blocked) flushOutbound(client);
+    return false;
+  }
+
+  client.outbound.push({ frame, bytes });
+  client.outboundBytes += bytes;
+  if (!client.blocked) flushOutbound(client);
+  return true;
 }
 
 /** Writes one event to one client, skipping anything it has already been sent. */
@@ -123,12 +195,7 @@ function sendToClient(client: Client, payload: LiveStreamEvent, id?: string): vo
   // dedup only during replay; live order is not guaranteed.
   if (client.duringReplay && id && client.lastSentId && compareEventIds(id, client.lastSentId) <= 0)
     return;
-  try {
-    writeSse(client.res, eventNameFor(payload), payload, id);
-    if (id) client.lastSentId = id;
-  } catch {
-    /* gone */
-  }
+  if (enqueueSse(client, eventNameFor(payload), payload, id) && id) client.lastSentId = id;
 }
 
 function deliverLocal(userId: string, payload: LiveStreamEvent, id?: string): void {
@@ -136,15 +203,21 @@ function deliverLocal(userId: string, payload: LiveStreamEvent, id?: string): vo
   if (!set || set.size === 0) return;
   for (const client of set) {
     if (!client.ready) {
-      if (client.pending.length >= MAX_PENDING_EVENTS) {
+      const pendingBytes = Buffer.byteLength(JSON.stringify(payload));
+      if (
+        client.pending.length >= MAX_PENDING_EVENTS ||
+        pendingBytes > MAX_PENDING_BYTES ||
+        client.pendingBytes + pendingBytes > MAX_PENDING_BYTES
+      ) {
         // Drop the transient tail and force a durable resync after replay.
-        // This keeps a slow/reconnecting client from retaining unbounded
-        // event payloads in process memory.
+        // Bound both object count and serialized bytes per reconnecting client.
         client.pending.length = 0;
+        client.pendingBytes = 0;
         client.pendingOverflowed = true;
         continue;
       }
       client.pending.push({ id, payload });
+      client.pendingBytes += pendingBytes;
       continue;
     }
     sendToClient(client, payload, id);
@@ -267,22 +340,15 @@ async function replayThenGoLive(
   // Previously duringReplay was cleared first, so an event published
   // mid-replay (buffered in pending AND present in the replay tail)
   // was delivered twice — NotificationToasts showed duplicate toasts.
-  try {
-    if (gap) writeSse(client.res, 'resync', { reason: 'replay_gap' });
-  } catch {
-    /* gone */
-  }
+  if (gap) enqueueSse(client, 'resync', { reason: 'replay_gap' });
 
   const queued = client.pending;
   client.pending = [];
+  client.pendingBytes = 0;
   if (client.pendingOverflowed) {
     gap = true;
     client.pendingOverflowed = false;
-    try {
-      writeSse(client.res, 'resync', { reason: 'pending_overflow' });
-    } catch {
-      /* gone */
-    }
+    enqueueSse(client, 'resync', { reason: 'pending_overflow' });
   }
   if (!gap) {
     for (const item of queued) sendToClient(client, item.payload, item.id);
@@ -298,21 +364,35 @@ export function addNotificationStreamClient(
 ): () => void {
   void ensureRedisSub();
 
+  let client: Client;
   const heartbeat = setInterval(() => {
-    try {
-      res.write(`: ping\n\n`);
-    } catch {
-      /* ignore */
+    // Do not add heartbeat frames to an already blocked socket's queue.
+    // The client watchdog will reconnect if the network remains half-open.
+    if (client && !client.blocked && client.outbound.length === 0 && !res.destroyed && !res.writableEnded) {
+      try {
+        if (!res.write(': ping\n\n')) client.blocked = true;
+      } catch {
+        /* close cleanup removes the client */
+      }
     }
   }, 25_000);
 
-  const client: Client = {
+  client = {
     res,
     heartbeat,
     ready: false,
     pending: [],
+    pendingBytes: 0,
     pendingOverflowed: false,
     duringReplay: true,
+    outbound: [],
+    outboundBytes: 0,
+    blocked: false,
+    resyncPending: false,
+    onDrain: () => {
+      client.blocked = false;
+      flushOutbound(client);
+    },
   };
   let set = localClients.get(userId);
   if (!set) {
@@ -320,12 +400,18 @@ export function addNotificationStreamClient(
     localClients.set(userId, set);
   }
   set.add(client);
+  res.on('drain', client.onDrain);
 
-  writeSse(res, 'connected', { ok: true, resumed: Boolean(opts.lastEventId) });
+  enqueueSse(client, 'connected', { ok: true, resumed: Boolean(opts.lastEventId) });
   void replayThenGoLive(userId, client, opts.lastEventId);
 
   const cleanup = () => {
     clearInterval(heartbeat);
+    res.removeListener('drain', client.onDrain);
+    client.pending.length = 0;
+    client.pendingBytes = 0;
+    client.outbound.length = 0;
+    client.outboundBytes = 0;
     const bucket = localClients.get(userId);
     if (!bucket) return;
     bucket.delete(client);

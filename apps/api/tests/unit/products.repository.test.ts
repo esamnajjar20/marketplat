@@ -1,6 +1,7 @@
 import {
   productsRepository,
   productWithRelations,
+  productPublicDetailWithRelations,
 } from '../../src/modules/commerce/products/products.repository';
 import { prisma } from '../../src/config/prisma';
 
@@ -98,6 +99,20 @@ describe('productsRepository', () => {
       });
       expect(productWithRelations.category).toEqual({
         select: { id: true, name: true, nameAr: true },
+      });
+    });
+
+    it('findPublicDetailById projects owner state and one live promotion in the detail lookup', async () => {
+      (prisma.product.findUnique as jest.Mock).mockResolvedValue(null);
+      await productsRepository.findPublicDetailById('product-1');
+      expect(prisma.product.findUnique).toHaveBeenCalledWith({
+        where: { id: 'product-1' }, include: productPublicDetailWithRelations,
+      });
+      expect(productPublicDetailWithRelations.store.include.sellerProfile).toEqual({
+        include: { user: { select: { isActive: true } } },
+      });
+      expect(productPublicDetailWithRelations.promotions).toEqual({
+        where: { status: { in: ['SCHEDULED', 'ACTIVE'] } }, take: 1,
       });
     });
 

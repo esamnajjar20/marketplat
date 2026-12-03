@@ -35,6 +35,7 @@ export function useChatInboxLiveStream(options: Options): void {
     let streamStop: (() => void) | null = null;
     let fallbackPoll: ReturnType<typeof setInterval> | null = null;
     let refreshTimer: ReturnType<typeof setTimeout> | null = null;
+    let countsRefreshTimer: ReturnType<typeof setTimeout> | null = null;
 
     const refresh = () => {
       if (!focused || AppState.currentState !== 'active') return;
@@ -46,6 +47,15 @@ export function useChatInboxLiveStream(options: Options): void {
       refreshTimer = setTimeout(() => {
         refreshTimer = null;
         refresh();
+      }, 180);
+    };
+    const scheduleCountsRefresh = () => {
+      if (!focused || countsRefreshTimer) return;
+      countsRefreshTimer = setTimeout(() => {
+        countsRefreshTimer = null;
+        if (focused && AppState.currentState === 'active') {
+          void callbacksRef.current.refreshUnreadCounts();
+        }
       }, 180);
     };
     const stopFallback = () => {
@@ -70,6 +80,10 @@ export function useChatInboxLiveStream(options: Options): void {
         getLastEventId: () => lastEventIdRef.current,
         onEvent: (event, eventId) => {
           if (eventId) lastEventIdRef.current = eventId;
+          if (event.type === 'connected') {
+            stopFallback();
+            return;
+          }
           if (event.type === 'conversation:updated' && event.action === 'deleted' && userId && event.conversationId) {
             // A per-user delete must also cancel unsent offline work, otherwise
             // a later reconnect can retry against a conversation the user hid.
@@ -83,6 +97,12 @@ export function useChatInboxLiveStream(options: Options): void {
             scheduleRefresh();
             return;
           }
+          // Notifications can arrive while the user remains in the inbox.
+          // Refresh only both unread badges, not the conversation list.
+          if (event.type === 'notification') {
+            scheduleCountsRefresh();
+            return;
+          }
           const needsRefresh = callbacksRef.current.onEvent
             ? callbacksRef.current.onEvent(event)
             : event.type === 'message:new' ||
@@ -92,6 +112,7 @@ export function useChatInboxLiveStream(options: Options): void {
           if (needsRefresh) scheduleRefresh();
         },
         onUnsupported: startFallback,
+        onRetry: startFallback,
       });
     };
 
@@ -100,13 +121,12 @@ export function useChatInboxLiveStream(options: Options): void {
     startStream();
     const appStateSubscription = AppState.addEventListener('change', state => {
       if (state === 'active') {
-        if (fallbackPoll) {
-          stopFallback();
-          startFallback();
-        } else {
-          startStream();
-          refresh();
-        }
+        // Foreground recovery should always retry SSE. If the endpoint is
+        // still unavailable or transport keeps failing, onUnsupported /
+        // onRetry will re-enable the low-frequency REST fallback.
+        stopFallback();
+        startStream();
+        refresh();
       } else {
         stopStream();
         stopFallback();
@@ -119,6 +139,8 @@ export function useChatInboxLiveStream(options: Options): void {
       stopFallback();
       if (refreshTimer) clearTimeout(refreshTimer);
       refreshTimer = null;
+      if (countsRefreshTimer) clearTimeout(countsRefreshTimer);
+      countsRefreshTimer = null;
       appStateSubscription.remove();
     };
   }, [userId]));

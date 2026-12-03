@@ -1,4 +1,4 @@
-import { adsRepository } from '../../src/modules/classifieds/ads/ads.repository';
+import { adsRepository, adPublicDetailWithRelations } from '../../src/modules/classifieds/ads/ads.repository';
 import { prisma } from '../../src/config/prisma';
 import { AdStatus } from '@prisma/client';
 
@@ -302,6 +302,20 @@ describe('adsRepository', () => {
       (prisma.ad.findUnique as jest.Mock).mockResolvedValue(null);
       await adsRepository.findById(adId);
       expect(prisma.ad.findUnique).toHaveBeenCalledWith({ where: { id: adId }, include: expect.any(Object) });
+    });
+  });
+
+  describe('findPublicDetailById', () => {
+    it('projects publisher, seller and store authorization state in one detail lookup', async () => {
+      (prisma.ad.findUnique as jest.Mock).mockResolvedValue(null);
+      await adsRepository.findPublicDetailById(adId);
+      expect(prisma.ad.findUnique).toHaveBeenCalledWith({
+        where: { id: adId },
+        include: adPublicDetailWithRelations,
+      });
+      expect(adPublicDetailWithRelations.user.select.isActive).toBe(true);
+      expect(adPublicDetailWithRelations.sellerProfile.select.user.select.isActive).toBe(true);
+      expect(adPublicDetailWithRelations.store.select.status).toBe(true);
     });
   });
 

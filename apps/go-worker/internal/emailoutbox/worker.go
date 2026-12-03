@@ -92,7 +92,7 @@ func New(db *sql.DB, logger *slog.Logger, config Config) (*Worker, error) {
 	if err != nil || len(key) != 32 {
 		return nil, errors.New("EMAIL_OUTBOX_ENCRYPTION_KEY must be base64url-encoded 32-byte key")
 	}
-	if !config.providerConfigured() {
+	if !config.ProviderConfigured() {
 		return nil, errors.New("email outbox requires Gmail OAuth, Resend, or SMTP provider configuration")
 	}
 	if logger == nil {
@@ -105,7 +105,8 @@ func New(db *sql.DB, logger *slog.Logger, config Config) (*Worker, error) {
 	return &Worker{db: db, logger: logger, key: key, config: config, httpClient: httpClient, workerID: fmt.Sprintf("go-email-%d", time.Now().UnixNano())}, nil
 }
 
-func (c Config) providerConfigured() bool {
+// ProviderConfigured reports whether at least one complete email transport is configured.
+func (c Config) ProviderConfigured() bool {
 	return (strings.TrimSpace(c.GmailUser) != "" && strings.TrimSpace(c.GoogleClientID) != "" && strings.TrimSpace(c.GoogleClientSecret) != "" && strings.TrimSpace(c.GoogleRefreshToken) != "") ||
 		(strings.TrimSpace(c.ResendAPIKey) != "" && strings.TrimSpace(c.SMTPFromEmail) != "") ||
 		(strings.TrimSpace(c.SMTPHost) != "" && strings.TrimSpace(c.SMTPUser) != "" && strings.TrimSpace(c.SMTPPassword) != "" && strings.TrimSpace(c.SMTPFromEmail) != "")

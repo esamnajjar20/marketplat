@@ -8,8 +8,9 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-const root = path.resolve(process.cwd(), '..');
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const read = (p: string) => fs.readFileSync(path.join(root, p), 'utf8');
 const fail = (m: string) => { console.error(`[cache-perf] FAIL: ${m}`); process.exitCode = 1; };
 const pass = (m: string) => console.log(`[cache-perf] PASS: ${m}`);

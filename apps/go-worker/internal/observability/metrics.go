@@ -19,21 +19,33 @@ type jobMetric struct {
 	durationCount uint64
 }
 
+type targetMetric struct {
+	sent          uint64
+	failed        uint64
+	durationNs    uint64
+	durationCount uint64
+}
+
 var metrics = struct {
 	sync.RWMutex
-	jobs                  map[string]jobMetric
-	outboxEventsProcessed uint64
-	outboxEventsFailed    uint64
-	fanoutPublished       uint64
-	fanoutFailed          uint64
-	fanoutDeadLettered    uint64
-	fanoutCircuitOpen     bool
-	activityInserted      uint64
-	activityInvalid       uint64
-	activityFlushFailures uint64
-	pushDispatchProcessed uint64
-	pushDispatchFailures  uint64
-}{jobs: make(map[string]jobMetric)}
+	jobs                               map[string]jobMetric
+	outboxEventsProcessed              uint64
+	outboxEventsFailed                 uint64
+	fanoutPublished                    uint64
+	fanoutFailed                       uint64
+	fanoutDeadLettered                 uint64
+	fanoutCircuitOpen                  bool
+	activityInserted                   uint64
+	activityInvalid                    uint64
+	activityFlushFailures              uint64
+	pushDispatchProcessed              uint64
+	pushDispatchFailures               uint64
+	notificationQueueJobsProcessed     uint64
+	notificationQueueJobsFailed        uint64
+	notificationQueueJobsDurationNs    uint64
+	notificationQueueJobsDurationCount uint64
+	notificationQueueTargets           map[string]targetMetric
+}{jobs: make(map[string]jobMetric), notificationQueueTargets: make(map[string]targetMetric)}
 
 // RecordJob records one completed API job. Job names are controlled by the
 // internal route table, keeping metric label cardinality bounded.
@@ -109,6 +121,38 @@ func RecordPushDispatch(success bool) {
 	}
 }
 
+func RecordNotificationQueueJob(success bool, duration time.Duration) {
+	metrics.Lock()
+	defer metrics.Unlock()
+	if success {
+		metrics.notificationQueueJobsProcessed++
+	} else {
+		metrics.notificationQueueJobsFailed++
+	}
+	if duration > 0 {
+		metrics.notificationQueueJobsDurationNs += uint64(duration.Nanoseconds())
+		metrics.notificationQueueJobsDurationCount++
+	}
+}
+
+// Channel is a fixed internal value (WEB_PUSH or FCM), keeping label cardinality bounded.
+func RecordNotificationQueueTarget(channel string, success bool, duration time.Duration) {
+	channel = normalizeLabel(strings.ToLower(channel))
+	metrics.Lock()
+	defer metrics.Unlock()
+	current := metrics.notificationQueueTargets[channel]
+	if success {
+		current.sent++
+	} else {
+		current.failed++
+	}
+	if duration > 0 {
+		current.durationNs += uint64(duration.Nanoseconds())
+		current.durationCount++
+	}
+	metrics.notificationQueueTargets[channel] = current
+}
+
 // WritePrometheus emits dependency-free Prometheus text format metrics.
 func WritePrometheus(writer io.Writer) error {
 	metrics.RLock()
@@ -121,6 +165,14 @@ func WritePrometheus(writer io.Writer) error {
 	fanoutCircuitOpen := metrics.fanoutCircuitOpen
 	activityInserted, activityInvalid, activityFailures := metrics.activityInserted, metrics.activityInvalid, metrics.activityFlushFailures
 	pushProcessed, pushFailed := metrics.pushDispatchProcessed, metrics.pushDispatchFailures
+	notificationJobsProcessed := metrics.notificationQueueJobsProcessed
+	notificationJobsFailed := metrics.notificationQueueJobsFailed
+	notificationJobsDurationNs := metrics.notificationQueueJobsDurationNs
+	notificationJobsDurationCount := metrics.notificationQueueJobsDurationCount
+	notificationTargets := make(map[string]targetMetric, len(metrics.notificationQueueTargets))
+	for channel, value := range metrics.notificationQueueTargets {
+		notificationTargets[channel] = value
+	}
 	metrics.RUnlock()
 
 	keys := make([]string, 0, len(jobs))
@@ -155,6 +207,20 @@ func WritePrometheus(writer io.Writer) error {
 	if _, err := fmt.Fprintf(writer, "marketplat_push_dispatches_processed_total %d\nmarketplat_push_dispatches_failed_total %d\n", pushProcessed, pushFailed); err != nil {
 		return err
 	}
+	if _, err := fmt.Fprintf(writer, "marketplat_notification_queue_jobs_processed_total %d\nmarketplat_notification_queue_jobs_failed_total %d\nmarketplat_notification_queue_job_duration_seconds_sum %.6f\nmarketplat_notification_queue_job_duration_seconds_count %d\n", notificationJobsProcessed, notificationJobsFailed, float64(notificationJobsDurationNs)/float64(time.Second), notificationJobsDurationCount); err != nil {
+		return err
+	}
+	targetChannels := make([]string, 0, len(notificationTargets))
+	for channel := range notificationTargets {
+		targetChannels = append(targetChannels, channel)
+	}
+	sort.Strings(targetChannels)
+	for _, channel := range targetChannels {
+		value := notificationTargets[channel]
+		if _, err := fmt.Fprintf(writer, "marketplat_notification_queue_targets_sent_total{channel=\"%s\"} %d\nmarketplat_notification_queue_targets_failed_total{channel=\"%s\"} %d\nmarketplat_notification_queue_target_duration_seconds_sum{channel=\"%s\"} %.6f\nmarketplat_notification_queue_target_duration_seconds_count{channel=\"%s\"} %d\n", channel, value.sent, channel, value.failed, channel, float64(value.durationNs)/float64(time.Second), channel, value.durationCount); err != nil {
+			return err
+		}
+	}
 	redisStats := rediswire.Snapshot()
 	if _, err := fmt.Fprintf(writer, "marketplat_redis_dials_total %d\nmarketplat_redis_dial_errors_total %d\nmarketplat_redis_stale_connections_discarded_total %d\nmarketplat_redis_reconnects_total %d\nmarketplat_redis_command_errors_total %d\n", redisStats.Dials, redisStats.DialErrors, redisStats.StaleDiscarded, redisStats.Reconnects, redisStats.CommandErrors); err != nil {
 		return err
@@ -173,7 +239,7 @@ func normalizeLabel(value string) string {
 		value = value[:80]
 	}
 	value = strings.ReplaceAll(value, `\`, `\\`)
-	value = strings.ReplaceAll(value, `"`, `\\"`)
+	value = strings.ReplaceAll(value, `"`, `\"`)
 	value = strings.ReplaceAll(value, "\n", "_")
 	if value == "" {
 		return "unknown"

@@ -1,9 +1,10 @@
 #!/usr/bin/env node
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 
-const root = process.cwd();
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (file: string) => fs.readFileSync(path.join(root, file), 'utf8');
 const sw = read('public/sw.js');
 const pwa = read('lib/pwa.ts');
@@ -18,7 +19,7 @@ const checks = [
   ['stale waiting-worker auto-activation is a no-op', !/postMessage\(\{ type: 'SKIP_WAITING' \}\)/.test(stale) && /Intentionally empty/.test(stale)],
   ['offline bootstrap no longer initializes stale auto-activation', !read('components/pwa/OfflineBootstrap.tsx').includes('initStaleWaitingServiceWorkerHandler')],
   ['activate migrates cache entries before deleting old caches', sw.indexOf('await migrateDataCaches(cacheNames)') < sw.indexOf('.map((name) => caches.delete(name))') && sw.indexOf('await migrateShellCaches(cacheNames)') < sw.indexOf('.map((name) => caches.delete(name))')],
-  ['automatic update checks are skipped while offline', /function checkServiceWorkerUpdate[\s\S]{0,260}navigator\.onLine === false\) return/.test(pwa)],
+  ['automatic update checks are skipped while offline', /function checkServiceWorkerUpdate[\s\S]{0,260}isDeviceOffline\(\)\) return/.test(pwa)],
   ['build-id detection does not interrupt or purge the active session', !read('lib/buildVersionCheck.ts').includes('location.reload') && !read('lib/buildVersionCheck.ts').includes('caches.delete')],
 ];
 let failures = 0;

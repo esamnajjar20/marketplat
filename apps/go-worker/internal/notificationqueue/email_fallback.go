@@ -343,12 +343,12 @@ func (w *Worker) scheduleEmailFallback(ctx context.Context, userID string, defer
 }
 
 func (w *Worker) completeEmailFallback(ctx context.Context, j job) error {
-	_, err := w.db.ExecContext(ctx, `
+	result, err := w.db.ExecContext(ctx, `
 		UPDATE "go_notification_jobs"
 		SET "completedAt"=NOW(), "lockedAt"=NULL, "lockedBy"=NULL, "lastError"=NULL
 		WHERE "id"=$1 AND "lockedBy"=$2
 	`, j.id, w.workerID)
-	return err
+	return requireOneOwnedRow(result, err, "complete email fallback job")
 }
 
 // evaluateQuietHours mirrors the API's evaluateQuietHours contract. It is kept

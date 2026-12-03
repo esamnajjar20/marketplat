@@ -28,7 +28,10 @@ export interface DirectImageUploadIntent {
 const IMAGE_TRANSFORMATION = 'c_limit,h_800,w_1200,q_auto:good,f_webp';
 const ALLOWED_FORMATS = new Set(['jpg', 'jpeg', 'png', 'webp']);
 const MAX_IMAGE_PIXELS = 40_000_000;
-const DIRECT_UPLOAD_INTENT_TTL_MS = 15 * 60 * 1000;
+// Leave a 10-minute margin before Cloudinary's 1-hour signature expiry.
+// This lets a constrained 2G upload batch finish without minting one intent
+// per image (the intent endpoint is rate-limited to 10 calls/hour).
+const DIRECT_UPLOAD_INTENT_TTL_MS = 50 * 60 * 1000;
 const DIRECT_UPLOAD_INTENT_RETENTION_MS = 7 * 24 * 60 * 60 * 1000;
 const DIRECT_UPLOAD_INTENT_PRUNE_INTERVAL_MS = 60 * 60 * 1000;
 let lastIntentPruneAttemptAt = 0;

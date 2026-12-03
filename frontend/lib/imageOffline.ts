@@ -1,4 +1,5 @@
 import { compressInWorker } from './imageCompressWorkerClient';
+import { getNetworkPolicy } from './networkPolicy';
 
 /**
  * ضغط صور محلي للأوفلاين — Canvas API، بلا رفع لأي سيرفر.
@@ -110,59 +111,76 @@ export function shouldCacheImageResponse(response: Response): boolean {
  */
 const PUBLISH_MAX_DIMENSION = 1600;
 const PUBLISH_JPEG_QUALITY = 0.82;
-const PUBLISH_MAX_OUTPUT_BYTES = 2 * 1024 * 1024; // 2 MB
 
+function getPublishImageBudget(): { maxBytes: number; maxDimension: number; quality: number } {
+  const policy = getNetworkPolicy();
+  if (policy.tier === 'very-slow') return { maxBytes: 700 * 1024, maxDimension: 1200, quality: 0.68 };
+  if (policy.tier === 'slow') return { maxBytes: 1024 * 1024, maxDimension: 1400, quality: 0.74 };
+  if (policy.tier === 'unknown') return { maxBytes: 1200 * 1024, maxDimension: 1400, quality: 0.74 };
+  if (policy.tier === 'normal') return { maxBytes: 1536 * 1024, maxDimension: PUBLISH_MAX_DIMENSION, quality: 0.78 };
+  return { maxBytes: 2 * 1024 * 1024, maxDimension: PUBLISH_MAX_DIMENSION, quality: PUBLISH_JPEG_QUALITY };
+}
+
+/**
+ * Compress publish images against the current link budget. Slow/unknown links
+ * get smaller output targets so that a user does not upload a multi-megabyte
+ * camera image over a constrained uplink. The original is retained only when
+ * compression is unavailable or would make the file larger.
+ */
 export async function compressImageForPublish(file: File): Promise<File> {
   if (!file.type.startsWith('image/')) return file;
-  if (file.size <= 1.5 * 1024 * 1024) return file; // already small enough
+  const budget = getPublishImageBudget();
+  if (file.size <= budget.maxBytes) return file;
 
-  // SW-IMAGE-WORKER-01: try the worker first. Off-main-thread so the
-  // form stays responsive on a 12 MP photo (3-9 s of freeze before
-  // this). Returns null on any failure — we fall through to the
-  // original main-thread path below.
   const viaWorker = await compressInWorker(file, {
-    maxDim: PUBLISH_MAX_DIMENSION,
-    quality: PUBLISH_JPEG_QUALITY,
-    maxBytes: PUBLISH_MAX_OUTPUT_BYTES,
+    maxDim: budget.maxDimension,
+    quality: budget.quality,
+    maxBytes: budget.maxBytes,
   });
-  if (viaWorker) {
+  if (viaWorker && viaWorker.blob.size <= budget.maxBytes && viaWorker.blob.size < file.size) {
     const base = (file.name || 'image').replace(/\.[^.]+$/, '') || 'image';
-    return new File([viaWorker.blob], base + '.jpg', {
-      type: 'image/jpeg',
-      lastModified: Date.now(),
-    });
+    return new File([viaWorker.blob], `${base}.jpg`, { type: 'image/jpeg', lastModified: Date.now() });
   }
 
-  if (typeof document === 'undefined' || typeof createImageBitmap === 'undefined') {
-    return file;
-  }
+  if (typeof document === 'undefined' || typeof createImageBitmap === 'undefined') return file;
 
   try {
     const bitmap = await createImageBitmap(file);
     try {
-      const scale = Math.min(1, PUBLISH_MAX_DIMENSION / Math.max(bitmap.width, bitmap.height));
-      const width = Math.max(1, Math.round(bitmap.width * scale));
-      const height = Math.max(1, Math.round(bitmap.height * scale));
-      const canvas = document.createElement('canvas');
-      canvas.width = width;
-      canvas.height = height;
-      const ctx = canvas.getContext('2d');
-      if (!ctx) return file;
-      ctx.drawImage(bitmap, 0, 0, width, height);
+      let scale = Math.min(1, budget.maxDimension / Math.max(bitmap.width, bitmap.height));
+      let width = Math.max(1, Math.round(bitmap.width * scale));
+      let height = Math.max(1, Math.round(bitmap.height * scale));
+      let best: Blob | null = null;
 
-      let quality = PUBLISH_JPEG_QUALITY;
-      let blob = await new Promise<Blob | null>((resolve) =>
-        canvas.toBlob(resolve, 'image/jpeg', quality),
-      );
-      if (blob && blob.size > PUBLISH_MAX_OUTPUT_BYTES) {
-        quality = 0.7;
-        blob = await new Promise<Blob | null>((resolve) =>
-          canvas.toBlob(resolve, 'image/jpeg', quality),
-        );
+      // Bounded quality/dimension ladder. This is at most 12 encodes and never
+      // loops indefinitely on pathological images or buggy Canvas implementations.
+      for (let pass = 0; pass < 3; pass += 1) {
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) break;
+        ctx.drawImage(bitmap, 0, 0, width, height);
+
+        for (const quality of [budget.quality, 0.62, 0.48, 0.36]) {
+          const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/jpeg', quality));
+          if (!blob) continue;
+          if (!best || blob.size < best.size) best = blob;
+          if (blob.size <= budget.maxBytes) {
+            const base = (file.name || 'image').replace(/\.[^.]+$/, '') || 'image';
+            return new File([blob], `${base}.jpg`, { type: 'image/jpeg', lastModified: Date.now() });
+          }
+        }
+        width = Math.max(480, Math.round(width * 0.78));
+        height = Math.max(480, Math.round(height * 0.78));
+        if (width <= 480 || height <= 480) break;
       }
-      if (!blob || blob.size >= file.size) return file;
-      const base = (file.name || 'image').replace(/\.[^.]+$/, '') || 'image';
-      return new File([blob], `${base}.jpg`, { type: 'image/jpeg', lastModified: Date.now() });
+
+      if (best && best.size < file.size) {
+        const base = (file.name || 'image').replace(/\.[^.]+$/, '') || 'image';
+        return new File([best], `${base}.jpg`, { type: 'image/jpeg', lastModified: Date.now() });
+      }
+      return file;
     } finally {
       bitmap.close();
     }

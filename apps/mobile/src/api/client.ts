@@ -4,7 +4,7 @@ import { parseApiResponse } from '@/api/response-validation';
 import { API_BASE_URL_ERROR, getConfiguredApiBaseUrl } from '@/lib/api-base-url';
 import { markFreshApiResponse, markOfflineCacheResponse } from '@/api/offline-cache-status';
 import { logger } from '@/lib/logger';
-import { isHardOffline } from '@/lib/connectivity-state';
+import { getMobileNetworkTier, isHardOffline } from '@/lib/connectivity-state';
 import { COPY } from '@/lib/copy';
 import cacheContract from '../../../../shared/cache/cache-contract.json';
 /** Minimal API transport. Set EXPO_PUBLIC_API_URL in apps/mobile/.env before connecting real screens. */
@@ -137,8 +137,31 @@ export function setAuthFailureHandler(handler: ((error: ApiError) => void) | nul
   authFailureHandler = handler;
 }
 
-const DEFAULT_TIMEOUT_MS = 10_000;
-export const UPLOAD_TIMEOUT_MS = 120_000;
+const DEFAULT_TIMEOUT_MS = 25_000;
+export const UPLOAD_TIMEOUT_MS = 10 * 60_000;
+
+const MOBILE_UPLOAD_MIN_BPS: Record<ReturnType<typeof getMobileNetworkTier>, number> = {
+  'very-slow': 12 * 1024,
+  slow: 25 * 1024,
+  normal: 60 * 1024,
+  fast: 120 * 1024,
+  unknown: 30 * 1024,
+};
+
+/** Conservative transport deadline for high-latency/low-throughput mobile links. */
+export function getAdaptiveMobileTimeoutMs(isMultipart: boolean, transferBytes = 0): number {
+  const tier = getMobileNetworkTier();
+  if (!isMultipart) {
+    if (tier === 'very-slow') return 60_000;
+    if (tier === 'slow') return 40_000;
+    if (tier === 'fast') return 18_000;
+    return 25_000;
+  }
+  const bytes = Number.isFinite(transferBytes) ? Math.max(0, transferBytes) : 0;
+  const estimated = 45_000 + Math.ceil((bytes / MOBILE_UPLOAD_MIN_BPS[tier]) * 1000);
+  const fallback = tier === 'very-slow' ? 6 * 60_000 : tier === 'slow' ? 4 * 60_000 : 3 * 60_000;
+  return Math.min(UPLOAD_TIMEOUT_MS, Math.max(fallback, estimated));
+}
 // Prevent a GET that started before a successful mutation from re-inserting its
 // stale response after that mutation has cleared the local SQLite snapshots.
 let publicCacheEpoch = 0;
@@ -232,6 +255,8 @@ function parseRetryAfterSeconds(value: string | null, now = Date.now()): number 
 
 export type ApiRequestOptions<T = unknown> = Omit<RequestInit, 'signal'> & {
   timeoutMs?: number;
+  /** Approximate file bytes for adaptive multipart deadlines. */
+  transferBytes?: number;
   token?: string;
   /** Optional caller cancellation (e.g. auth session changed) in addition to the request timeout. */
   signal?: AbortSignal;
@@ -340,9 +365,9 @@ export async function apiRequest<T>(path: string, options: ApiRequestOptions<T> 
     throw new ApiError('يجب أن يبدأ مسار API بعلامة /.');
   }
 
-  const { timeoutMs: requestedTimeoutMs, token, headers, signal: externalSignal, cacheOwnerId, responseSchema, _retried, _networkRetried, ...init } = options;
+  const { timeoutMs: requestedTimeoutMs, transferBytes, token, headers, signal: externalSignal, cacheOwnerId, responseSchema, _retried, _networkRetried, ...init } = options;
   const isMultipartUpload = typeof FormData !== 'undefined' && init.body instanceof FormData;
-  const timeoutMs = requestedTimeoutMs ?? (isMultipartUpload ? UPLOAD_TIMEOUT_MS : DEFAULT_TIMEOUT_MS);
+  const timeoutMs = requestedTimeoutMs ?? getAdaptiveMobileTimeoutMs(isMultipartUpload, transferBytes ?? 0);
   const cacheEpochAtRequestStart = publicCacheEpoch;
   const cacheKey = publicGetCacheKey(path, init.method ?? 'GET', Boolean(token?.trim()))
     ?? privateGetCacheKey(path, init.method ?? 'GET', token, cacheOwnerId);

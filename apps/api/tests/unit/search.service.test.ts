@@ -1,6 +1,7 @@
 import { searchService, clearSearchSuggestL1ForTests } from '../../src/modules/discovery/search/search.service';
 import { searchRepository } from '../../src/modules/discovery/search/search.repository';
-import { redis } from '../../src/config/redis';
+import { cacheRedis } from '../../src/config/redis';
+import { resetCacheGuard } from '../../src/shared/resilience/cacheGuard';
 import type { RawSearchRow } from '../../src/modules/discovery/search/search.types';
 import type { SearchQuery } from '../../src/modules/discovery/search/search.validation';
 
@@ -34,9 +35,72 @@ describe('searchService', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     clearSearchSuggestL1ForTests();
+    resetCacheGuard();
   });
 
   describe('search', () => {
+    it('serves a short-lived cached public search result without a second UNION/count query', async () => {
+      jest.spyOn(cacheRedis, 'get').mockResolvedValue(null);
+      jest.spyOn(cacheRedis, 'setex').mockResolvedValue('OK');
+      (searchRepository.search as jest.Mock).mockResolvedValue({ rows: [mockRow], total: 1 });
+      (searchRepository.buildUrl as jest.Mock).mockReturnValue('/ads/ad-1');
+
+      const first = await searchService.search({ ...baseQuery, q: 'iphone' });
+      const second = await searchService.search({ ...baseQuery, q: 'iphone' });
+
+      expect(second).toEqual(first);
+      expect(searchRepository.search).toHaveBeenCalledTimes(1);
+      expect(cacheRedis.setex).toHaveBeenCalledWith(
+        expect.stringMatching(/^search:results:v1:/),
+        5,
+        JSON.stringify(first)
+      );
+    });
+
+    it('reads a serialized result from Redis before executing the database search', async () => {
+      const cachedResult = {
+        results: [],
+        pagination: { page: 1, limit: 20, total: 0, totalPages: 0, hasNextPage: false, hasPrevPage: false },
+      };
+      jest.spyOn(cacheRedis, 'get').mockResolvedValue(JSON.stringify(cachedResult));
+
+      await expect(searchService.search({ ...baseQuery, q: 'iphone' })).resolves.toEqual(cachedResult);
+      expect(searchRepository.search).not.toHaveBeenCalled();
+    });
+
+    it('coalesces concurrent identical cache misses within the same API process', async () => {
+      jest.spyOn(cacheRedis, 'get').mockResolvedValue(null);
+      jest.spyOn(cacheRedis, 'setex').mockResolvedValue('OK');
+      let resolveSearch!: (value: { rows: RawSearchRow[]; total: number }) => void;
+      (searchRepository.search as jest.Mock).mockReturnValue(
+        new Promise(resolve => { resolveSearch = resolve; })
+      );
+      (searchRepository.buildUrl as jest.Mock).mockReturnValue('/ads/ad-1');
+
+      const query = { ...baseQuery, q: 'iphone' };
+      const first = searchService.search(query);
+      const second = searchService.search(query);
+      await Promise.resolve();
+      await Promise.resolve();
+      resolveSearch({ rows: [mockRow], total: 1 });
+
+      const [firstResult, secondResult] = await Promise.all([first, second]);
+      expect(firstResult).toEqual(secondResult);
+      expect(searchRepository.search).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not cache long-tail or coordinate-specific searches', async () => {
+      jest.spyOn(cacheRedis, 'get').mockResolvedValue(null);
+      jest.spyOn(cacheRedis, 'setex').mockResolvedValue('OK');
+      (searchRepository.search as jest.Mock).mockResolvedValue({ rows: [], total: 0 });
+
+      await searchService.search({ ...baseQuery, q: 'x'.repeat(25) });
+      await searchService.search({ ...baseQuery, lat: 31.5, lng: 34.4 });
+
+      expect(cacheRedis.get).not.toHaveBeenCalled();
+      expect(cacheRedis.setex).not.toHaveBeenCalled();
+    });
+
     it('normalizes each raw row into the flattened SearchResult shape', async () => {
       (searchRepository.search as jest.Mock).mockResolvedValue({ rows: [mockRow], total: 1 });
       (searchRepository.buildUrl as jest.Mock).mockReturnValue('/ads/ad-1');
@@ -112,7 +176,7 @@ describe('searchService', () => {
     const query = { q: 'iph' };
 
     it('returns the cached value on a cache hit, without querying the DB', async () => {
-      jest.spyOn(redis, 'get').mockResolvedValue(JSON.stringify(['iPhone 15']));
+      jest.spyOn(cacheRedis, 'get').mockResolvedValue(JSON.stringify(['iPhone 15']));
 
       const result = await searchService.suggest(query);
 
@@ -121,14 +185,14 @@ describe('searchService', () => {
     });
 
     it('queries the DB and writes through to cache on a cache miss', async () => {
-      jest.spyOn(redis, 'get').mockResolvedValue(null);
-      jest.spyOn(redis, 'setex').mockResolvedValue('OK');
+      jest.spyOn(cacheRedis, 'get').mockResolvedValue(null);
+      jest.spyOn(cacheRedis, 'setex').mockResolvedValue('OK');
       (searchRepository.suggest as jest.Mock).mockResolvedValue(['iPhone 15']);
 
       const result = await searchService.suggest(query);
 
       expect(result).toEqual(['iPhone 15']);
-      expect(redis.setex).toHaveBeenCalledWith(
+      expect(cacheRedis.setex).toHaveBeenCalledWith(
         'search:suggestions:iph',
         300,
         JSON.stringify(['iPhone 15'])
@@ -136,18 +200,18 @@ describe('searchService', () => {
     });
 
     it('lowercases and trims the query for the cache key', async () => {
-      jest.spyOn(redis, 'get').mockResolvedValue(null);
-      jest.spyOn(redis, 'setex').mockResolvedValue('OK');
+      jest.spyOn(cacheRedis, 'get').mockResolvedValue(null);
+      jest.spyOn(cacheRedis, 'setex').mockResolvedValue('OK');
       (searchRepository.suggest as jest.Mock).mockResolvedValue([]);
 
       await searchService.suggest({ q: '  IPhone  ' });
 
-      expect(redis.get).toHaveBeenCalledWith('search:suggestions:iphone');
+      expect(cacheRedis.get).toHaveBeenCalledWith('search:suggestions:iphone');
     });
 
     it('falls back to the DB when the cache read itself fails', async () => {
-      jest.spyOn(redis, 'get').mockRejectedValue(new Error('redis down'));
-      jest.spyOn(redis, 'setex').mockResolvedValue('OK');
+      jest.spyOn(cacheRedis, 'get').mockRejectedValue(new Error('redis down'));
+      jest.spyOn(cacheRedis, 'setex').mockResolvedValue('OK');
       (searchRepository.suggest as jest.Mock).mockResolvedValue(['iPhone 15']);
 
       const result = await searchService.suggest(query);
@@ -157,8 +221,8 @@ describe('searchService', () => {
     });
 
     it('still returns the DB result even when the cache write-through fails', async () => {
-      jest.spyOn(redis, 'get').mockResolvedValue(null);
-      jest.spyOn(redis, 'setex').mockRejectedValue(new Error('redis down'));
+      jest.spyOn(cacheRedis, 'get').mockResolvedValue(null);
+      jest.spyOn(cacheRedis, 'setex').mockRejectedValue(new Error('redis down'));
       (searchRepository.suggest as jest.Mock).mockResolvedValue(['iPhone 15']);
 
       const result = await searchService.suggest(query);
@@ -167,8 +231,8 @@ describe('searchService', () => {
     });
 
     it('passes the fixed suggestions limit through to the repository', async () => {
-      jest.spyOn(redis, 'get').mockResolvedValue(null);
-      jest.spyOn(redis, 'setex').mockResolvedValue('OK');
+      jest.spyOn(cacheRedis, 'get').mockResolvedValue(null);
+      jest.spyOn(cacheRedis, 'setex').mockResolvedValue('OK');
       (searchRepository.suggest as jest.Mock).mockResolvedValue([]);
 
       await searchService.suggest(query);

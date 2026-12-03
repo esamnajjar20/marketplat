@@ -59,14 +59,15 @@ const mockListing = {
   serviceLocation: 'AT_PROVIDER',
   attributes: null,
   images: [`https://res.cloudinary.com/${cloudName}/image/upload/v1/service-listings/abc.webp`],
-  provider: { sellerProfile: { suspended: false } },
+  provider: { sellerProfile: { suspended: false, user: { isActive: true } } },
 };
 // Public reads strip the provider's contact phone and payment methods.
+const { user: _mockOwner, ...publicMockSellerProfile } = mockListing.provider.sellerProfile;
 const redactedMockListing = {
   ...mockListing,
   provider: {
     contactPhone: '',
-    sellerProfile: { ...mockListing.provider.sellerProfile, paymentMethods: null },
+    sellerProfile: { ...publicMockSellerProfile, paymentMethods: null },
   },
 };
 const oneFile = [{ buffer: Buffer.from('x') }] as any;
@@ -275,7 +276,7 @@ describe('serviceListingsService — additional coverage', () => {
 
   describe('getServiceListingById', () => {
     it('returns the listing and fires a non-blocking view increment', async () => {
-      (serviceListingsRepository.findPublicById as jest.Mock).mockResolvedValue(mockListing);
+      (serviceListingsRepository.findPublicDetailById as jest.Mock).mockResolvedValue(mockListing);
       (viewsBuffer.increment as jest.Mock).mockResolvedValue(true);
 
       const result = await serviceListingsService.getServiceListingById('listing-1');
@@ -285,7 +286,7 @@ describe('serviceListingsService — additional coverage', () => {
     });
 
     it('does not fail the read when the buffered view increment is unavailable', async () => {
-      (serviceListingsRepository.findPublicById as jest.Mock).mockResolvedValue(mockListing);
+      (serviceListingsRepository.findPublicDetailById as jest.Mock).mockResolvedValue(mockListing);
       (viewsBuffer.increment as jest.Mock).mockResolvedValue(false);
 
       await expect(serviceListingsService.getServiceListingById('listing-1')).resolves.toEqual(
@@ -293,8 +294,19 @@ describe('serviceListingsService — additional coverage', () => {
       );
     });
 
+    it('rejects a suspended provider using the detail projection without another owner lookup', async () => {
+      (serviceListingsRepository.findPublicDetailById as jest.Mock).mockResolvedValue({
+        ...mockListing,
+        provider: { sellerProfile: { suspended: true, user: { isActive: true } } },
+      });
+
+      await expect(serviceListingsService.getServiceListingById('listing-1')).rejects.toThrow();
+      expect(serviceListingsRepository.findPublicDetailById).toHaveBeenCalledTimes(1);
+      expect(viewsBuffer.increment).not.toHaveBeenCalled();
+    });
+
     it('throws NotFoundError when the listing does not exist', async () => {
-      (serviceListingsRepository.findPublicById as jest.Mock).mockResolvedValue(null);
+      (serviceListingsRepository.findPublicDetailById as jest.Mock).mockResolvedValue(null);
 
       await expect(serviceListingsService.getServiceListingById('missing')).rejects.toThrow(
         NotFoundError
@@ -303,7 +315,7 @@ describe('serviceListingsService — additional coverage', () => {
     });
 
     it('throws NotFoundError when the listing is soft-deleted (status DELETED)', async () => {
-      (serviceListingsRepository.findPublicById as jest.Mock).mockResolvedValue({
+      (serviceListingsRepository.findPublicDetailById as jest.Mock).mockResolvedValue({
         ...mockListing,
         status: 'DELETED',
       });

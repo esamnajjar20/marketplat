@@ -111,6 +111,7 @@ export function NotificationsPage() {
   const hasMore = Boolean(hasNextPage);
   const loadingMore = isFetchingNextPage;
   const showHardError = isError && items.length === 0;
+  const showRefreshError = isError && items.length > 0;
   const showStaleNotice = !online && (items.length > 0 || unreadCount > 0);
 
   const onRowClick = useCallback((n: Notification) => {
@@ -191,12 +192,22 @@ export function NotificationsPage() {
         </p>
       )}
 
+      {showRefreshError && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-destructive/25 bg-destructive/5 px-3 py-2 text-xs text-destructive" role="alert">
+          <span>تعذّر تحديث الإشعارات؛ المعروض هو آخر محتوى تم تحميله.</span>
+          <Button type="button" variant="outline" size="sm" onClick={() => void refetch()}>
+            إعادة المحاولة
+          </Button>
+        </div>
+      )}
+
       {/* فئات */}
       <div className="flex gap-1.5 overflow-x-auto overscroll-x-contain pb-1 scrollbar-none">
         {NOTIFICATION_CATEGORIES.map((c) => (
           <button
             key={c.id}
             type="button"
+            aria-pressed={category === c.id}
             onClick={() => {
               setCategory(c.id);
             }}
@@ -213,7 +224,7 @@ export function NotificationsPage() {
       </div>
 
       {/* الكل / غير مقروء */}
-      <div className="flex gap-1 rounded-xl border bg-muted/40 p-1">
+      <div className="flex gap-1 rounded-xl border bg-muted/40 p-1" role="group" aria-label="تصفية حالة الإشعارات">
         {(
           [
             { id: 'all' as const, label: 'الكل' },
@@ -226,6 +237,7 @@ export function NotificationsPage() {
           <button
             key={t.id}
             type="button"
+            aria-pressed={readTab === t.id}
             onClick={() => {
               setReadTab(t.id);
             }}
@@ -340,6 +352,21 @@ export function NotificationsPage() {
 
             <VirtualNotificationList
               groups={groups}
+              footer={hasMore ? (
+                <div className="flex justify-center border-t p-3">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    disabled={loadingMore}
+                    onClick={() => { void fetchNextPage(); }}
+                    className="gap-2"
+                  >
+                    {loadingMore ? <Spinner size="sm" /> : null}
+                    تحميل المزيد
+                  </Button>
+                </div>
+              ) : null}
               renderNotification={(n) => (
                 <NotificationRow
                   notification={n}
@@ -356,21 +383,6 @@ export function NotificationsPage() {
           </div>
         )}
 
-        {hasMore && filteredByRead.length > 0 && (
-          <div className="flex justify-center border-t p-3">
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              disabled={loadingMore}
-              onClick={() => { void fetchNextPage(); }}
-              className="gap-2"
-            >
-              {loadingMore ? <Spinner size="sm" /> : null}
-              تحميل المزيد
-            </Button>
-          </div>
-        )}
       </div>
     </div>
   );

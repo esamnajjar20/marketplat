@@ -184,7 +184,7 @@ function NotificationGroupRow({
 export function NotificationBell() {
   const [open, setOpen] = useState(false);
   const { data: unreadCount = 0 } = useUnreadNotificationCount();
-  const { data: notificationsPage, isLoading } = useMyNotifications({ limit: 10 }, { enabled: open });
+  const { data: notificationsPage, isLoading, isError, refetch } = useMyNotifications({ limit: 10 }, { enabled: open });
   const markRead = useMarkNotificationRead();
   const markAllRead = useMarkAllNotificationsRead();
   const [pwaReg, setPwaReg] = useState<ServiceWorkerRegistration | null>(null);
@@ -287,6 +287,13 @@ export function NotificationBell() {
                 </div>
               ))}
             </div>
+          ) : isError && items.length === 0 ? (
+            <div className="flex flex-col items-center gap-2 px-4 py-7 text-center" role="alert">
+              <p className="text-xs text-destructive">تعذّر تحميل الإشعارات.</p>
+              <button type="button" onClick={() => void refetch()} className="text-xs font-semibold text-primary underline-offset-2 hover:underline">
+                إعادة المحاولة
+              </button>
+            </div>
           ) : items.length === 0 && !pwaReg ? (
             <EmptyState
               className="py-8"
@@ -298,6 +305,12 @@ export function NotificationBell() {
             null
           ) : (
             <div className="divide-y">
+              {isError && (
+                <div className="flex items-center justify-between gap-2 bg-destructive/5 px-3 py-2 text-xs text-destructive" role="alert">
+                  <span>تعذّر تحديث القائمة؛ تعرض آخر نسخة محفوظة.</span>
+                  <button type="button" onClick={() => void refetch()} className="font-semibold underline-offset-2 hover:underline">إعادة المحاولة</button>
+                </div>
+              )}
               {groups.map((g) =>
                 g.kind === 'single' ? (
                   <NotificationRow

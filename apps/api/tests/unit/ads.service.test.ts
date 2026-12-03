@@ -410,13 +410,15 @@ describe('AdsService', () => {
 
   describe('getAdById', () => {
     it('increments views when viewerIp provided', async () => {
-      (adsRepository.findById as jest.Mock).mockResolvedValue(mockAd);
+      (adsRepository.findPublicDetailById as jest.Mock).mockResolvedValue({
+        ...mockAd, user: { id: 'user-1', isActive: true }, sellerProfile: null, store: null,
+      });
       await adsService.getAdById('ad-1', '127.0.0.1');
       expect(viewsBuffer.increment).toHaveBeenCalledWith('AD', 'ad-1', '127.0.0.1');
     });
 
     it('throws for deleted ad', async () => {
-      (adsRepository.findById as jest.Mock).mockResolvedValue({ ...mockAd, status: 'DELETED' });
+      (adsRepository.findPublicDetailById as jest.Mock).mockResolvedValue({ ...mockAd, status: 'DELETED' } as any);
       await expect(adsService.getAdById('ad-1')).rejects.toThrow(NotFoundError);
     });
   });

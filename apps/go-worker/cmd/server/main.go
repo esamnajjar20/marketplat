@@ -33,6 +33,9 @@ func run() int {
 		logger.Error("invalid Go worker configuration", "error", err)
 		return 1
 	}
+	if cfg.EmailOutboxDisabledReason != "" {
+		logger.Warn("Go email outbox disabled; configure a complete provider before enabling delivery", "reason", cfg.EmailOutboxDisabledReason)
+	}
 	if cfg.NativeEmailFallbackDisabledReason != "" {
 		logger.Warn("Native Go email fallback disabled; using the Express callback path", "reason", cfg.NativeEmailFallbackDisabledReason)
 	}
@@ -48,7 +51,7 @@ func run() int {
 	defer s.cacheRedisPool.Close()
 	defer s.presenceRedisPool.Close()
 	httpServer := s.newHTTPServer(cfg.Addr)
-	logger.Info("MarketPlat Go worker listening", "addr", cfg.Addr, "retentionDays", cfg.RetentionDays, "batchSize", cfg.BatchSize, "outboxEnabled", cfg.OutboxEnabled, "pushDispatchEnabled", cfg.PushDispatchEnabled, "emailOutboxEnabled", cfg.EmailOutboxEnabled, "nativeEmailFallbackEnabled", cfg.NativeEmailFallbackEnabled, "searchIndexEnabled", cfg.SearchIndexEnabled, "recommendationIndexEnabled", cfg.RecommendationIndexEnabled, "failedTaskReplayEnabled", cfg.FailedTaskReplayEnabled, "adminStatsSnapshotEnabled", cfg.AdminStatsSnapshotEnabled, "webhookEnabled", cfg.WebhookEnabled)
+	logger.Info("MarketPlat Go worker listening", "addr", cfg.Addr, "retentionDays", cfg.RetentionDays, "batchSize", cfg.BatchSize, "outboxEnabled", cfg.OutboxEnabled, "pushDispatchEnabled", cfg.PushDispatchEnabled, "emailOutboxEnabled", cfg.EmailOutboxEnabled, "emailOutboxDisabledReason", cfg.EmailOutboxDisabledReason, "nativeEmailFallbackEnabled", cfg.NativeEmailFallbackEnabled, "searchIndexEnabled", cfg.SearchIndexEnabled, "recommendationIndexEnabled", cfg.RecommendationIndexEnabled, "failedTaskReplayEnabled", cfg.FailedTaskReplayEnabled, "adminStatsSnapshotEnabled", cfg.AdminStatsSnapshotEnabled, "webhookEnabled", cfg.WebhookEnabled)
 
 	workerCtx, stopWorkers := context.WithCancel(context.Background())
 	defer stopWorkers()

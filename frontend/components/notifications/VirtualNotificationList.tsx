@@ -12,6 +12,7 @@ type Entry =
 type Props = {
   groups: Group[];
   renderNotification: (notification: Notification) => ReactNode;
+  footer?: ReactNode;
 };
 
 const OVERSCAN_PX = 520;
@@ -20,7 +21,7 @@ const HEADING_HEIGHT = 44;
 const VIRTUALIZE_AFTER = 40;
 
 /** Variable-height windowing for the full notification centre. */
-export function VirtualNotificationList({ groups, renderNotification }: Props) {
+export function VirtualNotificationList({ groups, renderNotification, footer }: Props) {
   const entries = useMemo<Entry[]>(() => groups.flatMap((group) => [
     { kind: 'heading' as const, key: `heading:${group.label}`, label: group.label, count: group.items.length },
     ...group.items.map((notification) => ({
@@ -144,6 +145,7 @@ export function VirtualNotificationList({ groups, renderNotification }: Props) {
         );
       })}
       {bottomSpacer > 0 && <div aria-hidden="true" style={{ height: bottomSpacer }} />}
+      {footer}
     </div>
   );
 }

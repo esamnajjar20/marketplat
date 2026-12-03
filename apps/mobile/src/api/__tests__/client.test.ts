@@ -40,6 +40,18 @@ async function loadClient() {
 }
 
 describe('apiRequest reliability contracts', () => {
+  it('derives long upload deadlines from the native link profile and file size', async () => {
+    const { getAdaptiveMobileTimeoutMs } = await loadClient();
+    const { setMobileNetworkProfile } = await import('@/lib/connectivity-state');
+    setMobileNetworkProfile({ type: 'cellular', cellularGeneration: '2g', isConnectionExpensive: true });
+    const twoG = getAdaptiveMobileTimeoutMs(true, 5 * 1024 * 1024);
+    setMobileNetworkProfile({ type: 'cellular', cellularGeneration: '3g', isConnectionExpensive: true });
+    const threeG = getAdaptiveMobileTimeoutMs(true, 2 * 1024 * 1024);
+    expect(twoG).toBeGreaterThan(7 * 60_000);
+    expect(threeG).toBeGreaterThan(100_000);
+    expect(getAdaptiveMobileTimeoutMs(false)).toBe(40_000);
+  });
+
 
   it('does not wait for a successful public response to finish writing the local cache', async () => {
     let finishCacheWrite: (() => void) | undefined;

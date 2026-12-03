@@ -353,8 +353,14 @@ export const pushService = {
       const staleEndpoints: string[] = [];
       const stats = { sent: 0, gone: 0, failed: 0 };
 
-      await Promise.all(
-        subscriptions.map(async sub => {
+      // This inline path is a degraded fallback when the durable queue is
+      // disabled/unavailable. Do not fan out to every device at once: a user
+      // may have many browser profiles, and a queue outage is exactly when
+      // the API must avoid a burst of provider sockets.
+      const DEVICE_SEND_CONCURRENCY = 3;
+      for (let offset = 0; offset < subscriptions.length; offset += DEVICE_SEND_CONCURRENCY) {
+        const batch = subscriptions.slice(offset, offset + DEVICE_SEND_CONCURRENCY);
+        await Promise.all(batch.map(async sub => {
           const result = await sendWithRetry(
             {
               endpoint: sub.endpoint,
@@ -372,8 +378,8 @@ export const pushService = {
             // this. Pruned below rather than logged at error level.
             staleEndpoints.push(sub.endpoint);
           }
-        })
-      );
+        }));
+      }
 
       // PUSH-STATS-01: first observability for delivery. Only logged when
       // something went wrong (gone/failed) to keep the happy path quiet.

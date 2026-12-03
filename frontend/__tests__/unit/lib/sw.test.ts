@@ -1021,25 +1021,27 @@ describe('sw.js — service worker logic', () => {
 
   });
 
-  describe('public document navigation freshness', () => {
-    it('waits for the live HTML response instead of returning a cached public shell first', async () => {
+  describe('public document navigation on weak networks', () => {
+    it('returns a verified cached shell without waiting for a slow network refresh', async () => {
       const cache = await ctx.fakeCaches.open(ctx.sandbox.self.__STATIC_CACHE);
       await cache.put('https://example.com/products', new Response(
         '<!doctype html><html><body>OLD-CACHED-PAGE</body></html>',
         { status: 200, headers: { 'content-type': 'text/html' } },
       ));
-      let fetched = false;
-      ctx.setFetch(async () => {
-        fetched = true;
-        return new Response('<!doctype html><html><body>LIVE-PAGE</body></html>', {
-          status: 200,
-          headers: { 'content-type': 'text/html' },
-        });
-      });
+      let finishFetch!: (response: Response) => void;
+      ctx.setFetch(() => new Promise<Response>((resolve) => { finishFetch = resolve; }));
       const request = makeFakeRequest({ url: 'https://example.com/products', mode: 'navigate' });
-      const response = await ctx.sandbox.handlePageRequest(makeEvent(), request, new URL(request.url));
-      expect(fetched).toBe(true);
-      expect(await response.text()).toContain('LIVE-PAGE');
+      const event = makeEvent();
+      const response = await ctx.sandbox.handlePageRequest(event, request, new URL(request.url));
+      expect(await response.text()).toContain('OLD-CACHED-PAGE');
+      expect(event._waits).toHaveLength(1);
+
+      finishFetch(new Response('<!doctype html><html><body>LIVE-PAGE</body></html>', {
+        status: 200, headers: { 'content-type': 'text/html' },
+      }));
+      await Promise.all(event._waits);
+      const refreshed = await cache.match('https://example.com/products');
+      expect(await refreshed.text()).toContain('LIVE-PAGE');
     });
   });
 

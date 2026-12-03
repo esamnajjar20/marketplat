@@ -24,6 +24,7 @@ import type { PaginatedResponse } from '@/types/api.types';
 
 import { Spinner } from '@/components/ui/spinner';
 import { quickRepliesApi, type QuickReply } from '@/api/quickReplies.api';
+import { CACHE_TTL, CACHE_GC_TTL } from '@/lib/constants';
 import { useAuthStore, selectUser } from '@/store/auth.store';
 interface Props {
   conversationId: string;
@@ -67,7 +68,13 @@ export function MessageInput({ conversationId, disabled, replyToMessage = null, 
   const queryClient = useQueryClient();
   const currentUser = useAuthStore(selectUser);
   const quickRepliesKey = ['quick-replies', currentUser?.id ?? 'anonymous'];
-  const quickRepliesQuery = useQuery<QuickReply[]>({ queryKey: quickRepliesKey, queryFn: async () => (await quickRepliesApi.list()) ?? [], enabled: Boolean(currentUser?.id), staleTime: 5 * 60 * 1000, gcTime: 30 * 60 * 1000 });
+  const quickRepliesQuery = useQuery<QuickReply[]>({
+    queryKey: quickRepliesKey,
+    queryFn: async () => (await quickRepliesApi.list()) ?? [],
+    enabled: Boolean(currentUser?.id),
+    staleTime: CACHE_TTL.quickReplies,
+    gcTime: CACHE_GC_TTL.quickReplies,
+  });
   const quickReplies = quickRepliesQuery.data ?? [];
   const bodyEditorRef = useRef<MessageBodyEditorHandle>(null);
   const fileRef = useRef<HTMLInputElement>(null);

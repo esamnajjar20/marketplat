@@ -253,8 +253,8 @@ func (w *Worker) claimBatch(ctx context.Context, now time.Time, limit int) ([]de
 	rows, err := w.db.QueryContext(ctx, `
 		WITH candidates AS (
 		  SELECT "id" FROM "webhook_deliveries"
-		  WHERE ("status" = 'PENDING' AND "nextAttemptAt" <= $1)
-		     OR ("status" = 'PROCESSING' AND "lockedAt" <= $1 - ($2 * INTERVAL '1 second'))
+		  WHERE ("status" = 'PENDING' AND "nextAttemptAt" <= $1::timestamp)
+		     OR ("status" = 'PROCESSING' AND "lockedAt" <= $1::timestamp - ($2 * INTERVAL '1 second'))
 		  ORDER BY "nextAttemptAt" ASC, "createdAt" ASC, "id" ASC
 		  LIMIT $3
 		  FOR UPDATE SKIP LOCKED

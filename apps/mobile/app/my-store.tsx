@@ -1,3 +1,4 @@
+import { getMobileImagePickerQuality } from '@/lib/connectivity-state';
 import type { ColorPalette } from '@/theme/tokens';
 import { useAppTheme } from '@/theme/ThemeProvider';
 import { invalidateNavigationCapabilities } from '@/lib/navigation-policy';
@@ -108,7 +109,7 @@ export default function MyStoreScreen() {
         return;
       }
       const picked = await ImagePicker.launchImageLibraryAsync({
-        mediaTypes: ['images'], allowsEditing: true, aspect: kind === 'logo' ? [1, 1] : [16, 9], quality: .85
+        mediaTypes: ['images'], allowsEditing: true, aspect: kind === 'logo' ? [1, 1] : [16, 9], quality: getMobileImagePickerQuality()
       });
       if (picked.canceled || !picked.assets[0])
         return;

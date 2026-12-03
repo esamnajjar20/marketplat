@@ -169,8 +169,52 @@ func (s *server) prometheusMetrics(w http.ResponseWriter, r *http.Request) {
 	} else {
 		_, _ = fmt.Fprintf(w, "marketplat_outbox_pending %d\nmarketplat_notification_fanout_pending %d\nmarketplat_notification_fanout_dead_lettered %d\nmarketplat_outbox_oldest_pending_seconds %d\nmarketplat_notification_fanout_oldest_pending_seconds %d\n", pending, fanoutPending, fanoutDeadLettered, oldestPendingSeconds, oldestFanoutSeconds)
 	}
-	if err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM "notification_push_dispatches" WHERE "processedAt" IS NULL AND "deadLetterAt" IS NULL`).Scan(&pushPending); err == nil {
-		_, _ = fmt.Fprintf(w, "marketplat_push_dispatch_pending %d\n", pushPending)
+	var pushDead, pushExpiredDispatchLeases, pushOldestPendingSeconds int64
+	var pushTargetPending, pushTargetFailed, pushExpiredTargetLeases int64
+	err = s.db.QueryRowContext(ctx, `
+		SELECT
+		  (SELECT COUNT(*) FROM "notification_push_dispatches" WHERE "processedAt" IS NULL AND "deadLetterAt" IS NULL),
+		  (SELECT COUNT(*) FROM "notification_push_dispatches" WHERE "deadLetterAt" IS NOT NULL),
+		  COALESCE((SELECT EXTRACT(EPOCH FROM (NOW() - MIN("createdAt")))::bigint
+		    FROM "notification_push_dispatches" WHERE "processedAt" IS NULL AND "deadLetterAt" IS NULL), 0),
+		  (SELECT COUNT(*) FROM "notification_push_dispatches" WHERE "processedAt" IS NULL AND "deadLetterAt" IS NULL
+		    AND "lockedAt" < NOW() - INTERVAL '120 seconds'),
+		  (SELECT COUNT(*) FROM "notification_push_delivery_targets" WHERE "status" = 'PENDING'),
+		  (SELECT COUNT(*) FROM "notification_push_delivery_targets" WHERE "status" = 'FAILED'),
+		  (SELECT COUNT(*) FROM "notification_push_delivery_targets" WHERE "status" = 'PENDING'
+		    AND "lockedAt" < NOW() - INTERVAL '120 seconds')
+	`).Scan(&pushPending, &pushDead, &pushOldestPendingSeconds, &pushExpiredDispatchLeases,
+		&pushTargetPending, &pushTargetFailed, &pushExpiredTargetLeases)
+	if err == nil {
+		_, _ = fmt.Fprintf(w, "marketplat_push_dispatch_pending %d\nmarketplat_push_dispatch_dead_lettered %d\nmarketplat_push_dispatch_oldest_pending_seconds %d\nmarketplat_push_dispatch_expired_leases %d\nmarketplat_push_delivery_targets_pending %d\nmarketplat_push_delivery_targets_failed %d\nmarketplat_push_delivery_targets_expired_leases %d\n", pushPending, pushDead, pushOldestPendingSeconds, pushExpiredDispatchLeases, pushTargetPending, pushTargetFailed, pushExpiredTargetLeases)
+	} else {
+		s.logger.Debug("query push dispatch metrics failed", "error", err)
+	}
+	if s.notificationQueueEnabled {
+		var queuePending, queueDead, queueOldestPendingSeconds int64
+		var queueExpiredJobLeases, queueTargetPending, queueTargetFailed, queueExpiredTargetLeases int64
+		var queuePendingAverageAttempts float64
+		queueErr := s.db.QueryRowContext(ctx, `
+			SELECT
+			  (SELECT COUNT(*) FROM "go_notification_jobs" WHERE "completedAt" IS NULL AND "deadLetterAt" IS NULL),
+			  (SELECT COUNT(*) FROM "go_notification_jobs" WHERE "deadLetterAt" IS NOT NULL),
+			  COALESCE((SELECT EXTRACT(EPOCH FROM (NOW() - MIN("createdAt")))::bigint
+			    FROM "go_notification_jobs" WHERE "completedAt" IS NULL AND "deadLetterAt" IS NULL), 0),
+			  (SELECT COUNT(*) FROM "go_notification_jobs" WHERE "completedAt" IS NULL AND "deadLetterAt" IS NULL
+			    AND "lockedAt" < NOW() - INTERVAL '10 minutes'),
+			  (SELECT COUNT(*) FROM "go_notification_delivery_targets" WHERE "status" = 'PENDING'),
+			  (SELECT COUNT(*) FROM "go_notification_delivery_targets" WHERE "status" = 'FAILED'),
+			  (SELECT COUNT(*) FROM "go_notification_delivery_targets" WHERE "status" = 'PENDING'
+			    AND "lockedAt" < NOW() - INTERVAL '10 minutes'),
+			  COALESCE((SELECT AVG("attempts") FROM "go_notification_jobs"
+			    WHERE "completedAt" IS NULL AND "deadLetterAt" IS NULL), 0)
+		`).Scan(&queuePending, &queueDead, &queueOldestPendingSeconds, &queueExpiredJobLeases,
+			&queueTargetPending, &queueTargetFailed, &queueExpiredTargetLeases, &queuePendingAverageAttempts)
+		if queueErr == nil {
+			_, _ = fmt.Fprintf(w, "marketplat_notification_queue_pending_jobs %d\nmarketplat_notification_queue_dead_letter_jobs %d\nmarketplat_notification_queue_oldest_pending_seconds %d\nmarketplat_notification_queue_expired_job_leases %d\nmarketplat_notification_queue_pending_targets %d\nmarketplat_notification_queue_failed_targets %d\nmarketplat_notification_queue_expired_target_leases %d\nmarketplat_notification_queue_pending_average_attempts %.3f\n", queuePending, queueDead, queueOldestPendingSeconds, queueExpiredJobLeases, queueTargetPending, queueTargetFailed, queueExpiredTargetLeases, queuePendingAverageAttempts)
+		} else {
+			s.logger.Debug("query Go notification queue metrics failed", "error", queueErr)
+		}
 	}
 	if s.webhookEnabled {
 		var webhookPending, webhookProcessing, webhookDead int64

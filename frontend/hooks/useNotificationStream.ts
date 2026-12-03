@@ -56,6 +56,14 @@ type Options = {
  * event-stream format (LF, CRLF, or CR), retaining the incomplete tail.
  * Keeping this pure makes framing behavior independently testable.
  */
+const MAX_SSE_CHUNK_BYTES = 512_000;
+const MAX_SSE_FRAME_BYTES = 256_000;
+const MAX_SSE_BUFFER_BYTES = 512_000;
+
+function utf8ByteLength(value: string): number {
+  return new TextEncoder().encode(value).byteLength;
+}
+
 export function splitSseFrames(buffer: string): { frames: string[]; remainder: string } {
   const frames: string[] = [];
   let frameStart = 0;
@@ -373,6 +381,20 @@ export function useNotificationStream(options?: Options) {
     let failures = 0;
     let connectionStartedAt = 0;
     let notificationRefreshTimer: ReturnType<typeof setTimeout> | undefined;
+    // Poll only as a low-frequency safety net while SSE is unavailable.
+    // Healthy streams remain event-driven; background/offline tabs do no work.
+    const disconnectedFallbackTimer = setInterval(() => {
+      if (
+        closed ||
+        streamConnected ||
+        !accessTokenRef.current ||
+        document.visibilityState === 'hidden' ||
+        !navigator.onLine ||
+        useAuthStore.getState().user?.id !== sessionUserId
+      ) return;
+      void queryClient.invalidateQueries({ queryKey: queryKeys.notifications.mineRoot() });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.notifications.unreadCount() });
+    }, 90_000);
     let pendingServiceDataRefresh = false;
     const flushNotificationRefresh = () => {
       if (useAuthStore.getState().user?.id !== sessionUserId) {
@@ -471,10 +493,16 @@ export function useNotificationStream(options?: Options) {
           }
           const { done, value } = result;
           if (done) break;
+          if (value.byteLength > MAX_SSE_CHUNK_BYTES) {
+            throw new Error('SSE network chunk exceeded the client safety limit');
+          }
           buffer += decoder.decode(value, { stream: true });
           const { frames, remainder } = splitSseFrames(buffer);
           buffer = remainder;
           for (const chunk of frames) {
+            if (utf8ByteLength(chunk) > MAX_SSE_FRAME_BYTES) {
+              throw new Error('SSE frame exceeded the client safety limit');
+            }
             const lines = chunk.split(/\r\n|\r|\n/);
             let eventName = 'message';
             let eventId: string | undefined;
@@ -559,6 +587,9 @@ export function useNotificationStream(options?: Options) {
               /* ignore */
             }
           }
+          if (utf8ByteLength(buffer) > MAX_SSE_BUFFER_BYTES) {
+            throw new Error('SSE frame exceeded the client safety limit');
+          }
         }
       } catch {
         setConnected(false);
@@ -606,6 +637,7 @@ export function useNotificationStream(options?: Options) {
       unsubscribeNetwork();
       closed = true;
       ac.abort();
+      clearInterval(disconnectedFallbackTimer);
       if (retryTimer) clearTimeout(retryTimer);
       if (notificationRefreshTimer) {
         clearTimeout(notificationRefreshTimer);

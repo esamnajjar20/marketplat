@@ -448,7 +448,7 @@ export const serviceListingsService = {
   },
 
   getServiceListingById: async (id: string): Promise<ServiceListingWithProvider> => {
-    const listing = await serviceListingsRepository.findPublicById(id);
+    const listing = await serviceListingsRepository.findPublicDetailById(id);
     if (!listing || listing.status === 'DELETED') {
       throw new NotFoundError('Service listing not found', 'SERVICE_LISTING_NOT_FOUND');
     }
@@ -462,21 +462,20 @@ export const serviceListingsService = {
     if (listing.provider.sellerProfile.suspended) {
       throw new ForbiddenError('This account is blocked or unavailable.', 'PUBLIC_ACCOUNT_BLOCKED');
     }
-    const listingOwner = await prisma.user.findUnique({
-      where: { id: listing.provider.sellerProfile.userId },
-      select: { isActive: true },
-    });
-    if (!listingOwner?.isActive) {
+    // The owner activation bit comes from listingPublicDetailWithRelations,
+    // so the authorization check adds no separate database round-trip.
+    if (!listing.provider.sellerProfile.user.isActive) {
       throw new ForbiddenError('This account is blocked or unavailable.', 'PUBLIC_ACCOUNT_BLOCKED');
     }
     // Fire-and-forget: a failed view-count bump shouldn't fail the read.
     void viewsBuffer.increment('SERVICE', id);
+    const { user: _owner, ...publicSellerProfile } = listing.provider.sellerProfile;
     return {
       ...listing,
       provider: {
         ...listing.provider,
         contactPhone: '',
-        sellerProfile: { ...listing.provider.sellerProfile, paymentMethods: null },
+        sellerProfile: { ...publicSellerProfile, paymentMethods: null },
       },
     };
   },

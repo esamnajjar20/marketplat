@@ -1,3 +1,4 @@
+import { getMobileImagePickerQuality } from '@/lib/connectivity-state';
 import { useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 import NetInfo from '@react-native-community/netinfo';
@@ -85,7 +86,7 @@ export default function RequestCreateScreen() {
       if (!permission.granted) throw new Error('اسمح للتطبيق بالوصول إلى الصور.');
       const remaining = 5 - images.length;
       if (remaining <= 0) throw new Error('يمكن إرفاق خمس صور كحد أقصى.');
-      const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsMultipleSelection: true, selectionLimit: remaining, allowsEditing: false, quality: 0.85 });
+      const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsMultipleSelection: true, selectionLimit: remaining, allowsEditing: false, quality: getMobileImagePickerQuality() });
       if (result.canceled || !result.assets.length) return;
       const saved = await Promise.all(result.assets.map(async (asset, index) => {
         const raw = asset.mimeType || 'image/jpeg'; const mimeType = raw === 'image/jpg' ? 'image/jpeg' : raw;

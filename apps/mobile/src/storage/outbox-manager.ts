@@ -56,6 +56,8 @@ export type OutboxSnapshot = {
   requestOffers: PendingRequestOfferItem[];
   /** Sum of visible pending rows. If isComplete is false, this is only a lower bound. */
   totalPending: number;
+  /** Rows that exhausted automatic retries and require user action. */
+  totalFailed: number;
   /** Queue names whose read failed; callers must not treat an incomplete snapshot as empty. */
   failedQueues: string[];
   isComplete: boolean;
@@ -90,10 +92,14 @@ export async function getOutboxSnapshot(ownerId?: string | null): Promise<Outbox
   const chatMedia = mediaRead.value;
   const requests = requestRead.value;
   const requestOffers = offerRead.value;
+  const visibleItems = [mutations, offlineCreates, orders, chatMessages, chatMedia, requests, requestOffers] as Array<Array<{ state?: string }>>;
+  const totalFailed = visibleItems.reduce((sum, rows) => sum + rows.filter(row => row.state === 'failed').length, 0);
+  const totalPending = visibleItems.reduce((sum, rows) => sum + rows.filter(row => row.state !== 'failed').length, 0);
   return {
     mutations, offlineCreates, orders, chatMessages, chatMedia, requests, requestOffers, failedQueues,
     isComplete: failedQueues.length === 0,
-    totalPending: mutations.length + offlineCreates.length + orders.length + chatMessages.length + chatMedia.length + requests.length + requestOffers.length,
+    totalPending,
+    totalFailed,
   };
 }
 

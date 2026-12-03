@@ -31,12 +31,12 @@ function estimateFits(
   used: { requests: number; bytes: number; durationMs: number },
   job: ReturnType<typeof getWarmingJob>,
 ): boolean {
-  // Duration is only a *hint* for telemetry. It must not gate admission,
-  // otherwise a slow network turns every pass into "skip everything after
-  // the first job". Real cost = requests + bytes.
+  // Duration is a real admission budget: optional background work must not
+  // monopolize a weak link beyond the pass deadline.
   return (
     used.requests + job.cost.requests <= budget.maxRequests &&
-    used.bytes + job.cost.bytes <= budget.maxBytes
+    used.bytes + job.cost.bytes <= budget.maxBytes &&
+    used.durationMs + job.cost.durationMs <= budget.maxDurationMs
   );
 }
 
@@ -154,7 +154,7 @@ export async function runWarmingEngine(options: WarmingEngineOptions): Promise<W
       // Budget accounting uses the ESTIMATED cost so a slow job cannot
       // starve every lower-priority job behind it. Actual duration is
       // still recorded below for telemetry.
-      used.durationMs += item.job.cost.durationMs;
+      used.durationMs += durationMs;
       recordWarmingJob({
         id: item.job.id,
         ok,
@@ -166,6 +166,12 @@ export async function runWarmingEngine(options: WarmingEngineOptions): Promise<W
     }
     if (!ok) {
       console.warn('[warming-engine] job failed:', item.job.id, failure);
+    }
+    // A phase already in flight cannot be preempted safely, but no subsequent
+    // optional phase may start after the actual wall-clock budget is exhausted.
+    if (used.durationMs >= effectiveBudget.maxDurationMs) {
+      skipped.push(...items.slice(index + 1).map((remaining) => remaining.job.id));
+      break;
     }
   }
 

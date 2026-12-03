@@ -88,6 +88,45 @@ describe('authenticated chat live stream', () => {
     expect(transport.fetch).toHaveBeenCalledTimes(2);
   });
 
+  it('refreshes again when a later token in the same stream expires', async () => {
+    let token = 'expired-token-1';
+    transport.fetch
+      .mockResolvedValueOnce(new Response(null, { status: 401 }))
+      .mockResolvedValueOnce(new Response(null, { status: 401 }))
+      .mockImplementationOnce(async (_url: string, init: RequestInit) => {
+        expect((init.headers as Record<string, string>).Authorization).toBe('Bearer renewed-token-2');
+        return streamResponse('event: connected\ndata: {"type":"connected"}\n\n');
+      });
+    transport.refreshAccessTokenForStream
+      .mockImplementationOnce(async () => { token = 'renewed-token-1'; return token; })
+      .mockImplementationOnce(async () => { token = 'renewed-token-2'; return token; });
+
+    const onEvent = vi.fn();
+    const stop = subscribeChatLiveStream(options({ getToken: () => token, onEvent }));
+    await vi.waitFor(() => expect(onEvent).toHaveBeenCalledWith(expect.objectContaining({ type: 'connected' }), null));
+    stop();
+
+    expect(transport.refreshAccessTokenForStream).toHaveBeenCalledTimes(2);
+    expect(transport.fetch).toHaveBeenCalledTimes(3);
+  });
+
+  it('enables the slow fallback after repeated transport failures', async () => {
+    vi.useFakeTimers();
+    const randomSpy = vi.spyOn(Math, 'random').mockReturnValue(0.5);
+    transport.fetch.mockRejectedValue(new Error('temporary network failure'));
+    const onRetry = vi.fn();
+    const stop = subscribeChatLiveStream(options({ onRetry }));
+
+    try {
+      await vi.advanceTimersByTimeAsync(3_100);
+      expect(onRetry).toHaveBeenCalledTimes(1);
+    } finally {
+      stop();
+      randomSpy.mockRestore();
+      vi.useRealTimers();
+    }
+  });
+
   it('does not refresh on 403 because it is an authorization decision', async () => {
     transport.fetch.mockResolvedValueOnce(new Response(null, { status: 403 }));
     const onUnsupported = vi.fn();

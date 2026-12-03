@@ -30,6 +30,16 @@ export type ServiceListingWithProvider = Prisma.ServiceListingGetPayload<{
   include: typeof listingWithRelations;
 }>;
 
+/** Detail-only projection includes the owner's active bit to avoid a second DB read. */
+export const listingPublicDetailWithRelations = {
+  ...listingWithRelations,
+  provider: { include: { sellerProfile: { include: { user: { select: { isActive: true } } } } } },
+} satisfies Prisma.ServiceListingInclude;
+
+export type ServiceListingPublicDetailWithProvider = Prisma.ServiceListingGetPayload<{
+  include: typeof listingPublicDetailWithRelations;
+}>;
+
 /** SLOW-NET public list omits long description. */
 const serviceListingListSelect = {
   id: true,
@@ -124,6 +134,9 @@ export const serviceListingsRepository = {
 
   findPublicById: (id: string): Promise<ServiceListingWithProvider | null> =>
     prisma.serviceListing.findUnique({ where: { id }, include: listingWithRelations }),
+
+  findPublicDetailById: (id: string): Promise<ServiceListingPublicDetailWithProvider | null> =>
+    prisma.serviceListing.findUnique({ where: { id }, include: listingPublicDetailWithRelations }),
 
   incrementViews: (id: string): Promise<ServiceListing> =>
     prisma.serviceListing.update({ where: { id }, data: { views: { increment: 1 } } }),

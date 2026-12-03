@@ -40,6 +40,34 @@ export type ProductWithStore = Prisma.ProductGetPayload<{
   };
 }>;
 
+/**
+ * Detail-only projection. Loads the owner activation bit and the single live
+ * promotion in the same Prisma detail read as the product public relations.
+ * Keep this separate from productWithRelations: lists, favorites and chat
+ * reference lookups must not pay for detail-only fields.
+ */
+export const productPublicDetailWithRelations = {
+  store: {
+    include: {
+      sellerProfile: { include: { user: { select: { isActive: true } } } },
+      storeType: {
+        include: {
+          fields: {
+            where: { isActive: true, scope: 'PRODUCT' as const },
+            orderBy: [{ sortOrder: 'asc' as const }, { createdAt: 'asc' as const }],
+          },
+        },
+      },
+    },
+  },
+  category: { select: { id: true, name: true, nameAr: true } },
+  promotions: { where: { status: { in: ['SCHEDULED', 'ACTIVE'] as const } }, take: 1 },
+} satisfies Prisma.ProductInclude;
+
+export type ProductPublicDetailWithStore = Prisma.ProductGetPayload<{
+  include: typeof productPublicDetailWithRelations;
+}>;
+
 // FEAT-FAVORITE-POLYMORPHIC PR2: exported so favorites.repository.ts
 // can build a PRODUCT favorite's card using the exact same include
 // shape as every other cross-module Product read, instead of a
@@ -168,6 +196,9 @@ export const productsRepository = {
 
   findPublicById: (id: string): Promise<ProductWithStore | null> =>
     prisma.product.findUnique({ where: { id }, include: productWithRelations }),
+
+  findPublicDetailById: (id: string): Promise<ProductPublicDetailWithStore | null> =>
+    prisma.product.findUnique({ where: { id }, include: productPublicDetailWithRelations }),
 
   incrementViews: (id: string): Promise<Product> =>
     prisma.product.update({ where: { id }, data: { views: { increment: 1 } } }),

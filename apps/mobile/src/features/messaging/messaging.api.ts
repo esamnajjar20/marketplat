@@ -1,7 +1,7 @@
 import type { ApiEnvelope as SharedApiEnvelope } from '@/api/contracts';
 import { buildFilterParams } from '../../../../../shared/filters';
 import type { NotificationCategory } from '@marketplat/contracts';
-import { apiRequest, UPLOAD_TIMEOUT_MS } from '@/api/client';
+import { apiRequest } from '@/api/client';
 import { secureRandomToken } from '@/lib/operation-id';
 import {
   chatMessageEnvelopeResponseSchema,
@@ -95,7 +95,7 @@ export async function fetchQuickReplies(token: string, signal?: AbortSignal): Pr
 export async function createQuickReply(token: string, title: string, body: string, csrfToken?: string | null): Promise<QuickReply> { const response = await apiRequest<ApiEnvelope<QuickReply>>('/api/v1/quick-replies', { method: 'POST', token, headers: csrfToken ? { 'X-CSRF-Token': csrfToken } : undefined, body: JSON.stringify({ title, body }) }); return requireData(response, 'إضافة رد سريع'); }
 export async function deleteQuickReply(id: string, token: string, csrfToken?: string | null): Promise<void> { await apiRequest<ApiEnvelope<unknown>>(`/api/v1/quick-replies/${encodeURIComponent(id)}`, { method: 'DELETE', token, headers: csrfToken ? { 'X-CSRF-Token': csrfToken } : undefined }); }
 export async function deleteChatMessage(conversationId: string, messageId: string, token: string, csrfToken?: string | null): Promise<void> { await apiRequest<ApiEnvelope<unknown>>(`/api/v1/conversations/${encodeURIComponent(conversationId)}/messages/${encodeURIComponent(messageId)}`, { method: 'DELETE', token, headers: csrfToken ? { 'X-CSRF-Token': csrfToken } : undefined }); }
-export type ChatMediaAsset = { uri: string; fileName: string; mimeType: string };
+export type ChatMediaAsset = { uri: string; fileName: string; mimeType: string; fileSize?: number };
 function mediaForm(asset: ChatMediaAsset, field: 'image' | 'audio' | 'file', caption?: string, replyToMessageId?: string | null): FormData {
   const form = new FormData();
   form.append(field, { uri: asset.uri, name: asset.fileName, type: asset.mimeType } as unknown as Blob);
@@ -109,7 +109,7 @@ async function sendChatMedia(conversationId: string, asset: ChatMediaAsset, fiel
   const response = await apiRequest<ApiEnvelope<ChatMessage>>(`/api/v1/conversations/${encodeURIComponent(conversationId)}/messages/${endpoint}`, {
     method: 'POST', token,
     headers: { ...(csrfToken ? { 'X-CSRF-Token': csrfToken } : {}), 'X-Offline-Op-Id': stableOperationId },
-    body: mediaForm(asset, field, caption, replyToMessageId), timeoutMs: UPLOAD_TIMEOUT_MS, signal,
+    body: mediaForm(asset, field, caption, replyToMessageId), transferBytes: asset.fileSize ?? 0, signal,
   });
   return requireData(response, field === 'image' ? 'إرسال الصورة' : field === 'audio' ? 'إرسال الرسالة الصوتية' : 'إرسال الملف');
 }

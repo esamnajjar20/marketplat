@@ -15,7 +15,7 @@
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { renderWithProviders as render } from '@/test-support/render';
-import { screen } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import { setupUser } from '@/test-support/user-event';
 import { NotificationSettingsForm } from '@/components/profile/NotificationSettingsForm';
 import { useMe } from '@/hooks/queries/useAuth';
@@ -35,7 +35,7 @@ vi.mock('@/components/pwa/NotificationDevicesList', () => ({
   NotificationDevicesList: () => null,
 }));
 
-const mockMutate = vi.fn();
+const mockMutateAsync = vi.fn();
 
 const FULL_PREFS = {
   newMessage: true, adViews: false, favAdUpdated: true, promotions: false, myPromotions: true, savedSearch: true, storeUpdates: true, serviceQuotes: true,
@@ -47,10 +47,12 @@ describe('NotificationSettingsForm', () => {
     // clearAllMocks does not clear mockImplementation — the failure-path
     // test below installs an onError-invoking implementation that would
     // otherwise leak and immediately revert later toggle tests.
-    mockMutate.mockReset();
+    mockMutateAsync.mockReset();
+    mockMutateAsync.mockResolvedValue(undefined);
     (useUpdateNotificationPreferences as ReturnType<typeof vi.fn>).mockReturnValue({
-      mutate: mockMutate,
-      isPending: false,
+      mutateAsync: mockMutateAsync,
+      pendingCount: 0,
+      justSaved: false,
     });
   });
 
@@ -122,16 +124,9 @@ describe('NotificationSettingsForm', () => {
     await user.click(adViewsSwitch);
 
     expect(adViewsSwitch).toHaveAttribute('aria-checked', 'true');
-    // toggle() now also passes an onError rollback callback
-    // alongside the payload, so a failed save reverts the switch instead
-    // of leaving it visually "on" forever.
-    expect(mockMutate).toHaveBeenCalledWith(
-      { adViews: true },
-      expect.objectContaining({ onError: expect.any(Function) }),
-    );
     // Only the toggled key is sent — a partial update, not the whole object.
-    expect(mockMutate).toHaveBeenCalledTimes(1);
-    expect(mockMutate.mock.calls[0][0]).toEqual({ adViews: true });
+    expect(mockMutateAsync).toHaveBeenCalledTimes(1);
+    expect(mockMutateAsync.mock.calls[0][0]).toEqual({ adViews: true });
   });
 
   it('toggling an already-true switch flips it to false and persists that', async () => {
@@ -144,10 +139,7 @@ describe('NotificationSettingsForm', () => {
 
     await user.click(screen.getByRole('switch', { name: 'رسائل جديدة' }));
 
-    expect(mockMutate).toHaveBeenCalledWith(
-      { newMessage: false },
-      expect.objectContaining({ onError: expect.any(Function) }),
-    );
+    expect(mockMutateAsync).toHaveBeenCalledWith({ newMessage: false });
   });
 
   it('disables only the switch currently being toggled, not the others (UX-FIX P3-12)', async () => {
@@ -156,12 +148,8 @@ describe('NotificationSettingsForm', () => {
       data: { notificationPreferences: FULL_PREFS },
       isLoading: false,
     });
-    // The mutation never settles in this test, so pendingKey stays set
-    // on whichever switch was clicked — long enough to assert on.
-    (useUpdateNotificationPreferences as ReturnType<typeof vi.fn>).mockReturnValue({
-      mutate: mockMutate,
-      isPending: true,
-    });
+    // Keep the request unresolved to inspect per-key pending state.
+    mockMutateAsync.mockReturnValue(new Promise(() => undefined));
     render(<NotificationSettingsForm />);
 
     await user.click(screen.getByRole('switch', { name: 'رسائل جديدة' }));
@@ -181,11 +169,7 @@ describe('NotificationSettingsForm', () => {
       data: { notificationPreferences: FULL_PREFS },
       isLoading: false,
     });
-    // Simulate a failed save by invoking the onError callback the
-    // component passes, the same way react-query would on rejection.
-    mockMutate.mockImplementation((_payload, options) => {
-      options?.onError?.(new Error('network error'));
-    });
+    mockMutateAsync.mockRejectedValue(new Error('network error'));
     const user = setupUser();
     render(<NotificationSettingsForm />);
 
@@ -194,9 +178,9 @@ describe('NotificationSettingsForm', () => {
 
     await user.click(adViewsSwitch);
 
-    // Optimistically flips to true first, then reverts back to false
-    // once onError fires — never left stuck in the wrong, unsaved state.
-    expect(adViewsSwitch).toHaveAttribute('aria-checked', 'false');
+    // Optimistically flips to true, then rolls back after the rejected save.
+    await waitFor(() => expect(adViewsSwitch).toHaveAttribute('aria-checked', 'false'));
+    expect(await screen.findByRole('alert')).toHaveTextContent('تعذّر حفظ أحد التغييرات');
   });
 
   // PROMO-1 (): the new myPromotions toggle follows the exact
@@ -218,11 +202,8 @@ describe('NotificationSettingsForm', () => {
       await user.click(myPromotionsSwitch);
 
       expect(myPromotionsSwitch).toHaveAttribute('aria-checked', 'false');
-      expect(mockMutate).toHaveBeenCalledWith(
-        { myPromotions: false },
-        expect.objectContaining({ onError: expect.any(Function) }),
-      );
-      expect(mockMutate).toHaveBeenCalledTimes(1);
+      expect(mockMutateAsync).toHaveBeenCalledWith({ myPromotions: false });
+      expect(mockMutateAsync).toHaveBeenCalledTimes(1);
     });
 
     it('does not affect the unrelated `promotions` (admin newsletter) key', async () => {
@@ -236,7 +217,7 @@ describe('NotificationSettingsForm', () => {
       await user.click(screen.getByRole('switch', { name: 'عروضي' }));
 
       expect(screen.getByRole('switch', { name: 'عروض وتخفيضات المنصة' })).toHaveAttribute('aria-checked', 'false');
-      expect(mockMutate.mock.calls[0][0]).toEqual({ myPromotions: false });
+      expect(mockMutateAsync.mock.calls[0][0]).toEqual({ myPromotions: false });
     });
   });
 

@@ -1,3 +1,4 @@
+import { getMobileImagePickerQuality } from '@/lib/connectivity-state';
 import { useAppTheme } from '@/theme/ThemeProvider';
 import { invalidateNavigationCapabilities } from '@/lib/navigation-policy';
 import { AppImage } from '@/components/AppImage';
@@ -67,7 +68,7 @@ export default function ServiceProviderProfileScreen() {
       if (!permission.granted)
         throw new Error('اسمح للتطبيق بالوصول إلى الصور.');
       const result = await ImagePicker.launchImageLibraryAsync({
-        mediaTypes: ['images'], allowsEditing: true, aspect: [1, 1], quality: .85
+        mediaTypes: ['images'], allowsEditing: true, aspect: [1, 1], quality: getMobileImagePickerQuality()
       });
       if (result.canceled || !result.assets[0])
         return;

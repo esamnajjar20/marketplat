@@ -61,7 +61,7 @@ func Run(ctx context.Context, conn *sql.Conn, cfg Config, now time.Time) (map[st
 		    "replayError"=LEFT(COALESCE(NULLIF("replayError", '' ) || '; ', '') || 'No automatic replay contract is defined for this task type', 1000)
 		WHERE "resolved"=FALSE AND "replayStatus" IN ('UNATTEMPTED','RETRY')
 		  AND "taskType" NOT IN ('FAVORITED_AD_PRICE_CHANGED','FAVORITED_AD_SOLD')
-		  AND ("lockedAt" IS NULL OR "lockedAt" < $1 - INTERVAL '5 minutes')
+		  AND ("lockedAt" IS NULL OR "lockedAt" < $1::timestamp - INTERVAL '5 minutes')
 	`, now)
 	if err != nil {
 		return nil, fmt.Errorf("mark unsupported failed tasks for review: %w", err)
@@ -79,8 +79,8 @@ func Run(ctx context.Context, conn *sql.Conn, cfg Config, now time.Time) (map[st
 		WHERE "resolved"=FALSE
 		  AND "taskType" IN ('FAVORITED_AD_PRICE_CHANGED','FAVORITED_AD_SOLD')
 		  AND "replayStatus" IN ('UNATTEMPTED','RETRY')
-		  AND "createdAt" < $1 - ($2 * INTERVAL '1 second')
-		  AND ("lockedAt" IS NULL OR "lockedAt" < $1 - INTERVAL '5 minutes')
+		  AND "createdAt" < $1::timestamp - ($2 * INTERVAL '1 second')
+		  AND ("lockedAt" IS NULL OR "lockedAt" < $1::timestamp - INTERVAL '5 minutes')
 	`, now, int64(MaxReplayAge.Seconds()))
 	if err != nil {
 		return nil, fmt.Errorf("move stale failed tasks to review: %w", err)
@@ -93,10 +93,10 @@ func Run(ctx context.Context, conn *sql.Conn, cfg Config, now time.Time) (map[st
 			WHERE "resolved"=FALSE
 			  AND "taskType" IN ('FAVORITED_AD_PRICE_CHANGED','FAVORITED_AD_SOLD')
 			  AND "replayStatus" IN ('UNATTEMPTED','RETRY')
-			  AND COALESCE("nextAttemptAt", TIMESTAMP 'epoch') <= $1
+			  AND COALESCE("nextAttemptAt", TIMESTAMP 'epoch') <= $1::timestamp
 			  AND "attempts" < $3
-			  AND "createdAt" >= $1 - ($4 * INTERVAL '1 second')
-			  AND ("lockedAt" IS NULL OR "lockedAt" < $1 - INTERVAL '5 minutes')
+			  AND "createdAt" >= $1::timestamp - ($4 * INTERVAL '1 second')
+			  AND ("lockedAt" IS NULL OR "lockedAt" < $1::timestamp - INTERVAL '5 minutes')
 			ORDER BY COALESCE("nextAttemptAt", "createdAt"), "createdAt", "id"
 			LIMIT $2 FOR UPDATE SKIP LOCKED
 		), claimed AS (

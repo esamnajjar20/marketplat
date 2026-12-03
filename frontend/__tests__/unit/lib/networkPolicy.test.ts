@@ -22,6 +22,23 @@ describe('networkPolicy', () => {
     });
   });
 
+
+  it('keeps unknown connections conservative until measured', () => {
+    const policy = getNetworkPolicy();
+    expect(policy.tier).toBe('unknown');
+    expect(policy.allowPrefetch).toBe(false);
+    expect(policy.allowBackgroundWarming).toBe(false);
+    expect(policy.maxPrefetchConcurrency).toBe(0);
+  });
+
+  it('uses reported RTT to classify high-latency links conservatively', () => {
+    Object.defineProperty(navigator, 'connection', {
+      configurable: true,
+      value: { rtt: 2400, saveData: false },
+    });
+    expect(getNetworkPolicy().tier).toBe('very-slow');
+  });
+
   it('treats 2g as very-slow and disables prefetch', () => {
     Object.defineProperty(navigator, 'connection', {
       configurable: true,
@@ -33,7 +50,7 @@ describe('networkPolicy', () => {
     expect(policy.tier).toBe('very-slow');
     expect(policy.allowPrefetch).toBe(false);
     expect(policy.queueConcurrency).toBe(1);
-    expect(policy.maxPrefetchDistancePx).toBe(100);
+    expect(policy.maxPrefetchDistancePx).toBe(0);
     expect(policy.maxPrefetchConcurrency).toBe(0);
   });
 
@@ -153,6 +170,23 @@ describe('networkPolicy', () => {
     expect(policy.allowBackgroundWarming).toBe(false);
     expect(policy.uploadConcurrency).toBe(1);
     expect(policy.requestTimeoutMs).toBe(25_000);
+  });
+
+  it('does not run optional background warming on a stable 2g connection', () => {
+    mocks.getConnectionQuality.mockReturnValue('slow');
+    mocks.getAverageRequestMs.mockReturnValue(800);
+    mocks.getConsecutiveFailures.mockReturnValue(0);
+    Object.defineProperty(navigator, 'connection', {
+      configurable: true,
+      value: { effectiveType: '2g', downlink: 0.15, rtt: 1900, saveData: false },
+    });
+
+    const policy = getNetworkPolicy();
+
+    expect(policy.tier).toBe('very-slow');
+    expect(policy.allowBackgroundWarming).toBe(false);
+    expect(policy.maxPrefetchDistancePx).toBe(0);
+    expect(policy.allowBackgroundSync).toBe(true);
   });
 
   it('uses measured RTT when Network Information API is unavailable', () => {

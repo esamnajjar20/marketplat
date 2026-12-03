@@ -8,12 +8,11 @@ type ApiEnvelope<T> = SharedApiEnvelope<T>;
 
 // Keep the request deadline comfortably below the SQLite lease duration used by
 // outbox-sync.ts. A timed-out request remains retryable with the same operation ID.
-export const OUTBOX_REQUEST_TIMEOUT_MS = 30_000;
-export const OUTBOX_UPLOAD_TIMEOUT_MS = 120_000;
-const MAX_OUTBOX_IMAGE_SIZE_BYTES = 5 * 1024 * 1024;
+export export const MAX_OUTBOX_IMAGE_SIZE_BYTES = 5 * 1024 * 1024;
 
 /** Verify persisted image files immediately before upload; picker cache URIs may have expired. */
-async function verifyOutboxImages(images: Array<{ uri: string; name: string; type: string }>): Promise<void> {
+async function verifyOutboxImages(images: Array<{ uri: string; name: string; type: string }>): Promise<number> {
+  let totalBytes = 0;
   for (const [index, image] of images.entries()) {
     if (!image.uri.startsWith('file://')) {
       throw new Error(`صورة الإعلان رقم ${index + 1} ليست محفوظة في مساحة التطبيق الدائمة. أعد اختيار الصورة قبل المزامنة.`);
@@ -25,7 +24,9 @@ async function verifyOutboxImages(images: Array<{ uri: string; name: string; typ
     if (typeof info.size !== 'number' || info.size <= 0 || info.size > MAX_OUTBOX_IMAGE_SIZE_BYTES) {
       throw new Error(`حجم صورة الإعلان رقم ${index + 1} غير صالح أو يتجاوز 5MB.`);
     }
+    totalBytes += info.size;
   }
+  return totalBytes;
 }
 
 /**
@@ -39,11 +40,12 @@ export async function sendOutboxCreateAd<T>(
   item: OutboxItem,
   token: string,
   csrfToken?: string | null,
+  signal?: AbortSignal,
 ): Promise<T> {
   const request = toOutboxCreateAdRequest(item);
   // Check file existence at send time, not only when the image was first picked.
   // Missing files must leave the durable outbox row unacknowledged for user recovery.
-  await verifyOutboxImages(request.images);
+  const transferBytes = await verifyOutboxImages(request.images);
   const form = new FormData();
   for (const [key, value] of Object.entries(request.body)) {
     if (value === undefined || value === null) continue;
@@ -56,7 +58,8 @@ export async function sendOutboxCreateAd<T>(
   const response = await apiRequest<ApiEnvelope<T>>(request.path, {
     method: request.method,
     body: form,
-    timeoutMs: OUTBOX_UPLOAD_TIMEOUT_MS,
+    transferBytes,
+    signal,
     token,
     headers: {
       ...request.headers,
@@ -75,6 +78,7 @@ export async function sendOutboxDeleteAd<T = unknown>(
   item: OutboxItem,
   token: string,
   csrfToken?: string | null,
+  signal?: AbortSignal,
 ): Promise<T> {
   if (item.operation !== 'delete-ad' || !item.resourceId?.trim()) {
     throw new Error('طلب حذف الإعلان لا يحتوي على معرّف إعلان صالح.');
@@ -84,7 +88,7 @@ export async function sendOutboxDeleteAd<T = unknown>(
   }
   const response = await apiRequest<ApiEnvelope<T>>(`/api/v1/ads/${encodeURIComponent(item.resourceId)}`, {
     method: 'DELETE',
-    timeoutMs: OUTBOX_REQUEST_TIMEOUT_MS,
+    signal,
     token,
     headers: {
       'X-Offline-Op-Id': item.idempotencyKey,
@@ -104,6 +108,7 @@ export async function sendOutboxUpdateAd<T = unknown>(
   item: OutboxItem,
   token: string,
   csrfToken?: string | null,
+  signal?: AbortSignal,
 ): Promise<T> {
   if (item.operation !== 'update-ad' || !item.resourceId?.trim()) {
     throw new Error('طلب تعديل الإعلان لا يحتوي على معرّف إعلان صالح.');
@@ -139,7 +144,7 @@ export async function sendOutboxUpdateAd<T = unknown>(
     price: raw.price, categoryId: raw.categoryId, isNegotiable: raw.isNegotiable, ...(raw.condition !== undefined ? { condition: raw.condition } : {}) };
   const headers = { 'X-Offline-Op-Id': item.idempotencyKey, ...(csrfToken ? { 'X-CSRF-Token': csrfToken } : {}) };
   const response = await apiRequest<ApiEnvelope<T>>(`/api/v1/ads/${encodeURIComponent(item.resourceId)}`, {
-    method: 'PATCH', body: JSON.stringify(body), timeoutMs: OUTBOX_REQUEST_TIMEOUT_MS, token, headers,
+    method: 'PATCH', body: JSON.stringify(body), signal, token, headers,
   });
   if (!response || response.success !== true || response.data === undefined) {
     throw new Error(response?.message || 'استجابة تعديل الإعلان عبر المزامنة غير صالحة.');
@@ -147,11 +152,11 @@ export async function sendOutboxUpdateAd<T = unknown>(
 
   if (images.length > 0) {
     const typedImages = images as Array<{ uri: string; name: string; type: string }>;
-    await verifyOutboxImages(typedImages);
+    const transferBytes = await verifyOutboxImages(typedImages);
     const form = new FormData();
     for (const image of typedImages) form.append('images', image as unknown as Blob);
     const uploaded = await apiRequest<ApiEnvelope<T>>(`/api/v1/ads/${encodeURIComponent(item.resourceId)}/images`, {
-      method: 'POST', body: form, timeoutMs: OUTBOX_UPLOAD_TIMEOUT_MS, token, headers,
+      method: 'POST', body: form, transferBytes, signal, token, headers,
     });
     if (!uploaded || uploaded.success !== true || uploaded.data === undefined) {
       throw new Error(uploaded?.message || 'تعذر تأكيد رفع صور التعديل؛ ستُعاد المحاولة بالمعرّف نفسه.');

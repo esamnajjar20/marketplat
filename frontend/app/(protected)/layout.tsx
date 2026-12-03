@@ -28,8 +28,6 @@
 
 import { useEffect }    from 'react';
 import { useRouter, usePathname } from 'next/navigation';
-import { useTheme } from 'next-themes';
-import { Toaster } from 'sonner';
 import {
   useAuthStore,
   selectUser,
@@ -49,45 +47,6 @@ import { useAuthRestoreRetry } from '@/hooks/useAuthRestoreRetry';
 import { signalNavigationStart } from '@/components/shared/NavigationProgress';
 import { ROUTES }           from '@/lib/constants';
 import { cn } from '@/lib/utils';
-
-// PERF-04: ThemedToaster (sonner) — only on protected routes to avoid
-// loading sonner on public pages. Moved from AppProviders.tsx.
-//
-// It MUST live at module scope. It used to be declared inside ProtectedLayout,
-// which gave React a brand-new component type on every layout render (route
-// change, auth/online-status update): the Toaster was unmounted and remounted
-// each time, dropping live toasts and re-subscribing mid-flight.
-function ThemedToaster() {
-  const { resolvedTheme } = useTheme();
-  return (
-    <Toaster
-      position="top-center"
-      dir="rtl"
-      richColors
-      expand
-      duration={4600}
-      closeButton
-      swipeDirections={['left', 'right']}
-      theme={resolvedTheme === 'dark' ? 'dark' : 'light'}
-      offset="max(1rem, env(safe-area-inset-top))"
-      toastOptions={{
-        classNames: {
-          toast: 'market-toast group font-sans',
-          title: 'market-toast-title',
-          description: 'market-toast-description',
-          icon: 'market-toast-icon',
-          success: 'market-toast-success',
-          error: 'market-toast-error',
-          warning: 'market-toast-warning',
-          info: 'market-toast-info',
-          actionButton: 'market-toast-action',
-          cancelButton: 'market-toast-cancel',
-          closeButton: 'market-toast-close',
-        },
-      }}
-    />
-  );
-}
 
 export default function ProtectedLayout({ children }: { children: React.ReactNode }) {
   const isAuthenticated = useAuthStore(selectIsAuthenticated);
@@ -217,8 +176,6 @@ export default function ProtectedLayout({ children }: { children: React.ReactNod
       // grow with its contents. Prevent document scrolling behind the thread.
       isConversationThread && 'h-dvh min-h-0 overflow-hidden',
     )}>
-      {/* PERF-04: ThemedToaster (sonner) — only on protected routes. */}
-      <ThemedToaster />
       {/* Phase 5: hide site chrome inside an open conversation (WhatsApp-style). */}
       {!isImmersiveTask && <ProtectedHeader />}
       {!isImmersiveTask && <EmailVerificationBanner />}

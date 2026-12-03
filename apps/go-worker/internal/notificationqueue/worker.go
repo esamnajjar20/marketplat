@@ -16,21 +16,26 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"database/sql"
 	"marketplat/apps/go-worker/internal/emailoutbox"
 	"marketplat/apps/go-worker/internal/fcmpush"
+	"marketplat/apps/go-worker/internal/observability"
 	"marketplat/apps/go-worker/internal/rediswire"
 	"marketplat/apps/go-worker/internal/webpush"
 )
 
 const (
-	pollMin     = time.Second
-	pollMax     = 25 * time.Second
-	lease       = 10 * time.Minute
-	maxAttempts = 12
-	batchSize   = 30
+	pollMin                = time.Second
+	pollMax                = 25 * time.Second
+	lease                  = 10 * time.Minute
+	maxAttempts            = 12
+	batchSize              = 30
+	targetConcurrency      = 3
+	leaseHeartbeatInterval = 30 * time.Second
+	leaseHeartbeatTimeout  = 5 * time.Second
 )
 
 type Payload struct {
@@ -114,7 +119,11 @@ func (w *Worker) Run(ctx context.Context) error {
 			cancel()
 			w.lastCleanup = time.Now()
 		}
+		startedAt := time.Now()
 		worked, err := w.processOne(ctx)
+		if worked {
+			observability.RecordNotificationQueueJob(err == nil, time.Since(startedAt))
+		}
 		if err != nil && ctx.Err() == nil {
 			w.logger.Error("Go notification queue job failed", "error", err)
 		}
@@ -180,53 +189,174 @@ func (w *Worker) processOne(ctx context.Context) (bool, error) {
 	if err != nil {
 		return false, err
 	}
+	workCtx, cancelWork := context.WithCancel(ctx)
+	stopHeartbeat := w.startLeaseHeartbeat(workCtx, j, cancelWork)
+	defer func() { stopHeartbeat(); cancelWork() }()
+
 	if j.kind == "EMAIL_FALLBACK" {
-		return true, w.processEmailFallback(ctx, j)
+		return true, w.processEmailFallback(workCtx, j)
 	}
 	var payload Payload
 	if err := json.Unmarshal(j.payload, &payload); err != nil {
-		return true, w.deadLetter(ctx, j.id, "invalid push payload: "+err.Error())
+		return true, w.deadLetter(workCtx, j, "invalid push payload: "+err.Error())
 	}
 	if strings.TrimSpace(payload.Title) == "" || len(payload.Title) > 256 || len(payload.Body) > 4096 || len(payload.URL) > 2048 || len(payload.Tag) > 256 {
-		return true, w.deadLetter(ctx, j.id, "push payload validation failed")
+		return true, w.deadLetter(workCtx, j, "push payload validation failed")
 	}
-	quiet, err := w.quietHours(ctx, j.userID, payload.Urgent)
+	quiet, err := w.quietHours(workCtx, j.userID, payload.Urgent)
 	if err != nil {
 		w.logger.Warn("Quiet-hours lookup failed; allowing push", "userId", j.userID, "error", err)
 	}
 	if quiet.Blocked && !payload.BypassQuietHours {
-		_, updateErr := w.db.ExecContext(ctx, `UPDATE "go_notification_jobs" SET "availableAt"=$3 + ($4 * INTERVAL '1 millisecond'), "attempts"=GREATEST("attempts"-1,0), "lockedAt"=NULL,"lockedBy"=NULL WHERE "id"=$1 AND "lockedBy"=$2`, j.id, w.workerID, time.Now().UTC(), quiet.ResumeInMs)
-		return true, updateErr
+		result, updateErr := w.db.ExecContext(workCtx, `UPDATE "go_notification_jobs" SET "availableAt"=$3 + ($4 * INTERVAL '1 millisecond'), "attempts"=GREATEST("attempts"-1,0), "lockedAt"=NULL,"lockedBy"=NULL WHERE "id"=$1 AND "lockedBy"=$2`, j.id, w.workerID, time.Now().UTC(), quiet.ResumeInMs)
+		return true, requireOneOwnedRow(result, updateErr, "defer quiet-hours notification job")
 	}
 	if (w.web == nil) && (w.fcm == nil || !w.fcm.Configured()) {
-		return true, w.deadLetter(ctx, j.id, "no Web Push or FCM provider configured on Go worker")
+		return true, w.deadLetter(workCtx, j, "no Web Push or FCM provider configured on Go worker")
 	}
-	if err := w.seedTargets(ctx, j.id, j.userID); err != nil {
-		return true, w.retry(ctx, j, err)
+	if err := w.seedTargets(workCtx, j.id, j.userID); err != nil {
+		return true, w.retry(workCtx, j, err)
 	}
-	targets, err := w.claimTargets(ctx, j.id)
+	targets, err := w.claimTargets(workCtx, j.id)
 	if err != nil {
-		return true, w.retry(ctx, j, err)
+		return true, w.retry(workCtx, j, err)
 	}
-	for _, t := range targets {
-		outcome, sendErr := w.send(ctx, j.userID, payload, t)
-		if sendErr != nil {
-			w.logger.Warn("Push target delivery failed", "channel", t.channel, "error", sendErr)
-		}
-		if err := w.persistTarget(ctx, j.id, t, outcome, sendErr); err != nil {
-			return true, w.retry(ctx, j, err)
-		}
+	if err := w.deliverTargets(workCtx, j, payload, targets); err != nil {
+		// Target persistence may have failed after a provider accepted the
+		// request. Keep its target lease as the duplicate-delivery fence and
+		// do not hot-loop the parent job while that lease is active.
+		return true, w.retryAfterTargetLease(workCtx, j, err)
 	}
 	var pending int
-	if err := w.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM "go_notification_delivery_targets" WHERE "jobId"=$1 AND "status"='PENDING'`, j.id).Scan(&pending); err != nil {
-		return true, w.retry(ctx, j, err)
+	if err := w.db.QueryRowContext(workCtx, `SELECT COUNT(*) FROM "go_notification_delivery_targets" WHERE "jobId"=$1 AND "status"='PENDING'`, j.id).Scan(&pending); err != nil {
+		return true, w.retry(workCtx, j, err)
 	}
 	if pending > 0 {
-		_, err = w.db.ExecContext(ctx, `UPDATE "go_notification_jobs" SET "availableAt"=NOW()+INTERVAL '2 seconds',"lockedAt"=NULL,"lockedBy"=NULL WHERE "id"=$1 AND "lockedBy"=$2`, j.id, w.workerID)
-		return true, err
+		result, updateErr := w.db.ExecContext(workCtx, `UPDATE "go_notification_jobs" SET "availableAt"=NOW()+INTERVAL '2 seconds',"lockedAt"=NULL,"lockedBy"=NULL WHERE "id"=$1 AND "lockedBy"=$2`, j.id, w.workerID)
+		return true, requireOneOwnedRow(result, updateErr, "release notification job with pending targets")
 	}
-	_, err = w.db.ExecContext(ctx, `UPDATE "go_notification_jobs" SET "completedAt"=NOW(),"lockedAt"=NULL,"lockedBy"=NULL,"lastError"=NULL WHERE "id"=$1 AND "lockedBy"=$2`, j.id, w.workerID)
-	return true, err
+	result, updateErr := w.db.ExecContext(workCtx, `UPDATE "go_notification_jobs" SET "completedAt"=NOW(),"lockedAt"=NULL,"lockedBy"=NULL,"lastError"=NULL WHERE "id"=$1 AND "lockedBy"=$2`, j.id, w.workerID)
+	return true, requireOneOwnedRow(result, updateErr, "complete notification job")
+}
+
+// startLeaseHeartbeat extends the job and its claimed target leases. If
+// ownership cannot be renewed, cancellation prevents a stale worker from
+// continuing provider calls while another instance may reclaim the work.
+func (w *Worker) startLeaseHeartbeat(ctx context.Context, j job, cancel context.CancelFunc) func() {
+	stop := make(chan struct{})
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		ticker := time.NewTicker(leaseHeartbeatInterval)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-stop:
+				return
+			case <-ctx.Done():
+				return
+			case <-ticker.C:
+				heartbeatCtx, heartbeatCancel := context.WithTimeout(ctx, leaseHeartbeatTimeout)
+				var ownedID string
+				err := w.db.QueryRowContext(heartbeatCtx, `UPDATE "go_notification_jobs"
+					SET "lockedAt"=NOW()
+					WHERE "id"=$1 AND "lockedBy"=$2 AND "completedAt" IS NULL AND "deadLetterAt" IS NULL
+					RETURNING "id"`, j.id, w.workerID).Scan(&ownedID)
+				if err == nil {
+					_, err = w.db.ExecContext(heartbeatCtx, `UPDATE "go_notification_delivery_targets"
+						SET "lockedAt"=NOW()
+						WHERE "jobId"=$1 AND "lockedBy"=$2 AND "status"='PENDING'`, j.id, w.workerID)
+				}
+				heartbeatCancel()
+				if err != nil {
+					w.logger.Error("Notification queue lease heartbeat failed; cancelling delivery", "jobId", j.id, "error", err)
+					cancel()
+					return
+				}
+			}
+		}
+	}()
+	return func() {
+		close(stop)
+		<-done
+	}
+}
+
+// deliverTargets runs a small fixed worker pool. This keeps provider traffic and
+// concurrent database reads bounded even when a user owns many devices.
+func (w *Worker) deliverTargets(ctx context.Context, j job, payload Payload, targets []target) error {
+	if len(targets) == 0 {
+		return nil
+	}
+	workers := min(targetConcurrency, len(targets))
+	jobs := make(chan target)
+	deliveryCtx, cancelDelivery := context.WithCancel(ctx)
+	defer cancelDelivery()
+	var wg sync.WaitGroup
+	var firstErr error
+	var errOnce sync.Once
+	worker := func() {
+		defer wg.Done()
+		for t := range jobs {
+			if deliveryCtx.Err() != nil {
+				return
+			}
+			sendStartedAt := time.Now()
+			outcome, sendErr := w.send(deliveryCtx, j.userID, payload, t)
+			observability.RecordNotificationQueueTarget(t.channel, sendErr == nil, time.Since(sendStartedAt))
+			if sendErr != nil {
+				w.logger.Warn("Push target delivery failed", "channel", t.channel, "error", sendErr)
+			}
+			// Persist with the parent context: cancellation of sibling sends
+			// after a lost lease must not prevent recording this target result.
+			if err := w.persistTarget(ctx, j.id, t, outcome, sendErr); err != nil {
+				errOnce.Do(func() {
+					firstErr = err
+					cancelDelivery()
+				})
+				return
+			}
+		}
+	}
+	wg.Add(workers)
+	for range workers {
+		go worker()
+	}
+	for _, t := range targets {
+		select {
+		case <-deliveryCtx.Done():
+			close(jobs)
+			wg.Wait()
+			if firstErr != nil {
+				return firstErr
+			}
+			return deliveryCtx.Err()
+		case jobs <- t:
+		}
+	}
+	close(jobs)
+	wg.Wait()
+	if firstErr != nil {
+		return firstErr
+	}
+	return ctx.Err()
+}
+
+func requireOneOwnedRow(result sql.Result, err error, operation string) error {
+	if err != nil {
+		return err
+	}
+	if result == nil {
+		return fmt.Errorf("%s: missing database result", operation)
+	}
+	rows, err := result.RowsAffected()
+	if err != nil {
+		return fmt.Errorf("%s: inspect affected rows: %w", operation, err)
+	}
+	if rows != 1 {
+		return fmt.Errorf("%s: worker no longer owns the job", operation)
+	}
+	return nil
 }
 
 func (w *Worker) seedTargets(ctx context.Context, jobID, userID string) error {
@@ -340,14 +470,14 @@ func (w *Worker) persistTarget(ctx context.Context, jobID string, t target, stat
 	}
 	if status == "PENDING" && t.attempts < maxAttempts {
 		delay := time.Duration(1<<min(t.attempts, 8)) * time.Second
-		_, err := w.db.ExecContext(ctx, `UPDATE "go_notification_delivery_targets" SET "availableAt"=NOW()+($4*INTERVAL '1 second'),"lastError"=$5,"lockedAt"=NULL,"lockedBy"=NULL WHERE "id"=$1 AND "jobId"=$2 AND "lockedBy"=$3`, t.id, jobID, w.workerID, int(delay.Seconds()), message)
-		return err
+		result, err := w.db.ExecContext(ctx, `UPDATE "go_notification_delivery_targets" SET "availableAt"=NOW()+($4*INTERVAL '1 second'),"lastError"=$5,"lockedAt"=NULL,"lockedBy"=NULL WHERE "id"=$1 AND "jobId"=$2 AND "lockedBy"=$3 AND "status"='PENDING'`, t.id, jobID, w.workerID, int(delay.Seconds()), message)
+		return requireOneOwnedRow(result, err, "release notification delivery target")
 	}
 	if status == "PENDING" {
 		status = "FAILED"
 	}
-	_, err := w.db.ExecContext(ctx, `UPDATE "go_notification_delivery_targets" SET "status"=$4,"processedAt"=NOW(),"lastError"=NULLIF($5,''),"lockedAt"=NULL,"lockedBy"=NULL WHERE "id"=$1 AND "jobId"=$2 AND "lockedBy"=$3`, t.id, jobID, w.workerID, status, message)
-	return err
+	result, err := w.db.ExecContext(ctx, `UPDATE "go_notification_delivery_targets" SET "status"=$4,"processedAt"=NOW(),"lastError"=NULLIF($5,''),"lockedAt"=NULL,"lockedBy"=NULL WHERE "id"=$1 AND "jobId"=$2 AND "lockedBy"=$3 AND "status"='PENDING'`, t.id, jobID, w.workerID, status, message)
+	return requireOneOwnedRow(result, err, "persist notification delivery target")
 }
 
 func (w *Worker) quietHours(ctx context.Context, userID string, urgent bool) (quietDecision, error) {
@@ -399,25 +529,36 @@ func parseClock(v any, dh, dm int) (int, int) {
 	}
 	return h, m
 }
+func (w *Worker) retryAfterTargetLease(ctx context.Context, j job, cause error) error {
+	msg := "target delivery persistence failed: " + cause.Error()
+	delay := int(lease.Seconds()) + 30
+	result, err := w.db.ExecContext(ctx, `UPDATE "go_notification_jobs"
+		SET "availableAt"=NOW()+($3*INTERVAL '1 second'),
+		    "attempts"=GREATEST("attempts"-1,0),
+		    "lockedAt"=NULL,"lockedBy"=NULL,"lastError"=$4
+		WHERE "id"=$1 AND "lockedBy"=$2`, j.id, w.workerID, delay, msg)
+	return requireOneOwnedRow(result, err, "defer notification job until target leases expire")
+}
+
 func (w *Worker) retry(ctx context.Context, j job, cause error) error {
 	msg := cause.Error()
 	if j.attempts >= maxAttempts {
-		return w.deadLetter(ctx, j.id, "maximum job attempts exhausted: "+msg)
+		return w.deadLetter(ctx, j, "maximum job attempts exhausted: "+msg)
 	}
 	delay := min(1<<min(j.attempts, 8), 300)
-	_, err := w.db.ExecContext(ctx, `UPDATE "go_notification_jobs" SET "availableAt"=NOW()+($3*INTERVAL '1 second'),"lockedAt"=NULL,"lockedBy"=NULL,"lastError"=$4 WHERE "id"=$1 AND "lockedBy"=$2`, j.id, w.workerID, delay, msg)
-	return err
+	result, err := w.db.ExecContext(ctx, `UPDATE "go_notification_jobs" SET "availableAt"=NOW()+($3*INTERVAL '1 second'),"lockedAt"=NULL,"lockedBy"=NULL,"lastError"=$4 WHERE "id"=$1 AND "lockedBy"=$2`, j.id, w.workerID, delay, msg)
+	return requireOneOwnedRow(result, err, "retry notification job")
 }
-func (w *Worker) deadLetter(ctx context.Context, id, msg string) error {
-	_, err := w.db.ExecContext(ctx, `UPDATE "go_notification_jobs" SET "deadLetterAt"=NOW(),"lockedAt"=NULL,"lockedBy"=NULL,"lastError"=$2 WHERE "id"=$1`, id, msg)
-	return err
+func (w *Worker) deadLetter(ctx context.Context, j job, msg string) error {
+	result, err := w.db.ExecContext(ctx, `UPDATE "go_notification_jobs" SET "deadLetterAt"=NOW(),"lockedAt"=NULL,"lockedBy"=NULL,"lastError"=$3 WHERE "id"=$1 AND "lockedBy"=$2`, j.id, w.workerID, msg)
+	return requireOneOwnedRow(result, err, "dead-letter notification job")
 }
 func (w *Worker) processEmailFallback(ctx context.Context, j job) error {
 	var payload struct {
 		Deferrals int `json:"deferrals"`
 	}
 	if err := json.Unmarshal(j.payload, &payload); err != nil || payload.Deferrals < 0 || payload.Deferrals > emailFallbackMaxDelay {
-		return w.deadLetter(ctx, j.id, "invalid email fallback payload")
+		return w.deadLetter(ctx, j, "invalid email fallback payload")
 	}
 	if w.nativeEmailFallback {
 		return w.processEmailFallbackNative(ctx, j, payload.Deferrals)

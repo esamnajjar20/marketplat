@@ -1,5 +1,6 @@
 import type { ApiEnvelope as SharedApiEnvelope } from '@/api/contracts';
-import { apiRequest } from '@/api/client';
+import { apiRequest, getAdaptiveMobileTimeoutMs } from '@/api/client';
+import { getMobileNetworkTier } from '@/lib/connectivity-state';
 import * as FileSystem from 'expo-file-system/legacy';
 
 type Envelope<T> = SharedApiEnvelope<T>;
@@ -25,7 +26,8 @@ type DirectUploadIntent = {
 
 const MAX_IMAGES = 10;
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
-const MAX_CONCURRENCY = 3;
+const MAX_TOTAL_IMAGE_BYTES = 20 * 1024 * 1024;
+const MAX_CONCURRENCY = 2;
 
 function unwrap<T>(response: Envelope<T>, fallback: string): T {
   if (!response || response.success !== true || response.data === undefined) {
@@ -34,7 +36,8 @@ function unwrap<T>(response: Envelope<T>, fallback: string): T {
   return response.data;
 }
 
-async function validateAssets(assets: MobileImageAsset[]): Promise<void> {
+async function validateAssets(assets: MobileImageAsset[]): Promise<number> {
+  let totalBytes = 0;
   if (assets.length < 1 || assets.length > MAX_IMAGES) {
     throw new Error(`يمكن رفع من صورة واحدة إلى ${MAX_IMAGES} صور.`);
   }
@@ -55,15 +58,20 @@ async function validateAssets(assets: MobileImageAsset[]): Promise<void> {
     if (!Number.isFinite(fileSize) || fileSize < 1 || fileSize > MAX_IMAGE_BYTES) {
       throw new Error('يجب أن يكون حجم الصورة أكبر من صفر وألا يتجاوز 5MB.');
     }
+    totalBytes += fileSize;
   }
+  if (totalBytes > MAX_TOTAL_IMAGE_BYTES) {
+    throw new Error('إجمالي حجم الصور يتجاوز 20MB؛ قلّل عدد الصور أو اختر صورًا أصغر لتجنب انقطاع الرفع على الإنترنت الضعيف.');
+  }
+  return totalBytes;
 }
 
-async function mapLimit<T, R>(items: T[], limit: number, mapper: (item: T, index: number) => Promise<R>): Promise<R[]> {
+async function mapLimit<T, R>(items: T[], limit: number, controller: AbortController, mapper: (item: T, index: number) => Promise<R>): Promise<R[]> {
   const results = new Array<R>(items.length);
   let nextIndex = 0;
   let firstError: unknown;
   const workers = Array.from({ length: Math.min(limit, items.length) }, async () => {
-    while (firstError === undefined) {
+    while (firstError === undefined && !controller.signal.aborted) {
       const index = nextIndex++;
       if (index >= items.length) return;
       try {
@@ -72,6 +80,7 @@ async function mapLimit<T, R>(items: T[], limit: number, mapper: (item: T, index
         results[index] = await mapper(item, index);
       } catch (error) {
         firstError = error;
+        controller.abort();
         return;
       }
     }
@@ -81,7 +90,7 @@ async function mapLimit<T, R>(items: T[], limit: number, mapper: (item: T, index
   return results;
 }
 
-async function uploadOne(asset: MobileImageAsset, intent: DirectUploadIntent): Promise<void> {
+async function uploadOne(asset: MobileImageAsset, intent: DirectUploadIntent, signal: AbortSignal, timeoutMs: number): Promise<void> {
   const form = new FormData();
   form.append('timestamp', String(intent.timestamp));
   form.append('public_id', intent.publicId);
@@ -97,8 +106,12 @@ async function uploadOne(asset: MobileImageAsset, intent: DirectUploadIntent): P
   } as unknown as Blob);
 
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 120_000);
+  const abortFromParent = () => controller.abort();
+  if (signal.aborted) controller.abort();
+  else signal.addEventListener('abort', abortFromParent, { once: true });
+  const timeout = setTimeout(() => controller.abort(), timeoutMs);
   try {
+    if (controller.signal.aborted) throw new Error('تم إلغاء رفع الصور.');
     const response = await fetch(intent.uploadUrl, {
       method: 'POST',
       body: form,
@@ -109,16 +122,20 @@ async function uploadOne(asset: MobileImageAsset, intent: DirectUploadIntent): P
       error?: { message?: string };
     } | null;
     if (!response.ok) {
-      throw new Error(payload?.error?.message || `فشل رفع الصورة (${response.status}).`);
+      const uploadError = new Error(payload?.error?.message || `فشل رفع الصورة (${response.status}).`);
+      Object.assign(uploadError, { status: response.status });
+      throw uploadError;
     }
     if (payload?.public_id !== intent.publicId) {
       throw new Error('لم تتطابق هوية الصورة بعد الرفع.');
     }
   } catch (error) {
-    if (controller.signal.aborted) throw new Error('انتهت مهلة رفع الصورة.');
+    if (controller.signal.aborted && !signal.aborted) throw new Error('انتهت مهلة رفع الصورة.');
+    if (signal.aborted) throw new Error('تم إلغاء رفع الصور.');
     throw error;
   } finally {
     clearTimeout(timeout);
+    signal.removeEventListener('abort', abortFromParent);
   }
 }
 
@@ -128,26 +145,44 @@ export async function uploadMobileImagesDirect(
   purpose: DirectImagePurpose,
   token: string,
   csrfToken?: string | null,
+  externalSignal?: AbortSignal,
 ): Promise<string[]> {
   if (!assets.length) return [];
-  await validateAssets(assets);
-  const intentResponse = await apiRequest<Envelope<{ intents: DirectUploadIntent[] }>>(
-    '/api/v1/media/direct/intents',
-    {
-      method: 'POST',
-      token,
-      headers: csrfToken ? { 'X-CSRF-Token': csrfToken } : undefined,
-      body: JSON.stringify({ purpose, count: assets.length }),
-    },
-  );
-  const { intents } = unwrap(intentResponse, 'تعذر تجهيز رفع الصور.');
-  if (!Array.isArray(intents) || intents.length !== assets.length) {
-    throw new Error('لم يصدر الخادم تصاريح رفع كافية.');
+  const totalBytes = await validateAssets(assets);
+  const tier = getMobileNetworkTier();
+  const concurrency = tier === 'fast' || tier === 'normal' ? Math.min(MAX_CONCURRENCY, assets.length) : 1;
+  const timeoutMs = getAdaptiveMobileTimeoutMs(true, totalBytes);
+  const controller = new AbortController();
+  const abortFromCaller = () => controller.abort();
+  if (externalSignal?.aborted) controller.abort();
+  else externalSignal?.addEventListener('abort', abortFromCaller, { once: true });
+  try {
+    if (controller.signal.aborted) throw new Error('تم إلغاء رفع الصور.');
+    const intentResponse = await apiRequest<Envelope<{ intents: DirectUploadIntent[] }>>(
+      '/api/v1/media/direct/intents',
+      {
+        method: 'POST',
+        token,
+        signal: controller.signal,
+        headers: csrfToken ? { 'X-CSRF-Token': csrfToken } : undefined,
+        body: JSON.stringify({ purpose, count: assets.length }),
+      },
+    );
+    const { intents } = unwrap(intentResponse, 'تعذر تجهيز رفع الصور.');
+    if (!Array.isArray(intents) || intents.length !== assets.length) {
+      throw new Error('لم يصدر الخادم تصاريح رفع كافية.');
+    }
+    await mapLimit(assets, concurrency, controller, (asset, index) => {
+      const intent = intents[index];
+      if (!intent) throw new Error('بيانات تصريح رفع الصورة غير مكتملة.');
+      return uploadOne(asset, intent, controller.signal, timeoutMs);
+    }).catch((error: unknown) => {
+      controller.abort();
+      throw error;
+    });
+    if (externalSignal?.aborted) throw new Error('تم إلغاء رفع الصور.');
+    return intents.map(intent => intent.publicId);
+  } finally {
+    externalSignal?.removeEventListener('abort', abortFromCaller);
   }
-  await mapLimit(assets, MAX_CONCURRENCY, (asset, index) => {
-    const intent = intents[index];
-    if (!intent) throw new Error('بيانات تصريح رفع الصورة غير مكتملة.');
-    return uploadOne(asset, intent);
-  });
-  return intents.map(intent => intent.publicId);
 }

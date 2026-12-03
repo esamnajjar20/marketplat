@@ -1,3 +1,4 @@
+import { getMobileImagePickerQuality } from '@/lib/connectivity-state';
 import { secureRandomToken } from '@/lib/operation-id';
 import type { ColorPalette } from '@/theme/tokens';
 import { useAppTheme } from '@/theme/ThemeProvider';
@@ -407,7 +408,7 @@ export default function ConversationScreen() {
     try {
       const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
       if (!permission.granted) throw new Error('اسمح للتطبيق بالوصول إلى الصور لإرسال مرفق.');
-      const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsEditing: false, quality: 0.82 });
+      const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsEditing: false, quality: getMobileImagePickerQuality() });
       if (result.canceled || !result.assets[0]) return;
       const asset = result.assets[0];
       if (typeof asset.fileSize === 'number' && asset.fileSize > 5 * 1024 * 1024) throw new Error('حجم الصورة يتجاوز 5 ميغابايت. اختر صورة أصغر.');

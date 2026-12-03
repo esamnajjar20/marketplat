@@ -19,9 +19,7 @@ type Props = {
   deletePending: boolean;
 };
 
-/**
- * صف إشعار — مطابق لتصميم مركز الإشعارات (عنوان + نص + وقت).
- */
+/** A notification row with independent navigation and action controls. */
 export const NotificationRow = memo(function NotificationRow({
   notification: n,
   onOpen,
@@ -36,14 +34,8 @@ export const NotificationRow = memo(function NotificationRow({
   const Icon = iconFor(n.type);
   const unread = !n.readAt;
 
-  const inner = (
-    <div
-      className={cn(
-        'flex items-start gap-3 px-4 py-3.5 transition-colors hover:bg-muted/60',
-        unread && 'bg-primary-soft/35',
-        '[content-visibility:auto] [contain-intrinsic-size:auto_88px]',
-      )}
-    >
+  const main = (
+    <div className="flex min-w-0 flex-1 items-start gap-3">
       <div className={cn(
         'mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl',
         unread ? 'bg-primary/10 text-primary' : 'bg-muted text-muted-foreground',
@@ -52,86 +44,67 @@ export const NotificationRow = memo(function NotificationRow({
       </div>
       <div className="min-w-0 flex-1">
         <div className="flex items-start justify-between gap-3">
-          <p
-            className={cn(
-              'text-sm leading-snug text-foreground line-clamp-2',
-              unread && 'font-bold',
-            )}
-          >
+          <p className={cn('text-sm leading-snug text-foreground line-clamp-2', unread && 'font-bold')}>
             {n.title}
           </p>
           <span className="shrink-0 text-2xs-tight tabular-nums text-muted-foreground">
             <HydrationSafeRelativeTime date={n.createdAt} />
           </span>
         </div>
-        {n.body && (
-          <p className="mt-1 text-sm-tight leading-relaxed text-muted-foreground line-clamp-2">
-            {n.body}
-          </p>
-        )}
-        <div className="mt-2 flex items-center gap-1">
-          {unread ? (
-            <button
-              type="button"
-              className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-2xs-tight font-medium text-muted-foreground hover:bg-muted hover:text-foreground"
-              disabled={markReadPending}
-              onClick={(e) => {
-                e.preventDefault();
-                e.stopPropagation();
-                onMarkRead(n.id);
-              }}
-            >
-              <MailOpen className="h-3 w-3" />
-              تعليم كمقروء
-            </button>
-          ) : (
-            <button
-              type="button"
-              className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-2xs-tight font-medium text-muted-foreground hover:bg-muted hover:text-foreground"
-              disabled={markUnreadPending}
-              onClick={(e) => {
-                e.preventDefault();
-                e.stopPropagation();
-                onMarkUnread(n.id);
-              }}
-            >
-              <Circle className="h-3 w-3" />
-              تعليم كغير مقروء
-            </button>
-          )}
-          <button
-            type="button"
-            aria-label="حذف الإشعار"
-            className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-2xs-tight font-medium text-muted-foreground hover:bg-destructive-soft hover:text-destructive"
-            disabled={deletePending}
-            onClick={(e) => {
-              e.preventDefault();
-              e.stopPropagation();
-              onDelete(n.id);
-            }}
-          >
-            <Trash2 className="h-3 w-3" />
-            حذف
-          </button>
-        </div>
+        {n.body && <p className="mt-1 text-sm-tight leading-relaxed text-muted-foreground line-clamp-2">{n.body}</p>}
       </div>
-      {unread && (
-        <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-primary" aria-label="غير مقروء" />
-      )}
+      {unread && <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-primary" aria-label="غير مقروء" />}
     </div>
   );
 
   return (
-    <div>
+    <article className={cn(
+      'px-4 py-3.5 transition-colors hover:bg-muted/60',
+      unread && 'bg-primary-soft/35',
+      '[content-visibility:auto] [contain-intrinsic-size:auto_88px]',
+    )}>
       {href ? (
-        <IntentPrefetchLink href={href} onClick={() => onOpen(n)} className="block" prefetch={false}>
-          {inner}
+        <IntentPrefetchLink href={href} onClick={() => onOpen(n)} className="block rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" prefetch={false}>
+          {main}
         </IntentPrefetchLink>
       ) : (
-        <button type="button" className="w-full text-start" onClick={() => onOpen(n)}>
-          {inner}
+        <button type="button" className="block w-full rounded-lg text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" onClick={() => onOpen(n)}>
+          {main}
         </button>
       )}
-    </div>
+      <div className="mt-2 flex items-center gap-1 ps-12" aria-label="إجراءات الإشعار">
+        {unread ? (
+          <button
+            type="button"
+            className="inline-flex min-h-8 items-center gap-1 rounded-lg px-2 py-1 text-2xs-tight font-medium text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            disabled={markReadPending}
+            onClick={() => onMarkRead(n.id)}
+          >
+            <MailOpen className="h-3 w-3" aria-hidden="true" />
+            تعليم كمقروء
+          </button>
+        ) : (
+          <button
+            type="button"
+            className="inline-flex min-h-8 items-center gap-1 rounded-lg px-2 py-1 text-2xs-tight font-medium text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            disabled={markUnreadPending}
+            onClick={() => onMarkUnread(n.id)}
+          >
+            <Circle className="h-3 w-3" aria-hidden="true" />
+            تعليم كغير مقروء
+          </button>
+        )}
+        <button
+          type="button"
+          aria-label="حذف الإشعار"
+          className="inline-flex min-h-8 items-center gap-1 rounded-lg px-2 py-1 text-2xs-tight font-medium text-muted-foreground hover:bg-destructive-soft hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          disabled={deletePending}
+          onClick={() => onDelete(n.id)}
+        >
+          <Trash2 className="h-3 w-3" aria-hidden="true" />
+          حذف
+        </button>
+      </div>
+    </article>
   );
 });

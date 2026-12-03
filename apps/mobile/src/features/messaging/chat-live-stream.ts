@@ -14,6 +14,8 @@ export type ChatLiveStreamOptions = {
   onEvent: (event: ChatLiveEvent, eventId: string | null) => void;
   /** Called only when the platform cannot consume a stream or the endpoint is unsupported. */
   onUnsupported: () => void;
+  /** Called after repeated transport failures so the screen can enable slow REST reconciliation. */
+  onRetry?: () => void;
   signal?: AbortSignal;
 };
 
@@ -54,6 +56,23 @@ const chatLiveEventSchema = z.object({
 const MAX_SSE_BUFFER_BYTES = 1_000_000;
 const MAX_SSE_FRAME_BYTES = 256_000;
 const MAX_SSE_CHUNK_BYTES = 512_000;
+const SSE_HEARTBEAT_TIMEOUT_MS = 70_000;
+
+async function readWithHeartbeatTimeout(
+  reader: ReadableStreamDefaultReader<Uint8Array>,
+): Promise<ReadableStreamReadResult<Uint8Array>> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      reader.read(),
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new Error('SSE heartbeat timeout')), SSE_HEARTBEAT_TIMEOUT_MS);
+      }),
+    ]);
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
 
 function utf8ByteLength(value: string): number {
   let bytes = 0;
@@ -94,7 +113,9 @@ export function subscribeChatLiveStream(options: ChatLiveStreamOptions): () => v
 
   const run = async () => {
     let failures = 0;
-    let authRefreshAttempted = false;
+    // A long-lived stream can outlive several access tokens. Permit one
+    // refresh per expired token instead of one refresh for the whole stream.
+    let lastRefreshAttemptedToken: string | null = null;
     while (!stopped && !outer.signal.aborted) {
       const controller = new AbortController();
       activeRequest = controller;
@@ -129,8 +150,8 @@ export function subscribeChatLiveStream(options: ChatLiveStreamOptions): () => v
           // A stream can outlive its access token. Share the REST refresh single-flight,
           // then reconnect once with the updated token and the last acknowledged event ID.
           try { await response.body?.cancel(); } catch { /* best effort */ }
-          if (authRefreshAttempted) { stopped = true; return; }
-          authRefreshAttempted = true;
+          if (lastRefreshAttemptedToken === currentToken) { stopped = true; return; }
+          lastRefreshAttemptedToken = currentToken;
           const refreshedToken = await refreshAccessTokenForStream();
           if (outer.signal.aborted || stopped) return;
           if (!refreshedToken) { stopped = true; return; }
@@ -152,13 +173,23 @@ export function subscribeChatLiveStream(options: ChatLiveStreamOptions): () => v
           return;
         }
 
-        failures = 0;
+        // Do not reset the retry streak merely because the server returned
+        // HTTP 200. A proxy can accept the stream and then stop forwarding
+        // bytes; only a received heartbeat or real event proves liveness.
         const reader = body.getReader();
         const decoder = new TextDecoder();
         let buffer = '';
         try {
           while (!stopped && !outer.signal.aborted) {
-            const chunk = await reader.read();
+            let chunk: ReadableStreamReadResult<Uint8Array>;
+            try {
+              chunk = await readWithHeartbeatTimeout(reader);
+            } catch (error) {
+              // A silent half-open connection never reaches EOF. Cancel it so
+              // the normal bounded reconnect path can resume from Last-Event-ID.
+              try { await reader.cancel(error); } catch { /* best effort */ }
+              throw error;
+            }
             if (chunk.done) {
               buffer += decoder.decode();
               break;
@@ -176,7 +207,11 @@ export function subscribeChatLiveStream(options: ChatLiveStreamOptions): () => v
               const separator = buffer.slice(boundary).match(/^\r?\n\r?\n/)?.[0] ?? '\n\n';
               buffer = buffer.slice(boundary + separator.length);
               const parsed = parseFrame(frame);
-              if (parsed) {
+              if (!parsed) {
+                // SSE comments carry the server heartbeat.
+                failures = 0;
+              } else {
+                if (parsed.eventName !== 'connected') failures = 0;
                 let payload: unknown;
                 try { payload = JSON.parse(parsed.data); } catch { payload = null; }
                 const validatedEvent = chatLiveEventSchema.safeParse(payload);
@@ -203,11 +238,13 @@ export function subscribeChatLiveStream(options: ChatLiveStreamOptions): () => v
       } catch {
         if (stopped || outer.signal.aborted) return;
         failures += 1;
+        if (failures === 2) options.onRetry?.();
       } finally {
         outer.signal.removeEventListener('abort', abortCurrent);
         if (activeRequest === controller) activeRequest = null;
       }
-      const delay = Math.min(30_000, 1_000 * (2 ** Math.min(failures, 5)));
+      const baseDelay = Math.min(30_000, 1_000 * (2 ** Math.min(failures, 5)));
+      const delay = Math.round(baseDelay * (0.75 + Math.random() * 0.5));
       if (!(await wait(delay, outer.signal))) return;
     }
   };

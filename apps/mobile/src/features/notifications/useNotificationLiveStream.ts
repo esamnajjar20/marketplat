@@ -68,9 +68,14 @@ export function useNotificationLiveStream(options: Options): void {
         getLastEventId: () => lastEventIdRef.current,
         onEvent: (event, eventId) => {
           if (eventId) lastEventIdRef.current = eventId;
+          if (event.type === 'connected') {
+            stopFallback();
+            return;
+          }
           if (event.type === 'notification' || event.type === 'resync') scheduleRefresh();
         },
         onUnsupported: startFallback,
+        onRetry: startFallback,
       });
     };
 
@@ -79,12 +84,10 @@ export function useNotificationLiveStream(options: Options): void {
     startStream();
     const appStateSubscription = AppState.addEventListener('change', state => {
       if (state === 'active') {
-        if (fallbackPoll) {
-          stopFallback();
-          startFallback();
-        } else {
-          startStream();
-        }
+        // Resume by probing SSE again; unsupported/repeated failures will
+        // re-enable the slow REST fallback through the transport callbacks.
+        stopFallback();
+        startStream();
         // useUnreadCounts has its own AppState listener for both badges.
         // Only the list needs an explicit foreground refresh here.
         refreshListOnly();

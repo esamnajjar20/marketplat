@@ -6,6 +6,7 @@ import { toast } from 'sonner';
 import { AddSaleDialog, type SalePrefill } from './AddSaleDialog';
 import { salesListQueryOptions } from '@/hooks/queries/useSales';
 import type { Customer } from '@/types/customer.types';
+import { CACHE_TTL } from '@/lib/constants';
 
 type CustomerLike = Pick<Customer, 'id' | 'name' | 'phone'>;
 
@@ -28,7 +29,7 @@ export function useCustomerSaleDialog() {
   const repeatLast = async (c: CustomerLike) => {
     setBusyId(c.id);
     try {
-      const page = await qc.fetchQuery({ ...salesListQueryOptions({ customerId: c.id, page: 1, limit: 1 }), staleTime: 0 });
+      const page = await qc.fetchQuery({ ...salesListQueryOptions({ customerId: c.id, page: 1, limit: 1 }), staleTime: CACHE_TTL.forceFresh });
       const sale = page.items[0];
       if (!sale) {
         toast.message('لا يوجد بيع سابق لهذا العميل', { description: 'فتحنا نافذة بيع جديد بدلاً من ذلك.' });

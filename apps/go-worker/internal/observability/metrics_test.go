@@ -37,3 +37,35 @@ func TestWritePrometheusIncludesWorkerCountersAndRuntimeMetrics(t *testing.T) {
 		}
 	}
 }
+
+func TestWritePrometheusIncludesNotificationQueueMetrics(t *testing.T) {
+	RecordNotificationQueueJob(true, time.Second)
+	RecordNotificationQueueJob(false, 2*time.Second)
+	RecordNotificationQueueTarget("WEB_PUSH", true, 1500*time.Millisecond)
+	RecordNotificationQueueTarget("FCM", false, 2500*time.Millisecond)
+
+	var output bytes.Buffer
+	if err := WritePrometheus(&output); err != nil {
+		t.Fatalf("WritePrometheus returned error: %v", err)
+	}
+	for _, expected := range []string{
+		`marketplat_notification_queue_jobs_processed_total`,
+		`marketplat_notification_queue_jobs_failed_total`,
+		`marketplat_notification_queue_job_duration_seconds_sum`,
+		`marketplat_notification_queue_targets_sent_total{channel="web_push"}`,
+		`marketplat_notification_queue_targets_failed_total{channel="fcm"}`,
+		`marketplat_notification_queue_target_duration_seconds_sum{channel="web_push"}`,
+	} {
+		if !strings.Contains(output.String(), expected) {
+			t.Errorf("metrics output missing %q", expected)
+		}
+	}
+}
+
+func TestNormalizeLabelEscapesPrometheusSpecialCharacters(t *testing.T) {
+	got := normalizeLabel("worker\\\\name\"value\nnext")
+	want := `worker\\\\name\"value_next`
+	if got != want {
+		t.Fatalf("normalizeLabel() = %q, want %q", got, want)
+	}
+}

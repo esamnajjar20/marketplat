@@ -11,9 +11,10 @@ import { Suspense, useEffect, useState } from 'react';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { makeQueryClient }     from '@/lib/queryClient';
 import { AuthHydrationProvider } from './AuthHydrationProvider';
+import { AuthenticatedNotificationLayer } from '@/components/notifications/AuthenticatedNotificationLayer';
 
-// BUNDLE-OPT-01: Dynamically import sonner's toast only when needed (storage errors)
-// This avoids bundling sonner on public routes where ThemedToaster is not mounted
+// BUNDLE-OPT-01: Dynamically import sonner's toast only when needed (storage errors).
+// The notification runtime is separately lazy-loaded only for a verified signed-in user.
 async function showStorageErrorToast(message: string, description: string, duration: number) {
   const { toast } = await import('sonner');
   toast.error(message, { description, duration, id: `storage-error:${message}` });
@@ -175,11 +176,11 @@ export function AppProviders({ children, nonce }: AppProvidersProps) {
       <QueryClientProvider client={queryClient}>
         {/* FIX PERF-01: does not block children — runs auth restore in background */}
         <AuthHydrationProvider>
+          {/* One verified-session SSE consumer and toast host across public and
+              protected routes; the heavier runtime remains a conditional chunk. */}
+          <AuthenticatedNotificationLayer />
           {children}
         </AuthHydrationProvider>
-
-        {/* FIX PERF-04: ThemedToaster moved to (protected)/layout.tsx to avoid
-             loading sonner on public routes. See app/(protected)/layout.tsx. */}
         {/* FIX NAV-DUP-01: NavigationProgress now mounts once in app/layout.tsx. */}
 
         <PwaBootstrap />

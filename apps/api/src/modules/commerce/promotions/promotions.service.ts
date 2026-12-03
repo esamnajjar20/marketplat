@@ -237,6 +237,12 @@ export const promotionsService = {
     return computeEffectivePrice(product, promotion);
   },
 
+  /** Same resolver for detail projections that already loaded the live promotion. */
+  getEffectivePriceFromLoadedPromotion: (
+    product: Product,
+    promotion: Promotion | null
+  ): EffectivePrice => computeEffectivePrice(product, promotion),
+
   // Batch variant for list endpoints (getProducts) — one query for all
   // live promotions across the page instead of N+1.
   getEffectivePrices: async (products: Product[]): Promise<Map<string, EffectivePrice>> => {

@@ -1,3 +1,4 @@
+import { getMobileImagePickerQuality } from '@/lib/connectivity-state';
 import type { ColorPalette } from '@/theme/tokens';
 import { useAppTheme } from '@/theme/ThemeProvider';
 import { AppImage } from '@/components/AppImage';
@@ -321,7 +322,7 @@ export default function ProductEditorScreen() {
                 if (!permission.granted)
                     throw new Error('اسمح للتطبيق بالوصول إلى الصور.');
                 const result = await ImagePicker.launchImageLibraryAsync({
-                    mediaTypes: ['images'], allowsMultipleSelection: true, selectionLimit: Math.max(1, 10 - existingImages.length - selectedImages.length), allowsEditing: false, quality: 0.85
+                    mediaTypes: ['images'], allowsMultipleSelection: true, selectionLimit: Math.max(1, 10 - existingImages.length - selectedImages.length), allowsEditing: false, quality: getMobileImagePickerQuality()
                 });
                 if (result.canceled || !result.assets.length)
                     return;

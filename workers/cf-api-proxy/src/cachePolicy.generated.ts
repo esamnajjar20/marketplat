@@ -374,6 +374,13 @@ export const GENERATED_CACHE_POLICY = {
     },
     "serviceListingMatches": {
       "staleTimeMs": 300000
+    },
+    "quickReplies": {
+      "staleTimeMs": 300000,
+      "gcTimeMs": 1800000
+    },
+    "forceFresh": {
+      "staleTimeMs": 0
     }
   },
   "server": {
@@ -385,6 +392,11 @@ export const GENERATED_CACHE_POLICY = {
       "l1TtlMs": 30000,
       "limit": 8,
       "l1MaxEntries": 500
+    },
+    "searchResults": {
+      "redisTtlSec": 5,
+      "l1TtlMs": 1000,
+      "l1MaxEntries": 300
     },
     "homeFeed": {
       "softTtlSec": 300,

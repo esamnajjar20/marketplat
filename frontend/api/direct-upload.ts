@@ -1,5 +1,7 @@
 import { apiClient } from './client';
 import type { ApiResponse } from '@/types/api.types';
+import { getNetworkPolicy } from '@/lib/networkPolicy';
+import { computeUploadTimeoutMs, totalFileBytes } from '@/lib/uploadTimeout';
 
 export type DirectImagePurpose = 'ads' | 'products' | 'service-listings' | 'requests';
 
@@ -17,9 +19,9 @@ type DirectUploadIntent = {
 
 type DirectIntentResponse = { intents: DirectUploadIntent[] };
 
-const MAX_UPLOAD_CONCURRENCY = 3;
+const MAX_TOTAL_IMAGE_BYTES = 20 * 1024 * 1024;
 
-function uploadOne(file: File, intent: DirectUploadIntent, onProgress: (loaded: number) => void): Promise<string> {
+function uploadOne(file: File, intent: DirectUploadIntent, timeoutMs: number, signal: AbortSignal, onProgress: (loaded: number) => void): Promise<string> {
   return new Promise((resolve, reject) => {
     const form = new FormData();
     form.append('timestamp', String(intent.timestamp));
@@ -34,29 +36,41 @@ function uploadOne(file: File, intent: DirectUploadIntent, onProgress: (loaded: 
     const xhr = new XMLHttpRequest();
     xhr.open('POST', intent.uploadUrl, true);
     xhr.withCredentials = false;
-    xhr.timeout = 90_000;
+    xhr.timeout = timeoutMs;
+    const cleanup = () => signal.removeEventListener('abort', abortFromSignal);
+    const abortFromSignal = () => xhr.abort();
+    signal.addEventListener('abort', abortFromSignal, { once: true });
+    if (signal.aborted) {
+      cleanup();
+      reject(new Error('تم إلغاء رفع الصورة.'));
+      return;
+    }
     xhr.upload.onprogress = event => {
       if (event.lengthComputable) onProgress(event.loaded);
     };
-    xhr.onerror = () => reject(new Error('تعذر الاتصال بخدمة رفع الصور.'));
-    xhr.ontimeout = () => reject(new Error('انتهت مهلة رفع الصورة.'));
-    xhr.onabort = () => reject(new Error('تم إلغاء رفع الصورة.'));
+    xhr.onerror = () => { cleanup(); reject(new Error('تعذر الاتصال بخدمة رفع الصور.')); };
+    xhr.ontimeout = () => { cleanup(); reject(new Error('انتهت مهلة رفع الصورة.')); };
+    xhr.onabort = () => { cleanup(); reject(new Error('تم إلغاء رفع الصورة.')); };
     xhr.onload = () => {
       let payload: { public_id?: unknown; error?: { message?: string } };
       try {
         payload = JSON.parse(xhr.responseText) as typeof payload;
       } catch {
+        cleanup();
         reject(new Error('استجابة خدمة رفع الصور غير صالحة.'));
         return;
       }
       if (xhr.status < 200 || xhr.status >= 300) {
+        cleanup();
         reject(new Error(payload.error?.message || `فشل رفع الصورة (${xhr.status}).`));
         return;
       }
       if (payload.public_id !== intent.publicId) {
+        cleanup();
         reject(new Error('لم تتطابق هوية الصورة بعد الرفع.'));
         return;
       }
+      cleanup();
       onProgress(file.size);
       resolve(intent.publicId);
     };
@@ -64,11 +78,12 @@ function uploadOne(file: File, intent: DirectUploadIntent, onProgress: (loaded: 
   });
 }
 
-async function mapLimit<T, R>(items: T[], limit: number, fn: (item: T, index: number) => Promise<R>): Promise<R[]> {
+async function mapLimit<T, R>(items: T[], limit: number, signal: AbortSignal, fn: (item: T, index: number) => Promise<R>): Promise<R[]> {
   const results = new Array<R>(items.length);
   let next = 0;
   const workers = Array.from({ length: Math.min(limit, items.length) }, async () => {
     while (true) {
+      if (signal.aborted) return;
       const index = next++;
       if (index >= items.length) return;
       const item = items[index];
@@ -87,25 +102,45 @@ export async function uploadImagesDirect(
   files: File[],
   purpose: DirectImagePurpose,
   onProgress?: (percent: number) => void,
+  externalSignal?: AbortSignal,
 ): Promise<string[]> {
   if (!files.length) return [];
   if (files.length > 10) throw new Error('يمكن رفع عشر صور كحد أقصى.');
+  let totalBytes = 0;
   for (const file of files) {
     if (!/^image\/(jpeg|png|webp)$/.test(file.type) || file.size < 1 || file.size > 5 * 1024 * 1024) {
       throw new Error('يجب أن تكون الصور JPEG أو PNG أو WebP وألا يتجاوز حجم الصورة 5MB.');
     }
+    totalBytes += file.size;
+  }
+  if (totalBytes > MAX_TOTAL_IMAGE_BYTES) {
+    throw new Error('إجمالي حجم الصور يتجاوز 20MB؛ قلّل عدد الصور أو اضغطها قبل الرفع لتجنب انقطاع الاتصال.');
   }
 
+  const policy = getNetworkPolicy();
+  if (policy.tier === 'offline') throw new Error('لا يمكن رفع الصور دون اتصال بالإنترنت.');
+  if (externalSignal?.aborted) throw new Error('تم إلغاء رفع الصور.');
   const { data } = await apiClient.post<ApiResponse<DirectIntentResponse>>('/media/direct/intents', {
     purpose,
     count: files.length,
-  });
+  }, { signal: externalSignal });
   const intents = data.data?.intents;
   if (!Array.isArray(intents) || intents.length !== files.length) {
     throw new Error('لم يصدر الخادم تصاريح رفع كافية.');
   }
+  const controller = new AbortController();
+  const abortFromCaller = () => controller.abort();
+  if (externalSignal?.aborted) controller.abort();
+  else externalSignal?.addEventListener('abort', abortFromCaller, { once: true });
 
-  const totalBytes = files.reduce((sum, file) => sum + file.size, 0);
+  const activePolicy = getNetworkPolicy();
+  if (activePolicy.tier === 'offline') {
+    controller.abort();
+    externalSignal?.removeEventListener('abort', abortFromCaller);
+    throw new Error('انقطع الاتصال قبل بدء رفع الصور.');
+  }
+  const concurrency = Math.max(1, Math.min(activePolicy.uploadConcurrency || 1, files.length));
+  const timeoutMs = computeUploadTimeoutMs(totalFileBytes(files), activePolicy);
   const loaded = new Array<number>(files.length).fill(0);
   const reportProgress = (index: number, bytes: number) => {
     const file = files[index];
@@ -115,11 +150,22 @@ export async function uploadImagesDirect(
     onProgress?.(totalBytes > 0 ? Math.min(100, Math.round((totalLoaded / totalBytes) * 100)) : 100);
   };
 
-  const publicIds = await mapLimit(files, MAX_UPLOAD_CONCURRENCY, (file, index) => {
-    const intent = intents[index];
-    if (!intent) throw new Error('بيانات تصريح رفع الصورة غير مكتملة.');
-    return uploadOne(file, intent, bytes => reportProgress(index, bytes));
-  });
-  onProgress?.(100);
-  return publicIds;
+  try {
+    if (controller.signal.aborted) throw new Error('تم إلغاء رفع الصور.');
+    const publicIds = await mapLimit(files, concurrency, controller.signal, (file, index) => {
+      const intent = intents[index];
+      if (!intent) throw new Error('بيانات تصريح رفع الصورة غير مكتملة.');
+      return uploadOne(file, intent, timeoutMs, controller.signal, bytes => reportProgress(index, bytes));
+    }).catch((error: unknown) => {
+      // One failure cancels all remaining XHRs; never keep spending bandwidth
+      // after the form has already failed.
+      controller.abort();
+      throw error;
+    });
+    if (externalSignal?.aborted) throw new Error('تم إلغاء رفع الصور.');
+    onProgress?.(100);
+    return publicIds;
+  } finally {
+    externalSignal?.removeEventListener('abort', abortFromCaller);
+  }
 }

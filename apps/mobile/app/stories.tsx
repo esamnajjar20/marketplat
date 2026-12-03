@@ -1,3 +1,4 @@
+import { getMobileImagePickerQuality } from '@/lib/connectivity-state';
 import { usePullRefresh } from '@/hooks/usePullRefresh';
 import type { ColorPalette } from '@/theme/tokens';
 import { useAppTheme } from '@/theme/ThemeProvider';
@@ -73,7 +74,7 @@ export default function StoriesScreen() {
             if (!permission.granted)
                 throw new Error('اسمح للتطبيق بالوصول إلى الصور.');
             const result = await ImagePicker.launchImageLibraryAsync({
-                mediaTypes: ['images'], allowsEditing: true, quality: 0.85
+                mediaTypes: ['images'], allowsEditing: true, quality: getMobileImagePickerQuality()
             });
             if (result.canceled || !result.assets[0])
                 return;

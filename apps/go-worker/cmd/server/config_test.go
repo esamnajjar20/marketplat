@@ -318,9 +318,13 @@ func TestLoadConfigEmailOutboxRequirements(t *testing.T) {
 		t.Fatalf("expected missing encryption key to be rejected, got %v", err)
 	}
 	t.Setenv("EMAIL_OUTBOX_ENCRYPTION_KEY", strings.Repeat("A", 43))
+	cfg, err := loadConfig()
+	if err != nil || cfg.EmailOutboxEnabled || !strings.Contains(cfg.EmailOutboxDisabledReason, "no complete") {
+		t.Fatalf("email outbox without a provider should be disabled cleanly, cfg=%+v err=%v", cfg, err)
+	}
 	t.Setenv("RESEND_API_KEY", "test-resend-key")
 	t.Setenv("SMTP_FROM_EMAIL", "noreply@example.com")
-	cfg, err := loadConfig()
+	cfg, err = loadConfig()
 	if err != nil || !cfg.EmailOutboxEnabled {
 		t.Fatalf("valid email outbox config should load, cfg=%+v err=%v", cfg, err)
 	}
@@ -501,6 +505,27 @@ func TestLoadConfigPlatformJobOptionBounds(t *testing.T) {
 	})
 }
 
+func TestLoadConfigNotificationQueuePoolCapacity(t *testing.T) {
+	t.Run("rejects a pool smaller than bounded delivery plus heartbeat", func(t *testing.T) {
+		setMinimalWorkerEnv(t)
+		t.Setenv("GO_WORKER_NOTIFICATION_QUEUE_ENABLED", "true")
+		t.Setenv("DB_MAX_OPEN_CONNS", "3")
+		_, err := loadConfig()
+		if err == nil || !strings.Contains(err.Error(), "requires DB_MAX_OPEN_CONNS of at least 4") {
+			t.Fatalf("expected a four-connection minimum, got %v", err)
+		}
+	})
+
+	t.Run("accepts the bounded notification queue pool", func(t *testing.T) {
+		setMinimalWorkerEnv(t)
+		t.Setenv("GO_WORKER_NOTIFICATION_QUEUE_ENABLED", "true")
+		t.Setenv("DB_MAX_OPEN_CONNS", "4")
+		if _, err := loadConfig(); err != nil {
+			t.Fatalf("four connections should satisfy the notification queue: %v", err)
+		}
+	})
+}
+
 func TestLoadConfigNativeEmailFallbackRequirements(t *testing.T) {
 	t.Run("requires notification queue and email outbox", func(t *testing.T) {
 		setMinimalWorkerEnv(t)
@@ -520,6 +545,8 @@ func TestLoadConfigNativeEmailFallbackRequirements(t *testing.T) {
 		t.Setenv("GO_WORKER_NOTIFICATION_QUEUE_ENABLED", "true")
 		t.Setenv("GO_WORKER_EMAIL_OUTBOX_ENABLED", "true")
 		t.Setenv("EMAIL_OUTBOX_ENCRYPTION_KEY", strings.Repeat("A", 43))
+		t.Setenv("RESEND_API_KEY", "test-resend-key")
+		t.Setenv("SMTP_FROM_EMAIL", "noreply@example.com")
 		t.Setenv("GO_WORKER_API_URL", "https://api.example.com")
 		cfg, err := loadConfig()
 		if err != nil || cfg.NativeEmailFallbackEnabled || !strings.Contains(cfg.NativeEmailFallbackDisabledReason, "REDIS_PRESENCE_URL") {
@@ -543,6 +570,8 @@ func TestLoadConfigNativeEmailFallbackRequirements(t *testing.T) {
 		t.Setenv("GO_WORKER_NOTIFICATION_QUEUE_ENABLED", "true")
 		t.Setenv("GO_WORKER_EMAIL_OUTBOX_ENABLED", "true")
 		t.Setenv("EMAIL_OUTBOX_ENCRYPTION_KEY", strings.Repeat("A", 43))
+		t.Setenv("RESEND_API_KEY", "test-resend-key")
+		t.Setenv("SMTP_FROM_EMAIL", "noreply@example.com")
 		t.Setenv("GO_WORKER_API_URL", "https://api.example.com")
 		t.Setenv("REDIS_PRESENCE_URL", "rediss://presence.example.com:6380")
 		t.Setenv("FRONTEND_URL", "https://market.example")

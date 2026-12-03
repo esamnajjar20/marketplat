@@ -14,6 +14,7 @@ export type CacheMetricName =
   | 'list:stores'
   | 'notifications:unread'
   | 'recommendations'
+  | 'search:results'
   | 'users:profile'
   | 'users:snapshot';
 
@@ -29,6 +30,7 @@ const CACHE_NAMES: ReadonlySet<string> = new Set([
   'list:stores',
   'notifications:unread',
   'recommendations',
+  'search:results',
   'users:profile',
   'users:snapshot',
 ]);

@@ -133,6 +133,7 @@ func (s *server) runPushDispatchWorker(ctx context.Context) {
 }
 
 func (s *server) runAggregationWorker(ctx context.Context) {
+	retryDelay := 15 * time.Second
 	for ctx.Err() == nil {
 		readyCtx, readyCancel := context.WithTimeout(ctx, 4*time.Second)
 		readyErr := aggregationqueue.CheckReady(readyCtx, s.db)
@@ -140,11 +141,15 @@ func (s *server) runAggregationWorker(ctx context.Context) {
 		if readyErr == nil {
 			break
 		}
-		s.logger.Warn("Go aggregate worker is waiting for the durable queue migration", "error", readyErr)
+		s.logger.Warn("Go aggregate worker is waiting for the durable queue migration or a free database connection", "retryIn", retryDelay.String(), "error", readyErr)
 		select {
 		case <-ctx.Done():
 			return
-		case <-time.After(15 * time.Second):
+		case <-time.After(retryDelay):
+		}
+		retryDelay *= 2
+		if retryDelay > 2*time.Minute {
+			retryDelay = 2 * time.Minute
 		}
 	}
 	if ctx.Err() != nil {

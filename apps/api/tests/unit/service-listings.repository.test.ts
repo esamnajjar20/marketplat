@@ -1,4 +1,4 @@
-import { serviceListingsRepository } from '../../src/modules/services/service-listings/service-listings.repository';
+import { serviceListingsRepository, listingPublicDetailWithRelations } from '../../src/modules/services/service-listings/service-listings.repository';
 import { prisma } from '../../src/config/prisma';
 
 jest.mock('../../src/config/prisma', () => ({
@@ -74,6 +74,18 @@ describe('serviceListingsRepository', () => {
           provider: { include: { sellerProfile: true } },
           category: { select: { id: true, name: true, nameAr: true } },
         },
+      });
+    });
+
+    it('findPublicDetailById includes owner activation in the detail projection', async () => {
+      (prisma.serviceListing.findUnique as jest.Mock).mockResolvedValue(null);
+      await serviceListingsRepository.findPublicDetailById('listing-1');
+      expect(prisma.serviceListing.findUnique).toHaveBeenCalledWith({
+        where: { id: 'listing-1' },
+        include: listingPublicDetailWithRelations,
+      });
+      expect(listingPublicDetailWithRelations.provider.include.sellerProfile).toEqual({
+        include: { user: { select: { isActive: true } } },
       });
     });
 

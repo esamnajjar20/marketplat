@@ -144,7 +144,7 @@ func RunCounterReconciliation(ctx context.Context, conn *sql.Conn, batchSize int
 	if err := conn.QueryRowContext(ctx, `INSERT INTO "counter_reconciliation_runs" ("startedAt", "status") VALUES ($1, 'RUNNING') RETURNING "id"`, now.UTC()).Scan(&runID); err != nil {
 		return nil, fmt.Errorf("start counter reconciliation run: %w", err)
 	}
-	if _, err := conn.ExecContext(ctx, `DELETE FROM "counter_reconciliation_runs" WHERE "status" IN ('COMPLETED','FAILED') AND "startedAt" < $1 - INTERVAL '180 days'`, now.UTC()); err != nil {
+	if _, err := conn.ExecContext(ctx, `DELETE FROM "counter_reconciliation_runs" WHERE "status" IN ('COMPLETED','FAILED') AND "startedAt" < $1::timestamp - INTERVAL '180 days'`, now.UTC()); err != nil {
 		return nil, fmt.Errorf("prune old counter reconciliation runs: %w", err)
 	}
 	var sellersChecked, storesChecked, providersChecked, queued int64
@@ -250,7 +250,7 @@ func RunConversationRetention(ctx context.Context, conn *sql.Conn, retentionDays
 		WITH stale AS (
 			SELECT c."id" FROM "conversations" c
 			WHERE c."retentionArchivedAt" IS NULL
-			  AND c."updatedAt" < $1 - ($2 * INTERVAL '1 day')
+			  AND c."updatedAt" < $1::timestamp - ($2 * INTERVAL '1 day')
 			  AND NOT EXISTS (
 			    SELECT 1 FROM "conversation_user_settings" pinned
 			    WHERE pinned."conversationId" = c."id"

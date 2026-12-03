@@ -142,20 +142,56 @@ export const notificationsRepository = {
     const cached = await unreadNotificationsCache.get(userId);
     if (cached !== null) return cached;
 
-    const existing = countInflight.get(userId);
+    // Tie each in-flight COUNT to the Redis generation. A request arriving
+    // after mark-read must never join a SELECT that started before invalidation.
+    const generation = await unreadNotificationsCache.getGeneration(userId);
+    const flightKey = `${userId}:${generation ?? `local-${unreadNotificationsCache.getLocalGeneration(userId)}`}`;
+    const existing = countInflight.get(flightKey);
     if (existing) return existing;
 
     const promise = (async (): Promise<number> => {
       try {
-        const count = await prisma.notification.count({ where: { userId, readAt: null } });
-        await unreadNotificationsCache.set(userId, count);
-        return count;
+        // A count can overlap mark-read after its SELECT has started. Fence not
+        // only the cache write, but also the value returned to this caller:
+        // if the shared/local generation changed while COUNT was running,
+        // repeat once against the new generation instead of briefly painting
+        // the stale badge back into the UI.
+        let expectedGeneration = generation;
+        let expectedLocalGeneration = unreadNotificationsCache.getLocalGeneration(userId);
+        for (let attempt = 0; attempt < 2; attempt += 1) {
+          const count = await prisma.notification.count({ where: { userId, readAt: null } });
+          const currentGeneration = await unreadNotificationsCache.getGeneration(userId);
+          const currentLocalGeneration = unreadNotificationsCache.getLocalGeneration(userId);
+          const sharedGenerationChanged =
+            expectedGeneration !== null && currentGeneration !== null &&
+            expectedGeneration !== currentGeneration;
+          const localGenerationChanged = expectedLocalGeneration !== currentLocalGeneration;
+
+          if ((sharedGenerationChanged || localGenerationChanged) && attempt === 0) {
+            expectedGeneration = currentGeneration;
+            expectedLocalGeneration = currentLocalGeneration;
+            continue;
+          }
+
+          const stored = await unreadNotificationsCache.set(
+            userId, count, expectedGeneration, expectedLocalGeneration,
+          );
+          if (!stored && expectedGeneration !== null && attempt === 0) {
+            expectedGeneration = await unreadNotificationsCache.getGeneration(userId);
+            expectedLocalGeneration = unreadNotificationsCache.getLocalGeneration(userId);
+            continue;
+          }
+          return count;
+        }
+        // The second attempt is the freshest bounded observation available;
+        // a continuously mutating user will be reconciled by SSE invalidation.
+        return prisma.notification.count({ where: { userId, readAt: null } });
       } finally {
-        countInflight.delete(userId);
+        countInflight.delete(flightKey);
       }
     })();
 
-    countInflight.set(userId, promise);
+    countInflight.set(flightKey, promise);
     return promise;
   },
 

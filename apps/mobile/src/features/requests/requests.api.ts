@@ -15,13 +15,13 @@ export async function fetchMyRequests(token:string,ownerId?:string|null,pageNum=
 export async function fetchMyOffers(token:string,ownerId?:string|null,pageNum=1,limit=50,signal?:AbortSignal):Promise<Page<RequestOffer>>{return page(await apiRequest<Envelope<RequestOffer[]>>(`/api/v1/requests/offers/me?${buildFilterParams({ page: pageNum, limit: Math.min(50, Math.max(1, limit)) }, { profile: 'myRequestOffers' })}`,{token,cacheOwnerId:ownerId??undefined,signal}),'تعذر تحميل عروضك.',pageNum);}
 export type RequestImageUpload = { uri: string; fileName: string; mimeType: string; fileSize?: number | null };
 export type CreateMarketplaceRequestInput = { type: RequestType; categoryId: string; title: string; description: string; city?: string; budgetMin?: number; budgetMax?: number; expiresInDays?: number; attachedImages?: string[]; directImagePublicIds?: string[] };
-export async function uploadRequestImages(images: RequestImageUpload[], token: string, csrfToken?: string | null): Promise<string[]> {
+export async function uploadRequestImages(images: RequestImageUpload[], token: string, csrfToken?: string | null, signal?: AbortSignal): Promise<string[]> {
   if (!images.length) return [];
   if (images.length > 5) throw new Error('يمكن إرفاق خمس صور كحد أقصى.');
   for (const image of images) {
     if (!/^image\/(jpeg|jpg|png|webp)$/i.test(image.mimeType) || !image.uri.trim()) throw new Error('إحدى الصور المرفقة غير صالحة.');
   }
-  return uploadMobileImagesDirect(images, 'requests', token, csrfToken);
+  return uploadMobileImagesDirect(images, 'requests', token, csrfToken, signal);
 }
 export async function createMarketplaceRequest(i:CreateMarketplaceRequestInput,token:string,csrfToken?:string|null,offlineOperationId?:string):Promise<MarketplaceRequest>{const headers={...(csrfToken?{'X-CSRF-Token':csrfToken}:{}),...(offlineOperationId?{'X-Offline-Op-Id':offlineOperationId}:{})};return unwrap(await apiRequest<Envelope<MarketplaceRequest>>('/api/v1/requests',{method:'POST',token,headers,body:JSON.stringify(i)}),'تعذر إنشاء الطلب.');}
 export async function submitRequestOffer(id:string,i:{price:number;message?:string},token:string,csrfToken?:string|null,offlineOperationId?:string):Promise<RequestOffer>{const headers={...(csrfToken?{'X-CSRF-Token':csrfToken}:{}),...(offlineOperationId?{'X-Offline-Op-Id':offlineOperationId}:{})};return unwrap(await apiRequest<Envelope<RequestOffer>>(`/api/v1/requests/${encodeURIComponent(id)}/offers`,{method:'POST',token,headers,body:JSON.stringify(i)}),'تعذر إرسال العرض.');}

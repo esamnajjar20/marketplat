@@ -95,6 +95,16 @@ html[data-app-mode='native'] .native-chat-thread {
   background: hsl(var(--background));
 }
 
+/* Native WebView touch scrolling: keep the message pane as the sole vertical
+   gesture surface and enable momentum scrolling on iOS WebViews. */
+html[data-app-mode='native'] .native-chat-thread [role='log'] {
+  min-height: 0;
+  overscroll-behavior-y: contain;
+  touch-action: pan-y;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-gutter: stable;
+}
+
 /* Safe-area is applied once on MessageInput's form — avoid doubling it here */
 html[data-app-mode='native'] .native-chat-composer {
   background: hsl(var(--card) / 0.96);

@@ -62,7 +62,7 @@ describe('NotificationToasts', () => {
       expect.objectContaining({
         description: 'من أحمد',
         className: 'market-live-notification',
-        duration: 6500,
+        duration: 5800,
         icon: expect.anything(),
         action: expect.objectContaining({ label: 'عرض التفاصيل' }),
       }),

@@ -56,8 +56,8 @@ func Run(ctx context.Context, conn *sql.Conn, cfg Config, now time.Time) (map[st
 	}
 	if _, err := conn.ExecContext(ctx, `WITH old_jobs AS (
 		SELECT "orderId" FROM "marketplace_order_expiry_jobs"
-		WHERE ("completedAt" IS NOT NULL AND "completedAt" < $1 - INTERVAL '30 days')
-		   OR ("deadLetterAt" IS NOT NULL AND "deadLetterAt" < $1 - INTERVAL '90 days')
+		WHERE ("completedAt" IS NOT NULL AND "completedAt" < $1::timestamp - INTERVAL '30 days')
+		   OR ("deadLetterAt" IS NOT NULL AND "deadLetterAt" < $1::timestamp - INTERVAL '90 days')
 		ORDER BY COALESCE("completedAt", "deadLetterAt") ASC LIMIT 500 FOR UPDATE SKIP LOCKED
 	) DELETE FROM "marketplace_order_expiry_jobs" j USING old_jobs o WHERE j."orderId" = o."orderId"`, now.UTC()); err != nil {
 		return nil, fmt.Errorf("prune completed marketplace expiry jobs: %w", err)
@@ -70,7 +70,7 @@ func Run(ctx context.Context, conn *sql.Conn, cfg Config, now time.Time) (map[st
 		WHERE o."status" = 'PENDING'
 		  AND o."paymentStatus" = 'UNPAID'
 		  AND o."paymentMethod" <> 'CASH_ON_DELIVERY'
-		  AND o."createdAt" <= $1 - ($2 * INTERVAL '1 hour')
+		  AND o."createdAt" <= $1::timestamp - ($2 * INTERVAL '1 hour')
 		  AND NOT EXISTS (
 		    SELECT 1 FROM "marketplace_order_expiry_jobs" j
 		    WHERE j."orderId" = o."id" AND (j."completedAt" IS NOT NULL OR j."deadLetterAt" IS NOT NULL)
@@ -86,8 +86,8 @@ func Run(ctx context.Context, conn *sql.Conn, cfg Config, now time.Time) (map[st
 		WITH candidates AS (
 			SELECT "orderId" FROM "marketplace_order_expiry_jobs"
 			WHERE "completedAt" IS NULL AND "deadLetterAt" IS NULL
-			  AND "availableAt" <= $1
-			  AND ("lockedAt" IS NULL OR "lockedAt" < $1 - INTERVAL '5 minutes')
+			  AND "availableAt" <= $1::timestamp
+			  AND ("lockedAt" IS NULL OR "lockedAt" < $1::timestamp - INTERVAL '5 minutes')
 			ORDER BY "availableAt", "createdAt", "orderId"
 			LIMIT $2 FOR UPDATE SKIP LOCKED
 		), claimed AS (

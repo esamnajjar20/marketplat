@@ -4,7 +4,11 @@ import { prisma } from '../../../config/prisma';
 import { FollowTargetType } from '@prisma/client';
 import { Product } from '@prisma/client';
 import { getPaginationParams } from '../../../shared/http/pagination';
-import { productsRepository, ProductWithStore, StockSummary } from './products.repository';
+import {
+  productsRepository,
+  ProductWithStore,
+  StockSummary,
+} from './products.repository';
 import { CreateProductInput, UpdateProductInput, GetProductsQuery } from './products.validation';
 import { NotFoundError } from '../../../shared/errors/NotFoundError';
 import { ForbiddenError } from '../../../shared/errors/ForbiddenError';
@@ -446,31 +450,23 @@ export const productsService = {
   },
 
   getProductById: async (id: string): Promise<ProductWithEffectivePrice<ProductWithStore>> => {
-    const product = await productsRepository.findPublicById(id);
+    const product = await productsRepository.findPublicDetailById(id);
     if (!product || product.status === 'DELETED') {
       throw new NotFoundError('Product not found', 'PRODUCT_NOT_FOUND');
     }
-    // SEC-FIX: findMany's list query already excludes suspended-seller
-    // products (see products.repository.ts), but findPublicById here is
-    // a direct-by-id lookup with no such filter — a suspended seller's
-    // product page was still fully viewable/purchasable by anyone who
-    // had (or guessed) its id, even though it had already dropped out
-    // of every list/search result. Treat it the same as a deleted
-    // product: 404, not a partial "hidden from search but still live"
-    // state. Checked here rather than folded into findPublicById's
-    // query so a suspended seller browsing their own dashboard (which
-    // doesn't go through this path) is unaffected.
+    // SEC-FIX: keep the public detail authorization check aligned with
+    // list/search visibility. The detail-only projection loads suspension
+    // and owner activation in the same DB read; private dashboard/reference
+    // reads keep their lighter, independent repository projections.
     if (!product.store) {
       throw new NotFoundError('Product not found', 'PRODUCT_NOT_FOUND');
     }
     if (product.store.sellerProfile?.suspended) {
       throw new ForbiddenError('This account is blocked or unavailable.', 'PUBLIC_ACCOUNT_BLOCKED');
     }
-    const productOwner = await prisma.user.findUnique({
-      where: { id: product.store.sellerProfile.userId },
-      select: { isActive: true },
-    });
-    if (!productOwner?.isActive) {
+    // The activation bit is projected through store.sellerProfile.user by
+    // findPublicDetailById, avoiding a second round-trip to PostgreSQL.
+    if (product.store.sellerProfile && !product.store.sellerProfile.user.isActive) {
       throw new ForbiddenError('This account is blocked or unavailable.', 'PUBLIC_ACCOUNT_BLOCKED');
     }
     // SEC-FIX: same gap, different trigger — an admin blocking a store
@@ -484,8 +480,23 @@ export const productsService = {
     }
     // Fire-and-forget: a failed view-count bump shouldn't fail the read.
     void viewsBuffer.increment('PRODUCT', id);
-    const effectivePrice = await promotionsService.getEffectivePrice(product);
-    return sanitizePublicProductPaymentMethods({ ...product, effectivePrice });
+    const effectivePrice = promotionsService.getEffectivePriceFromLoadedPromotion(
+      product,
+      product.promotions[0] ?? null
+    );
+
+    // Strip owner-status and promotion helper relations: they are only loaded
+    // to make the public read atomic/cheap and are not part of the public DTO.
+    const { promotions: _promotions, store, ...productFields } = product;
+    const { sellerProfile, ...storeFields } = store;
+    const publicSellerProfile = sellerProfile
+      ? (({ user: _owner, ...fields }) => fields)(sellerProfile)
+      : sellerProfile;
+    const publicProduct = {
+      ...productFields,
+      store: { ...storeFields, sellerProfile: publicSellerProfile },
+    } as ProductWithStore;
+    return sanitizePublicProductPaymentMethods({ ...publicProduct, effectivePrice });
   },
 
   updateProduct: async (

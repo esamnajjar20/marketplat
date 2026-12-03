@@ -9,7 +9,7 @@
  * يُعرض من تبويب الإعدادات → الإشعارات كمصدر وحيد للتجربة.
  */
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { Smartphone, ListChecks, Moon, type LucideIcon } from 'lucide-react';
 import { useMe } from '@/hooks/queries/useAuth';
 import { useUpdateNotificationPreferences } from '@/hooks/mutations/useUpdateProfile';
@@ -110,8 +110,11 @@ export function NotificationSettingsForm() {
   const justSaved = Boolean(updatePrefs.justSaved) && !isSaving;
   const deviceTimeZone = getDeviceTimeZone();
   const [prefs, setPrefs] = useState<NotificationPreferences>(DEFAULT_PREFS);
-  const [pendingKey, setPendingKey] = useState<PrefKey | null>(null);
+  const [pendingKeys, setPendingKeys] = useState<Set<PrefKey>>(() => new Set());
+  const pendingKeysRef = useRef<Set<PrefKey>>(new Set());
   const [bulkPending, setBulkPending] = useState(false);
+  const bulkPendingRef = useRef(false);
+  const [saveError, setSaveError] = useState(false);
   const quietTimeZone = prefs.quietHoursTimeZone ?? DEFAULT_QUIET_TIME_ZONE;
 
   useEffect(() => {
@@ -120,23 +123,42 @@ export function NotificationSettingsForm() {
     }
   }, [me?.notificationPreferences]);
 
-  function applyKey(key: PrefKey, next: boolean) {
-    setPrefs((p) => ({ ...p, [key]: next }));
-    setPendingKey(key);
-    updatePrefs.mutate(
-      { [key]: next },
-      {
-        onError: () => setPrefs((p) => ({ ...p, [key]: !next })),
-        onSettled: () => setPendingKey(null),
-      },
-    );
+  async function savePatch(patch: Partial<NotificationPreferences>) {
+    const keys = Object.keys(patch) as PrefKey[];
+    if (bulkPendingRef.current || keys.some((key) => pendingKeysRef.current.has(key))) return;
+    const previous = { ...prefs };
+    setSaveError(false);
+    const nextPending = new Set(pendingKeysRef.current);
+    keys.forEach((key) => nextPending.add(key));
+    pendingKeysRef.current = nextPending;
+    setPendingKeys(nextPending);
+    setPrefs((current) => ({ ...current, ...patch }));
+    try {
+      await updatePrefs.mutateAsync(patch);
+    } catch {
+      setSaveError(true);
+      // Never roll back a newer local value if a request completes late.
+      setPrefs((current) => {
+        const rollback: Partial<NotificationPreferences> = {};
+        for (const key of keys) {
+          if (Object.is(current[key], patch[key])) rollback[key] = previous[key] as never;
+        }
+        return { ...current, ...rollback };
+      });
+    } finally {
+      const remaining = new Set(pendingKeysRef.current);
+      keys.forEach((key) => remaining.delete(key));
+      pendingKeysRef.current = remaining;
+      setPendingKeys(remaining);
+    }
   }
 
   function toggle(key: PrefKey) {
-    applyKey(key, !prefs[key]);
+    void savePatch({ [key]: !prefs[key] });
   }
 
   async function setAll(value: boolean) {
+    if (bulkPendingRef.current || pendingKeysRef.current.size > 0) return;
     const patch: Partial<Record<BooleanPrefKey, boolean>> = {};
     for (const g of GROUPS) {
       for (const item of g.items) {
@@ -144,13 +166,23 @@ export function NotificationSettingsForm() {
       }
     }
     if (Object.keys(patch).length === 0) return;
+    setSaveError(false);
+    bulkPendingRef.current = true;
     setBulkPending(true);
     const prev = { ...prefs };
     setPrefs((p) => ({ ...p, ...patch }));
-    updatePrefs.mutate(patch, {
-      onError: () => setPrefs(prev),
-      onSettled: () => setBulkPending(false),
-    });
+    try {
+      await updatePrefs.mutateAsync(patch);
+    } catch {
+      setSaveError(true);
+      setPrefs((current) => ({ ...current, ...Object.fromEntries(
+        Object.keys(patch).filter((key) => Object.is(current[key as PrefKey], patch[key as BooleanPrefKey]))
+          .map((key) => [key, prev[key as PrefKey]]),
+      ) }));
+    } finally {
+      bulkPendingRef.current = false;
+      setBulkPending(false);
+    }
   }
 
   if (isLoading) {
@@ -166,6 +198,11 @@ export function NotificationSettingsForm() {
 
   return (
     <div className="mx-auto max-w-lg space-y-3">
+      {saveError ? (
+        <p className="rounded-xl border border-destructive/30 bg-destructive/5 px-3 py-2 text-xs text-destructive" role="alert">
+          تعذّر حفظ أحد التغييرات. أُعيدت قيمته السابقة؛ تحقق من الاتصال ثم أعد المحاولة.
+        </p>
+      ) : null}
       {/* ─── 1 · الجهاز ─── */}
       <section
         className="space-y-3 rounded-2xl border border-border/70 bg-card p-4 shadow-xs sm:p-5"
@@ -198,7 +235,7 @@ export function NotificationSettingsForm() {
               variant="outline"
               size="sm"
               className="h-9 rounded-xl text-xs font-bold"
-              disabled={bulkPending}
+              disabled={bulkPending || isSaving}
               onClick={() => setAll(true)}
             >
               تفعيل الكل
@@ -208,7 +245,7 @@ export function NotificationSettingsForm() {
               variant="ghost"
               size="sm"
               className="h-9 rounded-xl text-xs font-bold"
-              disabled={bulkPending}
+              disabled={bulkPending || isSaving}
               onClick={() => setAll(false)}
             >
               إيقاف الكل
@@ -234,7 +271,7 @@ export function NotificationSettingsForm() {
               <div className="divide-y divide-border/60">
                 {group.items.map(({ key, label, desc }) => {
                   const on = Boolean(prefs[key]);
-                  const busy = pendingKey === key || bulkPending;
+                  const busy = pendingKeys.has(key) || bulkPending;
                   return (
                     <div
                       key={key}
@@ -284,16 +321,9 @@ export function NotificationSettingsForm() {
             </div>
             <PrefSwitch
               on={Boolean(prefs.emailFallback)}
-              busy={bulkPending}
+              busy={pendingKeys.has('emailFallback') || bulkPending}
               label="تنبيه بالبريد عند عدم القراءة"
-              onToggle={() => {
-                const next = !prefs.emailFallback;
-                setPrefs((p) => ({ ...p, emailFallback: next }));
-                updatePrefs.mutate(
-                  { emailFallback: next },
-                  { onError: () => setPrefs((p) => ({ ...p, emailFallback: !next })) },
-                );
-              }}
+              onToggle={() => toggle('emailFallback')}
             />
           </div>
         </div>
@@ -308,7 +338,7 @@ export function NotificationSettingsForm() {
             </div>
             <PrefSwitch
               on={Boolean(prefs.quietHoursEnabled)}
-              busy={bulkPending}
+              busy={pendingKeys.has('quietHoursEnabled') || bulkPending}
               label="ساعات الهدوء"
               onToggle={() => {
                 const next = !prefs.quietHoursEnabled;
@@ -318,8 +348,7 @@ export function NotificationSettingsForm() {
                 const patch: Partial<NotificationPreferences> = pinZone
                   ? { quietHoursEnabled: next, quietHoursTimeZone: deviceTimeZone }
                   : { quietHoursEnabled: next };
-                setPrefs((p) => ({ ...p, ...patch }));
-                updatePrefs.mutate(patch);
+                void savePatch(patch);
               }}
             />
           </div>
@@ -332,10 +361,10 @@ export function NotificationSettingsForm() {
                   <input
                     type="time"
                     value={prefs.quietHoursStart ?? '22:00'}
+                    disabled={pendingKeys.has('quietHoursStart') || bulkPending}
                     onChange={(e) => {
                       const quietHoursStart = e.target.value || '22:00';
-                      setPrefs((p) => ({ ...p, quietHoursStart }));
-                      updatePrefs.mutate({ quietHoursStart });
+                      void savePatch({ quietHoursStart });
                     }}
                     className="h-10 rounded-xl border bg-background px-3 py-2 text-sm"
                   />
@@ -345,10 +374,10 @@ export function NotificationSettingsForm() {
                   <input
                     type="time"
                     value={prefs.quietHoursEnd ?? '08:00'}
+                    disabled={pendingKeys.has('quietHoursEnd') || bulkPending}
                     onChange={(e) => {
                       const quietHoursEnd = e.target.value || '08:00';
-                      setPrefs((p) => ({ ...p, quietHoursEnd }));
-                      updatePrefs.mutate({ quietHoursEnd });
+                      void savePatch({ quietHoursEnd });
                     }}
                     className="h-10 rounded-xl border bg-background px-3 py-2 text-sm"
                   />
@@ -363,9 +392,9 @@ export function NotificationSettingsForm() {
                     type="button"
                     className="font-medium text-primary underline-offset-2 hover:underline"
                     onClick={() => {
-                      setPrefs((p) => ({ ...p, quietHoursTimeZone: deviceTimeZone }));
-                      updatePrefs.mutate({ quietHoursTimeZone: deviceTimeZone });
+                      void savePatch({ quietHoursTimeZone: deviceTimeZone });
                     }}
+                    disabled={pendingKeys.has('quietHoursTimeZone') || bulkPending}
                   >
                     استخدم توقيت جهازي ({deviceTimeZone})
                   </button>
@@ -380,12 +409,11 @@ export function NotificationSettingsForm() {
                 </div>
                 <PrefSwitch
                   on={prefs.quietHoursAllowUrgent !== false}
-                  busy={bulkPending}
+                  busy={pendingKeys.has('quietHoursAllowUrgent') || bulkPending}
                   label="السماح بالعاجل أثناء الهدوء"
                   onToggle={() => {
                     const next = prefs.quietHoursAllowUrgent === false;
-                    setPrefs((p) => ({ ...p, quietHoursAllowUrgent: next }));
-                    updatePrefs.mutate({ quietHoursAllowUrgent: next });
+                    void savePatch({ quietHoursAllowUrgent: next });
                   }}
                 />
               </div>

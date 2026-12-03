@@ -1,6 +1,7 @@
 import { notificationsRepository } from '../../src/modules/engagement/notifications/notifications.repository';
 import { prisma } from '../../src/config/prisma';
 import { pushSubscriptionsRepository } from '../../src/shared/notifications/pushSubscriptionsRepository';
+import { unreadNotificationsCache } from '../../src/shared/cache/unreadNotificationsCache';
 
 jest.mock('../../src/shared/realtime/notificationStream', () => ({
   publishNotificationEvent: jest.fn().mockResolvedValue(undefined),
@@ -234,6 +235,30 @@ describe('notificationsRepository', () => {
         where: { userId, readAt: null },
       });
       expect(result).toBe(5);
+    });
+
+    it('recounts when invalidation changes the generation during the database count', async () => {
+      const getCache = jest.spyOn(unreadNotificationsCache, 'get').mockResolvedValue(null);
+      const getGeneration = jest.spyOn(unreadNotificationsCache, 'getGeneration')
+        .mockResolvedValueOnce('7')
+        .mockResolvedValueOnce('8')
+        .mockResolvedValueOnce('8');
+      const getLocalGeneration = jest.spyOn(unreadNotificationsCache, 'getLocalGeneration').mockReturnValue(0);
+      const setCache = jest.spyOn(unreadNotificationsCache, 'set').mockResolvedValue(true);
+      (prisma.notification.count as jest.Mock)
+        .mockResolvedValueOnce(9)
+        .mockResolvedValueOnce(8);
+
+      try {
+        await expect(notificationsRepository.countUnreadForUser(userId)).resolves.toBe(8);
+        expect(prisma.notification.count).toHaveBeenCalledTimes(2);
+        expect(setCache).toHaveBeenCalledWith(userId, 8, '8', 0);
+      } finally {
+        getCache.mockRestore();
+        getGeneration.mockRestore();
+        getLocalGeneration.mockRestore();
+        setCache.mockRestore();
+      }
     });
   });
 

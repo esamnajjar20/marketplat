@@ -106,6 +106,9 @@ jest.mock('../src/config/redis', () => {
 
   const redis: Record<string, any> = {
     get,
+    // Lua scripts are mocked as a safe cache miss/write rejection by default;
+    // focused cache tests provide script-aware responses.
+    eval: jest.fn(async () => 0),
     incr,
     set: jest.fn(async (key: string, value: string, ...flags: unknown[]) => {
       // previously ignored all flags and unconditionally

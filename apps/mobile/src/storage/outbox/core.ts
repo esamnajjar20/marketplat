@@ -150,6 +150,27 @@ export async function claimItem(
   return row ? mapLeaseRow(row) : null;
 }
 
+/** Extend a live lease only while the same worker still owns it. Expired
+ * leases are never resurrected; a stale worker must stop instead. */
+export async function renewItemLease(
+  db: SQLite.SQLiteDatabase,
+  tableName: string,
+  id: string,
+  leaseOwner: string,
+  leaseDurationMs: number,
+): Promise<boolean> {
+  const now = Date.now();
+  const result = await db.runAsync(
+    `UPDATE ${tableName} SET lease_until = ?
+     WHERE id = ? AND state = 'processing' AND lease_owner = ? AND lease_until > ?`,
+    now + Math.max(1_000, leaseDurationMs),
+    id,
+    leaseOwner,
+    now,
+  );
+  return result.changes === 1;
+}
+
 /** يحذف الصف بعد نجاح الإرسال على الخادم (فقط لمالك الـ lease) */
 export async function acknowledgeItem(
   db: SQLite.SQLiteDatabase,

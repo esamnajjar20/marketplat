@@ -22,6 +22,7 @@ import {
   listPendingDue,
   markItemFailed,
   recoverExpiredLeases,
+  renewItemLease,
   type LeaseOutboxItem,
 } from '@/storage/outbox';
 
@@ -216,6 +217,11 @@ export async function claimMutation(
   const db = await database();
   const item = await claimItem(db, TABLE, id, ownerId, leaseOwner, leaseDurationMs);
   return item ? asOutboxItem(item) : null;
+}
+
+export async function renewMutationLease(id: string, leaseOwner: string, leaseDurationMs: number): Promise<boolean> {
+  const db = await database();
+  return renewItemLease(db, TABLE, id, leaseOwner, leaseDurationMs);
 }
 
 export async function markMutationFailed(id: string, reason: string, leaseOwner: string): Promise<void> {

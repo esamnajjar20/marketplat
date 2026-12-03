@@ -1,3 +1,4 @@
+import { getMobileImagePickerQuality } from '@/lib/connectivity-state';
 import { AppImage } from '@/components/AppImage';
 import { AppText as Text } from '@/components/ui/AppText';
 import { useState } from 'react';
@@ -52,7 +53,7 @@ export default function ServiceImagesScreen() {
             if (!permission.granted)
                 throw new Error('اسمح للتطبيق بالوصول إلى الصور.');
             const result = await ImagePicker.launchImageLibraryAsync({
-                mediaTypes: ['images'], allowsMultipleSelection: true, selectionLimit: remaining, quality: .85
+                mediaTypes: ['images'], allowsMultipleSelection: true, selectionLimit: remaining, quality: getMobileImagePickerQuality()
             });
             if (result.canceled || !result.assets.length)
                 return;

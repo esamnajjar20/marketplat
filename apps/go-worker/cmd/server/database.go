@@ -18,21 +18,14 @@ func openDatabase(cfg config) (*sql.DB, error) {
 		return nil, fmt.Errorf("open database: %w", err)
 	}
 	db.SetMaxOpenConns(cfg.MaxOpenConns)
-	// BANDWIDTH-01: with MaxIdleConns=1, every extra concurrent worker connection was
-	// closed after use and reopened (TLS + auth + re-prepare) on the next poll.
-	// Keep as many idle connections as workers can need, capped at 4.
-	idleConns := cfg.MaxOpenConns
-	if idleConns > 4 {
-		idleConns = 4
-	}
-	if idleConns < 1 {
-		idleConns = 1
-	}
-	db.SetMaxIdleConns(idleConns)
-	// BANDWIDTH-02: idle polling can now be 60-120s apart. A 2-minute idle limit would
-	// close and reopen connections (TLS + auth handshake, several KB each), so keep
-	// them for 5 minutes, comfortably below typical managed-Postgres idle cutoffs.
-	db.SetConnMaxIdleTime(5 * time.Minute)
+	// Keep only one idle PostgreSQL session per Go process. The open-connection
+	// limit still permits the configured workers to run concurrently, but retaining
+	// every peak connection wastes scarce slots on small managed plans (for example
+	// Aiven's shared connection budget) while the workers are sleeping between polls.
+	db.SetMaxIdleConns(1)
+	// Release the spare idle session promptly after a burst. Active transactions and
+	// checked-out worker connections are unaffected by this idle timeout.
+	db.SetConnMaxIdleTime(45 * time.Second)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
 	defer cancel()

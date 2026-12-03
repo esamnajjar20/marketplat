@@ -1,6 +1,7 @@
 import * as SQLite from 'expo-sqlite';
-import * as FileSystem from 'expo-file-system/legacy';
 import { ApiError, apiRequest } from '@/api/client';
+import { uploadMobileImagesDirect, type MobileImageAsset } from '@/features/media/direct-upload.api';
+import { mobileOutboxLeaseDurationMs, startMobileOutboxLeaseHeartbeat } from './lease-heartbeat';
 import { openEncryptedDatabaseAsync } from '@/storage/encrypted-database';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -33,6 +34,7 @@ type Row = {
   next_attempt_at: number;
   state: string;
   lease_until: number;
+  lease_owner: string | null;
 };
 
 export type OfflineSyncOutcome = 'synced' | 'nothing-due' | 'retry-scheduled' | 'login-required';
@@ -44,11 +46,8 @@ export type OfflineSyncOutcome = 'synced' | 'nothing-due' | 'retry-scheduled' | 
 const DATABASE_NAME = 'marketplat-public-cache.db';
 const MAX_PENDING = 50;
 const MAX_ATTEMPTS = 8;
-const LEASE_DURATION_MS = 30_000;
 const LEASE_RECOVERY_DELAY_MS = 5_000;
-const IMAGE_MAX_BYTES = 5 * 1024 * 1024;
 const PAYLOAD_MAX_CHARS = 100_000;
-const ALLOWED_IMAGE_MIMES = /^image\/(jpeg|jpg|png|webp)$/;
 
 // Broader credential detection — matches mutation-outbox.ts's CREDENTIAL_KEY
 // so both queues reject the same sensitive keys consistently.
@@ -76,7 +75,8 @@ async function database(): Promise<SQLite.SQLiteDatabase> {
             last_error TEXT,
             next_attempt_at INTEGER NOT NULL DEFAULT 0,
             state TEXT NOT NULL DEFAULT 'pending',
-            lease_until INTEGER NOT NULL DEFAULT 0
+            lease_until INTEGER NOT NULL DEFAULT 0,
+            lease_owner TEXT
           );
           CREATE INDEX IF NOT EXISTS entity_create_outbox_owner_created_idx
             ON entity_create_outbox(owner_id, created_at);
@@ -87,12 +87,20 @@ async function database(): Promise<SQLite.SQLiteDatabase> {
             updated_at INTEGER NOT NULL
           );
         `);
+        const columns = await db.getAllAsync<{ name: string }>('PRAGMA table_info(entity_create_outbox)');
+        if (!columns.some((column) => column.name === 'lease_owner')) {
+          await db.execAsync('ALTER TABLE entity_create_outbox ADD COLUMN lease_owner TEXT');
+        }
         // Recover expired processing leases on startup. A still-valid lease belongs
         // to a worker that may be waiting for a server response.
         await db.runAsync(
-          "UPDATE entity_create_outbox SET state='pending', lease_until=0, next_attempt_at=MAX(next_attempt_at, ?) WHERE state='processing' AND lease_until <= ?",
+          "UPDATE entity_create_outbox SET state='pending', lease_until=0, lease_owner=NULL, next_attempt_at=MAX(next_attempt_at, ?) WHERE state='processing' AND lease_until <= ?",
           Date.now() + LEASE_RECOVERY_DELAY_MS,
           Date.now(),
+        );
+        await db.runAsync(
+          "UPDATE entity_create_outbox SET state='failed', lease_until=0, lease_owner=NULL WHERE state='pending' AND attempts >= ?",
+          MAX_ATTEMPTS,
         );
         return db;
       })
@@ -304,7 +312,7 @@ export async function retryOfflineCreate(id: string, ownerId?: string | null): P
   if (!id.trim() || !ownerId?.trim()) return false;
   const db = await database();
   const result = await db.runAsync(
-    "UPDATE entity_create_outbox SET attempts=0, last_error=NULL, next_attempt_at=0, state='pending', lease_until=0 WHERE id=? AND owner_id=? AND state IN ('pending','failed') AND attempts >= ?",
+    "UPDATE entity_create_outbox SET attempts=0, last_error=NULL, next_attempt_at=0, state='pending', lease_until=0, lease_owner=NULL WHERE id=? AND owner_id=? AND state IN ('pending','failed') AND attempts >= ?",
     id,
     ownerId,
     MAX_ATTEMPTS,
@@ -355,60 +363,6 @@ function endpointForKind(kind: OfflineCreateKind): string {
   }
 }
 
-/** Build the multipart body for a create with images, or JSON body when no images. */
-async function buildCreateBody(payload: Record<string, unknown>): Promise<{ body: BodyInit; timeoutMs: number }> {
-  const rawImages = Array.isArray(payload.images) ? payload.images : [];
-  const clean: Record<string, unknown> = { ...payload };
-  delete clean.images;
-
-  if (rawImages.length === 0) {
-    return { body: JSON.stringify(clean), timeoutMs: 30_000 };
-  }
-
-  const form = new FormData();
-  let totalImageBytes = 0;
-  for (const [key, value] of Object.entries(clean)) {
-    if (value === undefined || value === null) continue;
-    form.append(key, typeof value === 'string' ? value : JSON.stringify(value));
-  }
-
-  for (const [index, value] of rawImages.entries()) {
-    if (!value || typeof value !== 'object') {
-      throw new Error('قائمة صور الإضافة غير صالحة.');
-    }
-    const image = value as { uri?: unknown; fileName?: unknown; mimeType?: unknown };
-    if (
-      typeof image.uri !== 'string' ||
-      !image.uri.startsWith('file://') ||
-      typeof image.fileName !== 'string' ||
-      typeof image.mimeType !== 'string' ||
-      !ALLOWED_IMAGE_MIMES.test(image.mimeType)
-    ) {
-      throw new Error('صورة الإضافة غير محفوظة محليًا بصورة صالحة.');
-    }
-    const info = await FileSystem.getInfoAsync(image.uri);
-    if (
-      !info.exists ||
-      info.isDirectory ||
-      typeof info.size !== 'number' ||
-      info.size <= 0 ||
-      info.size > IMAGE_MAX_BYTES
-    ) {
-      throw new Error(`صورة الإضافة رقم ${index + 1} غير موجودة أو يتجاوز حجمها 5MB.`);
-    }
-    totalImageBytes += info.size;
-    form.append('images', {
-      uri: image.uri,
-      name: image.fileName,
-      type: image.mimeType,
-    } as unknown as Blob);
-  }
-
-  // Scale upload time with actual local file sizes (minimum 60s, maximum 4m).
-  const timeoutMs = Math.min(240_000, Math.max(60_000, 45_000 + Math.ceil(totalImageBytes / (1024 * 1024)) * 3_000));
-  return { body: form, timeoutMs };
-}
-
 export async function syncNextOfflineCreate(input: {
   isOnline: boolean;
   token?: string | null;
@@ -428,7 +382,7 @@ export async function syncNextOfflineCreate(input: {
 
     // Recover expired processing leases before selecting the FIFO head.
     await db.runAsync(
-      "UPDATE entity_create_outbox SET state='pending', lease_until=0, next_attempt_at=MAX(next_attempt_at, ?) WHERE state='processing' AND lease_until <= ?",
+      "UPDATE entity_create_outbox SET state='pending', lease_until=0, lease_owner=NULL, next_attempt_at=MAX(next_attempt_at, ?) WHERE state='processing' AND lease_until <= ?",
       now + LEASE_RECOVERY_DELAY_MS,
       now,
     );
@@ -456,14 +410,17 @@ export async function syncNextOfflineCreate(input: {
       return 'nothing-due';
     }
 
+    const leaseOwner = `create-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
     const claimed = await db.runAsync(
-      "UPDATE entity_create_outbox SET state='processing', lease_until=? WHERE id=? AND owner_id=? AND state='pending' AND next_attempt_at <= ?",
-      now + LEASE_DURATION_MS,
+      "UPDATE entity_create_outbox SET state='processing', lease_until=?, lease_owner=? WHERE id=? AND owner_id=? AND state='pending' AND next_attempt_at <= ?",
+      now + mobileOutboxLeaseDurationMs(),
+      leaseOwner,
       head.id,
       input.ownerId,
       now,
     );
     if (claimed.changes !== 1) return 'nothing-due';
+    const leaseHeartbeat = startMobileOutboxLeaseHeartbeat(db, 'entity_create_outbox', head.id, input.ownerId, leaseOwner);
 
     try {
       const parsed: unknown = JSON.parse(head.payload_json);
@@ -472,7 +429,32 @@ export async function syncNextOfflineCreate(input: {
       const headers: Record<string, string> = { 'X-Offline-Op-Id': head.id };
       if (input.csrfToken) headers['X-CSRF-Token'] = input.csrfToken;
 
-      const requestBody = await buildCreateBody(parsed as Record<string, unknown>);
+      const createPayload: Record<string, unknown> = { ...(parsed as Record<string, unknown>) };
+      const rawImages = Array.isArray(createPayload.images) ? createPayload.images : [];
+      delete createPayload.images;
+      if (rawImages.length > 0) {
+        const assets = rawImages.map((value): MobileImageAsset => {
+          if (!value || typeof value !== 'object') throw new Error('صورة الإضافة غير صالحة.');
+          const image = value as Record<string, unknown>;
+          if (typeof image.uri !== 'string' || typeof image.fileName !== 'string' || typeof image.mimeType !== 'string') {
+            throw new Error('بيانات صورة الإضافة غير مكتملة.');
+          }
+          return {
+            uri: image.uri,
+            fileName: image.fileName,
+            mimeType: image.mimeType,
+            ...(typeof image.fileSize === 'number' ? { fileSize: image.fileSize } : {}),
+          };
+        });
+        const purpose = head.operation === 'create-product' ? 'products' : 'service-listings';
+        createPayload.directImagePublicIds = await uploadMobileImagesDirect(
+          assets,
+          purpose,
+          input.token,
+          input.csrfToken,
+          leaseHeartbeat.signal,
+        );
+      }
 
       const response = await apiRequest<{ success: boolean; message?: string; data?: unknown }>(
         endpointForKind(head.operation),
@@ -480,44 +462,64 @@ export async function syncNextOfflineCreate(input: {
           method: 'POST',
           token: input.token,
           cacheOwnerId: input.ownerId,
-          timeoutMs: requestBody.timeoutMs,
           headers,
-          body: requestBody.body,
+          body: JSON.stringify(createPayload),
+          signal: leaseHeartbeat.signal,
         },
       );
       if (!response || response.success !== true || response.data === undefined) {
         throw new Error(response?.message || 'لم يؤكد الخادم إنشاء السجل.');
       }
 
+      if (leaseHeartbeat.isLost()) return 'retry-scheduled';
       await db.runAsync(
-        "DELETE FROM entity_create_outbox WHERE id = ? AND owner_id = ? AND state = 'processing'",
+        "DELETE FROM entity_create_outbox WHERE id = ? AND owner_id = ? AND state = 'processing' AND lease_owner = ?",
         head.id,
         input.ownerId,
+        leaseOwner,
       );
       return 'synced';
     } catch (error) {
-      const status = error instanceof ApiError ? error.status : undefined;
+      if (leaseHeartbeat.isLost()) return 'retry-scheduled';
+      const apiStatus = error instanceof ApiError ? error.status : undefined;
+      const responseStatus = error && typeof error === 'object' && 'status' in error &&
+        typeof (error as { status?: unknown }).status === 'number'
+        ? (error as { status: number }).status
+        : undefined;
+      const status = apiStatus ?? responseStatus;
       // Match the other mutation outboxes: 401/403 require the authenticated
       // session to be restored (403 can be a stale CSRF-cookie/header pair after
       // refresh). Never mark an offline create as permanently failed on these
       // statuses; keep it pending for the next authenticated sync cycle.
-      const isLoginRequired = status === 401 || status === 403;
+      const isLoginRequired = apiStatus === 401 || apiStatus === 403;
+      // Direct Cloudinary uploads use fetch(), so transport failures can be
+      // native TypeErrors rather than ApiErrors. Treat those as retryable; a
+      // weak/offline connection must never permanently fail an otherwise valid
+      // queued create on its first interrupted upload.
+      const errorMessage = error instanceof Error ? error.message : String(error ?? '');
+      const retryableTransportFailure = error instanceof TypeError ||
+        /network|fetch|timeout|timed out|offline|connection|socket|aborted|cancelled|انتهت مهلة|تعذر الاتصال|انقطع الاتصال|تم إلغاء/i.test(errorMessage);
       const isPermanent = status !== undefined
         ? status >= 400 && status < 500 && ![401, 403, 408, 425, 429].includes(status)
-        : !(error instanceof ApiError);
+        : error instanceof ApiError
+          ? false
+          : !retryableTransportFailure;
       const attempts = isPermanent ? MAX_ATTEMPTS : isLoginRequired ? head.attempts : head.attempts + 1;
       const delay = isLoginRequired ? 0 : Math.min(60 * 60_000, 5_000 * 2 ** Math.min(Math.max(0, attempts - 1), 10));
       const message = (error instanceof Error ? error.message : 'تعذرت المزامنة.').slice(0, 500);
       await db.runAsync(
-        "UPDATE entity_create_outbox SET state=?, attempts=?, last_error=?, next_attempt_at=?, lease_until=0 WHERE id=? AND owner_id=?",
+        "UPDATE entity_create_outbox SET state=?, attempts=?, last_error=?, next_attempt_at=?, lease_until=0, lease_owner=NULL WHERE id=? AND owner_id=? AND state='processing' AND lease_owner=?",
         isPermanent ? 'failed' : 'pending',
         attempts,
         message,
         Date.now() + delay,
         head.id,
         input.ownerId,
+        leaseOwner,
       );
       return isLoginRequired ? 'login-required' : 'retry-scheduled';
+    } finally {
+      leaseHeartbeat.stop();
     }
   })();
 

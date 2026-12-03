@@ -1404,14 +1404,46 @@ async function lookupShellWithFallback(cache, request, url, opts) {
   return await cache.match(altKey) || null;
 }
 
-// صفحات عامة: شبكة أولًا ثم آخر نسخة مخزنة.
+// Update a cached document without delaying navigation. The network request is
+// bounded and the already-validated shell is returned immediately. This avoids
+// making users wait for the full 30s network deadline on flaky links.
+function refreshDocumentShellInBackground(event, request, url, cacheName, maxWaitMs = 10000) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), maxWaitMs);
+  const task = (async () => {
+    try {
+      const response = await fetch(request, { signal: controller.signal });
+      const contentType = (response.headers.get('content-type') || '').toLowerCase();
+      if (response && response.ok && response.status !== 206 && isSameOriginResponse(response) &&
+          request.mode === 'navigate' && contentType.includes('text/html')) {
+        const cache = await caches.open(cacheName);
+        await cacheVisitedDocumentShell(url, cache, response.clone(), cacheName);
+      }
+    } catch {
+      // Stale-but-valid shell remains available; a failed refresh is non-fatal.
+    } finally {
+      clearTimeout(timer);
+    }
+  })();
+  event.waitUntil(task);
+}
+
+// صفحات عامة: الشبكة أولًا عند عدم وجود shell؛ عند وجود shell صالح نعرضه فورًا
+// ونجلب النسخة الأحدث في الخلفية بدل انتظار 8–30 ثانية.
 async function networkFirstPage(event, request) {
   if (isRscShellRequest(request)) return networkOnlyRscRequest(event, request);
   const url = new URL(request.url);
   const cache = await caches.open(STATIC_CACHE);
 
-  const hasCachedShell = !!(await lookupShellWithFallback(cache, request, url));
-  const navigateTimeout = hasCachedShell ? NAVIGATE_TIMEOUT_CACHED_MS : NAVIGATE_TIMEOUT_MS;
+  const cachedShell = await lookupShellWithFallback(cache, request, url);
+  if (cachedShell && request.mode === 'navigate') {
+    const safe = await verifyCachedChunks(cachedShell, cache);
+    if (safe) {
+      refreshDocumentShellInBackground(event, request, url, STATIC_CACHE);
+      return cachedShell;
+    }
+  }
+  const navigateTimeout = NAVIGATE_TIMEOUT_MS;
   const fetchPromise = fetch(request);
   try {
     const response = await withNavigationDeadline(fetchPromise, navigateTimeout);
@@ -1496,13 +1528,19 @@ async function handleProtectedPage(event, request, url) {
     keysToDelete.forEach((k) => protectedNavGeneration.delete(k));
   }
 
-  let navigateTimeout = NETWORK_TIMEOUT_MS;
-  if (useShellCache) {
+  if (useShellCache && request.mode === 'navigate') {
     const shellCache = await caches.open(PERSONAL_SHELL_CACHE);
-    if (await shellCache.match(cacheKey)) {
-      navigateTimeout = NAVIGATE_TIMEOUT_CACHED_MS;
+    const cachedShell = await lookupShellWithFallback(shellCache, request, url);
+    if (cachedShell) {
+      const staticCache = await caches.open(STATIC_CACHE);
+      const safe = await verifyCachedChunks(cachedShell, staticCache);
+      if (safe) {
+        refreshDocumentShellInBackground(event, request, url, PERSONAL_SHELL_CACHE);
+        return cachedShell;
+      }
     }
   }
+  const navigateTimeout = NAVIGATE_TIMEOUT_MS;
   const fetchPromise = fetch(request);
   try {
     const response = await withNavigationDeadline(fetchPromise, navigateTimeout);
@@ -1588,9 +1626,9 @@ async function handlePageRequest(event, request, url) {
     return withNavigationDeadline(fetch(request), NAVIGATE_TIMEOUT_MS);
   }
 
-  // Revalidate the current document before returning a cached shell. This
-  // prevents a stale HTML document from winning a race against a deployment
-  // update; the verified shell is still used after a real network failure.
+  // A verified cached HTML shell is served immediately by the navigation
+  // handlers above; revalidation runs through event.waitUntil in the background.
+  // RSC remains network-only because router-state payloads are not reusable shells.
   return networkFirstPage(event, request);
 }
 

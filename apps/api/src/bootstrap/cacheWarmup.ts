@@ -3,6 +3,7 @@ import {
   HOME_KEEPWARM_MAX_AGE_MS,
 } from '../modules/discovery/home/home.cache';
 import { HOME_CITIES } from '../modules/discovery/home/home.validation';
+import { selectWarmupCities } from './cacheWarmupConfig';
 import { categoriesService } from '../modules/classifieds/categories/categories.service';
 import { productCategoriesService } from '../modules/commerce/product-categories/product-categories.service';
 import { serviceCategoriesService } from '../modules/services/service-categories/service-categories.service';
@@ -43,8 +44,8 @@ import { CACHE_POLICY } from '../shared/cache/cachePolicy';
  * cold again after ~10 minutes without traffic.
  *
  * Now:
- *  - every home key (general + all allow-listed cities) and the three category
- *    trees are covered;
+ *  - the general home key, operator-selected allow-listed city variants and
+ *    the three category trees are covered;
  *  - a keep-warm loop re-checks them every KEEP_WARM_INTERVAL_MS (well under
  *    the 10-minute hard TTL) and rebuilds only what is missing, invalidated or
  *    older than HOME_KEEPWARM_MAX_AGE_MS (so it never falls off the hard TTL,
@@ -88,6 +89,15 @@ export function isKeepWarmIdle(now = Date.now()): boolean {
 }
 export const KEEP_WARM_LEADER_KEY = 'cache:keepwarm:leader';
 export const WARMUP_PAUSE_MS = CACHE_POLICY.server.warmup.pauseMs;
+/**
+ * Operators may reduce background DB/cache work to the cities with the most
+ * real traffic. Values are intersected with HOME_CITIES; unknown values never
+ * create new public cache keys. Unset preserves all supported cities.
+ */
+export const ACTIVE_WARMUP_CITIES = selectWarmupCities(
+  process.env.CACHE_WARMUP_CITIES,
+  HOME_CITIES
+);
 const CACHE_PRESSURE_RATIO = CACHE_POLICY.server.warmup.cachePressureRatio;
 const MIN_WARMUP_PRIORITY_UNDER_PRESSURE = 85;
 
@@ -198,7 +208,7 @@ export const WARMUP_TASKS: ReadonlyArray<WarmupTask> = [
     priority: 83,
     run: () => storesService.getStores(WARMED_STORES_HOME_QUERY),
   },
-  ...HOME_CITIES.map(city => homeTask(city)),
+  ...ACTIVE_WARMUP_CITIES.map(city => homeTask(city)),
 ];
 
 export async function warmPublicCaches(

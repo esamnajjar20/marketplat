@@ -5,13 +5,15 @@ import {
   getOldestOutboxMutation,
   listAllOutboxMutations,
   markMutationFailed,
+  renewMutationLease,
   recoverExpiredOutboxLeases,
   type OutboxItem,
 } from './mutation-outbox';
 import { sendOutboxCreateAd, sendOutboxDeleteAd, sendOutboxUpdateAd } from './outbox-transport';
 import { decideOutboxHeadAction } from './outbox-sync-policy';
 
-const OUTBOX_LEASE_DURATION_MS = 60_000;
+const OUTBOX_LEASE_DURATION_MS = 90_000;
+const OUTBOX_LEASE_RENEW_INTERVAL_MS = 20_000;
 const activeSyncByOwner = new Map<string, Promise<OutboxSyncResult>>();
 
 export type OutboxSyncResult =
@@ -81,11 +83,26 @@ async function runNextOutboxMutation(
     return { status: 'nothing-due' };
   }
 
+  const controller = new AbortController();
+  let heartbeatBusy = false;
+  let leaseLost = false;
+  const heartbeat = setInterval(() => {
+    if (heartbeatBusy || leaseLost) return;
+    heartbeatBusy = true;
+    void renewMutationLease(claimed.id, leaseOwner, OUTBOX_LEASE_DURATION_MS)
+      .then((renewed) => {
+        if (!renewed) { leaseLost = true; controller.abort(); }
+      })
+      .catch(() => { leaseLost = true; controller.abort(); })
+      .finally(() => { heartbeatBusy = false; });
+  }, OUTBOX_LEASE_RENEW_INTERVAL_MS);
+
   try {
-    if (claimed.operation === 'create-ad') await sendOutboxCreateAd(claimed, token, csrfToken);
-    else if (claimed.operation === 'delete-ad') await sendOutboxDeleteAd(claimed, token, csrfToken);
-    else if (claimed.operation === 'update-ad') await sendOutboxUpdateAd(claimed, token, csrfToken);
+    if (claimed.operation === 'create-ad') await sendOutboxCreateAd(claimed, token, csrfToken, controller.signal);
+    else if (claimed.operation === 'delete-ad') await sendOutboxDeleteAd(claimed, token, csrfToken, controller.signal);
+    else if (claimed.operation === 'update-ad') await sendOutboxUpdateAd(claimed, token, csrfToken, controller.signal);
     else throw new Error(`Unsupported outbox operation: ${claimed.operation}`);
+    if (leaseLost) return { status: 'server-succeeded-local-ack-pending', id: claimed.id, acknowledged: false };
   } catch (error) {
     const message = safeErrorMessage(error);
     await markMutationFailed(claimed.id, message, leaseOwner);
@@ -93,6 +110,8 @@ async function runNextOutboxMutation(
       return { status: 'login-required', id: claimed.id, message };
     }
     return { status: 'retry-scheduled', id: claimed.id, message };
+  } finally {
+    clearInterval(heartbeat);
   }
 
   // The API accepted the operation. If local acknowledgement fails, leave the

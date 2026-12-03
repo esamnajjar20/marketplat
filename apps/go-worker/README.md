@@ -167,7 +167,7 @@ The media cleanup worker now sweeps expired `PENDING` `direct_upload_intents` af
 - `GO_WORKER_WEBHOOK_URL` and `GO_WORKER_WEBHOOK_SECRET` — optional pair for one outbound webhook consumer. Use an HTTPS URL without credentials/query/fragment and a random signing secret of at least 32 characters. The worker delivers selected completed Outbox events with HMAC-SHA256; see `WEBHOOKS-AR.md`.
 - `GO_WORKER_SEARCH_INDEX_ENABLED` — optional refresh worker for catalog autocomplete and privacy-filtered search trends; apply `20261102110000_search_suggestion_materialized_index`, `20261130130000_search_query_trends_projection`, and `20261130190000_harden_search_trend_privacy` first.
 - `GO_WORKER_RECOMMENDATION_INDEX_ENABLED` — opt-in refresh worker for the rebuildable co-view item-affinity projection; apply `20261130170000_recommendation_item_affinity_projection` first.
-- `GO_WORKER_EMAIL_OUTBOX_ENABLED` — opt-in durable email delivery consumer. Apply `20261202190000_add_go_email_outbox` first and configure the same `EMAIL_OUTBOX_ENCRYPTION_KEY` plus a complete Gmail OAuth, Resend, or SMTP provider on both API and Go.
+- `GO_WORKER_EMAIL_OUTBOX_ENABLED` — opt-in durable email delivery consumer. Apply `20261202190000_add_go_email_outbox` first and configure the same `EMAIL_OUTBOX_ENCRYPTION_KEY` plus a complete Gmail OAuth, Resend, or SMTP provider on both API and Go. If the flag is set without a complete provider, Go now disables this consumer during configuration (and reports the reason) instead of starting a worker that cannot deliver messages.
 - `GO_WORKER_FAILED_TASK_REPLAY_ENABLED` — opt-in worker for the two allowlisted idempotent favorite-ad notification fan-outs. Defaults to `false`; only tasks no older than seven days are replayed automatically, and only HTTP 400/413/422 are treated as immediately permanent. 404/401/403/429/5xx retry within the bounded attempt policy. Deploy the API callback before enabling this flag.
 - `GO_WORKER_ADMIN_STATS_SNAPSHOT_ENABLED` — opt-in 10-minute admin stats/trend snapshot worker. Defaults to `false` to avoid periodic aggregate queries on small database connection budgets. When disabled, the scheduled job is delegated to the existing Express adapter.
 - `GO_WORKER_NATIVE_EMAIL_FALLBACK_ENABLED` — optional native Go handling for unread-notification email fallback. Requires `GO_WORKER_NOTIFICATION_QUEUE_ENABLED=true`, `GO_WORKER_EMAIL_OUTBOX_ENABLED=true`, `EMAIL_OUTBOX_ENABLED=true` on the API with the same 32-byte base64url encryption key, migration `20261202210000_go_native_email_fallback`, a dedicated `REDIS_PRESENCE_URL` matching the API, and an absolute `FRONTEND_URL`. Go then performs eligibility, preference/quiet-hours checks, presence lookup, the five-item/24-hour digest, cross-instance cooldown claims and encrypted `email_outbox` insertion without calling the Express email-fallback adapter. If optional native prerequisites are missing/invalid or schema/provider readiness fails, Go logs the reason and keeps the existing Express callback path; missing prerequisites do not stop the worker process. Keep the flag disabled until both deployments and `/readyz` reports `notificationQueue: ready` plus `emailOutbox: ready` are verified.
@@ -177,7 +177,7 @@ The media cleanup worker now sweeps expired `PENDING` `direct_upload_intents` af
 - `ANALYTICS_RETENTION_DAYS` — shared with the API service (default `90`, range 1–3650). The Express endpoint passes its validated value when using the HTTP fallback; the native Go scheduler uses this same variable, so keep it identical in both services.
 - `ANALYTICS_RETENTION_BATCH_SIZE` — optional, defaults to `5000` (valid range: 1–50000).
 - `FAILED_TASK_RETENTION_DAYS` — shared with the API service (default `30`, range 1–3650). Go's native scheduler uses it for resolved failed-task retention; unresolved records are retained and logged by task type.
-- `DB_MAX_OPEN_CONNS` — optional, defaults to `2`. Keep the pool as small as the enabled workers allow. Existing minimums are Outbox alone or webhook alone `2`; Outbox+webhook or Push+webhook `3`; Outbox+Push `4`; Outbox+Push+webhook `5`. Email Outbox adds one independent claim/delivery loop: Email+one other worker `3`, Email+Outbox+Push `5`, and Email+webhook plus another worker `4`, and Email+Outbox+Push+webhook `6`. Search/recommendation index refresh reserves another connection. Leave practical headroom for authenticated internal HTTP handlers and other worker activity; these are minimum guards, not throughput targets.
+- `DB_MAX_OPEN_CONNS` — optional, defaults to `2`. Keep the pool as small as the enabled workers allow. Existing minimums are Outbox alone or webhook alone `2`; Outbox+webhook or Push+webhook `3`; Outbox+Push `4`; Outbox+Push+webhook `5`. Email Outbox adds one independent claim/delivery loop: Email+one other worker `3`, Email+Outbox+Push `5`, and Email+webhook plus another worker `4`, and Email+Outbox+Push+webhook `6`. Search/recommendation index refresh reserves another connection. Go retains at most one idle PostgreSQL connection per process for 45 seconds; the configured open-connection cap still controls peak concurrency. Leave practical headroom for authenticated internal HTTP handlers and other worker activity; these are minimum guards, not throughput targets.
 - `GO_WORKER_BUFFER_REDIS_URL` — preferred dedicated Redis URL for the Go activity/views buffers (`redis://` or `rediss://`). It must match the API's `REDIS_BUFFER_URL`; Go also accepts the shared `REDIS_BUFFER_URL` directly. If both are unset, the legacy `GO_WORKER_REDIS_URL`, `REDIS_URL` or `REDIS_HOST` settings remain supported.
 - `GO_WORKER_BUFFER_REDIS_HOST/PORT/USERNAME/PASSWORD/TLS/DB` — host/ACL/TLS alternative for the buffer service (when using host/port mode, configure the equivalent API endpoint/credentials too). The previous `GO_WORKER_REDIS_*` names are backward-compatible aliases. The RESP client uses bounded network timeouts and supports Redis ACL AUTH and TLS.
 - `GO_WORKER_CACHE_REDIS_URL` (or shared `REDIS_CACHE_URL`) — optional dedicated SWR cache Redis URL (`redis://` or `rediss://`) for `CACHE_GENERATION_BUMP` outbox events. Without it, `REDIS_CACHE_HOST` or the primary Redis config is used. The worker also accepts `GO_WORKER_CACHE_REDIS_HOST/PORT/USERNAME/PASSWORD/TLS` and the API-compatible `REDIS_CACHE_HOST/PORT/USERNAME/PASSWORD/TLS` variables.
@@ -1114,7 +1114,12 @@ no new Redis/BullMQ service is introduced.
 
 - Set `GO_WORKER_NOTIFICATION_QUEUE_ENABLED=true` on **both** Go and API only
 after applying that migration, deploying the callback route, and verifying Go
-readiness. The Go queue owns new per-user push fan-out scheduling (Web Push and
+readiness. Set `DB_MAX_OPEN_CONNS` to at least `4` for this worker: three
+bounded target deliveries can persist outcomes concurrently while a fourth
+connection remains available for job/target lease heartbeats. When Outbox,
+Push Dispatch, email, webhooks, or index refreshes are also enabled, satisfy
+the higher combined minimum enforced by `loadConfig` rather than assuming four
+is sufficient. The Go queue owns new per-user push fan-out scheduling (Web Push and
 FCM targets) and email-fallback timing. BullMQ remains a compatibility/failure
 fallback and must be drained/observed before its API worker is disabled. Email
 fallback eligibility can remain on the Express adapter by default; the optional
@@ -1155,3 +1160,14 @@ we deliberately do not replace the existing personalized ranking with a partial
 Go implementation because that would change eligibility, exclusions, weights,
 and city/follow signals. The bounded trending candidate sort is small (at most
 two pools of 60) and is not itself a meaningful CPU offload target.
+
+## Notification queue metrics
+
+The worker exposes Prometheus-compatible metrics on its token-protected internal metrics endpoint. Queue gauges include pending/dead-letter counts, oldest pending age, expired leases, and pending retry attempts for the durable notification queues. The Go-owned notification queue also exports processed/failed job counters and per-channel target delivery/latency counters:
+
+- `marketplat_notification_queue_jobs_processed_total`
+- `marketplat_notification_queue_jobs_failed_total`
+- `marketplat_notification_queue_job_duration_seconds_sum` / `_count`
+- `marketplat_notification_queue_targets_sent_total{channel="web_push|fcm"}`
+- `marketplat_notification_queue_targets_failed_total{channel="web_push|fcm"}`
+- `marketplat_notification_queue_target_duration_seconds_sum` / `_count`

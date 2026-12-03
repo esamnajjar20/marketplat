@@ -1,3 +1,4 @@
+import { getMobileImagePickerQuality } from '@/lib/connectivity-state';
 import { secureRandomToken } from '@/lib/operation-id';
 import type { ColorPalette } from '@/theme/tokens';
 import { useAppTheme } from '@/theme/ThemeProvider';
@@ -429,7 +430,7 @@ export default function AdEditorScreen() {
                 return;
             }
             const result = await ImagePicker.launchImageLibraryAsync({
-                mediaTypes: ['images'], allowsMultipleSelection: true, selectionLimit: Math.max(1, 10 - draft.images.length), quality: 0.75, exif: false
+                mediaTypes: ['images'], allowsMultipleSelection: true, selectionLimit: Math.max(1, 10 - draft.images.length), quality: getMobileImagePickerQuality(), exif: false
             });
             if (!result.canceled) {
                 const picked: SelectedAdImage[] = result.assets.map((asset, index) => ({

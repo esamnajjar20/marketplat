@@ -1,3 +1,4 @@
+import { getMobileImagePickerQuality } from '@/lib/connectivity-state';
 import { useState } from 'react';
 import { View } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
@@ -100,7 +101,7 @@ export default function ProfileScreen() {
       const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
       if (!permission.granted) throw new Error('اسمح للتطبيق بالوصول إلى الصور.');
       const result = await ImagePicker.launchImageLibraryAsync({
-        mediaTypes: ['images'], allowsEditing: true, aspect: [1, 1], quality: 0.85,
+        mediaTypes: ['images'], allowsEditing: true, aspect: [1, 1], quality: getMobileImagePickerQuality(),
       });
       if (result.canceled || !result.assets[0]) return;
       const asset = result.assets[0];

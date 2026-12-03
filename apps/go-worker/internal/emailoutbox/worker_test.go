@@ -13,6 +13,28 @@ import (
 	"testing"
 )
 
+func TestProviderConfiguredRequiresCompleteProvider(t *testing.T) {
+	tests := []struct {
+		name   string
+		config Config
+		want   bool
+	}{
+		{name: "empty", want: false},
+		{name: "resend without sender", config: Config{ResendAPIKey: "key"}, want: false},
+		{name: "resend complete", config: Config{ResendAPIKey: "key", SMTPFromEmail: "noreply@example.com"}, want: true},
+		{name: "smtp without password", config: Config{SMTPHost: "smtp.example.com", SMTPUser: "user", SMTPFromEmail: "noreply@example.com"}, want: false},
+		{name: "smtp complete", config: Config{SMTPHost: "smtp.example.com", SMTPUser: "user", SMTPPassword: "password", SMTPFromEmail: "noreply@example.com"}, want: true},
+		{name: "gmail complete", config: Config{GmailUser: "user@example.com", GoogleClientID: "id", GoogleClientSecret: "secret", GoogleRefreshToken: "refresh"}, want: true},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			if got := test.config.ProviderConfigured(); got != test.want {
+				t.Fatalf("ProviderConfigured() = %v, want %v", got, test.want)
+			}
+		})
+	}
+}
+
 func TestDecryptAuthenticatedPayload(t *testing.T) {
 	key := make([]byte, 32)
 	if _, err := rand.Read(key); err != nil {

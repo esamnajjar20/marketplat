@@ -70,7 +70,6 @@ export async function createSale(input: Record<string, unknown>, token: string, 
   const response = await apiRequest<Envelope<SaleRecord>>('/api/v1/sales', {
     method: 'POST', token, cacheOwnerId: ownerId ?? undefined, body: JSON.stringify(input),
     headers: { ...(csrfToken ? { 'X-CSRF-Token': csrfToken } : {}), ...(offlineOperationId ? { 'X-Offline-Op-Id': offlineOperationId } : {}) },
-    timeoutMs: 12_000,
   });
   return unwrap(response, 'تعذر تسجيل عملية البيع.');
 }

@@ -114,6 +114,8 @@ export function ChatWindow({ conversationId }: Props) {
   const queryClient = useQueryClient();
   const user = useAuthStore(selectUser);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const initialScrollConversationRef = useRef<string | null>(null);
+  const initialScrollFrameRef = useRef<number | null>(null);
   const pendingScrollAnchorRef = useRef<{ scrollHeight: number; scrollTop: number } | null>(null);
   const [confirmBlockOpen, setConfirmBlockOpen] = useState(false);
   const [showSafetyTip, setShowSafetyTip] = useState(false);
@@ -426,6 +428,57 @@ export function ChatWindow({ conversationId }: Props) {
     return () => el.removeEventListener('scroll', onScroll);
   }, []);
 
+  // Always open a thread at its newest message, including when navigating
+  // between conversations whose cached pages happen to have the same length.
+  // Two animation frames let React commit the rows and the browser calculate
+  // the scrollable height before positioning; ResizeObserver below keeps the
+  // bottom pinned while media/fonts finish expanding the last messages.
+  useLayoutEffect(() => {
+    if (messagesLoading || initialScrollConversationRef.current === conversationId) return;
+    const container = scrollRef.current;
+    if (!container) return;
+    initialScrollConversationRef.current = conversationId;
+    isNearBottomRef.current = true;
+    const firstFrame = window.requestAnimationFrame(() => {
+      initialScrollFrameRef.current = window.requestAnimationFrame(() => {
+        const current = scrollRef.current;
+        if (current && initialScrollConversationRef.current === conversationId) {
+          current.scrollTop = current.scrollHeight;
+        }
+        initialScrollFrameRef.current = null;
+      });
+    });
+    initialScrollFrameRef.current = firstFrame;
+    return () => {
+      if (initialScrollFrameRef.current !== null) {
+        window.cancelAnimationFrame(initialScrollFrameRef.current);
+        initialScrollFrameRef.current = null;
+      }
+    };
+  }, [conversationId, messagesLoading]);
+
+  // Keep the viewport at the latest message while it is already pinned there.
+  // This covers image/video dimensions becoming known after the initial render,
+  // without pulling a user away from older messages when they scroll upward.
+  useEffect(() => {
+    const container = scrollRef.current;
+    if (!container || typeof ResizeObserver === 'undefined') return;
+    const resizeObserver = new ResizeObserver(() => {
+      if (!isNearBottomRef.current) return;
+      container.scrollTop = container.scrollHeight;
+    });
+    const observeChildren = () => {
+      Array.from(container.children).forEach((child) => resizeObserver.observe(child));
+    };
+    observeChildren();
+    const mutationObserver = new MutationObserver(() => observeChildren());
+    mutationObserver.observe(container, { childList: true, subtree: false });
+    return () => {
+      mutationObserver.disconnect();
+      resizeObserver.disconnect();
+    };
+  }, [conversationId]);
+
   useEffect(() => {
     const total = liveMessages.length + queuedMessages.length;
     const grew = total > prevLiveCountRef.current;
@@ -656,7 +709,7 @@ export function ChatWindow({ conversationId }: Props) {
 
       <div
         ref={scrollRef}
-        className="relative flex min-h-0 flex-1 flex-col gap-3 overflow-x-hidden overflow-y-auto overscroll-contain touch-pan-y [overflow-anchor:none] bg-surface-1/50 px-3 py-3 sm:px-4 sm:py-4"
+        className="relative flex min-h-0 flex-1 flex-col gap-3 overflow-x-hidden overflow-y-auto overscroll-y-contain touch-pan-y [touch-action:pan-y] [-webkit-overflow-scrolling:touch] [overflow-anchor:none] bg-surface-1/50 px-3 py-3 sm:px-4 sm:py-4"
         role="log"
         aria-relevant="additions"
         aria-label="سجل الرسائل"

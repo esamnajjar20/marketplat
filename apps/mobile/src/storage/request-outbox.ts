@@ -2,10 +2,11 @@ import * as SQLite from 'expo-sqlite';
 import { ApiError, apiRequest } from '@/api/client';
 import { openEncryptedDatabaseAsync } from '@/storage/encrypted-database';
 import { uploadRequestImages, type RequestImageUpload } from '@/features/requests/requests.api';
+import { mobileOutboxLeaseDurationMs, startMobileOutboxLeaseHeartbeat } from './lease-heartbeat';
 
 type RequestPayload = { type: 'SERVICE' | 'PRODUCT' | 'RENTAL'; categoryId: string; title: string; description: string; city?: string; budgetMin?: number; budgetMax?: number; expiresInDays?: number; attachedImages?: string[]; directImagePublicIds?: string[]; images?: RequestImageUpload[] };
-export type PendingRequestOutboxItem = { id: string; ownerId: string; payload: RequestPayload; createdAt: number; attempts: number; lastError: string | null; nextAttemptAt: number };
-type Row = { id: string; owner_id: string; payload_json: string; created_at: number; attempts: number; last_error: string | null; next_attempt_at: number; state: string };
+export type PendingRequestOutboxItem = { id: string; ownerId: string; payload: RequestPayload; createdAt: number; attempts: number; lastError: string | null; nextAttemptAt: number; state: string };
+type Row = { id: string; owner_id: string; payload_json: string; created_at: number; attempts: number; last_error: string | null; next_attempt_at: number; state: string; lease_until: number; lease_owner: string | null };
 const DB_NAME = 'marketplat-public-cache.db';
 const MAX_PENDING = 50;
 const MAX_ATTEMPTS = 8;
@@ -16,14 +17,19 @@ async function database() {
     await db.execAsync(`CREATE TABLE IF NOT EXISTS request_create_outbox (
       id TEXT PRIMARY KEY NOT NULL, owner_id TEXT NOT NULL, payload_json TEXT NOT NULL,
       created_at INTEGER NOT NULL, attempts INTEGER NOT NULL DEFAULT 0, last_error TEXT,
-      next_attempt_at INTEGER NOT NULL DEFAULT 0, state TEXT NOT NULL DEFAULT 'pending', lease_until INTEGER NOT NULL DEFAULT 0
+      next_attempt_at INTEGER NOT NULL DEFAULT 0, state TEXT NOT NULL DEFAULT 'pending', lease_until INTEGER NOT NULL DEFAULT 0, lease_owner TEXT
     ); CREATE INDEX IF NOT EXISTS request_create_outbox_owner_created_idx ON request_create_outbox(owner_id, created_at);`);
-    await db.runAsync("UPDATE request_create_outbox SET state='pending', lease_until=0, next_attempt_at=MAX(next_attempt_at, ?) WHERE state='processing' AND lease_until <= ?", Date.now() + 5000, Date.now());
+    const columns = await db.getAllAsync<{ name: string }>('PRAGMA table_info(request_create_outbox)');
+    if (!columns.some((column) => column.name === 'lease_owner')) {
+      await db.execAsync('ALTER TABLE request_create_outbox ADD COLUMN lease_owner TEXT');
+    }
+    await db.runAsync("UPDATE request_create_outbox SET state='pending', lease_until=0, lease_owner=NULL, next_attempt_at=MAX(next_attempt_at, ?) WHERE state='processing' AND lease_until <= ?", Date.now() + 5000, Date.now());
+    await db.runAsync("UPDATE request_create_outbox SET state='failed', lease_until=0, lease_owner=NULL WHERE state='pending' AND attempts >= ?", MAX_ATTEMPTS);
     return db;
   }).catch((e) => { dbPromise = null; throw e; });
   return dbPromise;
 }
-function map(row: Row, payload: RequestPayload): PendingRequestOutboxItem { return { id: row.id, ownerId: row.owner_id, payload, createdAt: row.created_at, attempts: row.attempts, lastError: row.last_error, nextAttemptAt: row.next_attempt_at }; }
+function map(row: Row, payload: RequestPayload): PendingRequestOutboxItem { return { id: row.id, ownerId: row.owner_id, payload, createdAt: row.created_at, attempts: row.attempts, lastError: row.last_error, nextAttemptAt: row.next_attempt_at, state: row.state }; }
 function isValidRequestImage(value: unknown): value is RequestImageUpload {
   if (!value || typeof value !== 'object') return false;
   const image = value as Partial<RequestImageUpload>;
@@ -86,13 +92,13 @@ export async function listPendingMarketplaceRequests(ownerId?: string | null): P
   if (!ownerId?.trim()) return [];
   const db = await database();
   const rows = await db.getAllAsync<Row>('SELECT * FROM request_create_outbox WHERE owner_id=? ORDER BY created_at ASC LIMIT ?', ownerId, MAX_PENDING);
-  return rows.flatMap((r) => { try { const p: unknown = JSON.parse(r.payload_json); validatePayload(p); return [map(r, p)]; } catch { return [{ id:r.id, ownerId:r.owner_id, payload:{type:'SERVICE',categoryId:'',title:'طلب غير صالح',description:'بيانات غير صالحة'}, createdAt:r.created_at, attempts:r.attempts, lastError:r.last_error ?? 'بيانات محفوظة غير صالحة', nextAttemptAt:r.next_attempt_at }]; } });
+  return rows.flatMap((r) => { try { const p: unknown = JSON.parse(r.payload_json); validatePayload(p); return [map(r, p)]; } catch { return [{ id:r.id, ownerId:r.owner_id, payload:{type:'SERVICE',categoryId:'',title:'طلب غير صالح',description:'بيانات غير صالحة'}, createdAt:r.created_at, attempts:r.attempts, lastError:r.last_error ?? 'بيانات محفوظة غير صالحة', nextAttemptAt:r.next_attempt_at, state:r.state }]; } });
 }
 
 export async function discardMarketplaceRequest(id: string, ownerId?: string | null): Promise<boolean> {
   if (!id.trim() || !ownerId?.trim()) return false;
   const db = await database();
-  const result = await db.runAsync("DELETE FROM request_create_outbox WHERE id=? AND owner_id=? AND state='pending'", id, ownerId);
+  const result = await db.runAsync("DELETE FROM request_create_outbox WHERE id=? AND owner_id=? AND state IN ('pending','failed')", id, ownerId);
   return result.changes === 1;
 }
 /** Called by the sync worker when the server permanently rejects a request
@@ -107,7 +113,7 @@ export async function discardRejectedMarketplaceRequest(id: string, ownerId?: st
 export async function retryMarketplaceRequest(id: string, ownerId?: string | null): Promise<boolean> {
   if (!id.trim() || !ownerId?.trim()) return false;
   const db = await database();
-  const result = await db.runAsync("UPDATE request_create_outbox SET attempts=0,last_error=NULL,next_attempt_at=0,state='pending',lease_until=0 WHERE id=? AND owner_id=? AND state='pending' AND attempts>=?", id, ownerId, MAX_ATTEMPTS);
+  const result = await db.runAsync("UPDATE request_create_outbox SET attempts=0,last_error=NULL,next_attempt_at=0,state='pending',lease_until=0,lease_owner=NULL WHERE id=? AND owner_id=? AND state IN ('pending','failed') AND attempts>=?", id, ownerId, MAX_ATTEMPTS);
   return result.changes === 1;
 }
 
@@ -120,12 +126,15 @@ export async function syncNextMarketplaceRequest(input: { isOnline: boolean; tok
     if (!input.token?.trim() || !input.ownerId?.trim()) return 'login-required' as const;
     const db = await database();
     const now = Date.now();
-    await db.runAsync("UPDATE request_create_outbox SET state='pending',lease_until=0,next_attempt_at=MAX(next_attempt_at,?) WHERE state='processing' AND lease_until<=?", now + 5000, now);
-    const head = await db.getFirstAsync<Row>('SELECT * FROM request_create_outbox WHERE owner_id=? ORDER BY created_at ASC LIMIT 1', input.ownerId);
-    if (!head || head.next_attempt_at > now || head.attempts >= MAX_ATTEMPTS || head.state === 'processing') return 'nothing-due' as const;
-    const lease = now + 30_000;
-    const claimed = await db.runAsync("UPDATE request_create_outbox SET state='processing',lease_until=? WHERE id=? AND owner_id=? AND state='pending' AND next_attempt_at<=?", lease, head.id, input.ownerId, now);
+    await db.runAsync("UPDATE request_create_outbox SET state='pending',lease_until=0,lease_owner=NULL,next_attempt_at=MAX(next_attempt_at,?) WHERE state='processing' AND lease_until<=?", now + 5000, now);
+    await db.runAsync("UPDATE request_create_outbox SET state='failed',lease_until=0,lease_owner=NULL WHERE owner_id=? AND state='pending' AND attempts>=?", input.ownerId, MAX_ATTEMPTS);
+    const head = await db.getFirstAsync<Row>("SELECT * FROM request_create_outbox WHERE owner_id=? AND state IN ('pending','processing') ORDER BY created_at ASC LIMIT 1", input.ownerId);
+    if (!head || head.next_attempt_at > now || head.state === 'processing') return 'nothing-due' as const;
+    const leaseOwner = `request-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+    const lease = now + mobileOutboxLeaseDurationMs();
+    const claimed = await db.runAsync("UPDATE request_create_outbox SET state='processing',lease_until=?,lease_owner=? WHERE id=? AND owner_id=? AND state='pending' AND next_attempt_at<=?", lease, leaseOwner, head.id, input.ownerId, now);
     if (claimed.changes !== 1) return 'nothing-due' as const;
+    const leaseHeartbeat = startMobileOutboxLeaseHeartbeat(db, 'request_create_outbox', head.id, input.ownerId, leaseOwner);
     try {
       const payload: unknown = JSON.parse(head.payload_json); validatePayload(payload);
       const prepared = { ...(payload as RequestPayload) };
@@ -137,23 +146,28 @@ export async function syncNextMarketplaceRequest(input: { isOnline: boolean; tok
         // in SQLite and upload a fresh batch on each retry. If the previous
         // create committed but its response was lost, offlineOperationId
         // returns the already-created request before attempting consumption.
-        requestBody.directImagePublicIds = await uploadRequestImages(prepared.images, input.token, input.csrfToken);
+        requestBody.directImagePublicIds = await uploadRequestImages(prepared.images, input.token, input.csrfToken, leaseHeartbeat.signal);
       }
-      const response = await apiRequest<{ success: boolean; message?: string; data?: unknown }>('/api/v1/requests', { method: 'POST', token: input.token, headers: { 'X-Offline-Op-Id': head.id, ...(input.csrfToken ? { 'X-CSRF-Token': input.csrfToken } : {}) }, body: JSON.stringify(requestBody), timeoutMs: 12_000 });
+      const response = await apiRequest<{ success: boolean; message?: string; data?: unknown }>('/api/v1/requests', { method: 'POST', token: input.token, headers: { 'X-Offline-Op-Id': head.id, ...(input.csrfToken ? { 'X-CSRF-Token': input.csrfToken } : {}) }, body: JSON.stringify(requestBody), signal: leaseHeartbeat.signal });
       if (!response || response.success !== true || response.data === undefined) throw new Error(response?.message || 'لم يؤكد الخادم إنشاء الطلب.');
-      await db.runAsync('DELETE FROM request_create_outbox WHERE id=? AND owner_id=? AND state=\'processing\'', head.id, input.ownerId);
+      if (leaseHeartbeat.isLost()) return 'retry-scheduled' as const;
+        await db.runAsync('DELETE FROM request_create_outbox WHERE id=? AND owner_id=? AND state=\'processing\' AND lease_owner=?', head.id, input.ownerId, leaseOwner);
       return 'synced' as const;
     } catch (error) {
       // Permanent server rejection — discard so the FIFO queue doesn't stall forever.
       if (error instanceof ApiError && error.status && [400, 404, 422].includes(error.status)) {
-        await db.runAsync('DELETE FROM request_create_outbox WHERE id=? AND owner_id=? AND state=\'processing\'', head.id, input.ownerId);
+        if (leaseHeartbeat.isLost()) return 'retry-scheduled' as const;
+        await db.runAsync('DELETE FROM request_create_outbox WHERE id=? AND owner_id=? AND state=\'processing\' AND lease_owner=?', head.id, input.ownerId, leaseOwner);
         return 'discarded' as const;
       }
       const attempts = head.attempts + 1;
       const delay = Math.min(60 * 60_000, 5_000 * 2 ** Math.min(attempts - 1, 10));
+      const nextState = attempts >= MAX_ATTEMPTS ? 'failed' : 'pending';
       const message = (error instanceof Error ? error.message : 'تعذرت مزامنة الطلب.').slice(0, 500);
-      await db.runAsync("UPDATE request_create_outbox SET state='pending', attempts=?, last_error=?, next_attempt_at=?, lease_until=0 WHERE id=? AND owner_id=?", attempts, message, Date.now() + delay, head.id, input.ownerId);
+      await db.runAsync("UPDATE request_create_outbox SET state=?, attempts=?, last_error=?, next_attempt_at=?, lease_until=0,lease_owner=NULL WHERE id=? AND owner_id=? AND state='processing' AND lease_owner=?", nextState, attempts, message, Date.now() + delay, head.id, input.ownerId, leaseOwner);
       return error instanceof ApiError && (error.status === 401 || error.status === 403) ? 'login-required' as const : 'retry-scheduled' as const;
+    } finally {
+      leaseHeartbeat.stop();
     }
   })();
   activeSyncByOwner.set(key, work);
