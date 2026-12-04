@@ -1,5 +1,6 @@
 import { serviceReviewsService } from '../../src/modules/services/service-reviews/service-reviews.service';
 import { serviceReviewsRepository } from '../../src/modules/services/service-reviews/service-reviews.repository';
+import { prisma } from '../../src/config/prisma';
 import { sellersRepository } from '../../src/modules/identity/sellers/sellers.repository';
 
 jest.mock('../../src/modules/identity/sellers/sellers.repository');
@@ -12,7 +13,12 @@ describe('serviceReviewsService — additional coverage', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     (sellersRepository.findById as jest.Mock).mockResolvedValue({ id: sellerProfileId, suspended: false });
+    jest.spyOn(prisma.sellerProfile, 'findUnique').mockResolvedValue({
+      suspended: false,
+      user: { isActive: true },
+    } as any);
   });
+  afterEach(() => jest.restoreAllMocks());
 
   describe('getReviewsForSeller', () => {
     it('returns items with pagination meta built from total/page/limit', async () => {
