@@ -91,9 +91,9 @@ describe('AdminProductsTable', () => {
     const pauseBtn = screen.getAllByRole('button', { name: 'إيقاف المنتج منتج تجريبي' })[0];
     if (pauseBtn) {
       await user.click(pauseBtn);
+      // The quick-pause action mutates with the payload only (no options).
       expect(mockMutate).toHaveBeenCalledWith(
         expect.objectContaining({ id: 'p1', status: 'PAUSED' }),
-        expect.any(Object),
       );
     } else {
       // Desktop table may use different label — still rendered product

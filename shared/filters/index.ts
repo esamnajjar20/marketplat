@@ -261,7 +261,7 @@ export const FILTER_PROFILES = {
     params: ['status', 'q', 'search', 'sortBy', 'sortOrder', 'page', 'limit'],
   },
   myServiceRequests: { keys: ['status'], params: ['status', 'page', 'limit'] },
-  incomingServiceRequests: { keys: ['status'], params: ['status', 'page', 'limit'] },
+  incomingServiceRequests: { keys: ['status'], params: ['status', 'page', 'limit'], contextKeys: ['tab'] },
   myOpenRequests: { keys: ['status'], params: ['status', 'page', 'limit'] },
   myRequestOffers: { keys: ['status'], params: ['status', 'page', 'limit'] },
   favorites: {

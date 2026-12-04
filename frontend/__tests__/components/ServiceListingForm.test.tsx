@@ -32,6 +32,12 @@ import {
 } from '@/hooks/mutations/useServiceListingMutations';
 import type { ServiceListing } from '@/types/service.types';
 
+const { mockSafeBack } = vi.hoisted(() => ({ mockSafeBack: vi.fn() }));
+vi.mock('@/lib/navigation', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/navigation')>()),
+  safeBack: mockSafeBack,
+}));
+
 vi.mock('@/hooks/queries/useServiceCategories', () => ({
   useServiceCategories: vi.fn(),
 }));
@@ -504,21 +510,18 @@ describe('ServiceListingForm', () => {
 
   describe('cancel', () => {
     it('confirms discarding a dirty draft before navigating back', async () => {
-      // goBackSafely() only calls history.back() when history.length > 1.
-      Object.defineProperty(window.history, 'length', { configurable: true, value: 2 });
-      const backSpy = vi.spyOn(window.history, 'back').mockImplementation(() => {});
+      // Cancel goes through safeBack(router, ROUTES.myServices, …).
       const user = setupUser();
       render(<ServiceListingForm mode="create" />);
 
       await user.type(screen.getByLabelText(requiredLabel('عنوان الخدمة')), 'عنوان جديد');
       await user.click(screen.getByRole('button', { name: 'إلغاء' }));
       expect(screen.getByText('تجاهل التغييرات؟')).toBeInTheDocument();
-      expect(backSpy).not.toHaveBeenCalled();
+      expect(mockSafeBack).not.toHaveBeenCalled();
       await user.click(screen.getByRole('button', { name: 'تجاهل التغييرات' }));
-      expect(backSpy).toHaveBeenCalledTimes(1);
+      expect(mockSafeBack).toHaveBeenCalledTimes(1);
+      expect(mockSafeBack).toHaveBeenCalledWith(expect.anything(), '/my-services', expect.anything());
       expect(screen.queryByText('تجاهل التغييرات؟')).not.toBeInTheDocument();
-      backSpy.mockRestore();
-      delete (window.history as unknown as { length?: number }).length;
     });
   });
 });
