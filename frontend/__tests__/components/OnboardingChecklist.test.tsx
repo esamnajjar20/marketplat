@@ -19,7 +19,7 @@ import { render, screen } from '@testing-library/react';
 import { OnboardingChecklist } from '@/components/profile/OnboardingChecklist';
 import { useAuthStore } from '@/store/auth.store';
 import { useMySellerProfile } from '@/hooks/queries/useSellers';
-import { useMyAds } from '@/hooks/queries/useAds';
+import { useMyAdStats } from '@/hooks/queries/useAds';
 import { useMyStore } from '@/hooks/queries/useStores';
 import { useMyServiceProvider } from '@/hooks/queries/useServiceProviders';
 
@@ -41,7 +41,7 @@ vi.mock('@/hooks/queries/useSellers', () => ({
 }));
 
 vi.mock('@/hooks/queries/useAds', () => ({
-  useMyAds: vi.fn(),
+  useMyAdStats: vi.fn(),
 }));
 
 // The component also reads useMyStore()/useMyServiceProvider() (both
@@ -72,9 +72,10 @@ function mockSeller(overrides: Record<string, unknown> = {}) {
   });
 }
 
+// The component now reads aggregate stats, not the ads list.
 function mockAds(overrides: Record<string, unknown> = {}) {
-  (useMyAds as ReturnType<typeof vi.fn>).mockReturnValue({
-    data: { items: [] },
+  (useMyAdStats as ReturnType<typeof vi.fn>).mockReturnValue({
+    data: { totalAds: 0 },
     isLoading: false,
     ...overrides,
   });
@@ -105,7 +106,7 @@ describe('OnboardingChecklist', () => {
   it('renders nothing when all three steps are already complete', () => {
     mockUser({ avatarUrl: 'https://example.com/a.jpg' });
     mockSeller({ data: { id: 'seller-1' }, isError: false });
-    mockAds({ data: { items: [{ id: 'ad-1' }] } });
+    mockAds({ data: { totalAds: 1 } });
     (useMyStore as ReturnType<typeof vi.fn>).mockReturnValueOnce({
       data: { id: 'store-1' },
       isSuccess: true,
@@ -139,7 +140,7 @@ describe('OnboardingChecklist', () => {
   it('uses singular "خطوة متبقية" copy when exactly one step remains', () => {
     mockUser({ avatarUrl: 'https://example.com/a.jpg' });
     mockSeller({ data: { id: 'seller-1' }, isError: false });
-    mockAds({ data: { items: [{ id: 'ad-1' }] } });
+    mockAds({ data: { totalAds: 1 } });
     (useMyStore as ReturnType<typeof vi.fn>).mockReturnValueOnce({
       data: { id: 'store-1' },
       isSuccess: true,
@@ -174,7 +175,7 @@ describe('OnboardingChecklist', () => {
   });
 
   it('marks the "first ad" step done when the user already has at least one ad', () => {
-    mockAds({ data: { items: [{ id: 'ad-1' }] } });
+    mockAds({ data: { totalAds: 1 } });
     render(<OnboardingChecklist />);
 
     expect(screen.getByText(/^انشر إعلانك الأول/).className).toMatch(/line-through/);

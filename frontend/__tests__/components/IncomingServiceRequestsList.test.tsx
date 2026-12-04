@@ -40,6 +40,10 @@ let mockSearchParams = new URLSearchParams();
 
 vi.mock('next/navigation', () => ({
   useSearchParams: () => mockSearchParams,
+  // useCreateSale (in the tree) needs useRouter; useUnifiedFilters reads
+  // the live URL via usePathname.
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), back: vi.fn(), prefetch: vi.fn() }),
+  usePathname: () => window.location.pathname,
 }));
 
 vi.mock('next/link', () => ({

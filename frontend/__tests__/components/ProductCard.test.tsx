@@ -131,7 +131,9 @@ describe('ProductCard', () => {
       render(<ProductCard product={product} storeId="store-1" />);
       expect(screen.getByText(formatPrice(127.5))).toBeInTheDocument();
       expect(screen.getByText(formatPrice('150'))).toBeInTheDocument();
-      expect(screen.getByText('خصم 15%')).toBeInTheDocument();
+      // An active promotion shows the 'عرض خاص' chip; the percentage
+      // badge only renders for discounts without a promotion.
+      expect(screen.getByText('عرض خاص')).toBeInTheDocument();
     });
   });
 
@@ -155,7 +157,7 @@ describe('ProductCard', () => {
 
     it('makes out-of-stock state unmistakable on the image as well as in the badge', () => {
       render(<ProductCard product={{ ...baseProduct, availability: 'OUT_OF_STOCK' }} storeId="store-1" />);
-      expect(screen.getByLabelText('المنتج غير متوفر')).toBeInTheDocument();
+      expect(screen.getByLabelText('غير متوفر')).toBeInTheDocument();
     });
   });
 
@@ -190,11 +192,11 @@ describe('ProductCard', () => {
     });
   });
 
-  it('renders a placeholder image when the product has no images', () => {
+  it('renders the placeholder icon when the product has no images', () => {
+    // MarketCard renders the placeholderIcon (aria-hidden), no <img>.
     render(<ProductCard product={{ ...baseProduct, images: [] }} storeId="store-1" />);
-    const img = screen.getByAltText('خلاط كهربائي 500 واط');
-    expect(img).toBeInTheDocument();
-    expect(img.getAttribute('src')).toBeTruthy();
+    expect(screen.queryByAltText('خلاط كهربائي 500 واط')).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'خلاط كهربائي 500 واط' })).toBeInTheDocument();
   });
 
   it('uses the same themed placeholder palette in list layout when the image is missing', () => {
@@ -225,9 +227,9 @@ describe('ProductCard', () => {
       expect(screen.getByText('منتج')).toBeInTheDocument();
     });
 
-    it('no longer renders the redundant static "متجر" chip in the footer', () => {
+    it('shows the store name via the card owner line in the default context', () => {
       render(<ProductCard product={baseProduct} storeId="store-1" />);
-      expect(screen.queryByText('متجر تجريبي')).not.toBeInTheDocument();
+      expect(screen.getByText('متجر تجريبي')).toBeInTheDocument();
     });
   });
 

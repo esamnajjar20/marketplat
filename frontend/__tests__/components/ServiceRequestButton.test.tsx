@@ -155,7 +155,9 @@ describe('ServiceRequestButton', () => {
       await user.type(screen.getByLabelText('وصّف اللي محتاجه بالتفصيل'), 'محتاج تصليح تسريب مياه');
       await user.click(screen.getByRole('button', { name: 'إرسال الطلب' }));
 
+      // Success keeps the dialog open on a success card; 'طلباتي' closes it.
       expect(screen.queryByText('إرسال طلب خدمة')).not.toBeInTheDocument();
+      await user.click(screen.getByRole('button', { name: 'طلباتي' }));
 
       // Reopen — textarea should be empty, not retaining the last text.
       await user.click(screen.getByRole('button', { name: /إرسال طلب لمقدم الخدمة/ }));
@@ -174,13 +176,14 @@ describe('ServiceRequestButton', () => {
       expect(screen.queryByText('إرسال طلب خدمة')).not.toBeInTheDocument();
     });
 
-    it('shows the character counter', async () => {
+    it('caps the details textarea at 1000 characters', async () => {
       const user = setupUser();
       render(<ServiceRequestButton listingId="listing-1" providerUserId="provider-1" />);
       await user.click(screen.getByRole('button', { name: /إرسال طلب لمقدم الخدمة/ }));
       await user.type(screen.getByLabelText('وصّف اللي محتاجه بالتفصيل'), 'محتاج');
 
-      expect(screen.getByText('5/1000')).toBeInTheDocument();
+      // The live counter was removed; the cap is enforced via maxLength.
+      expect(screen.getByLabelText('وصّف اللي محتاجه بالتفصيل')).toHaveAttribute('maxLength', '1000');
     });
 
     it('disables submit and shows the pending label while the mutation is in flight', async () => {

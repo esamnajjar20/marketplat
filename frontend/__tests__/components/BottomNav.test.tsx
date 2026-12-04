@@ -61,12 +61,13 @@ describe('BottomNav', () => {
     render(<BottomNav />);
     await user.click(screen.getByRole('button', { name: /استكشاف/ }));
 
-    expect(screen.getByRole('link', { name: /بحث شامل/ })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /الإعلانات/ })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /المنتجات/ })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /الخدمات/ })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /المتاجر/ })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /مقدمو الخدمة/ })).toBeInTheDocument();
+    // Sheets are lazy-loaded (LazyExploreSheet) — await the chunk.
+    expect(await screen.findByRole('link', { name: /بحث شامل/ })).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: /الإعلانات/ })).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: /المنتجات/ })).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: /الخدمات/ })).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: /المتاجر/ })).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: /مقدمو الخدمة/ })).toBeInTheDocument();
   });
 
   it('marks "استكشاف" active when already on /stores, even without opening the sheet', () => {
@@ -128,11 +129,12 @@ describe('BottomNav', () => {
       render(<BottomNav />);
       await user.click(screen.getByRole('button', { name: 'أضف' }));
 
-      expect(screen.getByRole('link', { name: /إعلان جديد/ })).toHaveAttribute('href', '/ads/create');
-      expect(screen.getByRole('link', { name: /منتج جديد/ })).toHaveAttribute('href', '/my-store/products/new');
-      expect(screen.getByRole('link', { name: /خدمة جديدة/ })).toHaveAttribute('href', '/my-services/new');
+      // Sheets are lazy-loaded (LazyCreateSheet) — await the chunk.
+      expect(await screen.findByRole('link', { name: /إعلان جديد/ })).toHaveAttribute('href', '/ads/create');
+      expect(await screen.findByRole('link', { name: /منتج جديد/ })).toHaveAttribute('href', '/my-store/products/new');
+      expect(await screen.findByRole('link', { name: /خدمة جديدة/ })).toHaveAttribute('href', '/my-services/new');
       // Open Requests marketplace — unified request/need create entry.
-      expect(screen.getByRole('link', { name: /طلب \/ احتياج|طلب/ })).toHaveAttribute('href', '/requests/new');
+      expect(await screen.findByRole('link', { name: /طلب \/ احتياج|طلب/ })).toHaveAttribute('href', '/requests/new');
     });
   });
 

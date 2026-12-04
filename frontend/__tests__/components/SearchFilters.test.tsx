@@ -62,12 +62,20 @@ const categories = [
 ];
 
 describe('SearchFilters', () => {
+  let pushSpy: ReturnType<typeof vi.spyOn>;
+  const lastPushedUrl = () => pushSpy.mock.calls.at(-1)![2] as string;
+
   beforeEach(() => {
     vi.clearAllMocks();
     mockSearchParams = new URLSearchParams();
     mockPathname = '/search';
     mockUseCategories.mockReturnValue({ data: categories } as never);
     mockUseCategoryBySlug.mockReturnValue({ data: undefined } as never);
+    // Filter-param changes go through useUnifiedFilters (mode 'push') →
+    // window.history.pushState; only category-slug picks still use the
+    // Next router. Seed the live URL, then spy call-through.
+    window.history.replaceState(null, '', '/search');
+    pushSpy = vi.spyOn(window.history, 'pushState');
   });
 
   it('navigates to the matched category\'s own page when a root category is selected', async () => {
@@ -117,13 +125,14 @@ describe('SearchFilters', () => {
 
   it('navigates to the current pathname when "كل الفئات" is chosen without a categorySlug', async () => {
     mockSearchParams = new URLSearchParams('categoryId=cat-1');
+    window.history.replaceState(null, '', '/search?categoryId=cat-1');
     const user = setupUser();
     render(<SearchFilters />);
 
     await user.click(getCombobox('category'));
     await user.click(await screen.findByRole('option', { name: 'كل الفئات' }));
 
-    expect(mockPush).toHaveBeenCalledWith('/search');
+    expect(lastPushedUrl()).toBe('/search');
   });
 
   it('sets ?city and clears ?page when a city is selected', async () => {
@@ -133,8 +142,8 @@ describe('SearchFilters', () => {
     await user.click(getCombobox('city'));
     await user.click(await screen.findByRole('option', { name: 'غزة' }));
 
-    expect(mockPush).toHaveBeenCalledWith(expect.stringContaining('city=%D8%BA%D8%B2%D8%A9'));
-    expect(mockPush).toHaveBeenCalledWith(expect.not.stringContaining('page='));
+    expect(lastPushedUrl()).toContain('city=%D8%BA%D8%B2%D8%A9');
+    expect(lastPushedUrl()).not.toContain('page=');
   });
 
   it('updates the current pathname (not a hardcoded /search) on a category page (FIX BUG-06)', async () => {
@@ -145,17 +154,18 @@ describe('SearchFilters', () => {
     await user.click(getCombobox('city'));
     await user.click(await screen.findByRole('option', { name: 'غزة' }));
 
-    expect(mockPush).toHaveBeenCalledWith(expect.stringContaining('/categories/electronics?'));
+    expect(lastPushedUrl()).toContain('/categories/electronics?');
   });
 
   it('resets to the current pathname with no query string when the reset button is clicked', async () => {
     mockSearchParams = new URLSearchParams('city=غزة&minPrice=100');
+    window.history.replaceState(null, '', '/search?city=غزة&minPrice=100');
     const user = setupUser();
     render(<SearchFilters />);
 
     await user.click(screen.getByRole('button', { name: 'إعادة تعيين الفلاتر' }));
 
-    expect(mockPush).toHaveBeenCalledWith('/search');
+    expect(lastPushedUrl()).toBe('/search');
   });
 
   it('resets to the category page pathname (not /search) when on a category page', async () => {
@@ -165,7 +175,7 @@ describe('SearchFilters', () => {
 
     await user.click(screen.getByRole('button', { name: 'إعادة تعيين الفلاتر' }));
 
-    expect(mockPush).toHaveBeenCalledWith('/categories/electronics');
+    expect(lastPushedUrl()).toBe('/categories/electronics');
   });
 
   describe('price inputs (debounced, FIX P2-5)', () => {
@@ -178,20 +188,20 @@ describe('SearchFilters', () => {
 
     it('does not push immediately on change', () => {
       render(<SearchFilters />);
-      fireEvent.change(screen.getByPlaceholderText('من'), { target: { value: '100' } });
-      expect(mockPush).not.toHaveBeenCalled();
+      fireEvent.change(screen.getByLabelText('من'), { target: { value: '100' } });
+      expect(pushSpy).not.toHaveBeenCalled();
     });
 
     it('pushes once after the debounce window elapses', () => {
       render(<SearchFilters />);
-      fireEvent.change(screen.getByPlaceholderText('من'), { target: { value: '100' } });
+      fireEvent.change(screen.getByLabelText('من'), { target: { value: '100' } });
       vi.advanceTimersByTime(500);
-      expect(mockPush).toHaveBeenCalledWith(expect.stringContaining('minPrice=100'));
+      expect(lastPushedUrl()).toContain('minPrice=100');
     });
 
     it('debounces rapid successive changes into a single push using the latest value', () => {
       render(<SearchFilters />);
-      const input = screen.getByPlaceholderText('من');
+      const input = screen.getByLabelText('من');
       fireEvent.change(input, { target: { value: '1' } });
       vi.advanceTimersByTime(200);
       fireEvent.change(input, { target: { value: '10' } });
@@ -199,27 +209,31 @@ describe('SearchFilters', () => {
       fireEvent.change(input, { target: { value: '100' } });
       vi.advanceTimersByTime(500);
 
-      expect(mockPush).toHaveBeenCalledTimes(1);
-      expect(mockPush).toHaveBeenCalledWith(expect.stringContaining('minPrice=100'));
+      expect(pushSpy).toHaveBeenCalledTimes(1);
+      expect(lastPushedUrl()).toContain('minPrice=100');
     });
 
     it('clears the param when the price field is emptied', () => {
       mockSearchParams = new URLSearchParams('minPrice=100');
+      window.history.replaceState(null, '', '/search?minPrice=100');
       render(<SearchFilters />);
-      fireEvent.change(screen.getByPlaceholderText('من'), { target: { value: '' } });
+      fireEvent.change(screen.getByLabelText('من'), { target: { value: '' } });
       vi.advanceTimersByTime(500);
-      expect(mockPush).toHaveBeenCalledWith(expect.not.stringContaining('minPrice'));
+      expect(lastPushedUrl()).not.toContain('minPrice');
     });
 
     it('cancels a pending price navigation when filters are reset', () => {
+      // Seed one active filter so the reset actually navigates.
+      mockSearchParams = new URLSearchParams('city=غزة');
+      window.history.replaceState(null, '', '/search?city=غزة');
       render(<SearchFilters />);
-      fireEvent.change(screen.getByPlaceholderText('من'), { target: { value: '100' } });
+      fireEvent.change(screen.getByLabelText('من'), { target: { value: '100' } });
       fireEvent.click(screen.getByRole('button', { name: 'إعادة تعيين الفلاتر' }));
 
-      expect(mockPush).toHaveBeenCalledTimes(1);
-      expect(mockPush).toHaveBeenLastCalledWith('/search');
+      expect(pushSpy).toHaveBeenCalledTimes(1);
+      expect(lastPushedUrl()).toBe('/search');
       vi.advanceTimersByTime(500);
-      expect(mockPush).toHaveBeenCalledTimes(1);
+      expect(pushSpy).toHaveBeenCalledTimes(1);
     });
   });
 });
