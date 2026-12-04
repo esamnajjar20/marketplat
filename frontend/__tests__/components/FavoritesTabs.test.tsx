@@ -37,9 +37,16 @@ vi.mock('@/components/profile/EntityFavoritesList', () => ({
 }));
 
 describe('FavoritesTabs', () => {
+  let replaceSpy: ReturnType<typeof vi.spyOn>;
+
   beforeEach(() => {
     vi.clearAllMocks();
     mockSearchParams = new URLSearchParams();
+    // useUnifiedFilters navigates via writeClientUrl → window.history
+    // (mode 'replace') and reads the live window.location.search — seed
+    // the live URL first, then spy call-through and read calls.at(-1)[2].
+    window.history.replaceState(null, '', '/favorites');
+    replaceSpy = vi.spyOn(window.history, 'replaceState');
   });
 
   it('defaults to the "ad" tab (FavoritesList) with no ?type= param — preserves the pre-PR3 page exactly', async () => {
@@ -69,25 +76,27 @@ describe('FavoritesTabs', () => {
 
   it('replaces the favorites page with no ?type= when switching back to "ad"', async () => {
     mockSearchParams = new URLSearchParams('type=product');
+    window.history.replaceState(null, '', '/favorites?type=product');
     const user = setupUser();
     render(<FavoritesTabs />);
     await user.click(screen.getByRole('tab', { name: 'الإعلانات' }));
-    expect(mockReplace).toHaveBeenCalledWith(ROUTES.favorites);
+    expect(replaceSpy.mock.calls.at(-1)![2]).toBe(ROUTES.favorites);
   });
 
   it('replaces ?type=store when switching to the "store" tab', async () => {
     const user = setupUser();
     render(<FavoritesTabs />);
     await user.click(screen.getByRole('tab', { name: 'المتاجر' }));
-    expect(mockReplace).toHaveBeenCalledWith(`${ROUTES.favorites}?type=store`);
+    expect(replaceSpy.mock.calls.at(-1)![2]).toBe(`${ROUTES.favorites}?type=store`);
   });
 
   it('drops an existing ?page= param when switching tabs', async () => {
     mockSearchParams = new URLSearchParams('type=product&page=3');
+    window.history.replaceState(null, '', '/favorites?type=product&page=3');
     const user = setupUser();
     render(<FavoritesTabs />);
     await user.click(screen.getByRole('tab', { name: 'الخدمات' }));
-    const replacedUrl = mockReplace.mock.calls[0][0] as string;
+    const replacedUrl = replaceSpy.mock.calls.at(-1)![2] as string;
     expect(replacedUrl).not.toContain('page=');
   });
 });

@@ -24,9 +24,15 @@ vi.mock('next/navigation', () => ({
 }));
 
 describe('SearchTabsWrapper', () => {
+  let pushSpy: ReturnType<typeof vi.spyOn>;
+
   beforeEach(() => {
     vi.clearAllMocks();
     mockSearchParams = new URLSearchParams();
+    // useUnifiedFilters (mode 'push') navigates via writeClientUrl →
+    // window.history.pushState and reads live window.location.search.
+    window.history.replaceState(null, '', '/search');
+    pushSpy = vi.spyOn(window.history, 'pushState');
   });
 
   it('defaults the active tab to "all" when no type param is present', () => {
@@ -42,12 +48,13 @@ describe('SearchTabsWrapper', () => {
 
   it('sets the type param and drops categoryId/page when switching to a non-all tab', async () => {
     mockSearchParams = new URLSearchParams({ categoryId: 'cat-1', page: '2', q: 'هاتف' });
+    window.history.replaceState(null, '', '/search?categoryId=cat-1&page=2&q=هاتف');
     const user = setupUser();
     render(<SearchTabsWrapper />);
 
     await user.click(screen.getByRole('tab', { name: 'المنتجات' }));
 
-    const url = mockPush.mock.calls[0][0] as string;
+    const url = pushSpy.mock.calls.at(-1)![2] as string;
     expect(url.startsWith(ROUTES.search)).toBe(true);
     const params = new URLSearchParams(url.split('?')[1]);
     expect(params.get('type')).toBe('products');
@@ -58,12 +65,13 @@ describe('SearchTabsWrapper', () => {
 
   it('deletes the type param (rather than setting type=all) when switching back to "الكل"', async () => {
     mockSearchParams = new URLSearchParams({ type: 'stores', categoryId: 'cat-1' });
+    window.history.replaceState(null, '', '/search?type=stores&categoryId=cat-1');
     const user = setupUser();
     render(<SearchTabsWrapper />);
 
     await user.click(screen.getByRole('tab', { name: 'الكل' }));
 
-    const url = mockPush.mock.calls[0][0] as string;
+    const url = pushSpy.mock.calls.at(-1)![2] as string;
     const params = new URLSearchParams(url.split('?')[1]);
     expect(params.has('type')).toBe(false);
     expect(params.has('categoryId')).toBe(false);

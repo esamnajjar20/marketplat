@@ -240,9 +240,15 @@ describe('PresenceHeartbeat / WebVitals', () => {
     expect(usersApi.touchPresence).not.toHaveBeenCalled();
   });
 
-  it('WebVitals tracks a sample metric', () => {
-    render(<WebVitals />);
-    expect(track).toHaveBeenCalledWith(
+  it('WebVitals tracks a sample metric', async () => {
+    // WebVitals reports only ~25% of loads (SAMPLED decided at module
+    // load) and only LCP/INP/CLS — force the sample in and re-import.
+    vi.spyOn(Math, 'random').mockReturnValue(0);
+    vi.resetModules();
+    const { WebVitals: SampledWebVitals } = await import('@/components/shared/WebVitals');
+    const { track: freshTrack } = await import('@/lib/analytics');
+    render(<SampledWebVitals />);
+    expect(freshTrack).toHaveBeenCalledWith(
       'PAGE_VIEW',
       expect.objectContaining({ webVital: 'LCP' }),
     );

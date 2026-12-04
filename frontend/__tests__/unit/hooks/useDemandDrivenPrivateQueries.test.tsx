@@ -10,7 +10,7 @@ import { useDebts } from '@/hooks/queries/useDebts';
 import { useInstallmentsOverview } from '@/hooks/queries/useInstallments';
 import { useMyCollections } from '@/hooks/queries/useCollections';
 
-vi.mock('@/api/sales.api', () => ({ salesApi: { debts: vi.fn() } }));
+vi.mock('@/api/sales.api', () => ({ salesApi: { debtOverview: vi.fn() } }));
 vi.mock('@/api/installments.api', () => ({ installmentsApi: { overview: vi.fn() } }));
 vi.mock('@/api/collections.api', () => ({ collectionsApi: { getMine: vi.fn() } }));
 
@@ -24,7 +24,7 @@ function createWrapper() {
 beforeEach(() => {
   vi.clearAllMocks();
   useAuthStore.setState({ isAuthenticated: false, accessToken: null, isAuthResolving: true });
-  vi.mocked(salesApi.debts).mockResolvedValue({ data: { data: [] } } as never);
+  vi.mocked(salesApi.debtOverview).mockResolvedValue({ data: { data: [] } } as never);
   vi.mocked(installmentsApi.overview).mockResolvedValue({ data: { data: { upcoming: [], overdue: [] } } } as never);
   vi.mocked(collectionsApi.getMine).mockResolvedValue({ data: { data: [] } } as never);
 });
@@ -33,10 +33,10 @@ describe('demand-driven private queries', () => {
   it('does not request private sales data while auth is unresolved or unauthenticated', async () => {
     const { result } = renderHook(() => useDebts(), { wrapper: createWrapper() });
     expect(result.current.fetchStatus).toBe('idle');
-    expect(salesApi.debts).not.toHaveBeenCalled();
+    expect(salesApi.debtOverview).not.toHaveBeenCalled();
 
     useAuthStore.setState({ isAuthenticated: true, accessToken: 'verified-token', isAuthResolving: false });
-    await waitFor(() => expect(salesApi.debts).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(salesApi.debtOverview).toHaveBeenCalledTimes(1));
   });
 
   it('does not request the combined installment overview before auth is ready', () => {
@@ -62,7 +62,7 @@ describe('demand-driven private queries', () => {
     renderHook(() => useDebts({ enabled: false }), { wrapper: createWrapper() });
     renderHook(() => useInstallmentsOverview({ enabled: false }), { wrapper: createWrapper() });
     renderHook(() => useMyCollections({ enabled: false }), { wrapper: createWrapper() });
-    expect(salesApi.debts).not.toHaveBeenCalled();
+    expect(salesApi.debtOverview).not.toHaveBeenCalled();
     expect(installmentsApi.overview).not.toHaveBeenCalled();
     expect(collectionsApi.getMine).not.toHaveBeenCalled();
   });
