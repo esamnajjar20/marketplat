@@ -157,7 +157,7 @@ describe('useAdmin* hooks — response unwrapping', () => {
     });
     const { result } = renderHook(() => useAdminReports({ status: 'PENDING' as any }), { wrapper: createWrapper() });
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(adminApi.getReports).toHaveBeenCalledWith({ status: 'PENDING' });
+    expect(adminApi.getReports).toHaveBeenCalledWith({ status: 'PENDING' }, expect.objectContaining({ signal: expect.any(AbortSignal) }));
   });
 
   it('useAdminReportDetail does not fire when reportId is empty', async () => {

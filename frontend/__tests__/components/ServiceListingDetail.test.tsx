@@ -108,9 +108,10 @@ describe('ServiceListingDetail', () => {
   });
 
   describe('location label', () => {
+    // Labels come from the shared contracts copy (domain.ts).
     it.each([
-      ['AT_CUSTOMER', 'لدى العميل'],
-      ['AT_PROVIDER', 'لدى مقدم الخدمة'],
+      ['AT_CUSTOMER', 'عند العميل'],
+      ['AT_PROVIDER', 'عند مقدم الخدمة'],
       ['REMOTE', 'عن بُعد'],
     ] as [ServiceLocationType, string][])('shows the correct label for %s', (loc, label) => {
       render(<ServiceListingDetail listing={makeListing({ serviceLocation: loc })} />);
@@ -148,11 +149,11 @@ describe('ServiceListingDetail', () => {
       expect(screen.getByTestId('service-listing-gallery').querySelectorAll('img')).toHaveLength(7);
     });
 
-    it('falls back to a single placeholder image when images array is empty', () => {
+    it('shows an icon placeholder (no <img>) when images array is empty', () => {
       render(<ServiceListingDetail listing={makeListing({ images: [] })} />);
-      const imgs = screen.getByTestId('service-listing-gallery').querySelectorAll('img');
-      expect(imgs).toHaveLength(1);
-      expect((imgs[0] as HTMLImageElement).src).toContain('data:image/svg+xml');
+      const gallery = screen.getByTestId('service-listing-gallery');
+      expect(gallery.querySelectorAll('img')).toHaveLength(0);
+      expect(gallery).toHaveTextContent('لا توجد صور لهذه الخدمة');
     });
   });
 

@@ -58,7 +58,7 @@ describe('NearbyProvidersSection', () => {
   });
 
   it('shows an error message with a working retry', async () => {
-    mockHook({ isError: true, error: new Error('network') });
+    mockHook({ isError: true, data: undefined, error: new Error('network') });
     render(<NearbyProvidersSection />);
     expect(screen.getByText('تعذّر تحميل مقدمي الخدمات')).toBeInTheDocument();
     await userEvent.click(screen.getByText('إعادة المحاولة'));
@@ -66,7 +66,7 @@ describe('NearbyProvidersSection', () => {
   });
 
   it('disables retry and announces progress while a retry is in flight', () => {
-    mockHook({ isError: true, isFetching: true, error: new Error('network') });
+    mockHook({ isError: true, isFetching: true, data: undefined, error: new Error('network') });
     render(<NearbyProvidersSection />);
     const retry = screen.getByRole('button', { name: 'جارٍ إعادة المحاولة…' });
     expect(retry).toBeDisabled();

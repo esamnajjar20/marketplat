@@ -78,7 +78,8 @@ describe('ResetPasswordForm', () => {
       await user.type(screen.getByLabelText(/تأكيد كلمة المرور/), 'short1');
       fireEvent.submit(container.querySelector('form')!);
 
-      expect(screen.getByText('كلمة المرور 8 أحرف على الأقل')).toBeInTheDocument();
+      // Policy message comes from the shared contracts (getPasswordPolicyError).
+      expect(screen.getByText('كلمة المرور يجب أن تكون بين 8 و100 حرف.')).toBeInTheDocument();
       expect(authApi.resetPassword).not.toHaveBeenCalled();
     });
 
@@ -153,7 +154,7 @@ describe('ResetPasswordForm', () => {
       await user.type(screen.getByLabelText(/تأكيد كلمة المرور/), 'newpassword123');
       await user.click(screen.getByRole('button', { name: 'تعيين كلمة المرور' }));
 
-      expect(screen.getByRole('button', { name: 'جارٍ الحفظ…' })).toBeDisabled();
+      expect(screen.getByRole('button', { name: 'جارٍ الحفظ...' })).toBeDisabled();
       resolveRequest!();
     });
   });

@@ -55,11 +55,13 @@ const baseStore: StoreWithSeller = {
 };
 
 describe('StoreCard', () => {
-  it('renders the store name, description, and city', () => {
+  it('renders the store name and city', () => {
     render(<StoreCard store={baseStore} />);
     expect(screen.getByText('متجر أبو محمد')).toBeInTheDocument();
-    expect(screen.getByText('متجر للأدوات المنزلية وكل ما يلزم البيت')).toBeInTheDocument();
-    expect(screen.getByText('غزة')).toBeInTheDocument();
+    // The card's meta line is "<store type> · <city>"; no description.
+    expect(
+      screen.getByText((_, el) => el?.tagName === 'P' && Boolean(el.textContent?.includes('غزة'))),
+    ).toBeInTheDocument();
   });
 
   it('links to the store detail page', () => {
@@ -75,7 +77,7 @@ describe('StoreCard', () => {
   it('shows the rating and review count when totalRatings > 0', () => {
     render(<StoreCard store={baseStore} />);
     expect(screen.getByText('4.5')).toBeInTheDocument();
-    expect(screen.getByText('12 تقييم')).toBeInTheDocument();
+    expect(screen.getByText('(12)')).toBeInTheDocument();
   });
 
   it('does not show a rating when totalRatings is 0', () => {
@@ -99,28 +101,30 @@ describe('StoreCard', () => {
   });
 
   describe('verified indicator', () => {
+    // The BadgeCheck now shows for a verified seller OR an ACTIVE store.
     it('shows the verified badge when the seller is verified', () => {
       render(<StoreCard store={{
         ...baseStore,
         sellerProfile: { ...baseStore.sellerProfile, verified: true },
       }} />);
-      expect(screen.getByLabelText('بائع موثّق')).toBeInTheDocument();
+      expect(screen.getByLabelText('موثّق')).toBeInTheDocument();
     });
 
-    it('does not show the verified badge when the seller is not verified', () => {
+    it('does not show the badge when the store is neither verified nor active', () => {
       render(<StoreCard store={{
         ...baseStore,
+        status: 'SUSPENDED',
         sellerProfile: { ...baseStore.sellerProfile, verified: false },
       }} />);
-      expect(screen.queryByLabelText('بائع موثّق')).not.toBeInTheDocument();
+      expect(screen.queryByLabelText('موثّق')).not.toBeInTheDocument();
     });
   });
 
-  it('renders an image with the store name as alt text even when logoUrl is null', () => {
-    render(<StoreCard store={{ ...baseStore, logoUrl: null }} />);
-    const img = screen.getByAltText('متجر أبو محمد');
-    expect(img).toBeInTheDocument();
-    expect(img.getAttribute('src')).toBeTruthy();
+  it('renders the store initial (no <img>) when logoUrl and coverImageUrl are null', () => {
+    const { container } = render(<StoreCard store={{ ...baseStore, logoUrl: null, coverImageUrl: null }} />);
+    // Tinted-icon/initial placeholders only — no broken <img> tags.
+    expect(container.querySelectorAll('img')).toHaveLength(0);
+    expect(screen.getByText('م')).toBeInTheDocument();
   });
 
   it('applies a custom className alongside the default styling', () => {

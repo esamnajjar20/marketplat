@@ -195,12 +195,12 @@ describe('notificationsApi', () => {
 describe('productCategoriesApi', () => {
   it('getAll → GET /product-categories', async () => {
     await productCategoriesApi.getAll();
-    expect(apiClient.get).toHaveBeenCalledWith('/product-categories');
+    expect(apiClient.get).toHaveBeenCalledWith('/product-categories', undefined);
   });
 
   it('getBySlug → GET /product-categories/slug/:slug (not /product-categories/:slug)', async () => {
     await productCategoriesApi.getBySlug('electronics');
-    expect(apiClient.get).toHaveBeenCalledWith('/product-categories/slug/electronics');
+    expect(apiClient.get).toHaveBeenCalledWith('/product-categories/slug/electronics', undefined);
   });
 
   it('getById → GET /product-categories/:id', async () => {
@@ -210,7 +210,7 @@ describe('productCategoriesApi', () => {
 
   it('getAllForAdmin → GET /product-categories/admin/all', async () => {
     await productCategoriesApi.getAllForAdmin();
-    expect(apiClient.get).toHaveBeenCalledWith('/product-categories/admin/all');
+    expect(apiClient.get).toHaveBeenCalledWith('/product-categories/admin/all', undefined);
   });
 
   it('create → POST /product-categories with payload', async () => {
@@ -237,9 +237,12 @@ describe('recommendationsApi', () => {
   it('getRecommendations → GET /recommendations with params', async () => {
     (apiClient.get as ReturnType<typeof vi.fn>).mockResolvedValue(mockPlainResponse([{ id: 'ad-1' }]));
     await recommendationsApi.getRecommendations({ limit: 8, excludeAdId: 'ad-99' });
-    expect(apiClient.get).toHaveBeenCalledWith('/recommendations', {
-      params: { limit: 8, excludeAdId: 'ad-99' },
-    });
+    // Params are built via buildFilterParams → URLSearchParams.
+    const config = vi.mocked(apiClient.get).mock.calls[0][1] as { params: URLSearchParams };
+    expect(vi.mocked(apiClient.get).mock.calls[0][0]).toBe('/recommendations');
+    expect(config.params).toBeInstanceOf(URLSearchParams);
+    expect(config.params.get('limit')).toBe('8');
+    expect(config.params.get('excludeAdId')).toBe('ad-99');
   });
 
   it('getRecommendations → GET /recommendations with no params', async () => {
@@ -310,12 +313,12 @@ describe('sellersApi', () => {
 describe('serviceCategoriesApi', () => {
   it('getAll → GET /service-categories', async () => {
     await serviceCategoriesApi.getAll();
-    expect(apiClient.get).toHaveBeenCalledWith('/service-categories');
+    expect(apiClient.get).toHaveBeenCalledWith('/service-categories', undefined);
   });
 
   it('getBySlug → GET /service-categories/slug/:slug', async () => {
     await serviceCategoriesApi.getBySlug('plumbing');
-    expect(apiClient.get).toHaveBeenCalledWith('/service-categories/slug/plumbing');
+    expect(apiClient.get).toHaveBeenCalledWith('/service-categories/slug/plumbing', undefined);
   });
 
   it('getById → GET /service-categories/:id', async () => {
@@ -325,7 +328,7 @@ describe('serviceCategoriesApi', () => {
 
   it('getAllForAdmin → GET /service-categories/admin/all', async () => {
     await serviceCategoriesApi.getAllForAdmin();
-    expect(apiClient.get).toHaveBeenCalledWith('/service-categories/admin/all');
+    expect(apiClient.get).toHaveBeenCalledWith('/service-categories/admin/all', undefined);
   });
 
   it('create → POST /service-categories with payload', async () => {
@@ -357,7 +360,7 @@ describe('serviceProvidersApi', () => {
 
   it('getMyProvider → GET /service-providers/me', async () => {
     await serviceProvidersApi.getMyProvider();
-    expect(apiClient.get).toHaveBeenCalledWith('/service-providers/me');
+    expect(apiClient.get).toHaveBeenCalledWith('/service-providers/me', undefined);
   });
 
   it('updateMyProvider → PATCH /service-providers/me with payload', async () => {
@@ -368,7 +371,7 @@ describe('serviceProvidersApi', () => {
 
   it('getById → GET /service-providers/:id', async () => {
     await serviceProvidersApi.getById('prov-1');
-    expect(apiClient.get).toHaveBeenCalledWith('/service-providers/prov-1');
+    expect(apiClient.get).toHaveBeenCalledWith('/service-providers/prov-1', undefined);
   });
 
   it('getNearby → GET /service-providers/nearby, paginated', async () => {

@@ -50,8 +50,14 @@ export function ResetPasswordForm({ token }: Props) {
 
   function validate() {
     const e: typeof errors = {};
-    if (!password)            e.password = 'كلمة المرور مطلوبة';
-    else e.password = getPasswordPolicyError(password) ?? undefined;
+    if (!password) {
+      e.password = 'كلمة المرور مطلوبة';
+    } else {
+      // Assigning `undefined` would still add the key and make
+      // Object.keys(e).length > 0 — validate() could never pass.
+      const policyError = getPasswordPolicyError(password);
+      if (policyError) e.password = policyError;
+    }
     if (!confirm)             e.confirm  = 'تأكيد كلمة المرور مطلوب';
     else if (confirm !== password) e.confirm = 'كلمتا المرور غير متطابقتين';
     setErrors(e);
