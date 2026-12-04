@@ -100,7 +100,8 @@ describe('SavedSearchesList', () => {
     render(<SavedSearchesList />);
 
     expect(screen.getByText('شقق في غزة')).toBeInTheDocument();
-    expect(screen.getByText('"شقة"')).toBeInTheDocument();
+    // Chips render the raw values (no quoting).
+    expect(screen.getByText('شقة')).toBeInTheDocument();
     expect(screen.getByText('غزة')).toBeInTheDocument();
   });
 
@@ -117,11 +118,11 @@ describe('SavedSearchesList', () => {
     expect(screen.queryByText(/آخر تنبيه/)).not.toBeInTheDocument();
   });
 
-  it('shows an open-ended max ("∞") price chip when only minPrice is set', () => {
+  it('shows an open-ended "من …" price chip when only minPrice is set', () => {
     mockSearches({ data: [search2] });
     render(<SavedSearchesList />);
 
-    expect(screen.getByText(/∞/)).toBeInTheDocument();
+    expect(screen.getByText(/^من /)).toBeInTheDocument();
   });
 
   it('builds the "عرض النتائج المطابقة" link with the search filters as query params', () => {

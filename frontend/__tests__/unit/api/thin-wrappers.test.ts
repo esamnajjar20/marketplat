@@ -111,7 +111,7 @@ describe('usersApi', () => {
 
   it('getById → GET /users/:id', async () => {
     await usersApi.getById('user-1');
-    expect(apiClient.get).toHaveBeenCalledWith('/users/user-1');
+    expect(apiClient.get).toHaveBeenCalledWith('/users/user-1', undefined);
   });
 
   it('getUserAds → GET /users/:id/ads', async () => {
@@ -173,7 +173,12 @@ describe('favoritesApi', () => {
     expect(apiClient.get).toHaveBeenCalledWith(`/favorites/${segment}/entity-1/check`);
 
     await favoritesApi.getAllByType(kind, { page: 1 });
-    expect((apiClient.get as ReturnType<typeof vi.fn>).mock.calls[0][1].params.toString()).toBe(`page=1&type=${queryType}`);
+    // getAllByType hits the single GET /favorites endpoint with
+    // buildFilterParams (URLSearchParams) carrying page + type.
+    const getCalls = (apiClient.get as ReturnType<typeof vi.fn>).mock.calls;
+    const [listUrl, listConfig] = getCalls[getCalls.length - 1] as [string, { params: URLSearchParams }];
+    expect(listUrl).toBe('/favorites');
+    expect(listConfig.params.toString()).toBe(`page=1&type=${queryType}`);
   });
 });
 
@@ -187,12 +192,12 @@ describe('reportsApi', () => {
 describe('categoriesApi', () => {
   it('getAll → GET /categories', async () => {
     await categoriesApi.getAll();
-    expect(apiClient.get).toHaveBeenCalledWith('/categories');
+    expect(apiClient.get).toHaveBeenCalledWith('/categories', undefined);
   });
 
   it('getBySlug → GET /categories/slug/:slug (NOT /categories/:slug — historical bug FIX C-07)', async () => {
     await categoriesApi.getBySlug('electronics');
-    expect(apiClient.get).toHaveBeenCalledWith('/categories/slug/electronics');
+    expect(apiClient.get).toHaveBeenCalledWith('/categories/slug/electronics', undefined);
   });
 
   // L-7 (audit fix): 'getById → GET /categories/:id' test removed along
@@ -220,7 +225,7 @@ describe('categoriesApi', () => {
 describe('adminApi', () => {
   it('getStats → GET /admin/stats', async () => {
     await adminApi.getStats();
-    expect(apiClient.get).toHaveBeenCalledWith('/admin/stats');
+    expect(apiClient.get).toHaveBeenCalledWith('/admin/stats', undefined);
   });
 
   it('getAds → GET /admin/ads', async () => {
@@ -267,12 +272,15 @@ describe('adminApi', () => {
 
   it('getReports → GET /reports (NOT /admin/reports)', async () => {
     await adminApi.getReports({ status: 'PENDING' as any });
-    expect(apiClient.get).toHaveBeenCalledWith('/reports', { params: { status: 'PENDING' } });
+    // Params go through buildFilterParams → URLSearchParams.
+    expect(apiClient.get).toHaveBeenCalledWith('/reports', { params: expect.any(URLSearchParams) });
+    const config = vi.mocked(apiClient.get).mock.calls[0][1] as { params: URLSearchParams };
+    expect(config.params.get('status')).toBe('PENDING');
   });
 
   it('getReportById → GET /reports/:id', async () => {
     await adminApi.getReportById('report-1');
-    expect(apiClient.get).toHaveBeenCalledWith('/reports/report-1');
+    expect(apiClient.get).toHaveBeenCalledWith('/reports/report-1', undefined);
   });
 
   it('updateReportStatus → PATCH /reports/:id/status (NOT PATCH /admin/reports/:id — historical bug FIX C-08)', async () => {

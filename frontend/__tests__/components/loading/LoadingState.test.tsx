@@ -28,6 +28,8 @@ describe('RouteLoadingState', () => {
   it('uses the shared page loading presentation', () => {
     render(<RouteLoadingState />);
     expect(screen.getAllByRole('status')).toHaveLength(1);
-    expect(screen.getByText('جارٍ فتح الصفحة…')).toBeInTheDocument();
+    // PageLoadingState keeps the title in an sr-only span combined with
+    // the description, so assert the status region's aria-label instead.
+    expect(screen.getByRole('status')).toHaveAttribute('aria-label', 'جارٍ فتح الصفحة…');
   });
 });

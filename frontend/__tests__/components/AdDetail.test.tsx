@@ -158,37 +158,42 @@ describe('AdDetail', () => {
   });
 
   describe('basic rendering', () => {
-    it('renders the title, price, city, views, and category', () => {
+    // Metadata/sidebar render through next/dynamic (lazy chunks) — await them.
+    it('renders the title, price, city, views, and category', async () => {
       renderWithClient(<AdDetail ad={baseAd} />);
 
-      expect(screen.getByText('آيفون 14 برو للبيع')).toBeInTheDocument();
+      expect(await screen.findByText('آيفون 14 برو للبيع')).toBeInTheDocument();
       // Price and city render twice on purpose (mobile block + desktop
       // sticky panel) — use getAllByText so either layout counts.
       expect(screen.getAllByText(formatPrice(baseAd.price), { exact: false }).length).toBeGreaterThanOrEqual(1);
       expect(screen.getAllByText('غزة').length).toBeGreaterThanOrEqual(1);
       expect(screen.getAllByText(/42/).length).toBeGreaterThanOrEqual(1);
-      expect(screen.getAllByText('إلكترونيات').length).toBeGreaterThanOrEqual(1);
+      // The category link prefers the Latin name over nameAr.
+      expect(screen.getAllByText('Electronics').length).toBeGreaterThanOrEqual(1);
     });
 
-    it('shows "قابل للتفاوض" only when isNegotiable is true', () => {
+    it('shows "قابل للتفاوض" only when isNegotiable is true', async () => {
       const { rerender } = renderWithClient(<AdDetail ad={baseAd} />);
+      // Wait for the lazy metadata chunk before asserting absence.
+      await screen.findByText('آيفون 14 برو للبيع');
       expect(screen.queryByText('قابل للتفاوض')).not.toBeInTheDocument();
 
       rerender(<AdDetail ad={{ ...baseAd, isNegotiable: true }} />);
-      expect(screen.getAllByText('قابل للتفاوض')[0]).toBeInTheDocument();
+      expect((await screen.findAllByText('قابل للتفاوض'))[0]).toBeInTheDocument();
     });
 
-    it('shows the condition label', () => {
+    it('shows the condition label', async () => {
       renderWithClient(<AdDetail ad={baseAd} />);
-      expect(screen.getAllByText('مستعمل')[0]).toBeInTheDocument();
+      expect((await screen.findAllByText('مستعمل'))[0]).toBeInTheDocument();
     });
 
-    it('shows a status badge only when the ad is not ACTIVE', () => {
+    it('shows a status badge only when the ad is not ACTIVE', async () => {
       const { rerender } = renderWithClient(<AdDetail ad={baseAd} />);
+      await screen.findByText('آيفون 14 برو للبيع');
       expect(screen.queryByText('تم البيع')).not.toBeInTheDocument();
 
       rerender(<AdDetail ad={{ ...baseAd, status: 'SOLD' }} />);
-      expect(screen.getByText('تم البيع')).toBeInTheDocument();
+      expect(await screen.findByText('تم البيع')).toBeInTheDocument();
     });
 
     it('shows a "مميز" badge only when isFeatured is true', () => {
@@ -199,7 +204,7 @@ describe('AdDetail', () => {
       expect(screen.getByText('مميز')).toBeInTheDocument();
     });
 
-    it('renders SellerCard with the ad author', () => {
+    it('renders SellerCard with the ad author', async () => {
       renderWithClient(<AdDetail ad={baseAd} />);
       // P1 FIX (layout audit §2): SellerCard now renders twice in the
       // DOM — once inline after price (lg:hidden, for mobile) and once
@@ -207,12 +212,12 @@ describe('AdDetail', () => {
       // CTA sits high on the page without a JS breakpoint check. Both
       // copies carry the same content; jsdom has no viewport, so both
       // are present regardless of the CSS that hides one at runtime.
-      expect(screen.getAllByText('SellerCard: أحمد').length).toBe(2);
+      expect((await screen.findAllByText('SellerCard: أحمد')).length).toBe(2);
     });
 
-    it('renders the last 8 characters of the ad id as a reference number', () => {
+    it('renders the last 8 characters of the ad id as a reference number', async () => {
       renderWithClient(<AdDetail ad={baseAd} />);
-      expect(screen.getByText(baseAd.id.slice(-8))).toBeInTheDocument();
+      expect(await screen.findByText(`#${baseAd.id.slice(-8)}`)).toBeInTheDocument();
     });
   });
 
@@ -276,9 +281,9 @@ describe('AdDetail', () => {
       // aria-label is dynamic (favorited ? 'إزالة من المفضلة' :
       // 'إضافة إلى المفضلة'), not the static 'حفظ' — mirrors AdCard's
       // equivalent button (see the comment in AdDetail.tsx).
-      await user.click(screen.getByLabelText('إضافة إلى المفضلة'));
+      await user.click(await screen.findByLabelText('إضافة إلى المفضلة'));
 
-      expect(toast.error).toHaveBeenCalledWith('يرجى تسجيل الدخول أولاً');
+      expect(toast.error).toHaveBeenCalledWith('سجّل الدخول لحفظ الإعلان');
       expect(mockToggleMutate).not.toHaveBeenCalled();
     });
 
@@ -286,7 +291,7 @@ describe('AdDetail', () => {
       const user = setupUser();
       renderWithClient(<AdDetail ad={baseAd} isFavorited={false} />);
 
-      await user.click(screen.getByLabelText('إضافة إلى المفضلة'));
+      await user.click(await screen.findByLabelText('إضافة إلى المفضلة'));
 
       // useToggleFavorite owns its own onMutate/onError internally (see
       // hooks/mutations/useFavoriteMutations.ts) — AdDetail just passes

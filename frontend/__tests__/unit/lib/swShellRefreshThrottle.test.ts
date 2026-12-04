@@ -44,9 +44,11 @@ describe('sw.js shell refresh throttle', () => {
   it('records the refresh only AFTER the cache write', () => {
     const navIdx = sw.indexOf('if (!shouldRefreshShellNow(cacheName, url)) return;');
     expect(navIdx).toBeGreaterThan(-1);
-    const putIdx = sw.indexOf('.put(', navIdx);
+    // The write goes through the shared cacheVisitedDocumentShell helper;
+    // the throttle mark must follow it, gated on its success result.
+    const writeIdx = sw.indexOf('cacheVisitedDocumentShell(url, cache, response.clone(), cacheName)', navIdx);
     const markIdx = sw.indexOf('markShellRefreshed(cacheName, url)', navIdx);
-    expect(putIdx).toBeGreaterThan(navIdx);
-    expect(markIdx).toBeGreaterThan(putIdx);
+    expect(writeIdx).toBeGreaterThan(navIdx);
+    expect(markIdx).toBeGreaterThan(writeIdx);
   });
 });

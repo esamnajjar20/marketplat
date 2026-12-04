@@ -255,7 +255,7 @@ describe('NotificationToasts', () => {
     expect(toast).not.toHaveBeenCalled();
   });
 
-  it('toasts FAV_AD_SOLD and links to notifications page', () => {
+  it('toasts FAV_AD_SOLD and deep-links to the favorites page when the event carries no ad id', () => {
     render(<NotificationToasts />);
 
     onEvent?.({
@@ -269,6 +269,6 @@ describe('NotificationToasts', () => {
     expect(toast).toHaveBeenCalled();
     const action = (vi.mocked(toast).mock.calls[0][1] as { action: { onClick: () => void } }).action;
     action.onClick();
-    expect(mockPush).toHaveBeenCalledWith(ROUTES.notifications);
+    expect(mockPush).toHaveBeenCalledWith(ROUTES.favorites);
   });
 });

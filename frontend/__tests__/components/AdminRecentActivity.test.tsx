@@ -44,7 +44,7 @@ describe('AdminRecentActivity', () => {
     render(<AdminRecentActivity />);
 
     expect(screen.getAllByText(/خطأ|تعذّر|إعادة|نشاط/).length).toBeGreaterThanOrEqual(1);
-    expect(screen.queryByText('لا توجد نشاطات')).not.toBeInTheDocument();
+    expect(screen.queryByText('لا توجد إعلانات حديثة')).not.toBeInTheDocument();
 
     await user.click(screen.getAllByText('إعادة المحاولة')[0]);
     expect(refetch).toHaveBeenCalledTimes(1);
@@ -53,7 +53,7 @@ describe('AdminRecentActivity', () => {
   it('shows the empty state when there are no ads', () => {
     mockUseAdminAds.mockReturnValue({ data: { items: [] }, isLoading: false, isError: false, refetch: vi.fn() } as never);
     render(<AdminRecentActivity />);
-    expect(screen.getByText('لا توجد نشاطات')).toBeInTheDocument();
+    expect(screen.getByText('لا توجد إعلانات حديثة')).toBeInTheDocument();
   });
 
   it('renders each ad with its title, user name, and a link to the ad detail page', () => {
@@ -81,6 +81,6 @@ describe('AdminRecentActivity', () => {
   it('handles a missing data object by treating items as empty', () => {
     mockUseAdminAds.mockReturnValue({ data: undefined, isLoading: false, isError: false, refetch: vi.fn() } as never);
     render(<AdminRecentActivity />);
-    expect(screen.getByText('لا توجد نشاطات')).toBeInTheDocument();
+    expect(screen.getByText('لا توجد إعلانات حديثة')).toBeInTheDocument();
   });
 });

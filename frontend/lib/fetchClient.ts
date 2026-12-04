@@ -130,12 +130,12 @@ async function request(url: string, options: RequestInit = {}): Promise<unknown>
 				continue;
 			}
 
+			// An aborted caller always gets AbortError — never the original
+			// network/5xx error (matches the 401-refresh and sleep() paths).
+			if (options.signal?.aborted) throw createAbortError(options.signal);
+
 			const isRetryable = !status || (status >= 500 && status < 600);
-			if (
-				!canRetryNetworkFailure ||
-				!isRetryable ||
-				options.signal?.aborted
-			) {
+			if (!canRetryNetworkFailure || !isRetryable) {
 				throw error;
 			}
 

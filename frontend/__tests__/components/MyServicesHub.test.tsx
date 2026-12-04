@@ -77,7 +77,9 @@ describe('MyServicesHub', () => {
     expect(screen.getByText('خدمات النور')).toBeInTheDocument();
     expect(screen.getByText('متاح الآن')).toBeInTheDocument();
     expect(screen.getByText(/غزة/)).toBeInTheDocument();
-    expect(screen.getByText('خدمة جديدة')).toBeInTheDocument();
+    // The hub no longer carries a 'خدمة جديدة' CTA; its header actions
+    // are the public profile and settings links.
+    expect(screen.getByText('البروفايل العام')).toBeInTheDocument();
   });
 
   it('shows become-provider card when no provider (404)', () => {
