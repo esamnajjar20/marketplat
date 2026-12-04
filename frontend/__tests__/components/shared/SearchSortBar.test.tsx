@@ -27,16 +27,25 @@ vi.mock('next/navigation', () => ({
   useSearchParams: () => mockSearchParams,
 }));
 
+// useUnifiedFilters navigates via writeClientUrl (window.history.replaceState)
+// and reads the live window.location.search — spy pass-through plus a URL setter.
+const realReplaceState = window.history.replaceState.bind(window.history);
+const historyReplace = vi.spyOn(window.history, 'replaceState');
+function setUrl(url: string) {
+  realReplaceState(null, '', url);
+  mockSearchParams = new URLSearchParams(url.split('?')[1] ?? '');
+}
+
 function paramsFromPush(callIndex = 0) {
-  const nav = mockReplace.mock.calls.length ? mockReplace : mockPush;
-  const url = nav.mock.calls[callIndex][0] as string;
+  const url = historyReplace.mock.calls[callIndex][2] as string;
   return new URLSearchParams(url.split('?')[1]);
 }
 
 describe('SearchSortBar', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    mockSearchParams = new URLSearchParams();
+    historyReplace.mockImplementation(realReplaceState);
+    setUrl('/search');
   });
 
   describe('single mode', () => {
@@ -57,7 +66,7 @@ describe('SearchSortBar', () => {
     });
 
     it('reads the current value from the URL', () => {
-      mockSearchParams = new URLSearchParams({ sort: 'newest' });
+      setUrl('/search?sort=newest');
       render(
         <SearchSortBar
           basePath="/search"
@@ -68,7 +77,7 @@ describe('SearchSortBar', () => {
     });
 
     it('pushes the selected value under paramKey, dropping page, on the given basePath', async () => {
-      mockSearchParams = new URLSearchParams({ page: '3' });
+      setUrl('/search?page=3');
       const user = setupUser();
       render(
         <SearchSortBar
@@ -80,7 +89,7 @@ describe('SearchSortBar', () => {
       await user.click(screen.getByRole('combobox'));
       await user.click(await screen.findByRole('option', { name: 'الأحدث' }));
 
-      const [path] = (mockReplace.mock.calls[0] ?? mockPush.mock.calls[0])[0].split('?');
+      const [path] = (historyReplace.mock.calls[0][2] as string).split('?');
       expect(path).toBe('/search');
       const params = paramsFromPush();
       expect(params.get('sort')).toBe('newest');
@@ -88,7 +97,7 @@ describe('SearchSortBar', () => {
     });
 
     it('preserves other existing params when pushing', async () => {
-      mockSearchParams = new URLSearchParams({ q: 'هاتف', city: 'غزة' });
+      setUrl('/search?q=هاتف&city=غزة');
       const user = setupUser();
       render(
         <SearchSortBar
@@ -117,7 +126,7 @@ describe('SearchSortBar', () => {
       await user.click(screen.getByRole('combobox'));
       await user.click(await screen.findByRole('option', { name: 'الأحدث' }));
 
-      const [path] = (mockReplace.mock.calls[0] ?? mockPush.mock.calls[0])[0].split('?');
+      const [path] = (historyReplace.mock.calls[0][2] as string).split('?');
       expect(path).toBe('/categories/electronics');
     });
   });
@@ -140,7 +149,7 @@ describe('SearchSortBar', () => {
     });
 
     it('reads sortBy/sortOrder from the URL', () => {
-      mockSearchParams = new URLSearchParams({ sortBy: 'price', sortOrder: 'asc' });
+      setUrl('/search?sortBy=price&sortOrder=asc');
       render(
         <SearchSortBar
           basePath="/categories/electronics"
@@ -151,7 +160,7 @@ describe('SearchSortBar', () => {
     });
 
     it('pushes both sortBy and sortOrder, dropping page', async () => {
-      mockSearchParams = new URLSearchParams({ page: '2' });
+      setUrl('/search?page=2');
       const user = setupUser();
       render(
         <SearchSortBar
@@ -181,7 +190,7 @@ describe('SearchSortBar', () => {
       await user.click(screen.getByRole('combobox'));
       await user.click(await screen.findByRole('option', { name: 'السعر (أقل)' }));
 
-      const [path] = (mockReplace.mock.calls[0] ?? mockPush.mock.calls[0])[0].split('?');
+      const [path] = (historyReplace.mock.calls[0][2] as string).split('?');
       expect(path).toBe('/stores');
     });
 

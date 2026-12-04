@@ -137,10 +137,11 @@ describe('BecomeServiceProviderCard', () => {
 
     await fillRequiredFields(user);
 
-    // Enable Saturday (first checkbox), then set its open time past the
+    // Enable Saturday (its day toggle), then set its open time past the
     // default close (17:00) to trigger the per-day validation.
-    const satCheckbox = screen.getAllByRole('checkbox')[0];
-    await user.click(satCheckbox);
+    // WorkingHoursEditor renders day toggles as role="switch" buttons.
+    const satToggle = screen.getByRole('switch', { name: 'السبت — مغلق' });
+    await user.click(satToggle);
     const { fireEvent } = await import('@testing-library/react');
     fireEvent.change(screen.getByLabelText('السبت — وقت الفتح'), { target: { value: '18:00' } });
 

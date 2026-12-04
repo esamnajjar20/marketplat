@@ -36,10 +36,12 @@ describe('WorkingHoursEditor', () => {
     ]);
   });
 
-  it('shows "مغلق" and an unchecked checkbox for a null day', () => {
+  it('shows "مغلق" and an unchecked switch for a null day', () => {
     render(<WorkingHoursEditor value={ALL_CLOSED} onChange={vi.fn()} />);
-    const checkboxes = screen.getAllByRole('checkbox');
-    expect(checkboxes.every((cb) => !(cb as HTMLInputElement).checked)).toBe(true);
+    // Day toggles render as role="switch" buttons with aria-checked.
+    const switches = screen.getAllByRole('switch');
+    expect(switches).toHaveLength(7);
+    expect(switches.every((sw) => sw.getAttribute('aria-checked') === 'false')).toBe(true);
     expect(screen.getAllByText('مغلق')).toHaveLength(7);
   });
 
@@ -57,8 +59,8 @@ describe('WorkingHoursEditor', () => {
     const user = setupUser();
     render(<WorkingHoursEditor value={ALL_CLOSED} onChange={onChange} />);
 
-    const sundayCheckbox = screen.getAllByRole('checkbox')[1]; // sat, sun, ...
-    await user.click(sundayCheckbox);
+    const sundaySwitch = screen.getAllByRole('switch')[1]; // sat, sun, ...
+    await user.click(sundaySwitch);
 
     expect(onChange).toHaveBeenCalledWith({
       ...ALL_CLOSED,
@@ -72,9 +74,9 @@ describe('WorkingHoursEditor', () => {
     const user = setupUser();
     render(<WorkingHoursEditor value={value} onChange={onChange} />);
 
-    // Day order is sat, sun, mon, ... — mon is the third checkbox.
-    const mondayCheckbox = screen.getAllByRole('checkbox')[2];
-    await user.click(mondayCheckbox);
+    // Day order is sat, sun, mon, ... — mon is the third switch.
+    const mondaySwitch = screen.getAllByRole('switch')[2];
+    await user.click(mondaySwitch);
 
     expect(onChange).toHaveBeenCalledWith({ ...value, mon: null });
   });
