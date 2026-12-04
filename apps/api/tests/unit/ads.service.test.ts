@@ -33,7 +33,6 @@ jest.mock('../../src/config/env', () => ({
       poolTimeoutSeconds: 10,
       applicationName: 'jest',
     },
-    redisServices: {},
     cloudinary: { cloudName: 'demo' },
     ads: { maxPerUser: 50, imageLockTtlSeconds: 30 },
     locks: {
