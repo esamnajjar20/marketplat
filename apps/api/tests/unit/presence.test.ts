@@ -18,12 +18,12 @@ describe('presence', () => {
       expect(pipeline.setex).toHaveBeenCalledWith(
         'presence:user-1',
         200,
-        expect.stringMatching(/^\\d{4}-\\d{2}-\\d{2}T/)
+        expect.stringMatching(/^\d{4}-\d{2}-\d{2}T/)
       );
       expect(pipeline.setex).toHaveBeenCalledWith(
         'presence:last-seen:user-1',
         30 * 24 * 60 * 60,
-        expect.stringMatching(/^\\d{4}-\\d{2}-\\d{2}T/)
+        expect.stringMatching(/^\d{4}-\d{2}-\d{2}T/)
       );
       expect(pipeline.exec).toHaveBeenCalledTimes(1);
     });
