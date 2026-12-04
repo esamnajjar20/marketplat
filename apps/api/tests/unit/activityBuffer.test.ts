@@ -1,6 +1,12 @@
 import { UserActivityType } from '@prisma/client';
 import { activityBuffer } from '../../src/modules/engagement/activity/activity.buffer';
 import { redis } from '../../src/config/redis';
+import { evalScript } from '../../src/shared/redis/evalScript';
+
+jest.mock('../../src/shared/redis/evalScript', () => ({
+  evalScript: jest.fn(),
+  hasBufferedWork: jest.fn().mockResolvedValue(false),
+}));
 
 jest.mock('../../src/config/prisma', () => ({
   prisma: {
@@ -14,6 +20,14 @@ jest.mock('../../src/config/prisma', () => ({
 describe('activityBuffer', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    // The global redis test double has no hash commands; add the ones the
+    // inflight-batch protocol uses.
+    Object.assign(redis as any, {
+      hgetall: jest.fn().mockResolvedValue({}),
+      hdel: jest.fn().mockResolvedValue(1),
+      hlen: jest.fn().mockResolvedValue(0),
+      llen: jest.fn().mockResolvedValue(0),
+    });
   });
 
   afterEach(() => {
@@ -63,10 +77,16 @@ describe('activityBuffer', () => {
   });
 
   describe('flush', () => {
-    it('drains buffered entries via LPOP and inserts them with one createMany() call', async () => {
-      const entry = { ...input, createdAt: '2026-08-08T00:00:00.000Z' };
-      jest.spyOn(redis, 'lpop').mockResolvedValue([JSON.stringify(entry)] as any);
+    // flush() now stages a batch atomically via a Lua script (evalScript),
+    // persists it with createMany(skipDuplicates) and acks it with HDEL.
+    const stage = (entries: string[]) => (evalScript as jest.Mock).mockResolvedValue(JSON.stringify(entries));
 
+    beforeEach(() => {
+    });
+
+    it('stages entries via the Lua script and inserts them with one createMany() call', async () => {
+      const entry = { ...input, idempotencyKey: 'idem-1', createdAt: '2026-08-08T00:00:00.000Z' };
+      stage([JSON.stringify(entry)]);
       const prisma = await import('../../src/config/prisma');
       const createMany = jest
         .spyOn(prisma.prisma.userActivity, 'createMany')
@@ -74,7 +94,10 @@ describe('activityBuffer', () => {
 
       await activityBuffer.flush();
 
-      expect(redis.lpop).toHaveBeenCalledWith('activity_buffer:pending', 500);
+      expect(evalScript).toHaveBeenCalledWith(
+        redis, expect.any(String), 2, 'activity_buffer:pending', 'activity_buffer:inflight',
+        expect.any(String), '500'
+      );
       expect(createMany).toHaveBeenCalledWith({
         data: [
           {
@@ -82,44 +105,45 @@ describe('activityBuffer', () => {
             type: input.type,
             title: input.title,
             description: input.description,
+            idempotencyKey: 'idem-1',
             createdAt: new Date(entry.createdAt),
           },
         ],
         skipDuplicates: true,
       });
+      expect(redis.hdel).toHaveBeenCalledWith('activity_buffer:inflight', expect.any(String));
     });
 
-
-    it('does not overlap drains while a previous LPOP is pending', async () => {
-      let resolveLpop!: (value: string[] | null) => void;
-      const lpop = jest.spyOn(redis, 'lpop').mockReturnValue(
-        new Promise<string[] | null>((resolve) => { resolveLpop = resolve; }) as any
+    it('does not overlap drains while a previous stage is pending', async () => {
+      let resolveStage!: (value: string) => void;
+      (evalScript as jest.Mock).mockReturnValue(
+        new Promise<string>((resolve) => { resolveStage = resolve; })
       );
 
       const first = activityBuffer.flush();
       const second = activityBuffer.flush();
-      expect(lpop).toHaveBeenCalledTimes(1);
+      await Promise.resolve();
+      await Promise.resolve();
+      await Promise.resolve();
+      expect(evalScript).toHaveBeenCalledTimes(1);
 
-      resolveLpop(null);
+      resolveStage('[]');
       await Promise.all([first, second]);
     });
 
-    it('restores the safety TTL when a failed batch is re-pushed', async () => {
+    it('keeps the staged batch in the inflight hash when the insert fails', async () => {
       const entry = { ...input, idempotencyKey: 'idem-1', createdAt: '2026-08-08T00:00:00.000Z' };
-      jest.spyOn(redis, 'lpop').mockResolvedValue([JSON.stringify(entry)] as any);
-      const lpush = jest.spyOn(redis, 'lpush').mockResolvedValue(1 as any);
-      const expire = jest.spyOn(redis, 'expire').mockResolvedValue(1 as any);
+      stage([JSON.stringify(entry)]);
       const prisma = await import('../../src/config/prisma');
       jest.spyOn(prisma.prisma.userActivity, 'createMany').mockRejectedValue(new Error('db down'));
 
-      await activityBuffer.flush();
+      await expect(activityBuffer.flush()).resolves.toBeUndefined();
 
-      expect(lpush).toHaveBeenCalledWith('activity_buffer:pending', expect.any(String));
-      expect(expire).toHaveBeenCalledWith('activity_buffer:pending', 24 * 60 * 60);
+      expect(redis.hdel).not.toHaveBeenCalled();
     });
 
     it('does nothing when the buffer is empty', async () => {
-      jest.spyOn(redis, 'lpop').mockResolvedValue(null as any);
+      stage([]);
       const prisma = await import('../../src/config/prisma');
       const createMany = jest.spyOn(prisma.prisma.userActivity, 'createMany');
 
@@ -128,8 +152,11 @@ describe('activityBuffer', () => {
       expect(createMany).not.toHaveBeenCalled();
     });
 
-    it('skips unparseable entries instead of throwing', async () => {
-      jest.spyOn(redis, 'lpop').mockResolvedValue(['not-json', JSON.stringify({ ...input, createdAt: '2026-08-08T00:00:00.000Z' })] as any);
+    it('skips unparseable or incomplete entries instead of throwing', async () => {
+      stage([
+        'not-json',
+        JSON.stringify({ ...input, idempotencyKey: 'idem-2', createdAt: '2026-08-08T00:00:00.000Z' }),
+      ]);
       const prisma = await import('../../src/config/prisma');
       const createMany = jest
         .spyOn(prisma.prisma.userActivity, 'createMany')
@@ -137,7 +164,7 @@ describe('activityBuffer', () => {
 
       await expect(activityBuffer.flush()).resolves.not.toThrow();
       expect(createMany).toHaveBeenCalledWith(
-        expect.objectContaining({ data: expect.arrayContaining([expect.objectContaining({ userId: input.userId })]) })
+        expect.objectContaining({ data: [expect.objectContaining({ userId: input.userId })] })
       );
     });
   });
