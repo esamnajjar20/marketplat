@@ -38,7 +38,7 @@ describe('favoriteListsApi', () => {
     });
 
     const result = await favoriteListsApi.list();
-    expect(apiClient.get).toHaveBeenCalledWith('/favorites/lists');
+    expect(apiClient.get).toHaveBeenCalledWith('/favorites/lists', undefined);
     expect(result).toHaveLength(1);
     expect(result[0].name).toBe('سيارات');
   });

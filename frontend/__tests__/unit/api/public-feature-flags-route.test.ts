@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 const { mockBindingFetch } = vi.hoisted(() => ({ mockBindingFetch: vi.fn() }));
 
@@ -9,7 +9,10 @@ vi.mock('@opennextjs/cloudflare', () => ({
 import { GET } from '@/app/api/public/feature-flags/route';
 
 describe('public feature flags route', () => {
-  beforeEach(() => mockBindingFetch.mockReset());
+  // NOTE: no mockReset/mockClear on the hoisted fetch mock — in this vitest
+  // version a cleared mock that later returns a rejected promise gets that
+  // (handled) rejection reported as an unhandled error and fails the test.
+  // Each test sets its own implementation, which fully overrides the last.
 
   it('reads the filtered public flag snapshot through API_WORKER without a secret', async () => {
     mockBindingFetch.mockResolvedValue(Response.json({ ok: true, flags: { PUBLIC_NEW_HOME: { enabled: true, rolloutPercent: 20 } } }));

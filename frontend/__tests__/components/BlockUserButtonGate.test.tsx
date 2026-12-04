@@ -13,12 +13,14 @@ import { render, screen, cleanup } from '@testing-library/react';
 import { setupUser } from '@/test-support/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { BlockUserButtonGate } from '@/components/profile/BlockUserButtonGate';
-import { useIsUserBlocked } from '@/hooks/queries/useBlockedUsers';
+import { useProfileInteractionState } from '@/hooks/queries/useUsers';
 import { useToggleUserBlock } from '@/hooks/mutations/useBlockedUsersMutations';
 import { useAuthStore } from '@/store/auth.store';
 
-vi.mock('@/hooks/queries/useBlockedUsers', () => ({
-  useIsUserBlocked: vi.fn(),
+// Block status comes from the shared profile-interaction payload
+// (profileState.isBlockedByMe), not a standalone useIsUserBlocked query.
+vi.mock('@/hooks/queries/useUsers', () => ({
+  useProfileInteractionState: vi.fn(),
 }));
 
 vi.mock('@/hooks/mutations/useBlockedUsersMutations', () => ({
@@ -59,7 +61,7 @@ beforeEach(() => {
     mutate: mockToggleBlock,
     isPending: false,
   } as never);
-  vi.mocked(useIsUserBlocked).mockReturnValue(false);
+  vi.mocked(useProfileInteractionState).mockReturnValue({ data: { isBlockedByMe: false } } as never);
   mockAuth({ id: 'user-1' });
 });
 
@@ -115,7 +117,7 @@ describe('BlockUserButtonGate', () => {
   });
 
   it('unblocks immediately without a confirmation dialog when already blocked', async () => {
-    vi.mocked(useIsUserBlocked).mockReturnValue(true);
+    vi.mocked(useProfileInteractionState).mockReturnValue({ data: { isBlockedByMe: true } } as never);
     const user = setupUser();
     renderWithClient(
       <BlockUserButtonGate targetUserId={targetUserId} targetUserName={targetUserName} />,

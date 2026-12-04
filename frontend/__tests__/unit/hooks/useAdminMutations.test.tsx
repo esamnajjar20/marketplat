@@ -287,7 +287,7 @@ describe('useAdminChangeRole (FIX AUDIT-V3-05)', () => {
     act(() => { result.current.mutate({ userId: 'user-1', role: 'USER' }); });
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
 
-    expect(toast.success).toHaveBeenCalledWith('تم تغيير الدور إلى مستخدم عادي');
+    expect(toast.success).toHaveBeenCalledWith('تم تغيير الدور إلى مستخدم'); // ROLE_LABELS_AR.USER = 'مستخدم' (contracts DOMAIN_STATUS_LABELS.role)
   });
 });
 

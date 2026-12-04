@@ -84,7 +84,7 @@ describe('useServiceProvider', () => {
     const { result } = renderHook(() => useServiceProvider('prov-1'), { wrapper: createWrapper() });
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
 
-    expect(serviceProvidersApi.getById).toHaveBeenCalledWith('prov-1');
+    expect(serviceProvidersApi.getById).toHaveBeenCalledWith('prov-1', expect.objectContaining({ signal: expect.anything() }));
     expect(result.current.data).toEqual({ id: 'prov-1' });
   });
 });
@@ -123,7 +123,7 @@ describe('useNearbyServiceProviders', () => {
     const { result } = renderHook(() => useNearbyServiceProviders(params), { wrapper: createWrapper() });
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
 
-    expect(serviceProvidersApi.getNearby).toHaveBeenCalledWith(params);
+    expect(serviceProvidersApi.getNearby).toHaveBeenCalledWith(params, expect.objectContaining({ signal: expect.anything() }));
     expect(result.current.data).toEqual([{ id: 'prov-1', distanceKm: 1.2 }]);
   });
 });
@@ -212,7 +212,7 @@ describe('useServiceReviewsForSeller', () => {
     });
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
 
-    expect(serviceReviewsApi.getForSeller).toHaveBeenCalledWith('seller-1', undefined);
+    expect(serviceReviewsApi.getForSeller).toHaveBeenCalledWith('seller-1', undefined, expect.objectContaining({ signal: expect.anything() }));
     expect(result.current.data).toEqual({ items: [{ id: 'rev-1' }], meta: { total: 1 } });
   });
 });
@@ -232,7 +232,7 @@ describe('useStoreReviews', () => {
     const { result } = renderHook(() => useStoreReviews('store-1'), { wrapper: createWrapper() });
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
 
-    expect(storesApi.getReviews).toHaveBeenCalledWith('store-1', undefined);
+    expect(storesApi.getReviews).toHaveBeenCalledWith('store-1', undefined, expect.objectContaining({ signal: expect.anything() }));
     expect(result.current.data).toEqual({ items: [{ id: 'rev-1' }], meta: { total: 1 } });
   });
 });

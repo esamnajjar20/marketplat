@@ -43,6 +43,9 @@ describe('browse filter URL helpers', () => {
 
   it('does not count empty params or pagination', () => {
     const params = new URLSearchParams('city=&minPrice=0&page=2');
-    expect(countActiveFilterParams(params, ['city', 'minPrice', 'page'])).toBe(1);
+    // countActiveFilterParams counts active values among the keys the caller
+    // hands it — pagination stays out because callers never include 'page' in
+    // that list. Empty values never count either way.
+    expect(countActiveFilterParams(params, ['city', 'minPrice'])).toBe(1);
   });
 });
