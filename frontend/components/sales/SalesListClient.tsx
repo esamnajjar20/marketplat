@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Plus, RefreshCw, ShoppingCart, WalletCards } from 'lucide-react';
 import { Button } from '@/components/shared/ui/Button';
 import { Input } from '@/components/shared/ui/Input';
+import { FilterChipGroup } from '@/components/shared/filters/FilterChipGroup';
 import { SaleCard } from './SaleCard';
 import { POSDialog } from './POSDialog';
 import { AddSaleDialog } from './AddSaleDialog';
@@ -89,16 +90,20 @@ export function SalesListClient() {
           </Button>
         </div>
         <div className="mt-3 space-y-2">
-          <div className="flex gap-1.5 overflow-x-auto" role="group" aria-label="حالة الدفع">
-            {STATUS_FILTERS.map((f) => (
-              <button key={f.key} type="button" aria-pressed={status === f.key} onClick={() => { setStatus(f.key); setPage(1); }} className={`min-h-9 shrink-0 rounded-full border px-3 text-xs font-semibold ${status === f.key ? 'border-primary/30 bg-primary/10 text-primary' : 'text-muted-foreground'}`}>{f.label}</button>
-            ))}
-          </div>
-          <div className="flex gap-1.5 overflow-x-auto" role="group" aria-label="الفترة">
-            {DATE_FILTERS.map((f) => (
-              <button key={f.key} type="button" aria-pressed={dateKey === f.key} onClick={() => { setDateKey(f.key); setPage(1); }} className={`min-h-9 shrink-0 rounded-full border px-3 text-xs font-semibold ${dateKey === f.key ? 'border-primary/30 bg-primary/10 text-primary' : 'text-muted-foreground'}`}>{f.label}</button>
-            ))}
-          </div>
+          <FilterChipGroup
+            label="حالة الدفع"
+            value={status}
+            options={STATUS_FILTERS.map((f) => ({ value: f.key, label: f.label }))}
+            onChange={(next) => { setStatus(next as typeof status); setPage(1); }}
+            optionClassName="min-h-9 px-3 py-1.5"
+          />
+          <FilterChipGroup
+            label="الفترة"
+            value={dateKey}
+            options={DATE_FILTERS.map((f) => ({ value: f.key, label: f.label }))}
+            onChange={(next) => { setDateKey(next as DateFilter); setPage(1); }}
+            optionClassName="min-h-9 px-3 py-1.5"
+          />
         </div>
       </section>
 

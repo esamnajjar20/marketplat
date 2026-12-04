@@ -63,13 +63,13 @@ export function UnifiedProfileSettings() {
         options={TABS.map(({ id, label, icon: Icon }) => ({
           value: id,
           label,
-          icon: <Icon className="h-3.5 w-3.5 shrink-0 opacity-80" aria-hidden="true" />,
+          icon: <Icon className="h-4 w-4" aria-hidden="true" />,
           panelId: `settings-profile-panel-${id}`,
         }))}
         ariaLabel="أقسام الملف"
-        variant="pills"
+        variant="underline"
+        fill
         idPrefix="settings-profile"
-        itemClassName="min-w-fit px-3.5 text-xs font-bold sm:text-sm"
       />
 
       <div role="tabpanel" id={`settings-profile-panel-${active}`} aria-labelledby={`settings-profile-tab-${active}`} key={active}>

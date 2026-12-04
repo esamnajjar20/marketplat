@@ -59,4 +59,19 @@ describe('TabsBar', () => {
     expect(onChange).toHaveBeenCalledWith('three');
     expect(screen.getByRole('tab', { name: 'الثالث' })).toHaveFocus();
   });
+  it('spreads tabs over the full row and pins the strip when fill and sticky are set', () => {
+    render(
+      <TabsBar
+        value="ads"
+        onChange={vi.fn()}
+        options={options}
+        ariaLabel="نوع المحتوى"
+        fill
+        sticky
+      />,
+    );
+
+    expect(screen.getByRole('tablist')).toHaveClass('sticky');
+    expect(screen.getByRole('tab', { name: 'الإعلانات' })).toHaveClass('md:flex-1');
+  });
 });

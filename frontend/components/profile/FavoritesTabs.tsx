@@ -1,6 +1,7 @@
 'use client';
 
 import dynamic from 'next/dynamic';
+import { Megaphone, Package, Store, Wrench, type LucideIcon } from 'lucide-react';
 import { TabsBar } from '@/components/shared/ui/TabsBar';
 import { ROUTES } from '@/lib/constants';
 import { useUnifiedFilters } from '@/hooks/useUnifiedFilters';
@@ -18,11 +19,11 @@ const EntityFavoritesList = dynamic(
 
 type FavoritesTabValue = 'ad' | 'product' | 'store' | 'service';
 
-const TABS: { value: FavoritesTabValue; label: string }[] = [
-  { value: 'ad', label: 'الإعلانات' },
-  { value: 'product', label: 'المنتجات' },
-  { value: 'store', label: 'المتاجر' },
-  { value: 'service', label: 'الخدمات' },
+const TABS: { value: FavoritesTabValue; label: string; Icon: LucideIcon }[] = [
+  { value: 'ad', label: 'الإعلانات', Icon: Megaphone },
+  { value: 'product', label: 'المنتجات', Icon: Package },
+  { value: 'store', label: 'المتاجر', Icon: Store },
+  { value: 'service', label: 'الخدمات', Icon: Wrench },
 ];
 
 /**
@@ -47,9 +48,15 @@ export function FavoritesTabs() {
       <TabsBar
         value={type}
         onChange={handleChange}
-        options={TABS.map((tab) => ({ ...tab, panelId: `favorites-panel-${tab.value}` }))}
+        options={TABS.map(({ Icon, ...tab }) => ({
+          ...tab,
+          icon: <Icon className="h-4 w-4" aria-hidden="true" />,
+          panelId: `favorites-panel-${tab.value}`,
+        }))}
         ariaLabel="نوع المفضلة"
         variant="underline"
+        fill
+        sticky
         idPrefix="favorites-type"
       />
 

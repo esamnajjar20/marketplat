@@ -14,6 +14,7 @@ import IntentPrefetchLink from '@/components/navigation/IntentPrefetchLink';
 import { WifiOff, Trash2, Search } from 'lucide-react';
 import { Button } from '@/components/shared/ui/Button';
 import { Input } from '@/components/shared/ui/Input';
+import { FilterChipGroup } from '@/components/shared/filters/FilterChipGroup';
 import { EmptyState } from '@/components/shared/feedback/EmptyState';
 import { SafeImage } from '@/components/shared/ui/SafeImage';
 import {
@@ -170,29 +171,23 @@ export function SavedOfflineAdsPageClient() {
   return (
     <div className="space-y-4">
       {/* Tabs — filter by entity type */}
-      <div className="flex gap-2 overflow-x-auto overscroll-x-contain" role="group" aria-label="تصفية حسب النوع">
-        {TABS.map((t) => {
+      <FilterChipGroup
+        label="تصفية حسب النوع"
+        value={tab}
+        options={TABS.map((t) => {
           const count = counts[t.id];
-          const disabled = t.id !== 'all' && count === 0;
-          return (
-            <button
-              key={t.id}
-              type="button"
-              onClick={() => setTab(t.id)}
-              disabled={disabled}
-              aria-pressed={tab === t.id}
-              className={`shrink-0 rounded-full border px-3 py-1 text-sm transition-colors ${
-                tab === t.id
-                  ? 'border-primary bg-primary text-primary-foreground shadow-xs'
-                  : 'border-border text-muted-foreground hover:bg-muted'
-              } ${disabled ? 'opacity-40' : ''}`}
-            >
-              {t.label}{' '}
-              <span className="font-mono opacity-80">({count})</span>
-            </button>
-          );
+          return {
+            value: t.id,
+            disabled: t.id !== 'all' && count === 0,
+            label: (
+              <>
+                {t.label} <span className="font-mono opacity-70">({count})</span>
+              </>
+            ),
+          };
         })}
-      </div>
+        onChange={(next) => setTab(next as Tab)}
+      />
 
       <div className="relative">
         <Search className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />

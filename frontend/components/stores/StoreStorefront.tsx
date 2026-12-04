@@ -11,11 +11,11 @@ const StoreProducts = dynamic(
   { loading: () => <SuspenseFallback /> },
 );
 import { StoreReviewButton } from '@/components/stores/StoreReviewButton';
+import { BadgePercent, FolderOpen, Info, Megaphone, Package, Star, type LucideIcon } from 'lucide-react';
 import { TabsBar } from '@/components/shared/ui/TabsBar';
 import { ROUTES } from '@/lib/constants';
 import { getStoreTypePresentation, type StoreWithSellerAndCounts } from '@/types/store.types';
 import { SuspenseFallback } from '@/components/shared/feedback/SuspenseFallback';
-import { ENTITY_TABLIST_STICKY } from '@/components/shared/entity-page/entityPageTokens';
 
 const StoreAds = dynamic(
   () => import('@/components/stores/StoreAds').then((m) => m.StoreAds),
@@ -47,6 +47,15 @@ const TABS: { id: Tab; label: string }[] = [
   { id: 'about', label: 'عن المتجر' },
 ];
 
+const TAB_ICONS: Record<Tab, LucideIcon> = {
+  products: Package,
+  offers: BadgePercent,
+  collections: FolderOpen,
+  ads: Megaphone,
+  reviews: Star,
+  about: Info,
+};
+
 interface Props {
   storeId: string;
   storeName: string;
@@ -75,15 +84,21 @@ export function StoreStorefront({ storeId, storeName, ownerUserId, store }: Prop
       <TabsBar
         value={active}
         onChange={setTab}
-        options={tabs.map(({ id, label }) => ({
-          value: id,
-          label,
-          panelId: `store-panel-${id}`,
-        }))}
+        options={tabs.map(({ id, label }) => {
+          const Icon = TAB_ICONS[id];
+          return {
+            value: id,
+            label,
+            icon: <Icon className="h-4 w-4" aria-hidden="true" />,
+            panelId: `store-panel-${id}`,
+          };
+        })}
         ariaLabel="أقسام المتجر"
         variant="underline"
         idPrefix="store"
-        listClassName={ENTITY_TABLIST_STICKY}
+        fill
+        sticky
+        listClassName="-mx-1 px-1 sm:mx-0"
       />
 
       {active === 'products' && (

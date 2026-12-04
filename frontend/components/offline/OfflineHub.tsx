@@ -676,8 +676,8 @@ export function OfflineHub({ initialTab }: { initialTab: OfflineTab | null }) {
         ariaLabel="أقسام مركز الأوفلاين"
         variant="underline"
         idPrefix="offline"
+        fill
         listClassName="-mx-1 sticky top-2 z-20 mb-5 snap-x snap-mandatory border-[var(--color-border)] bg-[var(--color-page)]/95 dark:border-border dark:bg-background/95 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-        itemClassName="snap-start px-3 text-sm-tight font-semibold"
       />
 
       <div

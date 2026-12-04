@@ -6,6 +6,7 @@ import { signalNavigationStart } from '@/components/shared/NavigationProgress';
 import { AlertTriangle, FileText } from 'lucide-react';
 import { useDebts } from '@/hooks/queries/useDebts';
 import { Button } from '@/components/shared/ui/Button';
+import { FilterChipGroup } from '@/components/shared/filters/FilterChipGroup';
 import { LoadingGate } from '@/components/shared/feedback/LoadingGate';
 import { Skeleton } from '@/components/shared/ui/Skeleton';
 import { buildWhatsAppUrl } from '@/lib/whatsapp';
@@ -61,11 +62,16 @@ export function SalesDebtsSection() {
         </div>
       </div>
 
-      <div className="flex gap-1.5" role="group" aria-label="تصفية الديون">
-        {([[false, 'كل الديون'], [true, 'متأخر فقط']] as const).map(([v, l]) => (
-          <button key={l} type="button" aria-pressed={overdueOnly === v} onClick={() => setOverdueOnly(v)} className={`min-h-9 rounded-full border px-3 text-xs font-semibold ${overdueOnly === v ? 'border-primary/30 bg-primary/10 text-primary' : 'text-muted-foreground'}`}>{l}</button>
-        ))}
-      </div>
+      <FilterChipGroup
+        label="تصفية الديون"
+        value={overdueOnly ? 'overdue' : 'all'}
+        options={[
+          { value: 'all', label: 'كل الديون' },
+          { value: 'overdue', label: 'متأخر فقط' },
+        ]}
+        onChange={(next) => setOverdueOnly(next === 'overdue')}
+        optionClassName="min-h-9 px-3 py-1.5"
+      />
 
       {query.isLoading ? (
         <LoadingGate

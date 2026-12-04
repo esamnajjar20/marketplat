@@ -20,6 +20,7 @@ import {
 } from '@/hooks/mutations/useNotificationMutations';
 import { EmptyState } from '@/components/shared/feedback/EmptyState';
 import { Button } from '@/components/shared/ui/Button';
+import { FilterChipGroup } from '@/components/shared/filters/FilterChipGroup';
 import {
   NOTIFICATION_CATEGORIES,
   groupNotificationsByDay,
@@ -27,7 +28,6 @@ import {
 } from '@/lib/notificationMeta';
 import { ROUTES } from '@/lib/constants';
 import { useOnlineStatus } from '@/hooks/useOnlineStatus';
-import { cn } from '@/lib/utils';
 import type { Notification } from '@/types/notification.types';
 import { onPwaUpdateAvailable } from '@/components/pwa/UpdatePrompt';
 import {
@@ -202,56 +202,25 @@ export function NotificationsPage() {
       )}
 
       {/* فئات */}
-      <div className="flex gap-1.5 overflow-x-auto overscroll-x-contain pb-1 scrollbar-none">
-        {NOTIFICATION_CATEGORIES.map((c) => (
-          <button
-            key={c.id}
-            type="button"
-            aria-pressed={category === c.id}
-            onClick={() => {
-              setCategory(c.id);
-            }}
-            className={cn(
-              'shrink-0 min-h-10 rounded-full border px-3 py-2 text-xs font-medium transition-[background-color,border-color,color,box-shadow] duration-fast',
-              category === c.id
-                ? 'border-primary bg-primary text-primary-foreground'
-                : 'border-border bg-background text-muted-foreground hover:text-foreground',
-            )}
-          >
-            {c.label}
-          </button>
-        ))}
-      </div>
+      <FilterChipGroup
+        label="فئات الإشعارات"
+        value={category}
+        options={NOTIFICATION_CATEGORIES.map((c) => ({ value: c.id, label: c.label }))}
+        onChange={(next) => setCategory(next as NotificationCategoryId)}
+        optionClassName="min-h-10 px-3 py-2"
+      />
 
       {/* الكل / غير مقروء */}
-      <div className="flex gap-1 rounded-xl border bg-muted/40 p-1" role="group" aria-label="تصفية حالة الإشعارات">
-        {(
-          [
-            { id: 'all' as const, label: 'الكل' },
-            {
-              id: 'unread' as const,
-              label: category === 'all' && unreadCount > 0 ? `غير مقروء (${unreadCount})` : 'غير مقروء',
-            },
-          ] as const
-        ).map((t) => (
-          <button
-            key={t.id}
-            type="button"
-            aria-pressed={readTab === t.id}
-            onClick={() => {
-              setReadTab(t.id);
-            }}
-            className={cn(
-              'flex-1 rounded-lg px-3 py-2 text-sm font-medium transition-colors',
-              readTab === t.id
-                ? 'bg-background text-foreground shadow-sm'
-                : 'text-muted-foreground hover:text-foreground',
-            )}
-          >
-            {t.label}
-          </button>
-        ))}
-      </div>
+      <FilterChipGroup
+        label="تصفية حالة الإشعارات"
+        value={readTab}
+        options={[
+          { value: 'all', label: 'الكل' },
+          { value: 'unread', label: category === 'all' && unreadCount > 0 ? `غير مقروء (${unreadCount})` : 'غير مقروء' },
+        ]}
+        onChange={(next) => setReadTab(next as ReadTab)}
+        optionClassName="min-h-10 px-3 py-2"
+      />
 
       {/* PHASE-A: device permission hint when blocked */}
       {pushPerm === 'denied' && (

@@ -1,6 +1,6 @@
 'use client';
 
-import { useId, useRef, type KeyboardEvent, type ReactNode } from 'react';
+import { useEffect, useId, useRef, type KeyboardEvent, type ReactNode } from 'react';
 import { cn } from '@/lib/utils';
 
 export type TabsBarVariant = 'underline' | 'pills' | 'segmented';
@@ -19,6 +19,13 @@ export interface TabsBarProps<T extends string> {
   onChange: (value: T) => void;
   ariaLabel: string;
   variant?: TabsBarVariant;
+  /**
+   * Desktop layout: tabs share the full row width equally (md and up) instead
+   * of clustering at the start. On mobile the strip still scrolls horizontally.
+   */
+  fill?: boolean;
+  /** Keeps the strip pinned under the app header while the page scrolls. */
+  sticky?: boolean;
   idPrefix?: string;
   className?: string;
   listClassName?: string;
@@ -27,6 +34,12 @@ export interface TabsBarProps<T extends string> {
   inactiveItemClassName?: string;
 }
 
+/** Same offset the entity pages (store / profile) use to clear the app header. */
+const STICKY_CLASSES =
+  'sticky top-[var(--protected-header-offset,3.5rem)] z-20 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/85';
+
+const FILL_ITEM_CLASSES = 'md:flex-1';
+
 const VARIANT_CLASSES: Record<TabsBarVariant, {
   list: string;
   item: string;
@@ -34,10 +47,10 @@ const VARIANT_CLASSES: Record<TabsBarVariant, {
   inactive: string;
 }> = {
   underline: {
-    list: 'flex min-w-0 gap-1 overflow-x-auto overscroll-x-contain border-b border-border',
-    item: 'relative inline-flex min-h-[var(--touch-target)] shrink-0 snap-start items-center justify-center gap-2 whitespace-nowrap border-b-2 px-3 py-2 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
+    list: 'flex min-w-0 gap-1 overflow-x-auto overscroll-x-contain border-b border-border [scrollbar-width:none] [&::-webkit-scrollbar]:hidden',
+    item: 'relative inline-flex min-h-[var(--touch-target)] shrink-0 snap-start items-center justify-center gap-2 whitespace-nowrap border-b-[3px] px-3.5 py-3 text-sm-tight font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 md:px-5 md:text-sm',
     active: 'border-primary font-extrabold text-primary',
-    inactive: 'border-transparent text-muted-foreground hover:text-foreground',
+    inactive: 'border-transparent text-muted-foreground hover:bg-muted/50 hover:text-foreground',
   },
   pills: {
     list: 'flex min-w-0 gap-2 overflow-x-auto overscroll-x-contain pb-1',
@@ -64,6 +77,8 @@ export function TabsBar<T extends string>({
   onChange,
   ariaLabel,
   variant = 'underline',
+  fill = false,
+  sticky = false,
   idPrefix,
   className,
   listClassName,
@@ -75,6 +90,21 @@ export function TabsBar<T extends string>({
   const prefix = idPrefix ?? `tabs-${generatedId}`;
   const refs = useRef<Array<HTMLButtonElement | null>>([]);
   const styles = VARIANT_CLASSES[variant];
+  const listRef = useRef<HTMLDivElement | null>(null);
+  const mountedRef = useRef(false);
+
+  // On narrow screens the strip scrolls; keep the active tab visible
+  // (also when it is switched from outside, e.g. via a deep link).
+  useEffect(() => {
+    const list = listRef.current;
+    const active = list?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]');
+    const animate = mountedRef.current;
+    mountedRef.current = true;
+    if (!list || !active || list.scrollWidth <= list.clientWidth) return;
+    // scrollIntoView handles RTL scroll origins; block:'nearest' never moves the page vertically.
+    // First paint (deep link) jumps instantly; later changes animate.
+    active.scrollIntoView?.({ inline: 'center', block: 'nearest', behavior: animate ? 'smooth' : 'auto' });
+  }, [value]);
 
   function handleKeyDown(event: KeyboardEvent<HTMLButtonElement>, index: number) {
     const direction = event.currentTarget.closest('[dir]')?.getAttribute('dir') ?? 'rtl';
@@ -100,11 +130,12 @@ export function TabsBar<T extends string>({
 
   return (
     <div
+      ref={listRef}
       role="tablist"
       aria-label={ariaLabel}
       aria-orientation="horizontal"
       data-tabs-variant={variant}
-      className={cn(styles.list, className, listClassName)}
+      className={cn(styles.list, sticky && STICKY_CLASSES, className, listClassName)}
     >
       {options.map((option, index) => {
         const selected = option.value === value;
@@ -125,6 +156,7 @@ export function TabsBar<T extends string>({
             onClick={() => onChange(option.value)}
             className={cn(
               styles.item,
+              fill && FILL_ITEM_CLASSES,
               selected ? styles.active : styles.inactive,
               itemClassName,
               selected ? activeItemClassName : inactiveItemClassName,

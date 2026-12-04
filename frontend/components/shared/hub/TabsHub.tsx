@@ -137,8 +137,10 @@ export function TabsHub<T extends string>({
         })}
         ariaLabel={tabListLabel}
         variant="underline"
+        fill
+        sticky
         idPrefix={idPrefix}
-        listClassName="-mx-1 sticky top-16 z-30 mb-5 snap-x snap-mandatory border-border bg-background/95 px-1 py-1 backdrop-blur supports-[backdrop-filter]:bg-background/85 [scrollbar-width:thin] sm:mb-6 lg:-mx-2 lg:px-2"
+        listClassName="-mx-1 top-16 z-30 mb-5 snap-x snap-mandatory border-border bg-background/95 px-1 py-1 backdrop-blur supports-[backdrop-filter]:bg-background/85 [scrollbar-width:thin] sm:mb-6 lg:-mx-2 lg:px-2"
         itemClassName="snap-start px-3 py-2.5 text-sm-tight font-bold sm:px-3.5"
       />
 

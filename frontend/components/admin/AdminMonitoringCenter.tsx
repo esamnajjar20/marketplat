@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
+import { TabsBar } from '@/components/shared/ui/TabsBar';
 import { AdminSystemHealth } from '@/components/admin/AdminSystemHealth';
 import { AdminDataIntegrityPanel } from '@/components/admin/AdminDataIntegrityPanel';
 import { AdminSystemTools } from '@/components/admin/AdminSystemTools';
@@ -201,21 +202,23 @@ export function AdminMonitoringCenter() {
 
       <NetworkStatusBanner />
 
-      <nav aria-label="أقسام المراقبة والتشخيص" className="grid grid-cols-2 gap-2 rounded-2xl border bg-card p-2 sm:grid-cols-3 xl:grid-cols-7">
-        {[
-          { id: 'overview', label: 'نظرة عامة', icon: Gauge },
-          { id: 'server', label: 'الخادم والتنبيهات', icon: Server },
-          { id: 'health', label: 'صحة الخدمات', icon: Activity },
-          { id: 'integrity', label: 'سلامة البيانات', icon: ShieldCheck },
-          { id: 'network', label: 'طلبات الشبكة', icon: Network },
-          { id: 'errors', label: 'الأخطاء', icon: CircleAlert },
-          { id: 'console', label: 'الكونسول', icon: Terminal },
-        ].map(({ id, label, icon: TabIcon }) => (
-          <button key={id} type="button" onClick={() => setActiveTab(id as typeof activeTab)} aria-pressed={activeTab === id} className={`flex min-h-11 items-center justify-center gap-2 rounded-xl px-3 py-2 text-sm font-medium transition-colors ${activeTab === id ? 'bg-primary text-primary-foreground shadow-sm' : 'text-muted-foreground hover:bg-muted hover:text-foreground'}`}>
-            <TabIcon className="h-4 w-4 shrink-0" />{label}
-          </button>
-        ))}
-      </nav>
+      <TabsBar<typeof activeTab>
+        value={activeTab}
+        onChange={setActiveTab}
+        options={[
+          { value: 'overview', label: 'نظرة عامة', icon: <Gauge className="h-4 w-4" aria-hidden="true" /> },
+          { value: 'server', label: 'الخادم والتنبيهات', icon: <Server className="h-4 w-4" aria-hidden="true" /> },
+          { value: 'health', label: 'صحة الخدمات', icon: <Activity className="h-4 w-4" aria-hidden="true" /> },
+          { value: 'integrity', label: 'سلامة البيانات', icon: <ShieldCheck className="h-4 w-4" aria-hidden="true" /> },
+          { value: 'network', label: 'طلبات الشبكة', icon: <Network className="h-4 w-4" aria-hidden="true" /> },
+          { value: 'errors', label: 'الأخطاء', icon: <CircleAlert className="h-4 w-4" aria-hidden="true" /> },
+          { value: 'console', label: 'الكونسول', icon: <Terminal className="h-4 w-4" aria-hidden="true" /> },
+        ]}
+        ariaLabel="أقسام المراقبة والتشخيص"
+        variant="underline"
+        fill
+        idPrefix="admin-monitoring"
+      />
 
       {activeTab === 'overview' && <div className="space-y-4">
       <section aria-label="ملخص المراقبة" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
