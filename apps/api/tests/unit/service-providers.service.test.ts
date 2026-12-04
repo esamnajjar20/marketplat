@@ -20,7 +20,7 @@ jest.mock('../../src/modules/services/service-reviews/service-reviews.repository
 jest.mock('../../src/modules/identity/sellers/sellers.repository');
 jest.mock('../../src/shared/locks/serviceProviderLock');
 jest.mock('../../src/config/prisma', () => ({
-  prisma: { $transaction: jest.fn() },
+  prisma: { $transaction: jest.fn(), user: { findUnique: jest.fn() } },
 }));
 jest.mock('../../src/shared/cache/publicListCache', () => ({
   cachedPublicList: jest.fn((_ns: string, _query: unknown, fetcher: () => Promise<unknown>) =>
@@ -282,7 +282,8 @@ describe('serviceProvidersService', () => {
     // undefined (reading 'filter')"). getPublicServiceProvider now also
     // fetches the provider's ACTIVE listings and attaches them.
     it('returns the provider (with seller) plus its ACTIVE listings when found', async () => {
-      const withSeller = { ...mockProvider, sellerProfile: { id: 'seller-profile-1', suspended: false } };
+      const withSeller = { ...mockProvider, sellerProfile: { id: 'seller-profile-1', userId: 'owner-1', suspended: false } };
+      (prisma.user.findUnique as jest.Mock).mockResolvedValue({ isActive: true });
       const activeListings = [{ id: 'listing-1', status: 'ACTIVE' }] as any;
       (serviceProvidersRepository.findPublicById as jest.Mock).mockResolvedValue(withSeller);
       (serviceListingsRepository.findManyByProviderId as jest.Mock).mockResolvedValue({
@@ -309,12 +310,12 @@ describe('serviceProvidersService', () => {
     // SEC-see getPublicServiceProvider's comment — a
     // suspended seller's provider must 404 here even though
     // findPublicById itself has no way to filter for it.
-    it('throws NotFoundError when the seller is suspended', async () => {
+    it('throws ForbiddenError when the seller is suspended', async () => {
       const suspended = { ...mockProvider, sellerProfile: { id: 'seller-profile-1', suspended: true } };
       (serviceProvidersRepository.findPublicById as jest.Mock).mockResolvedValue(suspended);
 
       await expect(serviceProvidersService.getPublicServiceProvider('provider-1')).rejects.toThrow(
-        NotFoundError
+        ForbiddenError
       );
       expect(serviceListingsRepository.findManyByProviderId).not.toHaveBeenCalled();
     });
