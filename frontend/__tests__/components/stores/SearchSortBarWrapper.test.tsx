@@ -13,18 +13,22 @@ import { setupUser } from '@/test-support/user-event';
 import { SearchSortBarWrapper } from '@/components/stores/SearchSortBarWrapper';
 import { ROUTES } from '@/lib/constants';
 
-const mockPush = vi.fn();
-let mockSearchParams = new URLSearchParams();
+// Navigation now goes through useUnifiedFilters(mode: 'replace') →
+// writeClientUrl → window.history.replaceState, which reads the LIVE
+// window.location.search when merging params.
+const historyReplace = vi.spyOn(window.history, 'replaceState').mockImplementation(() => {});
 
-vi.mock('next/navigation', () => ({
-  useRouter: () => ({ push: mockPush, replace: mockPush }),
-  useSearchParams: () => mockSearchParams,
-}));
+function setSearch(query: string) {
+  // Set the real address bar via pushState — replaceState is the spied no-op
+  // (component mode: 'replace'), so it cannot move the location.
+  window.history.pushState({}, '', `/stores${query ? `?${query}` : ''}`);
+}
 
 describe('SearchSortBarWrapper (stores)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    mockSearchParams = new URLSearchParams();
+    historyReplace.mockClear();
+    setSearch('');
   });
 
   it('defaults to newest (createdAt_desc) when no sort params are set', () => {
@@ -33,14 +37,14 @@ describe('SearchSortBarWrapper (stores)', () => {
   });
 
   it('sets sortBy/sortOrder and drops page on ROUTES.stores when a sort option is picked', async () => {
-    mockSearchParams = new URLSearchParams({ page: '3' });
+    setSearch('page=3');
     const user = setupUser();
     render(<SearchSortBarWrapper />);
 
     await user.click(screen.getByRole('combobox'));
     await user.click(await screen.findByRole('option', { name: 'الاسم (أ-ي)' }));
 
-    const url = mockPush.mock.calls[0][0] as string;
+    const url = String(historyReplace.mock.calls.at(-1)?.[2]);
     expect(url.startsWith(ROUTES.stores)).toBe(true);
     const params = new URLSearchParams(url.split('?')[1]);
     expect(params.get('sortBy')).toBe('name');
@@ -49,14 +53,14 @@ describe('SearchSortBarWrapper (stores)', () => {
   });
 
   it('preserves other existing params (e.g. search, city) when pushing', async () => {
-    mockSearchParams = new URLSearchParams({ search: 'أثاث', city: 'غزة' });
+    setSearch('search=أثاث&city=غزة');
     const user = setupUser();
     render(<SearchSortBarWrapper />);
 
     await user.click(screen.getByRole('combobox'));
     await user.click(await screen.findByRole('option', { name: 'الاسم (أ-ي)' }));
 
-    const params = new URLSearchParams((mockPush.mock.calls[0][0] as string).split('?')[1]);
+    const params = new URLSearchParams(String(historyReplace.mock.calls.at(-1)?.[2]).split('?')[1]);
     expect(params.get('search')).toBe('أثاث');
     expect(params.get('city')).toBe('غزة');
   });

@@ -10,7 +10,7 @@ import { screen } from '@testing-library/react';
 import { setupUser } from '@/test-support/user-event';
 import { NotificationsPage } from '@/components/notifications/NotificationsPage';
 import {
-  useMyNotifications,
+  useInfiniteMyNotifications,
   useUnreadNotificationCount,
 } from '@/hooks/queries/useNotifications';
 import {
@@ -23,7 +23,7 @@ import { useOnlineStatus } from '@/hooks/useOnlineStatus';
 import type { Notification } from '@/types/notification.types';
 
 vi.mock('@/hooks/queries/useNotifications', () => ({
-  useMyNotifications: vi.fn(),
+  useInfiniteMyNotifications: vi.fn(),
   useUnreadNotificationCount: vi.fn(),
 }));
 
@@ -82,16 +82,21 @@ function mockPage({
     data: unreadCount,
   } as never);
 
-  vi.mocked(useMyNotifications).mockReturnValue({
+  // The page now consumes the infinite query: data is paginated ({pages}),
+  // and hasNextPage/fetchNextPage/isFetchingNextPage come from the hook.
+  vi.mocked(useInfiniteMyNotifications).mockReturnValue({
     data: {
-      items,
-      meta: { hasNextPage, totalPages: hasNextPage ? 2 : 1 },
+      pages: [{ items, meta: { hasNextPage, totalPages: hasNextPage ? 2 : 1 } }],
+      pageParams: [1],
     },
     isLoading,
     isFetching: false,
+    isFetchingNextPage: false,
     isError,
     refetch: mockRefetch,
     dataUpdatedAt: Date.now(),
+    hasNextPage,
+    fetchNextPage: vi.fn(),
   } as never);
 
   vi.mocked(useMarkNotificationRead).mockReturnValue({
@@ -139,7 +144,7 @@ describe('NotificationsPage', () => {
 
     await user.click(screen.getAllByRole('button', { name: /غير مقروء/ })[0]);
 
-    expect(vi.mocked(useMyNotifications).mock.calls.some(([params]) => params?.unreadOnly === true)).toBe(true);
+    expect(vi.mocked(useInfiniteMyNotifications).mock.calls.some(([params]) => params?.unreadOnly === true)).toBe(true);
   });
 
   it('keeps consecutive similar notifications individually actionable', () => {

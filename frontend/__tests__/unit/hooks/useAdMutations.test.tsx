@@ -186,7 +186,7 @@ describe('useMarkAsSold', () => {
   });
 
   it('shows an error toast on failure', async () => {
-    (adsApi.markAsSold as ReturnType<typeof vi.fn>).mockRejectedValue({ isAxiosError: true, response: { status: 500, data: { message: 'Server error' } } });
+    (adsApi.markAsSold as ReturnType<typeof vi.fn>).mockRejectedValue({ isAxiosError: true, response: { status: 400, data: { message: 'Server error' } } }) // 500 is retryable → soft-draft path, no toast.error;
     const { wrapper } = createWrapper();
 
     const { result } = renderHook(() => useMarkAsSold(), { wrapper });
@@ -278,14 +278,14 @@ describe('useCreateAd', () => {
     const invalidatedKeys = invalidateSpy.mock.calls.map((c) => JSON.stringify((c[0] as { queryKey: unknown }).queryKey));
     expect(invalidatedKeys.some((k) => k === JSON.stringify(queryKeys.ads.listRoot()))).toBe(true);
     expect(toast.success).toHaveBeenCalledWith(
-      'تم نشر الإعلان بنجاح',
+      'تم نشر إعلانك',
       expect.objectContaining({ description: expect.any(String) }),
     );
     expect(mockPush).toHaveBeenCalledWith('/ads/ad-new?published=1');
   });
 
   it('shows an error toast and does not navigate on failure', async () => {
-    (adsApi.create as ReturnType<typeof vi.fn>).mockRejectedValue({ isAxiosError: true, response: { status: 500, data: { message: 'Upload failed' } } });
+    (adsApi.create as ReturnType<typeof vi.fn>).mockRejectedValue({ isAxiosError: true, response: { status: 400, data: { message: 'Upload failed' } } }) // 500 is retryable → soft-draft path, no toast.error;
     const { wrapper } = createWrapper();
 
     const { result } = renderHook(() => useCreateAd(), { wrapper });
@@ -426,7 +426,7 @@ describe('useUpdateAd', () => {
   });
 
   it('shows an error toast on failure', async () => {
-    (adsApi.update as ReturnType<typeof vi.fn>).mockRejectedValue({ isAxiosError: true, response: { status: 500, data: { message: 'Server error' } } });
+    (adsApi.update as ReturnType<typeof vi.fn>).mockRejectedValue({ isAxiosError: true, response: { status: 400, data: { message: 'Server error' } } }) // 500 is retryable → soft-draft path, no toast.error;
     const { wrapper } = createWrapper();
 
     const { result } = renderHook(() => useUpdateAd('ad-1'), { wrapper });
@@ -501,7 +501,7 @@ describe('useAddAdImages', () => {
   });
 
   it('shows an error toast on failure', async () => {
-    (adsApi.addImages as ReturnType<typeof vi.fn>).mockRejectedValue({ isAxiosError: true, response: { status: 500, data: { message: 'Upload failed' } } });
+    (adsApi.addImages as ReturnType<typeof vi.fn>).mockRejectedValue({ isAxiosError: true, response: { status: 400, data: { message: 'Upload failed' } } }) // 500 is retryable → soft-draft path, no toast.error;
     const { wrapper } = createWrapper();
 
     const { result } = renderHook(() => useAddAdImages(), { wrapper });

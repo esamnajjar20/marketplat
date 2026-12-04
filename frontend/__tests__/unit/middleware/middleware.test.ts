@@ -301,10 +301,12 @@ describe('middleware — MRT-03 role cookie is not a security boundary', () => {
 // ── Public HTML vs. Next.js Flight cache isolation ──────────────────
 
 describe('middleware — RSC responses never receive shared HTML cache policy', () => {
-  it('keeps public document HTML cache tiers for ordinary browser navigations', () => {
+  it('marks public document HTML no-store for ordinary browser navigations', () => {
+    // Legacy shared HTML tiers were removed: every rendered document carries
+    // a fresh CSP nonce, so public HTML is explicitly no-store.
     const response = middleware(makeRequest('/ads/example-ad'));
-    expect(response.headers.get('Cache-Control')).toContain('s-maxage=120');
-    expect(response.headers.get('CDN-Cache-Control')).toBeNull();
+    expect(response.headers.get('Cache-Control')).toBe('private, no-store, max-age=0, must-revalidate');
+    expect(response.headers.get('CDN-Cache-Control')).toBe('no-store');
   });
 
   it('marks RSC Flight requests no-store even on public detail routes', () => {
@@ -354,16 +356,16 @@ describe('middleware — protected HTML routes stay out of shared caches', () =>
     });
   }
 
-  it('keeps a public ad detail eligible for its short shared HTML tier', () => {
+  it('keeps a public ad detail out of shared caches (no-store HTML)', () => {
     const response = middleware(makeRequest('/ads/example-ad'));
-    expect(response.headers.get('Cache-Control')).toContain('public');
-    expect(response.headers.get('Cache-Control')).toContain('s-maxage=120');
+    expect(response.headers.get('Cache-Control')).toBe('private, no-store, max-age=0, must-revalidate');
+    expect(response.headers.get('Cache-Control')).not.toContain('s-maxage');
   });
 
-  it('keeps a public request detail eligible for its short shared HTML tier', () => {
+  it('keeps a public request detail out of shared caches (no-store HTML)', () => {
     const response = middleware(makeRequest('/requests/example-request'));
-    expect(response.headers.get('Cache-Control')).toContain('public');
-    expect(response.headers.get('Cache-Control')).toContain('s-maxage=120');
+    expect(response.headers.get('Cache-Control')).toBe('private, no-store, max-age=0, must-revalidate');
+    expect(response.headers.get('Cache-Control')).not.toContain('s-maxage');
   });
 });
 

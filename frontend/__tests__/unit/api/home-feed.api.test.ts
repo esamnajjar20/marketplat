@@ -18,17 +18,24 @@ describe('homeFeedApi', () => {
 
   it('personalised feed hits /home/feed', async () => {
     await homeFeedApi.get({ city: 'غزة' });
-    expect(apiClient.get).toHaveBeenCalledWith('/home/feed', { params: { city: 'غزة' } });
+    // Params are built via buildFilterParams → URLSearchParams.
+    const config = vi.mocked(apiClient.get).mock.calls[0][1] as { params: URLSearchParams };
+    expect(vi.mocked(apiClient.get).mock.calls[0][0]).toBe('/home/feed');
+    expect(config.params).toBeInstanceOf(URLSearchParams);
+    expect(config.params.get('city')).toBe('غزة');
   });
 
   it('guest feed hits /home/static', async () => {
     await homeFeedApi.getStatic({ city: 'غزة' });
-    expect(apiClient.get).toHaveBeenCalledWith('/home/static', { params: { city: 'غزة' } });
+    const config = vi.mocked(apiClient.get).mock.calls[0][1] as { params: URLSearchParams };
+    expect(vi.mocked(apiClient.get).mock.calls[0][0]).toBe('/home/static');
+    expect(config.params.get('city')).toBe('غزة');
   });
 
   it.each(['get', 'getStatic'] as const)('%s sends city=__ALL__ when "كل المدن" is chosen', async (fn) => {
     await homeFeedApi[fn]({ city: 'غزة', explicitAll: true });
-    expect(vi.mocked(apiClient.get).mock.calls[0][1]).toEqual({ params: { city: '__ALL__' } });
+    const config = vi.mocked(apiClient.get).mock.calls[0][1] as { params: URLSearchParams };
+    expect(config.params.get('city')).toBe('__ALL__');
   });
 
   it.each(['get', 'getStatic'] as const)('%s omits params when no city is chosen', async (fn) => {
