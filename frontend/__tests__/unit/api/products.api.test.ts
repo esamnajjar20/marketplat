@@ -1,18 +1,17 @@
 /**
  * __tests__/unit/api/products.api.test.ts
  *
- * Coverage targets (same style as ads.api.test.ts's FormData
- * construction tests — products.create() has real branching logic,
- * not a thin wrapper, and none of it is exercised by hook tests that
- * mock the whole products.api module):
+ * Coverage targets (same style as ads.api.test.ts's direct-upload
+ * contract tests — products.create() has real branching logic, not a
+ * thin wrapper, and none of it is exercised by hook tests that mock
+ * the whole products.api module):
  *
- *  - create() FormData construction: scalars coerced to strings,
- *    optional fields (discountPrice/wholesalePrice/wholesaleMinQty/
- *    availability) omitted entirely when undefined, each image
- *    appended as a separate 'images' entry, multipart Content-Type
- *    header set
- *  - create()'s onUploadProgress wiring: the percent math and the
- *    "no callback → no onUploadProgress key at all" case
+ *  - create()/addImages() direct upload contract: image bytes go
+ *    straight to Cloudinary via uploadImagesDirect() (since 9c1837a5,
+ *    atomic direct upload intents) and the API receives JSON with the
+ *    returned public IDs under directImagePublicIds
+ *  - create()'s onUploadProgress wiring: forwarded to the direct
+ *    upload and reported as 100 once the request completes
  *  - update() sends plain JSON (not FormData) with no images field
  *  - every other endpoint's exact path/method (regression guard
  *    against typos like '/products/mine' instead of '/products/me')
@@ -23,12 +22,16 @@ import { productsApi } from '@/api/products.api';
 import { apiClient } from '@/api/client';
 import type { CreateProductPayload } from '@/types/product.types';
 
+const mocks = vi.hoisted(() => ({ uploadImagesDirect: vi.fn() }));
+
+vi.mock('@/api/direct-upload', () => ({ uploadImagesDirect: mocks.uploadImagesDirect }));
 vi.mock('@/api/client', () => ({
   apiClient: { get: vi.fn(), post: vi.fn(), patch: vi.fn(), delete: vi.fn() },
 }));
 
 beforeEach(() => {
   vi.clearAllMocks();
+  mocks.uploadImagesDirect.mockResolvedValue([]);
   (apiClient.post as ReturnType<typeof vi.fn>).mockResolvedValue({ data: { success: true, data: {} } });
 });
 
@@ -47,49 +50,47 @@ function makePayload(overrides: Partial<CreateProductPayload> = {}): CreateProdu
   };
 }
 
-describe('productsApi.create — FormData construction', () => {
-  it('appends every scalar field, coercing numbers to strings', async () => {
+describe('productsApi.create — direct upload contract', () => {
+  it('uploads the images via uploadImagesDirect with the products purpose', async () => {
+    const images = [makeFile('a.jpg'), makeFile('b.jpg')];
+    mocks.uploadImagesDirect.mockResolvedValue(['id-a', 'id-b']);
+
+    await productsApi.create(makePayload({ images }));
+
+    expect(mocks.uploadImagesDirect).toHaveBeenCalledWith(images, 'products', undefined);
+  });
+
+  it('POSTs JSON (not FormData) with the returned public IDs under directImagePublicIds', async () => {
+    mocks.uploadImagesDirect.mockResolvedValue(['id-a']);
+
     await productsApi.create(makePayload({ price: 199.5 }));
 
-    const form = (apiClient.post as ReturnType<typeof vi.fn>).mock.calls[0][1] as FormData;
-    expect(form.get('categoryId')).toBe('cat-1');
-    expect(form.get('name')).toBe('خلاط كهربائي');
-    expect(form.get('price')).toBe('199.5');
+    const body = (apiClient.post as ReturnType<typeof vi.fn>).mock.calls[0][1];
+    expect(body instanceof FormData).toBe(false);
+    expect(body).toMatchObject({
+      categoryId: 'cat-1',
+      name: 'خلاط كهربائي',
+      price: 199.5,
+      directImagePublicIds: ['id-a'],
+    });
+    expect(body).not.toHaveProperty('images');
   });
 
-  it('appends each file in images as a separate entry under the same key', async () => {
-    await productsApi.create(makePayload({ images: [makeFile('a.jpg'), makeFile('b.jpg')] }));
-
-    const form = (apiClient.post as ReturnType<typeof vi.fn>).mock.calls[0][1] as FormData;
-    const entries = form.getAll('images');
-    expect(entries).toHaveLength(2);
-    expect((entries[0] as File).name).toBe('a.jpg');
-    expect((entries[1] as File).name).toBe('b.jpg');
-  });
-
-  it('omits discountPrice/wholesalePrice/wholesaleMinQty/availability entirely when undefined', async () => {
-    await productsApi.create(makePayload());
-
-    const form = (apiClient.post as ReturnType<typeof vi.fn>).mock.calls[0][1] as FormData;
-    expect(form.has('discountPrice')).toBe(false);
-    expect(form.has('wholesalePrice')).toBe(false);
-    expect(form.has('wholesaleMinQty')).toBe(false);
-    expect(form.has('availability')).toBe(false);
-  });
-
-  it('includes discountPrice/wholesalePrice/wholesaleMinQty/availability when provided', async () => {
+  it('passes optional fields (discountPrice/wholesalePrice/wholesaleMinQty/availability) through when provided', async () => {
     await productsApi.create(makePayload({
       discountPrice: 120, wholesalePrice: 100, wholesaleMinQty: 10, availability: 'LIMITED',
     }));
 
-    const form = (apiClient.post as ReturnType<typeof vi.fn>).mock.calls[0][1] as FormData;
-    expect(form.get('discountPrice')).toBe('120');
-    expect(form.get('wholesalePrice')).toBe('100');
-    expect(form.get('wholesaleMinQty')).toBe('10');
-    expect(form.get('availability')).toBe('LIMITED');
+    const body = (apiClient.post as ReturnType<typeof vi.fn>).mock.calls[0][1];
+    expect(body).toMatchObject({
+      discountPrice: 120,
+      wholesalePrice: 100,
+      wholesaleMinQty: 10,
+      availability: 'LIMITED',
+    });
   });
 
-  it('does not set Content-Type (browser/axios add multipart boundary)', async () => {
+  it('does not set a Content-Type header (JSON is the client default)', async () => {
     await productsApi.create(makePayload());
     const config = (apiClient.post as ReturnType<typeof vi.fn>).mock.calls[0][2];
     expect(config.headers?.['Content-Type']).toBeUndefined();
@@ -97,33 +98,21 @@ describe('productsApi.create — FormData construction', () => {
 
   it('POSTs to /products', async () => {
     await productsApi.create(makePayload());
-    expect(apiClient.post).toHaveBeenCalledWith('/products', expect.any(FormData), expect.any(Object));
+    expect(apiClient.post).toHaveBeenCalledWith('/products', expect.any(Object), expect.any(Object));
   });
 
-  it('does not set onUploadProgress in the config when no callback is passed', async () => {
-    await productsApi.create(makePayload());
-    const config = (apiClient.post as ReturnType<typeof vi.fn>).mock.calls[0][2];
-    expect(config.onUploadProgress).toBeUndefined();
-  });
-
-  it('wires onUploadProgress to report a rounded percentage of loaded/total', async () => {
+  it('forwards the caller progress callback to the direct upload', async () => {
     const onProgress = vi.fn();
     await productsApi.create(makePayload(), onProgress);
 
-    const config = (apiClient.post as ReturnType<typeof vi.fn>).mock.calls[0][2];
-    expect(typeof config.onUploadProgress).toBe('function');
-
-    config.onUploadProgress({ loaded: 50, total: 200 });
-    expect(onProgress).toHaveBeenCalledWith(25);
+    expect(mocks.uploadImagesDirect).toHaveBeenCalledWith(expect.any(Array), 'products', onProgress);
   });
 
-  it('reports 0 progress when the event has no total (upload length not known yet)', async () => {
+  it('reports 100 on the caller progress callback after the request completes', async () => {
     const onProgress = vi.fn();
     await productsApi.create(makePayload(), onProgress);
 
-    const config = (apiClient.post as ReturnType<typeof vi.fn>).mock.calls[0][2];
-    config.onUploadProgress({ loaded: 50, total: 0 });
-    expect(onProgress).toHaveBeenCalledWith(0);
+    expect(onProgress).toHaveBeenLastCalledWith(100);
   });
 });
 
@@ -138,25 +127,26 @@ describe('productsApi.update — plain JSON, no images field', () => {
   });
 });
 
-describe('productsApi.addImages — FormData construction (Gap #3 fix)', () => {
-  it('appends every file under the "images" key', async () => {
-    await productsApi.addImages('p-1', [makeFile('x.jpg'), makeFile('y.jpg')]);
+describe('productsApi.addImages — direct upload contract (Gap #3 fix)', () => {
+  it('uploads the files directly and POSTs the returned public IDs to /products/:id/images', async () => {
+    const files = [makeFile('x.jpg'), makeFile('y.jpg')];
+    mocks.uploadImagesDirect.mockResolvedValue(['id-x', 'id-y']);
 
-    const form = (apiClient.post as ReturnType<typeof vi.fn>).mock.calls[0][1] as FormData;
-    const entries = form.getAll('images');
-    expect(entries).toHaveLength(2);
-    expect((entries[0] as File).name).toBe('x.jpg');
-    expect((entries[1] as File).name).toBe('y.jpg');
-  });
+    await productsApi.addImages('p-1', files);
 
-  it('POSTs to /products/:id/images without a hard-coded Content-Type header', async () => {
-    await productsApi.addImages('p-1', [makeFile('x.jpg')]);
-
+    expect(mocks.uploadImagesDirect).toHaveBeenCalledWith(files, 'products', undefined);
     expect(apiClient.post).toHaveBeenCalledWith(
       '/products/p-1/images',
-      expect.any(FormData),
-      expect.objectContaining({ onUploadProgress: undefined }),
+      { directImagePublicIds: ['id-x', 'id-y'] },
     );
+  });
+
+  it('forwards the progress callback to the direct upload and reports 100 at the end', async () => {
+    const onProgress = vi.fn();
+    await productsApi.addImages('p-1', [makeFile('x.jpg')], onProgress);
+
+    expect(mocks.uploadImagesDirect).toHaveBeenCalledWith(expect.any(Array), 'products', onProgress);
+    expect(onProgress).toHaveBeenLastCalledWith(100);
   });
 });
 
