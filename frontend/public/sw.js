@@ -1255,8 +1255,11 @@ async function cacheVisitedDocumentShellInternal(url, htmlCache, documentRespons
     const staticCache = await caches.open(STATIC_CACHE);
     const missing = [];
     const alreadyCached = [];
-    for (const assetUrl of assetUrls) {
-      const existing = await staticCache.match(assetUrl);
+    // PERF: match بالتوازي، ولا نعيد كتابة الملفات الموجودة والصالحة.
+    const existingAssets = await Promise.all(assetUrls.map((assetUrl) => staticCache.match(assetUrl)));
+    for (let i = 0; i < assetUrls.length; i += 1) {
+      const assetUrl = assetUrls[i];
+      const existing = existingAssets[i];
       if (isUsableStaticAssetResponse(assetUrl, existing)) alreadyCached.push({ assetUrl, asset: existing });
       else {
         if (existing) await staticCache.delete(assetUrl);
@@ -1274,7 +1277,9 @@ async function cacheVisitedDocumentShellInternal(url, htmlCache, documentRespons
       downloaded.push(...batch);
     }
 
-    for (const item of [...alreadyCached, ...downloaded]) {
+    // PERF: الملفات الموجودة (alreadyCached) سليمة ومخزّنة أصلًا؛ إعادة put لها
+    // كانت تعيد قراءة وكتابة كل chunk عند كل زيارة. نكتب ما نزلناه الآن فقط.
+    for (const item of downloaded) {
       await putTimestamped(staticCache, item.assetUrl, item.asset, 'visit-asset');
     }
     const recovering = pendingBeforeSave || await hasShellSaveFailure(statusKey);
@@ -1289,8 +1294,12 @@ async function cacheVisitedDocumentShellInternal(url, htmlCache, documentRespons
     if (!committedHtml || !committedHtml.headers.get('content-type')?.toLowerCase().includes('text/html')) {
       return fail();
     }
-    for (const assetUrl of assetUrls) {
-      const committedAsset = await staticCache.match(assetUrl);
+    // PERF: الملفات القديمة تحققنا منها قبل قليل؛ نتحقق فقط مما كُتب الآن (بالتوازي).
+    const committedUrls = downloaded.map((item) => item.assetUrl);
+    const committedAssets = await Promise.all(committedUrls.map((assetUrl) => staticCache.match(assetUrl)));
+    for (let i = 0; i < committedUrls.length; i += 1) {
+      const assetUrl = committedUrls[i];
+      const committedAsset = committedAssets[i];
       if (!isUsableStaticAssetResponse(assetUrl, committedAsset)) {
         await htmlCache.delete(cacheKey);
         return fail();
@@ -1362,8 +1371,11 @@ async function verifyCachedChunks(cachedResponse, cache) {
     // اسمح بصفحات HTML العامة البسيطة بلا chunks فقط إذا احتوت جسمًا
     // فعليًا؛ لا تعرض shell فارغًا على أنه نسخة أوفلاين صالحة.
     if (chunkUrls.length === 0) return /<body[^>]*>[\s\S]*?\S[\s\S]*?<\/body>/i.test(html);
-    for (const url of chunkUrls) {
-      const hit = await cache.match(url);
+    // PERF: فحص الملفات بالتوازي بدل انتظار كل match على حدة قبل عرض الصفحة.
+    const hits = await Promise.all(chunkUrls.map((url) => cache.match(url)));
+    for (let i = 0; i < chunkUrls.length; i += 1) {
+      const url = chunkUrls[i];
+      const hit = hits[i];
       if (!isUsableStaticAssetResponse(url, hit)) return false;
     }
     return true;
@@ -1407,7 +1419,38 @@ async function lookupShellWithFallback(cache, request, url, opts) {
 // Update a cached document without delaying navigation. The network request is
 // bounded and the already-validated shell is returned immediately. This avoids
 // making users wait for the full 30s network deadline on flaky links.
+// PERF: لا نعيد جلب نفس الصفحة وتخزينها عند كل تنقل. نسمح بتحديث واحد لكل
+// (كاش + رابط) كل SHELL_REFRESH_MIN_GAP_MS؛ النسخة المحفوظة تُعرض فورًا في كل الأحوال.
+const SHELL_REFRESH_MIN_GAP_MS = 10 * 60 * 1000;
+const SHELL_REFRESH_MAX_TRACKED = 200;
+const lastShellRefreshAt = new Map();
+function shellRefreshKey(cacheName, url) {
+  return `${cacheName}
+${url.origin}${url.pathname}${url.search}`;
+}
+
+/** Pure check — records nothing. Call markShellRefreshed() only after a successful put. */
+function shouldRefreshShellNow(cacheName, url) {
+  const last = lastShellRefreshAt.get(shellRefreshKey(cacheName, url));
+  if (!last) return true;
+  return Date.now() - last >= SHELL_REFRESH_MIN_GAP_MS;
+}
+
+/** Bounded-LRU commit — call ONLY after cache.put succeeded. */
+function markShellRefreshed(cacheName, url) {
+  const key = shellRefreshKey(cacheName, url);
+  // Re-inserting an existing key must not evict a stranger (previous bug).
+  if (lastShellRefreshAt.has(key)) {
+    lastShellRefreshAt.delete(key);
+  } else if (lastShellRefreshAt.size >= SHELL_REFRESH_MAX_TRACKED) {
+    const oldest = lastShellRefreshAt.keys().next().value;
+    if (oldest !== undefined) lastShellRefreshAt.delete(oldest);
+  }
+  lastShellRefreshAt.set(key, Date.now());
+}
+
 function refreshDocumentShellInBackground(event, request, url, cacheName, maxWaitMs = 10000) {
+  if (!shouldRefreshShellNow(cacheName, url)) return;
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), maxWaitMs);
   const task = (async () => {
