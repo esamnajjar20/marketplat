@@ -13,7 +13,7 @@ describe('cache invalidation failure safety', () => {
 
   it('does not invalidate/rewarm homepage if ad-list hard invalidation fails', () => {
     expect(adsKeysSource).toMatch(/export async function bumpAdsCacheHard\s*\([\s\S]*?\)\s*:\s*Promise<boolean>/);
-    expect(adsKeysSource).toContain('const adsInvalidated = await bumpAdsCacheHard()');
+    expect(adsKeysSource).toContain('const adsInvalidated = await bumpAdsCacheHard(edge, { skipEdgePurge: true })');
     expect(adsKeysSource).toContain('if (!adsInvalidated)');
     expect(adsKeysSource.indexOf('if (!adsInvalidated)')).toBeLessThan(
       adsKeysSource.indexOf('await invalidateHomeCache()', adsKeysSource.indexOf('export async function bumpAdsCacheVersionAndHome')),
