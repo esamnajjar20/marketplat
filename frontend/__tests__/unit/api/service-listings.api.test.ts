@@ -1,11 +1,12 @@
 /**
  * __tests__/unit/api/service-listings.api.test.ts
  *
- * Same style as ads.api.test.ts / products.api.test.ts. Previously this
- * module had no dedicated API-client test file at all. Coverage added
- * here focuses on:
- *  - create() FormData construction (scalars coerced to strings,
- *    optional fields omitted when undefined, images appended correctly)
+ * Same style as ads.api.test.ts / products.api.test.ts. Coverage here
+ * focuses on:
+ *  - create()/addImages() direct upload contract: image bytes go
+ *    straight to Cloudinary via uploadImagesDirect() (since 9c1837a5,
+ *    atomic direct upload intents) and the API receives JSON with the
+ *    returned public IDs under directImagePublicIds
  *  - update() sends plain JSON (not FormData), no images field
  *  - addImages()/removeImage() — Gap #3 fix: these two endpoints did
  *    not exist on the backend or in this client before that fix, so
@@ -17,12 +18,16 @@ import { serviceListingsApi } from '@/api/service-listings.api';
 import { apiClient } from '@/api/client';
 import type { CreateServiceListingPayload } from '@/types/service.types';
 
+const mocks = vi.hoisted(() => ({ uploadImagesDirect: vi.fn() }));
+
+vi.mock('@/api/direct-upload', () => ({ uploadImagesDirect: mocks.uploadImagesDirect }));
 vi.mock('@/api/client', () => ({
   apiClient: { get: vi.fn(), post: vi.fn(), patch: vi.fn(), delete: vi.fn() },
 }));
 
 beforeEach(() => {
   vi.clearAllMocks();
+  mocks.uploadImagesDirect.mockResolvedValue([]);
   (apiClient.post as ReturnType<typeof vi.fn>).mockResolvedValue({ data: { success: true, data: {} } });
 });
 
@@ -43,39 +48,35 @@ function makePayload(overrides: Partial<CreateServiceListingPayload> = {}): Crea
   };
 }
 
-describe('serviceListingsApi.create — FormData construction', () => {
-  it('appends every scalar field, coercing numbers to strings', async () => {
-    await serviceListingsApi.create(
-      makePayload({ pricingType: 'FIXED', price: 199.5 })
-    );
+describe('serviceListingsApi.create — direct upload contract', () => {
+  it('uploads the images via uploadImagesDirect with the service-listings purpose', async () => {
+    const images = [makeFile('a.jpg'), makeFile('b.jpg')];
+    mocks.uploadImagesDirect.mockResolvedValue(['id-a', 'id-b']);
 
-    const form = (apiClient.post as ReturnType<typeof vi.fn>).mock.calls[0][1] as FormData;
-    expect(form.get('serviceTypeId')).toBe('st_general');
-    expect(form.get('categoryId')).toBe('cat-1');
-    expect(form.get('title')).toBe('تصليح أجهزة كهربائية');
-    expect(form.get('pricingType')).toBe('FIXED');
-    expect(form.get('price')).toBe('199.5');
+    await serviceListingsApi.create(makePayload({ images }));
+
+    expect(mocks.uploadImagesDirect).toHaveBeenCalledWith(images, 'service-listings', undefined);
   });
 
-  it('omits price/durationEstimate when undefined', async () => {
-    await serviceListingsApi.create(makePayload());
+  it('POSTs JSON (not FormData) with the returned public IDs under directImagePublicIds', async () => {
+    mocks.uploadImagesDirect.mockResolvedValue(['id-a']);
 
-    const form = (apiClient.post as ReturnType<typeof vi.fn>).mock.calls[0][1] as FormData;
-    expect(form.has('price')).toBe(false);
-    expect(form.has('durationEstimate')).toBe(false);
+    await serviceListingsApi.create(makePayload({ pricingType: 'FIXED', price: 199.5 }));
+
+    const body = (apiClient.post as ReturnType<typeof vi.fn>).mock.calls[0][1];
+    expect(body instanceof FormData).toBe(false);
+    expect(body).toMatchObject({
+      serviceTypeId: 'st_general',
+      categoryId: 'cat-1',
+      title: 'تصليح أجهزة كهربائية',
+      pricingType: 'FIXED',
+      price: 199.5,
+      directImagePublicIds: ['id-a'],
+    });
+    expect(body).not.toHaveProperty('images');
   });
 
-  it('appends each file in images as a separate entry under the same key', async () => {
-    await serviceListingsApi.create(makePayload({ images: [makeFile('a.jpg'), makeFile('b.jpg')] }));
-
-    const form = (apiClient.post as ReturnType<typeof vi.fn>).mock.calls[0][1] as FormData;
-    const entries = form.getAll('images');
-    expect(entries).toHaveLength(2);
-    expect((entries[0] as File).name).toBe('a.jpg');
-    expect((entries[1] as File).name).toBe('b.jpg');
-  });
-
-  it('does not set Content-Type (browser/axios add multipart boundary)', async () => {
+  it('does not set a Content-Type header (JSON is the client default)', async () => {
     await serviceListingsApi.create(makePayload());
     const config = (apiClient.post as ReturnType<typeof vi.fn>).mock.calls[0][2];
     expect(config.headers?.['Content-Type']).toBeUndefined();
@@ -85,31 +86,40 @@ describe('serviceListingsApi.create — FormData construction', () => {
     await serviceListingsApi.create(makePayload());
     expect(apiClient.post).toHaveBeenCalledWith(
       '/service-listings',
-      expect.any(FormData),
+      expect.any(Object),
       expect.any(Object)
     );
   });
+
+  it('forwards the caller progress callback to the direct upload and reports 100 at the end', async () => {
+    const onProgress = vi.fn();
+    await serviceListingsApi.create(makePayload(), onProgress);
+
+    expect(mocks.uploadImagesDirect).toHaveBeenCalledWith(expect.any(Array), 'service-listings', onProgress);
+    expect(onProgress).toHaveBeenLastCalledWith(100);
+  });
 });
 
-describe('serviceListingsApi.addImages — FormData construction (Gap #3 fix)', () => {
-  it('appends every file under the "images" key', async () => {
-    await serviceListingsApi.addImages('sl-1', [makeFile('x.jpg'), makeFile('y.jpg')]);
+describe('serviceListingsApi.addImages — direct upload contract (Gap #3 fix)', () => {
+  it('uploads the files directly and POSTs the returned public IDs to /service-listings/:id/images', async () => {
+    const files = [makeFile('x.jpg'), makeFile('y.jpg')];
+    mocks.uploadImagesDirect.mockResolvedValue(['id-x', 'id-y']);
 
-    const form = (apiClient.post as ReturnType<typeof vi.fn>).mock.calls[0][1] as FormData;
-    const entries = form.getAll('images');
-    expect(entries).toHaveLength(2);
-    expect((entries[0] as File).name).toBe('x.jpg');
-    expect((entries[1] as File).name).toBe('y.jpg');
-  });
+    await serviceListingsApi.addImages('sl-1', files);
 
-  it('POSTs to /service-listings/:id/images without a hard-coded Content-Type header', async () => {
-    await serviceListingsApi.addImages('sl-1', [makeFile('x.jpg')]);
-
+    expect(mocks.uploadImagesDirect).toHaveBeenCalledWith(files, 'service-listings', undefined);
     expect(apiClient.post).toHaveBeenCalledWith(
       '/service-listings/sl-1/images',
-      expect.any(FormData),
-      expect.objectContaining({ onUploadProgress: undefined }),
+      { directImagePublicIds: ['id-x', 'id-y'] },
     );
+  });
+
+  it('forwards the progress callback to the direct upload and reports 100 at the end', async () => {
+    const onProgress = vi.fn();
+    await serviceListingsApi.addImages('sl-1', [makeFile('x.jpg')], onProgress);
+
+    expect(mocks.uploadImagesDirect).toHaveBeenCalledWith(expect.any(Array), 'service-listings', onProgress);
+    expect(onProgress).toHaveBeenLastCalledWith(100);
   });
 });
 
