@@ -15,6 +15,12 @@ jest.mock('../../src/config/prisma', () => ({
 const sellerProfileId = 'seller-profile-1';
 const raterId = 'user-1';
 
+// Reviews from deactivated or suspended raters are hidden from public listings.
+const PUBLIC_RATER_FILTER = {
+  isActive: true,
+  OR: [{ sellerProfile: { is: null } }, { sellerProfile: { is: { suspended: false } } }],
+};
+
 describe('storeReviewsRepository', () => {
   beforeEach(() => jest.clearAllMocks());
 
@@ -55,13 +61,13 @@ describe('storeReviewsRepository', () => {
       await storeReviewsRepository.findManyBySellerProfileId(sellerProfileId, {});
 
       expect(prisma.storeReview.findMany).toHaveBeenCalledWith({
-        where: { sellerProfileId },
+        where: { sellerProfileId, rater: PUBLIC_RATER_FILTER },
         include: { rater: { select: { id: true, name: true, avatarUrl: true } } },
-        orderBy: { createdAt: 'desc' },
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
         skip: 0,
         take: 20,
       });
-      expect(prisma.storeReview.count).toHaveBeenCalledWith({ where: { sellerProfileId } });
+      expect(prisma.storeReview.count).toHaveBeenCalledWith({ where: { sellerProfileId, rater: PUBLIC_RATER_FILTER } });
     });
 
     it('applies custom page/limit', async () => {
