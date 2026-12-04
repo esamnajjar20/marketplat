@@ -195,7 +195,7 @@
     "eslint-plugin-react-hooks": "^7.1.1",
     "jsdom": "^25.0.0",
     "msw": "^2.4.0",
-    "postcss": "^8.4.0",
+    "postcss": "^8.5.18",
     "prettier": "^3.3.0",
     "prettier-plugin-tailwindcss": "^0.6.0",
     "tailwindcss": "^3.4.19",
@@ -203,5 +203,9 @@
     "typescript": "5.9.3",
     "vitest": "^2.1.9",
     "babel-plugin-react-compiler": "1.0.0"
+  },
+  "overrides": {
+    "tar": "^7.5.19",
+    "postcss": "$postcss"
   }
 }
