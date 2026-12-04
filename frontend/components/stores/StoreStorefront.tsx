@@ -3,7 +3,6 @@
 import dynamic from 'next/dynamic';
 
 import { useUnifiedFilters } from '@/hooks/useUnifiedFilters';
-import { Star } from 'lucide-react';
 // PERF-04: StoreProducts lazy-loaded — default tab but heavy (grid, search, sort, pagination, recommendations)
 // Using dynamic with SuspenseFallback to avoid blocking initial render on /stores/[id]
 const StoreProducts = dynamic(
