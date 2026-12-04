@@ -139,7 +139,7 @@ describe('analyticsService', () => {
       ).resolves.toBeUndefined();
 
       expect(logger.error).toHaveBeenCalledWith(
-        'Failed to write analytics events',
+        'Failed to enqueue or write analytics events',
         expect.objectContaining({ err: expect.any(Error) }),
       );
     });
