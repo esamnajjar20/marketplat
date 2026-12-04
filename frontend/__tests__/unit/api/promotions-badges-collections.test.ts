@@ -17,7 +17,7 @@ describe('promotionsApi', () => {
     await promotionsApi.getMine({ page: 2, limit: 50 });
     expect((apiClient.get as ReturnType<typeof vi.fn>).mock.calls[0][1].params.toString()).toBe('page=2&limit=50');
     await promotionsApi.getById('p1');
-    expect(apiClient.get).toHaveBeenCalledWith('/promotions/p1');
+    expect(apiClient.get).toHaveBeenCalledWith('/promotions/p1', undefined);
     await promotionsApi.update('p1', {} as any);
     expect(apiClient.patch).toHaveBeenCalledWith('/promotions/p1', {});
     await promotionsApi.cancel('p1');
@@ -27,9 +27,9 @@ describe('promotionsApi', () => {
 describe('badgesApi', () => {
   it('paths', async () => {
     await badgesApi.getStoreBadges('s1');
-    expect(apiClient.get).toHaveBeenCalledWith('/badges/store/s1');
+    expect(apiClient.get).toHaveBeenCalledWith('/badges/store/s1', undefined);
     await badgesApi.getProviderBadges('pr1');
-    expect(apiClient.get).toHaveBeenCalledWith('/badges/provider/pr1');
+    expect(apiClient.get).toHaveBeenCalledWith('/badges/provider/pr1', undefined);
   });
 });
 describe('collectionsApi', () => {
@@ -44,8 +44,8 @@ describe('collectionsApi', () => {
     await collectionsApi.removeProduct('c1','p1');
     await collectionsApi.getPublicCollections('s1');
     await collectionsApi.getPublicCollectionProducts('c1');
-    expect(apiClient.get).toHaveBeenCalledWith('/collections/me');
-    expect(apiClient.get).toHaveBeenCalledWith('/collections/store/s1');
+    expect(apiClient.get).toHaveBeenCalledWith('/collections/me', undefined);
+    expect(apiClient.get).toHaveBeenCalledWith('/collections/store/s1', undefined);
   });
 });
 describe('savedSearchesApi', () => {

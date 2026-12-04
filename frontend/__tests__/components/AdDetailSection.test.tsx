@@ -46,7 +46,7 @@ vi.mock('@/components/ads/AdDetail', () => ({
   useCategoryHref: vi.fn(() => undefined),
 }));
 
-const baseAd = { id: 'ad-1', title: 'إعلان تجريبي' } as Ad;
+const baseAd = { id: 'ad-1', title: 'إعلان تجريبي', user: { id: 'u-1' } } as Ad; // AdDetailSection reads ad.user.id for isOwnAd
 
 describe('AdDetailSection', () => {
   beforeEach(() => {

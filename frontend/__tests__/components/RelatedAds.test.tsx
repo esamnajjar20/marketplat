@@ -30,8 +30,10 @@ describe('RelatedAds', () => {
     const { container } = render(<RelatedAds adId="ad-1" />);
 
     expect(screen.getByText('إعلانات مشابهة')).toBeInTheDocument();
-    // AdCardSkeleton isn't mocked, but the grid should have 4 children.
-    expect(container.querySelector('.grid')?.children.length).toBe(4);
+    // AdCardSkeleton isn't mocked; the loading state renders a mobile flex
+    // rail AND a desktop grid (class grid-cols-2, shown via sm:grid), each
+    // with 4 placeholders.
+    expect(container.querySelector('.grid-cols-2')?.children.length).toBe(4);
   });
 
   it('renders nothing (not even the heading) when there is no related data', () => {

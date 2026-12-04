@@ -140,10 +140,9 @@ describe('MyServiceListingsList', () => {
       });
       render(<MyServiceListingsList />);
       expect(screen.getByText('تصليح كهرباء')).toBeInTheDocument();
-      // "متوقفة" also appears as a filter-tab button; scope to the
-      // status badge (a DIV, not a filter BUTTON) to avoid a
-      // multi-match false failure.
-      const badge = screen.getAllByText('متوقفة').find((el) => el.tagName === 'DIV');
+      // The badge copy is the contracts label 'متوقف مؤقتًا' (the filter tab
+      // keeps the shorter 'متوقفة'); scope to the badge (a DIV) anyway.
+      const badge = screen.getAllByText('متوقف مؤقتًا').find((el) => el.tagName === 'DIV');
       expect(badge).toBeInTheDocument();
     });
 
