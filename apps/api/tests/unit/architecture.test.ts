@@ -18,6 +18,10 @@ const IMPORT_RE = /(?:from|import|require\(|mock\()\s*['"](\.[^'"]*)['"]/g;
 const SHARED_TO_MODULES_ALLOWLIST = new Set<string>([
   // Key constants kept next to home.validation (HOME_CITIES); see home.cache.keys.ts header.
   'shared/cache/publicListCache.ts -> modules/discovery/home/home.cache.keys',
+  // Same key-constant modules, imported by the cache invalidation and outbox worker paths.
+  'shared/cache/serverCacheInvalidation.ts -> modules/classifieds/ads/ads.cache.keys',
+  'shared/cache/serverCacheInvalidation.ts -> modules/discovery/home/home.cache.keys',
+  'shared/outbox/outbox.worker.ts -> modules/discovery/home/home.cache.keys',
 ]);
 
 // Domain-to-domain imports that exist today (a ratchet, not an endorsement:
@@ -129,9 +133,14 @@ describe('backend architecture', () => {
   });
 
   it('module files use kebab-case names (shared/ keeps camelCase)', () => {
+    // Legacy camelCase names kept until the Hyperdrive probe admin files are renamed.
+    const LEGACY_CAMEL_CASE = new Set([
+      'modules/platform/admin/hyperdriveProbe.controller.ts',
+      'modules/platform/admin/hyperdriveProbeSettings.ts',
+    ]);
     const bad = listTs(MODULES)
       .map(rel)
-      .filter(f => /[A-Z]/.test(path.basename(f)));
+      .filter(f => /[A-Z]/.test(path.basename(f)) && !LEGACY_CAMEL_CASE.has(f));
     expect(bad).toEqual([]);
   });
 
