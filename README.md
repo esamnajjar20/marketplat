@@ -1,87 +1,91 @@
-# فجوة #7 — نظام تحليلات سلوك المستخدم (Product Analytics)
+# MarketPlat
 
-هاي الملفات جاهزة لدمجها بمشروعك — كل ملف بنفس مساره النسبي داخل
-`apps/api/` أو `frontend/`. انسخهم فوق البنية الأصلية (استبدال للملفات
-المعدّلة، إضافة للجديدة).
+منصة إعلانات مبوّبة (classifieds) على شكل monorepo: واجهة ويب، API، تطبيق موبايل، وعمّال خلفية (workers).
 
-جميع أنواع الأحداث السبعة مربوطة الآن فعليًا:
-`PAGE_VIEW`، `AD_VIEW`، `SEARCH`، `CATEGORY_BROWSE`، `CONTACT_CLICK`،
-`SIGNUP_STARTED`، `SIGNUP_COMPLETED`.
+> ملاحظة: الـ README القديم (ملاحظات "فجوة #7 - تحليلات السلوك") انتقل إلى `docs/ANALYTICS_GAP7_README_AR.md`. للتفاصيل المعمارية راجع `PROJECT_MAP.md` و `docs/`.
 
-## ملفات جديدة بالكامل
+## هيكل المجلدات
 
-**Backend:**
-- `apps/api/prisma/migrations/20260806120000_add_analytics_events/migration.sql`
-- `apps/api/src/modules/platform/analytics/` (كامل: controller, repository,
-  routes, service, validation, index)
+| المسار | الوصف |
+| --- | --- |
+| `frontend/` | واجهة الويب (Next.js). تستخدم **npm** داخليًا. |
+| `apps/api/` | الـ API (Express + Prisma). اسم الحزمة `classifieds-platform-backend`. |
+| `apps/mobile/` | تطبيق الموبايل (`@marketplat/mobile`). |
+| `apps/go-worker/` | عامل Go للمهام الخلفية. |
+| `packages/contracts/` | أنواع وعقود مشتركة (`@marketplat/contracts`). **لازم تُبنى قبل الـ API.** |
+| `workers/` | Cloudflare workers (`cf-api-proxy`, `keepalive-worker`). |
+| `shared/` | كود مشترك (cache, filters, password policy). |
+| `supabase/`, `deploy/`, `tools/`, `docs/` | إعدادات، نشر، سكربتات، وثائق. |
 
-**Frontend:**
-- `frontend/lib/analytics.ts` — tracker خفيف من طرف العميل (session id،
-  batching، sendBeacon عند مغادرة الصفحة)
-- `frontend/api/analytics.api.ts` — استدعاء ملخص الأدمن
-- `frontend/components/admin/AdminAnalyticsDashboard.tsx` — لوحة
-  التحليلات (بطاقات ملخص، معدلات تحويل، رسم بياني بسيط، أكثر الفئات
-  تصفحًا)
-- `frontend/components/shared/PageViewTracker.tsx` — تتبع `PAGE_VIEW`
-  على مستوى كل الموقع (مستثنى: مسارات `/admin`)
-- `frontend/app/(admin)/admin/analytics/page.tsx`
-- `frontend/app/(admin)/admin/analytics/loading.tsx`
+## المتطلبات
 
-## ملفات معدّلة (استبدال كامل)
+- Node.js `>=22.18 <25` (انظر `.nvmrc`)
+- pnpm `10.18.0` (`corepack enable` يكفي)
+- PostgreSQL و Redis لتشغيل الـ API فعليًا واختبارات الـ integration
+- Go (فقط لـ `apps/go-worker`)
 
-**Backend:**
-- `apps/api/prisma/schema.prisma` — أضيف موديل `AnalyticsEvent` +
-  enum `AnalyticsEventType`
-- `apps/api/src/middlewares/rateLimit.middleware.ts` — أضيف
-  `analyticsEventsRateLimit`
-- `apps/api/src/routes.ts` — ربط `/analytics` و `/admin/analytics`
+## التثبيت والإعداد
 
-**Frontend:**
-- `frontend/components/ads/AdDetailSection.tsx` — تتبع `AD_VIEW`
-- `frontend/components/ads/SellerCard.tsx` — تتبع `CONTACT_CLICK`
-- `frontend/components/search/SearchResults.tsx` — تتبع `SEARCH`
-- `frontend/components/home/CategoryHero.tsx` — تتبع `CATEGORY_BROWSE`
-- `frontend/components/auth/RegisterForm.tsx` — تتبع `SIGNUP_STARTED`
-- `frontend/hooks/mutations/useAuthMutations.ts` — تتبع
-  `SIGNUP_COMPLETED`
-- `frontend/hooks/queries/useAdmin.ts` — hook
-  `useAdminAnalyticsSummary`
-- `frontend/lib/constants.ts` — `ROUTES.admin.analytics` +
-  `CACHE_TTL.adminAnalytics`
-- `frontend/lib/queryKeys.ts` — `queryKeys.admin.analyticsSummary`
-- `frontend/components/admin/AdminSidebar.tsx` — رابط "التحليلات"
-  بالقائمة الجانبية
-- `frontend/providers/AppProviders.tsx` — ربط `PageViewTracker`
-  ليشتغل على كل صفحات الموقع (باستثناء `/admin`)
+```bash
+# 1) تثبيت حزم الـ monorepo (API، contracts، workers، mobile)
+pnpm install --frozen-lockfile
 
-## خطوات ما بعد الدمج
+# 2) بناء حزمة contracts أولًا (مطلوب، وإلا الـ API واختباراته تفشل)
+pnpm --filter @marketplat/contracts build
 
-1. `cd apps/api && npx prisma migrate deploy` (أو `migrate dev` بالتطوير)
-   لتطبيق migration الجدول الجديد `analytics_events`
-2. `npx prisma generate` لتحديث Prisma Client بموديل
-   `AnalyticsEvent` والـ enum الجديد
-3. تأكد من متغيرات البيئة الموجودة أصلاً كافية (لا توجد متغيرات
-   بيئة جديدة مطلوبة لهذه الميزة)
-4. لم يتم تشغيل `tsc`/build فعليًا على هذا الكود (لا تتوفر بيئة
-   npm install بمكان التطوير) — راجعت كل ملف يدويًا لكن يُنصح
-   بتشغيل `npm run build` و`npm test` على المشروع الفعلي قبل النشر
+# 3) توليد Prisma client
+pnpm --filter classifieds-platform-backend prisma:generate
 
-## نقاط تصميم يستاهل تعرفها
+# 4) تثبيت حزم الواجهة (npm، منفصلة)
+npm --prefix frontend ci
+```
 
-- **`POST /analytics/events` عام بدون auth إجباري** — عمدًا، لأن
-  معظم تصفح المنصة من زوار غير مسجّلين. بيتعرف على `userId` لو موجود
-  توكن صالح بالـ header، بدون ما يرفض الطلب لو مش موجود.
-- **الفرونت اند tracker (`lib/analytics.ts`) ما بيستخدم `apiClient`
-  العادي** — عمدًا، عشان فشل حدث تحليلات ما يفعّل session-expired
-  flow (توست + تحويل لصفحة تسجيل الدخول).
-- **`PageViewTracker` مستثني مسارات `/admin`** — تصفح الأدمن نفسه
-  للوحة التحكم مش "استخدام منتج" بمعنى الفجوة الأصلية.
-- **أسماء الفئات بالعربي** — الـ backend بيعمل lookup إضافي من جدول
-  `Category` لتحويل `categoryId` الخام لاسم عربي بلوحة التحليلات.
+## متغيرات البيئة
 
-## ما لم يُنفَّذ بعد (خارج نطاق هذا التسليم)
+```bash
+cp apps/api/.env.example apps/api/.env
+cp frontend/.env.example frontend/.env.local
+```
 
-- اختبارات وحدة/تكامل لـ endpoints أو للـ tracker
-- لا يوجد رسم بياني تفاعلي حقيقي (استُخدم CSS bar chart بسيط لعدم
-  وجود مكتبة رسوم بيانية بالمشروع أصلاً — قرار تجنّب إضافة dependency
-  جديدة لميزة واحدة)
+- في `apps/api/.env.example` الأسطر المعلّقة بـ `#` اختيارية. فعّلها وعبّي قيمة حقيقية فقط لما تحتاجها. القيم الفاضية غير مقبولة (التحقق في `apps/api/src/config/env.ts` يرفضها).
+- القيم الموجودة في المثال (مثل `JWT_SECRET`) مجرد أمثلة. غيّرها بقيم سرية حقيقية في أي بيئة غير محلية.
+- لا ترفع ملفات `.env` الحقيقية إلى git.
+
+## التشغيل
+
+```bash
+pnpm dev:api        # الـ API
+pnpm dev:web        # الواجهة (http://localhost:3000)
+pnpm dev:mobile     # تطبيق الموبايل
+pnpm dev:all        # الكل مع بعض
+```
+
+## البناء
+
+```bash
+pnpm build:api
+pnpm build:web
+pnpm build:all
+```
+
+## الاختبارات
+
+```bash
+pnpm test:web        # frontend (vitest)
+pnpm test:api        # API (jest)
+pnpm test:contracts  # contracts
+pnpm test:all        # الكل
+```
+
+ملاحظات للاختبارات:
+
+- اختبارات الـ API تحتاج heap أكبر من الافتراضي (ts-jest يفحص الأنواع): `NODE_OPTIONS=--max-old-space-size=4096`.
+- لتشغيل اختبارات الـ unit بدون قاعدة بيانات: `SKIP_DB=1 pnpm test:api tests/unit`.
+- اختبارات `apps/api/tests/integration` وبعض اختبارات الـ unit تحتاج PostgreSQL و Redis شغّالين.
+
+## فحوصات الجودة
+
+```bash
+pnpm type-check:all
+pnpm lint:all
+```
