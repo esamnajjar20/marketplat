@@ -29,7 +29,7 @@ vi.mock('@/components/stores/ProductCard', () => ({
     <div data-testid={`product-${product.id}`} data-store-id={storeId}>{product.name}</div>
   ),
 }));
-vi.mock('@/components/shared/skeletons', () => ({ ProductCardSkeleton: () => <div data-testid="skeleton" /> }));
+vi.mock('@/components/shared/skeletons/ProductCardSkeleton', () => ({ ProductCardSkeleton: () => <div data-testid="skeleton" /> }));
 vi.mock('@/components/shared/ui/Pagination', () => ({ Pagination: ({ totalPages }: { totalPages: number }) => <div data-testid="pagination">pages:{totalPages}</div> }));
 
 const mockRefetch = vi.fn();
@@ -128,14 +128,14 @@ describe('ProductsGrid', () => {
     await invokeQuery();
     expect(productsApi.getAll).toHaveBeenCalledWith(expect.objectContaining({
       search: 'خلاط', city: 'غزة', sortBy: 'price', sortOrder: 'asc', hasPromotion: true, page: 1, limit: expect.any(Number),
-    }));
+    }), expect.objectContaining({ signal: expect.any(AbortSignal) }));
   });
 
   it('defaults sort and promotion filters when URL values are absent or invalid', async () => {
     mockSearchParams = new URLSearchParams('hasPromotion=false');
     renderGrid();
     await invokeQuery();
-    expect(productsApi.getAll).toHaveBeenCalledWith(expect.objectContaining({ sortBy: 'createdAt', sortOrder: 'desc', hasPromotion: undefined }));
+    expect(productsApi.getAll).toHaveBeenCalledWith(expect.objectContaining({ sortBy: 'createdAt', sortOrder: 'desc', hasPromotion: undefined }), expect.objectContaining({ signal: expect.any(AbortSignal) }));
   });
 
   it('does not render the infinite-scroll trigger when there is no next page', () => {

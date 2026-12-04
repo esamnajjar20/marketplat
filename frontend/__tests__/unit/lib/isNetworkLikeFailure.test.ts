@@ -24,6 +24,6 @@ describe('isNetworkLikeFailure', () => {
     expect(isNetworkLikeFailure(p({ statusCode: 403 }))).toBe(false);
     expect(isNetworkLikeFailure(p({ statusCode: 409 }))).toBe(false);
     expect(isNetworkLikeFailure(p({ statusCode: 422 }))).toBe(false);
-    expect(isNetworkLikeFailure(p({ statusCode: 500 }))).toBe(false);
+    expect(isNetworkLikeFailure(p({ statusCode: 500 }))).toBe(true);
   });
 });

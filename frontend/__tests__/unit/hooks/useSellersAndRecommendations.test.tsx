@@ -164,7 +164,7 @@ describe('useSellerRatings', () => {
     });
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
 
-    expect(sellersApi.getRatings).toHaveBeenCalledWith('seller-1', { page: 1 });
+    expect(sellersApi.getRatings).toHaveBeenCalledWith('seller-1', { page: 1 }, expect.objectContaining({ signal: expect.any(AbortSignal) }));
     expect(result.current.data).toEqual({ items: [{ id: 'rating-1' }], meta: { total: 1 } });
   });
 });

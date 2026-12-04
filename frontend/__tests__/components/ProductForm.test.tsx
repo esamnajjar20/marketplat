@@ -38,6 +38,20 @@ import {
   useReorderProductImages,
 } from '@/hooks/mutations/useProductMutations';
 import type { Product } from '@/types/product.types';
+import { toast } from 'sonner';
+import { safeBack } from '@/lib/navigation';
+
+// Wizard step-guard feedback goes through sonner toasts.
+vi.mock('sonner', () => ({
+  toast: { error: vi.fn(), message: vi.fn(), success: vi.fn() },
+}));
+
+// safeBack has its own unit coverage (same-origin referrer + history.length
+// rules); here we only assert the cancel flow hands off to it.
+vi.mock('@/lib/navigation', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/navigation')>();
+  return { ...actual, safeBack: vi.fn() };
+});
 
 vi.mock('@/hooks/queries/useProductCategories', () => ({
   useProductCategories: vi.fn(),
@@ -180,20 +194,24 @@ describe('ProductForm', () => {
     fireEvent.submit(form);
   }
 
+  // Create mode is a 3-step wizard: a <form> submit advances one step
+  // until the final step, where handleSubmit runs full validate().
+  function submitTimes(container: HTMLElement, times: number) {
+    for (let i = 0; i < times; i++) submitForm(container);
+  }
+
   describe('validation', () => {
+    // Step-1 guard: category+name+description must be valid before the
+    // wizard advances; the feedback is a single toast, not inline errors.
     it('requires a category', async () => {
       const user = setupUser();
       const { container } = render(<ProductForm mode="create" />);
 
       await user.type(getField('اسم المنتج'), 'منتج تجريبي جديد');
       await user.type(getField('الوصف'), 'وصف تجريبي طويل بما فيه الكفاية');
-      await user.type(getField('السعر (₪)'), '50');
       submitForm(container);
 
-      // The Select's own placeholder text is identical to the validation
-      // error message, so getByText matches both — scope to the actual
-      // error element (role="alert") instead.
-      expect(screen.getAllByRole('alert').some((alert) => alert.textContent?.includes('اختر فئة المنتج'))).toBe(true);
+      expect(toast.error).toHaveBeenCalledWith('أكمل الفئة والاسم والوصف (10 أحرف على الأقل) للمتابعة');
       expect(mockCreateMutate).not.toHaveBeenCalled();
     });
 
@@ -203,9 +221,10 @@ describe('ProductForm', () => {
 
       await selectCategory(user);
       await user.type(getField('اسم المنتج'), 'ا');
+      await user.type(getField('الوصف'), 'وصف تجريبي طويل بما فيه الكفاية');
       submitForm(container);
 
-      expect(screen.getByText('اسم المنتج قصير جداً')).toBeInTheDocument();
+      expect(toast.error).toHaveBeenCalledWith('أكمل الفئة والاسم والوصف (10 أحرف على الأقل) للمتابعة');
       expect(mockCreateMutate).not.toHaveBeenCalled();
     });
 
@@ -218,7 +237,7 @@ describe('ProductForm', () => {
       await user.type(getField('الوصف'), 'قصير');
       submitForm(container);
 
-      expect(screen.getByText('الوصف قصير جداً (10 أحرف على الأقل)')).toBeInTheDocument();
+      expect(toast.error).toHaveBeenCalledWith('أكمل الفئة والاسم والوصف (10 أحرف على الأقل) للمتابعة');
       expect(mockCreateMutate).not.toHaveBeenCalled();
     });
 
@@ -229,9 +248,11 @@ describe('ProductForm', () => {
       await selectCategory(user);
       await user.type(getField('اسم المنتج'), 'منتج صالح');
       await user.type(getField('الوصف'), 'وصف تجريبي طويل بما فيه الكفاية');
-      submitForm(container);
+      submitForm(container); // step 1 passes → advances to the pricing step
+      expect(toast.error).not.toHaveBeenCalled();
+      submitForm(container); // empty price is blocked by the step-2 guard
 
-      expect(screen.getByText('أدخل سعراً صحيحاً')).toBeInTheDocument();
+      expect(toast.error).toHaveBeenCalledWith('أدخل سعرًا صالحًا للمتابعة');
       expect(mockCreateMutate).not.toHaveBeenCalled();
     });
 
@@ -240,9 +261,11 @@ describe('ProductForm', () => {
       const { container } = render(<ProductForm mode="create" />);
 
       await fillRequiredFields(user);
-      submitForm(container);
+      submitTimes(container, 2); // step 1 → step 3 (both guards pass)
+      expect(toast.error).not.toHaveBeenCalled();
+      submitForm(container); // final step: full validate() runs
 
-      expect(screen.getByRole('alert')).toHaveTextContent('أضف صورة واحدة على الأقل');
+      expect(screen.getByText('أضف صورة واحدة على الأقل')).toBeInTheDocument();
       expect(mockCreateMutate).not.toHaveBeenCalled();
     });
 
@@ -252,7 +275,7 @@ describe('ProductForm', () => {
 
       await fillRequiredFields(user);
       await user.type(getField('سعر بعد الخصم (اختياري)'), '999');
-      submitForm(container);
+      submitTimes(container, 3); // advance to the final step and submit
 
       expect(
         screen.getByText('يجب أن يكون سعر الخصم أقل من السعر الأصلي'),
@@ -266,7 +289,7 @@ describe('ProductForm', () => {
 
       await fillRequiredFields(user);
       await user.type(getField('سعر الجملة (اختياري)'), '30');
-      submitForm(container);
+      submitTimes(container, 3); // advance to the final step and submit
 
       expect(
         screen.getByText('أدخل سعر الجملة والحد الأدنى للكمية معاً'),
@@ -280,7 +303,7 @@ describe('ProductForm', () => {
 
       await fillRequiredFields(user);
       await user.type(getField('الحد الأدنى للكمية (للجملة)'), '10');
-      submitForm(container);
+      submitTimes(container, 3); // advance to the final step and submit
 
       expect(
         screen.getByText('أدخل سعر الجملة والحد الأدنى للكمية معاً'),
@@ -511,22 +534,19 @@ describe('ProductForm', () => {
   describe('cancel', () => {
     // Dirty drafts require explicit discard confirmation before navigation.
     it('confirms discarding a dirty draft before navigating back', async () => {
-      // goBackSafely() only calls history.back() when there is a previous
-      // entry (history.length > 1); jsdom starts at 1.
-      Object.defineProperty(window.history, 'length', { configurable: true, value: 2 });
-      const backSpy = vi.spyOn(window.history, 'back').mockImplementation(() => {});
+      // Navigation itself goes through safeBack (unit-tested separately):
+      // same-origin referrer + history → router.back(), otherwise the
+      // my-store-products fallback. Here we only assert the handoff.
       const user = setupUser();
       render(<ProductForm mode="create" />);
 
       await user.type(getField('اسم المنتج'), 'منتج جديد');
       await user.click(screen.getByRole('button', { name: 'إلغاء' }));
       expect(screen.getByText('تجاهل التغييرات؟')).toBeInTheDocument();
-      expect(backSpy).not.toHaveBeenCalled();
+      expect(safeBack).not.toHaveBeenCalled();
       await user.click(screen.getByRole('button', { name: 'تجاهل التغييرات' }));
-      expect(backSpy).toHaveBeenCalledTimes(1);
+      expect(safeBack).toHaveBeenCalledTimes(1);
       expect(screen.queryByText('تجاهل التغييرات؟')).not.toBeInTheDocument();
-      backSpy.mockRestore();
-      delete (window.history as unknown as { length?: number }).length;
     });
   });
 });

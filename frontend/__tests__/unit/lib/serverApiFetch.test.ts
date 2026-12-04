@@ -11,6 +11,7 @@ const mocks = vi.hoisted(() => ({
   getCloudflareContext: vi.fn(),
 }));
 
+vi.mock('server-only', () => ({}));
 vi.mock('next/cache', () => ({ unstable_cache: mocks.unstableCache }));
 vi.mock('@opennextjs/cloudflare', () => ({ getCloudflareContext: mocks.getCloudflareContext }));
 
@@ -120,7 +121,7 @@ describe('fetchServerApi', () => {
       mode: 'public',
       revalidateSeconds: 60,
       tags: ['api'],
-    })).rejects.toThrow('لا تطابق نطاق API العام المسموح');
+    })).rejects.toThrow('No public Next cache policy is registered for API path');
 
     expect(fetchMock).not.toHaveBeenCalled();
   });

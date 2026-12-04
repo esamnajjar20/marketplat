@@ -56,7 +56,7 @@ describe('useStoreMembers', () => {
       wrapper: makeWrapper(),
     });
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(storeMembersApi.list).toHaveBeenCalledWith('store-1', undefined);
+    expect(storeMembersApi.list).toHaveBeenCalledWith('store-1', undefined, expect.objectContaining({ signal: expect.any(AbortSignal) }));
   });
 
   it('does not fetch without storeId', async () => {

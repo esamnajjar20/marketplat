@@ -33,7 +33,7 @@ vi.mock('@/components/stores/StoreCard', () => ({
   StoreCard: ({ store }: { store: { id: string; name: string } }) => <div data-testid={`store-${store.id}`}>{store.name}</div>,
 }));
 
-vi.mock('@/components/shared/skeletons', () => ({
+vi.mock('@/components/shared/skeletons/StoreCardSkeleton', () => ({
   StoreCardSkeleton: () => <div data-testid="skeleton" />,
 }));
 

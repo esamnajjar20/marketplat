@@ -54,8 +54,16 @@ describe('StoresFiltersSheet', () => {
     expect(screen.getByText('2')).toBeInTheDocument();
   });
 
-  it('ignores sortBy/sortOrder/page when counting active filters', () => {
+  // The storesBrowse profile counts a non-default sort as ONE grouped
+  // filter (sortBy+sortOrder share a badge); page never counts.
+  it('counts a non-default sort as one grouped filter and ignores page', () => {
     mockSearchParams = new URLSearchParams({ sortBy: 'name', sortOrder: 'asc', page: '2' });
+    render(<StoresFiltersSheet />);
+    expect(screen.getByText('1')).toBeInTheDocument();
+  });
+
+  it('ignores the default sort (createdAt/desc) when counting active filters', () => {
+    mockSearchParams = new URLSearchParams({ sortBy: 'createdAt', sortOrder: 'desc', page: '2' });
     render(<StoresFiltersSheet />);
     expect(screen.queryByText(/^[0-9]+$/)).not.toBeInTheDocument();
   });

@@ -345,7 +345,7 @@ describe('formatTimestamp / formatShortDate / formatClockTime', () => {
   it('renders in Asia/Gaza regardless of the runner timezone', () => {
     const d = new Date('2026-08-05T21:30:00.000Z');
     expect(formatShortDate(d)).toBe(
-      d.toLocaleDateString('ar-PS', { timeZone: 'Asia/Gaza' }),
+      d.toLocaleDateString('ar-PS', { timeZone: 'Asia/Gaza', numberingSystem: 'latn', year: 'numeric', month: '2-digit', day: '2-digit' }),
     );
   });
 });

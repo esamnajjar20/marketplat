@@ -291,35 +291,40 @@ describe('AdminSellersTable', () => {
   });
 
   describe('search', () => {
-    // Search is owned by AdminFilterBar: it debounces typing (300ms) and then
-    // writes ?q= via router.replace — there is no Enter/blur handler.
+    // Search is owned by AdminFilterBar: it debounces typing (300ms) and
+    // then writes ?q= through useUnifiedFilters, which goes to native
+    // history (writeClientUrl replaceState), not router.replace. The hook
+    // reads the live address bar, so tests seed it with replaceState
+    // before spying on it.
     it('writes ?q= to the URL (debounced) and clears ?page=', async () => {
       mockSearchParams = new URLSearchParams('page=3');
+      window.history.replaceState({}, '', '/admin/sellers?page=3');
+      const replaceState = vi.spyOn(window.history, 'replaceState');
       const user = setupUser();
       render(<AdminSellersTable />);
 
       await user.type(screen.getByPlaceholderText('بحث عن بائع…'), 'أحمد');
 
       await waitFor(() => {
-        expect(mockPush).toHaveBeenCalledWith(
-          expect.stringContaining('q=%D8%A3%D8%AD%D9%85%D8%AF'),
-          expect.anything(),
-        );
+        const url = replaceState.mock.calls.at(-1)?.[2] as string | undefined;
+        expect(url).toContain('q=%D8%A3%D8%AD%D9%85%D8%AF');
       });
-      const [url] = mockPush.mock.calls.at(-1)!;
+      const url = replaceState.mock.calls.at(-1)![2] as string;
       expect(url).not.toContain('page=');
     });
 
     it('removes ?q= entirely when cleared (not sent as an empty string)', async () => {
       mockSearchParams = new URLSearchParams('q=old');
+      window.history.replaceState({}, '', '/admin/sellers?q=old');
+      const replaceState = vi.spyOn(window.history, 'replaceState');
       const user = setupUser();
       render(<AdminSellersTable />);
 
       const input = screen.getByPlaceholderText('بحث عن بائع…');
       await user.clear(input);
 
-      await waitFor(() => expect(mockPush).toHaveBeenCalled());
-      const [url] = mockPush.mock.calls.at(-1)!;
+      await waitFor(() => expect(replaceState).toHaveBeenCalled());
+      const url = replaceState.mock.calls.at(-1)![2] as string;
       expect(url).not.toContain('q=');
     });
   });
