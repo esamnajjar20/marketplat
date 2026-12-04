@@ -111,7 +111,7 @@ describe('useAvailability', () => {
     });
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
 
-    expect(appointmentsApi.getAvailability).toHaveBeenCalledWith('provider-1', '2026-08-13');
+    expect(appointmentsApi.getAvailability).toHaveBeenCalledWith('provider-1', '2026-08-13', expect.objectContaining({ signal: expect.anything() }));
     expect(result.current.data).toEqual({ slots: ['10:00', '11:00'] });
   });
 });

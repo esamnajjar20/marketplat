@@ -29,7 +29,9 @@ vi.mock('@/hooks/mutations/useFavoriteListMutations', () => ({
 }));
 
 let mockSearchParams = new URLSearchParams();
-const mockReplace = vi.fn();
+// Navigation goes through useUnifiedFilters → writeClientUrl (window.history),
+// not the Next router.
+const historyReplace = vi.spyOn(window.history, 'replaceState').mockImplementation(() => {});
 
 vi.mock('next/navigation', () => ({
   useSearchParams: () => mockSearchParams,
@@ -91,7 +93,7 @@ function mockSidebar({
 describe('FavoriteListsSidebar', () => {
   beforeEach(() => {
     mockSearchParams = new URLSearchParams();
-    mockReplace.mockReset();
+    historyReplace.mockClear();
     mockCreateMutate.mockReset();
     mockRenameMutate.mockReset();
     mockDeleteMutate.mockReset();
@@ -112,8 +114,9 @@ describe('FavoriteListsSidebar', () => {
     expect(screen.getByText('الكل')).toBeInTheDocument();
     expect(screen.getByText('سيارات')).toBeInTheDocument();
     expect(screen.getByText('هواتف')).toBeInTheDocument();
-    expect(screen.getByText('(3)')).toBeInTheDocument();
-    expect(screen.getByText('(1)')).toBeInTheDocument();
+    // Item counts render bare (no surrounding parentheses).
+    expect(screen.getByText('3')).toBeInTheDocument();
+    expect(screen.getByText('1')).toBeInTheDocument();
   });
 
   it('shows empty hint when there are no lists', () => {
@@ -132,7 +135,7 @@ describe('FavoriteListsSidebar', () => {
 
     await user.click(screen.getByText('الكل'));
 
-    expect(mockReplace).toHaveBeenCalledWith(ROUTES.favorites);
+    expect(historyReplace).toHaveBeenCalledWith(null, '', ROUTES.favorites);
   });
 
   it('selecting a list replaces ?list=id and clears page', async () => {
@@ -142,10 +145,8 @@ describe('FavoriteListsSidebar', () => {
 
     await user.click(screen.getByText('سيارات'));
 
-    expect(mockReplace).toHaveBeenCalledWith(
-      expect.stringContaining(`${ROUTES.favorites}?`),
-    );
-    const url = mockReplace.mock.calls[0][0] as string;
+    const urls = historyReplace.mock.calls.map((c) => String(c[2]));
+    const url = urls.find((u) => u.includes(`${ROUTES.favorites}?`)) ?? '';
     expect(url).toContain('list=list-1');
     expect(url).not.toContain('page=');
   });
@@ -225,6 +226,6 @@ describe('FavoriteListsSidebar', () => {
     const onSuccess = mockDeleteMutate.mock.calls[0][1].onSuccess as () => void;
     onSuccess();
 
-    expect(mockReplace).toHaveBeenCalledWith(ROUTES.favorites);
+    expect(historyReplace).toHaveBeenCalledWith(null, '', ROUTES.favorites);
   });
 });

@@ -75,8 +75,11 @@ describe('PublishMutationErrorNotice', () => {
   });
 
   it('shows a request reference that can be shared with support', () => {
+    // 500 is a retryable/network-like status now (soft-draft path) and the
+    // notice intentionally renders null for it — use a non-retryable status
+    // so the notice shows and can surface the request reference.
     render(<PublishMutationErrorNotice error={{
-      statusCode: 500,
+      statusCode: 400,
       message: 'خطأ في الخادم',
       requestId: 'req-abc123',
     }} />);

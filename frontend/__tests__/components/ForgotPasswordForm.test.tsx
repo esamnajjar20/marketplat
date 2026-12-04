@@ -139,7 +139,7 @@ describe('ForgotPasswordForm', () => {
       await user.type(screen.getByLabelText(/البريد الإلكتروني/), 'ahmad@example.com');
       await user.click(screen.getByRole('button', { name: 'إرسال رابط الاسترداد' }));
 
-      expect(screen.getByRole('button', { name: 'جارٍ الإرسال…' })).toBeDisabled();
+      expect(screen.getByRole('button', { name: 'جارٍ الإرسال...' })).toBeDisabled();
 
       resolveRequest!();
       await screen.findByText('تحقق من بريدك الإلكتروني');

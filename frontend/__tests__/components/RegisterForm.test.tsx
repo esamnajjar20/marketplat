@@ -62,7 +62,7 @@ async function fillRequiredFields(
   user: ReturnType<typeof setupUser>,
   overrides: { name?: string; email?: string; password?: string } = {},
 ) {
-  const { name = 'أحمد محمد', email = 'ahmad@example.com', password = 'password123' } = overrides;
+  const { name = 'أحمد محمد', email = 'ahmad@example.com', password = 'Str0ng#Passw0rd' } = overrides;
   if (name)     await user.type(screen.getByLabelText(/الاسم الكامل/), name);
   if (email)    await user.type(screen.getByLabelText(/البريد الإلكتروني/), email);
   if (password) {
@@ -92,7 +92,7 @@ describe('RegisterForm', () => {
       await fillRequiredFields(user, { name: 'ا', email: 'a@b.com' });
       await user.click(screen.getByRole('button', { name: 'إنشاء الحساب' }));
 
-      expect(screen.getByText('الاسم يجب أن يكون حرفين على الأقل')).toBeInTheDocument();
+      expect(screen.getByText('الاسم يجب أن يتكون من حرفين على الأقل')).toBeInTheDocument();
       expect(mockRegister).not.toHaveBeenCalled();
     });
 
@@ -108,7 +108,7 @@ describe('RegisterForm', () => {
       // dispatch the form's submit event directly instead.
       await fillRequiredFields(user, { name: '' });
       fireEvent.submit(container.querySelector('form')!);
-      expect(screen.getByText('الاسم الكامل مطلوب')).toBeInTheDocument();
+      expect(screen.getByText('الاسم يجب أن يتكون من حرفين على الأقل')).toBeInTheDocument(); // empty name hits displayNameSchema min(2)
     });
 
     it('rejects an invalid email', async () => {
@@ -118,7 +118,7 @@ describe('RegisterForm', () => {
       await fillRequiredFields(user, { email: 'not-an-email' });
       await user.click(screen.getByRole('button', { name: 'إنشاء الحساب' }));
 
-      expect(screen.getByText('بريد إلكتروني غير صالح')).toBeInTheDocument();
+      expect(screen.getByText('صيغة البريد غير صحيحة')).toBeInTheDocument();
       expect(mockRegister).not.toHaveBeenCalled();
     });
 
@@ -138,7 +138,7 @@ describe('RegisterForm', () => {
       await user.type(getConfirmPasswordInput(), 'short1');
       fireEvent.submit(container.querySelector('form')!);
 
-      expect(screen.getByText('كلمة المرور 8 أحرف على الأقل')).toBeInTheDocument();
+      expect(screen.getByText('كلمة المرور يجب أن تكون بين 8 و100 حرف.')).toBeInTheDocument();
       expect(mockRegister).not.toHaveBeenCalled();
     });
 
@@ -150,7 +150,7 @@ describe('RegisterForm', () => {
       await user.type(screen.getByLabelText(/رقم الهاتف/), 'abc');
       await user.click(screen.getByRole('button', { name: 'إنشاء الحساب' }));
 
-      expect(screen.getByText('رقم هاتف غير صالح')).toBeInTheDocument();
+      expect(screen.getByText('رقم الهاتف غير صالح')).toBeInTheDocument();
       expect(mockRegister).not.toHaveBeenCalled();
     });
 
@@ -164,7 +164,7 @@ describe('RegisterForm', () => {
         expect.objectContaining({
           name: 'أحمد محمد',
           email: 'ahmad@example.com',
-          password: 'password123',
+          password: 'Str0ng#Passw0rd',
           phone: undefined,
           city: undefined,
           // RegisterForm also forwards redirectTo (AUTH-06 — same
@@ -182,8 +182,8 @@ describe('RegisterForm', () => {
 
       await user.type(screen.getByLabelText(/الاسم الكامل/), '  أحمد محمد  ');
       await user.type(screen.getByLabelText(/البريد الإلكتروني/), '  ahmad@example.com  ');
-      await user.type(getPasswordInput(), 'password123');
-      await user.type(getConfirmPasswordInput(), 'password123');
+      await user.type(getPasswordInput(), 'Str0ng#Passw0rd');
+      await user.type(getConfirmPasswordInput(), 'Str0ng#Passw0rd');
       await user.click(screen.getByRole('button', { name: 'إنشاء الحساب' }));
 
       expect(mockRegister).toHaveBeenCalledWith(
@@ -254,7 +254,7 @@ describe('RegisterForm', () => {
       });
       render(<RegisterForm />);
 
-      expect(screen.getByRole('button', { name: 'جارٍ التسجيل…' })).toBeDisabled();
+      expect(screen.getByRole('button', { name: 'جارٍ التسجيل...' })).toBeDisabled();
     });
   });
 

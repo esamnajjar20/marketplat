@@ -32,7 +32,8 @@ describe('SearchBar', () => {
     await userEvent.click(screen.getByRole('button', { name: 'بحث' }));
 
     expect(mockPush).toHaveBeenCalledWith(
-      `${ROUTES.search}?q=${encodeURIComponent('سيارة كورولا')}`,
+      // URLSearchParams-style encoding: spaces become '+', not %20.
+      `${ROUTES.search}?q=${encodeURIComponent('سيارة كورولا').replace(/%20/g, '+')}`,
     );
   });
 

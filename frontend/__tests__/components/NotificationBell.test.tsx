@@ -202,7 +202,7 @@ describe('NotificationBell', () => {
       expect(link).toHaveAttribute('href', '/');
     });
 
-    it('renders NEW_MESSAGE with NO conversationId as a plain button', async () => {
+    it('renders NEW_MESSAGE with NO conversationId as a link to the messages hub', async () => {
       (useMyNotifications as ReturnType<typeof vi.fn>).mockReturnValue({
         data: {
           items: [makeNotification({ type: 'NEW_MESSAGE', title: 'رسالة بلا رابط', data: null })],
@@ -213,8 +213,10 @@ describe('NotificationBell', () => {
       render(<NotificationBell />);
       await openMenu(user);
 
+      // hrefFor's conversation case now falls back to ROUTES.messages when
+      // there is no conversationId — the row is a link, not a plain button.
       const row = await screen.findByText('رسالة بلا رابط');
-      expect(row.closest('a')).toBeNull();
+      expect(row.closest('a')).toHaveAttribute('href', '/messages');
       await user.click(row);
       expect(mockMarkReadMutate).toHaveBeenCalledWith('notif-1');
     });
@@ -507,7 +509,7 @@ describe('NotificationBell', () => {
       // First run of 3 collapses into a group; the interrupting
       // NEW_MESSAGE and the trailing single PROMOTION each render
       // individually rather than joining the earlier group.
-      expect(await screen.findByText('ترويج (3)')).toBeInTheDocument();
+      expect(await screen.findByText('ترويج المنصة (3)')).toBeInTheDocument(); // PROMOTION label is 'ترويج المنصة'
       expect(screen.getByText('رسالة فاصلة')).toBeInTheDocument();
       expect(screen.getByText('ترويج د')).toBeInTheDocument();
     });

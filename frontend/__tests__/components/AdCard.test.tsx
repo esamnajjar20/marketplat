@@ -166,19 +166,21 @@ describe('AdCard', () => {
       expect(screen.getByRole('heading', { name: title })).toHaveAttribute('title', title);
     });
 
-    it('renders an image even when the ad has no images (placeholder fallback)', () => {
-      render(<AdCard ad={{ ...baseAd, images: [] }} />);
-      // Must not crash and must still render an <img> with the ad's
-      // title as alt text, backed by the SVG placeholder rather than
-      // a broken/undefined src.
-      const img = screen.getByAltText('سيارة تويوتا كورولا 2020');
-      expect(img).toBeInTheDocument();
-      expect(img.getAttribute('src')).toBeTruthy();
+    it('renders an icon placeholder (no broken img) when the ad has no images', () => {
+      const { container } = render(<AdCard ad={{ ...baseAd, images: [] }} />);
+      // MarketCard shows a tinted icon placeholder when there is no image —
+      // no <img> with a broken/undefined src is rendered at all, and the
+      // card must not crash.
+      expect(container.querySelector('img')).toBeNull();
+      expect(screen.getByText('سيارة تويوتا كورولا 2020')).toBeInTheDocument();
     });
 
     it('handles a missing images field from an incomplete API payload', () => {
-      render(<AdCard ad={{ ...baseAd, images: undefined as unknown as string[] }} />);
-      expect(screen.getByAltText(baseAd.title).getAttribute('src')).toBeTruthy();
+      const { container } = render(<AdCard ad={{ ...baseAd, images: undefined as unknown as string[] }} />);
+      // Same icon-placeholder path as an empty images array — no crash,
+      // no <img> without a src.
+      expect(container.querySelector('img')).toBeNull();
+      expect(screen.getByText(baseAd.title)).toBeInTheDocument();
     });
   });
 

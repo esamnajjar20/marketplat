@@ -101,7 +101,7 @@ describe('FavoriteButton', () => {
     const user = setupUser();
     render(<FavoriteButton entityType="SERVICE_LISTING" entityId="svc-1" />);
     await user.click(screen.getByRole('button', { name: 'إضافة إلى المفضلة' }));
-    expect(mockToggleMutate).toHaveBeenCalledWith('svc-1');
+    expect(mockToggleMutate).toHaveBeenCalledWith('svc-1', expect.objectContaining({ onSuccess: expect.any(Function) }));
   });
 
   it('shows a toast and does not mutate when clicked while unauthenticated', async () => {
