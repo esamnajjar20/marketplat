@@ -72,6 +72,7 @@ describe('notificationsRepository', () => {
       );
       (prisma.notification.create as jest.Mock).mockResolvedValue({
         id: 'n1',
+        userId,
         type: 'NEW_MESSAGE',
         title: 't',
         body: 'b',
@@ -96,7 +97,7 @@ describe('notificationsRepository', () => {
             data: { conversationId: 'conv-1' },
           }),
         },
-      ]);
+      ], { strict: false });
     });
   });
 
@@ -116,8 +117,10 @@ describe('notificationsRepository', () => {
       expect(prisma.notification.createManyAndReturn).toHaveBeenCalledWith({
         data: inputs,
         select: { id: true, userId: true, type: true, title: true, body: true, data: true },
+        // replayed notifications carry an idempotency key; duplicates are skipped
+        skipDuplicates: true,
       });
-      expect(result).toEqual({ count: 2 });
+      expect(result).toEqual({ count: 2, createdUserIds: ['u1', 'u2'] });
 
       const { publishNotificationEventsToMany } = jest.requireMock(
         '../../src/shared/realtime/notificationStream',
@@ -131,7 +134,7 @@ describe('notificationsRepository', () => {
           userId: 'u2',
           event: expect.objectContaining({ notificationId: 'n2' }),
         },
-      ]);
+      ], { strict: false });
     });
   });
 
