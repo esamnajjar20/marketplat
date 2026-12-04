@@ -5,14 +5,16 @@ describe('isFraudMonitorScanReport', () => {
     mode: 'read_only',
     scannedAt: '2026-11-02T08:00:00.000Z',
     durationMillis: 125,
-    checkCount: 4,
+    checkCount: 6,
     findingCount: 1,
     bySeverity: { critical: 0, warning: 1, info: 0 },
     checks: [
-      { code: 'REPORTER_BURST', severity: 'warning', title: 'a', description: 'b', entityType: 'reporter', count: 1, samples: [{ id: 'user_1', reportCount: 8 }] },
+      { code: 'REPORTER_BURST', severity: 'warning', title: 'a', description: 'b', entityType: 'reporter', count: 1, samples: [{ id: 'user_1', reportCount: 8, targetCount: 3 }] },
       { code: 'REPORT_TARGET_BURST', severity: 'warning', title: 'a', description: 'b', entityType: 'reported_target', count: 0, samples: [] },
       { code: 'NEW_ACCOUNT_REPORT_BURST', severity: 'warning', title: 'a', description: 'b', entityType: 'reporter', count: 0, samples: [] },
       { code: 'REPEATED_UNREVIEWED_FRAUD_SIGNALS', severity: 'warning', title: 'a', description: 'b', entityType: 'user', count: 0, samples: [] },
+      { code: 'NEW_ACCOUNT_AD_BURST', severity: 'warning', title: 'a', description: 'b', entityType: 'user', count: 0, samples: [] },
+      { code: 'CONTACT_CLICK_BURST', severity: 'warning', title: 'a', description: 'b', entityType: 'user', count: 0, samples: [] },
     ],
   };
 
