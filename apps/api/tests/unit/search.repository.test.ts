@@ -145,13 +145,13 @@ describe('searchRepository', () => {
 
       await searchRepository.search({ ...baseQuery, type: 'all' });
 
-      expect(capturedSql).toContain(
-        'a."sellerProfileId" IN (SELECT "id" FROM "seller_profiles" WHERE "suspended" = false)'
-      );
+      // adBranch: IN-subquery that also requires the seller's owner account to be active.
+      expect(capturedSql).toContain('a."sellerProfileId" IN (');
+      expect(capturedSql).toContain('WHERE sp."suspended" = false AND owner."isActive" = true');
       // productBranch, storeBranch, serviceBranch each filter on the
-      // already-joined sp alias directly — 3 occurrences expected.
+      // already-joined sp alias directly (the ad subquery adds one more match).
       const directSuspendedChecks = (capturedSql.match(/sp\."suspended" = false/g) ?? []).length;
-      expect(directSuspendedChecks).toBe(3);
+      expect(directSuspendedChecks).toBe(4); // 3 direct branches + the ad subquery alias
     });
   });
 
@@ -170,11 +170,12 @@ describe('searchRepository', () => {
     it('uses the Go-maintained suggestion projection when its refresh is fresh', async () => {
       (prisma.$queryRaw as jest.Mock)
         .mockResolvedValueOnce([{ is_fresh: true }])
-        .mockResolvedValueOnce([{ display_value: 'iPhone 15' }, { display_value: 'iPhone 16' }]);
+        .mockResolvedValueOnce([{ display_value: 'iPhone 15' }, { display_value: 'iPhone 16' }])
+        .mockResolvedValueOnce([]); // search_query_trends_mv (queried in parallel with the entity projection)
 
       const result = await searchRepository.suggest('iph');
 
-      expect(prisma.$queryRaw).toHaveBeenCalledTimes(2);
+      expect(prisma.$queryRaw).toHaveBeenCalledTimes(3);
       expect(result).toEqual(['iPhone 15', 'iPhone 16']);
     });
 
@@ -208,13 +209,14 @@ describe('searchRepository', () => {
       (prisma.$queryRaw as jest.Mock)
         .mockResolvedValueOnce([{ is_fresh: true }])
         .mockRejectedValueOnce(new Error('materialized view unavailable'))
+        .mockResolvedValueOnce([]) // trends query runs in parallel with the failing entity query
         .mockResolvedValueOnce([{ name: 'iPhone 15' }])
         .mockResolvedValueOnce([])
         .mockResolvedValueOnce([])
         .mockResolvedValueOnce([]);
 
       await expect(searchRepository.suggest('iph')).resolves.toEqual(['iPhone 15']);
-      expect(prisma.$queryRaw).toHaveBeenCalledTimes(6);
+      expect(prisma.$queryRaw).toHaveBeenCalledTimes(7);
     });
 
     it('de-duplicates indexed suggestions across sources and preserves source priority', async () => {
@@ -224,7 +226,8 @@ describe('searchRepository', () => {
           { display_value: 'جوالات' },
           { display_value: 'هواتف' },
           { display_value: 'جوالات' },
-        ]);
+        ])
+        .mockResolvedValueOnce([]); // trends
 
       const result = await searchRepository.suggest('جو');
 
@@ -240,7 +243,8 @@ describe('searchRepository', () => {
           capturedSql = strings.join('?');
           capturedValues = values;
           return Promise.resolve([{ display_value: '50%_off' }]);
-        });
+        })
+        .mockResolvedValueOnce([]); // trends
 
       await searchRepository.suggest('50%_!');
 
@@ -256,11 +260,33 @@ describe('searchRepository', () => {
           { display_value: 'b' },
           { display_value: 'c' },
           { display_value: 'd' },
-        ]);
+        ])
+        .mockResolvedValueOnce([]); // trends
 
       const result = await searchRepository.suggest('x', 3);
 
       expect(result).toEqual(['a', 'b', 'c']);
+    });
+
+    it('appends popular query phrases after catalog entities, deduplicated, reserving at most two slots', async () => {
+      (prisma.$queryRaw as jest.Mock)
+        .mockResolvedValueOnce([{ is_fresh: true }])
+        .mockResolvedValueOnce([
+          { display_value: 'a' },
+          { display_value: 'b' },
+          { display_value: 'c' },
+          { display_value: 'd' },
+        ])
+        .mockResolvedValueOnce([
+          { display_value: 'a' }, // already an entity suggestion
+          { display_value: 't1' },
+          { display_value: 't2' },
+          { display_value: 't3' },
+        ]);
+
+      const result = await searchRepository.suggest('x', 5);
+
+      expect(result).toEqual(['a', 'b', 'c', 't1', 't2']);
     });
   });
 });
