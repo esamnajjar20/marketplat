@@ -374,14 +374,21 @@ describe('AdminUsersTable', () => {
   });
 
   describe('search', () => {
-    it('pushes a URL with the query param on Enter', async () => {
-      const user = setupUser();
-      render(<AdminUsersTable />);
+    it('writes the query param to the URL on Enter (history replaceState)', async () => {
+      // useUnifiedFilters now navigates via writeClientUrl (window.history),
+      // not the Next router — see lib/urlWithParams.ts.
+      const replaceSpy = vi.spyOn(window.history, 'replaceState');
+      try {
+        const user = setupUser();
+        render(<AdminUsersTable />);
 
-      const input = screen.getByPlaceholderText('بحث بالاسم أو البريد…');
-      await user.type(input, 'سارة{Enter}');
+        const input = screen.getByPlaceholderText('بحث بالاسم أو البريد…');
+        await user.type(input, 'سارة{Enter}');
 
-      expect(mockPush).toHaveBeenCalledWith('/admin?tab=users&q=%D8%B3%D8%A7%D8%B1%D8%A9');
+        expect(replaceSpy).toHaveBeenCalledWith(null, '', expect.stringContaining('q=%D8%B3%D8%A7%D8%B1%D8%A9'));
+      } finally {
+        replaceSpy.mockRestore();
+      }
     });
   });
 

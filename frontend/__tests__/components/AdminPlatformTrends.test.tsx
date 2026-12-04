@@ -38,7 +38,8 @@ describe('AdminPlatformTrends', () => {
       refetch: vi.fn(),
     } as never);
     render(<AdminPlatformTrends />);
-    expect(screen.getByLabelText(/جارٍ التحميل/)).toBeInTheDocument();
+    // LoadingState announces via role=status (aria-label only when the label is hidden).
+    expect(screen.getByRole('status')).toHaveTextContent('جارٍ التحميل');
   });
 
   it('shows error state', () => {

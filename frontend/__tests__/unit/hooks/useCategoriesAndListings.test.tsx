@@ -85,7 +85,7 @@ describe('useServiceCategoryBySlug', () => {
     });
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
 
-    expect(serviceCategoriesApi.getBySlug).toHaveBeenCalledWith('plumbing');
+    expect(serviceCategoriesApi.getBySlug).toHaveBeenCalledWith('plumbing', expect.objectContaining({ signal: expect.any(AbortSignal) }));
     expect(result.current.data).toEqual({ id: 'cat-1', slug: 'plumbing' });
   });
 });
@@ -133,7 +133,7 @@ describe('useProductCategoryBySlug', () => {
     });
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
 
-    expect(productCategoriesApi.getBySlug).toHaveBeenCalledWith('electronics');
+    expect(productCategoriesApi.getBySlug).toHaveBeenCalledWith('electronics', expect.objectContaining({ signal: expect.any(AbortSignal) }));
     expect(result.current.data).toEqual({ id: 'pcat-1', slug: 'electronics' });
   });
 });

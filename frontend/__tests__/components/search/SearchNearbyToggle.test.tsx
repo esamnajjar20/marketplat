@@ -28,8 +28,18 @@ vi.mock('next/navigation', () => ({
   useSearchParams: () => mockSearchParams,
 }));
 
+// useUnifiedFilters navigates via writeClientUrl (window.history.replaceState)
+// and reads the live window.location.search between updates — the spy must
+// pass through to the real history so both stay consistent.
+const realReplaceState = window.history.replaceState.bind(window.history);
+const historyReplace = vi.spyOn(window.history, 'replaceState');
+function setUrl(url: string) {
+  realReplaceState(null, '', url);
+  mockSearchParams = new URLSearchParams(url.split('?')[1] ?? '');
+}
+
 function paramsFromPush(callIndex = 0) {
-  const url = mockPush.mock.calls[callIndex][0] as string;
+  const url = historyReplace.mock.calls[callIndex][2] as string;
   return new URLSearchParams(url.split('?')[1]);
 }
 
@@ -38,7 +48,8 @@ describe('SearchNearbyToggle', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
-    mockSearchParams = new URLSearchParams();
+    historyReplace.mockImplementation(realReplaceState);
+    setUrl('/search');
   });
 
   afterEach(() => {
@@ -57,7 +68,7 @@ describe('SearchNearbyToggle', () => {
   });
 
   it('renders the clear button when lat/lng are already on the URL', () => {
-    mockSearchParams = new URLSearchParams({ lat: '31.9', lng: '35.2' });
+    setUrl('/search?lat=31.9&lng=35.2');
     render(<SearchNearbyToggle />);
     expect(screen.getByRole('button', { name: 'إلغاء البحث القريب' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /البحث ضمن/ })).not.toBeInTheDocument();
@@ -77,13 +88,13 @@ describe('SearchNearbyToggle', () => {
       },
       configurable: true,
     });
-    mockSearchParams = new URLSearchParams({ page: '3' });
+    setUrl('/search?page=3');
     const user = setupUser();
     render(<SearchNearbyToggle />);
 
     await user.click(screen.getByRole('button', { name: /البحث ضمن 7 كم مني/ }));
 
-    await waitFor(() => expect(mockPush).toHaveBeenCalled());
+    await waitFor(() => expect(historyReplace).toHaveBeenCalled());
     const params = paramsFromPush();
     expect(params.get('lat')).toBe('31.5');
     expect(params.get('lng')).toBe('34.45');
@@ -106,7 +117,7 @@ describe('SearchNearbyToggle', () => {
     await user.click(screen.getByRole('button', { name: /البحث ضمن 7 كم مني/ }));
 
     expect(await screen.findByText(/تعذّر الوصول إلى موقعك/)).toBeInTheDocument();
-    expect(mockPush).not.toHaveBeenCalled();
+    expect(historyReplace).not.toHaveBeenCalled();
   });
 
   it('shows an unsupported message when geolocation is unavailable', async () => {
@@ -122,11 +133,11 @@ describe('SearchNearbyToggle', () => {
     await user.click(screen.getByRole('button', { name: /البحث ضمن 7 كم مني/ }));
 
     expect(await screen.findByText('المتصفح لا يدعم تحديد الموقع.')).toBeInTheDocument();
-    expect(mockPush).not.toHaveBeenCalled();
+    expect(historyReplace).not.toHaveBeenCalled();
   });
 
   it('clears lat/lng/radius and the distance sort together, dropping page', async () => {
-    mockSearchParams = new URLSearchParams({ lat: '31.9', lng: '35.2', radius: '7', sort: 'distance', page: '2' });
+    setUrl('/search?lat=31.9&lng=35.2&radius=7&sort=distance&page=2');
     const user = setupUser();
     render(<SearchNearbyToggle />);
 
@@ -141,7 +152,7 @@ describe('SearchNearbyToggle', () => {
   });
 
   it('leaves a non-distance sort untouched when clearing', async () => {
-    mockSearchParams = new URLSearchParams({ lat: '31.9', lng: '35.2', sort: 'newest' });
+    setUrl('/search?lat=31.9&lng=35.2&sort=newest');
     const user = setupUser();
     render(<SearchNearbyToggle />);
 

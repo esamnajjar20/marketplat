@@ -1,27 +1,28 @@
 /**
- * FIX TEST-V4-10: ads.api.ts's create() and addImages() build a
- * FormData object with real branching logic (images arrays get
- * per-file .append() calls, scalar fields get String()-coerced single
- * appends, undefined fields are skipped entirely) — this is genuine
- * logic, not a thin wrapper, and had zero test coverage since every
- * existing hook test (e.g. useAdMutations.test.tsx) mocks the entire
- * ads.api module, bypassing this code path completely.
- *
- * Mocks api/client.ts (one layer deeper than the existing hook tests)
- * so the real create()/addImages() functions execute, letting their
- * actual FormData output be inspected directly.
+ * ads.api.ts's create()/addImages() upload images direct-to-Cloudinary via
+ * uploadImagesDirect (lib/direct-upload.ts) and then POST JSON carrying the
+ * resulting public ids — the multipart FormData path was replaced. These
+ * tests pin that contract: scalars pass through in the JSON body, files go
+ * to the direct-upload helper, and the endpoints/methods stay exact.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { adsApi } from '@/api/ads.api';
 import { apiClient } from '@/api/client';
+import { uploadImagesDirect } from '@/api/direct-upload';
 import type { CreateAdPayload } from '@/types/ad.types';
 
 vi.mock('@/api/client', () => ({
   apiClient: { get: vi.fn(), post: vi.fn(), patch: vi.fn(), delete: vi.fn() },
 }));
+vi.mock('@/api/direct-upload', () => ({
+  uploadImagesDirect: vi.fn(async (files: File[]) => files.map((_, i) => `pub-${i + 1}`)),
+}));
 
 beforeEach(() => {
   vi.clearAllMocks();
+  (uploadImagesDirect as ReturnType<typeof vi.fn>).mockImplementation(
+    async (files: File[]) => files.map((_, i) => `pub-${i + 1}`)
+  );
   (apiClient.post as ReturnType<typeof vi.fn>).mockResolvedValue({ data: { success: true, data: {} } });
 });
 
@@ -29,111 +30,73 @@ function makeFile(name: string): File {
   return new File(['fake-image-bytes'], name, { type: 'image/jpeg' });
 }
 
-describe('adsApi.create — FormData construction', () => {
-  it('appends every scalar field as a String-coerced value', async () => {
+describe('adsApi.create — direct upload + JSON body', () => {
+  it('passes every scalar field through in the JSON body', async () => {
     const payload: CreateAdPayload = {
       title: 'Test ad', description: 'A description', city: 'غزة', price: 150,
     };
     await adsApi.create(payload);
 
-    const form = (apiClient.post as ReturnType<typeof vi.fn>).mock.calls[0][1] as FormData;
-    expect(form.get('title')).toBe('Test ad');
-    expect(form.get('description')).toBe('A description');
-    expect(form.get('city')).toBe('غزة');
-    expect(form.get('price')).toBe('150');
+    const body = (apiClient.post as ReturnType<typeof vi.fn>).mock.calls[0][1] as any;
+    expect(body.title).toBe('Test ad');
+    expect(body.description).toBe('A description');
+    expect(body.city).toBe('غزة');
+    expect(body.price).toBe(150);
+    expect(body.directImagePublicIds).toEqual([]);
   });
 
-  it('appends each file in the images array as a separate entry under the same "images" key', async () => {
+  it('uploads each file via uploadImagesDirect and posts the returned public ids', async () => {
     const payload: CreateAdPayload = {
       title: 'Test ad', description: 'A description', city: 'غزة',
       images: [makeFile('a.jpg'), makeFile('b.jpg'), makeFile('c.jpg')],
     };
     await adsApi.create(payload);
 
-    const form = (apiClient.post as ReturnType<typeof vi.fn>).mock.calls[0][1] as FormData;
-    const imageEntries = form.getAll('images');
-    expect(imageEntries).toHaveLength(3);
-    expect((imageEntries[0] as File).name).toBe('a.jpg');
-    expect((imageEntries[2] as File).name).toBe('c.jpg');
+    expect(uploadImagesDirect).toHaveBeenCalledWith(payload.images, 'ads', undefined);
+    const body = (apiClient.post as ReturnType<typeof vi.fn>).mock.calls[0][1] as any;
+    expect(body.directImagePublicIds).toEqual(['pub-1', 'pub-2', 'pub-3']);
+    expect('images' in body).toBe(false);
   });
 
-  it('skips fields that are undefined entirely, rather than sending the literal string "undefined"', async () => {
-    const payload: CreateAdPayload = {
-      title: 'Test ad', description: 'A description', city: 'غزة',
-      price: undefined, categoryId: undefined,
-    };
-    await adsApi.create(payload);
-
-    const form = (apiClient.post as ReturnType<typeof vi.fn>).mock.calls[0][1] as FormData;
-    expect(form.has('price')).toBe(false);
-    expect(form.has('categoryId')).toBe(false);
-  });
-
-  it('correctly coerces a falsy-but-present boolean (false) instead of treating it like an absent field', async () => {
-    const payload: CreateAdPayload = {
-      title: 'Test ad', description: 'A description', city: 'غزة', isNegotiable: false,
-    };
-    await adsApi.create(payload);
-
-    const form = (apiClient.post as ReturnType<typeof vi.fn>).mock.calls[0][1] as FormData;
-    // The real risk here: a naive `if (value)` check (instead of
-    // `if (value === undefined)`) would have silently dropped this
-    // field for any falsy-but-meaningful value (false, 0, '').
-    expect(form.has('isNegotiable')).toBe(true);
-    expect(form.get('isNegotiable')).toBe('false');
-  });
-
-  it('correctly coerces a falsy-but-present number (price: 0)', async () => {
-    const payload: CreateAdPayload = {
-      title: 'Free item', description: 'A description', city: 'غزة', price: 0,
-    };
-    await adsApi.create(payload);
-
-    const form = (apiClient.post as ReturnType<typeof vi.fn>).mock.calls[0][1] as FormData;
-    expect(form.has('price')).toBe(true);
-    expect(form.get('price')).toBe('0');
-  });
-
-  it('sends an empty images field set when no images are provided (no "images" key at all)', async () => {
-    const payload: CreateAdPayload = { title: 'Test ad', description: 'A description', city: 'غزة' };
-    await adsApi.create(payload);
-
-    const form = (apiClient.post as ReturnType<typeof vi.fn>).mock.calls[0][1] as FormData;
-    expect(form.getAll('images')).toHaveLength(0);
-  });
-
-  it('does not set Content-Type (browser/axios add multipart boundary)', async () => {
+  it('keeps absent optional fields absent rather than sending the literal string "undefined"', async () => {
     await adsApi.create({ title: 'Test ad', description: 'A description', city: 'غزة' });
+
+    const body = (apiClient.post as ReturnType<typeof vi.fn>).mock.calls[0][1] as any;
+    expect(body.price).toBeUndefined();
+    expect(body.categoryId).toBeUndefined();
+  });
+
+  it('keeps falsy-but-meaningful values (false / 0) instead of dropping them', async () => {
+    await adsApi.create({ title: 'Test ad', description: 'A description', city: 'غزة', isNegotiable: false, price: 0 });
+
+    const body = (apiClient.post as ReturnType<typeof vi.fn>).mock.calls[0][1] as any;
+    expect(body.isNegotiable).toBe(false);
+    expect(body.price).toBe(0);
+  });
+
+  it('sends operationId as the offline-op header', async () => {
+    await adsApi.create({ title: 'Test ad', description: 'A description', city: 'غزة' }, undefined, 'op-1');
 
     const config = (apiClient.post as ReturnType<typeof vi.fn>).mock.calls[0][2];
-    expect(config.headers?.['Content-Type']).toBeUndefined();
+    expect(config.headers).toEqual({ 'X-Offline-Op-Id': 'op-1' });
   });
 
-  it('POSTs to /ads', async () => {
+  it('POSTs JSON (not FormData) to /ads', async () => {
     await adsApi.create({ title: 'Test ad', description: 'A description', city: 'غزة' });
-    expect(apiClient.post).toHaveBeenCalledWith('/ads', expect.any(FormData), expect.any(Object));
+    const [path, body] = (apiClient.post as ReturnType<typeof vi.fn>).mock.calls[0];
+    expect(path).toBe('/ads');
+    expect(body instanceof FormData).toBe(false);
   });
 });
 
-describe('adsApi.addImages — FormData construction', () => {
-  it('appends every file under the "images" key', async () => {
+describe('adsApi.addImages — direct upload + JSON body', () => {
+  it('uploads the files and posts their public ids', async () => {
     await adsApi.addImages('ad-1', [makeFile('x.jpg'), makeFile('y.jpg')]);
 
-    const form = (apiClient.post as ReturnType<typeof vi.fn>).mock.calls[0][1] as FormData;
-    const entries = form.getAll('images');
-    expect(entries).toHaveLength(2);
-    expect((entries[0] as File).name).toBe('x.jpg');
-    expect((entries[1] as File).name).toBe('y.jpg');
-  });
-
-  it('POSTs to /ads/:id/images without a hard-coded Content-Type header', async () => {
-    await adsApi.addImages('ad-1', [makeFile('x.jpg')]);
-
-    expect(apiClient.post).toHaveBeenCalledWith(
-      '/ads/ad-1/images',
-      expect.any(FormData),
-      expect.objectContaining({ headers: expect.not.objectContaining({ 'Content-Type': 'multipart/form-data' }) }),
-    );
+    expect(uploadImagesDirect).toHaveBeenCalledWith(expect.any(Array), 'ads', undefined);
+    expect(apiClient.post).toHaveBeenCalledWith('/ads/ad-1/images', {
+      directImagePublicIds: ['pub-1', 'pub-2'],
+    });
   });
 });
 

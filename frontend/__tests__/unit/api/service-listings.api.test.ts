@@ -1,28 +1,27 @@
 /**
- * __tests__/unit/api/service-listings.api.test.ts
- *
- * Same style as ads.api.test.ts / products.api.test.ts. Previously this
- * module had no dedicated API-client test file at all. Coverage added
- * here focuses on:
- *  - create() FormData construction (scalars coerced to strings,
- *    optional fields omitted when undefined, images appended correctly)
- *  - update() sends plain JSON (not FormData), no images field
- *  - addImages()/removeImage() — Gap #3 fix: these two endpoints did
- *    not exist on the backend or in this client before that fix, so
- *    there was nothing here to test previously.
- *  - endpoint/method correctness regression guard for every other call
+ * service-listings.api.ts — same direct-upload + JSON pattern as
+ * ads.api.ts. The FormData path was replaced by uploadImagesDirect plus a
+ * JSON body carrying directImagePublicIds; these tests pin that contract
+ * and the exact endpoint/method of every other call.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { serviceListingsApi } from '@/api/service-listings.api';
 import { apiClient } from '@/api/client';
+import { uploadImagesDirect } from '@/api/direct-upload';
 import type { CreateServiceListingPayload } from '@/types/service.types';
 
 vi.mock('@/api/client', () => ({
   apiClient: { get: vi.fn(), post: vi.fn(), patch: vi.fn(), delete: vi.fn() },
 }));
+vi.mock('@/api/direct-upload', () => ({
+  uploadImagesDirect: vi.fn(async (files: File[]) => files.map((_, i) => `pub-${i + 1}`)),
+}));
 
 beforeEach(() => {
   vi.clearAllMocks();
+  (uploadImagesDirect as ReturnType<typeof vi.fn>).mockImplementation(
+    async (files: File[]) => files.map((_, i) => `pub-${i + 1}`)
+  );
   (apiClient.post as ReturnType<typeof vi.fn>).mockResolvedValue({ data: { success: true, data: {} } });
 });
 
@@ -43,73 +42,53 @@ function makePayload(overrides: Partial<CreateServiceListingPayload> = {}): Crea
   };
 }
 
-describe('serviceListingsApi.create — FormData construction', () => {
-  it('appends every scalar field, coercing numbers to strings', async () => {
-    await serviceListingsApi.create(
-      makePayload({ pricingType: 'FIXED', price: 199.5 })
-    );
+describe('serviceListingsApi.create — direct upload + JSON body', () => {
+  it('passes every scalar field through in the JSON body', async () => {
+    await serviceListingsApi.create(makePayload({ pricingType: 'FIXED', price: 199.5 }));
 
-    const form = (apiClient.post as ReturnType<typeof vi.fn>).mock.calls[0][1] as FormData;
-    expect(form.get('serviceTypeId')).toBe('st_general');
-    expect(form.get('categoryId')).toBe('cat-1');
-    expect(form.get('title')).toBe('تصليح أجهزة كهربائية');
-    expect(form.get('pricingType')).toBe('FIXED');
-    expect(form.get('price')).toBe('199.5');
+    const body = (apiClient.post as ReturnType<typeof vi.fn>).mock.calls[0][1] as any;
+    expect(body.serviceTypeId).toBe('st_general');
+    expect(body.categoryId).toBe('cat-1');
+    expect(body.title).toBe('تصليح أجهزة كهربائية');
+    expect(body.pricingType).toBe('FIXED');
+    expect(body.price).toBe(199.5);
+    expect(body.directImagePublicIds).toEqual(['pub-1']);
+    expect('images' in body).toBe(false);
   });
 
-  it('omits price/durationEstimate when undefined', async () => {
+  it('keeps absent optional fields absent', async () => {
     await serviceListingsApi.create(makePayload());
 
-    const form = (apiClient.post as ReturnType<typeof vi.fn>).mock.calls[0][1] as FormData;
-    expect(form.has('price')).toBe(false);
-    expect(form.has('durationEstimate')).toBe(false);
+    const body = (apiClient.post as ReturnType<typeof vi.fn>).mock.calls[0][1] as any;
+    expect(body.price).toBeUndefined();
+    expect(body.durationEstimate).toBeUndefined();
   });
 
-  it('appends each file in images as a separate entry under the same key', async () => {
-    await serviceListingsApi.create(makePayload({ images: [makeFile('a.jpg'), makeFile('b.jpg')] }));
+  it('uploads each file via uploadImagesDirect with the service-listings kind', async () => {
+    const payload = makePayload({ images: [makeFile('a.jpg'), makeFile('b.jpg')] });
+    await serviceListingsApi.create(payload);
 
-    const form = (apiClient.post as ReturnType<typeof vi.fn>).mock.calls[0][1] as FormData;
-    const entries = form.getAll('images');
-    expect(entries).toHaveLength(2);
-    expect((entries[0] as File).name).toBe('a.jpg');
-    expect((entries[1] as File).name).toBe('b.jpg');
+    expect(uploadImagesDirect).toHaveBeenCalledWith(payload.images, 'service-listings', undefined);
+    const body = (apiClient.post as ReturnType<typeof vi.fn>).mock.calls[0][1] as any;
+    expect(body.directImagePublicIds).toEqual(['pub-1', 'pub-2']);
   });
 
-  it('does not set Content-Type (browser/axios add multipart boundary)', async () => {
+  it('POSTs JSON (not FormData) to /service-listings', async () => {
     await serviceListingsApi.create(makePayload());
-    const config = (apiClient.post as ReturnType<typeof vi.fn>).mock.calls[0][2];
-    expect(config.headers?.['Content-Type']).toBeUndefined();
-  });
-
-  it('POSTs to /service-listings', async () => {
-    await serviceListingsApi.create(makePayload());
-    expect(apiClient.post).toHaveBeenCalledWith(
-      '/service-listings',
-      expect.any(FormData),
-      expect.any(Object)
-    );
+    const [path, body] = (apiClient.post as ReturnType<typeof vi.fn>).mock.calls[0];
+    expect(path).toBe('/service-listings');
+    expect(body instanceof FormData).toBe(false);
   });
 });
 
-describe('serviceListingsApi.addImages — FormData construction (Gap #3 fix)', () => {
-  it('appends every file under the "images" key', async () => {
+describe('serviceListingsApi.addImages — direct upload + JSON body (Gap #3 fix)', () => {
+  it('uploads the files and posts their public ids', async () => {
     await serviceListingsApi.addImages('sl-1', [makeFile('x.jpg'), makeFile('y.jpg')]);
 
-    const form = (apiClient.post as ReturnType<typeof vi.fn>).mock.calls[0][1] as FormData;
-    const entries = form.getAll('images');
-    expect(entries).toHaveLength(2);
-    expect((entries[0] as File).name).toBe('x.jpg');
-    expect((entries[1] as File).name).toBe('y.jpg');
-  });
-
-  it('POSTs to /service-listings/:id/images without a hard-coded Content-Type header', async () => {
-    await serviceListingsApi.addImages('sl-1', [makeFile('x.jpg')]);
-
-    expect(apiClient.post).toHaveBeenCalledWith(
-      '/service-listings/sl-1/images',
-      expect.any(FormData),
-      expect.objectContaining({ onUploadProgress: undefined }),
-    );
+    expect(uploadImagesDirect).toHaveBeenCalledWith(expect.any(Array), 'service-listings', undefined);
+    expect(apiClient.post).toHaveBeenCalledWith('/service-listings/sl-1/images', {
+      directImagePublicIds: ['pub-1', 'pub-2'],
+    });
   });
 });
 

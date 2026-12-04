@@ -28,10 +28,20 @@ vi.mock('next/navigation', () => ({
   useSearchParams: () => mockSearchParams,
 }));
 
+// useUnifiedFilters navigates via writeClientUrl (window.history.replaceState)
+// and reads the live window.location.search — spy pass-through plus a URL setter.
+const realReplaceState = window.history.replaceState.bind(window.history);
+const historyReplace = vi.spyOn(window.history, 'replaceState');
+function setUrl(url: string) {
+  realReplaceState(null, '', url);
+  mockSearchParams = new URLSearchParams(url.split('?')[1] ?? '');
+}
+
 describe('SearchSortBarWrapper (search)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    mockSearchParams = new URLSearchParams();
+    historyReplace.mockImplementation(realReplaceState);
+    setUrl('/search');
   });
 
   it('defaults to relevance when no sort param is set', () => {
@@ -40,14 +50,14 @@ describe('SearchSortBarWrapper (search)', () => {
   });
 
   it('sets the sort param and drops page when a sort option is picked', async () => {
-    mockSearchParams = new URLSearchParams({ page: '2' });
+    setUrl('/search?page=2');
     const user = setupUser();
     render(<SearchSortBarWrapper />);
 
     await user.click(screen.getByRole('combobox'));
     await user.click(await screen.findByRole('option', { name: 'الأحدث' }));
 
-    const url = mockPush.mock.calls[0][0] as string;
+    const url = historyReplace.mock.calls[0][2] as string;
     expect(url.startsWith(ROUTES.search)).toBe(true);
     const params = new URLSearchParams(url.split('?')[1]);
     expect(params.get('sort')).toBe('newest');
@@ -55,7 +65,7 @@ describe('SearchSortBarWrapper (search)', () => {
   });
 
   it('does not offer the distance option when lat/lng are not both set', async () => {
-    mockSearchParams = new URLSearchParams({ lat: '31.9' });
+    setUrl('/search?lat=31.9');
     const user = setupUser();
     render(<SearchSortBarWrapper />);
 
