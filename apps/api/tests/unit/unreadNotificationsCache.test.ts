@@ -51,10 +51,11 @@ describe('unreadNotificationsCache', () => {
   it('does not return an in-flight cache read after local invalidation', async () => {
     let finishRead!: (value: [string, string | false]) => void;
     (redis.eval as jest.Mock).mockImplementation((script: string) => {
+      // The invalidate script also contains "local generation = redis.call", so match it first.
+      if (script.includes("redis.call('INCR'")) return Promise.resolve(9);
       if (script.includes('local generation = redis.call')) {
         return new Promise<[string, string | false]>((resolve) => { finishRead = resolve; });
       }
-      if (script.includes("redis.call('INCR'")) return Promise.resolve(9);
       return Promise.resolve(0);
     });
 

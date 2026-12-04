@@ -642,7 +642,7 @@ describe('notificationEvents — service requests & appointments', () => {
           userId: 'customer-1',
           type: 'APPOINTMENT_UPDATE',
           title: 'تم حجز موعد',
-          data: { requestId: 'req-1' },
+          data: { requestId: 'req-1', status: 'BOOKED' },
         })
       );
       expect(pushService.notifyUser).toHaveBeenCalledWith(

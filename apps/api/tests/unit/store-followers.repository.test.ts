@@ -89,25 +89,47 @@ describe('storeFollowersRepository', () => {
   });
 
   describe('findUserIdsByStoreId', () => {
+    // Async generator yielding batches of userIds, paginated by id cursor.
+    const collect = async (gen: AsyncGenerator<string[]>): Promise<string[][]> => {
+      const out: string[][] = [];
+      for await (const batch of gen) out.push(batch);
+      return out;
+    };
+
     it('queries follower userIds for the given storeId', async () => {
       (prisma.storeFollower.findMany as jest.Mock).mockResolvedValue([
-        { userId: 'u-1' },
-        { userId: 'u-2' },
+        { id: 'f-1', userId: 'u-1' },
+        { id: 'f-2', userId: 'u-2' },
       ]);
 
-      const result = await storeFollowersRepository.findUserIdsByStoreId(storeId);
+      const result = await collect(storeFollowersRepository.findUserIdsByStoreId(storeId));
 
       expect(prisma.storeFollower.findMany).toHaveBeenCalledWith({
         where: { storeId },
-        select: { userId: true },
+        orderBy: { id: 'asc' },
+        take: 500,
+        select: { id: true, userId: true },
       });
-      expect(result).toEqual(['u-1', 'u-2']);
+      expect(result).toEqual([['u-1', 'u-2']]);
     });
 
-    it('returns an empty array when the store has no followers', async () => {
+    it('pages by id cursor until a short page', async () => {
+      (prisma.storeFollower.findMany as jest.Mock)
+        .mockResolvedValueOnce([{ id: 'f-1', userId: 'u-1' }, { id: 'f-2', userId: 'u-2' }])
+        .mockResolvedValueOnce([{ id: 'f-3', userId: 'u-3' }]);
+
+      const result = await collect(storeFollowersRepository.findUserIdsByStoreId(storeId, 2));
+
+      expect(result).toEqual([['u-1', 'u-2'], ['u-3']]);
+      expect((prisma.storeFollower.findMany as jest.Mock).mock.calls[1][0].where).toEqual({
+        storeId,
+        id: { gt: 'f-2' },
+      });
+    });
+
+    it('yields nothing when the store has no followers', async () => {
       (prisma.storeFollower.findMany as jest.Mock).mockResolvedValue([]);
-      const result = await storeFollowersRepository.findUserIdsByStoreId(storeId);
-      expect(result).toEqual([]);
+      expect(await collect(storeFollowersRepository.findUserIdsByStoreId(storeId))).toEqual([]);
     });
   });
 

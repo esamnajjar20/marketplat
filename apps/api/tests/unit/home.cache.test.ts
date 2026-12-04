@@ -15,7 +15,7 @@ import {
 import { HOME_GEN_KEY, invalidateHomeCache } from '../../src/modules/discovery/home/home.cache.keys';
 import { homeService } from '../../src/modules/discovery/home/home.service';
 import { HOME_CITIES } from '../../src/modules/discovery/home/home.validation';
-import { resetCacheGuard } from '../../src/shared/resilience/cacheGuard';
+import { resetCacheGuard, CACHE_COMMAND_TIMEOUT_MS } from '../../src/shared/resilience/cacheGuard';
 import * as redisModule from '../../src/config/redis';
 
 jest.mock('../../src/config/redis', () => require('../helpers/fakeRedis.helper').fakeRedisModule());
@@ -329,7 +329,7 @@ describe('getCachedHomepage', () => {
       fake.redis.mget.mockReturnValueOnce(new Promise(() => {})); // never settles
       getHomepage.mockResolvedValue(full);
       const pending = getCachedHomepage({});
-      await jest.advanceTimersByTimeAsync(400);
+      await jest.advanceTimersByTimeAsync(CACHE_COMMAND_TIMEOUT_MS + 100);
       await expect(pending).resolves.toEqual(full);
     } finally {
       jest.useRealTimers();

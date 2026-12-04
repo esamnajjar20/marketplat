@@ -655,7 +655,23 @@ export const salesService = {
       const existing = await prisma.saleRecord.findFirst({
         where: { sellerId: userId, offlineOperationId },
       });
-      if (existing) return salesRepository.findById(existing.id);
+      if (existing) {
+        const replay = await salesRepository.findById(existing.id);
+        // Same key with a different single-line payload is a client bug, not a replay.
+        if (
+          replay &&
+          !input.manualItems?.length &&
+          !input.items?.length &&
+          (Number(replay.quantity) !== Number(input.quantity) ||
+            Number(replay.unitPrice) !== Number(input.unitPrice))
+        ) {
+          throw new ConflictError(
+            'Sale operation id was already used with a different payload.',
+            'SALE_OPERATION_CONFLICT'
+          );
+        }
+        return replay;
+      }
     }
 
     const pos = await preparePosItems(userId, input);

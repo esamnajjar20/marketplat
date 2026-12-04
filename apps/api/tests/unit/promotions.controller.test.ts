@@ -36,6 +36,7 @@ describe('promotionsController', () => {
     expect(promotionsService.createPromotion).toHaveBeenCalledWith(
       userId,
       expect.objectContaining({ productId: 'prod-1' }),
+      undefined, // optional storeId scope
     );
   });
 

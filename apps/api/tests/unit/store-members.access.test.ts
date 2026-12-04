@@ -33,7 +33,7 @@ describe('requireStoreAccessForProducts (audit H1: members, not just owners)', (
     (storesRepository.findByIdForAccess as jest.Mock).mockResolvedValue(accessStore);
     (storesRepository.findBySlugForAccess as jest.Mock).mockResolvedValue(null);
     (storesRepository.findManyForStaffAccess as jest.Mock).mockResolvedValue([
-      { ...store, sellerProfile: { suspended: false } },
+      { ...store, sellerProfile: { suspended: false, user: { isActive: true } } },
     ]);
   });
 
@@ -99,13 +99,13 @@ describe('requireStoreAccessForProducts (audit H1: members, not just owners)', (
       membership('EDITOR', 'store-2', '2026-02-01'),
     ]);
     (storesRepository.findManyForStaffAccess as jest.Mock).mockResolvedValue([
-      { ...blocked, sellerProfile: { suspended: false } },
-      { ...second, sellerProfile: { suspended: false } },
+      { ...blocked, sellerProfile: { suspended: false, user: { isActive: true } } },
+      { ...second, sellerProfile: { suspended: false, user: { isActive: true } } },
     ]);
 
     await expect(requireStoreAccessForProducts(userId)).resolves.toEqual({
       ...second,
-      sellerProfile: { suspended: false },
+      sellerProfile: { suspended: false, user: { isActive: true } },
     });
   });
 
@@ -117,13 +117,13 @@ describe('requireStoreAccessForProducts (audit H1: members, not just owners)', (
       membership('EDITOR', first.id, '2026-01-01'),
     ]);
     (storesRepository.findManyForStaffAccess as jest.Mock).mockResolvedValue([
-      { ...second, sellerProfile: { suspended: false } },
-      { ...first, sellerProfile: { suspended: false } },
+      { ...second, sellerProfile: { suspended: false, user: { isActive: true } } },
+      { ...first, sellerProfile: { suspended: false, user: { isActive: true } } },
     ]);
 
     await expect(requireStoreAccessForProducts(userId)).resolves.toMatchObject({ id: first.id });
     expect(storesRepository.findManyForStaffAccess).toHaveBeenCalledTimes(1);
-    expect(storesRepository.findManyForStaffAccess).toHaveBeenCalledWith([second.id, first.id]);
+    expect(storesRepository.findManyForStaffAccess).toHaveBeenCalledWith([first.id, second.id]); // oldest membership first
     expect(storesRepository.findById).not.toHaveBeenCalled();
     expect(sellersRepository.findById).not.toHaveBeenCalled();
   });

@@ -62,6 +62,7 @@ jest.mock('../../src/shared/cache/publicListCache', () => ({
 jest.mock('../../src/config/prisma', () => ({
   prisma: {
     $transaction: jest.fn(),
+    user: { findUnique: jest.fn().mockResolvedValue({ isActive: true }) },
     userBlock: { count: jest.fn().mockResolvedValue(0) },
     auditLog: { create: jest.fn().mockResolvedValue({}) },
     storeTypeField: { findMany: jest.fn().mockResolvedValue([]) },
@@ -388,7 +389,7 @@ describe('storesService', () => {
     // SEC-a suspended seller's store must 404 even
     // though the store's own status is still ACTIVE — setSuspension
     // never touches StoreDetails.status, only SellerProfile.suspended.
-    it('throws NotFoundError when the seller is suspended', async () => {
+    it('throws ForbiddenError when the seller is suspended', async () => {
       const suspendedSellerStore = {
         ...mockStore,
         sellerProfile: { ...mockSellerProfile, suspended: true },
@@ -396,7 +397,7 @@ describe('storesService', () => {
       };
       (storesRepository.findPublicById as jest.Mock).mockResolvedValue(suspendedSellerStore);
 
-      await expect(storesService.getPublicStore(storeId)).rejects.toThrow(NotFoundError);
+      await expect(storesService.getPublicStore(storeId)).rejects.toThrow(ForbiddenError);
     });
   });
 
@@ -758,13 +759,13 @@ describe('storesService', () => {
     // SEC-same gap as getPublicStore — a suspended
     // seller's reviews must not stay readable via this independent
     // endpoint just because the store's own status is still ACTIVE.
-    it('throws NotFoundError when the seller is suspended', async () => {
+    it('throws ForbiddenError when the seller is suspended', async () => {
       (storesRepository.findByIdWithSeller as jest.Mock).mockResolvedValue({
         ...mockStore,
         sellerProfile: { ...mockSellerProfile, suspended: true },
       });
 
-      await expect(storesService.getStoreReviews(storeId, {})).rejects.toThrow(NotFoundError);
+      await expect(storesService.getStoreReviews(storeId, {})).rejects.toThrow(ForbiddenError);
     });
 
     it('fetches reviews scoped by the store sellerProfileId and builds pagination meta', async () => {

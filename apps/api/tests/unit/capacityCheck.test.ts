@@ -51,12 +51,18 @@ describe('checkConnectionCapacity', () => {
     process.env.PM2_INSTANCES = '10';
     const warnSpy = jest.spyOn(logger, 'warn').mockImplementation(() => logger);
 
-    // 10 instances × connection_limit=20 = 200, exceeds (200 - 6) = 194.
+    // 10 instances × connection_limit=20 = 200, plus 2 default non-Prisma
+    // connections = 202, exceeds (200 - 6) = 194.
     checkConnectionCapacity('postgresql://user:pass@localhost:5432/db?connection_limit=20', 200);
 
     expect(warnSpy).toHaveBeenCalledWith(
       expect.stringContaining('may exceed'),
-      expect.objectContaining({ instances: 10, connectionLimit: 20, estimatedTotal: 200 }),
+      expect.objectContaining({
+        instances: 10,
+        connectionLimit: 20,
+        estimatedNodeTotal: 200,
+        estimatedTotal: 202,
+      }),
     );
   });
 
@@ -126,7 +132,7 @@ describe('checkConnectionCapacity', () => {
 
     checkConnectionCapacity('postgresql://user:pass@localhost:5432/db?connection_limit=5', 200);
 
-    expect(infoSpy).toHaveBeenCalledWith(expect.stringContaining('4 instances'));
+    expect(infoSpy).toHaveBeenCalledWith(expect.stringContaining('4 Node instances'));
   });
 
   it('treats a malformed DATABASE_URL as "no connection_limit" rather than throwing', () => {

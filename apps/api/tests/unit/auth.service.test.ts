@@ -253,11 +253,12 @@ describe('AuthService', () => {
     it('rejects a refresh token that is no longer active', async () => {
       const pair = signTokenPair(mockUser.id);
       (tokenStore.validateRefreshToken as jest.Mock).mockResolvedValue(false);
+      const findUserSpy = jest.spyOn(prisma.user, 'findUnique');
 
       await expect(authService.verifyGoogleReauthForSession(pair.refreshToken, {
         googleId: 'google-subject-1', email: mockUser.email, name: 'Test User',
       })).rejects.toMatchObject({ code: 'SESSION_EXPIRED' });
-      expect(prisma.user.findUnique).not.toHaveBeenCalled();
+      expect(findUserSpy).not.toHaveBeenCalled();
     });
   });
 
@@ -265,6 +266,7 @@ describe('AuthService', () => {
     it('creates a reset token for an existing, active user', async () => {
       jest.spyOn(authRepository, 'findByEmail').mockResolvedValue(mockUser as any);
       const createSpy = jest.spyOn(prisma.passwordResetToken, 'create').mockResolvedValue({} as any);
+      jest.spyOn(prisma.passwordResetToken, 'deleteMany').mockResolvedValue({ count: 0 } as any);
 
       await authService.forgotPassword('test@example.com');
 
@@ -278,6 +280,7 @@ describe('AuthService', () => {
     it('sets an expiry roughly 1 hour in the future', async () => {
       jest.spyOn(authRepository, 'findByEmail').mockResolvedValue(mockUser as any);
       const createSpy = jest.spyOn(prisma.passwordResetToken, 'create').mockResolvedValue({} as any);
+      jest.spyOn(prisma.passwordResetToken, 'deleteMany').mockResolvedValue({ count: 0 } as any);
 
       const before = Date.now();
       await authService.forgotPassword('test@example.com');
@@ -389,7 +392,8 @@ describe('AuthService', () => {
       await expect(authService.resetPassword('racing-token', 'newPassword123'))
         .rejects.toThrow('Password reset link is invalid or has expired');
       expect(userUpdate).not.toHaveBeenCalled();
-      expect(tokenStore.deleteAllRefreshTokens).not.toHaveBeenCalled();
+      // Sessions are revoked before the atomic claim (fail-closed if Redis is down).
+      expect(tokenStore.deleteAllRefreshTokens).toHaveBeenCalledWith(mockUser.id);
     });
 
     it('rejects an unknown token', async () => {

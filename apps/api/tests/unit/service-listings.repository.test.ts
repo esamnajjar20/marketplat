@@ -73,6 +73,17 @@ describe('serviceListingsRepository', () => {
         include: {
           provider: { include: { sellerProfile: true } },
           category: { select: { id: true, name: true, nameAr: true } },
+          serviceType: {
+            select: {
+              id: true,
+              slug: true,
+              nameAr: true,
+              fields: {
+                where: { isActive: true, scope: 'LISTING' },
+                orderBy: [{ sortOrder: 'asc' }, { key: 'asc' }],
+              },
+            },
+          },
         },
       });
     });
@@ -130,7 +141,7 @@ describe('serviceListingsRepository', () => {
       const call = (prisma.serviceListing.findMany as jest.Mock).mock.calls[0][0];
       expect(call.where).toEqual({
         status: 'ACTIVE',
-        provider: { sellerProfile: { suspended: false } },
+        provider: { sellerProfile: { suspended: false, user: { isActive: true } } },
       });
       expect(call.orderBy).toEqual({ createdAt: 'desc' });
     });
@@ -158,7 +169,7 @@ describe('serviceListingsRepository', () => {
       const call = (prisma.serviceListing.findMany as jest.Mock).mock.calls[0][0];
       expect(call.where.provider).toEqual({
         serviceAreaCities: { has: 'Amman' },
-        sellerProfile: { suspended: false },
+        sellerProfile: { suspended: false, user: { isActive: true } },
       });
     });
 
@@ -207,7 +218,7 @@ describe('serviceListingsRepository', () => {
         categoryId: 'cat-1',
         providerId: 'provider-1',
         serviceLocation: 'REMOTE',
-        provider: { serviceAreaCities: { has: 'Amman' }, sellerProfile: { suspended: false } },
+        provider: { serviceAreaCities: { has: 'Amman' }, sellerProfile: { suspended: false, user: { isActive: true } } },
         price: { gte: 50, lte: 200 },
         id: { in: ['listing-1'] },
       });

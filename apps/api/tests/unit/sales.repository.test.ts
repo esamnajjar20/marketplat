@@ -78,7 +78,8 @@ describe('salesRepository.summary', () => {
       quantity: 8,
       totalRevenue: 95,
       totalCost: 12.35,
-      netProfit: 82.65,
+      // netProfit is rounded from the unrounded cost (95 - 12.345 = 82.655 -> 82.66), while totalCost is shown rounded (12.35).
+      netProfit: 82.66,
       totalPaid: 50,
       totalRefunded: 5,
       totalDue: 45,
@@ -92,7 +93,8 @@ describe('salesRepository.summary', () => {
     expect(queryTemplate.join('')).toContain('FROM "sale_items" si');
     expect(queryTemplate.join('')).toContain('GREATEST(si."quantity" - si."returnedQuantity", 0)');
     expect(queryTemplate.join('')).toContain('THEN sr."quantity" ELSE it."netQuantity"');
-    expect(values).toEqual(['seller-1', from, to]);
+    // the sellerId/from/to parameters are bound twice in the cost query
+    expect(values).toEqual(['seller-1', from, to, 'seller-1', from, to]);
     expect(prisma.saleItem.findMany).not.toHaveBeenCalled();
   });
 

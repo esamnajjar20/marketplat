@@ -45,6 +45,10 @@ jest.mock('../../src/shared/notifications/pushSubscriptionsRepository', () => ({
 
 const payload = { title: 'رسالة جديدة', body: 'شخص ما راسلك', url: '/messages/conv-1', tag: 'conversation-conv-1', bypassQuietHours: true };
 
+// Prisma is pulled in transitively (emailOutbox/pushSubscriptions repos) and these suites
+// swap config/env for a minimal mock, so stub the client instead of constructing it.
+jest.mock('../../src/config/prisma', () => ({ prisma: {} }));
+
 describe('pushService', () => {
   beforeEach(() => {
     jest.clearAllMocks();

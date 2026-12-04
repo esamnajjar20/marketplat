@@ -35,6 +35,10 @@ jest.mock('../../src/shared/observability/logger', () => ({
   logger: { error: jest.fn(), info: jest.fn(), warn: jest.fn() },
 }));
 
+// Prisma is pulled in transitively (emailOutbox/pushSubscriptions repos) and these suites
+// swap config/env for a minimal mock, so stub the client instead of constructing it.
+jest.mock('../../src/config/prisma', () => ({ prisma: {} }));
+
 describe('emailService', () => {
   beforeEach(() => {
     jest.clearAllMocks();

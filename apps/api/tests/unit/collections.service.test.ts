@@ -39,6 +39,11 @@ describe('collectionsService', () => {
     jest.clearAllMocks();
     (requireStoreAccessForProducts as jest.Mock).mockResolvedValue(store);
     (collectionsRepository.findBySlugInStore as jest.Mock).mockResolvedValue(null);
+    // Public reads check the store owner state (account-block visibility).
+    (storesRepository.findPublicOwnerState as jest.Mock).mockResolvedValue({
+      suspended: false,
+      user: { isActive: true },
+    });
   });
 
   describe('createCollection', () => {
