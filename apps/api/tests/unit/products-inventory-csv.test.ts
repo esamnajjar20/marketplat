@@ -81,13 +81,13 @@ describe('product inventory CSV', () => {
   it('continues after a per-product business-rule failure and reports partial results', async () => {
     findMany.mockResolvedValue([{ id: 'p1' }, { id: 'p2' }]);
     updateProduct
-      .mockRejectedValueOnce(new BadRequestError('discountPrice must be less than price'))
+      .mockRejectedValueOnce(new BadRequestError('discountPrice must be less than price')) // a store-side rule rejects p1 after CSV parsing passed
       .mockResolvedValueOnce({ id: 'p2' });
 
     const result = await importProductInventoryCsv(
       'user-1',
       'store-1',
-      'productId,price,discountPrice\np1,100,110\np2,200,180'
+      'productId,price,discountPrice\np1,100,90\np2,200,180'
     );
 
     expect(updateProduct).toHaveBeenCalledTimes(2);

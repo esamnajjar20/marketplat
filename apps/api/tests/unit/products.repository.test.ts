@@ -157,7 +157,7 @@ describe('productsRepository', () => {
       const call = (prisma.product.findMany as jest.Mock).mock.calls[0][0];
       expect(call.where).toEqual({
         status: 'ACTIVE',
-        store: { status: 'ACTIVE', sellerProfile: { suspended: false } },
+        store: { status: 'ACTIVE', sellerProfile: { suspended: false, user: { isActive: true } } },
       });
       expect(call.orderBy).toEqual({ createdAt: 'desc' });
     });
@@ -223,7 +223,7 @@ describe('productsRepository', () => {
       expect(call.where.categoryId).toBe('cat-1');
       expect(call.where.store).toEqual({
         status: 'ACTIVE',
-        sellerProfile: { suspended: false },
+        sellerProfile: { suspended: false, user: { isActive: true } },
         city: 'Gaza',
       });
       expect(call.where.id).toEqual({ in: ['product-1'] });
@@ -235,7 +235,7 @@ describe('productsRepository', () => {
       const call = (prisma.product.findMany as jest.Mock).mock.calls[0][0];
       expect(call.where.store).toEqual({
         status: 'ACTIVE',
-        sellerProfile: { suspended: false },
+        sellerProfile: { suspended: false, user: { isActive: true } },
         city: 'Gaza',
       });
     });
@@ -294,7 +294,7 @@ describe('productsRepository', () => {
         categoryId: 'cat-1',
         storeId: 'store-1',
         availability: 'OUT_OF_STOCK',
-        store: { status: 'ACTIVE', sellerProfile: { suspended: false }, city: 'Gaza' },
+        store: { status: 'ACTIVE', sellerProfile: { suspended: false, user: { isActive: true } }, city: 'Gaza' },
         price: { gte: 50, lte: 200 },
         id: { in: ['product-1'] },
       });

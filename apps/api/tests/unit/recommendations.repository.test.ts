@@ -27,6 +27,19 @@ jest.mock('../../src/config/prisma', () => {
   };
 });
 
+// Ads are visible only when the owner account is active and, for store ads, the store's owner is too.
+const VISIBLE_AD_OWNER = {
+  user: { isActive: true },
+  AND: [
+    {
+      OR: [
+        { storeId: null },
+        { store: { status: 'ACTIVE', sellerProfile: { suspended: false, user: { isActive: true } } } },
+      ],
+    },
+  ],
+};
+
 describe('recommendationsRepository', () => {
   beforeEach(() => jest.clearAllMocks());
 
@@ -213,7 +226,7 @@ describe('recommendationsRepository', () => {
       await recommendationsRepository.findTrending([], 8);
 
       const callArg = (prisma.ad.findMany as jest.Mock).mock.calls[0][0];
-      expect(callArg.where).toEqual({ status: 'ACTIVE', flaggedForReview: false, sellerProfile: { suspended: false } });
+      expect(callArg.where).toEqual({ status: 'ACTIVE', flaggedForReview: false, sellerProfile: { suspended: false, user: { isActive: true } }, ...VISIBLE_AD_OWNER });
     });
 
     it('applies a notIn filter when exclusions are given', async () => {
@@ -225,7 +238,8 @@ describe('recommendationsRepository', () => {
       expect(callArg.where).toEqual({
         status: 'ACTIVE',
         flaggedForReview: false,
-        sellerProfile: { suspended: false },
+        sellerProfile: { suspended: false, user: { isActive: true } },
+        ...VISIBLE_AD_OWNER,
         id: { notIn: ['ad-1'] },
       });
     });
@@ -417,7 +431,8 @@ describe('recommendationsRepository', () => {
         expect(firstCallWhere).toEqual({
           status: 'ACTIVE',
           flaggedForReview: false,
-          sellerProfile: { suspended: false },
+          sellerProfile: { suspended: false, user: { isActive: true } },
+          ...VISIBLE_AD_OWNER,
           id: { notIn: ['ad-owned', 'ad-favorited'] },
         });
         expect(secondCallWhere).toEqual(firstCallWhere);
@@ -585,7 +600,7 @@ describe('productRecommendationsRepository.findTrending', () => {
     await productRecommendationsRepository.findTrending([], 8);
 
     const callArg = (prisma.product.findMany as jest.Mock).mock.calls[0][0];
-    expect(callArg.where).toEqual({ status: 'ACTIVE', store: { sellerProfile: { suspended: false } } });
+    expect(callArg.where).toEqual({ status: 'ACTIVE', store: { status: 'ACTIVE', sellerProfile: { suspended: false, user: { isActive: true } } } });
   });
 
   it('applies a notIn filter to both pool queries when exclusions are given', async () => {
@@ -597,7 +612,7 @@ describe('productRecommendationsRepository.findTrending', () => {
     const secondCallWhere = (prisma.product.findMany as jest.Mock).mock.calls[1][0].where;
     expect(firstCallWhere).toEqual({
       status: 'ACTIVE',
-      store: { sellerProfile: { suspended: false } },
+      store: { status: 'ACTIVE', sellerProfile: { suspended: false, user: { isActive: true } } },
       id: { notIn: ['product-owned'] },
     });
     expect(secondCallWhere).toEqual(firstCallWhere);
@@ -737,7 +752,7 @@ describe('serviceListingRecommendationsRepository.findTrending', () => {
     await serviceListingRecommendationsRepository.findTrending([], 8);
 
     const callArg = (prisma.serviceListing.findMany as jest.Mock).mock.calls[0][0];
-    expect(callArg.where).toEqual({ status: 'ACTIVE', provider: { sellerProfile: { suspended: false } } });
+    expect(callArg.where).toEqual({ status: 'ACTIVE', provider: { sellerProfile: { suspended: false, user: { isActive: true } } } });
   });
 
   it('applies a notIn filter to both pool queries when exclusions are given', async () => {
@@ -749,7 +764,7 @@ describe('serviceListingRecommendationsRepository.findTrending', () => {
     const secondCallWhere = (prisma.serviceListing.findMany as jest.Mock).mock.calls[1][0].where;
     expect(firstCallWhere).toEqual({
       status: 'ACTIVE',
-      provider: { sellerProfile: { suspended: false } },
+      provider: { sellerProfile: { suspended: false, user: { isActive: true } } },
       id: { notIn: ['listing-owned'] },
     });
     expect(secondCallWhere).toEqual(firstCallWhere);

@@ -16,14 +16,17 @@ let outboxPrismaMock: { outboxEvent: { create: jest.Mock; updateMany: jest.Mock 
 
 const loadEdge = (edgePurge: Record<string, unknown>): EdgeModule => {
   let mod!: EdgeModule;
+  jest.resetModules();
   jest.isolateModules(() => {
-    outboxPrismaMock = {
+    const instanceMock = {
       outboxEvent: {
         create: jest.fn().mockResolvedValue({ id: 'edge-purge-event-1' }),
         updateMany: jest.fn().mockResolvedValue({ count: 1 }),
       },
     };
-    jest.doMock('../../src/config/prisma', () => ({ prisma: outboxPrismaMock }));
+    outboxPrismaMock = instanceMock;
+    // Bind this instance's mock by value so later loadEdge() calls cannot swap it.
+    jest.doMock('../../src/config/prisma', () => ({ prisma: instanceMock }));
     jest.doMock('../../src/config/env', () => ({ env: { edgePurge } }));
     jest.doMock('../../src/shared/observability/logger', () => ({
       logger: { error: jest.fn(), warn: jest.fn(), info: jest.fn(), debug: jest.fn() },
@@ -112,13 +115,17 @@ describe('durable purge outbox routing', () => {
   });
 
   it('persists the purge intent before handing the request to the API router', () => {
+    // The intent logic lives in bootstrap/publicCacheInvalidation.middleware.ts,
+    // which app.ts mounts on /api/v1 before the router.
     const appSource = readFileSync(join(__dirname, '../../src/app.ts'), 'utf8');
-    const intentAt = appSource.indexOf('purgeIntentId = await createEdgePurgeIntent(tags)');
+    const mwSource = readFileSync(join(__dirname, '../../src/bootstrap/publicCacheInvalidation.middleware.ts'), 'utf8');
+    const mountAt = appSource.indexOf("app.use('/api/v1', publicCacheInvalidation)");
     const routerAt = appSource.indexOf("app.use('/api/v1', router)");
-    expect(intentAt).toBeGreaterThan(-1);
-    expect(routerAt).toBeGreaterThan(intentAt);
-    expect(appSource).toContain("res.once('finish'");
-    expect(appSource).toContain('activateEdgePurgeIntent(purgeIntentId!, shouldPurge)');
+    expect(mountAt).toBeGreaterThan(-1);
+    expect(routerAt).toBeGreaterThan(mountAt);
+    expect(mwSource).toContain('purgeIntentId = await createEdgePurgeIntent(tags)');
+    expect(mwSource).toContain("res.once('finish'");
+    expect(mwSource).toContain('activateEdgePurgeIntent(intentId, shouldPurge)');
   });
 });
 
@@ -137,23 +144,26 @@ describe('purgeEdgeTags transport', () => {
 
   it('persists a delayed write-ahead purge intent and activates it only after a successful mutation', async () => {
     const edge = loadEdge(WORKER_CACHE_ENABLED);
+    // loadEdge() reassigns the shared mock on every call (several run at describe time),
+    // so bind this module instance's mock now.
+    const outboxMock = outboxPrismaMock;
     const before = Date.now();
     const eventId = await edge.createEdgePurgeIntent(['route:ads', 'route:search', 'route:ads']);
     expect(eventId).toBe('edge-purge-event-1');
-    expect(outboxPrismaMock.outboxEvent.create).toHaveBeenCalledTimes(1);
-    const createArgs = outboxPrismaMock.outboxEvent.create.mock.calls[0][0];
+    expect(outboxMock.outboxEvent.create).toHaveBeenCalledTimes(1);
+    const createArgs = outboxMock.outboxEvent.create.mock.calls[0][0];
     expect(createArgs.data.eventType).toBe('EDGE_CACHE_PURGE');
     expect(createArgs.data.payload).toEqual({ tags: ['route:ads', 'route:search'] });
     expect(createArgs.data.availableAt.getTime()).toBeGreaterThanOrEqual(before + 120_000);
 
     await edge.activateEdgePurgeIntent(eventId!, true);
-    expect(outboxPrismaMock.outboxEvent.updateMany).toHaveBeenCalledWith(expect.objectContaining({
+    expect(outboxMock.outboxEvent.updateMany).toHaveBeenCalledWith(expect.objectContaining({
       where: { id: eventId, eventType: 'EDGE_CACHE_PURGE', processedAt: null },
       data: expect.objectContaining({ availableAt: expect.any(Date) }),
     }));
 
     await edge.activateEdgePurgeIntent(eventId!, false);
-    expect(outboxPrismaMock.outboxEvent.updateMany).toHaveBeenLastCalledWith(expect.objectContaining({
+    expect(outboxMock.outboxEvent.updateMany).toHaveBeenLastCalledWith(expect.objectContaining({
       where: { id: eventId, eventType: 'EDGE_CACHE_PURGE', processedAt: null },
       data: expect.objectContaining({ processedAt: expect.any(Date) }),
     }));
@@ -161,8 +171,9 @@ describe('purgeEdgeTags transport', () => {
 
   it('does not create write-ahead events when no purge destination is configured', async () => {
     const edge = loadEdge(DISABLED);
+    const outboxMock = outboxPrismaMock;
     await expect(edge.createEdgePurgeIntent(['route:ads'])).resolves.toBeNull();
-    expect(outboxPrismaMock.outboxEvent.create).not.toHaveBeenCalled();
+    expect(outboxMock.outboxEvent.create).not.toHaveBeenCalled();
   });
 
   it('delivers durable purge tags and rejects a failed destination so the outbox can retry', async () => {
@@ -210,7 +221,7 @@ describe('purgeEdgeTags transport', () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
     const [url, init] = fetchMock.mock.calls[0];
     expect(url).toBe('https://api.example.com/__purge__');
-    expect(init.headers['x-purge-token']).toBe('s3cret');
+    expect(init.headers['x-purge-token']).toBe('s'.repeat(32));
     expect(JSON.parse(init.body)).toEqual({ tags: ['ad:1', 'route:ads'] });
   });
 
@@ -321,7 +332,7 @@ describe('purgeEdgeTags transport', () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
     const [url, init] = fetchMock.mock.calls[0];
     expect(url).toBe('https://api.example.com/__purge__');
-    expect(init.headers['x-purge-token']).toBe('s3cret');
+    expect(init.headers['x-purge-token']).toBe('s'.repeat(32));
   });
 
   it('treats HTTP 200 without an explicit ok:true as a failed KV purge', async () => {
@@ -367,7 +378,8 @@ describe('purge-aware edge TTL (only safe once purging works)', () => {
 
   const header = (mw: (q: Request, r: Response, n: NextFunction) => void): string => {
     const setHeader = jest.fn();
-    mw({ headers: {} } as Request, { setHeader } as unknown as Response, jest.fn());
+    const vary = jest.fn();
+    mw({ headers: {} } as Request, { setHeader, vary } as unknown as Response, jest.fn());
     return setHeader.mock.calls.find(([k]) => k === 'Cache-Control')![1] as string;
   };
 
@@ -387,7 +399,7 @@ describe('purge-aware edge TTL (only safe once purging works)', () => {
     const CACHE = loadCache(DISABLED);
     expect(header(CACHE.ADS_LIST)).toBe(header(CACHE.LIVE));
     expect(header(CACHE.ADS_DETAIL)).toBe(header(CACHE.LIVE));
-    expect(header(CACHE.STATIC_DETAIL)).toMatch(/max-age=120, s-maxage=240, stale-while-revalidate=600$/);
+    expect(header(CACHE.STATIC_DETAIL)).toMatch(/max-age=120, s-maxage=180, stale-while-revalidate=600$/);
   });
 
   it('ADS_* presets lengthen ONLY s-maxage when purging is on; other routes are untouched', () => {

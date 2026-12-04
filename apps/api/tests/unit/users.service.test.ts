@@ -6,9 +6,10 @@ import { tokenStore } from '../../src/shared/auth/tokenStore';
 import { prisma } from '../../src/config/prisma';
 import { NotFoundError } from '../../src/shared/errors/NotFoundError';
 import { BadRequestError } from '../../src/shared/errors/BadRequestError';
+import { ForbiddenError } from '../../src/shared/errors/ForbiddenError';
 import { hashPassword } from '../../src/shared/auth/hash';
-import { uploadAvatar, deleteImage } from '../../src/config/cloudinary';
-import { extractCloudinaryPublicId, cleanupUploadedImages } from '../../src/shared/media/cloudinaryHelpers';
+import { uploadAvatar } from '../../src/config/cloudinary';
+import { extractCloudinaryPublicId, cleanupUploadedImages, deleteCloudinaryAsset } from '../../src/shared/media/cloudinaryHelpers';
 import { presence } from '../../src/shared/realtime/presence';
 import { followsService } from '../../src/modules/engagement/follows/follows.service';
 import { blockedUsersService } from '../../src/modules/trust/blocked-users';
@@ -85,6 +86,15 @@ describe('UsersService', () => {
   });
 
   describe('getProfileInteractionState', () => {
+    // The service now rejects blocked/inactive/suspended targets up front.
+    beforeEach(() => {
+      (usersRepository.findPublicById as jest.Mock).mockResolvedValue({
+        id: 'profile-2',
+        isActive: true,
+        sellerProfile: null,
+      });
+    });
+
     it('combines follow status and presence in parallel for another user', async () => {
       (followsService.status as jest.Mock).mockResolvedValue(true);
       (presence.getPresence as jest.Mock).mockResolvedValue({
@@ -143,8 +153,10 @@ describe('UsersService', () => {
 
   describe('getUserById', () => {
     it('throws for inactive user', async () => {
-      (usersRepository.findById as jest.Mock).mockResolvedValue({ ...mockUser, isActive: false });
-      await expect(usersService.getUserById('user-1')).rejects.toThrow(NotFoundError);
+      // Public reads go through findPublicById; an inactive owner is now a
+      // ForbiddenError (PUBLIC_ACCOUNT_BLOCKED), not a 404.
+      (usersRepository.findPublicById as jest.Mock).mockResolvedValue({ ...mockUser, isActive: false, sellerProfile: null });
+      await expect(usersService.getUserById('user-1')).rejects.toThrow(ForbiddenError);
     });
 
     // FIX PROFILE-ID-RESOLVE-01 regression: cards link with ServiceProviderDetails.id /
@@ -172,7 +184,7 @@ describe('UsersService', () => {
 
   describe('getUserAds', () => {
     it('returns paginated ads', async () => {
-      (usersRepository.findById as jest.Mock).mockResolvedValue(mockUser);
+      (usersRepository.findPublicById as jest.Mock).mockResolvedValue({ ...mockUser, sellerProfile: null });
       (adsService.getUserAdsForProfile as jest.Mock).mockResolvedValue({ ads: [], total: 0 });
 
       const result = await usersService.getUserAds('user-1', { page: 1, limit: 10 });
@@ -204,6 +216,19 @@ describe('UsersService', () => {
   describe('deleteMe', () => {
     it('deactivates user and revokes tokens', async () => {
       (usersRepository.findById as jest.Mock).mockResolvedValue(mockUser);
+      // deleteMe first collects every media URL the account owns; no database
+      // in the unit run, so each lookup answers empty.
+      for (const [model, method] of [
+        ['ad', 'findMany'], ['product', 'findMany'], ['serviceListing', 'findMany'],
+        ['serviceRequest', 'findMany'], ['request', 'findMany'], ['storeDetails', 'findMany'],
+        ['storeCollection', 'findMany'], ['story', 'findMany'], ['adImageOfflineOperation', 'findMany'],
+        ['directUploadIntent', 'findMany'], ['sellerProfile', 'findUnique'],
+        ['serviceProviderDetails', 'findFirst'],
+      ] as const) {
+        (jest.spyOn((prisma as any)[model], method) as unknown as jest.Mock).mockResolvedValue(
+          method === 'findMany' ? [] : null
+        );
+      }
       jest.spyOn(prisma, '$transaction').mockResolvedValue([] as any);
       jest.spyOn(userCache, 'invalidate').mockResolvedValue(undefined);
       jest.spyOn(tokenStore, 'deleteAllRefreshTokens').mockResolvedValue(undefined);
@@ -386,7 +411,8 @@ describe('UsersService', () => {
       await usersService.uploadAvatar('user-1', mockFile);
 
       expect(extractCloudinaryPublicId).toHaveBeenCalledWith('https://res.cloudinary.com/demo/old-avatar.webp');
-      expect(deleteImage).toHaveBeenCalledWith('classifieds/avatars/old-id');
+      // cleanup flows through cloudinaryHelpers.deleteCloudinaryAsset
+      expect(deleteCloudinaryAsset).toHaveBeenCalledWith('classifieds/avatars/old-id', 'image');
     });
 
     it('does not attempt to delete anything when the user had no previous avatar', async () => {
@@ -397,7 +423,7 @@ describe('UsersService', () => {
 
       await usersService.uploadAvatar('user-1', mockFile);
 
-      expect(deleteImage).not.toHaveBeenCalled();
+      expect(deleteCloudinaryAsset).not.toHaveBeenCalled();
     });
 
     it('cleans up the newly-uploaded image if the database update fails', async () => {
@@ -417,7 +443,7 @@ describe('UsersService', () => {
 
       await expect(usersService.uploadAvatar('user-1', mockFile)).rejects.toThrow();
       // The OLD avatar must survive since the new one never got persisted.
-      expect(deleteImage).not.toHaveBeenCalledWith('classifieds/avatars/old-id');
+      expect(deleteCloudinaryAsset).not.toHaveBeenCalledWith('classifieds/avatars/old-id', 'image');
     });
   });
 

@@ -44,10 +44,13 @@ vi.mock('@/hooks/mutations/useAdminMutations', () => ({
 }));
 
 let mockSearchParams = new URLSearchParams();
-const mockPush = vi.fn();
+// useUnifiedFilters navigates via writeClientUrl (window.history), not the
+// Next router — spy the History API (pass-through not needed; assertions
+// read the spy calls, and filter updates read the live address bar).
+const historyPush = vi.spyOn(window.history, 'pushState').mockImplementation(() => {});
 vi.mock('next/navigation', () => ({
   useSearchParams: () => mockSearchParams,
-  useRouter: () => ({ push: mockPush }),
+  useRouter: () => ({ push: vi.fn() }),
 }));
 
 const mockResolveMutate = vi.fn();
@@ -201,9 +204,8 @@ describe('AdminReportsTable', () => {
 
       await user.click(screen.getByRole('button', { name: 'محلولة' }));
 
-      const calledUrl = mockPush.mock.calls[0][0] as string;
-      expect(calledUrl).toMatch(/status=RESOLVED/);
-      expect(calledUrl).not.toMatch(/page=/);
+      expect(historyPush).toHaveBeenCalledWith(null, '', expect.stringContaining('status=RESOLVED'));
+      expect(historyPush).toHaveBeenCalledWith(null, '', expect.not.stringContaining('page='));
     });
   });
 

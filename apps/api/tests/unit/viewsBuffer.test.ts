@@ -2,9 +2,19 @@ import { viewsBuffer } from '../../src/shared/buffers/viewsBuffer';
 import { redis } from '../../src/config/redis';
 import { prisma } from '../../src/config/prisma';
 
+// The global Redis double (tests/setup.ts) is made of jest.fn() implementations.
+// restoreAllMocks() in afterEach strips those implementations (not just the
+// spies), so snapshot them once and reapply before every test.
+const redisImpls = new Map<string, (...args: any[]) => unknown>();
+for (const [name, fn] of Object.entries(redis as any)) {
+  const impl = (fn as any)?._isMockFunction ? (fn as any).getMockImplementation?.() : undefined;
+  if (impl) redisImpls.set(name, impl);
+}
+
 describe('viewsBuffer', () => {
   beforeEach(async () => {
     jest.clearAllMocks();
+    for (const [name, impl] of redisImpls) (redis as any)[name].mockImplementation(impl);
     await (redis as any).flushall();
   });
   afterEach(() => jest.restoreAllMocks());
@@ -101,7 +111,9 @@ describe('viewsBuffer', () => {
     );
     const first = viewsBuffer.flush();
     const second = viewsBuffer.flush();
-    await Promise.resolve();
+    // flush() now drains pending inflight batches (hscan) before scanning,
+    // so a single microtask tick is not enough to reach scan().
+    await new Promise(resolve => setImmediate(resolve));
     expect(scan).toHaveBeenCalledTimes(1);
     resolveScan(['0', []]);
     await Promise.all([first, second]);

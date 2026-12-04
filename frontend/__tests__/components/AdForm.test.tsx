@@ -35,6 +35,20 @@ vi.mock('@/hooks/queries/useCategories', () => ({
   useCategories: vi.fn(),
 }));
 
+// Cancel/back flows through safeBack(router, ...) on the Next router, not
+// window.history.back — this file needs shared router spies it can assert
+// on, so it replaces the global setup's anonymous-fn navigation mock.
+const { mockRouterBack, mockRouterPush } = vi.hoisted(() => ({
+  mockRouterBack: vi.fn(),
+  mockRouterPush: vi.fn(),
+}));
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: mockRouterPush, replace: vi.fn(), prefetch: vi.fn(), back: mockRouterBack }),
+  usePathname: () => '/dashboard',
+  useSearchParams: () => new URLSearchParams(),
+  redirect: vi.fn(),
+}));
+
 vi.mock('@/hooks/mutations/useAdMutations', () => ({
   useCreateAd: vi.fn(),
   useUpdateAd: vi.fn(),
@@ -219,7 +233,11 @@ describe('AdForm', () => {
         screen.getByLabelText(/الوصف/),
         'هذا وصف تجريبي طويل بما فيه الكفاية لاجتياز التحقق من طول العشرين حرفاً',
       );
-      submitForm(container);
+      // Create mode is a wizard: submitting step 1 advances to step 2
+      // (classification) instead of validating the whole form; submitting
+      // step 2 with no city stays put and surfaces the field error.
+      submitForm(container); // step 1 -> step 2
+      submitForm(container); // blocked on step 2: city required
 
       expect(screen.getByText('المدينة مطلوبة')).toBeInTheDocument();
       expect(mockCreateMutate).not.toHaveBeenCalled();
@@ -474,16 +492,17 @@ describe('AdForm', () => {
   // confirmation — a single accidental tap discarded the whole form.
   describe('cancel confirmation (FIX P0-2)', () => {
     it('navigates back immediately when the form is untouched', async () => {
+      // safeBack only uses router.back() with a same-origin referrer and
+      // history depth > 1 (otherwise it falls back to router.push(myAds)).
       Object.defineProperty(window.history, 'length', { configurable: true, value: 2 });
-      const backSpy = vi.spyOn(window.history, 'back').mockImplementation(() => {});
+      Object.defineProperty(document, 'referrer', { configurable: true, value: 'http://localhost:3000/activity' });
       const user = setupUser();
       render(<AdForm mode="create" />);
 
       await user.click(screen.getByRole('button', { name: 'إلغاء' }));
 
-      expect(backSpy).toHaveBeenCalledTimes(1);
+      expect(mockRouterBack).toHaveBeenCalledTimes(1);
       expect(screen.queryByText('تجاهل التغييرات؟')).not.toBeInTheDocument();
-      backSpy.mockRestore();
     });
 
     it('shows a confirm dialog instead of navigating when the form has unsaved changes', async () => {
@@ -501,7 +520,7 @@ describe('AdForm', () => {
 
     it('navigates back only after confirming discard', async () => {
       Object.defineProperty(window.history, 'length', { configurable: true, value: 2 });
-      const backSpy = vi.spyOn(window.history, 'back').mockImplementation(() => {});
+      Object.defineProperty(document, 'referrer', { configurable: true, value: 'http://localhost:3000/activity' });
       const user = setupUser();
       render(<AdForm mode="create" />);
 
@@ -509,8 +528,7 @@ describe('AdForm', () => {
       await user.click(screen.getByRole('button', { name: 'إلغاء' }));
       await user.click(screen.getByRole('button', { name: 'تجاهل التغييرات' }));
 
-      expect(backSpy).toHaveBeenCalledTimes(1);
-      backSpy.mockRestore();
+      expect(mockRouterBack).toHaveBeenCalledTimes(1);
     });
 
     it('stays on the form when the user chooses to keep editing', async () => {

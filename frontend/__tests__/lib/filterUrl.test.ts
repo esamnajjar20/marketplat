@@ -81,7 +81,7 @@ describe('countActiveFilters', () => {
         lat: 1,
         lng: 2,
       }),
-    ).toBe(5);
+    ).toBe(4); // lat/lng are never serialized (GPS-free), so the pair no longer counts
   });
 
   it('does not count relevance sort', () => {

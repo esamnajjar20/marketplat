@@ -20,6 +20,10 @@ jest.mock('../../src/config/redis', () => {
       publish: jest.fn().mockResolvedValue(1),
     },
     cacheRedis: {},
+    // tests/setup.ts's afterEach imports this module and calls
+    // redis.__clear?.() — the export must exist even though the stream
+    // itself only uses pubSubRedis/cacheRedis.
+    redis: {},
   };
 });
 

@@ -36,6 +36,11 @@ vi.mock('@/hooks/mutations/useAdminMutations', () => ({
 
 let mockSearchParams = new URLSearchParams();
 const mockReplace = vi.fn();
+
+// useUnifiedFilters navigates via writeClientUrl (window.history), not the
+// Next router.
+const historyPush = vi.spyOn(window.history, 'pushState').mockImplementation(() => {});
+const historyReplace = vi.spyOn(window.history, 'replaceState').mockImplementation(() => {});
 vi.mock('next/navigation', () => ({
   useSearchParams: () => mockSearchParams,
   useRouter: () => ({ replace: mockReplace, push: vi.fn(), back: vi.fn() }),
@@ -79,6 +84,8 @@ function mockAdsData(items: AdminAd[]) {
 describe('AdminAdsTable', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    historyPush.mockClear();
+    historyReplace.mockClear();
     mockSearchParams = new URLSearchParams();
     vi.mocked(useAdminSetFeatured).mockReturnValue({ mutate: mockFeatureMutate } as never);
     vi.mocked(useAdminSetPinned).mockReturnValue({ mutate: mockPinMutate } as never);
@@ -215,10 +222,10 @@ describe('AdminAdsTable', () => {
       await user.type(input, 'كورولا');
       await user.keyboard('{Enter}');
 
-      expect(mockReplace).toHaveBeenCalled();
-      const calledUrl = String(mockReplace.mock.calls[mockReplace.mock.calls.length - 1][0]);
-      expect(calledUrl).toMatch(/q=/);
-      expect(calledUrl).not.toMatch(/page=/);
+      // Navigation goes through writeClientUrl (window.history), not the
+      // Next router — assert on the history spy.
+      expect(historyReplace).toHaveBeenCalledWith(null, '', expect.stringContaining('q='));
+      expect(historyReplace).toHaveBeenCalledWith(null, '', expect.not.stringContaining('page='));
     });
   });
 
@@ -234,10 +241,8 @@ describe('AdminAdsTable', () => {
       const option = await screen.findByRole('option', { name: STATUS_LABELS.SOLD });
       await user.click(option);
 
-      expect(mockReplace.mock.calls.length).toBeGreaterThan(0);
-      const calledUrl = String(mockReplace.mock.calls[mockReplace.mock.calls.length - 1][0]);
-      expect(calledUrl).toMatch(/status=SOLD/);
-      expect(calledUrl).not.toMatch(/page=/);
+      expect(historyReplace).toHaveBeenCalledWith(null, '', expect.stringContaining('status=SOLD'));
+      expect(historyReplace).toHaveBeenCalledWith(null, '', expect.not.stringContaining('page='));
     });
   });
 });

@@ -10,6 +10,12 @@ import { productsService } from '../../src/modules/commerce/products/products.se
 import { serviceListingsService } from '../../src/modules/services/service-listings/service-listings.service';
 import * as jwtUtils from '../../src/shared/auth/jwt';
 
+jest.mock('../../src/config/prisma', () => ({
+  prisma: {
+    user: { findUnique: jest.fn().mockResolvedValue(null) },
+    storeFollower: { findMany: jest.fn().mockResolvedValue([]) },
+  },
+}));
 jest.mock('../../src/modules/discovery/recommendations/recommendations.repository');
 jest.mock('../../src/modules/classifieds/ads/ads.service');
 // FEAT-RECOMMENDATIONS-GENERALIZE (roadmap step 3): recommendations.

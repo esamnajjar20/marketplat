@@ -51,18 +51,21 @@ describe('service worker cache policy', () => {
     const body = fnBody(sw, 'networkOnlyRscRequest');
     expect(body).toMatch(/response\.status === 206/);
     expect(body).toMatch(/!hasRscContentType\(response\)/);
-    expect(body).toMatch(/cache\.match\(rscShellKey\(url\)\)/);
+    // RSC transport is network-only by design now (a Flight payload is a
+    // patch for a specific router state, never a safe offline replacement):
+    // nothing from this path may be served out of a cache.
+    expect(body).not.toMatch(/cache\.match/);
   });
 
   it('keeps the compatibility page strategy network-first and verifies cached HTML chunks', () => {
-    const body = fnBody(sw, 'staleWhileRevalidatePage');
+    const body = fnBody(sw, '_staleWhileRevalidatePage');
     expect(body).toMatch(/return networkFirstPage\(event, request\)/);
     const page = fnBody(sw, 'networkFirstPage');
     expect(page).toMatch(/verifyCachedChunks\(cachedResponse, cache\)/);
     const verifier = fnBody(sw, 'verifyCachedChunks');
-    expect(verifier).toMatch(/isUsableStaticAssetResponse\(url, hit\)/);
-    const writer = fnBody(sw, 'cacheVisitedDocumentShell');
-    expect(writer).toMatch(/if \(!isUsableStaticAssetResponse\(url, committedAsset\)\) \{[\s\S]{0,100}await htmlCache\.delete\(cacheKey\)/);
+    expect(verifier).toMatch(/isUsableStaticAssetResponse\(chunkUrls\[i\], hits\[i\]\)/);
+    const writer = fnBody(sw, 'cacheVisitedDocumentShellInternal');
+    expect(writer).toMatch(/if \(!isUsableStaticAssetResponse\(assetUrl, committedAsset\)\) \{[\s\S]{0,100}await htmlCache\.delete\(cacheKey\)/);
   });
 
   it('networkFirstApi gates shared API_CACHE writes on !hadAuth', () => {

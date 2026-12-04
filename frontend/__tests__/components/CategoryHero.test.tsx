@@ -25,7 +25,9 @@ describe('CategoryHero', () => {
       isError: false,
     } as never);
     const { container } = render(<CategoryHero slug="cars" />);
-    expect(container.querySelector('.loading-pulse, .animate-pulse')).toBeTruthy();
+    // Shared Skeleton renders with the .skeleton-shimmer class (globals.css),
+    // not the older loading-pulse/animate-pulse classes.
+    expect(container.querySelector('.skeleton-shimmer, .loading-pulse, .animate-pulse')).toBeTruthy();
   });
 
   it('shows error notice when fetch fails', () => {

@@ -140,7 +140,8 @@ describe('SearchResults', () => {
   it('shows a loading spinner while isLoading is true', () => {
     mockSearchState({ isLoading: true });
     renderResults();
-    expect(document.querySelector('.loading-pulse, .animate-pulse')).toBeTruthy();
+    // Loading state is the shared Skeleton grid (class .skeleton-shimmer).
+    expect(document.querySelector('.skeleton-shimmer, .loading-pulse, .animate-pulse')).toBeTruthy();
   });
 
   it('shows an error message with a retry action on isError', async () => {
@@ -183,8 +184,9 @@ describe('SearchResults', () => {
     mockSearchParams = new URLSearchParams({ q: 'لابتوب' });
     mockSearchState({ data: { items: [baseResult], meta: { total: 1, totalPages: 1 } } });
     renderResults();
-    expect(screen.getByText(/بحثاً عن/)).toBeInTheDocument();
-    expect(screen.getByText('لابتوب')).toBeInTheDocument();
+    const suffix = screen.getByText(/بحثاً عن/);
+    expect(suffix).toBeInTheDocument();
+    expect(suffix).toHaveTextContent('لابتوب');
   });
 
   it('does not render pagination when totalPages is 1', () => {

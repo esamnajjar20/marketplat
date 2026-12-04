@@ -42,7 +42,9 @@ describe('userCache', () => {
 
     expect(setSpy).toHaveBeenCalledWith(
       expect.stringMatching(/^ck:v1:private:user-profile:/),
-      expect.any(String)
+      expect.any(String),
+      'EX',
+      expect.any(Number)
     );
     expect(setSpy.mock.calls[0][0]).toContain('u-profile-1');
   });

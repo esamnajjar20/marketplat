@@ -28,7 +28,7 @@ describe('buildPrismaDatabaseUrl', () => {
   });
 
   it('rejects non-PostgreSQL URLs', () => {
-    expect(() => buildPrismaDatabaseUrl('https://example.com', 1, 15)).toThrow(/PostgreSQL/);
+    expect(() => buildPrismaDatabaseUrl('https://example.com', 1, 15)).toThrow(/postgres/);
   });
 
   it('rejects unsafe pool limits', () => {

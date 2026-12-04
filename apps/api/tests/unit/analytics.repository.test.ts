@@ -17,6 +17,15 @@ jest.mock('../../src/shared/db/queryTimeout', () => ({
   runWithQueryTimeout: jest.fn(),
 }));
 
+// Row mapping now happens inside the runWithQueryTimeout callback, so tests run
+// the callback against a fake tx: first query = rollup readiness, second = rows.
+const withRows = (rows: unknown[]) => {
+  const query = jest.fn().mockResolvedValueOnce([{ ready: true }]).mockResolvedValueOnce(rows);
+  (runWithQueryTimeout as jest.Mock).mockImplementation(async (callback: (tx: unknown) => Promise<unknown>) =>
+    callback({ $queryRaw: query } as any),
+  );
+};
+
 describe('analyticsRepository', () => {
   const from = new Date('2026-01-01');
   const to = new Date('2026-02-01');
@@ -63,7 +72,7 @@ describe('analyticsRepository', () => {
   });
 
   it('countByEvent uses the bounded summary query and maps bigint counts', async () => {
-    (runWithQueryTimeout as jest.Mock).mockResolvedValue([
+    withRows([
       { event: AnalyticsEventType.SEARCH, count: 5n },
     ]);
     const rows = await analyticsRepository.countByEvent(from, to);
@@ -109,7 +118,7 @@ describe('analyticsRepository', () => {
   });
 
   it('trendByEvent uses runWithQueryTimeout and maps bigint counts', async () => {
-    (runWithQueryTimeout as jest.Mock).mockResolvedValue([
+    withRows([
       { bucket: from, event: AnalyticsEventType.PAGE_VIEW, count: 3n },
     ]);
     const rows = await analyticsRepository.trendByEvent(from, to, 'day');
@@ -122,7 +131,7 @@ describe('analyticsRepository', () => {
   });
 
   it('topCategories maps category browse counts', async () => {
-    (runWithQueryTimeout as jest.Mock).mockResolvedValue([
+    withRows([
       { categoryId: 'cat-1', count: 9n },
     ]);
     const rows = await analyticsRepository.topCategories(from, to, 10);

@@ -2,8 +2,8 @@
  * __tests__/components/MyReportsList.test.tsx
  *
  * Coverage gap: 0% prior coverage. Covers loading/error/empty states,
- * row rendering (reason/target-type/status badges, notes, target link
- * with the ad-title-vs-fallback branch), and pagination (both-ends-
+ * row rendering (target-type/status badges, title link with the
+ * ad-title-vs-fallback branch), and pagination (both-ends-
  * disabled edge cases at page 1 and the last page, plus setPage calls).
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
@@ -80,22 +80,16 @@ describe('MyReportsList', () => {
     expect(screen.getByText('لا توجد بلاغات')).toBeInTheDocument();
   });
 
-  it('renders the reason label, target-type tag, and status label for a report', () => {
+  it('renders the target-type tag and status label for a report', () => {
+    // The redesigned row no longer surfaces the reason/notes — only the
+    // type tag, status, title link, and relative time.
     render(<MyReportsList />);
 
-    expect(screen.getByText('عملية احتيال')).toBeInTheDocument();
-    expect(screen.getByText('[إعلان]')).toBeInTheDocument();
+    expect(screen.getByText('إعلان')).toBeInTheDocument();
     expect(screen.getByText('قيد المراجعة')).toBeInTheDocument();
   });
 
-  it('renders report notes when present', () => {
-    render(<MyReportsList />);
-
-    expect(screen.getByText('يبدو أن السعر غير حقيقي')).toBeInTheDocument();
-  });
-
-  it('omits the notes paragraph when notes is null', () => {
-    mockReports({ data: { items: [userReport], meta: { totalPages: 1 } } });
+  it('does not render reason or notes text', () => {
     render(<MyReportsList />);
 
     expect(screen.queryByText('يبدو أن السعر غير حقيقي')).not.toBeInTheDocument();
@@ -107,11 +101,14 @@ describe('MyReportsList', () => {
     expect(screen.getByText(/سيارة تويوتا كورولا/)).toBeInTheDocument();
   });
 
-  it('falls back to a generic "عرض التفاصيل" link label when there is no ad title', () => {
+  it('falls back to the target-type label as the link text when there is no ad title', () => {
     mockReports({ data: { items: [userReport], meta: { totalPages: 1 } } });
     render(<MyReportsList />);
 
-    expect(screen.getByText('عرض التفاصيل')).toBeInTheDocument();
+    // USER target with no ad: the title falls back to 'مستخدم' and links
+    // to the reported user's profile.
+    const link = screen.getByRole('link', { name: 'مستخدم' });
+    expect(link).toHaveAttribute('href', expect.stringContaining('user-1'));
   });
 
   it('shows the RESOLVED status label for a resolved report', () => {
@@ -119,7 +116,7 @@ describe('MyReportsList', () => {
     render(<MyReportsList />);
 
     expect(screen.getByText('تم الحل')).toBeInTheDocument();
-    expect(screen.getByText('[مستخدم]')).toBeInTheDocument();
+    expect(screen.getByText('مستخدم', { selector: 'span' })).toBeInTheDocument();
   });
 
   it('does not render pagination controls for a single page', () => {
@@ -134,7 +131,8 @@ describe('MyReportsList', () => {
 
     expect(screen.getByRole('button', { name: 'السابق' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'التالي' })).not.toBeDisabled();
-    expect(screen.getByText('1 / 3')).toBeInTheDocument();
+    // the pager label changed to 'صفحة N من M'
+    expect(screen.getByText(/صفحة 1 من 3/)).toBeInTheDocument();
   });
 
   it('advances to the next page on click', async () => {

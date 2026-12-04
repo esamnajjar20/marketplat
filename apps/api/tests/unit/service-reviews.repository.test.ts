@@ -18,6 +18,12 @@ const mockTx = {
 const sellerProfileId = 'seller-profile-1';
 const requestId = 'request-1';
 
+// Reviews from deactivated or suspended raters are hidden from public listings.
+const PUBLIC_RATER_FILTER = {
+  isActive: true,
+  OR: [{ sellerProfile: { is: null } }, { sellerProfile: { is: { suspended: false } } }],
+};
+
 describe('serviceReviewsRepository', () => {
   beforeEach(() => jest.clearAllMocks());
 
@@ -74,13 +80,13 @@ describe('serviceReviewsRepository', () => {
       await serviceReviewsRepository.findManyBySellerProfileId(sellerProfileId, {});
 
       expect(prisma.serviceReview.findMany).toHaveBeenCalledWith({
-        where: { sellerProfileId },
+        where: { sellerProfileId, rater: PUBLIC_RATER_FILTER },
         include: { rater: { select: { id: true, name: true, avatarUrl: true } } },
-        orderBy: { createdAt: 'desc' },
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
         skip: 0,
         take: 20,
       });
-      expect(prisma.serviceReview.count).toHaveBeenCalledWith({ where: { sellerProfileId } });
+      expect(prisma.serviceReview.count).toHaveBeenCalledWith({ where: { sellerProfileId, rater: PUBLIC_RATER_FILTER } });
     });
 
     it('applies custom pagination when page/limit are provided', async () => {
@@ -93,9 +99,9 @@ describe('serviceReviewsRepository', () => {
       });
 
       expect(prisma.serviceReview.findMany).toHaveBeenCalledWith({
-        where: { sellerProfileId },
+        where: { sellerProfileId, rater: PUBLIC_RATER_FILTER },
         include: { rater: { select: { id: true, name: true, avatarUrl: true } } },
-        orderBy: { createdAt: 'desc' },
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
         skip: 10,
         take: 5,
       });

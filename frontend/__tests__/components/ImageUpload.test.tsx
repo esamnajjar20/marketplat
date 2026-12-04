@@ -36,6 +36,15 @@ vi.mock('@/lib/imageOffline', () => ({
   }),
 }));
 
+// Pin the network tier to 'fast': jsdom has no navigator.connection, so
+// getNetworkPolicy() reports tier 'unknown', which the component treats as a
+// weak link and routes EVERY file (even 1KB) through the async compressor.
+// With a fast tier, small files stay synchronous and the compressor only runs
+// for oversized/HEIC inputs, which is what these tests assert.
+vi.mock('@/lib/networkPolicy', () => ({
+  getNetworkPolicy: () => ({ tier: 'fast' }),
+}));
+
 function makeFile(name: string, type: string, sizeBytes: number): File {
   const file = new File(['x'.repeat(Math.min(sizeBytes, 10))], name, { type });
   Object.defineProperty(file, 'size', { value: sizeBytes });

@@ -22,6 +22,7 @@ describe('sellersService — additional coverage', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     (redis as any).__clear();
+    jest.spyOn(prisma.user, 'findUnique').mockResolvedValue({ isActive: true } as any);
   });
 
   afterEach(() => jest.restoreAllMocks());

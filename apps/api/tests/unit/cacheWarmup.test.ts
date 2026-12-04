@@ -51,7 +51,7 @@ describe('warmPublicCaches (FIX CACHE-WARMUP-01 / CACHE-KEEPWARM-01)', () => {
   });
 
   it('skips low-priority warmup tasks when cache memory reaches the pressure threshold', async () => {
-    fake.redis.info = jest.fn().mockResolvedValue('used_memory:900\\r\\nmaxmemory:1000\\r\\n');
+    fake.redis.info = jest.fn().mockResolvedValue('used_memory:900\r\nmaxmemory:1000\r\n');
     const high = jest.fn().mockResolvedValue(undefined);
     const low = jest.fn().mockResolvedValue(undefined);
 

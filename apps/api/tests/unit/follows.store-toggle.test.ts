@@ -30,11 +30,13 @@ const transactionClient = {
 describe('followsService.toggle for stores', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    transactionClient.follow.create.mockReset();
+    transactionClient.follow.delete.mockReset();
     (prisma.storeDetails.findUnique as jest.Mock).mockResolvedValue({
       id: 'store-1',
       name: 'Store',
       status: 'ACTIVE',
-      sellerProfile: { userId: 'owner-1' },
+      sellerProfile: { userId: 'owner-1', suspended: false, user: { isActive: true } },
     });
     (prisma.$transaction as jest.Mock).mockImplementation(async (callback: (tx: typeof transactionClient) => unknown) =>
       callback(transactionClient),

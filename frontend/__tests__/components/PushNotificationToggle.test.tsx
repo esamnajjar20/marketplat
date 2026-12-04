@@ -129,20 +129,20 @@ describe('PushNotificationToggle', () => {
     mockGetState.mockReturnValue(new Promise(() => {})); // never resolves
     render(<PushNotificationToggle />);
     expect(screen.getByText('جارٍ التحقق…')).toBeInTheDocument();
-    expect(screen.queryByText('غير مفعّلة على هذا الجهاز — فعّلها لاستلام التنبيهات فورًا')).not.toBeInTheDocument();
+    expect(screen.queryByText('يمكنك إيقافها في أي وقت')).not.toBeInTheDocument();
   });
 
   it('shows "غير مفعّلة" and a "تفعيل" button once resolved to unsubscribed', async () => {
     mockGetState.mockResolvedValue('unsubscribed');
     render(<PushNotificationToggle />);
-    expect(await screen.findByText('غير مفعّلة على هذا الجهاز — فعّلها لاستلام التنبيهات فورًا')).toBeInTheDocument();
+    expect(await screen.findByText('يمكنك إيقافها في أي وقت')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'تفعيل' })).toBeInTheDocument();
   });
 
   it('shows "مفعّلة حاليًا" and an "إيقاف" button once resolved to subscribed', async () => {
     mockGetState.mockResolvedValue('subscribed');
     render(<PushNotificationToggle />);
-    expect(await screen.findByText('مفعّلة — تصلك حتى والـPWA أو المتصفح مغلقان')).toBeInTheDocument();
+    expect(await screen.findByText('مفعّلة — تصلك حتى والتطبيق مغلق')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'إيقاف' })).toBeInTheDocument();
   });
 
@@ -154,7 +154,7 @@ describe('PushNotificationToggle', () => {
 
     await user.click(await screen.findByRole('button', { name: 'تفعيل' }));
 
-    await waitFor(() => expect(screen.getByText('مفعّلة — تصلك حتى والـPWA أو المتصفح مغلقان')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText('مفعّلة — تصلك حتى والتطبيق مغلق')).toBeInTheDocument());
     expect(toast.success).toHaveBeenCalledWith('تم تفعيل إشعارات الجهاز');
   });
 
@@ -166,8 +166,8 @@ describe('PushNotificationToggle', () => {
 
     await user.click(await screen.findByRole('button', { name: 'تفعيل' }));
 
-    await waitFor(() => expect(toast.error).toHaveBeenCalledWith('لم يتم منح إذن الإشعارات'));
-    expect(screen.getByText('غير مفعّلة على هذا الجهاز — فعّلها لاستلام التنبيهات فورًا')).toBeInTheDocument();
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith('لم يتم منح إذن الإشعارات', expect.objectContaining({ description: expect.any(String) })));
+    expect(screen.getByText('يمكنك إيقافها في أي وقت')).toBeInTheDocument();
   });
 
   it('unsubscribes on click when currently subscribed, showing a success toast', async () => {
@@ -178,7 +178,7 @@ describe('PushNotificationToggle', () => {
 
     await user.click(await screen.findByRole('button', { name: 'إيقاف' }));
 
-    await waitFor(() => expect(screen.getByText('غير مفعّلة على هذا الجهاز — فعّلها لاستلام التنبيهات فورًا')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText('يمكنك إيقافها في أي وقت')).toBeInTheDocument());
     expect(toast.success).toHaveBeenCalledWith('تم إيقاف إشعارات الجهاز');
   });
 

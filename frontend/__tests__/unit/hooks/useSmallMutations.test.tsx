@@ -285,14 +285,17 @@ describe('useSendMessage', () => {
       expect(cached?.items[0].updatedAt).not.toBe('2026-01-01T00:00:00.000Z');
     });
 
+    // onSuccess reconciles by timestamp: a server message older than the
+    // optimistic one never replaces it, so this confirmation must carry a
+    // fresh createdAt (the old fixed 2026-10-11 predates the send).
     resolveSend(jsonResponse({ id: 'm2', conversationId: 'c1', senderId: 'u1', body: 'hello now',
-      imageUrl: null, readAt: null, deletedAt: null, createdAt: '2026-10-11T18:00:00.000Z' }));
+      imageUrl: null, readAt: null, deletedAt: null, createdAt: new Date(Date.now() + 1000).toISOString() }));
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     const cached = queryClient.getQueryData<{ items: Array<{ lastMessage: { id: string } }> }>(queryKeys.conversations.mine());
     expect(cached?.items[0].lastMessage.id).toBe('m2');
   });
 
-  it('invalidates this thread\'s messages and the conversations list on success', async () => {
+  it('reconciles caches in place on success without invalidating (SSE + the optimistic row own the update)', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(jsonResponse({ id: 'm1' })));
     const { wrapper, invalidateSpy } = createWrapper();
 
@@ -300,9 +303,11 @@ describe('useSendMessage', () => {
     act(() => { result.current.mutate({ body: 'hello' }); });
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    // onSuccess swaps the optimistic row for the server message via
+    // setQueryData; invalidating here would race SSE delivery and
+    // reintroduce the duplicate-row bug (FIX CHAT-OPTIMISTIC-SSE-DUP-*).
     const invalidatedKeys = invalidateSpy.mock.calls.map((c) => JSON.stringify((c[0] as { queryKey: unknown }).queryKey));
-    expect(invalidatedKeys.some((k) => k === JSON.stringify(['conversations', 'detail', 'c1', 'messages']))).toBe(true);
-    expect(invalidatedKeys.some((k) => k === JSON.stringify(['conversations', 'me']))).toBe(true);
+    expect(invalidatedKeys.some((k) => k.includes('"conversations"'))).toBe(false);
   });
 
   it('shows an error toast on failure', async () => {

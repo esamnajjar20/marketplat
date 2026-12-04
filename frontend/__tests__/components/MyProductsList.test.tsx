@@ -23,7 +23,7 @@
  *    totalPages, the list shows a spinner (not the empty state) while
  *    it redirects to a valid page
  */
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { renderWithProviders as render } from '@/test-support/render';
 import { screen, within } from '@testing-library/react';
 import { setupUser } from '@/test-support/user-event';
@@ -33,6 +33,9 @@ import { useDeleteProduct, useToggleProductStatus } from '@/hooks/mutations/useP
 
 const mockPush = vi.fn();
 const mockReplace = vi.fn();
+// useOwnedListPage/useUnifiedFilters navigate via writeClientUrl (window.history).
+const historyPush = vi.spyOn(window.history, 'pushState').mockImplementation(() => {});
+const historyReplace = vi.spyOn(window.history, 'replaceState').mockImplementation(() => {});
 let mockSearchParams = new URLSearchParams();
 
 vi.mock('next/navigation', () => ({
@@ -68,6 +71,11 @@ function makeProduct(overrides: Partial<{
 
 const mockDeleteMutate = vi.fn();
 const mockToggleMutate = vi.fn();
+
+afterEach(() => {
+  historyPush.mockClear();
+  historyReplace.mockClear();
+});
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -119,7 +127,7 @@ describe('MyProductsList', () => {
     // "نشط" also appears as the "الكل"-row filter tab's sibling button
     // label, so scope to the product row (found via the product name)
     // rather than a bare getByText, which would be ambiguous.
-    const row = screen.getByText('خلاط كهربائي').closest('div.flex.gap-3');
+    const row = screen.getByText('خلاط كهربائي').closest('div.rounded-2xl');
     expect(within(row as HTMLElement).getByText('نشط')).toBeInTheDocument();
   });
 
@@ -170,8 +178,9 @@ describe('MyProductsList', () => {
 
     await user.click(screen.getByRole('button', { name: 'نشط' }));
 
-    expect(mockPush).toHaveBeenCalledWith(expect.stringContaining('status=ACTIVE'));
-    expect(mockPush).toHaveBeenCalledWith(expect.not.stringContaining('page='));
+    // useOwnedListPage navigates via writeClientUrl (window.history), not the Next router.
+    expect(historyPush).toHaveBeenCalledWith(null, '', expect.stringContaining('status=ACTIVE'));
+    expect(historyPush).toHaveBeenCalledWith(null, '', expect.not.stringContaining('page='));
   });
 
   // ── Pause / resume toggle ──────────────────────────────────────────

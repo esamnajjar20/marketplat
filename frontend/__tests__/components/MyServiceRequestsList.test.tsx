@@ -35,6 +35,11 @@ import type { ServiceRequestStatus } from '@/types/service.types';
 
 const mockPush = vi.fn();
 const mockReplace = vi.fn();
+
+// useUnifiedFilters navigates via writeClientUrl (window.history), not the
+// Next router.
+const historyPush = vi.spyOn(window.history, 'pushState').mockImplementation(() => {});
+const historyReplace = vi.spyOn(window.history, 'replaceState').mockImplementation(() => {});
 let mockSearchParams = new URLSearchParams();
 
 vi.mock('next/navigation', () => ({
@@ -93,6 +98,8 @@ const mockRespondMutate = vi.fn();
 
 beforeEach(() => {
   vi.clearAllMocks();
+  historyPush.mockClear();
+  historyReplace.mockClear();
   mockSearchParams = new URLSearchParams();
   (useRespondToServiceRequest as ReturnType<typeof vi.fn>).mockReturnValue({
     mutate: mockRespondMutate, isPending: false,
@@ -208,8 +215,9 @@ describe('MyServiceRequestsList', () => {
 
     await user.click(screen.getByRole('button', { name: 'مكتمل' }));
 
-    expect(mockPush).toHaveBeenCalledWith(expect.stringContaining('status=COMPLETED'));
-    expect(mockPush).toHaveBeenCalledWith(expect.not.stringContaining('page='));
+    // this list's useUnifiedFilters uses the default 'push' mode
+    expect(historyPush).toHaveBeenCalledWith(null, '', expect.stringContaining('status=COMPLETED'));
+    expect(historyPush).toHaveBeenCalledWith(null, '', expect.not.stringContaining('page='));
   });
 
   // ── Cancel flow (status-gated, via ConfirmDialog) ──────────────────

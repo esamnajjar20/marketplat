@@ -22,7 +22,8 @@ describe('searchFacetsRepository', () => {
 
       await searchFacetsRepository.facets({ ...baseQuery, q: 'iPhone' });
 
-      const countCalls = (prisma.ad.count as jest.Mock).mock.calls;
+      // prisma.ad.count is called as count({ where }); unwrap the where clause.
+      const countCalls = (prisma.ad.count as jest.Mock).mock.calls.map(([arg]) => [arg?.where]);
       // At least one count call targets a price bucket (has `price` in where).
       const priceCall = countCalls.find(([where]) => Boolean(where && where.price));
       expect(priceCall).toBeDefined();
@@ -47,7 +48,8 @@ describe('searchFacetsRepository', () => {
 
       await searchFacetsRepository.facets({ ...baseQuery });
 
-      const countCalls = (prisma.ad.count as jest.Mock).mock.calls;
+      // prisma.ad.count is called as count({ where }); unwrap the where clause.
+      const countCalls = (prisma.ad.count as jest.Mock).mock.calls.map(([arg]) => [arg?.where]);
       countCalls.forEach(([where]) => {
         if (where && where.price) {
           expect(where.OR).toBeUndefined();

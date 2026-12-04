@@ -96,6 +96,11 @@ describe('marker storage', () => {
   it('round-trips a marker', () => {
     markPendingServerLogout('one', 'sess-1', 1_000);
     expect(readPendingServerLogout(1_000)).toEqual({ v: 1, scope: 'one', sessionId: 'sess-1', at: 1_000 });
+    // hasPendingServerLogout reads with the real clock, and the marker now
+    // carries a TTL (PENDING_SERVER_LOGOUT_TTL_MS) — a marker written at
+    // t=1000 is long expired. A fresh marker is visible.
+    expect(hasPendingServerLogout()).toBe(false);
+    markPendingServerLogout('one', 'sess-1');
     expect(hasPendingServerLogout()).toBe(true);
   });
 
