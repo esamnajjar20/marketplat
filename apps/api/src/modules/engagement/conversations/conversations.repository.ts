@@ -468,8 +468,13 @@ export const messagesRepository = {
           replyToMessage: { select: { id: true, senderId: true, body: true, deletedAt: true, createdAt: true } },
         },
       });
+      // Only touch rows that are actually hidden: in the common case (both
+      // inboxes active) this matches nothing and skips two row writes per message.
       await tx.conversationUserSetting.updateMany({
-        where: { conversationId },
+        where: {
+          conversationId,
+          OR: [{ deletedAt: { not: null } }, { archivedAt: { not: null } }],
+        },
         data: { deletedAt: null, archivedAt: null },
       });
       // A new message makes a retained thread active again. Clear the Go

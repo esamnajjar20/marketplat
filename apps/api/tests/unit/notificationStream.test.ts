@@ -71,3 +71,36 @@ describe('notificationStream backpressure', () => {
     }
   });
 });
+
+
+describe('notificationStream per-user connection cap', () => {
+  function fakeResponse() {
+    const response = new EventEmitter() as EventEmitter & {
+      destroyed: boolean;
+      writableEnded: boolean;
+      write: jest.Mock<boolean, [string]>;
+      end: jest.Mock<void, []>;
+    };
+    response.destroyed = false;
+    response.writableEnded = false;
+    response.write = jest.fn().mockReturnValue(true);
+    response.end = jest.fn(() => {
+      response.writableEnded = true;
+      response.emit('close');
+    });
+    return response;
+  }
+
+  it('closes the oldest stream once a user exceeds the cap and keeps the newest', () => {
+    const responses = Array.from({ length: 21 }, () => fakeResponse());
+    const cleanups = responses.map((response) =>
+      addNotificationStreamClient('user-many-tabs', response as unknown as Response)
+    );
+    try {
+      expect(responses[0].end).toHaveBeenCalledTimes(1);
+      for (const response of responses.slice(1)) expect(response.end).not.toHaveBeenCalled();
+    } finally {
+      for (const cleanup of cleanups) cleanup();
+    }
+  });
+});

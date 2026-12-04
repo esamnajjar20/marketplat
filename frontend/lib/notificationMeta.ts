@@ -83,7 +83,11 @@ export function hrefFor(notification: HrefSource): string | null {
     case 'dashboard': return ROUTES.dashboard;
     case 'store_analytics': return ROUTES.myStoreAnalytics;
     case 'service_analytics': return ROUTES.myServiceProviderAnalytics;
-    case 'reports': return ROUTES.myReports;
+    // MODERATION_REPORT_RECEIVED only reaches moderators/admins: its target is
+    // the admin queue, not the user's own "my reports" page (which is what the
+    // shared contract kind 'reports' means for MODERATION_DECISION).
+    case 'reports':
+      return notification.type === 'MODERATION_REPORT_RECEIVED' ? ROUTES.admin.reports : ROUTES.myReports;
     case 'home': return ROUTES.home;
     case 'favorites': return ROUTES.favorites;
     case 'notifications': return ROUTES.notifications;

@@ -3951,13 +3951,24 @@ self.addEventListener('notificationclick', (event) => {
 
   const rawUrl = safeSameOriginUrl(event.notification.data && (event.notification.data.url ?? event.notification.data._url));
 
-  const targetPath = (() => {
+  const targetUrl = (() => {
     try {
-      return new URL(rawUrl, self.location.origin).pathname;
+      return new URL(rawUrl, self.location.origin);
     } catch {
-      return '/';
+      return null;
     }
   })();
+  const targetPath = targetUrl ? targetUrl.pathname : '/';
+  // Admin sections are tabs of one path (/admin?tab=reports). A window already
+  // on /admin?tab=ads must be navigated, not merely focused, so every query
+  // param the target carries has to match as well as the pathname.
+  const targetQueryMatches = (parsed) => {
+    if (!targetUrl) return true;
+    for (const [key, value] of targetUrl.searchParams) {
+      if (parsed.searchParams.get(key) !== value) return false;
+    }
+    return true;
+  };
 
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientsList) => {
@@ -3967,7 +3978,7 @@ self.addEventListener('notificationclick', (event) => {
         try {
           const parsed = new URL(client.url);
           if (parsed.origin !== self.location.origin) continue;
-          if (parsed.pathname === targetPath && 'focus' in client) {
+          if (parsed.pathname === targetPath && targetQueryMatches(parsed) && 'focus' in client) {
             return client.focus();
           }
           if (!sameOriginFallback) sameOriginFallback = client;

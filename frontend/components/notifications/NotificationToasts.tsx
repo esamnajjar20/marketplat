@@ -7,7 +7,10 @@
  */
 
 import { useCallback } from 'react';
-import { BadgeCheck, BellRing, MessageCircle, Tag, Handshake } from 'lucide-react';
+import {
+  BadgeCheck, BellRing, CalendarClock, ClipboardList, Handshake, MessageCircle,
+  ShieldAlert, ShoppingBag, Tag, UserPlus,
+} from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 import { useNotificationStream, type LiveStreamPayload } from '@/hooks/useNotificationStream';
@@ -28,7 +31,39 @@ const CRITICAL = new Set<string>([
   'FAV_AD_PRICE_CHANGED',
   'NEW_REQUEST_OFFER',
   'REQUEST_OFFER_ACCEPTED',
+  // New report in the moderation queue — only ever delivered to
+  // moderators/admins, who need to see it without opening the queue.
+  'MODERATION_REPORT_RECEIVED',
+  // Same reasoning as the offers above: the other side of these flows is
+  // waiting on a person (seller on a new order, provider on a new request,
+  // customer on a quote/appointment answer), so they must not only surface in
+  // the notifications page. Trim this list if it proves too noisy.
+  'MARKETPLACE_ORDER_NEW',
+  'MARKETPLACE_ORDER_UPDATE',
+  'SERVICE_REQUEST_NEW',
+  'SERVICE_REQUEST_UPDATE',
+  'APPOINTMENT_UPDATE',
+  'NEW_SERVICE_QUOTE',
+  'SERVICE_QUOTE_ACCEPTED',
+  'STORE_MEMBER_INVITED',
 ]);
+
+const ICON_BY_TYPE: Partial<Record<NotificationType, typeof BellRing>> = {
+  NEW_MESSAGE: MessageCircle,
+  FAV_AD_SOLD: Tag,
+  FAV_AD_PRICE_CHANGED: Tag,
+  NEW_REQUEST_OFFER: Handshake,
+  REQUEST_OFFER_ACCEPTED: BadgeCheck,
+  MODERATION_REPORT_RECEIVED: ShieldAlert,
+  MARKETPLACE_ORDER_NEW: ShoppingBag,
+  MARKETPLACE_ORDER_UPDATE: ShoppingBag,
+  SERVICE_REQUEST_NEW: ClipboardList,
+  SERVICE_REQUEST_UPDATE: ClipboardList,
+  APPOINTMENT_UPDATE: CalendarClock,
+  NEW_SERVICE_QUOTE: Handshake,
+  SERVICE_QUOTE_ACCEPTED: BadgeCheck,
+  STORE_MEMBER_INVITED: UserPlus,
+};
 
 export function NotificationToasts() {
   const router = useRouter();
@@ -41,6 +76,11 @@ export function NotificationToasts() {
       if (event.action !== 'created' && event.action !== 'updated') return;
       if (!event.notificationType || !CRITICAL.has(event.notificationType)) return;
 
+      // A hidden tab pauses Sonner's timers, so toasts would pile up and then
+      // replay one after another on return. The bell badge and the OS push
+      // already cover a user who is away.
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+
       const type = event.notificationType as NotificationType;
       // Deep link from the event's own data; fall back to the old coarse
       // targets when an older server (or a uniform fan-out) sends no data.
@@ -51,19 +91,25 @@ export function NotificationToasts() {
       // Already looking at the target → the toast would only cover it.
       if (typeof window !== 'undefined') {
         try {
-          if (window.location.pathname === new URL(href, window.location.origin).pathname) return;
+          const target = new URL(href, window.location.origin);
+          // Admin sections are tabs of one path (/admin?tab=reports), so the
+          // pathname alone would hide the toast from an admin on another tab.
+          // When the target carries query params, they must match too.
+          const sameQuery = Array.from(target.searchParams).every(
+            ([key, value]) => new URLSearchParams(window.location.search).get(key) === value,
+          );
+          if (window.location.pathname === target.pathname && sameQuery) return;
         } catch {
           /* malformed href — show the toast */
         }
       }
 
-      const NotificationIcon =
-        type === 'NEW_MESSAGE' ? MessageCircle
-          : type === 'FAV_AD_SOLD' || type === 'FAV_AD_PRICE_CHANGED' ? Tag
-            : type === 'NEW_REQUEST_OFFER' ? Handshake
-              : type === 'REQUEST_OFFER_ACCEPTED' ? BadgeCheck : BellRing;
+      const NotificationIcon = ICON_BY_TYPE[type] ?? BellRing;
 
       toast(event.title ?? 'إشعار جديد', {
+        // Same notification delivered twice (SSE replay after a reconnect)
+        // updates the existing toast instead of stacking a duplicate.
+        id: event.notificationId ? `notification-${event.notificationId}` : undefined,
         description: event.body,
         icon: (
           <span className="market-live-notification-icon" aria-hidden="true">

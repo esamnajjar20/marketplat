@@ -243,6 +243,79 @@ function updateConversationListsFromLiveMessage(
   }
 }
 
+/**
+ * Apply a read receipt to the cached inbox lists instead of refetching them
+ * (the inbox query is the heaviest messaging read). Falls back to targeted
+ * invalidation only for views that cannot be patched safely:
+ *  - the conversation is in no cached list, or
+ *  - an unread-only list must drop the row I just read.
+ */
+function applyReadReceiptToConversationLists(
+  queryClient: ReturnType<typeof useQueryClient>,
+  conversationId: string,
+  messageIds: string[],
+  readAt: string,
+  readerId: string,
+  currentUserId: string,
+) {
+  const iRead = readerId === currentUserId;
+  const readIds = new Set(messageIds);
+  let found = false;
+  let becameRead = false;
+  const staleKeys: (readonly unknown[])[] = [];
+
+  const listQueries = queryClient.getQueryCache().findAll({
+    queryKey: queryKeys.conversations.mineRoot(),
+  });
+  for (const query of listQueries) {
+    const cached = queryClient.getQueryData<PaginatedResponse<ConversationListItem>>(query.queryKey);
+    if (!cached?.items) continue;
+    const item = cached.items.find(entry => entry.id === conversationId);
+    if (!item) continue;
+    found = true;
+    const params = (query.queryKey[2] ?? {}) as { unreadOnly?: boolean };
+    if (iRead && params.unreadOnly) {
+      staleKeys.push(query.queryKey);
+      continue;
+    }
+    const lastIsRead = Boolean(item.lastMessage && readIds.has(item.lastMessage.id));
+    const wasUnread = iRead && item.unreadCount > 0;
+    if (!wasUnread && !lastIsRead) continue;
+    if (wasUnread) becameRead = true;
+    queryClient.setQueryData(query.queryKey, {
+      ...cached,
+      items: cached.items.map(entry =>
+        entry.id !== conversationId
+          ? entry
+          : {
+              ...entry,
+              unreadCount: iRead ? 0 : entry.unreadCount,
+              lastMessage:
+                entry.lastMessage && readIds.has(entry.lastMessage.id)
+                  ? { ...entry.lastMessage, readAt }
+                  : entry.lastMessage,
+            },
+      ),
+    });
+  }
+
+  if (!found) {
+    void queryClient.invalidateQueries({ queryKey: queryKeys.conversations.mineRoot() });
+  } else {
+    for (const key of staleKeys) void queryClient.invalidateQueries({ queryKey: key, exact: true });
+  }
+
+  // Only my own reads change my unread badge; the other party's read never does.
+  if (iRead) {
+    const unreadCount = queryClient.getQueryData<number>(queryKeys.conversations.unreadCount());
+    if (found && becameRead && typeof unreadCount === 'number') {
+      queryClient.setQueryData<number>(queryKeys.conversations.unreadCount(), Math.max(0, unreadCount - 1));
+    } else if (!found || typeof unreadCount !== 'number' || staleKeys.length > 0) {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.conversations.unreadCount() });
+    }
+  }
+}
+
 function markDeletedInCaches(
   queryClient: ReturnType<typeof useQueryClient>,
   conversationId: string,
@@ -315,7 +388,24 @@ function refetchAfterGap(queryClient: ReturnType<typeof useQueryClient>) {
   void queryClient.invalidateQueries({ queryKey: queryKeys.conversations.all() });
   void queryClient.invalidateQueries({ queryKey: queryKeys.serviceRequests.all() });
   void queryClient.invalidateQueries({ queryKey: queryKeys.appointments.all() });
+  void queryClient.invalidateQueries({ queryKey: queryKeys.requests.all() });
+  void queryClient.invalidateQueries({ queryKey: ['marketplace-orders'] });
+  void queryClient.invalidateQueries({ queryKey: queryKeys.stores.memberInvites() });
 }
+
+/**
+ * Notification types whose arrival also means a data list on screen is stale.
+ * The notification row alone refreshes only the bell; without this an open
+ * orders/offers/invites page stays outdated until a manual reload (polling is
+ * disabled app-wide). Keys are invalidated once per debounce window.
+ */
+const LIVE_DATA_KEYS_BY_TYPE: Record<string, readonly (readonly unknown[])[]> = {
+  MARKETPLACE_ORDER_NEW: [['marketplace-orders'], ['marketplace-order']],
+  MARKETPLACE_ORDER_UPDATE: [['marketplace-orders'], ['marketplace-order']],
+  NEW_REQUEST_OFFER: [['requests']],
+  REQUEST_OFFER_ACCEPTED: [['requests']],
+  STORE_MEMBER_INVITED: [['stores', 'member-invites']],
+};
 
 const RECONNECT_BASE_MS = 1_000;
 const RECONNECT_MAX_MS = 30_000;
@@ -396,9 +486,11 @@ export function useNotificationStream(options?: Options) {
       void queryClient.invalidateQueries({ queryKey: queryKeys.notifications.unreadCount() });
     }, 90_000);
     let pendingServiceDataRefresh = false;
+    const pendingLiveDataKeys = new Map<string, readonly unknown[]>();
     const flushNotificationRefresh = () => {
       if (useAuthStore.getState().user?.id !== sessionUserId) {
         pendingServiceDataRefresh = false;
+        pendingLiveDataKeys.clear();
         return;
       }
       // Coalesce rapid created/updated/read/deleted events. The database is
@@ -409,6 +501,10 @@ export function useNotificationStream(options?: Options) {
         void queryClient.invalidateQueries({ queryKey: queryKeys.serviceRequests.all() });
         void queryClient.invalidateQueries({ queryKey: queryKeys.appointments.all() });
       }
+      for (const key of pendingLiveDataKeys.values()) {
+        void queryClient.invalidateQueries({ queryKey: key });
+      }
+      pendingLiveDataKeys.clear();
       pendingServiceDataRefresh = false;
     };
     const scheduleNotificationRefresh = (notificationType?: string) => {
@@ -419,11 +515,15 @@ export function useNotificationStream(options?: Options) {
       ) {
         pendingServiceDataRefresh = true;
       }
+      for (const key of LIVE_DATA_KEYS_BY_TYPE[notificationType ?? ''] ?? []) {
+        pendingLiveDataKeys.set(JSON.stringify(key), key);
+      }
       if (notificationRefreshTimer) return;
       notificationRefreshTimer = setTimeout(() => {
         notificationRefreshTimer = undefined;
         if (closed || ac.signal.aborted) {
           pendingServiceDataRefresh = false;
+          pendingLiveDataKeys.clear();
           return;
         }
         flushNotificationRefresh();
@@ -560,8 +660,14 @@ export function useNotificationStream(options?: Options) {
               } else if (payload.type === 'message:read') {
                 markReadInCaches(queryClient, payload.conversationId, payload.messageIds, payload.readAt);
                 void markCachedMessagesRead(payload.conversationId, payload.messageIds, payload.readAt, sessionUserId);
-                void queryClient.invalidateQueries({ queryKey: queryKeys.conversations.mineRoot() });
-                void queryClient.invalidateQueries({ queryKey: queryKeys.conversations.unreadCount() });
+                applyReadReceiptToConversationLists(
+                  queryClient,
+                  payload.conversationId,
+                  payload.messageIds,
+                  payload.readAt,
+                  payload.readerId,
+                  sessionUserId,
+                );
               } else if (payload.type === 'conversation:updated') {
                 if (payload.action === 'deleted') {
                   // A per-user inbox delete also invalidates the local offline
@@ -574,6 +680,13 @@ export function useNotificationStream(options?: Options) {
                 // Event callbacks/toasts remain immediate; only the REST
                 // reconciliation is debounced across a burst of notifications.
                 scheduleNotificationRefresh(payload.notificationType);
+                // A new report must show up in the open admin queue and its
+                // badges without a manual refresh (admin polling is disabled).
+                if (payload.action === 'created' && payload.notificationType === 'MODERATION_REPORT_RECEIVED') {
+                  void queryClient.invalidateQueries({ queryKey: queryKeys.admin.reportsRoot() });
+                  void queryClient.invalidateQueries({ queryKey: queryKeys.admin.opsQueue() });
+                  void queryClient.invalidateQueries({ queryKey: queryKeys.admin.stats() });
+                }
               }
 
               // FIX-F1-ORDER-01: advance lastEventId only after the handler
@@ -647,6 +760,7 @@ export function useNotificationStream(options?: Options) {
         flushNotificationRefresh();
       }
       pendingServiceDataRefresh = false;
+      pendingLiveDataKeys.clear();
       setConnected(false);
       streamConnected = false;
     };

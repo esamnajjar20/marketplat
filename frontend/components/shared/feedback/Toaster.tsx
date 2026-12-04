@@ -1,11 +1,15 @@
 'use client';
 
 /** Shared, theme-aware notification surface for lightweight feedback. */
+import { useTheme } from 'next-themes';
 import { Toaster as SonnerToaster } from 'sonner';
 
 export function Toaster() {
+  const { resolvedTheme } = useTheme();
   return (
     <SonnerToaster
+      theme={resolvedTheme === 'dark' ? 'dark' : 'light'}
+      offset="max(1rem, env(safe-area-inset-top))"
       position="top-center"
       dir="rtl"
       richColors

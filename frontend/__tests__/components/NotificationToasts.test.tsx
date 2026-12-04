@@ -1,7 +1,7 @@
 /**
  * __tests__/components/NotificationToasts.test.tsx
  */
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render } from '@testing-library/react';
 import { NotificationToasts } from '@/components/notifications/NotificationToasts';
 import { useNotificationStream } from '@/hooks/useNotificationStream';
@@ -134,6 +134,105 @@ describe('NotificationToasts', () => {
 
     expect(toast).not.toHaveBeenCalled();
     window.history.pushState({}, '', '/');
+  });
+
+  describe('MODERATION_REPORT_RECEIVED (moderators/admins)', () => {
+    const reportEvent = {
+      type: 'notification',
+      action: 'created',
+      notificationType: 'MODERATION_REPORT_RECEIVED',
+      title: 'بلاغ جديد يحتاج مراجعة',
+      body: 'إعلان تلقى بلاغًا جديدًا',
+      data: { reportId: 'r1', targetType: 'AD', targetId: 'ad-1' },
+    } as never;
+
+    afterEach(() => window.history.pushState({}, '', '/'));
+
+    it('toasts and links to the admin reports tab', () => {
+      window.history.pushState({}, '', '/admin?tab=ads');
+      render(<NotificationToasts />);
+
+      onEvent?.(reportEvent);
+
+      expect(toast).toHaveBeenCalledTimes(1);
+      const action = (vi.mocked(toast).mock.calls[0][1] as { action: { onClick: () => void } }).action;
+      action.onClick();
+      expect(mockPush).toHaveBeenCalledWith(ROUTES.admin.reports);
+    });
+
+    it('toasts when the admin is on the hub root (other tab, same pathname)', () => {
+      window.history.pushState({}, '', '/admin');
+      render(<NotificationToasts />);
+
+      onEvent?.(reportEvent);
+
+      expect(toast).toHaveBeenCalledTimes(1);
+    });
+
+    it('skips the toast when the admin is already on the reports tab', () => {
+      window.history.pushState({}, '', '/admin?tab=reports&page=2');
+      render(<NotificationToasts />);
+
+      onEvent?.(reportEvent);
+
+      expect(toast).not.toHaveBeenCalled();
+    });
+  });
+
+  it.each([
+    ['MARKETPLACE_ORDER_NEW', { orderId: 'o1' }],
+    ['SERVICE_REQUEST_NEW', { requestId: 'sr1' }],
+    ['APPOINTMENT_UPDATE', { requestId: 'sr1' }],
+    ['NEW_SERVICE_QUOTE', { serviceId: 's1' }],
+    ['STORE_MEMBER_INVITED', {}],
+  ])('toasts time-sensitive %s events', (notificationType, data) => {
+    render(<NotificationToasts />);
+
+    onEvent?.({
+      type: 'notification',
+      action: 'created',
+      notificationType,
+      title: 'عنوان',
+      body: 'نص',
+      data,
+    } as never);
+
+    expect(toast).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not queue toasts while the tab is hidden', () => {
+    const spy = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+    try {
+      render(<NotificationToasts />);
+      onEvent?.({
+        type: 'notification',
+        action: 'created',
+        notificationType: 'NEW_MESSAGE',
+        title: 'رسالة',
+        body: 'نص',
+        data: { conversationId: 'c-hidden' },
+      } as never);
+      expect(toast).not.toHaveBeenCalled();
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it('keys the toast by notification id so a replayed event cannot stack', () => {
+    render(<NotificationToasts />);
+    onEvent?.({
+      type: 'notification',
+      action: 'created',
+      notificationType: 'FAV_AD_SOLD',
+      notificationId: 'n-42',
+      title: 'تم البيع',
+      body: 'نص',
+      data: { adId: 'ad-1' },
+    } as never);
+    expect(toast).toHaveBeenCalledWith(
+      'تم البيع',
+      expect.objectContaining({ id: 'notification-n-42' }),
+    );
   });
 
   it('ignores non-notification stream events', () => {

@@ -717,10 +717,8 @@ export const conversationsService = {
       );
 
     // Gap #10: fire-and-forget, see activityService.record()'s own doc
-    // comment. Every message the caller sends adds a timeline row —
-    // acceptable volume (bounded by how many messages one user actually
-    // sends, same order of magnitude as their own Message rows already
-    // in the DB), unlike AnalyticsEvent's anonymous-traffic volume.
+    // comment. Feeds the profile Timeline / mobile activity screen
+    // (MESSAGE_SENT), so it stays; costs one INSERT per message.
     activityService.record({
       userId,
       ...activityTemplates.messageSent(conversationId, recipient.name),

@@ -1,6 +1,7 @@
 'use client';
 import { reportBackgroundFailure } from '../../lib/backgroundTask';
 
+import { useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { conversationsApi } from '@/api/conversations.api';
 import { queryKeys } from '@/lib/queryKeys';
@@ -12,7 +13,7 @@ import {
   selectUser,
 } from '@/store/auth.store';
 import { useOnlineStatus } from '@/hooks/useOnlineStatus';
-import type { ConversationsQuery, MessagesQuery, ConversationListItem } from '@/types/conversation.types';
+import type { ConversationsQuery, MessagesQuery, ConversationListItem, Message } from '@/types/conversation.types';
 import type { PaginatedResponse } from '@/types/api.types';
 import {
   saveConversationsList,
@@ -148,8 +149,32 @@ export function useMessages(conversationId: string, params?: MessagesQuery) {
   const userId = useAuthStore(selectUser)?.id ?? null;
   const isOnline = useOnlineStatus();
 
+  // Instant first paint: show the locally stored newest window while the
+  // network request is in flight, then let the fresh response replace it.
+  // Only for the newest window (older cursor pages are never seeded) and
+  // keyed by conversation id so a stale seed can't leak across threads.
+  const isNewestWindow = !params?.before;
+  const [seed, setSeed] = useState<{ id: string; items: Message[] } | null>(null);
+  useEffect(() => {
+    if (!isNewestWindow || !conversationId || userId === null) return;
+    let alive = true;
+    void Promise.resolve(getMessagesForConversation(conversationId, userId))
+      .then((items) => {
+        if (alive && items && items.length > 0) setSeed({ id: conversationId, items });
+      })
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, [conversationId, userId, isNewestWindow]);
+  const placeholder =
+    seed && seed.id === conversationId
+      ? { items: seed.items, meta: offlineMeta(seed.items.length) }
+      : undefined;
+
   return useQuery({
     queryKey: queryKeys.conversations.messages(conversationId, params),
+    placeholderData: isNewestWindow ? placeholder : undefined,
     queryFn: async ({ signal }) => {
       try {
         const data = await conversationsApi

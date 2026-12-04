@@ -12,6 +12,9 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import { makeQueryClient }     from '@/lib/queryClient';
 import { AuthHydrationProvider } from './AuthHydrationProvider';
 import { AuthenticatedNotificationLayer } from '@/components/notifications/AuthenticatedNotificationLayer';
+// Static (not lazy) on purpose: a toast fired before a lazily loaded host mounts
+// is dropped, and sonner is already in the shared bundle via `toast()` callers.
+import { Toaster as GlobalToaster } from '@/components/shared/feedback/Toaster';
 
 // BUNDLE-OPT-01: Dynamically import sonner's toast only when needed (storage errors).
 // The notification runtime is separately lazy-loaded only for a verified signed-in user.
@@ -178,6 +181,7 @@ export function AppProviders({ children, nonce }: AppProvidersProps) {
         <AuthHydrationProvider>
           {/* One verified-session SSE consumer and toast host across public and
               protected routes; the heavier runtime remains a conditional chunk. */}
+          <GlobalToaster />
           <AuthenticatedNotificationLayer />
           {children}
         </AuthHydrationProvider>

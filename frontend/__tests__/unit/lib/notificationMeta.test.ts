@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { hrefFor } from '@/lib/notificationMeta';
+import { ROUTES } from '@/lib/constants';
 import type { Notification } from '@/types/notification.types';
 import { NOTIFICATION_CATEGORY_TYPES, NOTIFICATION_TYPE_META, NOTIFICATION_TYPES, resolveNotificationTarget } from '@marketplat/contracts';
 
@@ -66,5 +67,15 @@ describe('notification contract parity', () => {
     expect(resolveNotificationTarget('STORE_NEW_PRODUCT', { productId: 'p1', storeId: 'st1' })).toEqual({ kind: 'product', id: 'p1' });
     expect(resolveNotificationTarget('PROMOTION', null)).toEqual({ kind: 'home' });
     expect(resolveNotificationTarget('SALES_DAILY_SUMMARY', null)).toEqual({ kind: 'sales' });
+  });
+});
+
+describe('hrefFor — moderation report (admin queue)', () => {
+  it('sends MODERATION_REPORT_RECEIVED to the admin reports tab, not "my reports"', () => {
+    expect(hrefFor({ type: 'MODERATION_REPORT_RECEIVED', data: { reportId: 'r1' } })).toBe(ROUTES.admin.reports);
+  });
+
+  it('keeps MODERATION_DECISION on the user\'s own reports page', () => {
+    expect(hrefFor({ type: 'MODERATION_DECISION', data: { reportId: 'r1' } })).toBe(ROUTES.myReports);
   });
 });

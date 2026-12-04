@@ -69,6 +69,11 @@ const REPLAY_READ_TIMEOUT_MS = 1_500;
 const MAX_PENDING_EVENTS = 250;
 const MAX_PENDING_BYTES = 256 * 1024;
 /** Per-socket output bounds after replay has completed. */
+// One person rarely has more than a handful of tabs/devices open. Bound the
+// sockets a single account can hold in this process so a client reconnect-loop
+// bug or an abusive caller cannot exhaust file descriptors and buffers. The
+// OLDEST stream is closed, so the newest (active) tab keeps working.
+const MAX_STREAMS_PER_USER = 20;
 const MAX_CLIENT_OUTBOUND_EVENTS = 100;
 const MAX_CLIENT_OUTBOUND_BYTES = 256 * 1024;
 
@@ -400,6 +405,20 @@ export function addNotificationStreamClient(
     localClients.set(userId, set);
   }
   set.add(client);
+  while (set.size > MAX_STREAMS_PER_USER) {
+    const oldest = set.values().next().value as Client | undefined;
+    if (!oldest || oldest === client) break;
+    set.delete(oldest);
+    clearInterval(oldest.heartbeat);
+    logger.warn('notificationStream: per-user stream cap reached, closing the oldest stream', {
+      limit: MAX_STREAMS_PER_USER,
+    });
+    try {
+      oldest.res.end();
+    } catch {
+      /* socket already gone */
+    }
+  }
   res.on('drain', client.onDrain);
 
   enqueueSse(client, 'connected', { ok: true, resumed: Boolean(opts.lastEventId) });

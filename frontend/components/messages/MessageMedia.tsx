@@ -133,7 +133,7 @@ export const MessageMedia = memo(function MessageMedia({ message, conversationId
               onError={() => {
                 if (!useOriginalThumbnail) setUseOriginalThumbnail(true);
               }}
-              className="block h-auto max-h-72 max-w-full rounded-xl object-contain"
+              className="block aspect-[4/3] h-auto w-full max-w-[384px] rounded-xl bg-muted/40 object-contain"
             />
           </button>
           <div className="flex items-center gap-1">

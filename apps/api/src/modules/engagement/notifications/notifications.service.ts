@@ -842,16 +842,20 @@ export const notificationEvents = {
 
   /** conversations.service.ts's sendMessage calls this after a message is created — notifies the OTHER party in the thread, never the sender. */
   onNewMessage: async (recipientUserId: string, conversationId: string, senderName: string) => {
-    const conversationMute = await prisma.conversationUserSetting.findUnique({
-      where: { conversationId_userId: { conversationId, userId: recipientUserId } },
-      select: { mutedUntil: true, deletedAt: true },
-    });
+    // Independent lookups: run in parallel (one round trip instead of two).
+    const [conversationMute, allowsPref] = await Promise.all([
+      prisma.conversationUserSetting.findUnique({
+        where: { conversationId_userId: { conversationId, userId: recipientUserId } },
+        select: { mutedUntil: true, deletedAt: true },
+      }),
+      userAllowsPref(recipientUserId, 'newMessage'),
+    ]);
     if (
       conversationMute?.deletedAt ||
       (conversationMute?.mutedUntil && conversationMute.mutedUntil > new Date())
     )
       return null;
-    if (!(await userAllowsPref(recipientUserId, 'newMessage'))) return null;
+    if (!allowsPref) return null;
     const title = 'رسالة جديدة';
     const body = `${senderName} أرسل لك رسالة`;
     // The in-app row is written first: it carries the running count of
