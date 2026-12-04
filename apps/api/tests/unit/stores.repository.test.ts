@@ -77,7 +77,7 @@ describe('storesRepository', () => {
             include: {
               fields: {
                 where: { isActive: true },
-                orderBy: [{ sortOrder: 'asc', createdAt: 'asc' }],
+                orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }],
               },
             },
           },
@@ -106,7 +106,7 @@ describe('storesRepository', () => {
             include: {
               fields: {
                 where: { isActive: true },
-                orderBy: [{ sortOrder: 'asc', createdAt: 'asc' }],
+                orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }],
               },
             },
           },
@@ -236,14 +236,14 @@ describe('storesRepository', () => {
       await storesRepository.findMany({});
 
       expect(prisma.storeDetails.findMany).toHaveBeenCalledWith({
-        where: { status: 'ACTIVE', sellerProfile: { suspended: false } },
+        where: { status: 'ACTIVE', sellerProfile: { suspended: false, user: { isActive: true } } },
         select: storeDirectorySelect,
         orderBy: [{ plan: 'desc' }, { createdAt: 'desc' }],
         skip: 0,
         take: 20,
       });
       expect(prisma.storeDetails.count).toHaveBeenCalledWith({
-        where: { status: 'ACTIVE', sellerProfile: { suspended: false } },
+        where: { status: 'ACTIVE', sellerProfile: { suspended: false, user: { isActive: true } } },
       });
     });
 
@@ -275,7 +275,7 @@ describe('storesRepository', () => {
 
       expect(prisma.storeDetails.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: expect.objectContaining({ sellerProfile: { suspended: false } }),
+          where: expect.objectContaining({ sellerProfile: { suspended: false, user: { isActive: true } } }),
         })
       );
     });
@@ -288,7 +288,7 @@ describe('storesRepository', () => {
 
       expect(prisma.storeDetails.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: { status: 'ACTIVE', sellerProfile: { suspended: false }, city: 'غزة' },
+          where: { status: 'ACTIVE', sellerProfile: { suspended: false, user: { isActive: true } }, city: 'غزة' },
         })
       );
     });
@@ -304,7 +304,7 @@ describe('storesRepository', () => {
         expect.objectContaining({
           where: {
             status: 'ACTIVE',
-            sellerProfile: { suspended: false },
+            sellerProfile: { suspended: false, user: { isActive: true } },
             id: { in: ['store-1'] },
           },
         })
@@ -321,7 +321,7 @@ describe('storesRepository', () => {
         expect.objectContaining({
           where: {
             status: 'ACTIVE',
-            sellerProfile: { suspended: false },
+            sellerProfile: { suspended: false, user: { isActive: true } },
             storeType: { slug: 'restaurant' },
           },
         }),
@@ -329,7 +329,7 @@ describe('storesRepository', () => {
       expect(prisma.storeDetails.count).toHaveBeenCalledWith({
         where: {
           status: 'ACTIVE',
-          sellerProfile: { suspended: false },
+          sellerProfile: { suspended: false, user: { isActive: true } },
           storeType: { slug: 'restaurant' },
         },
       });
@@ -378,7 +378,7 @@ describe('storesRepository', () => {
       await storesRepository.findFeatured({ limit: 6 });
 
       expect(prisma.storeDetails.findMany).toHaveBeenCalledWith({
-        where: { status: 'ACTIVE', plan: 'FEATURED', sellerProfile: { suspended: false } },
+        where: { status: 'ACTIVE', plan: 'FEATURED', sellerProfile: { suspended: false, user: { isActive: true } } },
         select: storeDirectorySelect,
         orderBy: { createdAt: 'desc' },
         take: 6,

@@ -8,6 +8,7 @@ import { serviceProvidersRepository } from '../../src/modules/services/service-p
 import { serviceListingsRepository } from '../../src/modules/services/service-listings/service-listings.repository';
 import { serviceReviewsRepository } from '../../src/modules/services/service-reviews/service-reviews.repository';
 import { NotFoundError } from '../../src/shared/errors/NotFoundError';
+import { ForbiddenError } from '../../src/shared/errors/ForbiddenError';
 
 jest.mock('../../src/modules/commerce/stores/stores.repository');
 jest.mock('../../src/modules/commerce/stores/store-reviews.repository');
@@ -26,7 +27,15 @@ const activeStore = {
 };
 
 describe('badgesService', () => {
-  beforeEach(() => jest.clearAllMocks());
+  beforeEach(() => {
+    jest.clearAllMocks();
+    // Public badge reads now check owner state (account-block visibility).
+    (storesRepository.findPublicOwnerState as jest.Mock).mockResolvedValue({
+      suspended: false,
+      user: { isActive: true },
+    });
+    (serviceProvidersRepository.findPublicOwnerState as jest.Mock).mockResolvedValue({ isActive: true });
+  });
 
   describe('getStoreBadges', () => {
     it('throws NotFoundError when store is missing', async () => {
@@ -105,14 +114,25 @@ describe('badgesService', () => {
       await expect(badgesService.getProviderBadges('missing')).rejects.toThrow(NotFoundError);
     });
 
-    it('throws NotFoundError when the seller profile is suspended', async () => {
+    it('throws ForbiddenError (PUBLIC_ACCOUNT_BLOCKED) when the seller profile is suspended', async () => {
       (serviceProvidersRepository.findPublicById as jest.Mock).mockResolvedValue({
         id: 'p1',
         createdAt: new Date('2020-01-01'),
         completedRequestsCount: 0,
         sellerProfile: { suspended: true, verified: false },
       });
-      await expect(badgesService.getProviderBadges('p1')).rejects.toThrow(NotFoundError);
+      await expect(badgesService.getProviderBadges('p1')).rejects.toThrow(ForbiddenError);
+    });
+
+    it('throws ForbiddenError when the provider owner account is inactive', async () => {
+      (serviceProvidersRepository.findPublicById as jest.Mock).mockResolvedValue({
+        id: 'p1',
+        createdAt: new Date('2020-01-01'),
+        completedRequestsCount: 0,
+        sellerProfile: { suspended: false, verified: false, userId: 'u1' },
+      });
+      (serviceProvidersRepository.findPublicOwnerState as jest.Mock).mockResolvedValue({ isActive: false });
+      await expect(badgesService.getProviderBadges('p1')).rejects.toThrow(ForbiddenError);
     });
 
     it('computes badges from listing stats and rating summary', async () => {

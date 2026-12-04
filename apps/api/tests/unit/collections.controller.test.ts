@@ -26,6 +26,7 @@ describe('collectionsController', () => {
     expect(collectionsService.createCollection).toHaveBeenCalledWith(
       userId,
       expect.objectContaining({ name: 'مجموعة' }),
+      undefined, // optional storeId scope
     );
   });
 
@@ -81,6 +82,7 @@ describe('collectionsController', () => {
     expect(collectionsService.reorderCollections).toHaveBeenCalledWith(
       userId,
       expect.objectContaining({ orderedIds: ['c1', 'c2'] }),
+      undefined, // optional storeId scope
     );
   });
 

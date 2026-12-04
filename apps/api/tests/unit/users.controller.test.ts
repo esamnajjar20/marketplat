@@ -22,10 +22,13 @@ describe('usersController', () => {
       const req = mockRequest();
       const res = mockResponse();
       const next = mockNext();
-      (usersService.getMe as jest.Mock).mockResolvedValue(mockUser);
+      // Controller now uses getMeWithCacheStatus and exposes X-Cache.
+      (usersService.getMeWithCacheStatus as jest.Mock).mockResolvedValue({ value: mockUser, status: 'hit' });
 
       await usersController.getMe(req, res, next);
 
+      expect(usersService.getMeWithCacheStatus).toHaveBeenCalledWith('user-1');
+      expect(res.setHeader).toHaveBeenCalledWith('X-Cache', 'HIT');
       expect(res.status).toHaveBeenCalledWith(200);
       expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ success: true, data: mockUser }));
     });
@@ -433,7 +436,7 @@ describe('usersController', () => {
 
       await usersController.getPresence(req, res, next);
 
-      expect(usersService.getPresence).toHaveBeenCalledWith(['user-1', 'user-2']);
+      expect(usersService.getPresence).toHaveBeenCalledWith('user-1', ['user-1', 'user-2']);
       expect(res.status).toHaveBeenCalledWith(200);
       expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ success: true, data: mockMap }));
     });

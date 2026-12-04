@@ -9,7 +9,24 @@ jest.mock('../../src/shared/observability/logger', () => ({
 import { sendSecurityAlert } from '../../src/shared/auth/securityAlert';
 import { emailService } from '../../src/shared/email/emailService';
 import { logger } from '../../src/shared/observability/logger';
-import { createTestUser } from '../helpers/auth.helper';
+
+// In-memory user lookup: there is no database in the unit run, and the lookup is all
+// the module needs. Registered via jest.mock so it also applies after jest.resetModules().
+const mockUsers = new Map<string, { id: string; email: string }>();
+jest.mock('../../src/config/prisma', () => ({
+  prisma: {
+    user: {
+      findUnique: jest.fn(async ({ where }: { where: { id: string } }) => mockUsers.get(where.id) ?? null),
+    },
+  },
+}));
+
+let userSeq = 0;
+const createTestUser = async ({ email }: { email: string }) => {
+  const user = { id: `user-${++userSeq}`, email };
+  mockUsers.set(user.id, user);
+  return user;
+};
 
 /**
  * securityAlert.ts had zero test coverage despite being

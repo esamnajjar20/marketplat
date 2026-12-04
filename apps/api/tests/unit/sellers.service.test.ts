@@ -2,6 +2,7 @@ import { sellersService } from '../../src/modules/identity/sellers/sellers.servi
 import { sellersRepository } from '../../src/modules/identity/sellers/sellers.repository';
 import { usersRepository } from '../../src/modules/identity/users/users.repository';
 import { prisma } from '../../src/config/prisma';
+import { blockedUsersService } from '../../src/modules/trust/blocked-users';
 import { ForbiddenError } from '../../src/shared/errors/ForbiddenError';
 import { ConflictError } from '../../src/shared/errors/ConflictError';
 import { NotFoundError } from '../../src/shared/errors/NotFoundError';
@@ -9,14 +10,23 @@ import { BadRequestError } from '../../src/shared/errors/BadRequestError';
 
 jest.mock('../../src/modules/identity/sellers/sellers.repository');
 jest.mock('../../src/modules/identity/users/users.repository');
+jest.mock('../../src/modules/trust/blocked-users', () => ({
+  blockedUsersService: { isBlockedEitherDirection: jest.fn() },
+}));
 jest.mock('../../src/shared/locks/sellerLock', () => ({
   withSellerProfileCreationLock: (_userId: string, fn: () => Promise<any>) => fn(),
 }));
 
 const mockProfile = { id: 'seller-profile-1', userId: 'user-1', suspended: false };
 
+let prismaUserFindUnique: jest.SpyInstance; // eslint-disable-line @typescript-eslint/no-unused-vars
+
 describe('SellersService', () => {
-  beforeEach(() => jest.clearAllMocks());
+  beforeEach(() => {
+    jest.clearAllMocks();
+    (blockedUsersService.isBlockedEitherDirection as jest.Mock).mockResolvedValue(false);
+    prismaUserFindUnique = jest.spyOn(prisma.user, 'findUnique').mockResolvedValue({ isActive: true } as any);
+  });
   afterEach(() => jest.restoreAllMocks());
 
   describe('createRating — self-rating guard', () => {
@@ -156,7 +166,7 @@ describe('SellersService', () => {
       ).rejects.toThrow(NotFoundError);
     });
 
-    it('throws NotFoundError when the seller is suspended', async () => {
+    it('throws ForbiddenError when the seller is suspended', async () => {
       (sellersRepository.findById as jest.Mock).mockResolvedValue({
         ...mockProfile,
         suspended: true,
@@ -164,7 +174,7 @@ describe('SellersService', () => {
 
       await expect(
         sellersService.getSellerRatings('seller-profile-1', {})
-      ).rejects.toThrow(NotFoundError);
+      ).rejects.toThrow(ForbiddenError);
     });
 
     it('fetches ratings scoped by sellerProfileId and builds pagination meta', async () => {

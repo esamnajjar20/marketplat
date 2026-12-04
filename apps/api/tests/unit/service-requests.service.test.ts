@@ -41,6 +41,7 @@ const mockProvider = {
 describe('ServiceRequestsService', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    jest.spyOn(prisma.user, 'findUnique').mockResolvedValue({ isActive: true } as any);
     (serviceTypesRepository.findById as jest.Mock).mockResolvedValue({
       id: 'service-type-1', isActive: true, capabilities: { requestQuote: true },
     });

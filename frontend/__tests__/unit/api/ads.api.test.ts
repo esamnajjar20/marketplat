@@ -1,28 +1,27 @@
 /**
- * ads.api.ts's create()/addImages() upload images direct-to-Cloudinary via
- * uploadImagesDirect (lib/direct-upload.ts) and then POST JSON carrying the
- * resulting public ids — the multipart FormData path was replaced. These
- * tests pin that contract: scalars pass through in the JSON body, files go
- * to the direct-upload helper, and the endpoints/methods stay exact.
+ * ads.api.ts's create() and addImages() no longer build multipart
+ * FormData: since 9c1837a5 (atomic direct upload intents) image bytes
+ * go straight from the browser to Cloudinary via uploadImagesDirect()
+ * and the API only receives the opaque public IDs as JSON
+ * (directImagePublicIds). These tests pin that contract by mocking
+ * @/api/direct-upload and @/api/client, letting the real
+ * create()/addImages() functions execute.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { adsApi } from '@/api/ads.api';
 import { apiClient } from '@/api/client';
-import { uploadImagesDirect } from '@/api/direct-upload';
 import type { CreateAdPayload } from '@/types/ad.types';
 
+const mocks = vi.hoisted(() => ({ uploadImagesDirect: vi.fn() }));
+
+vi.mock('@/api/direct-upload', () => ({ uploadImagesDirect: mocks.uploadImagesDirect }));
 vi.mock('@/api/client', () => ({
   apiClient: { get: vi.fn(), post: vi.fn(), patch: vi.fn(), delete: vi.fn() },
-}));
-vi.mock('@/api/direct-upload', () => ({
-  uploadImagesDirect: vi.fn(async (files: File[]) => files.map((_, i) => `pub-${i + 1}`)),
 }));
 
 beforeEach(() => {
   vi.clearAllMocks();
-  (uploadImagesDirect as ReturnType<typeof vi.fn>).mockImplementation(
-    async (files: File[]) => files.map((_, i) => `pub-${i + 1}`)
-  );
+  mocks.uploadImagesDirect.mockResolvedValue([]);
   (apiClient.post as ReturnType<typeof vi.fn>).mockResolvedValue({ data: { success: true, data: {} } });
 });
 
@@ -30,73 +29,98 @@ function makeFile(name: string): File {
   return new File(['fake-image-bytes'], name, { type: 'image/jpeg' });
 }
 
-describe('adsApi.create — direct upload + JSON body', () => {
-  it('passes every scalar field through in the JSON body', async () => {
+describe('adsApi.create — direct upload contract', () => {
+  it('uploads the images via uploadImagesDirect with the ads purpose', async () => {
+    const images = [makeFile('a.jpg'), makeFile('b.jpg'), makeFile('c.jpg')];
+    mocks.uploadImagesDirect.mockResolvedValue(['id-a', 'id-b', 'id-c']);
+
+    await adsApi.create({ title: 'Test ad', description: 'A description', city: 'غزة', images });
+
+    expect(mocks.uploadImagesDirect).toHaveBeenCalledWith(images, 'ads', undefined);
+  });
+
+  it('POSTs JSON (not FormData) with the returned public IDs under directImagePublicIds', async () => {
+    mocks.uploadImagesDirect.mockResolvedValue(['id-a', 'id-b']);
+
+    await adsApi.create({
+      title: 'Test ad', description: 'A description', city: 'غزة',
+      images: [makeFile('a.jpg'), makeFile('b.jpg')],
+    });
+
+    const body = (apiClient.post as ReturnType<typeof vi.fn>).mock.calls[0][1];
+    expect(body instanceof FormData).toBe(false);
+    expect(body).toEqual({
+      title: 'Test ad',
+      description: 'A description',
+      city: 'غزة',
+      directImagePublicIds: ['id-a', 'id-b'],
+    });
+    expect(body).not.toHaveProperty('images');
+  });
+
+  it('passes scalar fields through unchanged (no String coercion)', async () => {
     const payload: CreateAdPayload = {
-      title: 'Test ad', description: 'A description', city: 'غزة', price: 150,
+      title: 'Test ad', description: 'A description', city: 'غزة', price: 150, isNegotiable: false,
     };
     await adsApi.create(payload);
 
-    const body = (apiClient.post as ReturnType<typeof vi.fn>).mock.calls[0][1] as any;
-    expect(body.title).toBe('Test ad');
-    expect(body.description).toBe('A description');
-    expect(body.city).toBe('غزة');
+    const body = (apiClient.post as ReturnType<typeof vi.fn>).mock.calls[0][1];
     expect(body.price).toBe(150);
+    expect(body.isNegotiable).toBe(false);
+  });
+
+  it('uploads an empty file list and sends an empty directImagePublicIds array when no images are provided', async () => {
+    await adsApi.create({ title: 'Test ad', description: 'A description', city: 'غزة' });
+
+    expect(mocks.uploadImagesDirect).toHaveBeenCalledWith([], 'ads', undefined);
+    const body = (apiClient.post as ReturnType<typeof vi.fn>).mock.calls[0][1];
     expect(body.directImagePublicIds).toEqual([]);
   });
 
-  it('uploads each file via uploadImagesDirect and posts the returned public ids', async () => {
-    const payload: CreateAdPayload = {
-      title: 'Test ad', description: 'A description', city: 'غزة',
-      images: [makeFile('a.jpg'), makeFile('b.jpg'), makeFile('c.jpg')],
-    };
-    await adsApi.create(payload);
-
-    expect(uploadImagesDirect).toHaveBeenCalledWith(payload.images, 'ads', undefined);
-    const body = (apiClient.post as ReturnType<typeof vi.fn>).mock.calls[0][1] as any;
-    expect(body.directImagePublicIds).toEqual(['pub-1', 'pub-2', 'pub-3']);
-    expect('images' in body).toBe(false);
-  });
-
-  it('keeps absent optional fields absent rather than sending the literal string "undefined"', async () => {
-    await adsApi.create({ title: 'Test ad', description: 'A description', city: 'غزة' });
-
-    const body = (apiClient.post as ReturnType<typeof vi.fn>).mock.calls[0][1] as any;
-    expect(body.price).toBeUndefined();
-    expect(body.categoryId).toBeUndefined();
-  });
-
-  it('keeps falsy-but-meaningful values (false / 0) instead of dropping them', async () => {
-    await adsApi.create({ title: 'Test ad', description: 'A description', city: 'غزة', isNegotiable: false, price: 0 });
-
-    const body = (apiClient.post as ReturnType<typeof vi.fn>).mock.calls[0][1] as any;
-    expect(body.isNegotiable).toBe(false);
-    expect(body.price).toBe(0);
-  });
-
-  it('sends operationId as the offline-op header', async () => {
-    await adsApi.create({ title: 'Test ad', description: 'A description', city: 'غزة' }, undefined, 'op-1');
+  it('sets the offline operation-id header when an operationId is passed', async () => {
+    await adsApi.create({ title: 'Test ad', description: 'A description', city: 'غزة' }, undefined, 'op-123');
 
     const config = (apiClient.post as ReturnType<typeof vi.fn>).mock.calls[0][2];
-    expect(config.headers).toEqual({ 'X-Offline-Op-Id': 'op-1' });
+    expect(config.headers?.['X-Offline-Op-Id']).toBe('op-123');
   });
 
-  it('POSTs JSON (not FormData) to /ads', async () => {
+  it('omits the headers key entirely when no operationId is passed', async () => {
     await adsApi.create({ title: 'Test ad', description: 'A description', city: 'غزة' });
-    const [path, body] = (apiClient.post as ReturnType<typeof vi.fn>).mock.calls[0];
-    expect(path).toBe('/ads');
-    expect(body instanceof FormData).toBe(false);
+
+    const config = (apiClient.post as ReturnType<typeof vi.fn>).mock.calls[0][2];
+    expect(config.headers).toBeUndefined();
+  });
+
+  it('reports 100 on the caller progress callback after the request completes', async () => {
+    const onProgress = vi.fn();
+    await adsApi.create({ title: 'Test ad', description: 'A description', city: 'غزة' }, onProgress);
+
+    expect(onProgress).toHaveBeenLastCalledWith(100);
+  });
+
+  it('POSTs to /ads', async () => {
+    await adsApi.create({ title: 'Test ad', description: 'A description', city: 'غزة' });
+    expect(apiClient.post).toHaveBeenCalledWith('/ads', expect.any(Object), expect.any(Object));
   });
 });
 
-describe('adsApi.addImages — direct upload + JSON body', () => {
-  it('uploads the files and posts their public ids', async () => {
-    await adsApi.addImages('ad-1', [makeFile('x.jpg'), makeFile('y.jpg')]);
+describe('adsApi.addImages — direct upload contract', () => {
+  it('uploads the files directly and POSTs the returned public IDs to /ads/:id/images', async () => {
+    const files = [makeFile('x.jpg'), makeFile('y.jpg')];
+    mocks.uploadImagesDirect.mockResolvedValue(['id-x', 'id-y']);
 
-    expect(uploadImagesDirect).toHaveBeenCalledWith(expect.any(Array), 'ads', undefined);
-    expect(apiClient.post).toHaveBeenCalledWith('/ads/ad-1/images', {
-      directImagePublicIds: ['pub-1', 'pub-2'],
-    });
+    await adsApi.addImages('ad-1', files);
+
+    expect(mocks.uploadImagesDirect).toHaveBeenCalledWith(files, 'ads', undefined);
+    expect(apiClient.post).toHaveBeenCalledWith('/ads/ad-1/images', { directImagePublicIds: ['id-x', 'id-y'] });
+  });
+
+  it('forwards the progress callback to the direct upload and reports 100 at the end', async () => {
+    const onProgress = vi.fn();
+    await adsApi.addImages('ad-1', [makeFile('x.jpg')], onProgress);
+
+    expect(mocks.uploadImagesDirect).toHaveBeenCalledWith(expect.any(Array), 'ads', onProgress);
+    expect(onProgress).toHaveBeenLastCalledWith(100);
   });
 });
 

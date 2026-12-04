@@ -24,7 +24,7 @@ describe('outbox retention safety', () => {
   });
 
   it('keeps cleanup failures observable without stopping normal worker processing', () => {
-    expect(worker).toContain('Processed outbox retention cleanup failed; events were not acknowledged or discarded');
-    expect(worker).toContain('Pruned processed outbox event rows while preserving idempotency keys');
+    expect(worker).toContain('Express fallback outbox retention cleanup failed');
+    expect(worker).toContain('Express fallback pruned processed outbox rows while preserving idempotency keys');
   });
 });

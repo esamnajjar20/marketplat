@@ -287,8 +287,8 @@ describe('conversationsRepository', () => {
       expect(where.OR).toEqual([{ buyerId }, { sellerId: buyerId }]);
       expect(where.AND).toEqual(expect.arrayContaining([
         { OR: expect.arrayContaining([
-          { context: Prisma.DbNull },
-          { context: Prisma.JsonNull },
+          { context: { equals: Prisma.DbNull } },
+          { context: { equals: Prisma.JsonNull } },
           { NOT: { context: { path: ['type'], equals: 'product' } } },
         ]) },
       ]));
@@ -353,18 +353,6 @@ describe('conversationsRepository', () => {
       expect(prisma.$executeRaw).toHaveBeenCalledTimes(3);
     });
   });
-
-  describe('touchUpdatedAt', () => {
-    it('updates the row with a fresh updatedAt timestamp', async () => {
-      (prisma.conversation.update as jest.Mock).mockResolvedValue({ id: 'conv-1' });
-
-
-      expect(prisma.conversation.update).toHaveBeenCalledWith({
-        where: { id: 'conv-1' },
-        data: { updatedAt: expect.any(Date) },
-      });
-    });
-  });
 });
 
 describe('messagesRepository', () => {
@@ -415,7 +403,11 @@ describe('messagesRepository', () => {
     await messagesRepository.create('conv-1', buyerId, 'Hello');
 
     expect(prisma.conversationUserSetting.updateMany).toHaveBeenCalledWith({
-      where: { conversationId: 'conv-1' },
+      // only rows that are actually hidden are touched
+      where: {
+        conversationId: 'conv-1',
+        OR: [{ deletedAt: { not: null } }, { archivedAt: { not: null } }],
+      },
       data: { deletedAt: null, archivedAt: null },
     });
   });

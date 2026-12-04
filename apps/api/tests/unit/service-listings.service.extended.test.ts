@@ -5,7 +5,7 @@ import { serviceCategoriesRepository } from '../../src/modules/services/service-
 import { serviceTypesRepository } from '../../src/modules/services/service-types/service-types.repository';
 import { sellersRepository } from '../../src/modules/identity/sellers/sellers.repository';
 import { prisma } from '../../src/config/prisma';
-import { uploadImage, deleteImage } from '../../src/config/cloudinary';
+import { uploadImage, deleteMedia } from '../../src/config/cloudinary';
 import { NotFoundError } from '../../src/shared/errors/NotFoundError';
 import { BadRequestError } from '../../src/shared/errors/BadRequestError';
 import { ConflictError } from '../../src/shared/errors/ConflictError';
@@ -177,13 +177,14 @@ describe('serviceListingsService — additional coverage', () => {
       const files = [{ buffer: Buffer.from('x') }] as any;
       (uploadImage as jest.Mock).mockResolvedValue({ url: 'http://img', publicId: 'pub-1' });
       jest.spyOn(prisma, '$transaction').mockImplementation().mockRejectedValue(new Error('DB write failed') as any);
-      (deleteImage as jest.Mock).mockResolvedValue(undefined);
+      (deleteMedia as jest.Mock).mockResolvedValue(undefined);
 
       await expect(
         serviceListingsService.createServiceListing('user-1', { categoryId: 'cat-1' } as any, files)
       ).rejects.toThrow('DB write failed');
 
-      expect(deleteImage).toHaveBeenCalledWith('pub-1');
+      // cleanup flows through cloudinaryHelpers.deleteCloudinaryAsset -> deleteMedia
+      expect(deleteMedia).toHaveBeenCalledWith('pub-1', 'image');
     });
 
     it('still rethrows the original error even if the Cloudinary cleanup itself fails', async () => {
@@ -191,7 +192,7 @@ describe('serviceListingsService — additional coverage', () => {
       const files = [{ buffer: Buffer.from('x') }] as any;
       (uploadImage as jest.Mock).mockResolvedValue({ url: 'http://img', publicId: 'pub-1' });
       jest.spyOn(prisma, '$transaction').mockImplementation().mockRejectedValue(new Error('DB write failed') as any);
-      (deleteImage as jest.Mock).mockRejectedValue(new Error('cloudinary also down'));
+      (deleteMedia as jest.Mock).mockRejectedValue(new Error('cloudinary also down'));
 
       await expect(
         serviceListingsService.createServiceListing('user-1', { categoryId: 'cat-1' } as any, files)
@@ -417,7 +418,7 @@ describe('serviceListingsService — additional coverage', () => {
 
       await serviceListingsService.deleteServiceListing('user-1', 'listing-1');
 
-      expect(deleteImage).not.toHaveBeenCalled();
+      expect(deleteMedia).not.toHaveBeenCalled();
     });
 
     it('rejects with ConflictError when the listing still has open requests', async () => {
@@ -442,7 +443,7 @@ describe('serviceListingsService — additional coverage', () => {
       await expect(
         serviceListingsService.deleteServiceListing('user-1', 'listing-1')
       ).resolves.toBeUndefined();
-      expect(deleteImage).not.toHaveBeenCalled();
+      expect(deleteMedia).not.toHaveBeenCalled();
     });
 
     it('throws NotFoundError for a nonexistent listing', async () => {
