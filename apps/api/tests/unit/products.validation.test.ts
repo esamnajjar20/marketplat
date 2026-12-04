@@ -42,13 +42,13 @@ describe('products.validation', () => {
 
     it('rejects a negative price', () => {
       expect(() => createProductSchema.parse({ body: { ...valid, price: -10 } })).toThrow(
-        /positive/
+        /greater than 0/
       );
     });
 
     it('rejects a price with more than 2 decimal places', () => {
       expect(() => createProductSchema.parse({ body: { ...valid, price: 10.999 } })).toThrow(
-        /decimal places/
+        /multiple of 0.01/
       );
     });
 
