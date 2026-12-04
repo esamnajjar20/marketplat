@@ -39,6 +39,11 @@ vi.mock('@/hooks/mutations/useAdminMutations', () => ({
 
 let mockSearchParams = new URLSearchParams();
 const mockPush = vi.fn();
+
+// useUnifiedFilters navigates via writeClientUrl (window.history), not the
+// Next router.
+const historyPush = vi.spyOn(window.history, 'pushState').mockImplementation(() => {});
+const historyReplace = vi.spyOn(window.history, 'replaceState').mockImplementation(() => {});
 vi.mock('next/navigation', () => ({
   useSearchParams: () => mockSearchParams,
   useRouter: () => ({ push: mockPush, replace: mockPush }),
@@ -75,6 +80,8 @@ function mockStoresData(items: ReturnType<typeof makeStore>[], extra: Partial<{
 describe('AdminStoresTable', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    historyPush.mockClear();
+    historyReplace.mockClear();
     mockSearchParams = new URLSearchParams();
     (useAdminUpdateStoreStatus as ReturnType<typeof vi.fn>).mockReturnValue({
       mutate: mockUpdateStatusMutate, isPending: false, variables: undefined,
@@ -139,8 +146,8 @@ describe('AdminStoresTable', () => {
       render(<AdminStoresTable />);
       await user.click(screen.getByText('نشطة'));
 
-      expect(mockPush).toHaveBeenCalledWith(expect.stringContaining('status=ACTIVE'));
-      expect(mockPush).toHaveBeenCalledWith(expect.not.stringContaining('page='));
+      expect(historyReplace).toHaveBeenCalledWith(null, '', expect.stringContaining('status=ACTIVE'));
+      expect(historyReplace).toHaveBeenCalledWith(null, '', expect.not.stringContaining('page='));
     });
   });
 
@@ -266,8 +273,8 @@ describe('AdminStoresTable', () => {
 
       await user.type(screen.getByPlaceholderText('بحث باسم المتجر…'), 'أمل{Enter}');
 
-      expect(mockPush).toHaveBeenCalledWith(expect.stringContaining('q='));
-      expect(mockPush).toHaveBeenCalledWith(expect.not.stringContaining('page='));
+      expect(historyReplace).toHaveBeenCalledWith(null, '', expect.stringContaining('q='));
+      expect(historyReplace).toHaveBeenCalledWith(null, '', expect.not.stringContaining('page='));
     });
 
     it('removes ?q= entirely when cleared', async () => {
@@ -279,7 +286,7 @@ describe('AdminStoresTable', () => {
       await user.clear(input);
       await user.tab();
 
-      expect(mockPush).toHaveBeenCalledWith(expect.not.stringContaining('q='));
+      expect(historyReplace).toHaveBeenCalledWith(null, '', expect.not.stringContaining('q='));
     });
   });
 
