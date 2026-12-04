@@ -22,27 +22,28 @@ describe('AdminCategoryTypeTabs', () => {
   it('marks the ad categories tab as selected when active="categories"', () => {
     render(<AdminCategoryTypeTabs active="categories" />);
 
-    expect(screen.getByText('فئات الإعلانات').closest('a')).toHaveAttribute('aria-selected', 'true');
-    expect(screen.getByText('فئات المنتجات').closest('a')).toHaveAttribute('aria-selected', 'false');
-    expect(screen.getByText('فئات الخدمات').closest('a')).toHaveAttribute('aria-selected', 'false');
+    // Tabs are nav links marked with aria-current, not a tablist pattern.
+    expect(screen.getByText('فئات الإعلانات').closest('a')).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByText('فئات المنتجات').closest('a')).not.toHaveAttribute('aria-current');
+    expect(screen.getByText('فئات الخدمات').closest('a')).not.toHaveAttribute('aria-current');
   });
 
   it('marks the product categories tab as selected when active="product-categories"', () => {
     render(<AdminCategoryTypeTabs active="product-categories" />);
 
-    expect(screen.getByText('فئات المنتجات').closest('a')).toHaveAttribute('aria-selected', 'true');
-    expect(screen.getByText('فئات الإعلانات').closest('a')).toHaveAttribute('aria-selected', 'false');
+    expect(screen.getByText('فئات المنتجات').closest('a')).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByText('فئات الإعلانات').closest('a')).not.toHaveAttribute('aria-current');
   });
 
   it('marks the service categories tab as selected when active="service-categories"', () => {
     render(<AdminCategoryTypeTabs active="service-categories" />);
 
-    expect(screen.getByText('فئات الخدمات').closest('a')).toHaveAttribute('aria-selected', 'true');
-    expect(screen.getByText('فئات الإعلانات').closest('a')).toHaveAttribute('aria-selected', 'false');
+    expect(screen.getByText('فئات الخدمات').closest('a')).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByText('فئات الإعلانات').closest('a')).not.toHaveAttribute('aria-current');
   });
 
-  it('exposes a tablist role for accessibility', () => {
+  it('exposes a navigation landmark for accessibility', () => {
     render(<AdminCategoryTypeTabs active="categories" />);
-    expect(screen.getByRole('tablist', { name: 'نوع الفئات' })).toBeInTheDocument();
+    expect(screen.getByRole('navigation', { name: 'نوع الفئات' })).toBeInTheDocument();
   });
 });

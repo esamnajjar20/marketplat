@@ -172,7 +172,7 @@ describe('MyServiceProviderCard', () => {
       render(<MyServiceProviderCard provider={makeProvider({ workingHours: FULL_HOURS })} />);
 
       // fri is currently null/closed — toggling it on changes local state.
-      const friCheckbox = screen.getAllByRole('checkbox')[6];
+      const friCheckbox = screen.getAllByRole('switch')[6];
       await user.click(friCheckbox);
 
       expect(screen.getByText('حفظ ساعات العمل')).toBeInTheDocument();
@@ -182,13 +182,12 @@ describe('MyServiceProviderCard', () => {
       const user = setupUser();
       render(<MyServiceProviderCard provider={makeProvider({ workingHours: FULL_HOURS })} />);
 
-      const friCheckbox = screen.getAllByRole('checkbox')[6];
+      const friCheckbox = screen.getAllByRole('switch')[6];
       await user.click(friCheckbox);
       await user.click(screen.getByText('حفظ ساعات العمل'));
 
       expect(mockMutate).toHaveBeenCalledWith(
         { workingHours: { ...FULL_HOURS, fri: { open: '09:00', close: '17:00' } } },
-        expect.objectContaining({ onSuccess: expect.any(Function) }),
       );
     });
 
@@ -217,7 +216,7 @@ describe('MyServiceProviderCard', () => {
       const user = setupUser();
       render(<MyServiceProviderCard provider={makeProvider({ workingHours: FULL_HOURS })} />);
 
-      const friCheckbox = screen.getAllByRole('checkbox')[6];
+      const friCheckbox = screen.getAllByRole('switch')[6];
       await user.click(friCheckbox);
 
       expect(screen.getByText('جارٍ الحفظ…')).toBeInTheDocument();
@@ -228,7 +227,7 @@ describe('MyServiceProviderCard', () => {
       const user = setupUser();
       render(<MyServiceProviderCard provider={makeProvider({ workingHours: FULL_HOURS })} />);
 
-      const friCheckbox = screen.getAllByRole('checkbox')[6];
+      const friCheckbox = screen.getAllByRole('switch')[6];
       await user.click(friCheckbox);
 
       expect(screen.getByText('حفظ ساعات العمل')).toBeInTheDocument();
