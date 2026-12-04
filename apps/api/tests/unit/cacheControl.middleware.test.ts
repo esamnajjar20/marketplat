@@ -30,15 +30,18 @@ describe('cacheControl middleware', () => {
     expect(res.vary).toHaveBeenNthCalledWith(2, 'Cookie');
   });
 
-  it('sets long cache headers (reference policy: 300s + swr 600s)', () => {
+  it('sets long cache headers (reference policy: 300s browser + swr 600s, no edge TTL)', () => {
     const req = {} as Request;
     const res = { setHeader: jest.fn(), vary: jest.fn() } as unknown as Response;
 
     CACHE.LONG(req, res, next);
 
+    // The reference policy carries no sharedMaxAgeSec: 2f0a6b3e deliberately
+    // dropped the edge TTL (then 1800s) when edge caching was gated behind
+    // purge readiness, so no s-maxage directive is emitted.
     expect(res.setHeader).toHaveBeenCalledWith(
       'Cache-Control',
-      'public, max-age=300, s-maxage=900, stale-while-revalidate=600'
+      'public, max-age=300, stale-while-revalidate=600'
     );
   });
 
