@@ -117,7 +117,11 @@ describe('MobileNav', () => {
     it('uses at least 44px targets for browse rows and the drawer close control', async () => {
       await renderNav();
       expect(screen.getByRole('link', { name: 'المنتجات' })).toHaveClass('min-h-11');
-      expect(screen.getByRole('button', { name: 'أغلق القائمة' })).toHaveClass('min-h-11', 'min-w-11');
+      // Both the nav toggle (aria-expanded) and the drawer close control share
+      // the 'أغلق القائمة' name while the drawer is open — assert on all of them.
+      for (const btn of screen.getAllByRole('button', { name: 'أغلق القائمة' })) {
+        expect(btn).toHaveClass('min-h-11', 'min-w-11');
+      }
     });
 
     it('does not show authenticated-only links or a logout button', async () => {

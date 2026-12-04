@@ -1,5 +1,6 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi, beforeEach } from 'vitest';
+import { renderWithProviders as render, screen, waitFor } from '@/test-support/render';
+import { setupUser } from '@/test-support/user-event';
 import { PromotedLoadMore } from '@/components/promoted/PromotedLoadMore';
 import { productsApi } from '@/api/products.api';
 
@@ -7,47 +8,73 @@ vi.mock('@/api/products.api', () => ({
   productsApi: { getAll: vi.fn() },
 }));
 
+// ProductCard pulls in stores/cart contexts; the list identity matters here,
+// not the card internals.
+vi.mock('@/components/stores/ProductCard', () => ({
+  ProductCard: ({ product }: { product: { id: string; name?: string } }) => (
+    <div data-testid={`product-${product.id}`}>{product.name}</div>
+  ),
+}));
+
+function page(items: Array<{ id: string }>, meta: Record<string, unknown>) {
+  return { data: { data: { items, meta } } } as Awaited<ReturnType<typeof productsApi.getAll>>;
+}
+
 describe('PromotedLoadMore', () => {
   beforeEach(() => {
     vi.mocked(productsApi.getAll).mockReset();
   });
 
   it('loads the next promoted page only after an explicit click', async () => {
-    vi.mocked(productsApi.getAll).mockResolvedValue({
-      data: {
-        data: {
-          items: [],
-          meta: { page: 2, hasNextPage: false },
-        },
-      },
-    } as Awaited<ReturnType<typeof productsApi.getAll>>);
+    // Page 1 fetched on mount (hasNextPage), page 2 only after the click.
+    vi.mocked(productsApi.getAll)
+      .mockResolvedValueOnce(page([{ id: 'p-1' }], { page: 1, hasNextPage: true, total: 3 }))
+      .mockResolvedValueOnce(page([{ id: 'p-2' }], { page: 2, hasNextPage: false, total: 3 }));
 
-    render(<PromotedLoadMore initialPage={1} hasNextPage />);
-    expect(productsApi.getAll).not.toHaveBeenCalled();
+    const user = setupUser();
+    render(<PromotedLoadMore hasServerSeed />);
 
-    fireEvent.click(screen.getByRole('button', { name: 'تحميل المزيد' }));
+    // Page 1 is server-seeded, so it is sliced off the visible list.
+    await waitFor(() => expect(productsApi.getAll).toHaveBeenCalledTimes(1));
+    expect(productsApi.getAll).toHaveBeenLastCalledWith(
+      expect.objectContaining({ hasPromotion: true, page: 1, limit: 16 }),
+      expect.anything(),
+    );
+    expect(productsApi.getAll).toHaveBeenCalledTimes(1);
 
-    await waitFor(() => {
-      expect(productsApi.getAll).toHaveBeenCalledWith({
+    await user.click(await screen.findByRole('button', { name: 'تحميل المزيد' }));
+
+    await waitFor(() => expect(productsApi.getAll).toHaveBeenCalledTimes(2));
+    expect(productsApi.getAll).toHaveBeenLastCalledWith(
+      {
         hasPromotion: true,
         sortBy: 'createdAt',
         sortOrder: 'desc',
         page: 2,
         limit: 16,
-      });
-    });
+      },
+      expect.anything(),
+    );
     await waitFor(() => {
       expect(screen.queryByRole('button', { name: 'تحميل المزيد' })).not.toBeInTheDocument();
     });
   });
 
-  it('shows an error and offers retry when loading fails', async () => {
+  it('shows an error and offers retry when the initial load fails', async () => {
     vi.mocked(productsApi.getAll).mockRejectedValue(new Error('network error'));
 
-    render(<PromotedLoadMore initialPage={1} hasNextPage />);
-    fireEvent.click(screen.getByRole('button', { name: 'تحميل المزيد' }));
+    render(<PromotedLoadMore hasServerSeed={false} />);
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('تعذّر تحميل المزيد من العروض');
-    expect(await screen.findByRole('button', { name: 'إعادة المحاولة' })).toBeInTheDocument();
+    expect(await screen.findByRole('alert')).toHaveTextContent('تعذّر تحميل العروض المروّجة.');
+    const retry = await screen.findByRole('button', { name: 'إعادة المحاولة' });
+    expect(retry).toBeInTheDocument();
+
+    // Retry recovers: next call succeeds and the list renders.
+    vi.mocked(productsApi.getAll).mockResolvedValue(
+      page([{ id: 'p-9', name: 'عرض مميز' } as { id: string }], { page: 1, hasNextPage: false, total: 1 }),
+    );
+    const user = setupUser();
+    await user.click(retry);
+    expect(await screen.findByTestId('product-p-9')).toHaveTextContent('عرض مميز');
   });
 });

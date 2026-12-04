@@ -15,7 +15,7 @@ vi.mock('@/components/stores/ProductDetail', () => ({
     <div data-testid="product-detail">{product.name}</div>
   ),
 }));
-vi.mock('@/components/shared/skeletons', () => ({
+vi.mock('@/components/shared/skeletons/AdDetailsSkeleton', () => ({
   AdDetailsSkeleton: () => <div data-testid="skeleton" />,
 }));
 vi.mock('@/lib/errorParser', () => ({

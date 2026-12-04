@@ -29,7 +29,7 @@ describe('MyMemberInvites', () => {
       isError: false,
     } as never);
     render(<MyMemberInvites />);
-    expect(screen.getByLabelText(/جارٍ التحميل/)).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent('جارٍ التحميل…');
   });
 
   it('returns null or empty when no invites', () => {
