@@ -72,10 +72,12 @@ describe('offlineRouteShells', () => {
     );
   });
 
-  it('warmRouteShells opens cache and fetches core routes', async () => {
+  it('warmRouteShells is a no-op while warming is locked off (GLOBAL-OPTIMIZATION-1A)', async () => {
+    // lib/warmingPreferences.ts now hard-locks getWarmingMode() to 'off', so
+    // the warming pipeline must not touch the cache or the network at all.
     await warmRouteShells();
-    expect(caches.open).toHaveBeenCalled();
-    expect(fetch).toHaveBeenCalled();
+    expect(caches.open).not.toHaveBeenCalled();
+    expect(fetch).not.toHaveBeenCalled();
   });
 
   it('does not throw when fetch fails', async () => {
@@ -94,38 +96,19 @@ describe('offlineRouteShells', () => {
     expect(CORE_ROUTES).toContain('/saved-payments');
   });
 
-  it('warms core offline hub routes (not redirect stubs)', async () => {
-    // Use the full plan so this assertion tests route eligibility, not the
-    // smaller default fast-tier budget.
-    localStorage.setItem('marketplat:warming-pref', 'full');
-    // 'full' only widens the adaptive route budget on a normal/fast link; with
-    // no navigator.connection the tier is 'unknown' (8 routes), which is
-    // consumed by the protected baseline tranche before '/saved-payments'.
-    vi.stubGlobal('navigator', {
-      onLine: true,
-      connection: { effectiveType: '4g', downlink: 10, rtt: 50, saveData: false },
-    });
-    const fetchedPaths: string[] = [];
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async (input: RequestInfo) => {
-        fetchedPaths.push(typeof input === 'string' ? input : String(input));
-        return new Response('<html/>', { status: 200 });
-      }),
-    );
-
-    await warmRouteShells();
-
-    expect(fetchedPaths).toContain('/offline');
-    expect(fetchedPaths).toContain('/saved-payments');
-    expect(fetchedPaths).not.toContain('/saved-ads');
-    expect(fetchedPaths).not.toContain('/downloads');
+  it('keeps core offline hub routes in the plan (not redirect stubs)', async () => {
+    // Warming itself is locked off (see above), so this asserts route
+    // eligibility statically instead of observing fetches.
+    expect(CORE_ROUTES).toContain('/offline');
+    expect(CORE_ROUTES).toContain('/saved-payments');
+    expect(CORE_ROUTES).not.toContain('/saved-ads');
+    expect(CORE_ROUTES).not.toContain('/downloads');
   });
 
-  it('warmPersonalShells opens personal shell cache when online', async () => {
+  it('warmPersonalShells is a no-op while warming is locked off (GLOBAL-OPTIMIZATION-1A)', async () => {
     await warmPersonalShells();
-    expect(caches.open).toHaveBeenCalled();
-    expect(fetch).toHaveBeenCalled();
+    expect(caches.open).not.toHaveBeenCalled();
+    expect(fetch).not.toHaveBeenCalled();
   });
 
   it('warmPersonalShells is a no-op when offline', async () => {

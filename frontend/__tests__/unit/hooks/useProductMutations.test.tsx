@@ -146,7 +146,9 @@ describe('useCreateProduct', () => {
   });
 
   it('shows an error toast and does not navigate on failure', async () => {
-    (productsApi.create as ReturnType<typeof vi.fn>).mockRejectedValue({ isAxiosError: true, response: { status: 500, data: { message: 'bad' } } });
+    // A 500 is retryable and now takes the soft-draft path (toastSoftNetworkDraft),
+    // so the plain error-toast path is exercised with a non-retryable 400.
+    (productsApi.create as ReturnType<typeof vi.fn>).mockRejectedValue({ isAxiosError: true, response: { status: 400, data: { message: 'bad' } } });
     const { wrapper } = createWrapper();
 
     const { result } = renderHook(() => useCreateProduct(), { wrapper });
@@ -235,7 +237,8 @@ describe('useUpdateProduct', () => {
   });
 
   it('shows an error toast on failure', async () => {
-    (productsApi.update as ReturnType<typeof vi.fn>).mockRejectedValue({ isAxiosError: true, response: { status: 500, data: { message: 'bad' } } });
+    // 500 is retryable -> soft-draft path; use a non-retryable 400 for the error toast.
+    (productsApi.update as ReturnType<typeof vi.fn>).mockRejectedValue({ isAxiosError: true, response: { status: 400, data: { message: 'bad' } } });
     const { wrapper } = createWrapper();
 
     const { result } = renderHook(() => useUpdateProduct('p-1'), { wrapper });

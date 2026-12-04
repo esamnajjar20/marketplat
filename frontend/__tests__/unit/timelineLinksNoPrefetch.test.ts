@@ -11,9 +11,14 @@ import { resolve } from 'node:path';
 describe('Timeline links do not prefetch', () => {
   it('every <Link> in Timeline.tsx has prefetch={false}', () => {
     const src = readFileSync(resolve(__dirname, '../../components/profile/Timeline.tsx'), 'utf8');
-    const links = (src.match(/<Link\b/g) ?? []).length;
+    // Timeline rows now render IntentPrefetchLink (see its docblock: an
+    // explicit prefetch={false} is honored strictly), not bare next/link
+    // anchors. The guard stays the same: no row may viewport-prefetch.
+    const links = (src.match(/<IntentPrefetchLink\b/g) ?? []).length;
     const optedOut = (src.match(/prefetch=\{false\}/g) ?? []).length;
     expect(links).toBeGreaterThan(0);
     expect(optedOut).toBeGreaterThanOrEqual(links);
+    // ...and no row may opt back into intent prefetching.
+    expect(src).not.toMatch(/prefetchOnIntent/);
   });
 });
