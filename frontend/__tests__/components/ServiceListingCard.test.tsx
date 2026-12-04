@@ -128,12 +128,12 @@ describe('ServiceListingCard', () => {
           })}
         />
       );
-      expect(screen.getByLabelText('مقدم خدمة موثّق')).toBeInTheDocument();
+      expect(screen.getByText(/موثّق/)).toBeInTheDocument();
     });
 
     it('does not render the verified badge when sellerProfile.verified is false', () => {
       render(<ServiceListingCard listing={makeListing()} />);
-      expect(screen.queryByLabelText('مقدم خدمة موثّق')).not.toBeInTheDocument();
+      expect(screen.queryByText(/موثّق/)).not.toBeInTheDocument();
     });
   });
 
@@ -147,19 +147,18 @@ describe('ServiceListingCard', () => {
     expect(screen.getByRole('img', { name: 'صيانة سيارات' })).toBeInTheDocument();
   });
 
-  it('falls back to the placeholder image when images array is empty', () => {
-    // Scoped by alt text (the listing title) — the provider footer also
-    // renders an <img> (its own logo placeholder), so an unscoped
-    // getByRole('img') matches both.
+  it('falls back to the placeholder icon when images array is empty', () => {
+    // MarketCard renders the placeholderIcon (aria-hidden), no <img>,
+    // when there is no image — there is no data-URI placeholder anymore.
     render(<ServiceListingCard listing={makeListing({ images: [] })} />);
-    const img = screen.getByRole('img', { name: 'تصليح مكيفات منزلية' }) as HTMLImageElement;
-    expect(img.src).toContain('data:image/svg+xml');
+    expect(screen.queryByRole('img', { name: 'تصليح مكيفات منزلية' })).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'تصليح مكيفات منزلية' })).toBeInTheDocument();
   });
 
   it('handles a missing images field from an incomplete API payload', () => {
     render(<ServiceListingCard listing={makeListing({ images: undefined as unknown as string[] })} />);
-    const img = screen.getByRole('img', { name: 'تصليح مكيفات منزلية' }) as HTMLImageElement;
-    expect(img.src).toContain('data:image/svg+xml');
+    expect(screen.queryByRole('img', { name: 'تصليح مكيفات منزلية' })).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'تصليح مكيفات منزلية' })).toBeInTheDocument();
   });
 
   it('keeps long service titles available when the visible title is clamped', () => {

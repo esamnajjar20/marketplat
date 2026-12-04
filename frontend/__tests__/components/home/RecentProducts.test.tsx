@@ -4,7 +4,7 @@ import { RecentProducts } from '@/components/home/RecentProducts';
 import { useProducts } from '@/hooks/queries/useProducts';
 vi.mock('@/hooks/queries/useProducts', () => ({ useProducts: vi.fn() }));
 vi.mock('@/components/stores/ProductCard', () => ({ ProductCard: ({ product }: any) => <div data-testid={`product-${product.id}`}>{product.name}</div> }));
-vi.mock('@/components/shared/skeletons', () => ({ ProductCardSkeleton: () => <div data-testid="product-skeleton" /> }));
+vi.mock('@/components/shared/skeletons/ProductCardSkeleton', () => ({ ProductCardSkeleton: () => <div data-testid="product-skeleton" /> }));
 vi.mock('@/components/shared/feedback/EmptyState', () => ({ EmptyState: ({ title }: any) => <div data-testid="empty">{title}</div> }));
 vi.mock('@/components/shared/ui/Button', () => ({ Button: ({ children }: any) => <button>{children}</button> }));
 vi.mock('next/link', () => ({ default: ({ children }: any) => <div>{children}</div> }));

@@ -46,9 +46,13 @@ vi.mock('@/components/services/ServiceListingCard', () => ({
   ),
 }));
 
-vi.mock('@/components/shared/skeletons', () => ({
+vi.mock('@/components/shared/skeletons/ProductCardSkeleton', () => ({
   ProductCardSkeleton: () => <div data-testid="skeleton-product" />,
+}));
+vi.mock('@/components/shared/skeletons/StoreCardSkeleton', () => ({
   StoreCardSkeleton: () => <div data-testid="skeleton-store" />,
+}));
+vi.mock('@/components/shared/skeletons/ServiceListingCardSkeleton', () => ({
   ServiceListingCardSkeleton: () => <div data-testid="skeleton-service" />,
 }));
 

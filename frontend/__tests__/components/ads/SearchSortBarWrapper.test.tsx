@@ -29,10 +29,17 @@ vi.mock('next/navigation', () => ({
 const mockUsePathname = vi.mocked(usePathname);
 
 describe('SearchSortBarWrapper (ads)', () => {
+  let replaceSpy: ReturnType<typeof vi.spyOn>;
+
   beforeEach(() => {
     vi.clearAllMocks();
     mockSearchParams = new URLSearchParams();
     mockUsePathname.mockReturnValue('/categories/electronics');
+    // useUnifiedFilters navigates via writeClientUrl → window.history
+    // (mode 'replace'), not the Next router. Seed the live URL first,
+    // then spy call-through and read the URL from the last call.
+    window.history.replaceState(null, '', '/categories/electronics');
+    replaceSpy = vi.spyOn(window.history, 'replaceState');
   });
 
   it('defaults to newest (createdAt_desc) when no sort params are set', () => {
@@ -42,13 +49,14 @@ describe('SearchSortBarWrapper (ads)', () => {
 
   it('sets sortBy/sortOrder and drops page, staying on the current pathname (FIX BUG-06)', async () => {
     mockSearchParams = new URLSearchParams({ page: '2' });
+    window.history.replaceState(null, '', '/categories/electronics?page=2');
     const user = setupUser();
     render(<SearchSortBarWrapper />);
 
     await user.click(screen.getByRole('combobox'));
     await user.click(await screen.findByRole('option', { name: 'السعر (أقل)' }));
 
-    const url = (mockReplace.mock.calls[0] ?? mockPush.mock.calls[0])[0] as string;
+    const url = replaceSpy.mock.calls.at(-1)![2] as string;
     const [path] = url.split('?');
     expect(path).toBe('/categories/electronics');
     const params = new URLSearchParams(url.split('?')[1]);
@@ -65,7 +73,7 @@ describe('SearchSortBarWrapper (ads)', () => {
     await user.click(screen.getByRole('combobox'));
     await user.click(await screen.findByRole('option', { name: 'الأكثر مشاهدة' }));
 
-    const [path] = ((mockReplace.mock.calls[0] ?? mockPush.mock.calls[0])[0] as string).split('?');
+    const [path] = (replaceSpy.mock.calls.at(-1)![2] as string).split('?');
     expect(path).toBe('/categories/vehicles');
   });
 });

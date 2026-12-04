@@ -1531,7 +1531,13 @@ function refreshDocumentShellInBackground(event, request, url, cacheName, maxWai
       if (response && response.ok && response.status !== 206 && isSameOriginResponse(response) &&
           request.mode === 'navigate' && contentType.includes('text/html')) {
         const cache = await caches.open(cacheName);
-        await cacheVisitedDocumentShell(url, cache, response.clone(), cacheName);
+        const result = await cacheVisitedDocumentShell(url, cache, response.clone(), cacheName);
+        // Record the refresh only AFTER a successful write — a failed or
+        // skipped save must not start the throttle window (otherwise the
+        // shell is refetched on every navigation).
+        if (result === 'saved' || result === 'recovered') {
+          markShellRefreshed(cacheName, url);
+        }
       }
     } catch {
       // Stale-but-valid shell remains available; a failed refresh is non-fatal.

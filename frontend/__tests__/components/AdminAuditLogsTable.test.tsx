@@ -125,21 +125,22 @@ describe('AdminAuditLogsTable', () => {
   });
 
   describe('filters', () => {
+    // Filters go through useUnifiedFilters (mode 'replace'), which writes
+    // via native history.replaceState and reads the live address bar.
     it('pushes userId filter and clears the page param', async () => {
       mockSearchParams = new URLSearchParams('page=3');
+      window.history.replaceState({}, '', '/admin/audit-logs?page=3');
+      const replaceState = vi.spyOn(window.history, 'replaceState');
       const user = setupUser();
       render(<AdminAuditLogsTable />);
 
       const input = screen.getAllByPlaceholderText('بحث بمعرّف المستخدم…')[0];
       await user.clear(input);
       await user.type(input, 'user-42');
-      await user.tab(); // triggers onBlur → router.replace
+      await user.tab(); // triggers onBlur → filter update
 
-      const nav = mockReplace.mock.calls.length
-        ? mockReplace
-        : mockPush;
-      expect(nav).toHaveBeenCalled();
-      const calledUrl = String(nav.mock.calls[nav.mock.calls.length - 1][0]);
+      expect(replaceState).toHaveBeenCalled();
+      const calledUrl = String(replaceState.mock.calls[replaceState.mock.calls.length - 1][2]);
       expect(calledUrl).toMatch(/userId=user-42/);
       expect(calledUrl).not.toMatch(/page=/);
     });
@@ -153,12 +154,13 @@ describe('AdminAuditLogsTable', () => {
       // renders as role="combobox" with no value attribute, so
       // getByDisplayValue can't find it and selectOptions can't act on
       // it directly. Open the trigger, then click the option.
+      window.history.replaceState({}, '', '/admin/audit-logs');
+      const replaceState = vi.spyOn(window.history, 'replaceState');
       await user.click(screen.getAllByRole('combobox')[0]);
       await user.click(await screen.findByRole('option', { name: AUDIT_EVENT_LABELS.LOGIN_FAILED }));
 
-      const nav = mockReplace.mock.calls.length ? mockReplace : mockPush;
-      expect(nav).toHaveBeenCalled();
-      const calledUrl = String(nav.mock.calls[nav.mock.calls.length - 1][0]);
+      expect(replaceState).toHaveBeenCalled();
+      const calledUrl = String(replaceState.mock.calls[replaceState.mock.calls.length - 1][2]);
       expect(calledUrl).toMatch(/event=LOGIN_FAILED/);
     });
   });

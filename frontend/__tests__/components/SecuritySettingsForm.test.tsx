@@ -87,7 +87,7 @@ describe('SecuritySettingsForm', () => {
       await fillForm(user, { next: 'short1', confirm: 'short1' });
       fireEvent.submit(container.querySelector('form')!);
 
-      expect(screen.getByText('8 أحرف على الأقل')).toBeInTheDocument();
+      expect(screen.getByText('كلمة المرور يجب أن تكون بين 8 و100 حرف.')).toBeInTheDocument();
       expect(mockMutate).not.toHaveBeenCalled();
     });
 

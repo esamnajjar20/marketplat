@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { DENIED_RETRY_AFTER_MS, ensurePersistentStorage, requestPersistentStorageFromUserGesture } from '@/lib/offlineStoragePersist';
 
 type StorageStub = { persisted?: () => Promise<boolean>; persist?: () => Promise<boolean> };
@@ -67,6 +67,9 @@ describe('ensurePersistentStorage', () => {
     });
     const automatic = ensurePersistentStorage();
     const manual = requestPersistentStorageFromUserGesture();
+    // The implementation awaits navigator.storage.persisted() before
+    // calling persist(), so release is only assigned after microtasks.
+    await vi.waitFor(() => expect(calls).toBe(1));
     release(true);
     await expect(automatic).resolves.toBe('granted');
     await expect(manual).resolves.toBe('granted');

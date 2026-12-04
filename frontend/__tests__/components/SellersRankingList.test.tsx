@@ -16,12 +16,16 @@ function wrapper({ children }: { children: ReactNode }) {
 describe('SellersRankingList', () => {
   beforeEach(() => {
     vi.stubGlobal('fetch', vi.fn());
+    // A passing queryFn saves rows into the offline list cache; a later
+    // failing queryFn falls back to it and would clobber seeded rows.
+    localStorage.clear();
   });
 
   it('shows loading spinner', () => {
     vi.mocked(fetch).mockReturnValue(new Promise(() => {}) as never);
     render(<SellersRankingList />, { wrapper });
-    expect(screen.getByRole('status')).toHaveTextContent(/جارٍ التحميل/);
+    // Loading renders RankingSkeleton (aria-label), not a role=status spinner.
+    expect(screen.getByLabelText('جارٍ التحميل')).toBeInTheDocument();
   });
 
   it('shows empty message', async () => {

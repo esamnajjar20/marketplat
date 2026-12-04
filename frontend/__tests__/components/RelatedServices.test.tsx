@@ -8,7 +8,7 @@ vi.mock('@/hooks/queries/useRecommendations', () => ({ useServiceRecommendations
 vi.mock('@/components/services/ServiceListingCard', () => ({
   ServiceListingCard: ({ listing }: { listing: { title?: string; id: string } }) => <div data-testid={`svc-${listing.id}`}>{listing.title}</div>,
 }));
-vi.mock('@/components/shared/skeletons', () => ({ ServiceListingCardSkeleton: () => <div data-testid="skeleton" /> }));
+vi.mock('@/components/shared/skeletons/ServiceListingCardSkeleton', () => ({ ServiceListingCardSkeleton: () => <div data-testid="skeleton" /> }));
 
 const mockRecommendations = vi.mocked(useServiceRecommendations);
 const listing = (id: string, title: string) => ({ id, title });
@@ -26,7 +26,7 @@ describe('RelatedServices', () => {
     mockRecommendations.mockReturnValue({ data: undefined, isLoading: true } as never);
     render(<RelatedServices serviceListingId="s1" categoryId="cat-1" />);
     expect(screen.getByText('خدمات مشابهة')).toBeInTheDocument();
-    expect(screen.getAllByTestId('skeleton')).toHaveLength(4);
+    expect(screen.getAllByTestId('skeleton')).toHaveLength(8);
     expect(mockRecommendations).toHaveBeenCalledWith({ excludeServiceListingId: 's1', serviceTypeId: undefined, limit: 8 });
   });
 
