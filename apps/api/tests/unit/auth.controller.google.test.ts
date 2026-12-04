@@ -9,7 +9,7 @@ jest.mock('../../src/shared/http/getClientIp', () => ({
   getClientIp: jest.fn().mockReturnValue('1.2.3.4'),
 }));
 jest.mock('../../src/config/env', () => ({
-  env: {
+  env: { database: { url: 'postgresql://test:test@localhost:5432/test', connectionLimit: 5, poolTimeoutSeconds: 10, applicationName: 'test' }, redisServices: {}, cloudinary: { cloudName: 'demo', apiKey: 'k', apiSecret: 's' }, locks: { sellerLockTtlSeconds: 30, storeLockTtlSeconds: 30, serviceProviderLockTtlSeconds: 30 },
     rateLimit: { disabled: true },
     frontendUrl: 'http://localhost:3000',
     googleOAuth: { isConfigured: true, clientId: 'x', clientSecret: 'y', callbackUrl: 'z' },
@@ -38,7 +38,7 @@ describe('authController.googleCallback', () => {
 
   it('resolves the profile via authService.loginWithGoogle, sets session cookies, and redirects to the frontend on success', async () => {
     const req = mockRequest({ googleProfile: { googleId: 'g-1', email: 'test@example.com', name: 'Test User' } } as any);
-    const res = mockResponse();
+    const res = Object.assign(mockResponse(), { locals: {} });
     (authService.loginWithGoogle as jest.Mock).mockResolvedValue(googleAuthResult);
 
     await authController.googleCallback(req, res);
@@ -58,7 +58,7 @@ describe('authController.googleCallback', () => {
 
   it('redirects to /login?error=google_auth_failed when req.googleProfile is missing', async () => {
     const req = mockRequest({} as any);
-    const res = mockResponse();
+    const res = Object.assign(mockResponse(), { locals: {} });
 
     await authController.googleCallback(req, res);
 
@@ -69,7 +69,7 @@ describe('authController.googleCallback', () => {
 
   it('redirects to /login?error=google_auth_failed when authService.loginWithGoogle throws (e.g. deactivated account)', async () => {
     const req = mockRequest({ googleProfile: { googleId: 'g-1', email: 'test@example.com', name: 'Test User' } } as any);
-    const res = mockResponse();
+    const res = Object.assign(mockResponse(), { locals: {} });
     (authService.loginWithGoogle as jest.Mock).mockRejectedValue(new Error('Account is deactivated'));
 
     await authController.googleCallback(req, res);

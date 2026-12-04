@@ -24,7 +24,7 @@ jest.mock('../../src/modules/engagement/favorites/favorites.repository', () => (
   },
 }));
 jest.mock('../../src/config/env', () => ({
-  env: {
+  env: { database: { url: 'postgresql://test:test@localhost:5432/test', connectionLimit: 5, poolTimeoutSeconds: 10, applicationName: 'test' }, redisServices: {},
     cloudinary: { cloudName: 'demo' },
     ads: { maxPerUser: 50, imageLockTtlSeconds: 30 },
     locks: {
