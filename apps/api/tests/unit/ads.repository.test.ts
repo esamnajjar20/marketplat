@@ -63,7 +63,7 @@ describe('adsRepository', () => {
       await adsRepository.findMany({});
 
       expect(prisma.ad.findMany).toHaveBeenCalledWith({
-        where: expect.objectContaining({ status: AdStatus.ACTIVE, sellerProfile: { suspended: false } }),
+        where: expect.objectContaining({ status: AdStatus.ACTIVE, sellerProfile: { suspended: false, user: { isActive: true } } }),
         select: expect.any(Object),
         orderBy: [{ isPinned: 'desc' }, { isFeatured: 'desc' }, { createdAt: 'desc' }],
         skip: 0,
@@ -85,7 +85,7 @@ describe('adsRepository', () => {
             city: 'Gaza',
             categoryId: 'cat-1',
             condition: 'NEW',
-            sellerProfile: { suspended: false },
+            sellerProfile: { suspended: false, user: { isActive: true } },
           }),
         })
       );
@@ -102,7 +102,7 @@ describe('adsRepository', () => {
           where: expect.objectContaining({
             status: AdStatus.ACTIVE,
             price: { gte: 10, lte: 100 },
-            sellerProfile: { suspended: false },
+            sellerProfile: { suspended: false, user: { isActive: true } },
           }),
         })
       );
@@ -116,7 +116,7 @@ describe('adsRepository', () => {
 
       expect(prisma.ad.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: expect.objectContaining({ status: AdStatus.ACTIVE, price: { gte: 10 }, sellerProfile: { suspended: false } }),
+          where: expect.objectContaining({ status: AdStatus.ACTIVE, price: { gte: 10 }, sellerProfile: { suspended: false, user: { isActive: true } } }),
         })
       );
     });
@@ -151,7 +151,7 @@ describe('adsRepository', () => {
 
       expect(prisma.ad.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: expect.objectContaining({ status: AdStatus.ACTIVE, isFeatured: true, sellerProfile: { suspended: false } }),
+          where: expect.objectContaining({ status: AdStatus.ACTIVE, isFeatured: true, sellerProfile: { suspended: false, user: { isActive: true } } }),
         })
       );
     });
@@ -291,9 +291,9 @@ describe('adsRepository', () => {
 
       await adsRepository.findMany({ search: 'bicycle' });
 
-      expect(capturedSql).toContain(
-        '"sellerProfileId" IN (SELECT "id" FROM "seller_profiles" WHERE "suspended" = false)'
-      );
+      // Now also requires the seller's owner account to be active (account-block visibility).
+      expect(capturedSql).toContain('"sellerProfileId" IN (');
+      expect(capturedSql).toContain('sp."suspended" = false AND owner."isActive" = true');
     });
   });
 
@@ -369,7 +369,7 @@ describe('adsRepository', () => {
     it('maps the aggregate row to plain numbers using one query', async () => {
       row([{ activeAds: BigInt(3), soldAds: BigInt(2), totalViews: BigInt(150) }]);
       const result = await adsRepository.getStatsByUserId(userId);
-      expect(result).toEqual({ activeAds: 3, soldAds: 2, totalViews: 150 });
+      expect(result).toEqual({ activeAds: 3, soldAds: 2, totalAds: 0, totalViews: 150 });
       expect(prisma.$queryRaw).toHaveBeenCalledTimes(1);
       expect(prisma.ad.groupBy).not.toHaveBeenCalled();
       expect(prisma.ad.aggregate).not.toHaveBeenCalled();
@@ -377,9 +377,9 @@ describe('adsRepository', () => {
 
     it('defaults to zeros when there is no row or views are null', async () => {
       row([]);
-      expect(await adsRepository.getStatsByUserId(userId)).toEqual({ activeAds: 0, soldAds: 0, totalViews: 0 });
+      expect(await adsRepository.getStatsByUserId(userId)).toEqual({ activeAds: 0, soldAds: 0, totalAds: 0, totalViews: 0 });
       row([{ activeAds: BigInt(0), soldAds: BigInt(1), totalViews: null }]);
-      expect(await adsRepository.getStatsByUserId(userId)).toEqual({ activeAds: 0, soldAds: 1, totalViews: 0 });
+      expect(await adsRepository.getStatsByUserId(userId)).toEqual({ activeAds: 0, soldAds: 1, totalAds: 0, totalViews: 0 });
     });
 
     it('casts enum literals and excludes DELETED ads, scoped to the user', async () => {
@@ -402,8 +402,16 @@ describe('adsRepository', () => {
         where: {
           id: { not: adId },
           status: AdStatus.ACTIVE,
-          sellerProfile: { suspended: false },
-          AND: [{ OR: [{ storeId: null }, { store: { status: 'ACTIVE' } }] }],
+          sellerProfile: { suspended: false, user: { isActive: true } },
+          user: { isActive: true },
+          AND: [
+            {
+              OR: [
+                { storeId: null },
+                { store: { status: 'ACTIVE', sellerProfile: { suspended: false, user: { isActive: true } } } },
+              ],
+            },
+          ],
           OR: [{ categoryId: 'cat-1' }, { city: 'Gaza' }],
         },
         select: expect.any(Object),
@@ -422,7 +430,7 @@ describe('adsRepository', () => {
       await adsRepository.findRelated(adId, 'cat-1', 'Gaza');
       expect(prisma.ad.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: expect.objectContaining({ sellerProfile: { suspended: false } }),
+          where: expect.objectContaining({ sellerProfile: { suspended: false, user: { isActive: true } } }),
         })
       );
     });

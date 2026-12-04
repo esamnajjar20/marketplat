@@ -59,6 +59,7 @@ describe('appointmentsRepository', () => {
           scheduledStart: data.scheduledStart,
           scheduledEnd: data.scheduledEnd,
           notes: data.notes,
+          depositAmount: null,
         },
       });
     });
@@ -79,6 +80,7 @@ describe('appointmentsRepository', () => {
           scheduledStart: data.scheduledStart,
           scheduledEnd: data.scheduledEnd,
           notes: undefined,
+          depositAmount: null,
         },
       });
     });

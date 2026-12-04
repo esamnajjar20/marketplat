@@ -61,7 +61,15 @@ describe('favoritesRepository', () => {
       expect(result.favorites).toHaveLength(1);
       expect(result.favorites[0].entity).toEqual({ id: 'ad-1', status: 'ACTIVE', title: 'Test Ad' });
       expect(prisma.ad.findMany).toHaveBeenCalledWith(
-        expect.objectContaining({ where: { id: { in: ['ad-1'] }, status: { not: 'DELETED' } } })
+        // Account-block visibility (2637c0f6): hidden/inactive owners and suspended sellers are excluded.
+        expect.objectContaining({
+          where: expect.objectContaining({
+            id: { in: ['ad-1'] },
+            status: { not: 'DELETED' },
+            user: { isActive: true },
+            sellerProfile: { suspended: false, user: { isActive: true } },
+          }),
+        })
       );
     });
 
@@ -169,7 +177,7 @@ describe('favoritesRepository', () => {
 
       expect(result.favorites).toHaveLength(1);
       expect(prisma.storeDetails.findMany).toHaveBeenCalledWith(expect.objectContaining({
-        where: { id: { in: ['store-1'] }, status: 'ACTIVE', sellerProfile: { suspended: false } },
+        where: { id: { in: ['store-1'] }, status: 'ACTIVE', sellerProfile: { suspended: false, user: { isActive: true } } },
         select: expect.objectContaining({
           sellerProfile: { select: { id: true, verified: true, averageRating: true, totalRatings: true } },
         }),
@@ -184,25 +192,49 @@ describe('favoritesRepository', () => {
   });
 
   describe('findUserIdsByAdId', () => {
-    it('queries favorites by entityType AD + entityId and returns just the userIds', async () => {
+    // Now an async generator yielding batches of userIds, paginated by id cursor.
+    const collect = async (gen: AsyncGenerator<string[]>): Promise<string[][]> => {
+      const out: string[][] = [];
+      for await (const batch of gen) out.push(batch);
+      return out;
+    };
+
+    it('queries favorites by entityType AD + entityId and yields just the userIds', async () => {
       (prisma.favorite.findMany as jest.Mock).mockResolvedValue([
-        { userId: 'u1' },
-        { userId: 'u2' },
+        { id: 'f1', userId: 'u1' },
+        { id: 'f2', userId: 'u2' },
       ]);
 
-      const result = await favoritesRepository.findUserIdsByAdId(adId);
+      const result = await collect(favoritesRepository.findUserIdsByAdId(adId));
 
       expect(prisma.favorite.findMany).toHaveBeenCalledWith({
         where: { entityType: 'AD', entityId: adId },
-        select: { userId: true },
+        orderBy: { id: 'asc' },
+        take: 500,
+        select: { id: true, userId: true },
       });
-      expect(result).toEqual(['u1', 'u2']);
+      expect(result).toEqual([['u1', 'u2']]);
     });
 
-    it('returns an empty array when nobody favorited the ad', async () => {
+    it('pages by id cursor until a short page', async () => {
+      (prisma.favorite.findMany as jest.Mock)
+        .mockResolvedValueOnce([{ id: 'f1', userId: 'u1' }, { id: 'f2', userId: 'u2' }])
+        .mockResolvedValueOnce([{ id: 'f3', userId: 'u3' }]);
+
+      const result = await collect(favoritesRepository.findUserIdsByAdId(adId, 2));
+
+      expect(result).toEqual([['u1', 'u2'], ['u3']]);
+      expect((prisma.favorite.findMany as jest.Mock).mock.calls[1][0].where).toEqual({
+        entityType: 'AD',
+        entityId: adId,
+        id: { gt: 'f2' },
+      });
+    });
+
+    it('yields nothing when nobody favorited the ad', async () => {
       (prisma.favorite.findMany as jest.Mock).mockResolvedValue([]);
 
-      const result = await favoritesRepository.findUserIdsByAdId(adId);
+      const result = await collect(favoritesRepository.findUserIdsByAdId(adId));
 
       expect(result).toEqual([]);
     });
