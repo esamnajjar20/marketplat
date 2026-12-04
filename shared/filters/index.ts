@@ -275,7 +275,9 @@ export const FILTER_PROFILES = {
   },
   storeProducts: {
     keys: ['sort', 'q'],
-    params: ['sort', 'q', 'page', 'limit'],
+    // tab/productsPage are storefront-UI state, not counted filters, but must
+    // be allowed through updates or storefront tab switches never reach the URL.
+    params: ['sort', 'q', 'page', 'limit', 'tab', 'productsPage'],
     ignoredValues: { sort: ['newest'] },
   },
   appointments: { keys: ['status'], params: ['status', 'from', 'to', 'page', 'limit'] },
