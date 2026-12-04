@@ -96,7 +96,10 @@ describe('SW networkFirstApi falls back to a cached snapshot on transient upstre
 
   it('serves a stale-but-in-grace snapshot and flags it with X-SW-Stale', async () => {
     const ctx = load();
-    await seedSnapshot(ctx, href, { data: ['old'] }, 3 * 24 * 60 * 60 * 1000);
+    // /api/v1/ads is the publicLive domain: maxAge 24h, stale grace 1h.
+    // 24h + 30min is stale but still inside the grace window (3 days old
+    // would be past it and fall through to the upstream error).
+    await seedSnapshot(ctx, href, { data: ['old'] }, 24 * 60 * 60 * 1000 + 30 * 60 * 1000);
     ctx.setFetch(async () => json({ message: 'bad gateway' }, 502));
     const r = await getApi(ctx, href);
     expect(r.status).toBe(200);

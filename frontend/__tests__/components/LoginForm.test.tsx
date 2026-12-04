@@ -93,7 +93,7 @@ describe('LoginForm', () => {
       await user.type(screen.getByLabelText(/^كلمة المرور/), 'password123');
       await user.click(screen.getByRole('button', { name: 'تسجيل الدخول' }));
 
-      expect(screen.getByText('بريد إلكتروني غير صالح')).toBeInTheDocument();
+      expect(screen.getByText('صيغة البريد غير صحيحة')).toBeInTheDocument();
       expect(mockLogin).not.toHaveBeenCalled();
     });
 
@@ -183,7 +183,7 @@ describe('LoginForm', () => {
       });
       render(<LoginForm />);
 
-      const button = screen.getByRole('button', { name: 'جارٍ الدخول…' });
+      const button = screen.getByRole('button', { name: 'جارٍ الدخول...' });
       expect(button).toBeDisabled();
     });
   });

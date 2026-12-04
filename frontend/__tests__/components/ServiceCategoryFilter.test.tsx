@@ -17,13 +17,22 @@
  *    deletes ?page=
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import { setupUser } from '@/test-support/user-event';
 import { ServiceCategoryFilter } from '@/components/services/ServiceCategoryFilter';
 import { useServiceTypes } from '@/hooks/queries/useServiceTypes';
 
-const mockPush = vi.fn();
+// Navigation now goes through useUnifiedFilters → writeClientUrl, which calls
+// window.history.pushState directly (no next/navigation router involved) and
+// reads the LIVE window.location.search when merging params.
+const historyPush = vi.spyOn(window.history, 'pushState').mockImplementation(() => {});
 let mockSearchParams = new URLSearchParams();
+
+/** Set both the useSearchParams mock and the real address bar (live source). */
+function setSearch(query: string) {
+  mockSearchParams = new URLSearchParams(query);
+  window.history.replaceState({}, '', `/services${query ? `?${query}` : ''}`);
+}
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: mockPush }),
@@ -48,7 +57,8 @@ function mockServiceTypes(
 describe('ServiceCategoryFilter', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    mockSearchParams = new URLSearchParams();
+    historyPush.mockClear();
+    setSearch('');
     mockServiceTypes([]);
   });
 
@@ -79,7 +89,7 @@ describe('ServiceCategoryFilter', () => {
       render(<ServiceCategoryFilter />);
       const input = screen.getByPlaceholderText('ابحث عن خدمة…');
       await user.type(input, 'سباك{Enter}');
-      expect(mockPush).toHaveBeenCalledWith('/services?search=%D8%B3%D8%A8%D8%A7%D9%83');
+      expect(historyPush).toHaveBeenCalledWith(null, '', '/services?search=%D8%B3%D8%A8%D8%A7%D9%83');
     });
 
     it('pushes the search param on blur', async () => {
@@ -93,11 +103,11 @@ describe('ServiceCategoryFilter', () => {
       const input = screen.getByPlaceholderText('ابحث عن خدمة…');
       await user.type(input, 'تنظيف');
       await user.click(screen.getByText('elsewhere'));
-      expect(mockPush).toHaveBeenCalledWith(expect.stringContaining('search='));
+      expect(historyPush.mock.calls.at(-1)?.[2]).toEqual(expect.stringContaining('search='));
     });
 
     it('removes the search param when cleared', async () => {
-      mockSearchParams = new URLSearchParams({ search: 'قديم' });
+      setSearch('search=قديم');
       const user = setupUser();
       render(
         <>
@@ -108,8 +118,8 @@ describe('ServiceCategoryFilter', () => {
       const input = screen.getByPlaceholderText('ابحث عن خدمة…');
       await user.clear(input);
       await user.click(screen.getByText('elsewhere'));
-      const lastCall = mockPush.mock.calls.at(-1)?.[0] as string;
-      expect(lastCall).not.toContain('search=');
+      const lastUrl = String(historyPush.mock.calls.at(-1)?.[2]);
+      expect(lastUrl).not.toContain('search=');
     });
   });
 
@@ -135,7 +145,7 @@ describe('ServiceCategoryFilter', () => {
       const triggers = screen.getAllByRole('combobox');
       await user.click(triggers[1]);
       await user.click(await screen.findByRole('option', { name: 'خان يونس' }));
-      expect(mockPush).toHaveBeenCalledWith(expect.stringContaining('city=%D8%AE%D8%A7%D9%86'));
+      expect(historyPush.mock.calls.at(-1)?.[2]).toEqual(expect.stringContaining('city=%D8%AE%D8%A7%D9%86'));
     });
   });
 
@@ -156,7 +166,7 @@ describe('ServiceCategoryFilter', () => {
       const triggers = screen.getAllByRole('combobox');
       await user.click(triggers[2]);
       await user.click(await screen.findByRole('option', { name: 'عن بُعد' }));
-      expect(mockPush).toHaveBeenCalledWith(expect.stringContaining('serviceLocation=REMOTE'));
+      expect(historyPush.mock.calls.at(-1)?.[2]).toEqual(expect.stringContaining('serviceLocation=REMOTE'));
     });
   });
 
@@ -169,10 +179,13 @@ describe('ServiceCategoryFilter', () => {
           <button>elsewhere</button>
         </>
       );
+      // Price changes commit via filters.updateDebounced(..., 400) — wait for it.
       const [minInput] = screen.getAllByRole('spinbutton');
       await user.type(minInput, '50');
       await user.click(screen.getByText('elsewhere'));
-      expect(mockPush).toHaveBeenCalledWith(expect.stringContaining('minPrice=50'));
+      await waitFor(() =>
+        expect(historyPush.mock.calls.at(-1)?.[2]).toEqual(expect.stringContaining('minPrice=50')),
+      );
     });
 
     it('pushes maxPrice on blur', async () => {
@@ -186,30 +199,32 @@ describe('ServiceCategoryFilter', () => {
       const [, maxInput] = screen.getAllByRole('spinbutton');
       await user.type(maxInput, '500');
       await user.click(screen.getByText('elsewhere'));
-      expect(mockPush).toHaveBeenCalledWith(expect.stringContaining('maxPrice=500'));
+      await waitFor(() =>
+        expect(historyPush.mock.calls.at(-1)?.[2]).toEqual(expect.stringContaining('maxPrice=500')),
+      );
     });
   });
 
   it('always removes the page param when any filter changes', async () => {
-    mockSearchParams = new URLSearchParams({ page: '3', city: 'غزة' });
+    setSearch('page=3&city=غزة');
     const user = setupUser();
     render(<ServiceCategoryFilter />);
     const triggers = screen.getAllByRole('combobox');
     await user.click(triggers[1]);
     await user.click(await screen.findByRole('option', { name: 'دير البلح' }));
-    const lastCall = mockPush.mock.calls.at(-1)?.[0] as string;
-    expect(lastCall).not.toContain('page=');
+    const lastUrl = String(historyPush.mock.calls.at(-1)?.[2]);
+    expect(lastUrl).not.toContain('page=');
   });
 
   it('preserves existing params when updating one filter', async () => {
-    mockSearchParams = new URLSearchParams({ city: 'غزة' });
+    setSearch('city=غزة');
     const user = setupUser();
     render(<ServiceCategoryFilter />);
     const triggers = screen.getAllByRole('combobox');
     await user.click(triggers[2]);
     await user.click(await screen.findByRole('option', { name: 'عن بُعد' }));
-    const lastCall = mockPush.mock.calls.at(-1)?.[0] as string;
-    expect(lastCall).toContain('serviceLocation=REMOTE');
-    expect(lastCall).toContain('city=');
+    const lastUrl = String(historyPush.mock.calls.at(-1)?.[2]);
+    expect(lastUrl).toContain('serviceLocation=REMOTE');
+    expect(lastUrl).toContain('city=');
   });
 });

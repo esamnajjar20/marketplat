@@ -119,7 +119,10 @@ describe('MessageUserButtonGate', () => {
     } as never);
     renderWithClient(<MessageUserButtonGate targetUserId={targetUserId} />);
 
-    const button = screen.getByRole('button', { name: 'جارٍ التحضير…' });
+    // aria-label stays "مراسلة" while pending (accessible name wins over
+    // the swapped text content) — assert the visible pending label instead.
+    const button = screen.getByRole('button', { name: 'مراسلة' });
+    expect(button).toHaveTextContent('جارٍ التحضير…');
     expect(button).toBeDisabled();
     expect(button).toHaveAttribute('aria-busy', 'true');
   });

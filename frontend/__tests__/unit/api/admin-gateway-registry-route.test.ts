@@ -44,7 +44,14 @@ function installAdminResponses(role = 'ADMIN') {
 }
 
 describe('admin gateway registry route security', () => {
-  beforeEach(() => mockBindingFetch.mockReset());
+  // NOTE: no mockReset/mockClear on the hoisted fetch mock — in this vitest
+  // version a cleared hoisted mock receives a phantom zero-arg invocation
+  // after the test body, which crashes the implementation. Each test installs
+  // its own implementation; call history is reset by truncating the arrays.
+  beforeEach(() => {
+    mockBindingFetch.mock.calls.length = 0;
+    mockBindingFetch.mock.results.length = 0;
+  });
 
   it('fails closed when the request has no session cookie', async () => {
     const response = await GET(request('GET', { role: 'none' }));
