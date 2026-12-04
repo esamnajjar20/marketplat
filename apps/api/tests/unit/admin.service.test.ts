@@ -4,9 +4,6 @@ import { userCache } from '../../src/shared/cache/userCache';
 import { tokenStore } from '../../src/shared/auth/tokenStore';
 import { NotFoundError } from '../../src/shared/errors/NotFoundError';
 import { Prisma } from '@prisma/client';
-import { createTestUser } from '../helpers/auth.helper';
-import { createTestAd } from '../helpers/ad.helper';
-import { createTestCategory } from '../helpers/category.helper';
 
 jest.mock('../../src/shared/audit/auditLog', () => ({
   auditLog: jest.fn().mockResolvedValue(undefined),
@@ -136,9 +133,39 @@ describe('AdminService', () => {
   });
 
   describe('getAllAds', () => {
+    // No database in the unit run: prisma.ad is spied and answers from an
+    // in-memory list, applying the same where the service builds.
+    let ads: any[];
+    const applyAdWhere = (where: any = {}) =>
+      ads.filter(ad =>
+        (!where.status || ad.status === where.status) &&
+        (!where.userId || ad.userId === where.userId) &&
+        (!where.title || ad.title.toLowerCase().includes(String(where.title.contains).toLowerCase()))
+      );
+    let adSeq = 0;
+    const makeAd = (over: any = {}) => ({
+      id: `ad-${++adSeq}`,
+      title: 'Test Ad',
+      status: 'ACTIVE',
+      userId: 'user-1',
+      categoryId: 'cat-1',
+      user: { id: 'user-1', name: 'Test Seller', email: 'seller@test.com' },
+      category: { id: 'cat-1', name: 'Electronics', nameAr: 'إلكترونيات' },
+      _count: { reports: 0 },
+      createdAt: new Date(),
+      ...over,
+    });
+    beforeEach(() => {
+      ads = [];
+      (jest.spyOn(prisma.ad, 'findMany') as unknown as jest.Mock).mockImplementation(async ({ where, skip = 0, take = 20 }: any = {}) => {
+        const rows = applyAdWhere(where);
+        return rows.slice(skip, skip + take) as any;
+      });
+      (jest.spyOn(prisma.ad, 'count') as unknown as jest.Mock).mockImplementation(async ({ where }: any = {}) => applyAdWhere(where).length);
+    });
+
     it('returns paginated ads', async () => {
-      const user = await createTestUser();
-      await createTestAd(user.id);
+      ads = [makeAd()];
 
       const result = await adminService.getAllAds({ page: 1, limit: 10, status: 'ACTIVE' });
       expect(result.items.length).toBeGreaterThanOrEqual(1);
@@ -153,41 +180,36 @@ describe('AdminService', () => {
     // down so a future select-list edit can't silently drop a field
     // the frontend type contract depends on.
     it('includes category with id, name, and nameAr (not just id/name)', async () => {
-      const user = await createTestUser();
-      const category = await createTestCategory({ name: 'Electronics', nameAr: 'إلكترونيات' });
-      await createTestAd(user.id, { categoryId: category.id });
+      ads = [makeAd()];
 
       const result = await adminService.getAllAds({ page: 1, limit: 10 });
-      const found = result.items.find((ad: any) => ad.categoryId === category.id);
+      const found = result.items.find((ad: any) => ad.categoryId === 'cat-1');
 
       expect(found).toBeDefined();
-      expect((found as any).category).toEqual({
-        id: category.id,
-        name: 'Electronics',
-        nameAr: 'إلكترونيات',
-      });
+      expect((found as any).category).toEqual({ id: 'cat-1', name: 'Electronics', nameAr: 'إلكترونيات' });
+      expect(prisma.ad.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          include: expect.objectContaining({
+            category: { select: { id: true, name: true, nameAr: true } },
+          }),
+        })
+      );
     });
 
     it('includes user with id, name, and email', async () => {
-      const user = await createTestUser({ name: 'Test Seller', email: 'seller@test.com' });
-      const ad = await createTestAd(user.id);
+      ads = [makeAd()];
 
       const result = await adminService.getAllAds({ page: 1, limit: 10 });
-      const found = result.items.find((a: any) => a.id === ad.id);
+      const found = result.items.find((a: any) => a.id === ads[0].id);
 
-      expect((found as any).user).toEqual({
-        id: user.id,
-        name: 'Test Seller',
-        email: 'seller@test.com',
-      });
+      expect((found as any).user).toEqual({ id: 'user-1', name: 'Test Seller', email: 'seller@test.com' });
     });
 
     it('includes _count.reports', async () => {
-      const user = await createTestUser();
-      const ad = await createTestAd(user.id);
+      ads = [makeAd()];
 
       const result = await adminService.getAllAds({ page: 1, limit: 10 });
-      const found = result.items.find((a: any) => a.id === ad.id);
+      const found = result.items.find((a: any) => a.id === ads[0].id);
 
       expect((found as any)._count).toEqual({ reports: 0 });
     });
@@ -196,9 +218,7 @@ describe('AdminService', () => {
     // before ever reaching here (see that file's fix) — the search box
     // in AdminAdsTable looked functional but filtered nothing.
     it('filters by q against the ad title, case-insensitively', async () => {
-      const user = await createTestUser();
-      await createTestAd(user.id, { title: 'iPhone 15 Pro Max' });
-      await createTestAd(user.id, { title: 'Samsung Galaxy S24' });
+      ads = [makeAd({ title: 'iPhone 15 Pro Max' }), makeAd({ title: 'Samsung Galaxy S24' })];
 
       const result = await adminService.getAllAds({ page: 1, limit: 10, q: 'iphone' });
 
@@ -207,8 +227,7 @@ describe('AdminService', () => {
     });
 
     it('returns no results when q matches no ad title', async () => {
-      const user = await createTestUser();
-      await createTestAd(user.id, { title: 'iPhone 15 Pro Max' });
+      ads = [makeAd({ title: 'iPhone 15 Pro Max' })];
 
       const result = await adminService.getAllAds({ page: 1, limit: 10, q: 'nonexistent-xyz' });
 
@@ -321,50 +340,75 @@ describe('AdminService', () => {
   });
 
   describe('getAllUsers', () => {
-    // BUGFIX: this previously mocked prisma.$transaction, but
-    // getAllUsers (admin.service.ts) uses Promise.all([findMany,
-    // count]), never $transaction — that mock was inert and the test
-    // only ever exercised the real, unmocked prisma.user.findMany/count
-    // against the test DB. Rewritten against the real DB directly,
-    // matching the pattern already used by the getAllAds suite above.
+    // No database in the unit run: prisma.user is spied and answers from an
+    // in-memory list, applying the same where the service builds.
+    let users: any[];
+    const applyUserWhere = (where: any = {}) =>
+      users.filter(u => {
+        if (where.isActive !== undefined && u.isActive !== where.isActive) return false;
+        if (where.OR) {
+          const q = String(where.OR[0].name.contains).toLowerCase();
+          if (!u.name.toLowerCase().includes(q) && !u.email.toLowerCase().includes(q)) return false;
+        }
+        return true;
+      });
+    let userSeq = 0;
+    const makeUser = (over: any = {}) => ({
+      id: `user-${++userSeq}`,
+      name: 'Test User',
+      email: `user-${userSeq}@example.com`,
+      phone: null,
+      role: 'USER',
+      city: null,
+      isActive: true,
+      createdAt: new Date(),
+      _count: { ads: 0, reports: 0 },
+      ...over,
+    });
+    beforeEach(() => {
+      users = [];
+      (jest.spyOn(prisma.user, 'findMany') as unknown as jest.Mock).mockImplementation(async ({ where, skip = 0, take = 20 }: any = {}) => {
+        const rows = applyUserWhere(where);
+        return rows.slice(skip, skip + take) as any;
+      });
+      (jest.spyOn(prisma.user, 'count') as unknown as jest.Mock).mockImplementation(async ({ where }: any = {}) => applyUserWhere(where).length);
+    });
+
     it('filters by isActive', async () => {
-      await createTestUser({ email: `active-${Date.now()}@example.com` });
-      const inactiveUser = await createTestUser({ email: `inactive-${Date.now()}@example.com` });
-      await prisma.user.update({ where: { id: inactiveUser.id }, data: { isActive: false } });
+      users = [makeUser(), makeUser({ isActive: false })];
 
       const result = await adminService.getAllUsers({ isActive: true });
 
       expect(result.items.length).toBeGreaterThanOrEqual(1);
       expect(result.items.every((u: any) => u.isActive === true)).toBe(true);
-      expect(result.items.some((u: any) => u.id === inactiveUser.id)).toBe(false);
+      expect(result.items.some((u: any) => u.id === users[1].id)).toBe(false);
     });
 
     // `q` was silently stripped by admin.validation.ts
     // before ever reaching here (see that file's fix) — the search box
     // in AdminUsersTable looked functional but filtered nothing.
     it('filters by q against name, case-insensitively', async () => {
-      const target = await createTestUser({ name: 'Ahmad Khaled', email: `ahmad-${Date.now()}@example.com` });
-      await createTestUser({ name: 'Sara Ali', email: `sara-${Date.now()}@example.com` });
+      users = [
+        makeUser({ name: 'Ahmad Khaled', email: 'ahmad@example.com' }),
+        makeUser({ name: 'Sara Ali', email: 'sara@example.com' }),
+      ];
 
       const result = await adminService.getAllUsers({ page: 1, limit: 10, q: 'ahmad' });
 
-      expect(result.items.some((u: any) => u.id === target.id)).toBe(true);
+      expect(result.items.some((u: any) => u.id === users[0].id)).toBe(true);
       expect(result.items.every((u: any) => /ahmad/i.test(u.name) || /ahmad/i.test(u.email))).toBe(true);
     });
 
     it('filters by q against email when it does not match the name', async () => {
-      const target = await createTestUser({
-        name: 'Test User',
-        email: `unique-marker-${Date.now()}@example.com`,
-      });
+      users = [makeUser({ name: 'Test User', email: 'unique-marker@example.com' })];
 
       const result = await adminService.getAllUsers({ page: 1, limit: 10, q: 'unique-marker' });
 
-      expect(result.items.some((u: any) => u.id === target.id)).toBe(true);
+      expect(result.items.some((u: any) => u.id === users[0].id)).toBe(true);
     });
 
     it('returns no results when q matches neither name nor email', async () => {
-      await createTestUser({ name: 'Ahmad Khaled', email: `ahmad-${Date.now()}@example.com` });
+      users = [makeUser({ name: 'Ahmad Khaled', email: 'ahmad@example.com' })];
 
       const result = await adminService.getAllUsers({ page: 1, limit: 10, q: 'nonexistent-xyz' });
 

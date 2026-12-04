@@ -1,7 +1,7 @@
 import { adsService } from '../../src/modules/classifieds/ads/ads.service';
 import { adsRepository } from '../../src/modules/classifieds/ads/ads.repository';
 import { favoritesRepository } from '../../src/modules/engagement/favorites/favorites.repository';
-import { uploadImage, deleteImage } from '../../src/config/cloudinary';
+import { uploadImage, deleteImage, deleteMedia } from '../../src/config/cloudinary';
 import { viewsBuffer } from '../../src/shared/buffers/viewsBuffer';
 import { redis } from '../../src/config/redis';
 import { NotFoundError } from '../../src/shared/errors/NotFoundError';
@@ -9,8 +9,8 @@ import { ForbiddenError } from '../../src/shared/errors/ForbiddenError';
 import { BadRequestError } from '../../src/shared/errors/BadRequestError';
 import { AdCreationLockedError } from '../../src/shared/locks/adLock';
 import { ROLES } from '../../src/shared/constants/roles';
-import { createTestUser } from '../helpers/auth.helper';
-import { createTestSellerProfile } from '../helpers/sellerProfile.helper';
+import { sellersRepository } from '../../src/modules/identity/sellers/sellers.repository';
+import { prisma } from '../../src/config/prisma';
 import { requireStoreAccess } from '../../src/modules/commerce/stores/store-members.service';
 
 jest.mock('../../src/modules/classifieds/ads/ads.repository');
@@ -25,6 +25,14 @@ jest.mock('../../src/modules/engagement/favorites/favorites.repository', () => (
 }));
 jest.mock('../../src/config/env', () => ({
   env: {
+    // prisma.ts reads env.database.* at module load (via ads.repository's
+    // transitive import); keep it present alongside the mocked values.
+    database: {
+      url: 'postgresql://localhost:5432/test',
+      connectionLimit: 5,
+      poolTimeoutSeconds: 10,
+      applicationName: 'jest',
+    },
     cloudinary: { cloudName: 'demo' },
     ads: { maxPerUser: 50, imageLockTtlSeconds: 30 },
     locks: {
@@ -46,11 +54,19 @@ jest.mock('../../src/config/env', () => ({
       refreshExpiresInSeconds: 7 * 24 * 60 * 60,
     },
     rateLimit: { disabled: true },
+    // rateLimit.middleware reads env.redisServices.rateLimitUrl at module
+    // load (transitively imported via blocked-users -> sellers.service).
+    redisServices: { rateLimitUrl: '', cacheUrl: '' },
   },
 }));
 jest.mock('../../src/config/cloudinary', () => ({
   uploadImage: jest.fn(),
   deleteImage: jest.fn(),
+  // Cleanup now flows through deleteCloudinaryAsset -> deleteMedia
+  // (cloudinaryHelpers.ts); deleteImage is no longer on that path.
+  // deleteMedia must resolve: a rejection defers to
+  // queueCloudinaryAssetCleanup, which writes to the database.
+  deleteMedia: jest.fn().mockResolvedValue(undefined),
 }));
 jest.mock('../../src/shared/buffers/viewsBuffer', () => ({
   viewsBuffer: { increment: jest.fn().mockResolvedValue(undefined) },
@@ -72,14 +88,49 @@ describe('AdsService', () => {
   describe('createAd', () => {
     let userId: string;
 
-    beforeEach(async () => {
-      // createAd's transaction path calls tx.ad.create() directly
-      // against the real (unmocked) prisma client — a fake hardcoded
-      // string ID would violate the ads_userId_fkey constraint.
-      userId = (await createTestUser({ email: `ads-test-${Date.now()}-${Math.random()}@example.com` })).id;
-      await createTestSellerProfile(userId);
+    // No database in the unit run. createAd's transaction path calls
+    // prisma.$transaction(tx => tx.ad.create(...)) directly, so the
+    // transaction and the seller-profile lookup are stubbed here: a fake
+    // tx answers ad.create/outboxEvent.create/$queryRaw, and
+    // sellersRepository.findByUserId returns an active profile.
+    let adSeq = 0;
+    beforeEach(() => {
+      userId = `ads-user-${Date.now()}-${Math.random()}`;
+      (jest.spyOn(sellersRepository, 'findByUserId') as unknown as jest.Mock).mockResolvedValue({
+        id: 'seller-profile-1',
+        userId,
+        suspended: false,
+      });
+      const fakeTx = {
+        ad: {
+          create: jest.fn(async ({ data }: any) => {
+            if (data.categoryId === 'nonexistent-category-id') {
+              const err: any = new Error('Foreign key constraint violated: ads_categoryId_fkey');
+              err.code = 'P2003';
+              throw err;
+            }
+            return {
+              id: `ad-${++adSeq}`,
+              ...data,
+              user: { id: data.userId, name: 'Test User', city: null, avatarUrl: null },
+              category: null,
+              store: null,
+            };
+          }),
+        },
+        outboxEvent: { create: jest.fn(async () => ({})) },
+        $queryRaw: jest.fn(async () => [{ snapshotAt: new Date() }]),
+      };
+      (jest.spyOn(prisma, '$transaction') as unknown as jest.Mock).mockImplementation(
+        async (cb: any) => cb(fakeTx)
+      );
       // Default: user is well under the cap unless a test overrides this.
       (adsRepository.countActiveByUserId as jest.Mock).mockResolvedValue(0);
+    });
+
+    afterEach(() => {
+      (sellersRepository.findByUserId as jest.Mock).mockRestore?.();
+      (prisma.$transaction as jest.Mock).mockRestore?.();
     });
 
     it('uploads images in parallel and creates ad', async () => {
@@ -146,7 +197,7 @@ describe('AdsService', () => {
         )
       ).rejects.toThrow();
 
-      expect(deleteImage).toHaveBeenCalledWith('classifieds/ads/img');
+      expect(deleteMedia).toHaveBeenCalledWith('classifieds/ads/img', 'image');
     });
 
     // coverage
@@ -324,14 +375,22 @@ describe('AdsService', () => {
 
     it('soft-invalidates after createAd: the stale list is served once, then refreshed in the background (FIX ADS-CACHE-SWR-01)', async () => {
       const query = makeQuery();
-      // createAd's transaction path calls tx.ad.create() directly against
-      // the real (unmocked) prisma client — a fake hardcoded 'user-1'
-      // string violates the ads_userId_fkey constraint. adsRepository.create
-      // is never called on this path either, so mocking it did nothing.
-      const { id: realUserId } = await createTestUser({
-        email: `ads-cache-test-${Date.now()}-${Math.random()}@example.com`,
+      // No database in the unit run: a fake user id plus the same
+      // sellersRepository/$transaction stubs used by the createAd suite.
+      const realUserId = `ads-cache-user-${Date.now()}-${Math.random()}`;
+      (jest.spyOn(sellersRepository, 'findByUserId') as unknown as jest.Mock).mockResolvedValue({
+        id: 'seller-profile-swr',
+        userId: realUserId,
+        suspended: false,
       });
-      await createTestSellerProfile(realUserId);
+      const fakeTx = {
+        ad: { create: jest.fn(async ({ data }: any) => ({ id: 'ad-swr-1', ...data, user: null, category: null, store: null })) },
+        outboxEvent: { create: jest.fn(async () => ({})) },
+        $queryRaw: jest.fn(async () => [{ snapshotAt: new Date() }]),
+      };
+      (jest.spyOn(prisma, '$transaction') as unknown as jest.Mock).mockImplementation(
+        async (cb: any) => cb(fakeTx)
+      );
       (adsRepository.findMany as jest.Mock).mockResolvedValue({ ads: [mockAd], total: 1 });
       (adsRepository.countActiveByUserId as jest.Mock).mockResolvedValue(0);
       (uploadImage as jest.Mock).mockResolvedValue({ url: 'https://example.com/x.jpg', publicId: 'x' });
@@ -556,13 +615,15 @@ describe('AdsService', () => {
       (adsRepository.removeImage as jest.Mock).mockResolvedValue(mockAd);
 
       await adsService.removeImage('ad-1', 'user-1', ROLES.USER, adWithTwoImages.images[0]);
-      expect(deleteImage).toHaveBeenCalled();
+      expect(deleteMedia).toHaveBeenCalled();
     });
 
     it('continues when cloudinary delete fails', async () => {
       const adWithTwoImages = { ...mockAd, images: [...mockAd.images, 'https://res.cloudinary.com/demo/image/upload/v1/ads/photo2.jpg'] };
       (adsRepository.findById as jest.Mock).mockResolvedValue(adWithTwoImages);
-      (deleteImage as jest.Mock).mockRejectedValue(new Error('Cloudinary error'));
+      // deleteCloudinaryAsset catches a deleteMedia rejection and defers to
+      // the durable cleanup queue; the ad update must proceed either way.
+      (deleteMedia as jest.Mock).mockRejectedValueOnce(new Error('Cloudinary error'));
       (adsRepository.removeImage as jest.Mock).mockResolvedValue(mockAd);
 
       await expect(

@@ -5,6 +5,7 @@ import { serviceProvidersRepository } from '../../src/modules/services/service-p
 import { serviceRequestsRepository } from '../../src/modules/services/service-requests/service-requests.repository';
 import { serviceTypesRepository } from '../../src/modules/services/service-types/service-types.repository';
 import { blockedUsersService } from '../../src/modules/trust/blocked-users';
+import { providerSchedulingService } from '../../src/modules/services/service-providers/provider-scheduling';
 import { redis } from '../../src/config/redis';
 import { notificationEvents } from '../../src/modules/engagement/notifications/notifications.service';
 import { NotFoundError } from '../../src/shared/errors/NotFoundError';
@@ -59,6 +60,9 @@ describe('appointmentsService', () => {
     (notificationEvents.onServiceRequestStatusChanged as jest.Mock).mockResolvedValue(null);
     (notificationEvents.onAppointmentChanged as jest.Mock).mockResolvedValue(null);
     (redis as any).__clear();
+    // Day-off / capacity lookups hit Prisma directly; no database in the unit run.
+    jest.spyOn(providerSchedulingService, 'isDayOff').mockResolvedValue(false);
+    jest.spyOn(providerSchedulingService, 'countDayBookings').mockResolvedValue(0);
     (sellersRepository.findByUserId as jest.Mock).mockResolvedValue(sellerProfile);
     (serviceProvidersRepository.findBySellerProfileId as jest.Mock).mockResolvedValue(provider);
     (blockedUsersService.isBlockedEitherDirection as jest.Mock).mockResolvedValue(false);
@@ -155,7 +159,9 @@ describe('appointmentsService', () => {
         'req-1',
         'Plumbing',
         'booked',
-        mockAppointment.scheduledStart
+        mockAppointment.scheduledStart,
+        'customer',
+        mockAppointment.id
       );
     });
 
@@ -192,6 +198,7 @@ describe('appointmentsService', () => {
         scheduledStart: input.scheduledStart,
         scheduledEnd: input.scheduledEnd,
         notes: undefined,
+        depositAmount: null,
       });
     });
 
@@ -441,7 +448,9 @@ describe('appointmentsService', () => {
         'req-1',
         'Plumbing',
         'cancelled',
-        mockAppointment.scheduledStart
+        mockAppointment.scheduledStart,
+        'customer',
+        mockAppointment.id
       );
     });
 
@@ -463,7 +472,8 @@ describe('appointmentsService', () => {
       expect(appointmentsRepository.updateStatus).not.toHaveBeenCalled();
     });
 
-    it('does not notify for COMPLETED or NO_SHOW even when linked to a request', async () => {
+    it('notifies with kind completed/no_show for COMPLETED or NO_SHOW when linked to a request', async () => {
+      // Source now notifies on every status change; kind maps COMPLETED->completed, NO_SHOW->no_show.
       (appointmentsRepository.findById as jest.Mock).mockResolvedValue({ ...mockAppointment, requestId: 'req-1' });
       (appointmentsRepository.updateStatus as jest.Mock).mockResolvedValue({
         ...mockAppointment,
@@ -474,7 +484,15 @@ describe('appointmentsService', () => {
       await appointmentsService.updateAppointmentStatus(userId, 'appt-1', 'COMPLETED');
       await new Promise((resolve) => setImmediate(resolve));
 
-      expect(notificationEvents.onAppointmentChanged).not.toHaveBeenCalled();
+      expect(notificationEvents.onAppointmentChanged).toHaveBeenCalledWith(
+        'customer-1',
+        'req-1',
+        'Plumbing',
+        'completed',
+        mockAppointment.scheduledStart,
+        'customer',
+        mockAppointment.id
+      );
     });
   });
 
