@@ -1,5 +1,4 @@
 import express, { Express, Request, RequestHandler, Response } from 'express';
-import { redis } from '../../src/config/redis';
 import request from 'supertest';
 import {
   uploadMiddleware,
@@ -14,6 +13,28 @@ import {
   validWebpBuffer,
   invalidImageBuffer,
 } from '../helpers/fileSignature.helper';
+
+// The real semaphore is a Redis Lua script shared across replicas, which the unit-test Redis
+// double cannot run. This in-memory stand-in keeps the same contract (3 leases, release frees one)
+// so the middleware's capacity handling is still exercised end to end.
+const mockLeases = { held: 0 };
+jest.mock('../../src/shared/locks/distributedSemaphore', () => ({
+  MEDIA_UPLOAD_GLOBAL_CONCURRENCY: 3,
+  acquireMediaUploadLease: jest.fn(async () => {
+    if (mockLeases.held >= 3) return null;
+    mockLeases.held += 1;
+    let released = false;
+    return {
+      release: async () => {
+        if (!released) {
+          released = true;
+          mockLeases.held -= 1;
+        }
+      },
+      extend: async () => true,
+    };
+  }),
+}));
 
 /**
  * Coverage for upload.middleware.ts — this is a security-relevant
@@ -81,7 +102,8 @@ describe('upload.middleware', () => {
         });
       };
 
-      const firstThree = [makeUpload(), makeUpload(), makeUpload()];
+      // supertest requests are lazy thenables: attach .then() so they are actually sent now.
+      const firstThree = [makeUpload(), makeUpload(), makeUpload()].map(upload => upload.then(response => response));
       await threeArrived;
       const overflow = await makeUpload();
       expect(overflow.status).toBe(503);
@@ -93,7 +115,7 @@ describe('upload.middleware', () => {
       // The request-finish cleanup must release all three leases so later uploads
       // are not stuck behind a stale capacity reservation.
       await new Promise(resolve => setImmediate(resolve));
-      expect(await redis.zcard('marketplat:media-upload-semaphore:v1')).toBe(0);
+      expect(mockLeases.held).toBe(0);
     });
   });
 

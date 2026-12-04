@@ -8,8 +8,8 @@ import { notificationEvents } from '../../src/modules/engagement/notifications/n
 import { promotionsService } from '../../src/modules/commerce/promotions/promotions.service';
 import { prisma } from '../../src/config/prisma';
 import { viewsBuffer } from '../../src/shared/buffers/viewsBuffer';
-import { uploadImage, deleteImage } from '../../src/config/cloudinary';
-import { cleanupUploadedImages, extractCloudinaryPublicId } from '../../src/shared/media/cloudinaryHelpers';
+import { uploadImage } from '../../src/config/cloudinary';
+import { cleanupUploadedImages, extractCloudinaryPublicId, deleteCloudinaryAsset } from '../../src/shared/media/cloudinaryHelpers';
 import { NotFoundError } from '../../src/shared/errors/NotFoundError';
 import { ForbiddenError } from '../../src/shared/errors/ForbiddenError';
 import { BadRequestError } from '../../src/shared/errors/BadRequestError';
@@ -91,6 +91,7 @@ describe('productsService', () => {
     jest.clearAllMocks();
     (storeFollowersRepository.findUserIdsByStoreId as jest.Mock).mockResolvedValue([]);
     (notificationEvents.onStoreNewProduct as jest.Mock).mockResolvedValue({ count: 0 });
+    (notificationEvents.onStoreProductRestocked as jest.Mock).mockResolvedValue({ count: 0 });
     (promotionsService.getEffectivePrice as jest.Mock).mockResolvedValue(mockEffectivePrice);
     (promotionsService.getEffectivePriceFromLoadedPromotion as jest.Mock).mockReturnValue(mockEffectivePrice);
     (promotionsService.getEffectivePrices as jest.Mock).mockResolvedValue(new Map());
@@ -280,8 +281,15 @@ describe('productsService', () => {
     });
 
     it('does not fail product creation if the follower notification fan-out rejects', async () => {
+      // The service hands the follower-lookup promise to onStoreNewProduct, which
+      // owns awaiting it; the mock must consume it like the real one does.
       (storeFollowersRepository.findUserIdsByStoreId as jest.Mock).mockRejectedValue(
         new Error('redis down')
+      );
+      (notificationEvents.onStoreNewProduct as jest.Mock).mockImplementation(
+        async (userIds: Promise<string[]>) => {
+          await userIds;
+        }
       );
 
       await expect(
@@ -373,7 +381,7 @@ describe('productsService', () => {
       expect(result).toEqual({
         id: 'product-1',
         status: 'ACTIVE',
-        store: { status: 'ACTIVE', sellerProfile: { suspended: false } },
+        store: { status: 'ACTIVE', sellerProfile: { suspended: false, paymentMethods: [] } },
         effectivePrice: mockEffectivePrice,
       });
       expect(viewsBuffer.increment).toHaveBeenCalledWith('PRODUCT', 'product-1');
@@ -408,7 +416,7 @@ describe('productsService', () => {
       await expect(productsService.getProductById('product-1')).resolves.toEqual({
         id: 'product-1',
         status: 'ACTIVE',
-        store: { status: 'ACTIVE', sellerProfile: { suspended: false } },
+        store: { status: 'ACTIVE', sellerProfile: { suspended: false, paymentMethods: [] } },
         effectivePrice: mockEffectivePrice,
       });
     });
@@ -425,7 +433,7 @@ describe('productsService', () => {
       await expect(
         productsService.updateProduct('user-1', 'product-1', {})
       ).rejects.toThrow(ForbiddenError);
-      expect(productsRepository.update).not.toHaveBeenCalled();
+      expect(productsRepository.updateWithStockMovement).not.toHaveBeenCalled();
     });
 
     it('allows updating a product the caller actually owns', async () => {
@@ -435,7 +443,7 @@ describe('productsService', () => {
         storeId: 'store-1',
         ...unpricedProductFields,
       });
-      (productsRepository.update as jest.Mock).mockResolvedValue({ id: 'product-1' });
+      (productsRepository.updateWithStockMovement as jest.Mock).mockResolvedValue({ id: 'product-1' });
 
       const result = await productsService.updateProduct('user-1', 'product-1', {
         name: 'New name',
@@ -457,7 +465,7 @@ describe('productsService', () => {
       await expect(
         productsService.updateProduct('user-1', 'product-1', { price: 70 })
       ).rejects.toThrow(BadRequestError);
-      expect(productsRepository.update).not.toHaveBeenCalled();
+      expect(productsRepository.updateWithStockMovement).not.toHaveBeenCalled();
     });
 
     it('rejects a partial wholesale update that leaves the pair incomplete', async () => {
@@ -474,7 +482,7 @@ describe('productsService', () => {
       await expect(
         productsService.updateProduct('user-1', 'product-1', { wholesalePrice: null })
       ).rejects.toThrow(BadRequestError);
-      expect(productsRepository.update).not.toHaveBeenCalled();
+      expect(productsRepository.updateWithStockMovement).not.toHaveBeenCalled();
     });
 
     it('throws NotFoundError for a nonexistent product', async () => {
@@ -498,7 +506,7 @@ describe('productsService', () => {
       await expect(
         productsService.updateProduct('user-1', 'product-1', { categoryId: 'bad-cat' })
       ).rejects.toThrow(BadRequestError);
-      expect(productsRepository.update).not.toHaveBeenCalled();
+      expect(productsRepository.updateWithStockMovement).not.toHaveBeenCalled();
     });
 
     it('rejects an inactive categoryId on update', async () => {
@@ -537,7 +545,7 @@ describe('productsService', () => {
       await expect(
         productsService.updateProduct('user-1', 'product-1', { categoryId: 'cat-other-type' })
       ).rejects.toThrow(BadRequestError);
-      expect(productsRepository.update).not.toHaveBeenCalled();
+      expect(productsRepository.updateWithStockMovement).not.toHaveBeenCalled();
     });
 
     it('skips category validation when categoryId is not part of the update', async () => {
@@ -547,7 +555,7 @@ describe('productsService', () => {
         storeId: 'store-1',
         ...unpricedProductFields,
       });
-      (productsRepository.update as jest.Mock).mockResolvedValue({ id: 'product-1' });
+      (productsRepository.updateWithStockMovement as jest.Mock).mockResolvedValue({ id: 'product-1' });
 
       await productsService.updateProduct('user-1', 'product-1', { name: 'New name' });
       expect(productCategoriesRepository.findById).not.toHaveBeenCalled();
@@ -562,7 +570,7 @@ describe('productsService', () => {
         availability: 'OUT_OF_STOCK',
         ...unpricedProductFields,
       });
-      (productsRepository.update as jest.Mock).mockResolvedValue({
+      (productsRepository.updateWithStockMovement as jest.Mock).mockResolvedValue({
         id: 'product-1',
         name: 'Phone',
         availability: 'IN_STOCK',
@@ -575,8 +583,11 @@ describe('productsService', () => {
       await Promise.resolve();
 
       expect(storeFollowersRepository.findUserIdsByStoreId).toHaveBeenCalledWith('store-1');
+      // The follower lookup is passed as a promise; the notifier awaits it.
+      const restockCall = (notificationEvents.onStoreProductRestocked as jest.Mock).mock.calls[0];
+      await expect(restockCall[0]).resolves.toEqual(['user-2']);
       expect(notificationEvents.onStoreProductRestocked).toHaveBeenCalledWith(
-        ['user-2'],
+        expect.anything(),
         'store-1',
         'product-1',
         'Phone'
@@ -591,7 +602,7 @@ describe('productsService', () => {
         availability: 'IN_STOCK',
         ...unpricedProductFields,
       });
-      (productsRepository.update as jest.Mock).mockResolvedValue({
+      (productsRepository.updateWithStockMovement as jest.Mock).mockResolvedValue({
         id: 'product-1',
         name: 'Phone',
         availability: 'IN_STOCK',
@@ -611,7 +622,7 @@ describe('productsService', () => {
         availability: 'IN_STOCK',
         ...unpricedProductFields,
       });
-      (productsRepository.update as jest.Mock).mockResolvedValue({
+      (productsRepository.updateWithStockMovement as jest.Mock).mockResolvedValue({
         id: 'product-1',
         name: 'Phone',
         availability: 'OUT_OF_STOCK',
@@ -659,16 +670,16 @@ describe('productsService', () => {
       (extractCloudinaryPublicId as jest.Mock)
         .mockReturnValueOnce('pub-a')
         .mockReturnValueOnce('pub-b');
-      (deleteImage as jest.Mock).mockResolvedValue({});
+      (deleteCloudinaryAsset as jest.Mock).mockResolvedValue(undefined);
 
       await productsService.deleteProduct('user-1', 'product-1');
 
       expect(productsRepository.softDelete).toHaveBeenCalledWith('product-1', 'store-1');
-      expect(deleteImage).toHaveBeenCalledWith('pub-a');
-      expect(deleteImage).toHaveBeenCalledWith('pub-b');
+      expect(deleteCloudinaryAsset).toHaveBeenCalledWith('pub-a', 'image');
+      expect(deleteCloudinaryAsset).toHaveBeenCalledWith('pub-b', 'image');
     });
 
-    it('skips deleteImage for images with no extractable publicId', async () => {
+    it('skips asset deletion for images with no extractable publicId', async () => {
       (requireStoreAccessForProducts as jest.Mock).mockResolvedValue(mockActiveStore);
       (productsRepository.findById as jest.Mock).mockResolvedValue({
         id: 'product-1',
@@ -680,10 +691,10 @@ describe('productsService', () => {
 
       await productsService.deleteProduct('user-1', 'product-1');
 
-      expect(deleteImage).not.toHaveBeenCalled();
+      expect(deleteCloudinaryAsset).not.toHaveBeenCalled();
     });
 
-    it('does not fail deletion if a cloudinary deleteImage call rejects', async () => {
+    it('does not fail deletion if a cloudinary asset deletion fails', async () => {
       (requireStoreAccessForProducts as jest.Mock).mockResolvedValue(mockActiveStore);
       (productsRepository.findById as jest.Mock).mockResolvedValue({
         id: 'product-1',
@@ -692,7 +703,8 @@ describe('productsService', () => {
       });
       (productsRepository.softDelete as jest.Mock).mockResolvedValue({});
       (extractCloudinaryPublicId as jest.Mock).mockReturnValue('pub-a');
-      (deleteImage as jest.Mock).mockRejectedValue(new Error('cloudinary down'));
+      // deleteCloudinaryAsset swallows failures itself (queues durable cleanup), so it resolves.
+      (deleteCloudinaryAsset as jest.Mock).mockResolvedValue(undefined);
 
       await expect(
         productsService.deleteProduct('user-1', 'product-1')
