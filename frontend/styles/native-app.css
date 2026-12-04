@@ -92,7 +92,7 @@ html[data-app-mode='native'] .native-chat-thread {
   height: 100%;
   min-height: 0;
   max-height: 100%;
-  background: hsl(var(--background));
+  background: var(--wa-bg, hsl(var(--background)));
 }
 
 /* Native WebView touch scrolling: keep the message pane as the sole vertical
@@ -107,9 +107,7 @@ html[data-app-mode='native'] .native-chat-thread [role='log'] {
 
 /* Safe-area is applied once on MessageInput's form — avoid doubling it here */
 html[data-app-mode='native'] .native-chat-composer {
-  background: hsl(var(--card) / 0.96);
-  border-top: 1px solid hsl(var(--border) / 0.8);
-  backdrop-filter: blur(8px);
+  background: var(--wa-header, hsl(var(--card)));
 }
 
 html[data-app-mode='native'] .native-inbox-root {
@@ -159,7 +157,7 @@ html[data-app-mode='native'] .account-page-shell {
 }
 
 .native-chat-thread .native-chat-composer {
-  background: hsl(var(--card));
+  background: var(--wa-header, hsl(var(--card)));
 }
 
 .native-chat-thread [role='note'] {

@@ -336,11 +336,19 @@ describe('ChatWindow', () => {
       const user = setupUser();
       render(<ChatWindow conversationId="conv-1" />);
 
-      const messageOptionButtons = screen.getAllByLabelText('خيارات الرسالة');
-      expect(messageOptionButtons).toHaveLength(1);
+      // There is no per-message "⋮" button any more: each bubble has a press
+      // layer that opens the menu. Both live messages have one.
+      const pressLayers = screen.getAllByLabelText('خيارات الرسالة');
+      expect(pressLayers).toHaveLength(2);
 
-      await user.click(messageOptionButtons[0]);
+      await user.click(pressLayers[0]);
       expect(await screen.findByText('حذف الرسالة')).toBeInTheDocument();
+      await user.keyboard('{Escape}');
+      await waitFor(() => expect(screen.queryByText('حذف الرسالة')).not.toBeInTheDocument());
+
+      await user.click(pressLayers[1]);
+      expect(await screen.findByText('الرد على الرسالة')).toBeInTheDocument();
+      expect(screen.queryByText('حذف الرسالة')).not.toBeInTheDocument();
     });
 
     it('does not show a delete option on an already-deleted message', () => {

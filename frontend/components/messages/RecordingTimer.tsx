@@ -1,7 +1,6 @@
 'use client';
 
 import { memo, useEffect, useState } from 'react';
-import { Radio } from 'lucide-react';
 
 interface Props {
   startedAt: number | null;
@@ -38,17 +37,10 @@ export const RecordingTimer = memo(function RecordingTimer({ startedAt }: Props)
   }, [startedAt]);
 
   return (
-    <div
-      className="flex min-h-10 items-center gap-2 rounded-2xl border border-destructive/15 bg-destructive/5 px-2.5 text-xs font-medium tabular-nums text-destructive"
-      aria-live="polite"
-    >
-      <Radio className="h-3.5 w-3.5 animate-pulse" aria-hidden />
-      <span className="flex items-end gap-0.5" aria-hidden>
-        <i className="h-2 w-0.5 rounded-full bg-current animate-pulse" />
-        <i className="h-3.5 w-0.5 rounded-full bg-current animate-pulse [animation-delay:120ms]" />
-        <i className="h-2.5 w-0.5 rounded-full bg-current animate-pulse [animation-delay:240ms]" />
-      </span>
+    <div className="flex min-w-0 flex-1 items-center gap-2 text-base tabular-nums text-[var(--wa-text)]" aria-live="polite" role="status">
+      <span className="h-2.5 w-2.5 shrink-0 animate-pulse rounded-full bg-red-500" aria-hidden />
       <span>{formatRecordingTime(seconds)}</span>
+      <span className="ms-2 truncate text-xs text-[var(--wa-meta)]">جارٍ التسجيل…</span>
     </div>
   );
 });

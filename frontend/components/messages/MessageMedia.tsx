@@ -1,12 +1,13 @@
 'use client';
 
 import dynamic from 'next/dynamic';
-import { memo, useEffect, useRef, useState } from 'react';
+import { memo, useEffect, useRef, useState, type ReactNode } from 'react';
 import { SafeImg } from '@/components/shared/ui/SafeImg';
 import { cn } from '@/lib/utils';
 import { getThumbnailUrl } from '@/lib/cloudinary';
 import { splitMessageBody } from '@/lib/messageUtils';
 import { conversationsApi } from '@/api/conversations.api';
+import { FileText, Mic, Camera } from 'lucide-react';
 import { Spinner } from '@/components/ui/spinner';
 import { MessageImageViewer } from './MessageImageViewer';
 import type { DisplayMessage } from './messageTypes';
@@ -18,9 +19,15 @@ const MediaDownloadButton = dynamic(
   () => import('./MediaDownloadButton').then((module) => module.MediaDownloadButton),
 );
 
-type Props = { message: DisplayMessage; conversationId: string; isMine: boolean };
+type Props = {
+  message: DisplayMessage;
+  conversationId: string;
+  isMine: boolean;
+  /** Time + ticks. Rendered inside the text, over the image, or under media-only bubbles. */
+  meta?: ReactNode;
+};
 
-export const MessageMedia = memo(function MessageMedia({ message, conversationId, isMine }: Props) {
+export const MessageMedia = memo(function MessageMedia({ message, conversationId, isMine, meta }: Props) {
   const [imagePreviewOpen, setImagePreviewOpen] = useState(false);
   const [useOriginalThumbnail, setUseOriginalThumbnail] = useState(false);
   const [filePreviewOpen, setFilePreviewOpen] = useState(false);
@@ -104,22 +111,42 @@ export const MessageMedia = memo(function MessageMedia({ message, conversationId
     if (!filePreviewUrl && !filePreviewLoading) void loadPdfPreview();
   }
 
-  if (message.deletedAt) return <p className="whitespace-pre-wrap break-words">تم حذف هذه الرسالة</p>;
+  const hasText = Boolean(message.body && message.body !== '📷' && message.body !== '🎤 رسالة صوتية');
+  const hasImage = Boolean(message.imageUrl || message.clientHasImage);
+  const hasAnyMedia = hasImage || Boolean(message.audioUrl || message.fileUrl || message.clientHasAudio || message.clientHasFile);
+  // Image without a caption: the time sits on top of the picture.
+  const metaOnImage = hasImage && !hasText && !message.audioUrl && !message.fileUrl;
+
+  if (message.deletedAt) {
+    return (
+      <div className="relative">
+        <p className="wa-text">
+          <span className="opacity-80">تم حذف هذه الرسالة</span>
+          <span className="wa-spacer" aria-hidden />
+        </p>
+        {meta && <span className="wa-meta">{meta}</span>}
+      </div>
+    );
+  }
+
+  const bodyNodes = hasText && message.body
+    ? splitMessageBody(message.body).map((part, i) => part.type === 'link' && part.href
+      ? <a key={i} href={part.href} target="_blank" rel="noopener noreferrer" className="text-[#53bdeb] underline underline-offset-2" onClick={(e) => e.stopPropagation()}>{part.value}</a>
+      : <span key={i}>{part.value}</span>)
+    : null;
+
   return (
     <>
-      {(message.isPinned || message.isStarredByMe) && (
-        <div className={cn('mb-1.5 flex items-center gap-1 text-2xs', isMine ? 'text-primary-foreground/80' : 'text-muted-foreground')}>
-          {message.isPinned && <><span aria-hidden>📌</span><span>مثبتة</span></>}
-          {message.isPinned && message.isStarredByMe && <span>·</span>}
-          {message.isStarredByMe && <><span aria-hidden>⭐</span><span>مميزة</span></>}
+      {message.audioUrl && (
+        <div className="mb-0.5 min-w-[13.5rem]">
+          <VoiceMessagePlayer src={message.audioUrl} variant={isMine ? 'mine' : 'theirs'} />
         </div>
       )}
-      {message.audioUrl && <div className="mb-2"><VoiceMessagePlayer src={message.audioUrl} variant={isMine ? 'mine' : 'theirs'} /><MediaDownloadButton conversationId={conversationId} messageId={message.id} kind="audio" label="تحميل التسجيل" className="mt-1" /></div>}
       {message.imageUrl && (
-        <div className="mb-2 max-w-full space-y-1.5">
+        <div className="relative max-w-full">
           <button
             type="button"
-            className="block max-w-full cursor-zoom-in overflow-hidden rounded-xl bg-transparent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
+            className="block max-w-full cursor-pointer overflow-hidden rounded-[6px] bg-transparent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--wa-accent)]"
             onClick={(event) => {
               event.stopPropagation();
               setImagePreviewOpen(true);
@@ -133,12 +160,10 @@ export const MessageMedia = memo(function MessageMedia({ message, conversationId
               onError={() => {
                 if (!useOriginalThumbnail) setUseOriginalThumbnail(true);
               }}
-              className="block aspect-[4/3] h-auto w-full max-w-[384px] rounded-xl bg-muted/40 object-contain"
+              className="block max-h-[22rem] min-h-[8rem] w-full min-w-[12rem] max-w-[min(100%,20rem)] rounded-[6px] bg-black/10 object-cover"
             />
           </button>
-          <div className="flex items-center gap-1">
-            <MediaDownloadButton conversationId={conversationId} messageId={message.id} kind="image" fileName={undefined} label="تحميل الصورة" className="h-8 min-h-8 px-2" />
-          </div>
+          {metaOnImage && meta && <span className="pointer-events-none absolute bottom-1.5 end-1.5">{meta}</span>}
           {imagePreviewOpen && (
             <MessageImageViewer
               images={[{ id: message.id, imageUrl: message.imageUrl, alt: 'صورة مرفقة في المحادثة' }]}
@@ -151,22 +176,22 @@ export const MessageMedia = memo(function MessageMedia({ message, conversationId
         </div>
       )}
       {message.fileUrl && (
-        <div className="mb-2 max-w-[min(100%,22rem)] space-y-2 rounded-xl border border-border/70 bg-muted/30 p-3">
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">📎</div>
+        <div className="mb-0.5 w-[min(100%,18rem)] min-w-[13rem] space-y-1.5 rounded-md bg-black/[0.06] p-2 dark:bg-white/[0.06]">
+          <div className="flex items-center gap-2.5">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[var(--wa-accent)]/15 text-[var(--wa-accent-strong)] dark:text-[var(--wa-accent)]"><FileText className="h-5 w-5" aria-hidden /></div>
             <div className="min-w-0 flex-1">
-              <p className="truncate text-xs font-semibold" title={message.fileName ?? undefined}>{message.fileName ?? 'ملف مرفق'}</p>
-              {message.fileSize ? <p className="text-2xs text-muted-foreground">{message.fileSize < 1048576 ? `${Math.round(message.fileSize / 1024)} KB` : `${(message.fileSize / 1048576).toFixed(1)} MB`}</p> : null}
+              <p className="truncate text-[13px] font-medium" title={message.fileName ?? undefined}>{message.fileName ?? 'ملف مرفق'}</p>
+              {message.fileSize ? <p className="text-2xs text-[var(--wa-meta)]">{message.fileSize < 1048576 ? `${Math.round(message.fileSize / 1024)} KB` : `${(message.fileSize / 1048576).toFixed(1)} MB`}</p> : null}
             </div>
           </div>
-          <div className="flex flex-wrap items-center gap-1 border-t border-border/60 pt-2">
-            <a href={message.fileUrl} target="_blank" rel="noopener noreferrer" className="rounded-lg px-2 py-1.5 text-xs font-medium text-primary hover:bg-muted" onClick={(e) => e.stopPropagation()}>فتح الملف</a>
+          <div className="flex flex-wrap items-center justify-center gap-1 border-t border-[var(--wa-divider)] pt-1">
+            <a href={message.fileUrl} target="_blank" rel="noopener noreferrer" className="rounded-md px-2 py-1.5 text-xs font-semibold text-[var(--wa-accent-strong)] hover:bg-black/5 dark:text-[var(--wa-accent)] dark:hover:bg-white/10" onClick={(e) => e.stopPropagation()}>فتح الملف</a>
             {isPdf && (
-              <button type="button" onClick={togglePdfPreview} className="rounded-lg px-2 py-1.5 text-xs font-medium text-primary hover:bg-muted" aria-expanded={filePreviewOpen}>
+              <button type="button" onClick={togglePdfPreview} className="rounded-md px-2 py-1.5 text-xs font-semibold text-[var(--wa-accent-strong)] hover:bg-black/5 dark:text-[var(--wa-accent)] dark:hover:bg-white/10" aria-expanded={filePreviewOpen}>
                 {filePreviewOpen ? 'إخفاء المعاينة' : 'معاينة داخل المحادثة'}
               </button>
             )}
-            <MediaDownloadButton conversationId={conversationId} messageId={message.id} kind="file" fileName={message.fileName} label="تحميل الملف" className="h-8 min-h-8 px-2" />
+            <MediaDownloadButton conversationId={conversationId} messageId={message.id} kind="file" fileName={message.fileName} label="تحميل الملف" className="h-8 min-h-8 px-2 text-[var(--wa-accent-strong)] dark:text-[var(--wa-accent)]" />
           </div>
           {isPdf && filePreviewOpen && (
             <div className="space-y-2" aria-live="polite">
@@ -195,10 +220,25 @@ export const MessageMedia = memo(function MessageMedia({ message, conversationId
           )}
         </div>
       )}
-      {!message.imageUrl && message.clientHasImage && <div className="mb-2 flex h-28 max-w-[12rem] items-center justify-center rounded-xl bg-muted/80 text-2xl" aria-label="صورة بانتظار الإرسال">📷</div>}
-      {!message.fileUrl && message.clientHasFile && <div className="mb-2 flex min-w-[12rem] items-center gap-2 rounded-xl bg-muted/80 px-3 py-2 text-sm"><span aria-hidden>📎</span><span className="truncate">{message.clientFileName ?? 'ملف'}</span></div>}
-      {!message.audioUrl && message.clientHasAudio && <div className="mb-2 flex min-w-[12rem] items-center gap-2 rounded-xl bg-muted/80 px-3 py-2 text-sm" aria-label="رسالة صوتية بانتظار الإرسال"><span aria-hidden>🎤</span><span>رسالة صوتية</span></div>}
-      <p className="whitespace-pre-wrap break-words">{message.body && message.body !== '📷' && message.body !== '🎤 رسالة صوتية' ? splitMessageBody(message.body).map((part, i) => part.type === 'link' && part.href ? <a key={i} href={part.href} target="_blank" rel="noopener noreferrer" className={cn('underline underline-offset-2', isMine ? 'text-primary-foreground/95' : 'text-primary')} onClick={(e) => e.stopPropagation()}>{part.value}</a> : <span key={i}>{part.value}</span>) : null}</p>
+      {!message.imageUrl && message.clientHasImage && (
+        <div className="relative mb-0.5 flex h-28 w-[12rem] items-center justify-center rounded-md bg-black/10 text-[var(--wa-meta)]" aria-label="صورة بانتظار الإرسال"><Camera className="h-7 w-7" aria-hidden />{metaOnImage && meta && <span className="absolute bottom-1.5 end-1.5">{meta}</span>}</div>
+      )}
+      {!message.fileUrl && message.clientHasFile && (
+        <div className="mb-0.5 flex min-w-[12rem] items-center gap-2 rounded-md bg-black/[0.06] px-3 py-2 text-sm dark:bg-white/[0.06]"><FileText className="h-4 w-4 shrink-0" aria-hidden /><span className="truncate">{message.clientFileName ?? 'ملف'}</span></div>
+      )}
+      {!message.audioUrl && message.clientHasAudio && (
+        <div className="mb-0.5 flex min-w-[12rem] items-center gap-2 rounded-md bg-black/[0.06] px-3 py-2 text-sm dark:bg-white/[0.06]" aria-label="رسالة صوتية بانتظار الإرسال"><Mic className="h-4 w-4 shrink-0" aria-hidden /><span>رسالة صوتية</span></div>
+      )}
+      {hasText && (
+        <div className={cn('relative', hasAnyMedia && 'mt-1')}>
+          <p className="wa-text">
+            {bodyNodes}
+            <span className={cn('wa-spacer', isMine && 'wa-spacer-out')} aria-hidden />
+          </p>
+          {meta && <span className="wa-meta">{meta}</span>}
+        </div>
+      )}
+      {!hasText && !metaOnImage && meta && <div className="mt-0.5 flex justify-end">{meta}</div>}
     </>
   );
 });

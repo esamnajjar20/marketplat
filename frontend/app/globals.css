@@ -1069,3 +1069,149 @@ html[data-app-mode='native'] .pwa-safe-bottom {
   }
 }
 
+
+/* ───────────────────────────────────────────────────────────────
+ * WhatsApp-style chat (scoped to .wa-thread / .wa-inbox).
+ * Palette values follow WhatsApp light/dark; everything else in the
+ * app keeps the brand tokens.
+ * ─────────────────────────────────────────────────────────────── */
+@layer components {
+  .wa-thread,
+  .wa-inbox {
+    --wa-bg: #efeae2;
+    --wa-header: #f0f2f5;
+    --wa-in: #ffffff;
+    --wa-out: #d9fdd3;
+    --wa-text: #111b21;
+    --wa-meta: #667781;
+    --wa-tick-read: #53bdeb;
+    --wa-accent: #00a884;
+    --wa-accent-strong: #008069;
+    --wa-input: #ffffff;
+    --wa-day-bg: rgba(255, 255, 255, 0.92);
+    --wa-day-fg: #54656f;
+    --wa-quote-in: rgba(11, 20, 26, 0.06);
+    --wa-quote-out: rgba(11, 20, 26, 0.07);
+    --wa-divider: rgba(17, 27, 33, 0.1);
+    --wa-doodle: 0, 0, 0;
+    --wa-doodle-alpha: 0.05;
+  }
+
+  .dark .wa-thread,
+  .dark .wa-inbox {
+    --wa-bg: #0b141a;
+    --wa-header: #202c33;
+    --wa-in: #202c33;
+    --wa-out: #005c4b;
+    --wa-text: #e9edef;
+    --wa-meta: #8696a0;
+    --wa-tick-read: #53bdeb;
+    --wa-accent: #00a884;
+    --wa-accent-strong: #00a884;
+    --wa-input: #2a3942;
+    --wa-day-bg: rgba(24, 34, 41, 0.95);
+    --wa-day-fg: #8696a0;
+    --wa-quote-in: rgba(255, 255, 255, 0.06);
+    --wa-quote-out: rgba(0, 0, 0, 0.18);
+    --wa-divider: rgba(233, 237, 239, 0.12);
+    --wa-doodle: 255, 255, 255;
+    --wa-doodle-alpha: 0.035;
+  }
+
+  /* Subtle doodle wallpaper, tiled. */
+  .wa-wallpaper {
+    background-color: var(--wa-bg);
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180' viewBox='0 0 180 180'><g fill='none' stroke='rgb(0,0,0)' stroke-opacity='0.05' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'><circle cx='26' cy='30' r='7'/><path d='M88 18l9 9m0-9l-9 9'/><path d='M136 38c6-9 15-9 21 0'/><rect x='30' y='96' width='16' height='11' rx='3'/><path d='M104 104h20M114 94v20'/><circle cx='150' cy='132' r='4.5'/><path d='M62 152q6-11 12 0t12 0'/><path d='M20 150l8-8 8 8z'/><path d='M150 80l6 6-6 6-6-6z'/></g></svg>");
+    background-size: 180px 180px;
+  }
+  .dark .wa-wallpaper {
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180' viewBox='0 0 180 180'><g fill='none' stroke='rgb(255,255,255)' stroke-opacity='0.035' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'><circle cx='26' cy='30' r='7'/><path d='M88 18l9 9m0-9l-9 9'/><path d='M136 38c6-9 15-9 21 0'/><rect x='30' y='96' width='16' height='11' rx='3'/><path d='M104 104h20M114 94v20'/><circle cx='150' cy='132' r='4.5'/><path d='M62 152q6-11 12 0t12 0'/><path d='M20 150l8-8 8 8z'/><path d='M150 80l6 6-6 6-6-6z'/></g></svg>");
+  }
+
+  /* Bubble */
+  .wa-bubble {
+    position: relative;
+    color: var(--wa-text);
+    box-shadow: 0 1px 0.5px rgba(11, 20, 26, 0.13);
+    border-radius: 8px;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .wa-bubble-in { background: var(--wa-in); }
+  .wa-bubble-out { background: var(--wa-out); }
+
+  /* Tail on the first bubble of a group. Row alignment decides the side:
+     "end" = my messages, "start" = the other party's. */
+  .wa-tail-end { border-start-end-radius: 0; }
+  .wa-tail-start { border-start-start-radius: 0; }
+  .wa-tail-end::before,
+  .wa-tail-start::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    width: 8px;
+    height: 13px;
+    background: inherit;
+    pointer-events: none;
+  }
+  .wa-tail-end::before { inset-inline-end: -8px; }
+  .wa-tail-start::before { inset-inline-start: -8px; }
+  /* RTL: end = left edge, start = right edge */
+  [dir='rtl'] .wa-tail-end::before { clip-path: polygon(0 0, 100% 0, 100% 100%); }
+  [dir='rtl'] .wa-tail-start::before { clip-path: polygon(0 0, 100% 0, 0 100%); }
+  [dir='ltr'] .wa-tail-end::before { clip-path: polygon(0 0, 100% 0, 0 100%); }
+  [dir='ltr'] .wa-tail-start::before { clip-path: polygon(0 0, 100% 0, 100% 100%); }
+
+  /* Text + inline time. The spacer reserves room so the absolutely placed
+     meta never overlaps the last line of text (WhatsApp's own trick). */
+  .wa-text {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  .wa-spacer {
+    display: inline-block;
+    height: 1px;
+    width: 3.6rem;
+    vertical-align: bottom;
+  }
+  .wa-spacer-out { width: 5rem; }
+  .wa-meta {
+    position: absolute;
+    inset-inline-end: 0;
+    bottom: -3px;
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    font-size: 11px;
+    line-height: 1;
+    color: var(--wa-meta);
+    white-space: nowrap;
+  }
+
+  /* On touch screens the long-press belongs to our menu, not to the
+     browser's text-selection callout. */
+  @media (pointer: coarse) {
+    .wa-bubble-press {
+      -webkit-touch-callout: none;
+      -webkit-user-select: none;
+      user-select: none;
+    }
+  }
+
+  .wa-bubble-press > .wa-bubble-hit {
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    cursor: pointer;
+    z-index: 0;
+  }
+  /* Content sits above the press layer; only real controls take pointer
+     events, everything else lets the press fall through to the layer. */
+  .wa-bubble-content { position: relative; z-index: 1; pointer-events: none; }
+  .wa-bubble-content a,
+  .wa-bubble-content button,
+  .wa-bubble-content audio,
+  .wa-bubble-content iframe,
+  .wa-bubble-content [role='slider'] { pointer-events: auto; }
+
+  .wa-scroll-hide::-webkit-scrollbar { display: none; }
+}

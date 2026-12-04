@@ -1,17 +1,35 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
-import { Play, Pause, AlertTriangle, AudioLines } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
+import { Play, Pause, AlertTriangle, Mic } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 import { Spinner } from '@/components/ui/spinner';
 interface Props {
   src: string;
-  /** 'mine' = on primary-colored bubble (light controls), 'theirs' = on card (dark controls). */
+  /** 'mine' = outgoing bubble, 'theirs' = incoming bubble. Both use the WhatsApp palette. */
   variant?: 'mine' | 'theirs';
   className?: string;
   /** Called once when the source fails to load/decode (e.g. offline cache write). */
   onError?: () => void;
+}
+
+const BAR_COUNT = 34;
+
+/** Deterministic pseudo-waveform so the same voice note always looks the same. */
+function waveformBars(seed: string): number[] {
+  let h = 2166136261;
+  for (let i = 0; i < seed.length; i++) {
+    h ^= seed.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  const bars: number[] = [];
+  for (let i = 0; i < BAR_COUNT; i++) {
+    h ^= h << 13; h ^= h >>> 17; h ^= h << 5;
+    const r = ((h >>> 0) % 1000) / 1000;
+    bars.push(Math.round(20 + r * 80));
+  }
+  return bars;
 }
 
 function formatTime(sec: number): string {
@@ -128,23 +146,11 @@ export function VoiceMessagePlayer({ src, variant = 'theirs', className, onError
 
   const pct = duration > 0 ? (current / duration) * 100 : 0;
   const isMine = variant === 'mine';
-
-  const buttonClass = isMine
-    ? 'bg-primary-foreground/20 hover:bg-primary-foreground/30 text-primary-foreground'
-    : 'bg-primary/10 hover:bg-primary/20 text-primary';
-  const timeColor = isMine ? 'text-primary-foreground/75' : 'text-muted-foreground';
-  const trackBg = isMine ? 'bg-primary-foreground/25' : 'bg-muted';
-  const fillBg = isMine ? 'bg-primary-foreground' : 'bg-primary';
+  const bars = useMemo(() => waveformBars(src), [src]);
+  const playedBars = Math.round((pct / 100) * BAR_COUNT);
 
   return (
-    <div
-      className={cn(
-        'flex w-64 max-w-full items-center gap-3 rounded-xl border px-3 py-2.5',
-        isMine ? 'border-primary-foreground/15 bg-primary-foreground/10' : 'border-border/70 bg-muted/40',
-        className,
-      )}
-      dir="ltr"
-    >
+    <div className={cn('flex w-full min-w-[13.5rem] max-w-[17rem] items-center gap-2 py-0.5', className)} dir="ltr">
       <audio
         ref={audioRef}
         src={src}
@@ -172,30 +178,22 @@ export function VoiceMessagePlayer({ src, variant = 'theirs', className, onError
         disabled={error}
         aria-label={playing ? 'إيقاف مؤقت للتسجيل الصوتي' : 'تشغيل التسجيل الصوتي'}
         className={cn(
-          'flex h-11 w-11 min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60',
-          buttonClass,
+          'flex h-11 w-11 min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full text-[var(--wa-meta)] transition-colors hover:bg-black/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--wa-accent)] dark:hover:bg-white/10',
           error && 'cursor-not-allowed opacity-50',
         )}
       >
         {error ? (
-          <AlertTriangle className="h-4 w-4" />
+          <AlertTriangle className="h-5 w-5" />
         ) : loading && !playing ? (
           <Spinner size="sm" />
         ) : playing ? (
-          <Pause className="h-4 w-4" fill="currentColor" />
+          <Pause className="h-6 w-6" fill="currentColor" />
         ) : (
-          <Play className="h-4 w-4 translate-x-[1px]" fill="currentColor" />
+          <Play className="h-6 w-6 translate-x-[1px]" fill="currentColor" />
         )}
       </button>
 
       <div className="min-w-0 flex-1">
-        <div className={cn('mb-0.5 flex items-center justify-between gap-2 text-2xs font-semibold', timeColor)}>
-          <span className="inline-flex min-w-0 items-center gap-1.5">
-            <AudioLines className="h-3.5 w-3.5 shrink-0 opacity-80" />
-            <span className="truncate">رسالة صوتية</span>
-          </span>
-          <span className="shrink-0 tabular-nums">{error ? '—' : duration > 0 ? formatTime(duration) : '--:--'}</span>
-        </div>
         <div
           role="slider"
           aria-label="موضع تشغيل التسجيل الصوتي"
@@ -208,18 +206,19 @@ export function VoiceMessagePlayer({ src, variant = 'theirs', className, onError
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}
           onKeyDown={onSeekKeyDown}
-          className={cn('flex min-h-11 select-none items-center py-2 touch-pan-y focus-visible:rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60', duration > 0 && !error ? 'cursor-pointer' : 'cursor-not-allowed opacity-60')}
+          className={cn('flex h-8 select-none items-center gap-[2px] touch-pan-y focus-visible:rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--wa-accent)]', duration > 0 && !error ? 'cursor-pointer' : 'cursor-default')}
         >
-          <div className={cn('relative h-1.5 w-full overflow-hidden rounded-full', trackBg)}>
-            <div
-              className={cn('absolute inset-y-0 left-0 rounded-full', fillBg)}
-              style={{ width: `${pct}%` }}
+          {bars.map((height, index) => (
+            <span
+              key={index}
+              className={cn('w-[3px] shrink-0 rounded-full transition-colors', index < playedBars ? 'bg-[var(--wa-accent)]' : 'bg-[var(--wa-meta)]/45')}
+              style={{ height: `${height}%` }}
             />
-          </div>
+          ))}
         </div>
-        <div className={cn('flex items-center justify-between text-[10px] font-medium tabular-nums', timeColor)}>
-          <span>{formatTime(current)}</span>
-          <span>{error ? 'تعذر التشغيل' : playing ? 'قيد التشغيل' : 'اضغط للاستماع'}</span>
+        <div className="flex items-center gap-1 text-[11px] tabular-nums text-[var(--wa-meta)]">
+          <Mic className={cn('h-3 w-3', isMine ? 'text-[var(--wa-accent)]' : 'text-[var(--wa-tick-read)]')} aria-hidden />
+          <span>{error ? 'تعذر التشغيل' : playing || current > 0 ? formatTime(current) : duration > 0 ? formatTime(duration) : '--:--'}</span>
         </div>
       </div>
     </div>

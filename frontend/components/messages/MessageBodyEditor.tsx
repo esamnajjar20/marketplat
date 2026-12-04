@@ -22,6 +22,7 @@ export interface MessageBodyEditorHandle {
 interface Props {
   conversationId: string;
   disabled?: boolean;
+  placeholder?: string;
   onContentChange: (hasContent: boolean) => void;
 }
 
@@ -29,7 +30,7 @@ const MAX_LENGTH = 2000;
 const WARN_THRESHOLD = MAX_LENGTH * 0.9;
 
 export const MessageBodyEditor = forwardRef<MessageBodyEditorHandle, Props>(function MessageBodyEditor(
-  { conversationId, disabled, onContentChange },
+  { conversationId, disabled, placeholder = 'اكتب رسالتك...', onContentChange },
   ref,
 ) {
   const [value, setValue] = useState('');
@@ -102,9 +103,9 @@ export const MessageBodyEditor = forwardRef<MessageBodyEditorHandle, Props>(func
         onKeyDown={handleKeyDown}
         maxLength={MAX_LENGTH}
         rows={1}
-        placeholder="اكتب رسالتك..."
+        placeholder={placeholder}
         disabled={disabled}
-        className="w-full resize-none bg-transparent border-none outline-none px-2 py-2.5 text-sm leading-relaxed placeholder:text-muted-foreground max-h-32"
+        className="block max-h-32 min-h-[44px] w-full resize-none border-none bg-transparent px-2 py-[11px] text-[15px] leading-[22px] text-[var(--wa-text)] outline-none placeholder:text-[var(--wa-meta)]"
         aria-label="نص الرسالة"
       />
       {nearLimit && (

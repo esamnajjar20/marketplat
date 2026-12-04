@@ -1,9 +1,10 @@
 'use client';
 
-import { memo } from 'react';
+import { memo, useState } from 'react';
 import IntentPrefetchLink from '@/components/navigation/IntentPrefetchLink';
 import { SafeImage } from '@/components/shared/ui/SafeImage';
-import { Pin, Archive, Trash2, MoreVertical, BellOff, Bell } from 'lucide-react';
+import { Pin, Archive, Trash2, ChevronDown, BellOff, Bell, Check, CheckCheck, Camera, Mic, FileText } from 'lucide-react';
+import { useLongPress } from '@/hooks/useLongPress';
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from '@/components/shared/ui/DropdownMenu';
 import { ROUTES } from '@/lib/constants';
 import { formatRelativeTimeShort } from '@/lib/formatters';
@@ -23,13 +24,16 @@ function contextLabel(conversation: ConversationListItem): string | null {
   return null;
 }
 
-function previewText(conversation: ConversationListItem, userId: string | undefined): string {
+function previewText(conversation: ConversationListItem): string {
   const last = conversation.lastMessage;
   if (!last) return contextLabel(conversation) ?? 'محادثة عامة';
   if (last.deletedAt) return 'تم حذف هذه الرسالة';
-  const mine = userId && last.senderId === userId;
-  const body = last.body.trim() || '…';
-  return mine ? `أنت: ${body}` : body;
+  const body = last.body?.trim() ?? '';
+  if (body && body !== '📷' && body !== '🎤 رسالة صوتية') return body;
+  if (last.imageUrl) return 'صورة';
+  if (last.audioUrl) return 'رسالة صوتية';
+  if (last.fileUrl) return last.fileName || 'ملف';
+  return body || '…';
 }
 
 interface Props {
@@ -72,106 +76,116 @@ export const ConversationRow = memo(function ConversationRow({
   );
 
   const timeLabel = now !== null ? formatRelativeTimeShort(conversation.updatedAt, now) : '';
+  const last = conversation.lastMessage;
+  const lastIsMine = Boolean(userId && last && last.senderId === userId && !last.deletedAt);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const longPress = useLongPress({ onLongPress: () => setMenuOpen(true) });
 
   return (
     <div
       className={cn(
-        'native-inbox-row group relative flex min-h-[4.75rem] items-start gap-2 px-3 py-3.5 transition-colors',
-        'hover:bg-muted/40 active:bg-muted/50',
-        isSelected && 'bg-primary/[0.06]',
-        settings?.pinnedAt && !isSelected && 'bg-primary/[0.03]',
-        hasUnread && !isSelected && !settings?.pinnedAt && 'bg-primary/[0.02]',
-        '[content-visibility:auto] [contain-intrinsic-size:auto_80px]',
+        'wa-inbox native-inbox-row group relative flex min-h-[4.5rem] items-center transition-colors',
+        'hover:bg-black/[0.04] active:bg-black/[0.07] dark:hover:bg-white/[0.05] dark:active:bg-white/[0.08]',
+        isSelected && 'bg-black/[0.06] dark:bg-white/[0.08]',
+        '[content-visibility:auto] [contain-intrinsic-size:auto_72px]',
       )}
+      onContextMenu={(event) => {
+        event.preventDefault();
+        setMenuOpen(true);
+      }}
     >
       <IntentPrefetchLink
         href={ROUTES.conversationDetail(conversation.id)}
         aria-current={isSelected ? 'page' : undefined}
-        className="flex min-w-0 flex-1 items-start gap-3 touch-manipulation" prefetch={false}
+        className="flex min-w-0 flex-1 items-center gap-3 px-3 touch-manipulation [-webkit-touch-callout:none] select-none" prefetch={false}
+        onClick={(event) => {
+          if (longPress.consumeFired()) event.preventDefault();
+        }}
+        {...longPress.handlers}
       >
-        {isSelected && <span className="absolute inset-y-3 start-0 w-1 rounded-e-full bg-primary" aria-hidden />}
         <div className="relative shrink-0">
-          <div className={cn(
-            'relative flex h-[52px] w-[52px] items-center justify-center overflow-hidden rounded-full bg-primary-soft text-lg font-extrabold text-primary shadow-sm',
-            isSelected && 'ring-2 ring-primary/35',
-          )}>
-            <SafeImage variant="avatar" src={avatar} alt={party.name} fill className="object-cover" sizes="52px" />
+          <div className="relative flex h-[49px] w-[49px] items-center justify-center overflow-hidden rounded-full bg-muted">
+            <SafeImage variant="avatar" src={avatar} alt={party.name} fill className="object-cover" sizes="49px" />
           </div>
           {isOnline && (
             <span
-              className="absolute bottom-0.5 end-0.5 h-3 w-3 rounded-full bg-online ring-[2.5px] ring-background"
+              className="absolute bottom-0 end-0 h-3 w-3 rounded-full bg-[var(--wa-accent)] ring-2 ring-background"
               aria-label="متصل الآن"
               title="متصل الآن"
             />
           )}
         </div>
-        <div className="min-w-0 flex-1 pt-0.5">
-          <div className="mb-0.5 flex items-center justify-between gap-2">
-            <p className={cn(
-              'flex min-w-0 items-center gap-1.5 text-card-title leading-tight line-clamp-1',
-              hasUnread ? 'font-bold text-foreground' : 'font-bold text-foreground/90',
-            )}>
-              {settings?.pinnedAt && <Pin className="h-3.5 w-3.5 shrink-0 text-primary opacity-80" aria-label="مثبّتة" />}
+
+        {/* WhatsApp separates rows with a hairline that starts after the avatar. */}
+        <div className="min-w-0 flex-1 border-b border-[var(--wa-divider)] py-3">
+          <div className="flex items-center justify-between gap-2">
+            <p className="flex min-w-0 items-center gap-1.5 text-[16px] font-medium leading-tight text-foreground">
               <span className="truncate">{party.name}</span>
-              {muted && (
-                <span className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-secondary px-1.5 py-0.5 text-2xs font-semibold text-muted-foreground">
-                  <BellOff className="h-2.5 w-2.5" /> عدم الإزعاج
-                </span>
-              )}
             </p>
             {timeLabel && (
-              <span
-                className={cn(
-                  'shrink-0 tabular-nums',
-                  hasUnread
-                    ? 'rounded-full bg-primary px-2 py-0.5 text-2xs-tight font-bold text-primary-foreground'
-                    : 'text-xs text-muted-foreground',
-                )}
-              >
+              <span className={cn('shrink-0 text-xs tabular-nums', hasUnread ? 'font-medium text-[var(--wa-accent)]' : 'text-muted-foreground')}>
                 {timeLabel}
               </span>
             )}
           </div>
-          <p className={cn(
-            'text-sm-tight leading-snug line-clamp-1',
-            hasUnread ? 'font-semibold text-foreground' : 'font-medium text-muted-foreground',
-          )}>
-            {previewText(conversation, userId)}
-          </p>
-          {ctx && conversation.lastMessage && (
-            <p className="mt-0.5 text-2xs-tight leading-tight text-muted-foreground/80 line-clamp-1">
+          <div className="mt-0.5 flex items-center gap-1">
+            <p className={cn('flex min-w-0 flex-1 items-center gap-1 text-sm leading-snug', hasUnread ? 'font-medium text-foreground' : 'text-muted-foreground')}>
+              {lastIsMine && last && (
+                last.readAt
+                  ? <CheckCheck className="h-4 w-4 shrink-0 text-[var(--wa-tick-read)]" aria-label="تمت القراءة" />
+                  : <Check className="h-4 w-4 shrink-0" aria-label="تم الإرسال" />
+              )}
+              {last && !last.deletedAt && !last.body?.trim() && last.imageUrl && <Camera className="h-3.5 w-3.5 shrink-0" aria-hidden />}
+              {last && !last.deletedAt && !last.body?.trim() && !last.imageUrl && last.audioUrl && <Mic className="h-3.5 w-3.5 shrink-0" aria-hidden />}
+              {last && !last.deletedAt && !last.body?.trim() && !last.imageUrl && !last.audioUrl && last.fileUrl && <FileText className="h-3.5 w-3.5 shrink-0" aria-hidden />}
+              <span className="truncate">{previewText(conversation)}</span>
+            </p>
+            <span className={cn('flex shrink-0 items-center gap-1.5', 'md:group-hover:hidden md:group-focus-within:hidden')}>
+              {muted && <BellOff className="h-4 w-4 text-muted-foreground" aria-label="عدم الإزعاج" />}
+              {settings?.pinnedAt && <Pin className="h-4 w-4 -rotate-45 text-muted-foreground" aria-label="مثبّتة" />}
+              {hasUnread && (
+                <span
+                  aria-label={`${conversation.unreadCount} رسالة غير مقروءة`}
+                  className={cn('flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-xs font-semibold text-white', muted ? 'bg-muted-foreground' : 'bg-[var(--wa-accent)]')}
+                >
+                  {conversation.unreadCount > 9 ? '9+' : conversation.unreadCount}
+                </span>
+              )}
+            </span>
+          </div>
+          {ctx && last && (
+            <p className="mt-0.5 line-clamp-1 text-2xs-tight leading-tight text-muted-foreground/80">
               بخصوص: {ctx}
             </p>
           )}
         </div>
-        {hasUnread && (
-          <span
-            aria-label={`${conversation.unreadCount} رسالة غير مقروءة`}
-            className="mt-1 flex h-5 min-w-5 shrink-0 items-center justify-center self-start rounded-full bg-primary px-1.5 text-2xs-tight font-bold text-primary-foreground"
-          >
-            {conversation.unreadCount > 9 ? '9+' : conversation.unreadCount}
-          </span>
-        )}
       </IntentPrefetchLink>
 
-      <DropdownMenu>
+      {/* The menu is opened by long-press / right-click. On desktop a small
+          chevron appears on hover (and for keyboard users on focus). */}
+      <DropdownMenu open={menuOpen} onOpenChange={setMenuOpen}>
         <DropdownMenuTrigger asChild>
-          <button type="button" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-muted-foreground opacity-100 hover:bg-muted hover:text-foreground" aria-label={`خيارات محادثة ${party.name}`} onClick={(e) => e.stopPropagation()}>
-            <MoreVertical className="h-4 w-4" />
+          <button
+            type="button"
+            className="absolute bottom-2 end-2 flex h-7 w-7 items-center justify-center rounded-full text-muted-foreground opacity-0 transition-opacity focus-visible:opacity-100 group-hover:opacity-100 max-md:pointer-events-none"
+            aria-label={`خيارات محادثة ${party.name}`}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <ChevronDown className="h-5 w-5" />
           </button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="min-w-48">
-          <DropdownMenuItem disabled={isFlagPending} onClick={() => onSetFlags({ id: conversation.id, pinned: !settings?.pinnedAt })}>
+        <DropdownMenuContent align="end" className="min-w-48" onCloseAutoFocus={(event) => event.preventDefault()}>
+          <DropdownMenuItem disabled={isFlagPending} onSelect={() => onSetFlags({ id: conversation.id, pinned: !settings?.pinnedAt })}>
             <Pin className="h-4 w-4" />{settings?.pinnedAt ? 'إلغاء تثبيت المحادثة' : 'تثبيت المحادثة'}
           </DropdownMenuItem>
-          <DropdownMenuItem disabled={isFlagPending} onClick={() => onSetFlags({ id: conversation.id, archived: !settings?.archivedAt })}>
+          <DropdownMenuItem disabled={isFlagPending} onSelect={() => onSetFlags({ id: conversation.id, archived: !settings?.archivedAt })}>
             <Archive className="h-4 w-4" />{settings?.archivedAt ? 'إلغاء الأرشفة' : 'أرشفة المحادثة'}
           </DropdownMenuItem>
-          <DropdownMenuItem disabled={isFlagPending} onClick={() => onSetFlags({ id: conversation.id, mutedUntil: muted ? null : new Date(Date.now() + 8 * 60 * 60 * 1000).toISOString() })}>
+          <DropdownMenuItem disabled={isFlagPending} onSelect={() => onSetFlags({ id: conversation.id, mutedUntil: muted ? null : new Date(Date.now() + 8 * 60 * 60 * 1000).toISOString() })}>
             {muted ? <Bell className="h-4 w-4" /> : <BellOff className="h-4 w-4" />}
             {muted ? 'تشغيل الإشعارات' : 'عدم الإزعاج لمدة 8 ساعات'}
           </DropdownMenuItem>
-          <DropdownMenuItem className="text-destructive focus:text-destructive" onClick={() => onDelete(conversation.id)}>
+          <DropdownMenuItem className="text-destructive focus:text-destructive" onSelect={() => onDelete(conversation.id)}>
             <Trash2 className="h-4 w-4" />حذف المحادثة
           </DropdownMenuItem>
         </DropdownMenuContent>

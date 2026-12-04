@@ -582,7 +582,7 @@ export function ChatWindow({ conversationId }: Props) {
   return (
     <div
       data-chat-thread
-      className="native-chat-thread relative flex h-full min-h-0 flex-col overflow-hidden bg-background"
+      className="native-chat-thread wa-thread relative flex h-full min-h-0 flex-col overflow-hidden bg-[var(--wa-bg)]"
     >
       <Sheet open={showMedia} onOpenChange={setShowMedia}>
         <SheetContent>
@@ -606,9 +606,9 @@ export function ChatWindow({ conversationId }: Props) {
         <IntentPrefetchLink
           prefetch={false}
           href={contextCard.url}
-          className="mx-3 mt-2.5 flex shrink-0 items-center gap-2.5 rounded-xl border border-border/80 bg-card px-3 py-2.5 shadow-xs transition-colors hover:bg-muted/30"
+          className="flex shrink-0 items-center gap-2.5 border-b border-[var(--wa-divider)] bg-[var(--wa-header)] px-3 py-2 transition-colors hover:brightness-95"
         >
-          <div className="relative h-11 w-11 shrink-0 overflow-hidden rounded-[10px] bg-muted">
+          <div className="relative h-10 w-10 shrink-0 overflow-hidden rounded-lg bg-muted">
             <SafeImage
               src={contextCard.imageUrl ? getThumbnailUrl(contextCard.imageUrl, 88, 88) : PLACEHOLDER_SVG}
               alt={contextCard.title}
@@ -618,13 +618,13 @@ export function ChatWindow({ conversationId }: Props) {
             />
           </div>
           <div className="min-w-0 flex-1">
-            <p className="text-sm-tight font-bold leading-tight line-clamp-1 text-foreground">{contextCard.title}</p>
-            <p className="text-xs text-muted-foreground">
+            <p className="text-sm-tight font-semibold leading-tight line-clamp-1 text-[var(--wa-text)]">{contextCard.title}</p>
+            <p className="text-xs text-[var(--wa-meta)]">
               {contextCard.type === 'ad' ? 'بخصوص الإعلان' : contextCard.type === 'product' ? 'بخصوص المنتج' : 'بخصوص الخدمة'}
             </p>
           </div>
           {'price' in contextCard && contextCard.price != null ? (
-            <span className="shrink-0 rounded-full bg-primary-soft px-2.5 py-1 text-sm-tight font-bold text-primary">
+            <span className="shrink-0 rounded-full bg-[var(--wa-accent)]/15 px-2.5 py-1 text-sm-tight font-bold text-[var(--wa-accent-strong)] dark:text-[var(--wa-accent)]">
               {String(contextCard.price)}
             </span>
           ) : null}
@@ -633,10 +633,10 @@ export function ChatWindow({ conversationId }: Props) {
       {showSafetyTip && (
         <div
           role="note"
-          className="mx-3 mt-2 flex shrink-0 items-start gap-2 rounded-xl bg-warning-soft px-3 py-2.5 text-xs leading-relaxed text-warning-foreground transition-opacity"
+          className="mx-3 mt-2 flex shrink-0 items-start gap-2 rounded-lg bg-[#fff5c4] px-3 py-2 text-xs leading-relaxed text-[#54656f] shadow-[0_1px_0.5px_rgba(11,20,26,0.13)] dark:bg-[#182229] dark:text-[#ffd279]"
         >
           <ShieldAlert className="mt-0.5 h-3.5 w-3.5 shrink-0 text-warning" aria-hidden />
-          <p className="min-w-0 flex-1 text-warning-foreground/90">
+          <p className="min-w-0 flex-1">
             نصيحة أمان: تفاوض داخل المنصة، ولا تدفع مقدّماً خارجها.
           </p>
           <button
@@ -650,31 +650,31 @@ export function ChatWindow({ conversationId }: Props) {
         </div>
       )}
 
-      <div className="sticky top-0 z-10 flex items-center gap-3 border-b border-border/70 bg-card/90 px-3 py-3 shadow-xs backdrop-blur-md">
+      <div className="sticky top-0 z-10 flex items-center gap-1 bg-[var(--wa-header)] px-1.5 py-1.5 text-[var(--wa-text)] shadow-[0_1px_0_var(--wa-divider)]">
         {/* Return to the previous same-origin page when available; a direct
             conversation link falls back to the messages inbox instead of
             sending the user back to an external site. */}
         <button
           type="button"
           onClick={() => safeBack(router, ROUTES.messages, signalNavigationStart)}
-          className="md:hidden flex h-11 w-11 min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted active:bg-muted/80"
+          className="md:hidden flex h-11 w-11 min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-full text-[var(--wa-meta)] transition-colors hover:bg-black/5 active:bg-black/10 dark:hover:bg-white/10"
           aria-label="رجوع للمحادثات"
         >
           <ChevronRight className="h-5 w-5" />
         </button>
-        <button type="button" onClick={() => setShowMedia(true)} aria-label="عرض وسائط المحادثة" title="وسائط المحادثة" className="relative w-11 h-11 rounded-full overflow-hidden bg-muted shrink-0 transition-shadow hover:ring-2 hover:ring-primary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60">
-            <SafeImage variant="avatar" src={avatar} alt={party.name} fill className="object-cover" sizes="44px" />
+        <button type="button" onClick={() => setShowMedia(true)} aria-label="عرض وسائط المحادثة" title="وسائط المحادثة" className="relative ms-1 h-10 w-10 shrink-0 overflow-hidden rounded-full bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--wa-accent)]">
+            <SafeImage variant="avatar" src={avatar} alt={party.name} fill className="object-cover" sizes="40px" />
             {isPartyOnline && (
               <span
-                className="absolute bottom-0 end-0 w-3 h-3 rounded-full bg-online ring-2 ring-card"
+                className="absolute bottom-0 end-0 w-3 h-3 rounded-full bg-[var(--wa-accent)] ring-2 ring-[var(--wa-header)]"
                 aria-label="متصل الآن"
                 title="متصل الآن"
               />
             )}
           </button>
-        <IntentPrefetchLink prefetch={false} href={ROUTES.userProfile(party.id)} className="min-w-0 flex-1 hover:opacity-80 transition-opacity">
+        <IntentPrefetchLink prefetch={false} href={ROUTES.userProfile(party.id)} className="min-w-0 flex-1 ps-2 transition-opacity hover:opacity-80">
           <div className="min-w-0 flex-1">
-            <p className="font-semibold text-sm line-clamp-1">{party.name}</p>
+            <p className="line-clamp-1 text-[16px] font-semibold leading-tight">{party.name}</p>
             {/* DESIGN-PASS MSG-01: "بخصوص: {title}" dropped here — the
                 ad-context strip above (when conversation.ad exists)
                 already shows that title next to a thumbnail, so this
@@ -683,9 +683,9 @@ export function ChatWindow({ conversationId }: Props) {
                 strip is showing, instead of losing it to the ad
                 condition it used to share an else-if with. */}
             {isPartyOnline ? (
-              <p className="text-xs text-online line-clamp-1">متصل الآن</p>
+              <p className="line-clamp-1 text-xs text-[var(--wa-meta)]">متصل الآن</p>
             ) : conversation?.otherPartyPresence?.lastSeenAt ? (
-              <p className="text-xs text-muted-foreground line-clamp-1">آخر ظهور {<HydrationSafeRelativeTime date={conversation?.otherPartyPresence?.lastSeenAt} />}</p>
+              <p className="line-clamp-1 text-xs text-[var(--wa-meta)]">آخر ظهور {<HydrationSafeRelativeTime date={conversation?.otherPartyPresence?.lastSeenAt} />}</p>
             ) : null}
           </div>
         </IntentPrefetchLink>
@@ -694,7 +694,7 @@ export function ChatWindow({ conversationId }: Props) {
           <DropdownMenuTrigger asChild>
             <button
               type="button"
-              className="shrink-0 flex h-11 w-11 min-h-[44px] min-w-[44px] items-center justify-center rounded-full text-muted-foreground hover:bg-muted transition-colors"
+              className="flex h-11 w-11 min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-full text-[var(--wa-meta)] transition-colors hover:bg-black/5 dark:hover:bg-white/10"
               aria-label="خيارات المحادثة — حظر أو إدارة"
             >
               <MoreVertical className="h-5 w-5" />
@@ -738,7 +738,7 @@ export function ChatWindow({ conversationId }: Props) {
 
       <div
         ref={scrollRef}
-        className="relative flex min-h-0 flex-1 flex-col gap-3 overflow-x-hidden overflow-y-auto overscroll-y-contain touch-pan-y [touch-action:pan-y] [-webkit-overflow-scrolling:touch] [overflow-anchor:none] bg-surface-1/50 px-3 py-3 sm:px-4 sm:py-4"
+        className="wa-wallpaper relative flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto overscroll-y-contain touch-pan-y [touch-action:pan-y] [-webkit-overflow-scrolling:touch] [overflow-anchor:none] px-3 py-2 sm:px-[6%] md:px-[8%]"
         role="log"
         aria-relevant="additions"
         aria-label="سجل الرسائل"
@@ -769,7 +769,7 @@ export function ChatWindow({ conversationId }: Props) {
             {hasMoreOlder && (
               <div className="flex min-h-9 justify-center pb-1">
                 <div ref={topSentinelRef} aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-px" />
-                <Button variant="ghost" size="sm" disabled={fetchingOlder} onClick={handleLoadOlder}>
+                <Button variant="ghost" size="sm" className="rounded-lg bg-[var(--wa-day-bg)] text-xs text-[var(--wa-day-fg)] shadow-sm hover:bg-[var(--wa-day-bg)]" disabled={fetchingOlder} onClick={handleLoadOlder}>
                   {fetchingOlder ? <Spinner size="sm" /> : olderPageError ? 'إعادة محاولة تحميل الرسائل الأقدم' : 'تحميل رسائل أقدم'}
                 </Button>
               </div>
@@ -803,12 +803,10 @@ export function ChatWindow({ conversationId }: Props) {
           </>
         )}
         {showJumpToLatest && (
-          <div className="sticky bottom-2 z-10 flex justify-center pointer-events-none">
-            <Button
+          <div className="pointer-events-none sticky bottom-2 z-10 mt-auto flex justify-end">
+            <button
               type="button"
-              size="sm"
-              variant="secondary"
-              className="pointer-events-auto shadow-md gap-1.5 rounded-full"
+              className="pointer-events-auto relative flex h-11 w-11 items-center justify-center rounded-full bg-[var(--wa-in)] text-[var(--wa-meta)] shadow-lg ring-1 ring-black/5"
               onClick={() => {
                 isNearBottomRef.current = true;
                 setShowJumpToLatest(false);
@@ -817,9 +815,9 @@ export function ChatWindow({ conversationId }: Props) {
               }}
               aria-label="الانتقال إلى أحدث الرسائل"
             >
-              <ChevronDown className="h-4 w-4" />
-              رسائل جديدة
-            </Button>
+              <ChevronDown className="h-6 w-6" />
+              <span className="absolute -top-1 -end-1 h-3 w-3 rounded-full bg-[var(--wa-accent)] ring-2 ring-[var(--wa-in)]" aria-hidden />
+            </button>
           </div>
         )}
       </div>

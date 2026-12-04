@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useRef, useState, type FormEvent, type ChangeEvent } from 'react';
-import { Send, Ban, ImagePlus, X, Mic, Square, Paperclip, WifiOff } from 'lucide-react';
+import { Send, Ban, ImagePlus, X, Mic, Paperclip, WifiOff, Trash2, FileText, Zap } from 'lucide-react';
 import { useSendMessage } from '@/hooks/mutations/useConversationMutations';
 import { parseApiError } from '@/lib/errorParser';
 import { newOfflineOperationId } from '@/lib/offlineOperationId';
@@ -50,6 +50,10 @@ export function MessageInput({ conversationId, disabled, replyToMessage = null, 
   const [uploadKind, setUploadKind] = useState<'image' | 'audio' | 'file' | null>(null);
   const [recording, setRecording] = useState(false);
   const [quickReplyManagerOpen, setQuickReplyManagerOpen] = useState(false);
+  // Floating panels sit above the composer (absolute), so opening or closing
+  // them never changes the composer height or pushes the input around.
+  const [panel, setPanel] = useState<'attach' | 'quick' | null>(null);
+  const composerRootRef = useRef<HTMLDivElement>(null);
   const [quickReplyTitle, setQuickReplyTitle] = useState('');
   const [quickReplyBody, setQuickReplyBody] = useState('');
   const [savingQuickReply, setSavingQuickReply] = useState(false);
@@ -173,6 +177,27 @@ export function MessageInput({ conversationId, disabled, replyToMessage = null, 
       }
     };
   }, []);
+
+  useEffect(() => {
+    if (!panel) return;
+    const onPointerDown = (event: PointerEvent) => {
+      if (!composerRootRef.current?.contains(event.target as Node)) setPanel(null);
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setPanel(null);
+    };
+    document.addEventListener('pointerdown', onPointerDown);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [panel]);
+
+  // Replying from the message menu puts the caret straight into the input.
+  useEffect(() => {
+    if (replyToMessage?.id) bodyEditorRef.current?.focus();
+  }, [replyToMessage?.id]);
 
   // A reused composer can switch conversations without unmounting. Cancel any
   // pending permission request/recording so a recording cannot land in the
@@ -513,165 +538,176 @@ export function MessageInput({ conversationId, disabled, replyToMessage = null, 
   const composerBusy = uploading || sendMessage.isPending;
   const canSend =
     (hasBody || Boolean(imageFile) || Boolean(attachmentFile)) && !composerBusy && !recording;
+  const hasContent = hasBody || Boolean(imageFile) || Boolean(attachmentFile);
+  const quickItems = quickReplies.length
+    ? quickReplies
+    : QUICK_TEMPLATES.map((body, index) => ({ id: `default-${index}`, title: body, body, sortOrder: index, createdAt: '', updatedAt: '' }));
+  const uploadLabel = uploadKind === 'audio' ? 'جاري رفع التسجيل…' : uploadKind === 'image' ? 'جاري إرسال الصورة…' : uploadKind === 'file' ? 'جاري رفع الملف…' : 'جاري الإرسال…';
+  const roundButtonClass = 'mb-[2px] flex h-11 w-11 min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-full bg-[var(--wa-accent)] text-white shadow-sm transition-[transform,opacity] active:scale-95 disabled:opacity-60';
+  const iconButtonClass = 'flex h-11 w-11 min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-full text-[var(--wa-meta)] transition-colors hover:bg-black/5 disabled:opacity-50 dark:hover:bg-white/10';
 
   return (
-    <div className="border-t border-border/80 bg-card/95 backdrop-blur-md supports-[backdrop-filter]:bg-card/90 dark:bg-card/95">
-      {!isOnline && (
-        <div role="status" aria-live="polite" className="flex items-start gap-2 border-b border-warning/20 bg-warning/5 px-3 py-2 text-xs text-muted-foreground">
-          <WifiOff className="mt-0.5 h-4 w-4 shrink-0 text-warning-strong dark:text-warning" aria-hidden />
-          <span>الاتصال منقطع. يمكنك متابعة الكتابة؛ قد تُضاف الرسالة إلى قائمة الإرسال عند عودة الاتصال.</span>
-        </div>
-      )}
-      {uploading && (
-        <div role="status" aria-live="polite" className="flex items-center gap-2 border-b bg-primary/5 px-3 py-2 text-xs text-muted-foreground">
-          <Spinner size="sm" className="text-primary" />
-          <span>{uploadKind === 'audio' ? 'جاري رفع التسجيل الصوتي…' : uploadKind === 'image' ? 'جاري تجهيز الصورة وإرسالها…' : uploadKind === 'file' ? 'جاري رفع الملف…' : 'جاري الإرسال…'}</span>
-        </div>
-      )}
-      {attachmentFile && <div className="mb-2 flex items-center gap-2 rounded-xl border border-border bg-muted/50 px-3 py-2 text-xs"><Paperclip className="h-4 w-4 text-primary"/><span className="min-w-0 flex-1 truncate">{attachmentFile.name}</span><button type="button" onClick={clearAttachment} disabled={composerBusy} className="rounded-full p-1 hover:bg-background" aria-label="إزالة الملف"><X className="h-4 w-4"/></button></div>}
-      {imagePreview && (
-        <div className="flex items-center gap-2 border-b px-3 py-2">
-          { }
-          <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-lg">
-            <img src={imagePreview} alt="معاينة الصورة" className="h-full w-full object-cover" />
-            {uploading && <div className="absolute inset-0 flex items-center justify-center bg-black/45"><Spinner size="md" className="h-5 w-5 text-white" /></div>}
-          </div>
-          <button
-            type="button"
-            onClick={clearImage}
-            disabled={composerBusy}
-            className="rounded-full p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground"
-            aria-label="إزالة الصورة"
-          >
-            <X className="h-4 w-4" />
+    <div ref={composerRootRef} className="relative bg-[var(--wa-header)]">
+      {/* Floating panels: absolutely positioned above the composer so they
+          overlay the thread instead of resizing the composer. */}
+      {panel === 'attach' && (
+        <div className="absolute bottom-full end-3 z-30 mb-2 flex w-56 flex-col gap-1 rounded-2xl bg-card p-2 shadow-xl ring-1 ring-black/5" role="menu" aria-label="إرفاق">
+          <button type="button" role="menuitem" disabled={Boolean(attachmentFile)} onClick={() => { setPanel(null); fileRef.current?.click(); }} className="flex min-h-12 items-center gap-3 rounded-xl px-3 text-sm hover:bg-muted disabled:opacity-50">
+            <span className="flex h-10 w-10 items-center justify-center rounded-full bg-[#bf59cf] text-white"><ImagePlus className="h-5 w-5" aria-hidden /></span>صورة
+          </button>
+          <button type="button" role="menuitem" disabled={Boolean(imageFile)} onClick={() => { setPanel(null); attachmentRef.current?.click(); }} className="flex min-h-12 items-center gap-3 rounded-xl px-3 text-sm hover:bg-muted disabled:opacity-50">
+            <span className="flex h-10 w-10 items-center justify-center rounded-full bg-[#5157ae] text-white"><FileText className="h-5 w-5" aria-hidden /></span>ملف
           </button>
         </div>
       )}
-
-      {replyToMessage && (
-        <div className="mx-3 mt-2 flex items-center gap-2 rounded-xl border border-primary/20 bg-primary/5 px-3 py-2" role="status">
-          <div className="min-w-0 flex-1 border-s-2 border-primary ps-2">
-            <p className="text-[11px] font-semibold text-primary">الرد على رسالة</p>
-            <p className="truncate text-xs text-muted-foreground">{replyToMessage.deletedAt ? 'رسالة محذوفة' : (replyToMessage.body || 'مرفق')}</p>
+      {panel === 'quick' && (
+        <div className="absolute inset-x-2 bottom-full z-30 mb-2 max-h-[min(55dvh,22rem)] overflow-y-auto rounded-2xl bg-card p-2 shadow-xl ring-1 ring-black/5" role="group" aria-label="ردود سريعة">
+          <div className="flex items-center justify-between px-2 pb-1">
+            <p className="text-xs font-semibold text-[var(--wa-meta)]">الردود السريعة</p>
+            <button type="button" onClick={() => setQuickReplyManagerOpen((value) => !value)} className="min-h-9 rounded-full px-3 text-xs font-semibold text-[var(--wa-accent-strong)] hover:bg-muted dark:text-[var(--wa-accent)]" aria-expanded={quickReplyManagerOpen}>{quickReplyManagerOpen ? 'تم' : 'إدارة'}</button>
           </div>
-          <button type="button" onClick={onClearReply} className="min-h-10 min-w-10 rounded-full text-muted-foreground hover:bg-muted" aria-label="إلغاء الرد"><X className="mx-auto h-4 w-4" /></button>
-        </div>
-      )}
-
-      {!composerBusy && !hasBody && !imageFile && !attachmentFile && (
-        <div className="flex items-center gap-2 px-3 pt-2.5 pb-1">
-          <div className="flex min-w-0 flex-1 gap-2 overflow-x-auto overscroll-x-contain snap-x snap-mandatory [&::-webkit-scrollbar]:hidden" role="group" aria-label="ردود سريعة">
-            {(quickReplies.length ? quickReplies : QUICK_TEMPLATES.map((body, index) => ({ id: `default-${index}`, title: body, body, sortOrder: index, createdAt: '', updatedAt: '' }))).map((item) => (
-              <button key={item.id} type="button" onClick={() => { bodyEditorRef.current?.setValue(item.body); setHasBody(true); keepComposerFocus(); }} className="snap-start shrink-0 rounded-full border border-border/80 bg-background px-3.5 py-1.5 text-xs font-medium text-foreground shadow-sm transition-colors min-h-10 hover:border-primary/30 hover:bg-primary/5 active:scale-[0.98]">
+          <div className="flex flex-col">
+            {quickItems.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => { bodyEditorRef.current?.setValue(item.body); setHasBody(true); setPanel(null); keepComposerFocus(); }}
+                className="min-h-11 rounded-xl px-3 text-start text-sm hover:bg-muted"
+              >
                 {item.title}
               </button>
             ))}
           </div>
-          <button type="button" onClick={() => setQuickReplyManagerOpen((value) => !value)} className="min-h-10 shrink-0 rounded-full px-2 text-xs font-medium text-primary hover:bg-primary/5" aria-expanded={quickReplyManagerOpen}>إدارة</button>
+          {quickReplyManagerOpen && (
+            <div className="mt-2 space-y-2 border-t border-border/60 pt-2">
+              <div className="flex flex-wrap gap-2">
+                {quickReplies.map((item) => <div key={item.id} className="flex items-center gap-1 rounded-full bg-muted px-2 py-1 text-xs"><span className="max-w-40 truncate">{item.title}</span><button type="button" onClick={() => void removeQuickReply(item.id)} className="rounded-full p-1 text-muted-foreground hover:text-destructive" aria-label={`حذف ${item.title}`}><X className="h-3 w-3" /></button></div>)}
+              </div>
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                <input value={quickReplyTitle} onChange={(event) => setQuickReplyTitle(event.target.value)} maxLength={60} placeholder="اسم الرد" aria-label="اسم الرد السريع" className="min-h-10 rounded-lg border bg-background px-3 text-xs" />
+                <input value={quickReplyBody} onChange={(event) => setQuickReplyBody(event.target.value)} maxLength={500} placeholder="نص الرد" aria-label="نص الرد السريع" className="min-h-10 rounded-lg border bg-background px-3 text-xs" />
+              </div>
+              <div className="flex justify-end"><button type="button" onClick={() => void saveQuickReply()} disabled={!quickReplyTitle.trim() || !quickReplyBody.trim() || savingQuickReply} className="min-h-10 rounded-lg bg-[var(--wa-accent)] px-4 text-xs font-semibold text-white disabled:opacity-50">{savingQuickReply ? 'جارٍ الحفظ…' : 'حفظ الرد'}</button></div>
+            </div>
+          )}
         </div>
       )}
 
-      {quickReplyManagerOpen && (
-        <div className="mx-3 mb-2 rounded-xl border border-border bg-background p-3 space-y-2">
-          <p className="text-xs font-semibold">إدارة الردود السريعة</p>
-          <div className="flex flex-wrap gap-2">
-            {quickReplies.map((item) => <div key={item.id} className="flex items-center gap-1 rounded-full bg-muted px-2 py-1 text-xs"><span className="max-w-40 truncate">{item.title}</span><button type="button" onClick={() => void removeQuickReply(item.id)} className="rounded-full p-1 text-muted-foreground hover:text-destructive" aria-label={`حذف ${item.title}`}><X className="h-3 w-3" /></button></div>)}
-          </div>
-          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-            <input value={quickReplyTitle} onChange={(event) => setQuickReplyTitle(event.target.value)} maxLength={60} placeholder="اسم الرد" aria-label="اسم الرد السريع" className="min-h-10 rounded-lg border bg-card px-3 text-xs" />
-            <input value={quickReplyBody} onChange={(event) => setQuickReplyBody(event.target.value)} maxLength={500} placeholder="نص الرد" aria-label="نص الرد السريع" className="min-h-10 rounded-lg border bg-card px-3 text-xs" />
-          </div>
-          <div className="flex justify-end"><button type="button" onClick={() => void saveQuickReply()} disabled={!quickReplyTitle.trim() || !quickReplyBody.trim() || savingQuickReply} className="min-h-10 rounded-lg bg-primary px-4 text-xs font-semibold text-primary-foreground disabled:opacity-50">{savingQuickReply ? 'جارٍ الحفظ…' : 'حفظ الرد'}</button></div>
+      {!isOnline && (
+        <div role="status" aria-live="polite" className="flex items-center gap-2 bg-amber-100 px-3 py-1.5 text-xs text-amber-900 dark:bg-amber-900/30 dark:text-amber-100">
+          <WifiOff className="h-3.5 w-3.5 shrink-0" aria-hidden />
+          <span>لا يوجد اتصال. ستُرسل الرسائل عند عودة الاتصال.</span>
         </div>
       )}
-
       {lastSendError ? (
-        <div
-          role="alert"
-          className="flex items-start gap-2 border-b border-destructive/20 bg-destructive/5 px-3 py-2 text-xs text-destructive"
-        >
+        <div role="alert" className="flex items-start gap-2 bg-destructive/10 px-3 py-2 text-xs text-destructive">
           <span className="min-w-0 flex-1">{lastSendError}</span>
-          <button
-            type="button"
-            className="shrink-0 font-semibold underline-offset-2 hover:underline"
-            onClick={() => {
-              setLastSendError(null);
-              bodyEditorRef.current?.requestSubmit();
-            }}
-          >
-            إعادة
-          </button>
-          <button
-            type="button"
-            className="shrink-0 text-muted-foreground"
-            aria-label="إخفاء"
-            onClick={() => setLastSendError(null)}
-          >
-            ✕
-          </button>
+          <button type="button" className="shrink-0 font-semibold underline-offset-2 hover:underline" onClick={() => { setLastSendError(null); bodyEditorRef.current?.requestSubmit(); }}>إعادة</button>
+          <button type="button" className="shrink-0 text-muted-foreground" aria-label="إخفاء" onClick={() => setLastSendError(null)}>✕</button>
         </div>
       ) : null}
 
-      <form onSubmit={handleSubmit} aria-busy={composerBusy} className="px-2 py-2 sm:px-3 sm:py-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))]">
-        <div
-          className={cn(
-            'flex items-end gap-1 rounded-3xl border bg-muted/60 p-1 sm:gap-1.5 sm:p-1.5 shadow-inner transition-[border-color,background-color,box-shadow]',
-            'focus-within:border-primary/30 focus-within:bg-background focus-within:ring-2 focus-within:ring-primary/15',
-          )}
-        >
-          <input
-            ref={attachmentRef}
-            type="file"
-            accept=".pdf,.txt,.csv,.json,.zip,.7z,.rar,.doc,.docx,.xls,.xlsx,.ppt,.pptx"
-            className="hidden"
-            disabled={composerBusy || disabled || Boolean(imageFile)}
-            onChange={onPickAttachment}
-          />
-          <input
-            ref={fileRef}
-            type="file"
-            accept="image/jpeg,image/png,image/webp"
-            className="hidden"
-            disabled={composerBusy || disabled || Boolean(attachmentFile)}
-            onChange={onPickImage}
-          />
-          <button type="button" aria-label="إرفاق ملف" onClick={() => attachmentRef.current?.click()} disabled={composerBusy || disabled || Boolean(imageFile)} className="mb-0.5 flex h-11 w-11 min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-muted disabled:opacity-50" title="إرفاق ملف"><Paperclip className="h-5 w-5" /></button>
+      {replyToMessage && (
+        <div className="mx-2 mt-2 flex items-center gap-2 overflow-hidden rounded-xl bg-[var(--wa-input)] ps-0 pe-1" role="status">
+          <span className="self-stretch w-1 shrink-0 bg-[var(--wa-accent)]" aria-hidden />
+          <div className="min-w-0 flex-1 py-1.5">
+            <p className="text-xs font-semibold text-[var(--wa-accent-strong)] dark:text-[var(--wa-accent)]">الرد على رسالة</p>
+            <p className="truncate text-xs text-[var(--wa-meta)]">{replyToMessage.deletedAt ? 'رسالة محذوفة' : (replyToMessage.body || 'مرفق')}</p>
+          </div>
+          <button type="button" onClick={onClearReply} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[var(--wa-meta)] hover:bg-black/5" aria-label="إلغاء الرد"><X className="h-4 w-4" /></button>
+        </div>
+      )}
+      {attachmentFile && (
+        <div className="mx-2 mt-2 flex items-center gap-2 rounded-xl bg-[var(--wa-input)] px-3 py-2 text-xs">
+          <FileText className="h-5 w-5 shrink-0 text-[var(--wa-accent)]" aria-hidden />
+          <span className="min-w-0 flex-1 truncate text-[var(--wa-text)]">{attachmentFile.name}</span>
+          <button type="button" onClick={clearAttachment} disabled={composerBusy} className="flex h-9 w-9 items-center justify-center rounded-full text-[var(--wa-meta)] hover:bg-black/5" aria-label="إزالة الملف"><X className="h-4 w-4" /></button>
+        </div>
+      )}
+      {imagePreview && (
+        <div className="mx-2 mt-2 flex items-center gap-2 rounded-xl bg-[var(--wa-input)] p-2">
+          <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-lg">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={imagePreview} alt="معاينة الصورة" className="h-full w-full object-cover" />
+            {uploading && <div className="absolute inset-0 flex items-center justify-center bg-black/45"><Spinner size="md" className="h-5 w-5 text-white" /></div>}
+          </div>
+          <span className="min-w-0 flex-1 text-xs text-[var(--wa-meta)]">{uploading ? uploadLabel : 'صورة جاهزة للإرسال'}</span>
+          <button type="button" onClick={clearImage} disabled={composerBusy} className="flex h-9 w-9 items-center justify-center rounded-full text-[var(--wa-meta)] hover:bg-black/5" aria-label="إزالة الصورة"><X className="h-4 w-4" /></button>
+        </div>
+      )}
+
+      <form
+        onSubmit={handleSubmit}
+        aria-busy={composerBusy}
+        className="flex items-end gap-2 px-2 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]"
+      >
+        <input
+          ref={attachmentRef}
+          type="file"
+          accept=".pdf,.txt,.csv,.json,.zip,.7z,.rar,.doc,.docx,.xls,.xlsx,.ppt,.pptx"
+          className="hidden"
+          disabled={composerBusy || disabled || Boolean(imageFile)}
+          onChange={onPickAttachment}
+        />
+        <input
+          ref={fileRef}
+          type="file"
+          accept="image/jpeg,image/png,image/webp"
+          className="hidden"
+          disabled={composerBusy || disabled || Boolean(attachmentFile)}
+          onChange={onPickImage}
+        />
+
+        {recording && (
+          <div className="flex min-h-[48px] min-w-0 flex-1 items-center gap-1 rounded-[24px] bg-[var(--wa-input)] ps-1 pe-4">
+            <button type="button" onClick={cancelRecording} className={cn(iconButtonClass, 'hover:text-destructive')} aria-label="إلغاء التسجيل" title="إلغاء التسجيل"><Trash2 className="h-5 w-5" /></button>
+            <RecordingTimer startedAt={recordingStartedAt} />
+          </div>
+        )}
+
+        {/* The text pill stays mounted while recording (hidden) so the draft is kept. */}
+        <div className={cn(
+          'flex min-h-[48px] min-w-0 flex-1 items-end rounded-[24px] bg-[var(--wa-input)] px-1 shadow-sm',
+          recording && 'hidden',
+        )}>
           <button
             type="button"
-            aria-label="إرفاق صورة"
-            onClick={() => fileRef.current?.click()}
-            disabled={composerBusy || disabled || Boolean(attachmentFile)}
-            className="mb-0.5 flex h-11 w-11 min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-50"
+            aria-label="الردود السريعة"
+            aria-expanded={panel === 'quick'}
+            title="الردود السريعة"
+            onPointerDown={(event) => event.preventDefault()}
+            onClick={() => setPanel((current) => (current === 'quick' ? null : 'quick'))}
+            disabled={composerBusy || disabled}
+            className={iconButtonClass}
           >
-            <ImagePlus className="h-5 w-5" />
-          </button>
-          {recording && (
-            <button type="button" onClick={cancelRecording} className="mb-0.5 flex h-11 w-11 min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-full border border-border bg-background text-muted-foreground hover:bg-muted hover:text-destructive" aria-label="إلغاء التسجيل" title="إلغاء التسجيل">
-              <X className="h-4 w-4" />
-            </button>
-          )}
-          {recording && <RecordingTimer startedAt={recordingStartedAt} />}
-          <button
-            type="button"
-            aria-label={recording ? 'إيقاف التسجيل الصوتي' : 'تسجيل رسالة صوتية'}
-            title={recording ? 'إيقاف التسجيل وإرسال التسجيل' : 'تسجيل رسالة صوتية'}
-            onClick={() => void toggleRecording()}
-            disabled={composerBusy}
-            className={cn(
-              'group relative mb-0.5 flex h-11 w-11 min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-full border transition-[border-color,background-color,color,box-shadow,transform] duration-200',
-              recording
-                ? 'border-destructive/40 bg-destructive text-destructive-foreground shadow-md shadow-destructive/20'
-                : 'border-transparent text-muted-foreground hover:border-primary/20 hover:bg-primary/10 hover:text-primary active:scale-95',
-            )}
-          >
-            {recording && <span className="absolute inset-0 animate-ping rounded-full border border-destructive/30" aria-hidden /> }
-            {recording ? <Square className="relative h-4 w-4" fill="currentColor" /> : <Mic className="relative h-5 w-5 transition-transform group-hover:scale-110" />}
+            <Zap className="h-5 w-5" />
           </button>
           <div className="min-w-0 flex-1">
-{/* Keep the editor enabled while a text send is pending: disabling it drops focus (closing the mobile keyboard) and blocks typing the next message. Duplicate sends are already prevented by handleSubmit/canSend. It stays disabled during file uploads, whose completion clears the body. */}
-<MessageBodyEditor ref={bodyEditorRef} conversationId={conversationId} disabled={disabled || uploading} onContentChange={setHasBody} />
+            {/* Keep the editor enabled while a text send is pending: disabling it drops focus (closing the mobile keyboard) and blocks typing the next message. Duplicate sends are already prevented by handleSubmit/canSend. It stays disabled during file uploads, whose completion clears the body. */}
+            <MessageBodyEditor ref={bodyEditorRef} conversationId={conversationId} disabled={disabled || uploading} placeholder={uploading ? uploadLabel : 'اكتب رسالتك...'} onContentChange={setHasBody} />
           </div>
+          <button
+            type="button"
+            aria-label="إرفاق صورة أو ملف"
+            aria-expanded={panel === 'attach'}
+            title="إرفاق"
+            onPointerDown={(event) => event.preventDefault()}
+            onClick={() => setPanel((current) => (current === 'attach' ? null : 'attach'))}
+            disabled={composerBusy || disabled}
+            className={iconButtonClass}
+          >
+            <Paperclip className="h-5 w-5" />
+          </button>
+        </div>
 
+        {/* One round action button, exactly like WhatsApp: mic when there is
+            nothing to send, send arrow when there is, and the same arrow ends
+            a recording. Its size never changes. */}
+        {recording ? (
+          <button type="button" onClick={() => void toggleRecording()} onPointerDown={(event) => event.preventDefault()} aria-label="إيقاف التسجيل وإرساله" title="إرسال التسجيل" className={roundButtonClass}>
+            <Send className="h-5 w-5 rtl:-scale-x-100" />
+          </button>
+        ) : hasContent || composerBusy ? (
           <button
             type="submit"
             aria-label="إرسال"
@@ -681,20 +717,23 @@ export function MessageInput({ conversationId, disabled, replyToMessage = null, 
               e.preventDefault();
             }}
             disabled={!canSend}
-            className={cn(
-              'mb-0.5 me-0.5 flex h-11 w-11 min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-full shadow-md transition-[box-shadow,transform]',
-              canSend
-                ? 'bg-primary text-primary-foreground hover:shadow-lg hover:scale-105 active:scale-95'
-                : 'bg-muted text-muted-foreground opacity-50 pointer-events-none',
-            )}
+            className={roundButtonClass}
           >
-            <Send className="h-4 w-4 rtl:-scale-x-100" />
+            {composerBusy ? <Spinner size="sm" className="text-white" /> : <Send className="h-5 w-5 rtl:-scale-x-100" />}
           </button>
-        </div>
-        <p className="mt-1.5 px-1 text-center text-2xs text-muted-foreground/70 hidden [@media(pointer:fine)]:block">
-          {/* SW-FIX-MSG-ENTER-HINT: show keyboard hint only on fine-pointer devices */}
-          ↵ للإرسال · Shift + ↵ لسطر جديد · الصورة والصوت اختياريان
-        </p>
+        ) : (
+          <button
+            type="button"
+            aria-label="تسجيل رسالة صوتية"
+            title="تسجيل رسالة صوتية"
+            onPointerDown={(event) => event.preventDefault()}
+            onClick={() => void toggleRecording()}
+            disabled={composerBusy}
+            className={roundButtonClass}
+          >
+            <Mic className="h-5 w-5" />
+          </button>
+        )}
       </form>
     </div>
   );

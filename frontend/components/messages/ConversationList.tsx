@@ -219,15 +219,15 @@ export function ConversationList({ selectedId }: Props = {}) {
 
   return (
     <PullToRefresh onRefresh={() => refetch()} className="native-inbox-root h-full min-h-0">
-    <div className="native-inbox-panel flex flex-col rounded-[var(--radius-card)] border border-border/70 bg-card shadow-xs overflow-hidden md:rounded-none md:border-0 md:shadow-none md:h-full">
+    <div className="native-inbox-panel wa-inbox flex flex-col rounded-[var(--radius-card)] border border-border/70 bg-card shadow-xs overflow-hidden md:rounded-none md:border-0 md:shadow-none md:h-full">
       {/* Desktop sticky header — aligned with mobile design language */}
       <div className="hidden md:flex sticky top-0 z-10 flex-col gap-2.5 border-b border-border/60 bg-background/95 backdrop-blur-sm px-3 py-3">
         <div className="flex items-center justify-between gap-2 px-1">
-          <h2 className="text-base font-extrabold tracking-tight">الرسائل</h2>
+          <h2 className="text-lg font-bold tracking-tight text-[var(--wa-accent-strong)] dark:text-[var(--wa-accent)]">الرسائل</h2>
           {totalUnread > 0 && (
             <span
               aria-label={`${totalUnread} محادثة غير مقروءة`}
-              className="rounded-full bg-primary-soft px-2.5 py-1 text-xs font-bold text-primary"
+              className="rounded-full bg-[var(--wa-accent)]/15 px-2.5 py-1 text-xs font-bold text-[var(--wa-accent-strong)] dark:text-[var(--wa-accent)]"
             >
               {totalUnread} غير مقروءة
             </span>
@@ -247,7 +247,7 @@ export function ConversationList({ selectedId }: Props = {}) {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="بحث في المحادثات…"
-            className="w-full min-h-11 rounded-xl border border-border bg-card py-2.5 pe-9 ps-9 text-sm outline-none transition-colors placeholder:text-muted-foreground focus:border-primary/40 focus-visible:ring-2 focus-visible:ring-primary/15"
+            className="w-full min-h-11 rounded-lg border-0 bg-[var(--wa-header)] py-2.5 pe-9 ps-9 text-sm outline-none transition-colors placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-[var(--wa-accent)]/40"
             aria-label="بحث في المحادثات"
           />
           {query && (
@@ -274,11 +274,11 @@ export function ConversationList({ selectedId }: Props = {}) {
       {/* Mobile header — matches design: title + badge, search, chips, underline tabs */}
       <div className="md:hidden space-y-3 border-b border-border/60 bg-background px-4 pt-4 pb-0">
         <div className="flex items-center justify-between gap-2">
-          <h1 className="text-xl font-extrabold tracking-tight text-foreground">الرسائل</h1>
+          <h1 className="text-[22px] font-bold tracking-tight text-[var(--wa-accent-strong)] dark:text-[var(--wa-accent)]">الرسائل</h1>
           {totalUnread > 0 && (
             <span
               aria-label={`${totalUnread} محادثة غير مقروءة`}
-              className="rounded-full bg-primary-soft px-2.5 py-1 text-xs font-bold text-primary"
+              className="rounded-full bg-[var(--wa-accent)]/15 px-2.5 py-1 text-xs font-bold text-[var(--wa-accent-strong)] dark:text-[var(--wa-accent)]"
             >
               {totalUnread} غير مقروءة
             </span>
@@ -291,7 +291,7 @@ export function ConversationList({ selectedId }: Props = {}) {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="بحث في المحادثات..."
-            className="w-full min-h-11 rounded-xl border border-border bg-card py-2.5 pe-9 ps-9 text-sm outline-none transition-colors placeholder:text-muted-foreground focus:border-primary/40 focus:bg-card focus-visible:ring-2 focus-visible:ring-primary/15"
+            className="w-full min-h-11 rounded-lg border-0 bg-[var(--wa-header)] py-2.5 pe-9 ps-9 text-sm outline-none transition-colors placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-[var(--wa-accent)]/40"
             aria-label="بحث في المحادثات"
           />
           {query && (

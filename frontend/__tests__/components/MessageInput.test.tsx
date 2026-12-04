@@ -114,18 +114,49 @@ describe('MessageInput', () => {
     expect(screen.getByLabelText('إرسال')).toBeDisabled();
   });
 
-  it('send button is disabled while the composer is empty', () => {
+  it('shows the mic (not a send button) while the composer is empty, like WhatsApp', () => {
     renderWithClient(<MessageInput conversationId="conv-1" />);
-    expect(screen.getByLabelText('إرسال')).toBeDisabled();
+    expect(screen.queryByLabelText('إرسال')).not.toBeInTheDocument();
+    expect(screen.getByLabelText('تسجيل رسالة صوتية')).toBeEnabled();
   });
 
-  it('send button stays disabled for whitespace-only input', async () => {
+  it('swaps the mic for an enabled send button as soon as there is text', async () => {
+    const user = setupUser();
+    renderWithClient(<MessageInput conversationId="conv-1" />);
+
+    await user.type(getTextarea(), 'مرحباً');
+
+    expect(screen.getByLabelText('إرسال')).toBeEnabled();
+    expect(screen.queryByLabelText('تسجيل رسالة صوتية')).not.toBeInTheDocument();
+  });
+
+  it('does not render the quick-reply strip or upload banner inside the composer flow', () => {
+    renderWithClient(<MessageInput conversationId="conv-1" />);
+    // Quick replies live in a floating panel opened on demand, so the
+    // composer height never changes when a message is typed or sent.
+    expect(screen.queryByRole('group', { name: 'ردود سريعة' })).not.toBeInTheDocument();
+    expect(screen.getByLabelText('الردود السريعة')).toBeInTheDocument();
+  });
+
+  it('opens quick replies as a floating panel and fills the editor from one', async () => {
+    const user = setupUser();
+    renderWithClient(<MessageInput conversationId="conv-1" />);
+
+    await user.click(screen.getByLabelText('الردود السريعة'));
+    await user.click(await screen.findByRole('button', { name: 'هل ما زال متوفراً؟' }));
+
+    expect(getTextarea()).toHaveValue('هل ما زال متوفراً؟');
+    expect(screen.queryByRole('group', { name: 'ردود سريعة' })).not.toBeInTheDocument();
+  });
+
+  it('whitespace-only input never turns the mic into a send button', async () => {
     const user = setupUser();
     renderWithClient(<MessageInput conversationId="conv-1" />);
 
     await user.type(getTextarea(), '   ');
 
-    expect(screen.getByLabelText('إرسال')).toBeDisabled();
+    expect(screen.queryByLabelText('إرسال')).not.toBeInTheDocument();
+    expect(screen.getByLabelText('تسجيل رسالة صوتية')).toBeEnabled();
   });
 
   it('clicking send trims and submits the body', async () => {
@@ -220,8 +251,9 @@ describe('MessageInput', () => {
     const attachment = new File(['report'], 'report.pdf', { type: 'application/pdf' });
     fireEvent.change(fileInput!, { target: { files: [attachment] } });
 
-    expect(screen.getByLabelText('إرفاق صورة')).toBeDisabled();
-    expect(screen.getByLabelText('إرفاق ملف')).not.toBeDisabled();
+    const imageInput = document.querySelector<HTMLInputElement>('input[type="file"][accept^="image/"]');
+    expect(imageInput).toBeDisabled();
+    expect(fileInput).not.toBeDisabled();
     expect(screen.getByLabelText('إزالة الملف')).toBeInTheDocument();
   });
 
@@ -238,8 +270,9 @@ describe('MessageInput', () => {
     // keyboard isn't dropped (see the REGRESSION test above); duplicate sends
     // are blocked by the disabled send button instead.
     expect(getTextarea()).not.toBeDisabled();
-    expect(screen.getByLabelText('إرفاق صورة')).toBeDisabled();
-    expect(screen.getByLabelText('إرفاق ملف')).toBeDisabled();
+    expect(screen.getByLabelText('إرفاق صورة أو ملف')).toBeDisabled();
+    expect(document.querySelector<HTMLInputElement>('input[type="file"][accept^="image/"]')).toBeDisabled();
+    expect(document.querySelector<HTMLInputElement>('input[type="file"][accept^=".pdf"]')).toBeDisabled();
   });
 
   it('textarea enforces the 2000-character max length', () => {

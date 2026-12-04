@@ -16,39 +16,50 @@ interface Props {
   label?: string;
 }
 
+const EXTENSION_BY_MIME: Record<string, string> = {
+  'application/pdf': 'pdf',
+  'image/jpeg': 'jpg',
+  'image/png': 'png',
+  'image/webp': 'webp',
+  'audio/webm': 'webm',
+  'audio/ogg': 'ogg',
+  'audio/mpeg': 'mp3',
+};
+
+/** Downloads a message attachment through the authenticated API client. Throws on failure. */
+export async function downloadConversationMedia(
+  conversationId: string,
+  messageId: string,
+  kind: 'image' | 'audio' | 'file',
+  fileName?: string | null,
+): Promise<void> {
+  const response = await conversationsApi.downloadMedia(conversationId, messageId, kind);
+  const blob = response.data;
+  if (!(blob instanceof Blob) || blob.size === 0) throw new Error('empty download');
+  const url = URL.createObjectURL(blob);
+  const extension = EXTENSION_BY_MIME[blob.type.split(';')[0]?.trim().toLowerCase() ?? ''] ?? 'bin';
+  const fallbackName = kind === 'audio'
+    ? `voice-${messageId}.${extension}`
+    : kind === 'image'
+      ? `image-${messageId}.${extension}`
+      : `attachment-${messageId}.${extension}`;
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = fileName?.trim() || fallbackName;
+  a.hidden = true;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 30_000);
+}
+
 export function MediaDownloadButton({ conversationId, messageId, kind, fileName, className, label = 'تحميل الملف' }: Props) {
   const [loading, setLoading] = useState(false);
   async function download() {
     if (loading) return;
     setLoading(true);
     try {
-      const response = await conversationsApi.downloadMedia(conversationId, messageId, kind);
-      const blob = response.data;
-      if (!(blob instanceof Blob) || blob.size === 0) throw new Error('empty download');
-      const url = URL.createObjectURL(blob);
-      const extensionByMime: Record<string, string> = {
-        'application/pdf': 'pdf',
-        'image/jpeg': 'jpg',
-        'image/png': 'png',
-        'image/webp': 'webp',
-        'audio/webm': 'webm',
-        'audio/ogg': 'ogg',
-        'audio/mpeg': 'mp3',
-      };
-      const extension = extensionByMime[blob.type.split(';')[0]?.trim().toLowerCase() ?? ''] ?? 'bin';
-      const fallbackName = kind === 'audio'
-        ? `voice-${messageId}.${extension}`
-        : kind === 'image'
-          ? `image-${messageId}.${extension}`
-          : `attachment-${messageId}.${extension}`;
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = fileName?.trim() || fallbackName;
-      a.hidden = true;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      window.setTimeout(() => URL.revokeObjectURL(url), 30_000);
+      await downloadConversationMedia(conversationId, messageId, kind, fileName);
       toast.success('بدأ تحميل الملف');
     } catch {
       toast.error('تعذّر تحميل الملف. حاول مرة أخرى.');

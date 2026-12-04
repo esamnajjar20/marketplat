@@ -45,46 +45,102 @@ export const ChatMessageRow = memo(function ChatMessageRow({ message, showDay, t
   const isImageOnly = Boolean(message.imageUrl || message.clientHasImage)
     && !hasVisibleBody
     && !message.audioUrl
-    && !message.fileUrl;
+    && !message.fileUrl
+    && !isDeleted;
+  const canOpenMenu = !isDeleted && !isLocalOnly;
+  const reply = message.replyToMessage;
+  const replyIsMine = reply ? (reply.senderId === message.senderId ? isMine : !isMine) : false;
+
+  const bubbleClass = cn(
+    'wa-bubble',
+    isMine ? 'wa-bubble-out' : 'wa-bubble-in',
+    !tight && (isMine ? 'wa-tail-end' : 'wa-tail-start'),
+    isImageOnly ? 'p-[3px]' : 'px-[9px] pb-[7px] pt-[6px]',
+    isDeleted && 'italic opacity-80',
+    isOptimistic && 'opacity-70',
+    clientStatus === 'failed' && 'ring-1 ring-destructive/50',
+    'text-[14.2px] leading-[1.4]',
+  );
+
+  const content = (
+    <>
+      {reply && !isDeleted && (
+        <div className={cn('mb-1 overflow-hidden rounded-md border-s-4 px-2 py-1 text-[13px]', replyIsMine ? 'border-[#53bdeb]' : 'border-[#06cf9c]', isMine ? 'bg-[var(--wa-quote-out)]' : 'bg-[var(--wa-quote-in)]')}>
+          <p className={cn('text-xs font-semibold', replyIsMine ? 'text-[#53bdeb]' : 'text-[#06cf9c]')}>{replyIsMine ? 'أنت' : 'الطرف الآخر'}</p>
+          <p className="line-clamp-2 break-words opacity-80">{reply.deletedAt ? 'رسالة محذوفة' : reply.body || 'رسالة أو مرفق'}</p>
+        </div>
+      )}
+      {!reply && message.replyToMessageId && !isDeleted && (
+        <div className="mb-1 rounded-md border-s-4 border-[#06cf9c] bg-[var(--wa-quote-in)] px-2 py-1 text-[13px]">
+          <p className="text-xs font-semibold text-[#06cf9c]">رد على رسالة</p>
+        </div>
+      )}
+      <MessageMedia
+        message={message}
+        conversationId={conversationId}
+        isMine={isMine}
+        meta={<MessageStatusBar message={message} isMine={isMine} variant={isImageOnly ? 'overlay' : 'inline'} />}
+      />
+    </>
+  );
 
   // No content-visibility:auto on chat rows: off-screen rows were measured at an
   // estimated 112px, so scrollHeight changed while scrolling up and the thread
   // jumped. data-message-id lets ChatWindow anchor on a real, measured row.
   return (
-    <div data-message-id={message.id} className={cn('flex w-full flex-col', tight ? 'mt-0.5' : 'mt-0')}>
-      {showDay && <div className="my-3 flex justify-center"><span className="rounded-full border bg-card/90 px-3 py-0.5 text-2xs-tight font-medium text-muted-foreground shadow-sm">{now === null ? '—' : messageDayLabel(message.createdAt, now ? new Date(now) : new Date(0))}</span></div>}
-      <div className={cn('group flex flex-col gap-1 max-w-[min(92%,28rem)] sm:max-w-[min(88%,32rem)]', isMine ? 'items-end self-end' : 'items-start self-start')}>
-        <div className="flex items-center gap-1">
-          {!isDeleted && !isLocalOnly && <MessageActionsMenu message={message} isMine={isMine} markPending={markPending} onMarkMessage={onMarkMessage} onDeleteRequest={onDeleteRequest} onReplyRequest={onReplyRequest} onToggleReaction={onToggleReaction} />}
-          <div className={cn(
-            'rounded-2xl text-sm transition-opacity',
-            isImageOnly ? 'rounded-xl bg-transparent p-0 shadow-none' : 'px-4 py-2.5 shadow-sm',
-            !isImageOnly && (isDeleted ? 'bg-muted text-muted-foreground italic' : isMine ? 'rounded-ee-sm bg-primary text-primary-foreground shadow-xs' : 'rounded-es-sm border border-border/80 bg-card text-foreground shadow-xs'),
-            isOptimistic && 'opacity-60',
-            clientStatus === 'queued' && 'opacity-100',
-            clientStatus === 'failed' && 'opacity-80 ring-1 ring-destructive/40',
-          )}>
-            {message.replyToMessageId && (
-              <div className={cn('mb-2 rounded-lg border-s-2 px-2 py-1 text-xs', isMine ? 'border-primary-foreground/70 bg-primary-foreground/10' : 'border-primary bg-muted/70')}>
-                <p className="font-semibold opacity-90">رد على رسالة</p>
-                <p className="max-w-64 truncate opacity-80">{message.replyToMessage?.deletedAt ? 'رسالة محذوفة' : message.replyToMessage?.body || 'رسالة أو مرفق'}</p>
-              </div>
-            )}
-            <MessageMedia message={message} conversationId={conversationId} isMine={isMine} />
-          </div>
+    <div data-message-id={message.id} className={cn('flex w-full flex-col', tight ? 'mt-[2px]' : 'mt-2')}>
+      {showDay && (
+        <div className="my-2 flex justify-center">
+          <span className="rounded-lg bg-[var(--wa-day-bg)] px-3 py-1 text-xs font-medium text-[var(--wa-day-fg)] shadow-[0_1px_0.5px_rgba(11,20,26,0.13)]">
+            {now === null ? '—' : messageDayLabel(message.createdAt, now ? new Date(now) : new Date(0))}
+          </span>
         </div>
+      )}
+      <div className={cn('flex min-w-0 max-w-[85%] flex-col sm:max-w-[75%] md:max-w-[65%]', isMine ? 'items-end self-end' : 'items-start self-start', (message.reactions?.length ?? 0) > 0 && !isDeleted && 'mb-3')}>
+        {canOpenMenu ? (
+          <MessageActionsMenu
+            message={message}
+            conversationId={conversationId}
+            isMine={isMine}
+            markPending={markPending}
+            onMarkMessage={onMarkMessage}
+            onDeleteRequest={onDeleteRequest}
+            onReplyRequest={onReplyRequest}
+            onToggleReaction={onToggleReaction}
+            className={bubbleClass}
+          >
+            {content}
+          </MessageActionsMenu>
+        ) : (
+          <div className={bubbleClass}>{content}</div>
+        )}
         {!isDeleted && (message.reactions?.length ?? 0) > 0 && (
-          <div className={cn('flex flex-wrap gap-1', isMine ? 'justify-end' : 'justify-start')} aria-label="تفاعلات الرسالة">
+          <div className={cn('relative z-10 -mt-2.5 flex flex-wrap gap-1 px-2', isMine ? 'justify-end' : 'justify-start')} aria-label="تفاعلات الرسالة">
             {message.reactions?.map((reaction) => (
-              <button key={reaction.emoji} type="button" onClick={() => onToggleReaction({ messageId: message.id, emoji: reaction.emoji, active: !reaction.reactedByMe })} className={cn('min-h-8 rounded-full border px-2 py-0.5 text-xs transition-colors', reaction.reactedByMe ? 'border-primary/40 bg-primary/10 text-primary' : 'border-border bg-card text-muted-foreground')} aria-label={`${reaction.emoji} ${reaction.count} تفاعل`}>{reaction.emoji} {reaction.count}</button>
+              <button
+                key={reaction.emoji}
+                type="button"
+                onClick={() => onToggleReaction({ messageId: message.id, emoji: reaction.emoji, active: !reaction.reactedByMe })}
+                className={cn(
+                  'flex h-6 items-center gap-1 rounded-full border px-1.5 text-xs shadow-sm transition-colors',
+                  reaction.reactedByMe ? 'border-[var(--wa-accent)]/50 bg-[var(--wa-out)] text-[var(--wa-text)]' : 'border-border/60 bg-[var(--wa-in)] text-[var(--wa-text)]',
+                )}
+                aria-label={`${reaction.emoji} ${reaction.count} تفاعل`}
+              >
+                <span className="text-sm leading-none">{reaction.emoji}</span>
+                {reaction.count > 1 && <span className="tabular-nums text-[var(--wa-meta)]">{reaction.count}</span>}
+              </button>
             ))}
           </div>
         )}
-        <MessageStatusBar message={message} isMine={isMine} />
         <MessageQueuedActions message={message} isRetrying={isRetrying} retryBlocked={retryBlocked} onRetryQueued={onRetryQueued} onDiscardQueued={onDiscardQueued} onCancelQueued={onCancelQueued} onEditQueued={onEditQueued} />
-        {clientStatus === 'failed' && message.lastError && (
-          <p className="px-1 text-2xs text-destructive/80">
-            {classifyHttpConflict(message.lastError.status, message.lastError.message).message}
+        {(clientStatus === 'failed' || clientStatus === 'cancelled') && (
+          <p className="px-1 pt-0.5 text-2xs text-destructive/90">
+            {clientStatus === 'cancelled'
+              ? 'الإرسال ملغى — المحتوى محفوظ'
+              : message.lastError
+                ? classifyHttpConflict(message.lastError.status, message.lastError.message).message
+                : 'تعذّر الإرسال'}
           </p>
         )}
       </div>
