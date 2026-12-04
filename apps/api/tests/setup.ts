@@ -493,7 +493,7 @@ beforeAll(async () => { if (!skipDb) await prisma.$connect(); });
 afterAll(async () => { if (!skipDb) await prisma.$disconnect(); });
 afterEach(async () => {
   const { redis } = await import('../src/config/redis');
-  (redis as any).__clear?.();
+  (redis as any)?.__clear?.();
   // the cache circuit breaker is module state —
   // close it so one test's simulated Redis failures never bleed into the next.
   const { resetCacheGuard } = await import('../src/shared/resilience/cacheGuard');
