@@ -89,9 +89,11 @@ describe('config/cloudinary — circuit breaker integration', () => {
     const { uploadImage } = await import('../../src/config/cloudinary');
 
     const upload = uploadImage(Buffer.from('x'), 'ads');
+    // Attach the rejection handler before the timer fires so it is never unhandled.
+    const assertion = expect(upload).rejects.toThrow(/timed out/i);
     await jest.advanceTimersByTimeAsync(20_000);
     try {
-      await expect(upload).rejects.toThrow(/timed out/i);
+      await assertion;
       expect(destroyStream).toHaveBeenCalledTimes(1);
     } finally {
       jest.useRealTimers();

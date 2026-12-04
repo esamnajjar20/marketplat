@@ -145,7 +145,9 @@ describe('database query telemetry', () => {
 
     const operations = await prismaQueryDurationSeconds.get();
     const sample = operations.values.find(value => value.labels.model === 'Ad');
-    expect(sample?.labels).toEqual({ model: 'Ad', action: 'findMany' });
+    // Histogram samples also carry bucket labels (le); only model/action may be query-derived.
+    const { le: _le, ...queryLabels } = (sample?.labels ?? {}) as Record<string, unknown>;
+    expect(queryLabels).toEqual({ model: 'Ad', action: 'findMany' });
   });
 
   it('finalizes request metrics only once', async () => {
