@@ -1,11 +1,12 @@
 /**
  * Service Worker — سوق غزة PWA
  * - مستندات App Shell: شبكة أولًا ثم HTML موثّق عند الانقطاع؛ RSC: شبكة فقط، وعند فشل Flight يحوّل العميل التنقل إلى مستند HTML محفوظ.
- * - JS/CSS الثابتة: Stale-While-Revalidate. الصور: Cache First.
- * - API (GET): شبكة أولًا؛ البيانات الشخصية في كاش مقسَّم حسب المستخدم.
+ * - ملفات Next الثابتة ذات المسارات المضمّنة بالهاش: Cache First؛ بقية الأصول الثابتة: Stale-While-Revalidate.
+ * - الصور الأصلية: Cache First؛ صور Next المحسّنة: تحديث بعد انتهاء max-age مع stale fallback عند انقطاع الشبكة.
+ * - API (GET): شبكة أولًا مع SWR قصير للقوائم العامة؛ البيانات الشخصية في كاش مقسَّم حسب المستخدم.
  * - API (الكتابة): طابور IndexedDB يُعاد إرساله عند عودة الاتصال.
  * - لا كاش لـ /auth و /csrf ولا لصفحات المصادقة.
- * - ارفع CACHE_VERSION فقط عند تغيّر سياسة الكاش (وطابقه في lib/offlineCoreBundle.ts و lib/offlineRouteShells.ts).
+ * - ارفع CACHE_VERSION عند تغيّر سياسة الكاش، وطابقه مع SW_CACHE_VERSION في lib/cacheVersion.ts.
  * - لا تستدعِ skipWaiting() من install؛ التفعيل برسالة SKIP_WAITING.
  */
 
@@ -13,7 +14,7 @@ try { importScripts('/cache-policy.js', '/cache-contract.js'); } catch (_) {}
 const MARKET_STORAGE_POLICY = self.MARKET_CACHE_POLICY?.storage?.serviceWorker ?? {};
 
 // ارفع الرقم عند تغيير سياسة الكاش أو استراتيجيات fetch.
-const CACHE_VERSION = 'v96';
+const CACHE_VERSION = 'v97';
 
 const STATIC_CACHE = `market-static-${CACHE_VERSION}`;
 const IMAGE_CACHE = `market-images-${CACHE_VERSION}`;
@@ -146,7 +147,7 @@ const SHELL_MIGRATION_KEEP_PERSONAL = 20;
 
 function extractStaticAssetUrls(html) {
   return [...new Set(Array.from(
-    String(html || '').matchAll(/(?:src|href)=["'](\/_next\/static\/[^"']+\.(?:js|css|woff|woff2|ttf|eot))(?:\?[^"']*)?["']/g),
+    String(html || '').matchAll(/(?:src|href)=["'](\/_next\/static\/[^"']+\.(?:m?js|css|woff|woff2|ttf|eot))(?:\?[^"']*)?["']/g),
   ).map((match) => match[1]).filter((value) => typeof value === 'string' && value.length > 0))];
 }
 
@@ -870,14 +871,23 @@ async function normalizeExistingHtmlCache(cacheName) {
   }
 }
 
-async function putTimestamped(cache, request, response, cacheSource) {
+async function putTimestamped(cache, request, response, cacheSource, options = {}) {
+  if (response.type === 'opaque') {
+    // Opaque responses have status 0 and an unreadable body. Cache API can
+    // store them directly, but Response() cannot reconstruct their type.
+    await cache.put(request, response.clone());
+    return;
+  }
   const headers = new Headers(response.headers);
   headers.set('X-SW-Cached-At', String(Date.now()));
   if (cacheSource) headers.set('X-SW-Cache-Source', cacheSource);
-  // Use arrayBuffer() rather than blob(): passing a Blob to new Response()
-  // stringifies it as '[object Blob]' in Node.js's undici implementation,
-  // while arrayBuffer() is handled correctly both in browsers and Node.
-  const body = await response.arrayBuffer();
+  if (options.stripVary) headers.delete('Vary');
+  if (options.headers) {
+    for (const [name, value] of Object.entries(options.headers)) headers.set(name, String(value));
+  }
+  // Cache.put() consumes the stream, avoiding an additional full-body
+  // ArrayBuffer allocation for larger chunks and image responses.
+  const body = options.body !== undefined ? options.body : response.body;
   const stamped = new Response(body, {
     status: response.status,
     statusText: response.statusText,
@@ -892,8 +902,42 @@ function isUsableStaticAssetResponse(assetUrl, response) {
   try { pathname = new URL(assetUrl, self.location.origin).pathname; } catch {   }
   const contentType = (response.headers.get('content-type') || '').split(';', 1)[0].trim().toLowerCase();
   if (/\.css$/i.test(pathname)) return contentType === 'text/css';
-  if (/\.js$/i.test(pathname)) return contentType.includes('javascript') || contentType.includes('ecmascript');
+  if (/\.m?js$/i.test(pathname)) return contentType.includes('javascript') || contentType.includes('ecmascript');
+  if (/\.woff2?$/i.test(pathname)) return contentType.startsWith('font/') || contentType === 'application/font-woff' || contentType === 'application/x-font-woff';
+  if (/\.ttf$/i.test(pathname)) return contentType === 'font/ttf' || contentType === 'application/x-font-ttf';
+  if (/\.eot$/i.test(pathname)) return contentType === 'application/vnd.ms-fontobject' || contentType === 'application/octet-stream';
   return false;
+}
+
+function isImmutableNextStaticAssetUrl(url) {
+  return url.origin === self.location.origin && url.pathname.startsWith('/_next/static/') &&
+    /\.(?:m?js|css|woff2?|ttf|eot)$/i.test(url.pathname);
+}
+
+// Next.js content-hashed assets are immutable (see public/_headers). Do not
+// rewrite their cache entry on every request: one validated write is enough.
+async function cacheFirstNextStaticAsset(event, request, url) {
+  const cache = await caches.open(STATIC_CACHE);
+  const cached = await cache.match(request);
+  if (isUsableStaticAssetResponse(url.href, cached)) return cached;
+  if (cached) await cache.delete(request).catch(() => {});
+
+  try {
+    const response = await fetch(request);
+    if (isUsableStaticAssetResponse(url.href, response) &&
+        !cacheControlRequiresValidation(response.headers.get('cache-control') || '')) {
+      const snapshot = response.clone();
+      event.waitUntil((async () => {
+        try {
+          await putTimestamped(cache, request, snapshot, 'immutable-asset');
+          await trimCache(STATIC_CACHE, MAX_STATIC_ENTRIES, MAX_STATIC_BYTES);
+        } catch { /* The live asset response must not depend on cache storage. */ }
+      })());
+    }
+    return response;
+  } catch {
+    return Response.error();
+  }
 }
 
 // Failed shell writes remain retryable across worker restarts.
@@ -1237,11 +1281,7 @@ async function cacheVisitedDocumentShellInternal(url, htmlCache, documentRespons
     }
 
     const html = await response.clone().text();
-    const assetUrls = [...new Set(Array.from(
-      html.matchAll(/(?:src|href)=["'](\/_next\/static\/[^"']+\.(?:js|css|woff|woff2|ttf|eot))(?:\?[^"']*)?["']/g),
-    )
-      .map((match) => match[1])
-      .filter((value) => typeof value === 'string' && value.length > 0))];
+    const assetUrls = extractStaticAssetUrls(html);
     const cacheKey = HUB_PATHS.has(targetUrl.pathname) && targetUrl.search
       ? targetUrl.pathname
       : targetUrl.href;
@@ -1283,11 +1323,23 @@ async function cacheVisitedDocumentShellInternal(url, htmlCache, documentRespons
       await putTimestamped(staticCache, item.assetUrl, item.asset, 'visit-asset');
     }
     const recovering = pendingBeforeSave || await hasShellSaveFailure(statusKey);
+    const hasRenderableBody = /<body[^>]*>[\s\S]*?\S[\s\S]*?<\/body>/i.test(html);
+    const serializedAssetManifest = assetUrls.length <= 128 ? JSON.stringify(assetUrls) : null;
+    const shellMetadataHeaders = {
+      'X-SW-Shell-Body-Valid': hasRenderableBody ? '1' : '0',
+      ...(serializedAssetManifest !== null && serializedAssetManifest.length <= 8 * 1024
+        ? { 'X-SW-Assets': serializedAssetManifest }
+        : {}),
+    };
     await putTimestamped(
       htmlCache,
       cacheKey,
-      await stripVaryAndClone(response),
+      response.clone(),
       recovering ? 'visit-recovery' : 'visit',
+      {
+        stripVary: true,
+        headers: shellMetadataHeaders,
+      },
     );
 
     const committedHtml = await htmlCache.match(cacheKey);
@@ -1362,21 +1414,37 @@ async function staleWhileRevalidate(event, request, cacheKey) {
 async function verifyCachedChunks(cachedResponse, cache) {
   try {
     if (!cachedResponse.headers.get('content-type')?.toLowerCase().includes('text/html')) return false;
-    const html = await cachedResponse.clone().text();
-    const chunkUrls = Array.from(
-      html.matchAll(/(?:src|href)=["'](\/_next\/static\/[^"']+\.(?:js|css|woff|woff2|ttf|eot))(?:\?[^"']*)?["']/g),
-    )
-      .map((match) => match[1])
-      .filter((value) => typeof value === 'string' && value.length > 0);
-    // اسمح بصفحات HTML العامة البسيطة بلا chunks فقط إذا احتوت جسمًا
-    // فعليًا؛ لا تعرض shell فارغًا على أنه نسخة أوفلاين صالحة.
-    if (chunkUrls.length === 0) return /<body[^>]*>[\s\S]*?\S[\s\S]*?<\/body>/i.test(html);
-    // PERF: فحص الملفات بالتوازي بدل انتظار كل match على حدة قبل عرض الصفحة.
+
+    let chunkUrls = null;
+    const manifest = cachedResponse.headers.get('X-SW-Assets');
+    if (manifest !== null && manifest.length <= 24 * 1024) {
+      try {
+        const parsed = JSON.parse(manifest);
+        if (Array.isArray(parsed) && parsed.length <= 128 && parsed.every((assetUrl) => {
+          if (typeof assetUrl !== 'string' || assetUrl.length > 2048) return false;
+          const parsedUrl = new URL(assetUrl, self.location.origin);
+          return parsedUrl.origin === self.location.origin && parsedUrl.pathname.startsWith('/_next/static/');
+        })) {
+          chunkUrls = parsed;
+        }
+      } catch {
+        // Older/corrupt metadata falls back to the authoritative HTML parser.
+      }
+    }
+    if (chunkUrls === null) {
+      // Backward compatibility and bounded fallback for oversized manifests.
+      const html = await cachedResponse.clone().text();
+      chunkUrls = extractStaticAssetUrls(html);
+      // HTML without chunks is valid only if it contains a non-empty body.
+      if (chunkUrls.length === 0) return /<body[^>]*>[\s\S]*?\S[\s\S]*?<\/body>/i.test(html);
+    } else if (chunkUrls.length === 0) {
+      return cachedResponse.headers.get('X-SW-Shell-Body-Valid') === '1';
+    }
+
+    // PERF: verify all referenced assets concurrently; new shells avoid reparsing HTML.
     const hits = await Promise.all(chunkUrls.map((url) => cache.match(url)));
     for (let i = 0; i < chunkUrls.length; i += 1) {
-      const url = chunkUrls[i];
-      const hit = hits[i];
-      if (!isUsableStaticAssetResponse(url, hit)) return false;
+      if (!isUsableStaticAssetResponse(chunkUrls[i], hits[i])) return false;
     }
     return true;
   } catch {
@@ -1455,7 +1523,10 @@ function refreshDocumentShellInBackground(event, request, url, cacheName, maxWai
   const timer = setTimeout(() => controller.abort(), maxWaitMs);
   const task = (async () => {
     try {
-      const response = await fetch(request, { signal: controller.signal });
+      const response = await withNavigationDeadline(
+        fetch(request, { signal: controller.signal }),
+        maxWaitMs,
+      );
       const contentType = (response.headers.get('content-type') || '').toLowerCase();
       if (response && response.ok && response.status !== 206 && isSameOriginResponse(response) &&
           request.mode === 'navigate' && contentType.includes('text/html')) {
@@ -1698,6 +1769,24 @@ async function findUsableImage(cache, request) {
   return null;
 }
 
+function isFreshOptimizedNextImage(response, now = Date.now()) {
+  if (!response) return false;
+  const cachedAt = Number(response.headers.get('X-SW-Cached-At'));
+  if (!Number.isFinite(cachedAt) || cachedAt <= 0 || cachedAt > now + 60_000) return false;
+
+  const cacheControl = response.headers.get('cache-control') || '';
+  if (cacheControlRequiresValidation(cacheControl)) return false;
+  const maxAgeMatch = cacheControl.match(/(?:^|,)\s*max-age\s*=\s*\"?(\d+)\"?/i);
+  // Keep the fallback aligned with public/_headers for /_next/image.
+  const maxAgeMs = maxAgeMatch ? Number(maxAgeMatch[1]) * 1000 : 60_000;
+  if (!Number.isFinite(maxAgeMs) || maxAgeMs <= 0) return false;
+  const upstreamAgeSeconds = Number(response.headers.get('age'));
+  const upstreamAgeMs = Number.isFinite(upstreamAgeSeconds) && upstreamAgeSeconds > 0
+    ? upstreamAgeSeconds * 1000
+    : 0;
+  return now - cachedAt + upstreamAgeMs <= maxAgeMs;
+}
+
 // Next.js may request an optimized URL (/_next/image?url=...&w=...&q=...),
 // while the original image was cached under its source URL. Try every bounded
 // image-capable cache for that source before giving up offline.
@@ -1727,30 +1816,42 @@ async function findCachedNextImageSource(url) {
 
 // الصور: IMAGE_CACHE ثم SAVED_ADS ثم CORE ثم الشبكة.
 async function cacheFirstImage(event, request, url) {
-
+  const isOptimizedNextImage = url.pathname === '/_next/image';
   const cache = await caches.open(IMAGE_CACHE);
   const cached = await findUsableImage(cache, request);
-  if (cached) return cached;
+  if (cached && (!isOptimizedNextImage || isFreshOptimizedNextImage(cached))) return cached;
 
-  const savedCache = await caches.open(SAVED_ADS_CACHE);
-  const savedHit = await findUsableImage(savedCache, request);
-  if (savedHit) {
-    event.waitUntil(trimCache(SAVED_ADS_CACHE, MAX_SAVED_ADS_ENTRIES));
-    return savedHit;
-  }
+  // A stale optimized image must be revalidated instead of being short-circuited
+  // by a duplicate copy in the saved/core buckets. Those buckets remain useful
+  // as offline fallbacks after the network attempt.
+  if (!isOptimizedNextImage) {
+    const savedCache = await caches.open(SAVED_ADS_CACHE);
+    const savedHit = await findUsableImage(savedCache, request);
+    if (savedHit) {
+      event.waitUntil(trimCache(SAVED_ADS_CACHE, MAX_SAVED_ADS_ENTRIES));
+      return savedHit;
+    }
 
-  try {
-    const coreCache = await caches.open(CORE_CACHE);
-    const coreHit = await findUsableImage(coreCache, request);
-    if (coreHit) return coreHit;
-  } catch {
+    try {
+      const coreCache = await caches.open(CORE_CACHE);
+      const coreHit = await findUsableImage(coreCache, request);
+      if (coreHit) return coreHit;
+    } catch {
 
+    }
   }
 
   try {
     const response = await fetch(request);
 
+    if (isOptimizedNextImage && STALE_ON_ERROR_STATUSES.has(response.status) && cached) {
+      return cached;
+    }
+
     if (isUsableCachedImage(response)) {
+      if (isOptimizedNextImage && cacheControlRequiresValidation(response.headers.get('cache-control') || '')) {
+        return response;
+      }
       // Opaque cross-origin images cannot expose MIME, length, or body bytes;
       // retain them under the existing strict entry-count cap.
       if (response.type === 'opaque') {
@@ -1774,14 +1875,14 @@ async function cacheFirstImage(event, request, url) {
           const body = await toCache.clone().arrayBuffer();
           if (body.byteLength === 0 || body.byteLength > 2.5 * 1024 * 1024) return;
           if (await shouldSkipDisposableCacheWrite(IMAGE_CACHE)) return;
-          await putTimestamped(cache, request, toCache);
+          await putTimestamped(cache, request, toCache, undefined, { body });
           await trimCache(IMAGE_CACHE, MAX_IMAGE_ENTRIES);
         } catch {}
       })());
     }
     return response;
   } catch (error) {
-
+    if (cached) return cached;
     const cachedSourceAfterNetworkFailure = await findCachedNextImageSource(url);
     if (cachedSourceAfterNetworkFailure) return cachedSourceAfterNetworkFailure;
     console.warn('[SW IMAGE] network error', request.url, error && error.message);
@@ -1845,14 +1946,46 @@ function inferCacheTier(cacheName, request) {
 }
 
 const TRIM_MIN_INTERVAL_MS = 30_000;
+const TRIM_MAX_ENTRY_OVERAGE_RATIO = 0.02;
+const STORAGE_PRESSURE_CACHE_TTL_MS = 30_000;
 const lastTrimAtByCache = new Map();
+const trimInFlightByCache = new Map();
+let storagePressureSnapshotAt = 0;
+let storagePressureSnapshotRatio = null;
+let storagePressureSnapshotPromise = null;
 
 async function storagePressureRatio() {
+  const now = Date.now();
+  if (now - storagePressureSnapshotAt >= 0 &&
+      now - storagePressureSnapshotAt < STORAGE_PRESSURE_CACHE_TTL_MS) {
+    return storagePressureSnapshotRatio;
+  }
+  // Several cache writes can reach this helper in the same task. Share the
+  // pending estimate as well as its 30-second result to avoid duplicate quota
+  // queries and transient null readings while the first query is in flight.
+  if (storagePressureSnapshotPromise) return storagePressureSnapshotPromise;
+
+  const pending = (async () => {
+    let ratio = null;
+    try {
+      const estimate = await navigator.storage?.estimate?.();
+      if (estimate && typeof estimate.usage === 'number' &&
+          typeof estimate.quota === 'number' && estimate.quota > 0) {
+        ratio = Math.min(1, Math.max(0, estimate.usage / estimate.quota));
+      }
+    } catch {
+      // Storage estimate is advisory; cache operations must remain available.
+    }
+    storagePressureSnapshotRatio = ratio;
+    storagePressureSnapshotAt = Date.now();
+    return ratio;
+  })();
+  storagePressureSnapshotPromise = pending;
   try {
-    const estimate = await navigator.storage?.estimate?.();
-    if (!estimate || typeof estimate.usage !== 'number' || typeof estimate.quota !== 'number' || estimate.quota <= 0) return null;
-    return Math.min(1, Math.max(0, estimate.usage / estimate.quota));
-  } catch { return null; }
+    return await pending;
+  } finally {
+    if (storagePressureSnapshotPromise === pending) storagePressureSnapshotPromise = null;
+  }
 }
 
 function adaptiveCacheLimits(cacheName, maxEntries, maxBytes, ratio) {
@@ -1889,8 +2022,45 @@ async function shouldSkipDisposableCacheWrite(cacheName) {
   return ratio != null && ratio >= 0.95 && (cacheName === API_CACHE || cacheName === IMAGE_CACHE);
 }
 
+// Deduplicate concurrent trim requests for the same bucket. A small entry
+// headroom avoids rescanning the entire cache after every write at the limit.
+function trimCache(cacheName, maxEntries, maxBytes) {
+  const inFlight = trimInFlightByCache.get(cacheName);
+  if (inFlight) {
+    // A concurrent quota-pressure request may have a tighter target than the
+    // trim already running. Merge it and schedule one bounded follow-up pass.
+    const tighterEntries = maxEntries < inFlight.maxEntries;
+    const tighterBytes = maxBytes !== undefined &&
+      (inFlight.maxBytes === undefined || maxBytes < inFlight.maxBytes);
+    if (tighterEntries || tighterBytes) {
+      inFlight.maxEntries = Math.min(inFlight.maxEntries, maxEntries);
+      if (maxBytes !== undefined) {
+        inFlight.maxBytes = inFlight.maxBytes === undefined
+          ? maxBytes
+          : Math.min(inFlight.maxBytes, maxBytes);
+      }
+      inFlight.rerun = true;
+    }
+    return inFlight.promise;
+  }
+
+  const record = { maxEntries, maxBytes, rerun: false, promise: null };
+  record.promise = (async () => {
+    let followUpPass = false;
+    do {
+      record.rerun = false;
+      await trimCacheInternal(cacheName, record.maxEntries, record.maxBytes, followUpPass);
+      followUpPass = true;
+    } while (record.rerun);
+  })().finally(() => {
+    if (trimInFlightByCache.get(cacheName) === record) trimInFlightByCache.delete(cacheName);
+  });
+  trimInFlightByCache.set(cacheName, record);
+  return record.promise;
+}
+
 // تقليم بحسب الأولوية والعمر والحجم (X-SW-Cached-At).
-async function trimCache(cacheName, maxEntries, maxBytes) {
+async function trimCacheInternal(cacheName, maxEntries, maxBytes, force = false) {
   const cache = await caches.open(cacheName);
   const keys = await cache.keys();
   const limits = adaptiveCacheLimits(cacheName, maxEntries, maxBytes, await storagePressureRatio());
@@ -1899,20 +2069,21 @@ async function trimCache(cacheName, maxEntries, maxBytes) {
 
   if (keys.length <= maxEntries && maxBytes === undefined) return;
 
-  if (keys.length <= maxEntries) {
-    const last = lastTrimAtByCache.get(cacheName) || 0;
-    if (Date.now() - last < TRIM_MIN_INTERVAL_MS) return;
-  }
-  lastTrimAtByCache.set(cacheName, Date.now());
+  const now = Date.now();
+  const last = lastTrimAtByCache.get(cacheName) || 0;
+  const overflowAllowance = Math.max(2, Math.ceil(maxEntries * TRIM_MAX_ENTRY_OVERAGE_RATIO));
+  const overEmergencyLimit = keys.length > maxEntries + overflowAllowance;
+  if (!force && now - last < TRIM_MIN_INTERVAL_MS && !overEmergencyLimit) return;
+  lastTrimAtByCache.set(cacheName, now);
 
   const MISSING_LEN_ESTIMATE = 48 * 1024;
 
   if (maxBytes !== undefined && keys.length <= maxEntries) {
     const sampleSize = Math.min(50, keys.length);
+    const samples = await Promise.all(keys.slice(0, sampleSize).map((key) => cache.match(key)));
     let sampleBytes = 0;
     let measured = 0;
-    for (let i = 0; i < sampleSize; i += 1) {
-      const res = await cache.match(keys[i]);
+    for (const res of samples) {
       const len = res && res.headers.get('content-length');
       const n = len ? Number(len) : 0;
       if (Number.isFinite(n) && n > 0) {
@@ -1928,7 +2099,6 @@ async function trimCache(cacheName, maxEntries, maxBytes) {
     if (estimated < maxBytes * 0.9 && measured >= sampleSize * 0.3) return;
   }
 
-  const now = Date.now();
   const permanentAssets = cacheName === STATIC_CACHE ? await collectPermanentShellAssets() : new Set();
   const entries = await Promise.all(
     keys.map(async (key) => {
@@ -2085,7 +2255,7 @@ async function asStaleApiSnapshotIfInGrace(url, response) {
     if (!Number.isFinite(cachedAt) || cachedAt <= 0 || cachedAt > now + 60_000) return null;
     const age = now - cachedAt;
     if (!(age > apiSnapshotMaxAgeMs(url)) || age - apiSnapshotMaxAgeMs(url) > graceMs) return null;
-    if (!(await isValidJsonApiSnapshot(response))) return null;
+    if (!(await isValidJsonApiSnapshot(response, true))) return null;
     const headers = new Headers(response.headers);
     headers.set('X-SW-Stale', '1');
     headers.set('X-SW-Stale-For-Ms', String(age));
@@ -2104,10 +2274,12 @@ async function asStaleApiSnapshotIfInGrace(url, response) {
 }
 
 // لا نثق بوجود المفتاح وحده: بعض الخوادم قد تعيد JSON مشوّهًا أو استجابة قديمة غير JSON.
-async function isValidJsonApiSnapshot(response) {
+async function isValidJsonApiSnapshot(response, trustServiceWorkerMarker = false) {
   if (!response || !response.ok || response.status === 206) return false;
   const contentType = (response.headers.get('content-type') || '').toLowerCase();
   if (!contentType.includes('application/json')) return false;
+  if (trustServiceWorkerMarker && response.headers.get('X-SW-Json-Validated') === '1' &&
+      Number(response.headers.get('X-SW-Cached-At')) > 0) return true;
   try {
     JSON.parse(await response.clone().text());
     return true;
@@ -2121,8 +2293,12 @@ const STALE_ON_ERROR_STATUSES = new Set([408, 425, 429, 500, 502, 503, 504]);
 
 // GET للـ API: شبكة أولًا ثم كاش آمن حسب الهوية.
 async function networkFirstApi(event, request, url) {
-  const cache = await caches.open(API_CACHE);
+  // Start the network request before any asynchronous Cache Storage work.
+  // Attach a rejection handler immediately: Cache Storage may take long enough
+  // for a fast network failure to otherwise be reported as temporarily unhandled.
   const fetchPromise = fetch(request);
+  fetchPromise.catch(() => {});
+  const cache = await caches.open(API_CACHE);
   const hadAuth = request.headers.get('authorization') != null;
   const userCacheName = hadAuth ? userDataCacheForRequest(request) : null;
   const publicListOk = isPublicListApiPath(url);
@@ -2142,17 +2318,84 @@ async function networkFirstApi(event, request, url) {
     if (!hadAuth) {
       if (!isSafeSharedApiSnapshot(response)) return;
       if (await shouldSkipDisposableCacheWrite(API_CACHE)) return;
-      await putTimestamped(cache, request, response.clone());
+      await putTimestamped(cache, request, response.clone(), undefined, {
+        headers: { 'X-SW-Json-Validated': '1' },
+      });
       await trimCache(API_CACHE, MAX_API_ENTRIES);
       return;
     }
 
     if (!userCacheName || (!publicListOk && !publicEntityDetail) || responseVariesBy(response, 'cookie') || responseVariesBy(response, 'authorization')) return;
     const userDataCache = await caches.open(userCacheName);
-    await putTimestamped(userDataCache, request, response.clone());
+    await putTimestamped(userDataCache, request, response.clone(), undefined, {
+      headers: { 'X-SW-Json-Validated': '1' },
+    });
     await trimCache(userCacheName, MAX_USER_DATA_ENTRIES, MAX_USER_DATA_BYTES);
     if (publicListOk) await rememberLastUserId(userIdFromAuthorization(request));
   };
+
+  // Frequently revisited public lists use short stale-while-revalidate windows.
+  // Honor the origin's browser max-age (for example 30s for live lists and
+  // 300s for reference data); fall back to 30s when it is not supplied.
+  // Mutations still invalidate these keys independently.
+  if (publicListOk && !isSensitiveApi) {
+    const fastFresh = (snapshot) => {
+      if (!snapshot) return false;
+      const cachedAt = Number(snapshot.headers.get('X-SW-Cached-At'));
+      const cacheControl = snapshot.headers.get('cache-control') || '';
+      const maxAgeMatch = cacheControl.match(/(?:^|,)\s*max-age\s*=\s*"?(\d+)"?/i);
+      const configuredMaxAge = maxAgeMatch ? Number(maxAgeMatch[1]) * 1000 : 30_000;
+      const upstreamAgeSeconds = Number(snapshot.headers.get('age'));
+      const upstreamAgeMs = Number.isFinite(upstreamAgeSeconds) && upstreamAgeSeconds > 0
+        ? upstreamAgeSeconds * 1000
+        : 0;
+      const age = Date.now() - cachedAt + upstreamAgeMs;
+      return Number.isFinite(cachedAt)
+        && cachedAt > 0
+        && Number.isFinite(configuredMaxAge)
+        && configuredMaxAge >= 0
+        && age >= 0
+        && age <= configuredMaxAge;
+    };
+    const validFastSnapshot = async (snapshot, userScoped) => {
+      if (!fastFresh(snapshot)) return false;
+      if (userScoped ? !isSafeUserApiSnapshot(snapshot) : !isSafeSharedApiSnapshot(snapshot)) return false;
+      return isValidJsonApiSnapshot(snapshot, true);
+    };
+    const readFastSnapshot = async (targetCache, key, userScoped) => {
+      if (!targetCache) return null;
+      const snapshot = await targetCache.match(key, { ignoreVary: true });
+      return await validFastSnapshot(snapshot, userScoped) ? snapshot : null;
+    };
+
+    let fastSnapshot = null;
+    try {
+      if (hadAuth && userCacheName) {
+        const userDataCache = await caches.open(userCacheName);
+        fastSnapshot = await readFastSnapshot(userDataCache, request, true);
+      }
+
+      // Never serve a last-user partition to a request without an Authorization
+      // header while the network is available. That partition remains an
+      // offline-only fallback below; the online SWR path uses shared snapshots.
+      if (!fastSnapshot) fastSnapshot = await readFastSnapshot(cache, request, false);
+      if (!fastSnapshot) {
+        const coreCache = await caches.open(CORE_CACHE);
+        fastSnapshot = await readFastSnapshot(coreCache, request.url, false);
+      }
+    } catch {
+      // Cache Storage failures fall through to the normal network-first path.
+    }
+
+    if (fastSnapshot) {
+      event.waitUntil(fetchPromise.then(async (response) => {
+        if (!STALE_ON_ERROR_STATUSES.has(response.status)) {
+          await storeIfAllowed(response.clone());
+        }
+      }).catch(() => {}));
+      return fastSnapshot;
+    }
+  }
 
   try {
     const response = await withNetworkTimeout(fetchPromise, NETWORK_TIMEOUT_MS);
@@ -2179,18 +2422,18 @@ async function networkFirstApi(event, request, url) {
       if (!isSensitiveApi && userCacheName) {
         const userDataCache = await caches.open(userCacheName);
         const cachedUserData = await userDataCache.match(request, { ignoreVary: true });
-        if (cachedUserData && isSafeUserApiSnapshot(cachedUserData) && isFreshCachedApiSnapshot(url, cachedUserData) && await isValidJsonApiSnapshot(cachedUserData)) return cachedUserData;
+        if (cachedUserData && isSafeUserApiSnapshot(cachedUserData) && isFreshCachedApiSnapshot(url, cachedUserData) && await isValidJsonApiSnapshot(cachedUserData, true)) return cachedUserData;
         if (cachedUserData && !isFreshCachedApiSnapshot(url, cachedUserData)) await userDataCache.delete(request).catch(() => {});
       }
 
       if ((publicListOk || publicEntityDetail) && !isSensitiveApi) {
         const cachedApi = await cache.match(request, { ignoreVary: true });
-        if (cachedApi && isSafeSharedApiSnapshot(cachedApi) && isFreshCachedApiSnapshot(url, cachedApi) && await isValidJsonApiSnapshot(cachedApi)) return cachedApi;
+        if (cachedApi && isSafeSharedApiSnapshot(cachedApi) && isFreshCachedApiSnapshot(url, cachedApi) && await isValidJsonApiSnapshot(cachedApi, true)) return cachedApi;
         if (cachedApi) { const staleSnapshot = await asStaleApiSnapshotIfInGrace(url, cachedApi); if (staleSnapshot) return staleSnapshot; }
         if (cachedApi && !isFreshCachedApiSnapshot(url, cachedApi)) await cache.delete(request).catch(() => {});
         const coreCache = await caches.open(CORE_CACHE);
         const cachedCore = await coreCache.match(request.url);
-        if (cachedCore && isSafeSharedApiSnapshot(cachedCore) && isFreshCachedApiSnapshot(url, cachedCore) && await isValidJsonApiSnapshot(cachedCore)) return cachedCore;
+        if (cachedCore && isSafeSharedApiSnapshot(cachedCore) && isFreshCachedApiSnapshot(url, cachedCore) && await isValidJsonApiSnapshot(cachedCore, true)) return cachedCore;
         if (cachedCore) { const staleSnapshot = await asStaleApiSnapshotIfInGrace(url, cachedCore); if (staleSnapshot) return staleSnapshot; }
         if (cachedCore && !isFreshCachedApiSnapshot(url, cachedCore)) await coreCache.delete(request.url).catch(() => {});
       }
@@ -2201,17 +2444,17 @@ async function networkFirstApi(event, request, url) {
         if (lastUserId) {
           const lastUserCache = await caches.open(userDataCacheName(lastUserId));
           const cachedForUser = await lastUserCache.match(request, { ignoreVary: true });
-          if (cachedForUser && isSafeUserApiSnapshot(cachedForUser) && isFreshCachedApiSnapshot(url, cachedForUser) && await isValidJsonApiSnapshot(cachedForUser)) return cachedForUser;
+          if (cachedForUser && isSafeUserApiSnapshot(cachedForUser) && isFreshCachedApiSnapshot(url, cachedForUser) && await isValidJsonApiSnapshot(cachedForUser, true)) return cachedForUser;
           if (cachedForUser && !isFreshCachedApiSnapshot(url, cachedForUser)) await lastUserCache.delete(request).catch(() => {});
         }
       }
       const cachedApi = await cache.match(request, { ignoreVary: true });
-      if (cachedApi && isSafeSharedApiSnapshot(cachedApi) && isFreshCachedApiSnapshot(url, cachedApi) && await isValidJsonApiSnapshot(cachedApi)) return cachedApi;
+      if (cachedApi && isSafeSharedApiSnapshot(cachedApi) && isFreshCachedApiSnapshot(url, cachedApi) && await isValidJsonApiSnapshot(cachedApi, true)) return cachedApi;
       if (cachedApi) { const staleSnapshot = await asStaleApiSnapshotIfInGrace(url, cachedApi); if (staleSnapshot) return staleSnapshot; }
       if (cachedApi && !isFreshCachedApiSnapshot(url, cachedApi)) await cache.delete(request).catch(() => {});
       const coreCache = await caches.open(CORE_CACHE);
       const cachedCore = await coreCache.match(request.url);
-      if (cachedCore && isSafeSharedApiSnapshot(cachedCore) && isFreshCachedApiSnapshot(url, cachedCore) && await isValidJsonApiSnapshot(cachedCore)) return cachedCore;
+      if (cachedCore && isSafeSharedApiSnapshot(cachedCore) && isFreshCachedApiSnapshot(url, cachedCore) && await isValidJsonApiSnapshot(cachedCore, true)) return cachedCore;
       if (cachedCore) { const staleSnapshot = await asStaleApiSnapshotIfInGrace(url, cachedCore); if (staleSnapshot) return staleSnapshot; }
       if (cachedCore && !isFreshCachedApiSnapshot(url, cachedCore)) await coreCache.delete(request.url).catch(() => {});
     }
@@ -2219,7 +2462,7 @@ async function networkFirstApi(event, request, url) {
     if (!isSensitiveApi) {
       const savedCache = await caches.open(SAVED_ADS_CACHE);
       const cachedSaved = await savedCache.match(request.url);
-      if (cachedSaved && await isValidJsonApiSnapshot(cachedSaved)) return cachedSaved;
+      if (cachedSaved && await isValidJsonApiSnapshot(cachedSaved, true)) return cachedSaved;
     }
     if (upstreamResponse) return upstreamResponse;
     if (timedOut) return fetchPromise.catch(() => Response.error());
@@ -4090,8 +4333,12 @@ self.addEventListener('fetch', (event) => {
   }
 
   if (isImageRequest(request, url)) {
-
     event.respondWith(cacheFirstImage(event, request, url));
+    return;
+  }
+
+  if (isImmutableNextStaticAssetUrl(url)) {
+    event.respondWith(cacheFirstNextStaticAsset(event, request, url));
     return;
   }
 

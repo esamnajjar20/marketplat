@@ -244,6 +244,7 @@ function loadServiceWorker(storesByName = new Map<string, Map<string, any>>()) {
     URLSearchParams,
     Headers,
     TextEncoder,
+    ReadableStream,
     Blob,
     Response,
     Request,
@@ -271,7 +272,7 @@ function loadServiceWorker(storesByName = new Map<string, Map<string, any>>()) {
   // same execution, since sw.js itself is read-only source we don't
   // want to modify just for testability.
   vm.runInContext(
-    `${SW_SOURCE}\nself.__STATIC_CACHE = STATIC_CACHE;\nself.__API_CACHE = API_CACHE;\nself.__PERSONAL_SHELL_CACHE = PERSONAL_SHELL_CACHE;\nself.__USER_DATA_CACHE_PREFIX = USER_DATA_CACHE_PREFIX;
+    `${SW_SOURCE}\nself.__STATIC_CACHE = STATIC_CACHE;\nself.__IMAGE_CACHE = IMAGE_CACHE;\nself.__API_CACHE = API_CACHE;\nself.__PERSONAL_SHELL_CACHE = PERSONAL_SHELL_CACHE;\nself.__USER_DATA_CACHE_PREFIX = USER_DATA_CACHE_PREFIX;
 self.__USER_DATA_CACHE_NAME = userDataCacheName;\nself.__MAX_QUEUE_ENTRIES = MAX_QUEUE_ENTRIES;\nself.__MAX_QUEUE_TOTAL_BYTES = MAX_QUEUE_TOTAL_BYTES;\nself.__NAVIGATE_TIMEOUT_MS = NAVIGATE_TIMEOUT_MS;\nself.__NAVIGATE_TIMEOUT_CACHED_MS = NAVIGATE_TIMEOUT_CACHED_MS;\nself.__withNetworkTimeout = withNetworkTimeout;`,
     sandbox,
     { filename: 'sw.js' },
@@ -538,6 +539,33 @@ describe('sw.js — service worker logic', () => {
       expect((await cache.keys()).length).toBe(1);
     });
 
+    it('throttles full-cache scans while allowing a small bounded write burst', async () => {
+      const cacheName = 'test-trim-cache-burst';
+      const cache = await ctx.fakeCaches.open(cacheName);
+      await cache.put('https://x/a', new Response('a', { headers: { 'X-SW-Cached-At': '100' } }));
+      await cache.put('https://x/b', new Response('b', { headers: { 'X-SW-Cached-At': '200' } }));
+      await cache.put('https://x/c', new Response('c', { headers: { 'X-SW-Cached-At': '300' } }));
+      await ctx.sandbox.trimCache(cacheName, 2);
+
+      const originalOpen = ctx.sandbox.caches.open;
+      let matchCalls = 0;
+      ctx.sandbox.caches.open = async (name: string) => {
+        const opened = await originalOpen(name);
+        return {
+          ...opened,
+          match: async (...args: any[]) => {
+            matchCalls += 1;
+            return opened.match(...args);
+          },
+        };
+      };
+
+      await cache.put('https://x/d', new Response('d', { headers: { 'X-SW-Cached-At': '400' } }));
+      await ctx.sandbox.trimCache(cacheName, 2);
+      expect(matchCalls).toBe(0);
+      expect((await cache.keys()).length).toBe(3);
+    });
+
     it('treats an entry with no timestamp header as oldest (defensive default)', async () => {
       const cache = await ctx.fakeCaches.open('test-trim-cache-3');
       await cache.put('https://x/untimestamped', new Response('u'));
@@ -550,6 +578,28 @@ describe('sw.js — service worker logic', () => {
       // epoch timestamp is equally ancient vs Date.now(). Either may win.
       expect(remaining).toHaveLength(1);
       expect(['https://x/fresh', 'https://x/untimestamped']).toContain(remaining[0]);
+    });
+  });
+
+  describe('storage pressure estimate memoization', () => {
+    it('shares concurrent storage estimates and reuses the recent result', async () => {
+      let calls = 0;
+      let resolveEstimate!: (value: { usage: number; quota: number }) => void;
+      ctx.sandbox.navigator = {
+        storage: {
+          estimate: () => {
+            calls += 1;
+            return new Promise((resolve) => { resolveEstimate = resolve; });
+          },
+        },
+      };
+      const first = ctx.sandbox.storagePressureRatio();
+      const second = ctx.sandbox.storagePressureRatio();
+      expect(calls).toBe(1);
+      resolveEstimate({ usage: 50, quota: 100 });
+      await expect(Promise.all([first, second])).resolves.toEqual([0.5, 0.5]);
+      expect(await ctx.sandbox.storagePressureRatio()).toBe(0.5);
+      expect(calls).toBe(1);
     });
   });
 
@@ -601,6 +651,25 @@ describe('sw.js — service worker logic', () => {
     });
   });
 
+  describe('timestamped cache writes', () => {
+    it('stores a streamed response body and stamps cache metadata without buffering it first', async () => {
+      const cache = await ctx.fakeCaches.open('test-stream-cache');
+      const request = makeFakeRequest({ url: 'https://example.com/_next/static/chunks/stream.js' });
+      const source = new Response(new ReadableStream({
+        start(controller) {
+          controller.enqueue(new TextEncoder().encode('streamed-asset'));
+          controller.close();
+        },
+      }), { headers: { 'Content-Type': 'application/javascript' } });
+
+      await ctx.sandbox.putTimestamped(cache, request, source, 'test-stream');
+      const stored = await cache.match(request);
+      expect(await stored.text()).toBe('streamed-asset');
+      expect(stored.headers.get('X-SW-Cached-At')).toMatch(/^\d+$/);
+      expect(stored.headers.get('X-SW-Cache-Source')).toBe('test-stream');
+    });
+  });
+
   describe('networkFirstApi (writes via putTimestamped so trimCache has real data to sort by)', () => {
     it('stamps cached API responses with X-SW-Cached-At on a successful JSON response', async () => {
       ctx.setFetch(async () =>
@@ -620,6 +689,7 @@ describe('sw.js — service worker logic', () => {
       const cached = await cache.match(request);
       expect(cached).toBeDefined();
       expect(cached.headers.get('X-SW-Cached-At')).toMatch(/^\d+$/);
+      expect(cached.headers.get('X-SW-Json-Validated')).toBe('1');
     });
 
     it('does not cache a non-JSON 200 response (FIX SW-CAPTIVE-01 API variant)', async () => {
@@ -954,6 +1024,124 @@ describe('sw.js — service worker logic', () => {
       const apiCache = await ctx.fakeCaches.open(ctx.sandbox.self.__API_CACHE);
       expect(await apiCache.match(request)).toBeDefined();
     });
+
+    it('serves a fresh public list snapshot immediately and revalidates it in the background', async () => {
+      const request = makeFakeRequest({ url: 'https://example.com/api/v1/ads?page=1' });
+      const cache = await ctx.fakeCaches.open(ctx.sandbox.self.__API_CACHE);
+      await cache.put(request, new Response(JSON.stringify({ items: [{ id: 'cached' }] }), {
+        status: 200,
+        headers: {
+          'Content-Type': 'application/json',
+          'X-SW-Cached-At': String(Date.now()),
+          'X-SW-Json-Validated': '1',
+        },
+      }));
+      ctx.setFetch(() => new Promise<Response>(() => undefined));
+      const event = makeEvent();
+
+      const response = await ctx.sandbox.networkFirstApi(event, request, new URL(request.url));
+      expect(await response.json()).toEqual({ items: [{ id: 'cached' }] });
+      expect(event._waits).toHaveLength(1);
+    });
+
+    it('honors longer origin max-age values for public reference lists', async () => {
+      const request = makeFakeRequest({ url: 'https://example.com/api/v1/categories' });
+      const cache = await ctx.fakeCaches.open(ctx.sandbox.self.__API_CACHE);
+      await cache.put(request, new Response(JSON.stringify({ items: [{ id: 'cached-category' }] }), {
+        status: 200,
+        headers: {
+          'Content-Type': 'application/json',
+          'Cache-Control': 'public, max-age=300',
+          'X-SW-Cached-At': String(Date.now() - 90_000),
+          'X-SW-Json-Validated': '1',
+        },
+      }));
+      ctx.setFetch(() => new Promise<Response>(() => undefined));
+      const event = makeEvent();
+
+      const response = await ctx.sandbox.networkFirstApi(event, request, new URL(request.url));
+      expect(await response.json()).toEqual({ items: [{ id: 'cached-category' }] });
+      expect(event._waits).toHaveLength(1);
+    });
+  });
+
+  describe('optimized Next image cache freshness', () => {
+    it('revalidates an expired /_next/image snapshot and stores the new response', async () => {
+      const request = makeFakeRequest({
+        url: 'https://example.com/_next/image?url=%2Fsample.jpg&w=640&q=75',
+        destination: 'image',
+      });
+      const cache = await ctx.fakeCaches.open(ctx.sandbox.self.__IMAGE_CACHE);
+      await cache.put(request, new Response('old-image', {
+        status: 200,
+        headers: {
+          'Content-Type': 'image/webp',
+          'Cache-Control': 'public, max-age=60, s-maxage=60',
+          'X-SW-Cached-At': String(Date.now() - 90_000),
+        },
+      }));
+      let fetchCalls = 0;
+      ctx.setFetch(async () => {
+        fetchCalls += 1;
+        return new Response('new-image', {
+          status: 200,
+          headers: {
+            'Content-Type': 'image/webp',
+            'Cache-Control': 'public, max-age=60, s-maxage=60',
+          },
+        });
+      });
+      const event = makeEvent();
+      const response = await ctx.sandbox.cacheFirstImage(event, request, new URL(request.url));
+      expect(await response.text()).toBe('new-image');
+      expect(fetchCalls).toBe(1);
+      await Promise.all(event._waits);
+      expect(await (await cache.match(request)).text()).toBe('new-image');
+    });
+
+    it('serves the last valid optimized image when revalidation fails offline', async () => {
+      const request = makeFakeRequest({
+        url: 'https://example.com/_next/image?url=%2Fsample.jpg&w=640&q=75',
+        destination: 'image',
+      });
+      const cache = await ctx.fakeCaches.open(ctx.sandbox.self.__IMAGE_CACHE);
+      await cache.put(request, new Response('stale-but-usable', {
+        status: 200,
+        headers: {
+          'Content-Type': 'image/webp',
+          'Cache-Control': 'public, max-age=60, s-maxage=60',
+          'X-SW-Cached-At': String(Date.now() - 90_000),
+        },
+      }));
+      ctx.setFetch(async () => { throw new Error('offline'); });
+      const response = await ctx.sandbox.cacheFirstImage(makeEvent(), request, new URL(request.url));
+      expect(await response.text()).toBe('stale-but-usable');
+    });
+  });
+
+  describe('public-list SWR identity isolation', () => {
+    it('does not serve a prior user partition to an unauthenticated online request', async () => {
+      const request = makeFakeRequest({ url: 'https://example.com/api/v1/ads?page=1' });
+      const metaCache = await ctx.fakeCaches.open('market-sw-meta');
+      await metaCache.put(ctx.sandbox.lastUserKeyUrl(), new Response('user-a'));
+      const userCache = await ctx.fakeCaches.open(ctx.sandbox.self.__USER_DATA_CACHE_NAME('user-a'));
+      await userCache.put(request, new Response(JSON.stringify({ items: [{ id: 'private-user-copy' }] }), {
+        status: 200,
+        headers: {
+          'Content-Type': 'application/json',
+          'Cache-Control': 'public, max-age=60',
+          'X-SW-Cached-At': String(Date.now()),
+          'X-SW-Json-Validated': '1',
+        },
+      }));
+      ctx.setFetch(async () => new Response(JSON.stringify({ items: [{ id: 'anonymous-live' }] }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=60' },
+      }));
+
+      const response = await ctx.sandbox.networkFirstApi(makeEvent(), request, new URL(request.url));
+      expect(await response.json()).toEqual({ items: [{ id: 'anonymous-live' }] });
+    });
   });
 
   describe('canonical public document cache keys', () => {
@@ -1019,6 +1207,59 @@ describe('sw.js — service worker logic', () => {
       expect(await current.match(ctx.sandbox.rscShellKey(new URL(flightUrl)))).toBeUndefined();
     });
 
+  });
+
+  describe('immutable Next.js static assets', () => {
+    it('returns a valid cached hashed asset without fetching or rewriting it', async () => {
+      const request = makeFakeRequest({ url: 'https://example.com/_next/static/chunks/app-123.js' });
+      const cache = await ctx.fakeCaches.open(ctx.sandbox.self.__STATIC_CACHE);
+      await cache.put(request, new Response('cached-script', {
+        status: 200,
+        headers: { 'Content-Type': 'application/javascript' },
+      }));
+      let fetchCalls = 0;
+      ctx.setFetch(async () => {
+        fetchCalls += 1;
+        return new Response('network-script', { headers: { 'Content-Type': 'application/javascript' } });
+      });
+      const response = await ctx.sandbox.cacheFirstNextStaticAsset(
+        makeEvent(), request, new URL(request.url),
+      );
+      expect(await response.text()).toBe('cached-script');
+      expect(fetchCalls).toBe(0);
+    });
+
+    it('fetches and stores a valid hashed asset on cache miss', async () => {
+      const request = makeFakeRequest({ url: 'https://example.com/_next/static/chunks/app-456.js' });
+      const cache = await ctx.fakeCaches.open(ctx.sandbox.self.__STATIC_CACHE);
+      let fetchCalls = 0;
+      ctx.setFetch(async () => {
+        fetchCalls += 1;
+        return new Response('fresh-script', {
+          status: 200,
+          headers: { 'Content-Type': 'application/javascript' },
+        });
+      });
+      const event = makeEvent();
+      const response = await ctx.sandbox.cacheFirstNextStaticAsset(
+        event, request, new URL(request.url),
+      );
+
+      expect(await response.text()).toBe('fresh-script');
+      expect(fetchCalls).toBe(1);
+      await Promise.all(event._waits);
+      const cached = await cache.match(request);
+      expect(cached).toBeDefined();
+      expect(await cached.text()).toBe('fresh-script');
+      expect(cached.headers.get('X-SW-Cached-At')).toMatch(/^\d+$/);
+    });
+
+    it('accepts local font assets referenced by an offline shell', () => {
+      expect(ctx.sandbox.isUsableStaticAssetResponse('/_next/static/media/site.woff2', new Response('font', {
+        status: 200,
+        headers: { 'Content-Type': 'font/woff2' },
+      }))).toBe(true);
+    });
   });
 
   describe('public document navigation on weak networks', () => {
@@ -1350,8 +1591,13 @@ describe('sw.js — service worker logic', () => {
       expect(await cache.match('https://example.com/products')).toBeTruthy();
       expect(await cache.match('/_next/static/chunks/app.js')).toBeTruthy();
       expect(await cache.match('/_next/static/css/app.css')).toBeTruthy();
-      expect((await cache.match('https://example.com/products')).headers.get('vary')).toBeNull();
-      expect((await cache.match('https://example.com/products')).headers.get('X-SW-Cache-Source')).toBe('visit');
+      const cachedShell = await cache.match('https://example.com/products');
+      expect(cachedShell.headers.get('vary')).toBeNull();
+      expect(JSON.parse(cachedShell.headers.get('X-SW-Assets') || '[]')).toEqual([
+        '/_next/static/chunks/app.js',
+        '/_next/static/css/app.css',
+      ]);
+      expect(cachedShell.headers.get('X-SW-Cache-Source')).toBe('visit');
       expect((await cache.match('/_next/static/chunks/app.js')).headers.get('X-SW-Cache-Source')).toBe('visit-asset');
     });
 
@@ -1369,11 +1615,38 @@ describe('sw.js — service worker logic', () => {
       await ctx.sandbox.cacheVisitedDocumentShell(new URL('https://example.com/public-info'), cache);
       const cached = await cache.match('https://example.com/public-info');
       expect(cached).toBeTruthy();
-      // verifyCachedChunks() reads the body internally via .clone().
+      expect(cached.headers.get('X-SW-Assets')).toBe('[]');
+      expect(cached.headers.get('X-SW-Shell-Body-Valid')).toBe('1');
+      // verifyCachedChunks() uses the persisted manifest for newly saved shells.
       // Clone BEFORE the .text() assertion, otherwise .clone() fails with
       // "Body is already used" and the test masks a working SW as broken.
       expect(await ctx.sandbox.verifyCachedChunks(cached.clone(), cache)).toBe(true);
       expect(await cached.text()).toContain('public info');
+    });
+
+    it('falls back to HTML parsing when the saved chunk manifest exceeds the safe bound', async () => {
+      const cache = await ctx.fakeCaches.open(ctx.sandbox.self.__STATIC_CACHE);
+      const chunkPath = '/_next/static/chunks/app.js';
+      await cache.put(chunkPath, new Response('console.log(1)', {
+        status: 200,
+        headers: { 'content-type': 'application/javascript' },
+      }));
+      const repeatedAssets = Array.from({ length: 129 }, (_, index) => `/_next/static/chunks/${index}.js`);
+      for (const assetPath of repeatedAssets) {
+        if (assetPath === chunkPath) continue;
+        await cache.put(assetPath, new Response('console.log(1)', {
+          status: 200,
+          headers: { 'content-type': 'application/javascript' },
+        }));
+      }
+      const html = new Response(
+        '<!doctype html><html><head><script src="/_next/static/chunks/app.js"></script></head><body>page</body></html>',
+        { status: 200, headers: {
+          'content-type': 'text/html',
+          'X-SW-Assets': JSON.stringify(repeatedAssets),
+        } },
+      );
+      expect(await ctx.sandbox.verifyCachedChunks(html, cache)).toBe(true);
     });
 
     it('marks a shell as recovered only after a prior failed save', async () => {
