@@ -34,7 +34,9 @@ describe('SearchFiltersSheet', () => {
       new URLSearchParams('city=غزة&condition=NEW&minPrice=10&maxPrice=100') as never,
     );
     render(<SearchFiltersSheet />);
-    expect(screen.getByText('4')).toBeInTheDocument();
+    // minPrice+maxPrice form one grouped filter in the globalSearch profile,
+    // so this is 3 active filters, not 4.
+    expect(screen.getByText('3')).toBeInTheDocument();
   });
 
   it('counts categoryId as an active filter when there is no categorySlug', () => {

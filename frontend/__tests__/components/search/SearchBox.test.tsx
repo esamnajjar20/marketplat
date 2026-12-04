@@ -15,13 +15,24 @@ import { setupUser } from '@/test-support/user-event';
 import { SearchBox } from '@/components/search/SearchBox';
 import { ROUTES } from '@/lib/constants';
 
-const mockPush = vi.fn();
+// Navigation now goes through useUnifiedFilters(mode: 'push') →
+// writeClientUrl → window.history.pushState, merging against the LIVE
+// window.location.search. The useSearchParams mock stays for initial state.
+const historyPush = vi.spyOn(window.history, 'pushState').mockImplementation(() => {});
 let mockSearchParams = new URLSearchParams();
 
 vi.mock('next/navigation', () => ({
-  useRouter: () => ({ push: mockPush, replace: vi.fn(), prefetch: vi.fn(), back: vi.fn() }),
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), prefetch: vi.fn(), back: vi.fn() }),
   useSearchParams: () => mockSearchParams,
 }));
+
+/** Set both the useSearchParams mock and the real address bar (live source).
+ * replaceState is used because pushState is the spied no-op. */
+function setSearch(query: string | URLSearchParams) {
+  mockSearchParams = new URLSearchParams(query);
+  const qs = mockSearchParams.toString();
+  window.history.replaceState({}, '', `/search${qs ? `?${qs}` : ''}`);
+}
 
 // SearchSuggestions is exercised in its own test file — stub it here so
 // SearchBox's own navigation/submit logic is what's under test, and so
@@ -40,7 +51,8 @@ vi.mock('@/components/search/SearchSuggestions', () => ({
 describe('SearchBox', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    mockSearchParams = new URLSearchParams();
+    historyPush.mockClear();
+    setSearch('');
     // SearchBox shows recent-search history when the field is focused with
     // a short/empty query. Clear localStorage so those rows never mask
     // the SearchSuggestions stub under test.
@@ -54,32 +66,32 @@ describe('SearchBox', () => {
     await user.type(screen.getByRole('searchbox', { name: 'بحث' }), '  لابتوب  ');
     await user.click(screen.getByRole('button', { name: 'بحث' }));
 
-    expect(mockPush).toHaveBeenCalledWith(`${ROUTES.search}?q=%D9%84%D8%A7%D8%A8%D8%AA%D9%88%D8%A8`);
+    expect(historyPush).toHaveBeenCalledWith(null, '', `${ROUTES.search}?q=%D9%84%D8%A7%D8%A8%D8%AA%D9%88%D8%A8`);
   });
 
   it('removes q instead of setting it when the query is empty', async () => {
-    mockSearchParams = new URLSearchParams({ q: 'old', city: 'رام الله' });
+    setSearch({ q: 'old', city: 'رام الله' });
     const user = setupUser();
     render(<SearchBox defaultValue="old" />);
 
     await user.clear(screen.getByRole('searchbox', { name: 'بحث' }));
     await user.click(screen.getByRole('button', { name: 'بحث' }));
 
-    const url = mockPush.mock.calls[0][0] as string;
+    const url = String(historyPush.mock.calls.at(-1)?.[2]);
     const params = new URLSearchParams(url.split('?')[1]);
     expect(params.has('q')).toBe(false);
     expect(params.get('city')).toBe('رام الله');
   });
 
   it('preserves existing filters and drops page on submit', async () => {
-    mockSearchParams = new URLSearchParams({ city: 'نابلس', type: 'products', page: '3' });
+    setSearch({ city: 'نابلس', type: 'products', page: '3' });
     const user = setupUser();
     render(<SearchBox />);
 
     await user.type(screen.getByRole('searchbox', { name: 'بحث' }), 'هاتف');
     await user.click(screen.getByRole('button', { name: 'بحث' }));
 
-    const url = mockPush.mock.calls[0][0] as string;
+    const url = String(historyPush.mock.calls.at(-1)?.[2]);
     const params = new URLSearchParams(url.split('?')[1]);
     expect(params.get('city')).toBe('نابلس');
     expect(params.get('type')).toBe('products');
@@ -113,7 +125,7 @@ describe('SearchBox', () => {
     expect(screen.getByTestId('suggestions')).toBeInTheDocument();
     await user.click(screen.getByText('pick-suggestion'));
 
-    expect(mockPush).toHaveBeenCalledWith(`${ROUTES.search}?q=%D9%84%D8%A7%D8%A8%D8%AA%D9%88%D8%A8+%D9%85%D8%B3%D8%AA%D8%B9%D9%85%D9%84`);
+    expect(historyPush).toHaveBeenCalledWith(null, '', `${ROUTES.search}?q=%D9%84%D8%A7%D8%A8%D8%AA%D9%88%D8%A8+%D9%85%D8%B3%D8%AA%D8%B9%D9%85%D9%84`);
     await waitFor(() => expect(screen.queryByTestId('suggestions')).not.toBeInTheDocument());
     expect(screen.getByRole('searchbox', { name: 'بحث' })).toHaveValue('لابتوب مستعمل');
   });

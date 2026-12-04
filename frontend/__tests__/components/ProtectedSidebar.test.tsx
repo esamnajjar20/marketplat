@@ -252,7 +252,8 @@ describe('ProtectedSidebar', () => {
       renderWithClient(<ProtectedSidebar />);
       const toggle = screen.getByRole('button', { name: /خدماتي/ });
       expect(toggle.getAttribute('aria-expanded')).toBe('false');
-      expect(screen.queryByText('الطلبات الواردة')).not.toBeInTheDocument();
+      // Collapsed groups keep children mounted under a `hidden` panel now.
+      expect(screen.getByText('الطلبات الواردة')).not.toBeVisible();
     });
 
     it('expands on click and reveals its children', () => {
@@ -280,7 +281,8 @@ describe('ProtectedSidebar', () => {
       renderWithClient(<ProtectedSidebar />);
       const toggle = screen.getByRole('button', { name: /متجري/ });
       expect(toggle.getAttribute('aria-expanded')).toBe('false');
-      expect(screen.queryByText('المتاجر المتابَعة')).not.toBeInTheDocument();
+      // Collapsed groups keep children mounted under a `hidden` panel now.
+      expect(screen.getByText('المتاجر المتابَعة')).not.toBeVisible();
     });
 
     it('expands on click and reveals its children', () => {
@@ -411,7 +413,8 @@ describe('ProtectedSidebar', () => {
       renderWithClient(<ProtectedSidebar />);
       const toggle = screen.getByRole('button', { name: /الإعدادات/ });
       expect(toggle.getAttribute('aria-expanded')).toBe('false');
-      expect(screen.queryByText('الأمان')).not.toBeInTheDocument();
+      // Collapsed groups keep children mounted under a `hidden` panel now.
+      expect(screen.getByText('الأمان')).not.toBeVisible();
     });
 
     it('expands on click and reveals its children with correct hrefs (seller: "متجري" excluded here, see below)', () => {

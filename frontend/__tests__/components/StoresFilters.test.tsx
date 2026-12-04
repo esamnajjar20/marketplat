@@ -18,18 +18,32 @@ import { setupUser } from '@/test-support/user-event';
 import { StoresFilters } from '@/components/stores/StoresFilters';
 import { useStoreTypes } from '@/hooks/queries/useStoreTypes';
 
-const mockPush = vi.fn();
 vi.mock('@/hooks/queries/useStoreTypes', () => ({ useStoreTypes: vi.fn() }));
+// Navigation now goes through useUnifiedFilters(mode: 'push') →
+// writeClientUrl → window.history.pushState, merging against the LIVE
+// window.location.search. The useSearchParams mock stays for initial state.
+const historyPush = vi.spyOn(window.history, 'pushState').mockImplementation(() => {});
 let mockSearchParams = new URLSearchParams();
 vi.mock('next/navigation', () => ({
-  useRouter: () => ({ push: mockPush, replace: mockPush }),
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
   useSearchParams: () => mockSearchParams,
 }));
+
+/** Set both the useSearchParams mock and the real address bar (live source).
+ * replaceState is used because pushState is the spied no-op. */
+function setSearch(query: string | URLSearchParams) {
+  mockSearchParams = new URLSearchParams(query);
+  const qs = mockSearchParams.toString();
+  window.history.replaceState({}, '', `/stores${qs ? `?${qs}` : ''}`);
+}
+
+const lastUrl = () => String(historyPush.mock.calls.at(-1)?.[2]);
 
 describe('StoresFilters', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    mockSearchParams = new URLSearchParams();
+    historyPush.mockClear();
+    setSearch('');
     vi.mocked(useStoreTypes).mockReturnValue({
       data: [{ id: 'market', slug: 'market', nameAr: 'سوق عام' }],
     } as never);
@@ -54,8 +68,8 @@ describe('StoresFilters', () => {
     const input = screen.getByPlaceholderText('ابحث عن متجر…');
     await user.type(input, 'أثاث{Enter}');
 
-    expect(mockPush).toHaveBeenCalledWith(expect.stringContaining('search=%D8%A3%D8%AB%D8%A7%D8%AB'));
-    expect(mockPush).toHaveBeenCalledWith(expect.not.stringContaining('page='));
+    expect(lastUrl()).toContain('search=%D8%A3%D8%AB%D8%A7%D8%AB');
+    expect(lastUrl()).not.toContain('page=');
   });
 
   it('applies the search term on blur', async () => {
@@ -67,11 +81,11 @@ describe('StoresFilters', () => {
     await user.type(input, 'كهرباء');
     await user.tab();
 
-    expect(mockPush).toHaveBeenCalledWith(expect.stringContaining('search='));
+    expect(lastUrl()).toContain('search=');
   });
 
   it('pre-fills the search input from the URL', () => {
-    mockSearchParams = new URLSearchParams('search=مواد');
+    setSearch('search=مواد');
     render(<StoresFilters />);
 
     expect(screen.getByPlaceholderText('ابحث عن متجر…')).toHaveValue('مواد');
@@ -91,11 +105,11 @@ describe('StoresFilters', () => {
     await user.click(triggers[1]);
     await user.click(await screen.findByRole('option', { name: 'غزة' }));
 
-    expect(mockPush).toHaveBeenCalledWith(expect.stringContaining('city=%D8%BA%D8%B2%D8%A9'));
+    expect(lastUrl()).toContain('city=%D8%BA%D8%B2%D8%A9');
   });
 
   it('selecting "كل المدن" again clears the city param entirely', async () => {
-    mockSearchParams = new URLSearchParams('city=غزة');
+    setSearch('city=غزة');
     const user = setupUser();
     render(<StoresFilters />);
 
@@ -103,6 +117,6 @@ describe('StoresFilters', () => {
     await user.click(triggers[1]);
     await user.click(await screen.findByRole('option', { name: 'كل المدن' }));
 
-    expect(mockPush).toHaveBeenCalledWith(expect.not.stringContaining('city='));
+    expect(lastUrl()).not.toContain('city=');
   });
 });

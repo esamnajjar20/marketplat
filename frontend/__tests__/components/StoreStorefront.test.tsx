@@ -5,7 +5,7 @@ import type { ReactElement } from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { renderWithProviders as render } from '@/test-support/render';
-import { screen } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import { setupUser } from '@/test-support/user-event';
 
 import { StoreStorefront } from '@/components/stores/StoreStorefront';
@@ -68,7 +68,8 @@ describe('StoreStorefront', () => {
 
   it('renders product tab content by default and mounts reviews only when selected', async () => {
     const first = renderWithQueryClient(<StoreStorefront {...base} />);
-    expect(screen.getByTestId('products-grid')).toBeInTheDocument();
+    // StoreProducts is lazy (next/dynamic) — wait for it to resolve.
+    expect(await screen.findByTestId('products-grid')).toBeInTheDocument();
     expect(screen.queryByTestId('reviews')).not.toBeInTheDocument();
 
     // A tab-only update should modify the URL using native history, not router.push.
@@ -83,7 +84,7 @@ describe('StoreStorefront', () => {
     mockSearchParams = new URLSearchParams('tab=reviews');
     renderWithQueryClient(<StoreStorefront {...base} />);
     expect(await screen.findByTestId('reviews')).toBeInTheDocument();
-    expect(screen.queryByTestId('products-grid')).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByTestId('products-grid')).not.toBeInTheDocument());
   });
 
   it('renders tab buttons', () => {

@@ -22,13 +22,24 @@ import { useProductCategories } from '@/hooks/queries/useProductCategories';
 import { useServiceCategories } from '@/hooks/queries/useServiceCategories';
 import { ROUTES } from '@/lib/constants';
 
-const { mockPush, mockReplace } = vi.hoisted(() => ({ mockPush: vi.fn(), mockReplace: vi.fn() }));
+// Navigation now goes through useUnifiedFilters(mode: 'replace') →
+// writeClientUrl → window.history.replaceState, merging against the LIVE
+// window.location.search. The useSearchParams mock stays for initial state.
+const historyReplace = vi.spyOn(window.history, 'replaceState').mockImplementation(() => {});
 let mockSearchParams = new URLSearchParams();
 
 vi.mock('next/navigation', () => ({
-  useRouter: () => ({ push: mockPush, replace: mockReplace, prefetch: vi.fn(), back: vi.fn() }),
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), prefetch: vi.fn(), back: vi.fn() }),
   useSearchParams: () => mockSearchParams,
 }));
+
+/** Set both the useSearchParams mock and the real address bar (live source).
+ * pushState is used because replaceState is the spied no-op. */
+function setSearch(query: string | URLSearchParams) {
+  mockSearchParams = new URLSearchParams(query);
+  const qs = mockSearchParams.toString();
+  window.history.pushState({}, '', `/search${qs ? `?${qs}` : ''}`);
+}
 
 vi.mock('@/hooks/queries/useCategories', () => ({ useCategories: vi.fn() }));
 vi.mock('@/hooks/queries/useProductCategories', () => ({ useProductCategories: vi.fn() }));
@@ -40,15 +51,16 @@ vi.mock('@/components/search/SearchNearbyToggle', () => ({
   SearchNearbyToggle: () => <div data-testid="nearby-toggle" />,
 }));
 
-function paramsFromReplace(callIndex = 0) {
-  const url = mockReplace.mock.calls[callIndex][0] as string;
-  return new URLSearchParams(url.split('?')[1]);
+function paramsFromReplace() {
+  const url = String(historyReplace.mock.calls.at(-1)?.[2]);
+  return new URLSearchParams(url.split('?')[1] ?? '');
 }
 
 describe('SearchFilters', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    mockSearchParams = new URLSearchParams();
+    historyReplace.mockClear();
+    setSearch('');
     vi.mocked(useCategories).mockReturnValue({
       data: [{ id: 'ad-cat-1', nameAr: 'إلكترونيات', children: [] }],
     } as never);
@@ -77,7 +89,7 @@ describe('SearchFilters', () => {
     });
 
     it('is hidden for store searches and keeps all category queries disabled', () => {
-      mockSearchParams = new URLSearchParams({ type: 'stores' });
+      setSearch({ type: 'stores' });
       render(<SearchFilters />);
       expect(screen.queryByText('خيارات أكثر')).not.toBeInTheDocument();
       expect(useCategories).toHaveBeenLastCalledWith({ enabled: false });
@@ -86,7 +98,7 @@ describe('SearchFilters', () => {
     });
 
     it('is shown for type=ads and lists ad categories', async () => {
-      mockSearchParams = new URLSearchParams({ type: 'ads' });
+      setSearch({ type: 'ads' });
       const user = setupUser();
       render(<SearchFilters />);
 
@@ -104,7 +116,7 @@ describe('SearchFilters', () => {
     });
 
     it('is shown for type=products and lists product categories', async () => {
-      mockSearchParams = new URLSearchParams({ type: 'products' });
+      setSearch({ type: 'products' });
       const user = setupUser();
       render(<SearchFilters />);
 
@@ -121,7 +133,7 @@ describe('SearchFilters', () => {
     });
 
     it('is shown for type=services and lists service categories', async () => {
-      mockSearchParams = new URLSearchParams({ type: 'services' });
+      setSearch({ type: 'services' });
       const user = setupUser();
       render(<SearchFilters />);
 
@@ -139,7 +151,7 @@ describe('SearchFilters', () => {
   });
 
   it('sets categoryId and drops page when a category is picked', async () => {
-    mockSearchParams = new URLSearchParams({ type: 'products', page: '2' });
+    setSearch({ type: 'products', page: '2' });
     const user = setupUser();
     render(<SearchFilters />);
 
@@ -154,7 +166,7 @@ describe('SearchFilters', () => {
   });
 
   it('deletes categoryId when "كل الفئات" is chosen', async () => {
-    mockSearchParams = new URLSearchParams({ type: 'products', categoryId: 'prod-cat-1' });
+    setSearch({ type: 'products', categoryId: 'prod-cat-1' });
     const user = setupUser();
     render(<SearchFilters />);
 
@@ -169,7 +181,7 @@ describe('SearchFilters', () => {
   });
 
   it('sets the city param and drops page when a city is picked', async () => {
-    mockSearchParams = new URLSearchParams({ page: '4' });
+    setSearch({ page: '4' });
     const user = setupUser();
     render(<SearchFilters />);
 
@@ -182,22 +194,22 @@ describe('SearchFilters', () => {
     const params = paramsFromReplace();
     expect(params.get('city')).toBe('غزة');
     expect(params.has('page')).toBe(false);
-    expect(mockReplace).toHaveBeenCalledWith(expect.not.stringMatching(/\?$/));
+    expect(String(historyReplace.mock.calls.at(-1)?.[2])).not.toMatch(/\?$/);
   });
 
   it('removes the query delimiter when clearing the last active filter', async () => {
-    mockSearchParams = new URLSearchParams({ city: 'غزة' });
+    setSearch({ city: 'غزة' });
     const user = setupUser();
     render(<SearchFilters />);
 
     await user.click(screen.getAllByRole('combobox')[0]);
     await user.click(await screen.findByRole('option', { name: 'كل المدن' }));
 
-    expect(mockReplace).toHaveBeenCalledWith(ROUTES.search);
+    expect(historyReplace).toHaveBeenCalledWith(null, '', ROUTES.search);
   });
 
   it('reset keeps q but drops every other filter', async () => {
-    mockSearchParams = new URLSearchParams({
+    setSearch({
       q: 'هاتف', type: 'products', categoryId: 'prod-cat-1', city: 'غزة', sort: 'newest', page: '2',
     });
     const user = setupUser();
@@ -205,22 +217,23 @@ describe('SearchFilters', () => {
 
     await user.click(screen.getByRole('button', { name: 'إعادة تعيين الفلاتر' }));
 
-    expect(mockPush).toHaveBeenCalledWith(`${ROUTES.search}?q=${encodeURIComponent('هاتف')}`);
+    // Reset preserves q AND type (filters.clear(['q', 'type'])).
+    expect(historyReplace).toHaveBeenCalledWith(null, '', `${ROUTES.search}?q=${encodeURIComponent('هاتف')}&type=products`);
   });
 
   it('reset navigates to the bare search route when there is no q', async () => {
-    mockSearchParams = new URLSearchParams({ city: 'غزة', sort: 'newest' });
+    setSearch({ city: 'غزة', sort: 'newest' });
     const user = setupUser();
     render(<SearchFilters />);
 
     await user.click(screen.getByRole('button', { name: 'إعادة تعيين الفلاتر' }));
 
-    expect(mockPush).toHaveBeenCalledWith(ROUTES.search);
+    expect(historyReplace).toHaveBeenCalledWith(null, '', ROUTES.search);
   });
 
-  it('renders the nearby toggle alongside the city filter', () => {
+  it('renders the city filter', () => {
+    // The nearby toggle moved out of this panel into SearchResults.
     render(<SearchFilters />);
     expect(screen.getByText('المدينة')).toBeInTheDocument();
-    expect(screen.getByTestId('nearby-toggle')).toBeInTheDocument();
   });
 });

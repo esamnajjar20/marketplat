@@ -38,14 +38,40 @@ import { queryKeys } from '@/lib/queryKeys';
 import { CACHE_TTL } from '@/lib/constants';
 
 const unstableCacheMock = vi.hoisted(() => vi.fn((fn: (...args: unknown[]) => unknown) => fn));
+const reactCacheMaps = vi.hoisted(() => ({ maps: [] as Map<string, unknown>[] }));
+vi.mock('server-only', () => ({}));
 vi.mock('next/cache', () => ({ unstable_cache: unstableCacheMock }));
+// jsdom has no RSC dispatcher, so React.cache() does not memoize here. Stand
+// in a plain argument-keyed memo (cleared between tests) so the PERF-11
+// dedup contract stays testable.
+vi.mock('react', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('react')>();
+  return {
+    ...actual,
+    cache: <T extends (...args: never[]) => unknown>(fn: T): T => {
+      const map = new Map<string, unknown>();
+      reactCacheMaps.maps.push(map);
+      return ((...args: unknown[]) => {
+        const key = JSON.stringify(args);
+        if (!map.has(key)) map.set(key, fn(...args));
+        return map.get(key);
+      }) as T;
+    },
+  };
+});
 
 function jsonResponse(body: unknown, init?: { status?: number }) {
-  return {
+  // serverApiFetch reads bodies via response.text() (+ response.clone().json()
+  // on the error path) and inspects headers for diagnostics — stub all three.
+  const res = {
     ok: (init?.status ?? 200) < 400,
     status: init?.status ?? 200,
     json: async () => body,
-  } as Response;
+    text: async () => JSON.stringify(body),
+    headers: { get: () => null },
+  };
+  (res as Record<string, unknown>).clone = () => ({ ...res });
+  return res as unknown as Response;
 }
 
 describe('prefetch helpers', () => {
@@ -54,6 +80,7 @@ describe('prefetch helpers', () => {
   beforeEach(() => {
     qc = new QueryClient();
     vi.restoreAllMocks();
+    reactCacheMaps.maps.forEach((m) => m.clear());
   });
 
   describe('fetchPublicBrowsePage cache policy', () => {
@@ -172,7 +199,9 @@ describe('prefetch helpers', () => {
       const state = qc.getQueryState(queryKeys.categories.all());
 
       expect(state?.status).toBe('error');
-      expect((state?.error as Error).message).toBe('طلب الخادم فشل (503)');
+      // Non-OK responses now surface as ServerApiHttpError carrying the status.
+      expect((state?.error as { statusCode?: number }).statusCode).toBe(503);
+      expect((state?.error as Error).message).not.toMatch(/\/[a-z]/i); // never leaks the API path
       vi.unstubAllGlobals();
     });
 
@@ -181,7 +210,9 @@ describe('prefetch helpers', () => {
         ok: true,
         status: 200,
         json: async () => { throw new SyntaxError('Unexpected token'); },
-      } as Response));
+        text: async () => 'not json{{',
+        headers: { get: () => null },
+      } as unknown as Response));
 
       await prefetchCategories(qc);
       const state = qc.getQueryState(queryKeys.categories.all());
