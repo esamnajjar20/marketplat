@@ -17,7 +17,7 @@ interface FilterChipGroupProps {
   onChange: (value: string) => void;
   className?: string;
   optionClassName?: string;
-  variant?: 'pills' | 'underline';
+  variant?: 'pills' | 'underline' | 'whatsapp';
   role?: 'group';
 }
 
@@ -33,6 +33,13 @@ const VARIANTS = {
     option: 'relative inline-flex min-h-[var(--touch-target)] shrink-0 items-center justify-center gap-1.5 border-b-2 px-3 py-2 text-sm font-semibold transition-colors',
     active: 'border-primary font-extrabold text-primary',
     inactive: 'border-transparent text-muted-foreground hover:text-foreground',
+  },
+  /** WhatsApp inbox filter chips. Needs the --wa-* tokens (inside .wa-inbox / .wa-thread). */
+  whatsapp: {
+    list: 'flex min-w-0 gap-2 overflow-x-auto overscroll-x-contain pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden',
+    option: 'inline-flex min-h-9 shrink-0 items-center justify-center gap-1.5 rounded-full border border-transparent px-3.5 py-1.5 text-sm font-medium transition-colors',
+    active: 'bg-[var(--wa-accent)]/15 text-[var(--wa-accent-strong)] dark:text-[var(--wa-accent)] border-[var(--wa-accent)]/30',
+    inactive: 'bg-[var(--wa-header)] text-muted-foreground hover:text-foreground',
   },
 } as const;
 

@@ -135,23 +135,22 @@ export function ConversationList({ selectedId }: Props = {}) {
   // This is the server aggregate, not a count of only the currently loaded page.
   const totalUnread = unreadConversationCount;
 
-  const inboxOptions = [
-    { value: 'all', label: 'الكل' },
-    { value: 'users', label: 'شخصي' },
-    { value: 'stores', label: 'متجر' },
-  ] as const;
-  const statusValue = archivedOnly ? 'archived' : unreadOnly ? 'unread' : 'all';
-  const statusOptions = [
+  // One WhatsApp-style chip row. It is single-select: each chip maps onto the
+  // existing server filters (source / unreadOnly / archivedOnly).
+  const chipValue = archivedOnly ? 'archived' : unreadOnly ? 'unread' : inbox;
+  const chipOptions = [
     { value: 'all', label: 'الكل' },
     { value: 'unread', label: `غير مقروء${totalUnread > 0 ? ` (${totalUnread})` : ''}` },
+    { value: 'users', label: 'شخصي' },
+    { value: 'stores', label: 'متاجر' },
     { value: 'archived', label: 'الأرشيف' },
   ] as const;
-  const handleStatusChange = (next: string) => {
+  const handleChipChange = (next: string) => {
     setPageCount(1);
     setUnreadOnly(next === 'unread');
     setArchivedOnly(next === 'archived');
+    setInbox(next === 'users' || next === 'stores' ? next : 'all');
   };
-;
   const handleLoadMore = useCallback(() => {
     if (lastAdditionalPageQuery?.isError) {
       void lastAdditionalPageQuery.refetch();
@@ -164,12 +163,15 @@ export function ConversationList({ selectedId }: Props = {}) {
 
   if (isLoading) {
     return (
-      <div className="flex flex-col gap-0 divide-y" role="status" aria-label="جارٍ التحميل">
-        {Array.from({ length: 6 }).map((_, i) => (
-          <div key={i} className="flex items-center gap-3 p-4">
-            <Skeleton className="h-14 w-14 shrink-0 rounded-full" />
+      <div className="flex flex-col" role="status" aria-label="جارٍ التحميل">
+        {Array.from({ length: 8 }).map((_, i) => (
+          <div key={i} className="flex items-center gap-3 px-3 py-3">
+            <Skeleton className="h-[49px] w-[49px] shrink-0 rounded-full" />
             <div className="min-w-0 flex-1 space-y-2">
-              <Skeleton className="h-3.5 w-1/3" />
+              <div className="flex justify-between gap-6">
+                <Skeleton className="h-3.5 w-1/3" />
+                <Skeleton className="h-3 w-10" />
+              </div>
               <Skeleton className="h-3 w-2/3" />
             </div>
           </div>
@@ -219,86 +221,27 @@ export function ConversationList({ selectedId }: Props = {}) {
 
   return (
     <PullToRefresh onRefresh={() => refetch()} className="native-inbox-root h-full min-h-0">
-    <div className="native-inbox-panel wa-inbox flex flex-col rounded-[var(--radius-card)] border border-border/70 bg-card shadow-xs overflow-hidden md:rounded-none md:border-0 md:shadow-none md:h-full">
-      {/* Desktop sticky header — aligned with mobile design language */}
-      <div className="hidden md:flex sticky top-0 z-10 flex-col gap-2.5 border-b border-border/60 bg-background/95 backdrop-blur-sm px-3 py-3">
-        <div className="flex items-center justify-between gap-2 px-1">
-          <h2 className="text-lg font-bold tracking-tight text-[var(--wa-accent-strong)] dark:text-[var(--wa-accent)]">الرسائل</h2>
-          {totalUnread > 0 && (
-            <span
-              aria-label={`${totalUnread} محادثة غير مقروءة`}
-              className="rounded-full bg-[var(--wa-accent)]/15 px-2.5 py-1 text-xs font-bold text-[var(--wa-accent-strong)] dark:text-[var(--wa-accent)]"
-            >
-              {totalUnread} غير مقروءة
-            </span>
-          )}
-        </div>
-        <FilterChipGroup
-          label="مصدر المحادثة"
-          value={inbox}
-          options={inboxOptions}
-          onChange={(next) => setInbox(next as 'all' | 'users' | 'stores')}
-          className="px-1 [&::-webkit-scrollbar]:hidden"
-        />
-        <div className="relative px-1">
-          <Search className="pointer-events-none absolute start-4 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-          <input
-            type="search"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="بحث في المحادثات…"
-            className="w-full min-h-11 rounded-lg border-0 bg-[var(--wa-header)] py-2.5 pe-9 ps-9 text-sm outline-none transition-colors placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-[var(--wa-accent)]/40"
-            aria-label="بحث في المحادثات"
-          />
-          {query && (
-            <button
-              type="button"
-              onClick={() => setQuery('')}
-              className="absolute end-3 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"
-              aria-label="مسح البحث"
-            >
-              <X className="h-3.5 w-3.5" />
-            </button>
-          )}
-        </div>
-        <FilterChipGroup
-          label="حالة المحادثة"
-          value={statusValue}
-          options={statusOptions}
-          onChange={handleStatusChange}
-          variant="underline"
-          className="px-1"
-        />
-      </div>
-
-      {/* Mobile header — matches design: title + badge, search, chips, underline tabs */}
-      <div className="md:hidden space-y-3 border-b border-border/60 bg-background px-4 pt-4 pb-0">
-        <div className="flex items-center justify-between gap-2">
-          <h1 className="text-[22px] font-bold tracking-tight text-[var(--wa-accent-strong)] dark:text-[var(--wa-accent)]">الرسائل</h1>
-          {totalUnread > 0 && (
-            <span
-              aria-label={`${totalUnread} محادثة غير مقروءة`}
-              className="rounded-full bg-[var(--wa-accent)]/15 px-2.5 py-1 text-xs font-bold text-[var(--wa-accent-strong)] dark:text-[var(--wa-accent)]"
-            >
-              {totalUnread} غير مقروءة
-            </span>
-          )}
-        </div>
+    <div className="native-inbox-panel wa-inbox flex flex-col overflow-hidden bg-background md:h-full md:bg-card">
+      {/* WhatsApp-style header: title, pill search, one row of filter chips. */}
+      <div className="sticky top-0 z-10 space-y-3 bg-background/95 px-4 pb-2 pt-4 backdrop-blur-sm md:px-3 md:pt-3">
+        <h1 className="px-1 text-[22px] font-bold tracking-tight text-[var(--wa-accent-strong)] dark:text-[var(--wa-accent)] md:text-xl">
+          الرسائل
+        </h1>
         <div className="relative">
-          <Search className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          <Search className="pointer-events-none absolute start-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <input
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="بحث في المحادثات..."
-            className="w-full min-h-11 rounded-lg border-0 bg-[var(--wa-header)] py-2.5 pe-9 ps-9 text-sm outline-none transition-colors placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-[var(--wa-accent)]/40"
+            placeholder="ابحث في المحادثات"
+            className="min-h-10 w-full rounded-full border-0 bg-[var(--wa-header)] py-2 pe-10 ps-10 text-sm outline-none transition-shadow placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-[var(--wa-accent)]/40"
             aria-label="بحث في المحادثات"
           />
           {query && (
             <button
               type="button"
               onClick={() => setQuery('')}
-              className="absolute end-2 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"
+              className="absolute end-2.5 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"
               aria-label="مسح البحث"
             >
               <X className="h-3.5 w-3.5" />
@@ -306,19 +249,11 @@ export function ConversationList({ selectedId }: Props = {}) {
           )}
         </div>
         <FilterChipGroup
-          label="مصدر المحادثة"
-          value={inbox}
-          options={inboxOptions}
-          onChange={(next) => setInbox(next as 'all' | 'users' | 'stores')}
-          className="px-1 [&::-webkit-scrollbar]:hidden"
-        />
-        <FilterChipGroup
-          label="حالة المحادثة"
-          value={statusValue}
-          options={statusOptions}
-          onChange={handleStatusChange}
-          variant="underline"
-          className="px-1"
+          label="تصفية المحادثات"
+          value={chipValue}
+          options={chipOptions}
+          onChange={handleChipChange}
+          variant="whatsapp"
         />
       </div>
 
@@ -363,7 +298,7 @@ export function ConversationList({ selectedId }: Props = {}) {
           )}
         </div>
       ) : (
-        <div className="flex flex-col md:overflow-y-auto md:flex-1">
+        <div className="flex flex-col md:flex-1 md:overflow-y-auto">
           {filtered.map((conversation, index) => {
             const party = conversation.buyerId === user?.id ? conversation.seller : conversation.buyer;
             return (

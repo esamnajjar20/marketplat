@@ -602,54 +602,6 @@ export function ChatWindow({ conversationId }: Props) {
             </div>
         </SheetContent>
       </Sheet>
-      {contextCard && (
-        <IntentPrefetchLink
-          prefetch={false}
-          href={contextCard.url}
-          className="flex shrink-0 items-center gap-2.5 border-b border-[var(--wa-divider)] bg-[var(--wa-header)] px-3 py-2 transition-colors hover:brightness-95"
-        >
-          <div className="relative h-10 w-10 shrink-0 overflow-hidden rounded-lg bg-muted">
-            <SafeImage
-              src={contextCard.imageUrl ? getThumbnailUrl(contextCard.imageUrl, 88, 88) : PLACEHOLDER_SVG}
-              alt={contextCard.title}
-              fill
-              className="object-cover"
-              sizes="44px"
-            />
-          </div>
-          <div className="min-w-0 flex-1">
-            <p className="text-sm-tight font-semibold leading-tight line-clamp-1 text-[var(--wa-text)]">{contextCard.title}</p>
-            <p className="text-xs text-[var(--wa-meta)]">
-              {contextCard.type === 'ad' ? 'بخصوص الإعلان' : contextCard.type === 'product' ? 'بخصوص المنتج' : 'بخصوص الخدمة'}
-            </p>
-          </div>
-          {'price' in contextCard && contextCard.price != null ? (
-            <span className="shrink-0 rounded-full bg-[var(--wa-accent)]/15 px-2.5 py-1 text-sm-tight font-bold text-[var(--wa-accent-strong)] dark:text-[var(--wa-accent)]">
-              {String(contextCard.price)}
-            </span>
-          ) : null}
-        </IntentPrefetchLink>
-      )}
-      {showSafetyTip && (
-        <div
-          role="note"
-          className="mx-3 mt-2 flex shrink-0 items-start gap-2 rounded-lg bg-[#fff5c4] px-3 py-2 text-xs leading-relaxed text-[#54656f] shadow-[0_1px_0.5px_rgba(11,20,26,0.13)] dark:bg-[#182229] dark:text-[#ffd279]"
-        >
-          <ShieldAlert className="mt-0.5 h-3.5 w-3.5 shrink-0 text-warning" aria-hidden />
-          <p className="min-w-0 flex-1">
-            نصيحة أمان: تفاوض داخل المنصة، ولا تدفع مقدّماً خارجها.
-          </p>
-          <button
-            type="button"
-            onClick={() => setShowSafetyTip(false)}
-            className="-my-0.5 -me-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-warning/15 hover:text-foreground"
-            aria-label="إخفاء نصيحة الأمان"
-          >
-            <XIcon className="h-3.5 w-3.5" />
-          </button>
-        </div>
-      )}
-
       <div className="sticky top-0 z-10 flex items-center gap-1 bg-[var(--wa-header)] px-1.5 py-1.5 text-[var(--wa-text)] shadow-[0_1px_0_var(--wa-divider)]">
         {/* Return to the previous same-origin page when available; a direct
             conversation link falls back to the messages inbox instead of
@@ -735,6 +687,54 @@ export function ChatWindow({ conversationId }: Props) {
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
+
+      {contextCard && (
+        <IntentPrefetchLink
+          prefetch={false}
+          href={contextCard.url}
+          className="flex shrink-0 items-center gap-2.5 border-b border-[var(--wa-divider)] bg-[var(--wa-header)] px-3 py-2 transition-colors hover:brightness-95"
+        >
+          <div className="relative h-10 w-10 shrink-0 overflow-hidden rounded-lg bg-muted">
+            <SafeImage
+              src={contextCard.imageUrl ? getThumbnailUrl(contextCard.imageUrl, 88, 88) : PLACEHOLDER_SVG}
+              alt={contextCard.title}
+              fill
+              className="object-cover"
+              sizes="44px"
+            />
+          </div>
+          <div className="min-w-0 flex-1">
+            <p className="text-sm-tight font-semibold leading-tight line-clamp-1 text-[var(--wa-text)]">{contextCard.title}</p>
+            <p className="text-xs text-[var(--wa-meta)]">
+              {contextCard.type === 'ad' ? 'بخصوص الإعلان' : contextCard.type === 'product' ? 'بخصوص المنتج' : 'بخصوص الخدمة'}
+            </p>
+          </div>
+          {'price' in contextCard && contextCard.price != null ? (
+            <span className="shrink-0 rounded-full bg-[var(--wa-accent)]/15 px-2.5 py-1 text-sm-tight font-bold text-[var(--wa-accent-strong)] dark:text-[var(--wa-accent)]">
+              {String(contextCard.price)}
+            </span>
+          ) : null}
+        </IntentPrefetchLink>
+      )}
+      {showSafetyTip && (
+        <div
+          role="note"
+          className="mx-auto mt-2 flex w-[calc(100%-1.5rem)] max-w-xl shrink-0 items-start gap-2 rounded-lg bg-[#fff5c4] px-3 py-2 text-xs leading-relaxed text-[#54656f] shadow-[0_1px_0.5px_rgba(11,20,26,0.13)] dark:bg-[#182229] dark:text-[#ffd279]"
+        >
+          <ShieldAlert className="mt-0.5 h-3.5 w-3.5 shrink-0 text-warning" aria-hidden />
+          <p className="min-w-0 flex-1">
+            نصيحة أمان: تفاوض داخل المنصة، ولا تدفع مقدّماً خارجها.
+          </p>
+          <button
+            type="button"
+            onClick={() => setShowSafetyTip(false)}
+            className="-my-0.5 -me-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-warning/15 hover:text-foreground"
+            aria-label="إخفاء نصيحة الأمان"
+          >
+            <XIcon className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      )}
 
       <div
         ref={scrollRef}

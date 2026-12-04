@@ -64,13 +64,13 @@ export default function MessagesLayout({ children }: { children: React.ReactNode
     <div className={cn('flex min-h-0 flex-col overflow-hidden md:flex-row md:gap-0 md:rounded-xl md:border md:border-border md:bg-card md:shadow-sm', heightClass)}>
       <aside
         className={cn(
-          'md:flex md:w-[15rem] md:shrink-0 md:flex-col md:overflow-hidden md:border-e md:border-border lg:w-[18rem]',
+          'md:flex md:w-[20rem] md:shrink-0 md:flex-col md:overflow-hidden md:border-e md:border-border lg:w-[24rem] xl:w-[26rem]',
           isInboxRoute ? 'block' : 'hidden',
           'md:block'
         )}
       >
         {shouldRenderConversationList && (
-          <div className="space-y-3 p-3 sm:p-4 md:p-0 md:space-y-0 md:flex md:flex-col md:h-full md:min-h-0">
+          <div className="md:flex md:h-full md:min-h-0 md:flex-col">
             <Suspense fallback={<div className="flex justify-center py-12"><LoadingSpinner /></div>}>
               <ConversationList selectedId={selectedId} />
             </Suspense>

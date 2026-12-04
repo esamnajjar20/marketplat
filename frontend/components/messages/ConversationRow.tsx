@@ -59,7 +59,7 @@ export const ConversationRow = memo(function ConversationRow({
 }: Props) {
   void _isLast;
   const party = otherParty(conversation, userId);
-  const avatar = getAvatarUrl(party.avatarUrl ?? '', 56);
+  const avatar = getAvatarUrl(party.avatarUrl ?? '', 64);
   const isSelected = conversation.id === selectedId;
   const hasUnread = conversation.unreadCount > 0;
   const ctx = contextLabel(conversation);
@@ -84,7 +84,7 @@ export const ConversationRow = memo(function ConversationRow({
   return (
     <div
       className={cn(
-        'wa-inbox native-inbox-row group relative flex min-h-[4.5rem] items-center transition-colors',
+        'wa-inbox native-inbox-row group relative flex min-h-[4.75rem] items-center transition-colors',
         'hover:bg-black/[0.04] active:bg-black/[0.07] dark:hover:bg-white/[0.05] dark:active:bg-white/[0.08]',
         isSelected && 'bg-black/[0.06] dark:bg-white/[0.08]',
         '[content-visibility:auto] [contain-intrinsic-size:auto_72px]',
@@ -97,15 +97,15 @@ export const ConversationRow = memo(function ConversationRow({
       <IntentPrefetchLink
         href={ROUTES.conversationDetail(conversation.id)}
         aria-current={isSelected ? 'page' : undefined}
-        className="flex min-w-0 flex-1 items-center gap-3 px-3 touch-manipulation [-webkit-touch-callout:none] select-none" prefetch={false}
+        className="flex min-w-0 flex-1 items-center gap-3 px-4 touch-manipulation [-webkit-touch-callout:none] select-none" prefetch={false}
         onClick={(event) => {
           if (longPress.consumeFired()) event.preventDefault();
         }}
         {...longPress.handlers}
       >
         <div className="relative shrink-0">
-          <div className="relative flex h-[49px] w-[49px] items-center justify-center overflow-hidden rounded-full bg-muted">
-            <SafeImage variant="avatar" src={avatar} alt={party.name} fill className="object-cover" sizes="49px" />
+          <div className="relative flex h-[52px] w-[52px] items-center justify-center overflow-hidden rounded-full bg-muted">
+            <SafeImage variant="avatar" src={avatar} alt={party.name} fill className="object-cover" sizes="52px" />
           </div>
           {isOnline && (
             <span
@@ -119,11 +119,11 @@ export const ConversationRow = memo(function ConversationRow({
         {/* WhatsApp separates rows with a hairline that starts after the avatar. */}
         <div className="min-w-0 flex-1 border-b border-[var(--wa-divider)] py-3">
           <div className="flex items-center justify-between gap-2">
-            <p className="flex min-w-0 items-center gap-1.5 text-[16px] font-medium leading-tight text-foreground">
+            <p className="flex min-w-0 items-center gap-1.5 text-[16px] font-semibold leading-tight text-foreground">
               <span className="truncate">{party.name}</span>
             </p>
             {timeLabel && (
-              <span className={cn('shrink-0 text-xs tabular-nums', hasUnread ? 'font-medium text-[var(--wa-accent)]' : 'text-muted-foreground')}>
+              <span className={cn('shrink-0 text-xs tabular-nums', hasUnread ? 'font-semibold text-[var(--wa-accent)]' : 'text-muted-foreground')}>
                 {timeLabel}
               </span>
             )}

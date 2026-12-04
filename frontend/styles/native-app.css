@@ -148,13 +148,7 @@ html[data-app-mode='native'] .account-page-shell {
 }
 
 /* Explicit class on each conversation row — avoids brittle attribute selectors */
-.native-inbox-row {
-  border-bottom: 1px solid hsl(var(--border) / 0.55);
-}
-
-.native-inbox-row:last-child {
-  border-bottom: none;
-}
+/* The hairline lives inside each row (it starts after the avatar, like WhatsApp). */
 
 .native-chat-thread .native-chat-composer {
   background: var(--wa-header, hsl(var(--card)));
