@@ -93,21 +93,22 @@ describe('CategoriesRow helpers', () => {
 
   it('matches latin slugs by whole token (car ≠ healthcare)', () => {
     expect(iconFor('cars', 'سيارات')).toBe(Car);
-    expect(iconFor('healthcare', 'رعاية صحية')).toBe(Tag);
+    // Unmatched categories now always get the wrench (see iconFor).
+    expect(iconFor('healthcare', 'رعاية صحية')).toBe(Wrench);
   });
 
   it('matches Arabic names from the start of a word, not by containment', () => {
     // "ارض" must not match inside "معارض"
-    expect(iconFor('x', 'معارض')).toBe(Tag);
+    expect(iconFor('x', 'معارض')).toBe(Wrench);
     expect(iconFor('x', 'أراضي')).toBe(Home);
     expect(iconFor('x', 'الأراضي والعقارات')).toBe(Home);
     expect(iconFor('x', 'إلكترونيات')).toBe(Smartphone);
     expect(iconFor('x', 'معارض سيارات')).toBe(Car);
   });
 
-  it('gives unmatched service categories the wrench, others the tag', () => {
+  it('gives unmatched categories the wrench regardless of type', () => {
     expect(iconFor('x', 'تصميم', 'service')).toBe(Wrench);
-    expect(iconFor('x', 'تصميم', 'ad')).toBe(Tag);
+    expect(iconFor('x', 'تصميم', 'ad')).toBe(Wrench);
   });
 });
 

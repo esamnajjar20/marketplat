@@ -59,8 +59,16 @@ describe('ProductsFiltersSheet', () => {
     expect(screen.getByText('3')).toBeInTheDocument();
   });
 
-  it('ignores sortBy/sortOrder/page when counting active filters', () => {
+  it('counts a non-default sort as one grouped badge and still ignores page', () => {
+    // productsBrowse profile: [sortBy, sortOrder] count as ONE grouped
+    // badge when non-default; page never counts.
     mockSearchParams = new URLSearchParams({ sortBy: 'price', sortOrder: 'asc', page: '2' });
+    render(<ProductsFiltersSheet />);
+    expect(screen.getByText('1')).toBeInTheDocument();
+  });
+
+  it('shows no badge for the default sort', () => {
+    mockSearchParams = new URLSearchParams({ sortBy: 'createdAt', sortOrder: 'desc', page: '3' });
     render(<ProductsFiltersSheet />);
     expect(screen.queryByText(/^[0-9]+$/)).not.toBeInTheDocument();
   });

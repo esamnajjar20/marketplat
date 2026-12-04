@@ -92,14 +92,14 @@ describe('ServiceProviderCard', () => {
   });
 
   it('renders the business name without exposing a phone number', () => {
-    render(<ServiceProviderCard provider={makeProvider({ contactPhone: '+970591234567' })} />);
+    render(<ServiceProviderCard provider={makeProvider({ contactPhone: '+970591234567', distanceKm: null })} />);
     expect(screen.getByText('خدمات السباكة السريعة')).toBeInTheDocument();
     expect(screen.getByText('غزة، خان يونس')).toBeInTheDocument();
     expect(screen.queryByText('+970591234567')).not.toBeInTheDocument();
   });
 
   it('joins the supplied serviceAreaCities with an Arabic comma', () => {
-    render(<ServiceProviderCard provider={makeProvider({ serviceAreaCities: ['غزة', 'رفح', 'دير البلح'] })} />);
+    render(<ServiceProviderCard provider={makeProvider({ serviceAreaCities: ['غزة', 'رفح', 'دير البلح'], distanceKm: null })} />);
     expect(screen.getByText('غزة، رفح، دير البلح')).toBeInTheDocument();
   });
 
@@ -182,13 +182,14 @@ describe('ServiceProviderCard', () => {
     });
   });
 
-  it('renders an avatar image with the business name as alt text', () => {
-    render(<ServiceProviderCard provider={makeProvider({ businessName: 'ورشة النجارة' })} />);
-    expect(screen.getByRole('img', { name: 'ورشة النجارة' })).toBeInTheDocument();
+  it('renders the business initial instead of an image when no logo is set', () => {
+    render(<ServiceProviderCard provider={makeProvider({ businessName: 'ورشة النجارة', logoUrl: null })} />);
+    expect(screen.queryByRole('img', { name: 'ورشة النجارة' })).not.toBeInTheDocument();
+    expect(screen.getByText('و')).toBeInTheDocument();
   });
 
   it('applies an additional className when provided', () => {
     const { container } = render(<ServiceProviderCard provider={makeProvider()} className="custom-class" />);
-    expect(container.querySelector('a')?.className).toContain('custom-class');
+    expect(container.querySelector('article')?.className).toContain('custom-class');
   });
 });

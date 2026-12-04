@@ -106,7 +106,7 @@ describe('Timeline', () => {
       const user = setupUser();
       render(<Timeline />);
 
-      await user.click(screen.getByRole('tab', { name: 'الخدمات' }));
+      await user.click(screen.getByRole('button', { name: 'الخدمات' }));
 
       expect(useMyActivity).toHaveBeenLastCalledWith(
         expect.objectContaining({ group: 'SERVICES', page: 1 }),
@@ -117,10 +117,11 @@ describe('Timeline', () => {
       const user = setupUser();
       render(<Timeline />);
 
-      await user.click(screen.getByRole('tab', { name: 'الرسائل' }));
+      await user.click(screen.getByRole('button', { name: 'الرسائل' }));
 
-      expect(screen.getByRole('tab', { name: 'الرسائل' })).toHaveAttribute('aria-selected', 'true');
-      expect(screen.getByRole('tab', { name: 'الكل' })).toHaveAttribute('aria-selected', 'false');
+      // Tabs are now FilterChipGroup buttons with aria-pressed.
+      expect(screen.getByRole('button', { name: 'الرسائل' })).toHaveAttribute('aria-pressed', 'true');
+      expect(screen.getByRole('button', { name: 'الكل' })).toHaveAttribute('aria-pressed', 'false');
     });
 
     it('debounced search text is trimmed and passed as q, undefined when blank', async () => {

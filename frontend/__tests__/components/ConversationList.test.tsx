@@ -231,7 +231,7 @@ describe('ConversationList', () => {
       await user.click(screen.getAllByRole('button', { name: 'الأرشيف' })[0]);
       expect(screen.getAllByText('لا توجد محادثات في الأرشيف').length).toBeGreaterThanOrEqual(1);
 
-      await user.click(screen.getByRole('button', { name: 'إظهار الكل' }));
+      await user.click(screen.getByRole('button', { name: 'مسح الفلتر' }));
       expect(screen.getByText('متجر سارة')).toBeInTheDocument();
       expect(mockUseMyConversations).toHaveBeenLastCalledWith({ page: 1, limit: 20 });
     });

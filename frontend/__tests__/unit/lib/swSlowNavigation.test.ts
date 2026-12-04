@@ -100,10 +100,15 @@ describe('SW navigation does not mask real responses with /offline', () => {
     expect(await response.text()).toContain('REAL-RSC');
   }, 15_000);
 
-  it('still serves /offline when the network really fails', async () => {
+  it('still serves an offline page when the network really fails', async () => {
+    // The SW now serves its embedded buildOfflineErrorPage() (Arabic,
+    // status 503) instead of the cached /offline document.
     const pub = await navigate('/products', async () => { throw new TypeError('Failed to fetch'); });
     const prot = await navigate('/dashboard', async () => { throw new TypeError('Failed to fetch'); });
-    expect(pub.text).toContain('OFFLINE-PAGE');
+    // Public pages get the embedded page; protected pages still get the
+    // cached /offline document.
+    expect(pub.status).toBe(503);
+    expect(pub.text).toContain('تعذّر تحميل الصفحة');
     expect(prot.text).toContain('OFFLINE-PAGE');
   });
 });

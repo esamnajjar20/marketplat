@@ -62,6 +62,8 @@ describe('useServiceProvidersDirectory', () => {
     await waitFor(() => expect(result.current.source).toBe('gps'));
     expect(serviceProvidersApi.getNearby).toHaveBeenCalledWith(
       expect.objectContaining({ lat: 31.5, lng: 34.45, page: 1 }),
+      // Hook queryFns thread react-query's AbortSignal as a trailing arg.
+      expect.objectContaining({ signal: expect.any(AbortSignal) }),
     );
   });
 
@@ -74,7 +76,10 @@ describe('useServiceProvidersDirectory', () => {
     const { result } = renderHook(() => useServiceProvidersDirectory(), { wrapper: createWrapper() });
 
     await waitFor(() => expect(result.current.source).toBe('city'));
-    expect(serviceProvidersApi.getAll).toHaveBeenCalledWith(expect.objectContaining({ city: 'خان يونس', page: 1 }));
+    expect(serviceProvidersApi.getAll).toHaveBeenCalledWith(
+      expect.objectContaining({ city: 'خان يونس', page: 1 }),
+      expect.objectContaining({ signal: expect.any(AbortSignal) }),
+    );
   });
 
   it('fallback: calls getAll with no city', async () => {

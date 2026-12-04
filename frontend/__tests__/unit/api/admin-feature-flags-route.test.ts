@@ -52,7 +52,12 @@ function installResponses(role = 'SUPER_ADMIN') {
 }
 
 describe('admin feature flags route security', () => {
-  beforeEach(() => mockBindingFetch.mockReset());
+  beforeEach(() => {
+    // vitest 2.1.9: mockReset/mockClear on a hoisted vi.fn causes a
+    // phantom zero-arg invocation — truncate the call arrays instead.
+    mockBindingFetch.mock.calls.length = 0;
+    mockBindingFetch.mock.results.length = 0;
+  });
 
   it('rejects requests without a session before reaching the feature flag control plane', async () => {
     const response = await GET(request('GET', { cookie: false }));
