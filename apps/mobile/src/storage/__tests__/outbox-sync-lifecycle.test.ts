@@ -50,8 +50,9 @@ function setup(overrides?: {
   const cleanup = startOutboxSyncLifecycle({
     getSnapshot: () => snapshot,
     subscribeConnectivity: () => () => undefined,
-    onResult,
-    onError,
+    // TS 5.9 does not infer the vi.fn() mock as a plain callback (TS 6 did).
+    onResult: onResult as never,
+    onError: onError as never,
   });
   return { cleanup, onResult, onError };
 }
