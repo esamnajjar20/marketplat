@@ -91,13 +91,14 @@ import {
 
 // PERF-BUNDLE-HYDRATION-01: offlineSelfWarm (+ stores.api/service-providers.api)
 // تُحمَّل بعد نجاح الجلسة فقط وليس مع كل route للزوّار.
-// PERF-SSR-SHELL-01 (opt-in): by default this provider renders a loading skeleton
-// until the client has mounted and the auth store has rehydrated, so the HTML sent
-// by the server never contains the page itself and LCP waits for JS + hydration.
-// With NEXT_PUBLIC_SSR_PUBLIC_SHELL=1 the listed public routes render their real
-// content in the server HTML instead (the home page already prefetches its feed on
-// the server). Build-time flag: test for hydration warnings (#418) before enabling.
-const SSR_PUBLIC_SHELL_ENABLED = process.env.NEXT_PUBLIC_SSR_PUBLIC_SHELL === '1';
+// PERF-SSR-SHELL-01: this provider used to render a loading skeleton until the
+// client mounted and the auth store rehydrated, so the HTML sent by the server
+// never contained the page itself and LCP waited for JS + hydration (measured:
+// ~6s LCP on the Lighthouse PR build). The public shell is now server-rendered
+// by default for the routes in SSR_PUBLIC_SHELL_PATHS (the home page prefetches
+// its feed on the server). Set NEXT_PUBLIC_SSR_PUBLIC_SHELL=0 at build time to
+// restore the old loading-gate behavior.
+const SSR_PUBLIC_SHELL_ENABLED = process.env.NEXT_PUBLIC_SSR_PUBLIC_SHELL !== '0';
 const SSR_PUBLIC_SHELL_PATHS = new Set<string>(['/']);
 // The flag is inlined at build time, so this picks one hook identity for the whole bundle.
 // With the flag off the provider never subscribes to route changes (no re-render per navigation).
