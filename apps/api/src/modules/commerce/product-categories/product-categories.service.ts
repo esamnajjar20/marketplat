@@ -13,8 +13,7 @@ import { cacheRedis as redis } from '../../../config/redis';
 import { logger } from '../../../shared/observability/logger';
 import { isPrismaError } from '../../../shared/db/prismaErrors';
 import { storeTypesRepository } from '../store-types/store-types.repository';
-import { bumpPublicListCache } from '../../../shared/cache/publicListCache';
-import { invalidateHomeCache } from '../../discovery/home/home.cache.keys';
+import { invalidateCache } from '../../../shared/cache/serverCacheInvalidation';
 import { purgeReferenceKv } from '../../../shared/cache/edgePurge';
 import { REFERENCE_DATA_REDIS_TTL_SECONDS } from '../../../shared/cache/referenceDataTtl';
 
@@ -34,10 +33,9 @@ const invalidateProductCategoriesCache = async (): Promise<void> => {
 
   // Public product list payloads embed category id/name/nameAr. Deleting
   // only the category-tree key leaves cached product cards with stale labels.
-  await bumpPublicListCache('products');
   // The homepage has its own assembled payload and does not automatically
-  // observe the product-list soft generation bump.
-  await invalidateHomeCache();
+  // observe the product-list soft generation bump, so it is invalidated too.
+  await invalidateCache(['products', 'home'], { strength: 'soft' });
   // Workers-KV copy of GET /product-categories at the edge.
   purgeReferenceKv();
 };

@@ -24,7 +24,7 @@ import { BadRequestError } from '../../../shared/errors/BadRequestError';
 import { withUserAdCreationLock } from '../../../shared/locks/adLock';
 import { env } from '../../../config/env';
 import { logger } from '../../../shared/observability/logger';
-import { bumpAdsCacheVersion } from './ads.service';
+import { invalidateCache } from '../../../shared/cache/serverCacheInvalidation';
 import { activityService, activityTemplates } from '../../engagement/activity';
 import { fraudService } from '../../trust/fraud';
 import { recordFailedTask } from '../../../shared/jobs/failedBackgroundTasks';
@@ -210,7 +210,7 @@ export const adsRepublishService = {
       // All four run after the transaction commits, same contract as
       // createAd: a failure in any of them must never fail the ad
       // that already exists.
-      await bumpAdsCacheVersion({ adId: created.id, city: created.city ?? null, kind: 'create' });
+      await invalidateCache('ads', { strength: 'soft', edge: { adId: created.id, city: created.city ?? null, kind: 'create' } });
 
       activityService.record({
         userId,
