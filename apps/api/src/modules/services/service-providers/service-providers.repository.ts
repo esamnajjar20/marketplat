@@ -2,12 +2,6 @@ import { prisma } from '../../../config/prisma';
 import { Prisma, ServiceProviderDetails } from '@prisma/client';
 import { GetServiceProvidersQuery } from './service-providers.validation';
 
-export type ServiceProviderWithSeller = Prisma.ServiceProviderDetailsGetPayload<{
-  include: {
-    sellerProfile: true;
-  };
-}>;
-
 export interface NearbyServiceProviderRow extends ServiceProviderDetails {
   distanceKm: number;
 }

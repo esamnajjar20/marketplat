@@ -41,8 +41,6 @@ export const workingHoursSchema = z.object({
   sat: dayScheduleSchema,
 });
 
-export type WorkingHoursInput = z.infer<typeof workingHoursSchema>;
-
 export const createStoreSchema = z.object({
   body: z.object({
     name: z.string().min(2, 'Store name must be at least 2 characters').max(100),
@@ -88,9 +86,6 @@ export const updateManagedStoreSettingsSchema = z.object({
   params: z.object({ id: z.string().min(1, 'Store ID is required') }),
   body: updateStoreSchema.shape.body.omit({ storeTypeId: true, attributes: true }),
 });
-export type UpdateManagedStoreSettingsInput = z.infer<
-  typeof updateManagedStoreSettingsSchema
->['body'];
 
 export const storeIdSchema = z.object({
   params: z.object({ id: z.string().min(1, 'Store ID is required') }),
@@ -202,8 +197,6 @@ export const bulkUpdateStoreStatusSchema = z.object({
       }
     }),
 });
-
-export type BulkUpdateStoreStatusInput = z.infer<typeof bulkUpdateStoreStatusSchema>['body'];
 
 export const updateStoreTypeSchema = z.object({
   params: z.object({ id: z.string().min(1, 'Store ID is required') }),

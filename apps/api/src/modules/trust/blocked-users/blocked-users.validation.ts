@@ -12,4 +12,3 @@ export const getBlockedUsersSchema = z.object({
   }),
 });
 
-export type GetBlockedUsersQuery = z.infer<typeof getBlockedUsersSchema>['query'];

@@ -26,8 +26,6 @@ export const startConversationSchema = z.object({
     }),
 });
 
-export type StartConversationInput = z.infer<typeof startConversationSchema>['body'];
-
 export const conversationIdSchema = z.object({
   params: z.object({ id: z.string().min(1, 'Conversation ID is required') }),
 });
@@ -49,8 +47,6 @@ export const getConversationsSchema = z.object({
   }),
 });
 
-export type GetConversationsQuery = z.infer<typeof getConversationsSchema>['query'];
-
 export const sendMessageSchema = z.object({
   params: z.object({ id: z.string().min(1) }),
   body: z
@@ -66,8 +62,6 @@ export const sendMessageSchema = z.object({
     }),
 });
 
-export type SendMessageInput = z.infer<typeof sendMessageSchema>['body'];
-
 export const getMessagesSchema = z.object({
   params: z.object({ id: z.string().min(1) }),
   query: z.object({
@@ -79,8 +73,6 @@ export const getMessagesSchema = z.object({
     cursor: queryBooleanSchema.optional(),
   }),
 });
-
-export type GetMessagesQuery = z.infer<typeof getMessagesSchema>['query'];
 
 export const deleteMessageSchema = z.object({
   params: z.object({

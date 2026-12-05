@@ -116,8 +116,6 @@ export const getMyProductsSchema = z.object({
   }),
 });
 
-export type GetMyProductsQuery = z.infer<typeof getMyProductsSchema>['query'];
-
 export const productIdSchema = z.object({
   params: z.object({ id: z.string().min(1, 'Product ID is required') }),
 });
@@ -148,5 +146,3 @@ export const reorderProductImagesSchema = z.object({
   }),
 });
 
-export type RemoveProductImageInput = z.infer<typeof removeProductImageSchema>['body'];
-export type ReorderProductImagesInput = z.infer<typeof reorderProductImagesSchema>['body'];

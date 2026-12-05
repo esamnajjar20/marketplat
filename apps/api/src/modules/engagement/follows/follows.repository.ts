@@ -2,8 +2,6 @@ import { FollowTargetType, Prisma } from '@prisma/client';
 import { prisma } from '../../../config/prisma';
 import { getPaginationParams } from '../../../shared/http/pagination';
 
-export type FollowRow = Prisma.FollowGetPayload<object>;
-
 export const followsRepository = {
   find: (followerId: string, targetType: FollowTargetType, targetId: string) =>
     prisma.follow.findUnique({

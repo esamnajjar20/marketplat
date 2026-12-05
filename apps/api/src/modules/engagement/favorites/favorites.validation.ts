@@ -39,8 +39,6 @@ export const favoriteEntitySchema = z.object({
   }),
 });
 
-export type FavoriteEntityParams = z.infer<typeof favoriteEntitySchema>['params'];
-
 export const getFavoritesSchema = z.object({
   query: z.object({
     // .optional() previously sat on the *string* schema,

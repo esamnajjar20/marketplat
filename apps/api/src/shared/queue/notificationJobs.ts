@@ -9,8 +9,6 @@ import type { PushPayload } from '../notifications/pushService';
 
 export const NOTIFICATION_QUEUE_NAME = 'notifications';
 
-export type NotificationJobName = 'fanout' | 'web' | 'fcm' | 'email-fallback';
-
 /** Resolve a user's devices and enqueue one delivery job per device. */
 export interface FanoutJobData {
   userId: string;

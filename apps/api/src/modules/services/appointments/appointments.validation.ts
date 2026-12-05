@@ -42,8 +42,6 @@ export const updateAppointmentStatusSchema = z.object({
   }),
 });
 
-export type UpdateAppointmentStatusInput = z.infer<typeof updateAppointmentStatusSchema>['body'];
-
 export const setDepositPaidSchema = z.object({
   params: z.object({ id: z.string().min(1) }),
   body: z.object({ paid: z.boolean() }),

@@ -15,4 +15,3 @@ export const storePaymentMethodSchema = z.object({
   accountNumber: z.string().min(3).max(40),
 });
 
-export type StorePaymentMethodInput = z.infer<typeof storePaymentMethodSchema>;

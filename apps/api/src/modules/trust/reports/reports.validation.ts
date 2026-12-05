@@ -125,7 +125,6 @@ export const getMyReportsSchema = z.object({
 });
 
 export type CreateReportInput = z.infer<typeof createReportSchema>['body'];
-export type CreateTargetReportParams = z.infer<typeof createTargetReportSchema>['params'];
 export type CreateTargetReportInput = z.infer<typeof createTargetReportSchema>['body'];
 export type UpdateReportStatusInput = z.infer<typeof updateReportStatusSchema>['body'];
 export type GetReportsQuery = z.infer<typeof getReportsSchema>['query'];

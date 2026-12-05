@@ -141,16 +141,6 @@ export const deleteAdSchema = z.object({
   }),
 });
 
-export type AdminGetProductsQuery = z.infer<typeof adminGetProductsSchema>['query'];
-export type AdminGetServiceListingsQuery = z.infer<typeof adminGetServiceListingsSchema>['query'];
-export type AdminGetOpenRequestsQuery = z.infer<typeof adminGetOpenRequestsSchema>['query'];
-export type SetProductStatusInput = z.infer<typeof setProductStatusSchema>['body'];
-export type SetServiceListingStatusInput = z.infer<typeof setServiceListingStatusSchema>['body'];
-export type DeleteAdInput = z.infer<typeof deleteAdSchema>['body'];
-
-export type AdminGetAdsQuery = z.infer<typeof adminGetAdsSchema>['query'];
-export type AdminGetUsersQuery = z.infer<typeof adminGetUsersSchema>['query'];
-
 // BULK-ADMIN (item 17): shared 1-100 id-array shape, same cap as
 // reports.validation.ts's bulkUpdateReportStatusSchema and for the
 // same reason — never let a single bulk request become a full-table
@@ -179,11 +169,6 @@ export const bulkDeleteAdsSchema = z.object({
 export const bulkToggleUserActiveSchema = z.object({
   body: z.object({ userIds: bulkIdsSchema, isActive: z.boolean() }),
 });
-
-export type BulkSetAdFeaturedInput = z.infer<typeof bulkSetAdFeaturedSchema>['body'];
-export type BulkSetAdPinnedInput = z.infer<typeof bulkSetAdPinnedSchema>['body'];
-export type BulkDeleteAdsInput = z.infer<typeof bulkDeleteAdsSchema>['body'];
-export type BulkToggleUserActiveInput = z.infer<typeof bulkToggleUserActiveSchema>['body'];
 
 export const adminGetServiceRequestDisputesSchema = z.object({
   query: z.object({

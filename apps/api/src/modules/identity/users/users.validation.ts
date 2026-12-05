@@ -55,8 +55,6 @@ export const getPresenceSchema = z.object({
   }),
 });
 
-export type GetPresenceQuery = z.infer<typeof getPresenceSchema>['query'];
-
 export const getUserByIdSchema = z.object({
   params: z.object({ id: z.string().min(1) }),
 });
@@ -78,8 +76,6 @@ export const changePasswordSchema = z.object({
   }),
 });
 
-export type ChangePasswordInput = z.infer<typeof changePasswordSchema>['body'];
-
 // keys must match NotificationSettingsForm.tsx's SETTINGS
 // array exactly (newMessage/adViews/favAdUpdated/promotions). All
 // optional so the frontend can partial update (e.g. toggling
@@ -99,4 +95,3 @@ export const deleteMeWithReauthSchema = z.object({
   }),
 });
 
-export type DeleteMeWithReauthInput = z.infer<typeof deleteMeWithReauthSchema>['body'];

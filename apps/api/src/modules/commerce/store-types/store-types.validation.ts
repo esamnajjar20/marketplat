@@ -64,10 +64,6 @@ export const updateStoreTypeSchema = z.object({
     .strict(),
 });
 
-export const storeTypeIdSchema = z.object({
-  params: z.object({ id: z.string().min(1) }),
-});
-
 export const updateStoreTypeStatusSchema = z.object({
   params: z.object({ id: z.string().min(1) }),
   body: z.object({ isActive: z.boolean() }).strict(),

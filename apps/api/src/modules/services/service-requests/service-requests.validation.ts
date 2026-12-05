@@ -27,8 +27,6 @@ export const respondToServiceRequestSchema = z.object({
   }),
 });
 
-export type RespondToServiceRequestInput = z.infer<typeof respondToServiceRequestSchema>['body'];
-
 export const serviceRequestIdSchema = z.object({
   params: z.object({ id: z.string().min(1, 'Service request ID is required') }),
 });

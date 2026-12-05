@@ -27,8 +27,6 @@ export const getNotificationsSchema = z.object({
   }),
 });
 
-export type GetNotificationsQuery = z.infer<typeof getNotificationsSchema>['query'];
-
 export const notificationIdSchema = z.object({
   params: z.object({
     id: z.string().min(1),
