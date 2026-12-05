@@ -4,7 +4,7 @@ import { join } from 'node:path';
 const root = new URL('../', import.meta.url).pathname;
 const read = (p: string) => readFileSync(join(root, p), 'utf8');
 // شاشة الإعدادات صارت مقسّمة إلى وحدات في src/features/settings — نفحص الشاشة ووحداتها معًا.
-const settingsSrc = ['app/settings.tsx', ...['preferences.ts', 'NotificationPreferencesSection.tsx', 'AccountLinksSection.tsx'].map((f) => `src/features/settings/${f}`)]
+const settingsSrc = ['app/settings.tsx', ...['preferences.ts', 'NotificationPreferencesSection.tsx', 'AccountLinksSection.tsx'].map((f) => `src/features/settings/${f}`), '../../packages/contracts/src/notifications.ts']
   .map(read)
   .join('\n');
 const checks = [

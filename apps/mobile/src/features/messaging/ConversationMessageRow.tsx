@@ -7,7 +7,7 @@ import { AppImage } from '@/components/AppImage';
 import { AppIcon } from '@/components/Icons';
 import type { ChatMessage } from '@/features/messaging/messaging.api';
 import { CHAT_OUTBOX_MAX_ATTEMPTS } from '@/storage/outbox-manager';
-import { fontSizes, elevation, spacing, typography, fontWeights, radius } from '@/theme/tokens';
+import { fontSizes, elevation, spacing, typography, fontWeights, radius, messageOverlays } from '@/theme/tokens';
 import { useAppTheme } from '@/theme/ThemeProvider';
 import { isAllowedMediaUrl } from '@/lib/safe-media-url';
 import { formatDate } from '@/lib/formatters';
@@ -334,7 +334,7 @@ function createStyles(colors: import('@/theme/tokens').ColorPalette) {
     borderRadius: radius.xs,
     paddingHorizontal: spacing.sm,
     paddingVertical: spacing.xs,
-    backgroundColor: 'rgba(0,0,0,0.08)',
+    backgroundColor: messageOverlays.quoteTintDark,
     gap: 2,
   },
   replyPreviewMine: { borderLeftColor: colors.onBrand },
@@ -396,7 +396,7 @@ function createStyles(colors: import('@/theme/tokens').ColorPalette) {
     borderRadius: radius.control,
   },
   audioPlayerMine: {
-    backgroundColor: 'rgba(255,255,255,0.10)',
+    backgroundColor: messageOverlays.onBrandSoft,
   },
   audioPlayerTheirs: {
     backgroundColor: colors.brandSoft,
@@ -409,7 +409,7 @@ function createStyles(colors: import('@/theme/tokens').ColorPalette) {
     justifyContent: 'center',
   },
   audioPlayButtonMine: {
-    backgroundColor: 'rgba(255,255,255,0.18)',
+    backgroundColor: messageOverlays.onBrandMedium,
   },
   audioPlayButtonTheirs: {
     backgroundColor: colors.surface,
@@ -447,7 +447,7 @@ function createStyles(colors: import('@/theme/tokens').ColorPalette) {
     borderRadius: radius.pill,
   },
   audioWaveBarMine: {
-    backgroundColor: 'rgba(255,255,255,0.35)',
+    backgroundColor: messageOverlays.onBrandStrong,
   },
   audioWaveBarPlayedMine: {
     backgroundColor: colors.onBrand,
@@ -493,7 +493,7 @@ function createStyles(colors: import('@/theme/tokens').ColorPalette) {
     gap: spacing.md,
     padding: spacing.lg,
     borderRadius: radius.control,
-    backgroundColor: 'rgba(255,255,255,0.08)',
+    backgroundColor: messageOverlays.onBrandFaint,
   },
   imagePreviewErrorText: {
     color: colors.white,

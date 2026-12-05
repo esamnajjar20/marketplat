@@ -12,7 +12,7 @@ assert.match(screen, /المبالغ المستحقة/);
 assert.match(screen, /تحميل المزيد/);
 assert.match(screen, /OVERDUE/);
 assert.match(api, /\/api\/v1\/sales\?\$\{params\}/);
-assert.match(api, /\/api\/v1\/sales\/summary\?period=/);
+assert.match(api, /\/api\/v1\/sales\/summary\?\$\{buildFilterParams\(\{ period \}/);
 assert.match(api, /Authorization|token/);
 assert.match(account, /path: '\/my-sales'/);
 assert.match(store, /router\.push\('\/my-sales'\)/);

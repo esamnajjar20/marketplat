@@ -147,6 +147,15 @@ export const darkColors: ColorPalette = {
 
 export type ColorPalette = { readonly [K in keyof typeof colors]: string };
 
+/** Translucent chat-bubble overlays shared by both themes (same values as before centralization). */
+export const messageOverlays = {
+  quoteTintDark: 'rgba(0,0,0,0.08)',
+  onBrandFaint: 'rgba(255,255,255,0.08)',
+  onBrandSoft: 'rgba(255,255,255,0.10)',
+  onBrandMedium: 'rgba(255,255,255,0.18)',
+  onBrandStrong: 'rgba(255,255,255,0.35)',
+} as const;
+
 export const spacing = {
   xxs: 2,
   xs: 4,

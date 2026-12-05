@@ -8,7 +8,7 @@ const readApi = (p: string|URL) => readFile(new URL(p, apiRoot), 'utf8');
 const editor = await readMobile('app/ad-editor.tsx');
 const transport = await readMobile('src/storage/outbox-transport.ts');
 const sync = await readMobile('src/storage/outbox-sync.ts');
-const service = await readApi('src/modules/ads/ads.service.ts');
+const service = await readApi('src/modules/classifieds/ads/ads.service.ts');
 assert.match(editor, /operation: 'update-ad'/);
 assert.match(editor, /images: draft\.images\.map/);
 assert.match(editor, /حُفظ التعديل للمزامنة/);
