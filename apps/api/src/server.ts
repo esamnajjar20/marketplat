@@ -165,6 +165,9 @@ const bootstrap = async (): Promise<void> => {
     initUserCacheInvalidationSubscriber();
     initUnreadNotificationsCacheInvalidationSubscriber();
     initBlacklistInvalidationSubscriber();
+    // Buffer flush timers no-op when EXPRESS_BUFFER_FLUSH_ENABLED=false —
+    // then the Go worker's internal flush loop owns the views/activity/
+    // analytics flushes under the same shared advisory locks.
     viewsBuffer.startFlushTimer();
     // FIX OPS-1.1: same buffer-then-flush pattern as viewsBuffer above,
     // for user activity writes — see activityBuffer.ts's own doc
