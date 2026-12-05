@@ -4,7 +4,8 @@ const db = vi.hoisted(() => ({
   execAsync: vi.fn(async () => undefined),
   getAllAsync: vi.fn(async () => [] as Array<{ message_id: string; value_json: string; created_at: number }>),
   runAsync: vi.fn(async (..._args: unknown[]) => undefined),
-  withExclusiveTransactionAsync: vi.fn(async (fn: (txn: { runAsync: typeof db.runAsync }) => Promise<void>) => fn({ runAsync: db.runAsync })),
+  getFirstAsync: vi.fn(async (..._args: unknown[]) => null),
+  withExclusiveTransactionAsync: vi.fn(async (fn: (txn: { runAsync: typeof db.runAsync; getFirstAsync: typeof db.getFirstAsync }) => Promise<void>) => fn({ runAsync: db.runAsync, getFirstAsync: db.getFirstAsync })),
 }));
 vi.mock('expo-sqlite', () => ({}));
 vi.mock('@/storage/encrypted-database', () => ({ openEncryptedDatabaseAsync: vi.fn(async () => db) }));
