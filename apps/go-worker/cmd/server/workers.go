@@ -68,6 +68,9 @@ func (s *server) startBackgroundWorkers(ctx context.Context) <-chan struct{} {
 	if s.internalFlushEnabled {
 		start(s.runBufferFlushWorker)
 	}
+	if s.internalSchedulerEnabled {
+		start(s.runInternalSchedulerWorker)
+	}
 
 	done := make(chan struct{})
 	go func() {

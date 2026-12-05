@@ -24,6 +24,7 @@ const (
 	maxRetentionBatchSize            = 50000
 	defaultMaxOpenConns              = 2
 	defaultInternalFlushSeconds      = 60
+	defaultInternalSchedulerSeconds  = 300
 	defaultConversationRetentionDays = 365
 	maxAllowedOpenConns              = 16
 	minConnsForOutbox                = 2
@@ -63,6 +64,8 @@ type config struct {
 	WebhookEnabled                    bool
 	InternalFlushEnabled              bool
 	InternalFlushInterval             time.Duration
+	InternalSchedulerEnabled          bool
+	InternalSchedulerInterval         time.Duration
 	WebhookURL                        string
 	WebhookSecret                     string
 	RetentionDays                     int
@@ -155,6 +158,14 @@ func loadConfig() (config, error) {
 		return cfg, err
 	}
 	cfg.InternalFlushInterval = time.Duration(flushSeconds) * time.Second
+	if cfg.InternalSchedulerEnabled, err = envBool("GO_WORKER_INTERNAL_SCHEDULER_ENABLED", false); err != nil {
+		return cfg, fmt.Errorf("invalid GO_WORKER_INTERNAL_SCHEDULER_ENABLED: %w", err)
+	}
+	schedulerSeconds, err := envIntInRange("GO_WORKER_INTERNAL_SCHEDULER_INTERVAL_SECONDS", defaultInternalSchedulerSeconds, 60, 3600)
+	if err != nil {
+		return cfg, err
+	}
+	cfg.InternalSchedulerInterval = time.Duration(schedulerSeconds) * time.Second
 	vapidPublic := strings.TrimSpace(os.Getenv("VAPID_PUBLIC_KEY"))
 	vapidPrivate := strings.TrimSpace(os.Getenv("VAPID_PRIVATE_KEY"))
 	vapidSubject := strings.TrimSpace(os.Getenv("VAPID_SUBJECT"))
@@ -317,6 +328,11 @@ func loadConfig() (config, error) {
 	if cfg.OutboxEnabled || cfg.PushDispatchEnabled || cfg.NotificationQueueEnabled || cfg.FailedTaskReplayEnabled {
 		if cfg.APIBaseURL, err = normalizeAPIBaseURL(cfg.APIBaseURL); err != nil {
 			return cfg, fmt.Errorf("enabled Go Outbox/Push/Notification queue requires a valid GO_WORKER_API_URL: %w", err)
+		}
+	}
+	if cfg.InternalSchedulerEnabled {
+		if cfg.APIBaseURL, err = normalizeAPIBaseURL(cfg.APIBaseURL); err != nil {
+			return cfg, fmt.Errorf("GO_WORKER_INTERNAL_SCHEDULER_ENABLED requires a valid GO_WORKER_API_URL: %w", err)
 		}
 	}
 
