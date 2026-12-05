@@ -397,10 +397,6 @@ export const layout = {
   detailSectionGap: spacing.lg,
 } as const;
 
-export type ColorToken = keyof typeof colors;
-export type SpacingToken = keyof typeof spacing;
-export type RadiusToken = keyof typeof radius;
-
 /** ثوابت تجربة المستخدم */
 export const ux = {
   minTouch: 44,

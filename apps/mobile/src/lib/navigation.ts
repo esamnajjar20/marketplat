@@ -40,12 +40,6 @@ export function pushOnce(href: Href): void {
   router.push(href);
 }
 
-/** استبدال الشاشة الحالية (بعد دخول ناجح مثلًا) */
-export function replaceScreen(path: Href | string): void {
-  if (!allowNav()) return;
-  router.replace(typeof path === 'string' ? toAppHref(path) : path);
-}
-
 /** رجوع آمن */
 export function goBack(fallback: Href | string = routes.tabs.home): void {
   if (!allowNav()) return;
@@ -55,10 +49,6 @@ export function goBack(fallback: Href | string = routes.tabs.home): void {
 
 /** مسارات التبويبات الرئيسية — للتنقل بدون animation stacking مفرط */
 export const TAB_PATHS = new Set<string>(TAB_ROUTES);
-
-export function isTabPath(path: string): boolean {
-  return TAB_PATHS.has(path);
-}
 
 /** اختصارات شائعة */
 export const nav = {

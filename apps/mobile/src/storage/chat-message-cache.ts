@@ -175,17 +175,6 @@ export async function saveCachedChatMessages(
   await persistCachedChatMessages(ownerId, conversationId, messages);
 }
 
-/** Purge private cached messages for an account when the user explicitly signs out/deletes local data. */
-export async function clearCachedChatMessages(ownerId: string): Promise<void> {
-  if (!ownerId.trim()) return;
-  try {
-    const db = await database();
-    await db.runAsync('DELETE FROM chat_message_cache WHERE owner_id = ?', ownerId);
-  } catch {
-    // Best-effort cleanup; all reads remain owner-scoped even if cleanup fails.
-  }
-}
-
 /** Redact a locally cached message immediately when the server emits message:deleted. */
 export async function markCachedChatMessageDeleted(
   ownerId: string,
@@ -223,7 +212,6 @@ export async function markCachedChatMessageDeleted(
   }
 }
 
-
 /** Apply a server read receipt to the account-scoped SQLite cache. */
 export async function markCachedChatMessagesRead(
   ownerId: string,
@@ -259,7 +247,6 @@ export async function markCachedChatMessagesRead(
     // Cache is best-effort; the next authorized API response remains authoritative.
   }
 }
-
 
 /** Remove one conversation's offline history after its per-user inbox deletion. */
 export async function clearCachedChatMessagesForConversation(

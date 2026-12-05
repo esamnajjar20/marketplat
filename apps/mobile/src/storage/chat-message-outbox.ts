@@ -237,10 +237,6 @@ export async function deferChatMessage(
   );
 }
 
-export async function discardChatMessage(operationId: string, ownerId: string): Promise<boolean> {
-  return acknowledgeChatMessage(operationId, ownerId);
-}
-
 /** Drop unsent text messages when this user's inbox row is deleted. */
 export async function discardChatMessagesForConversation(
   ownerId: string,
@@ -265,7 +261,6 @@ export async function countPendingChatMessages(ownerId?: string | null): Promise
   );
   return row?.count ?? 0;
 }
-
 
 /** User-initiated retry: resets attempts to 0 and clears backoff. */
 export async function retryChatMessage(operationId: string, ownerId: string): Promise<boolean> {

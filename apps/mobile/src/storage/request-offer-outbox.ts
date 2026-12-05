@@ -45,14 +45,6 @@ export async function enqueueRequestOffer(ownerId: string, requestId: string, pr
 }
 export async function listPendingRequestOffers(ownerId?: string | null): Promise<PendingRequestOfferItem[]> { if (!ownerId?.trim()) return []; const db = await database(); const rows = await db.getAllAsync<Row>('SELECT * FROM request_offer_outbox WHERE owner_id=? ORDER BY created_at ASC LIMIT ?', ownerId, MAX_PENDING); return rows.map(mapRow); }
 export async function discardRequestOffer(id: string, ownerId?: string | null): Promise<boolean> { if (!id.trim() || !ownerId?.trim()) return false; const db = await database(); const r = await db.runAsync("DELETE FROM request_offer_outbox WHERE id=? AND owner_id=? AND state IN ('pending','failed')", id, ownerId); return r.changes === 1; }
-/** Called by the sync worker when the server permanently rejects an offer
- *  (400/404/422). Deletes immediately so the FIFO queue doesn't stall forever. */
-export async function discardRejectedRequestOffer(id: string, ownerId?: string | null): Promise<boolean> {
-  if (!id.trim() || !ownerId?.trim()) return false;
-  const db = await database();
-  const r = await db.runAsync("DELETE FROM request_offer_outbox WHERE id=? AND owner_id=? AND state='processing'", id, ownerId);
-  return r.changes === 1;
-}
 
 export async function retryRequestOffer(id: string, ownerId?: string | null): Promise<boolean> { if (!id.trim() || !ownerId?.trim()) return false; const db = await database(); const r = await db.runAsync("UPDATE request_offer_outbox SET attempts=0,last_error=NULL,next_attempt_at=0,state='pending',lease_until=0,lease_owner=NULL WHERE id=? AND owner_id=? AND state IN ('pending','failed') AND attempts>=?", id, ownerId, MAX_ATTEMPTS); return r.changes === 1; }
 export async function syncNextRequestOffer(input: { isOnline: boolean; token?: string | null; ownerId?: string | null; csrfToken?: string | null }): Promise<'synced' | 'discarded' | 'nothing-due' | 'retry-scheduled' | 'login-required'> {

@@ -53,4 +53,3 @@ export const TAB_ROUTES = [
   routes.tabs.account,
 ] as const;
 
-export type TabRoute = (typeof TAB_ROUTES)[number];

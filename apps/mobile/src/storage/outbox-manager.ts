@@ -8,12 +8,7 @@
  * Sync workers should keep using the specific modules (mutation-outbox,
  * order-outbox, chat-*-outbox, entity-create-outbox) for enqueue/claim/ack.
  */
-import {
-  clearMutationOutbox,
-  countUnownedOutboxMutations,
-  listPendingMutations,
-  type OutboxItem,
-} from '@/storage/mutation-outbox';
+import { listPendingMutations, type OutboxItem } from '@/storage/mutation-outbox';
 import {
   listOfflineCreates,
   type OfflineCreateItem,
@@ -103,30 +98,8 @@ export async function getOutboxSnapshot(ownerId?: string | null): Promise<Outbox
   };
 }
 
-/** A count is only trustworthy when every configured queue was read successfully. */
-export async function countPendingOutboxItems(ownerId?: string | null): Promise<number> {
-  const snapshot = await getOutboxSnapshot(ownerId);
-  if (!snapshot.isComplete) {
-    throw new Error(`تعذر فحص طوابير المزامنة: ${snapshot.failedQueues.join(', ')}`);
-  }
-  return snapshot.totalPending;
-}
-
-export async function countOrphanMutations(): Promise<number> {
-  return countUnownedOutboxMutations();
-}
-
 export async function countPendingChat(ownerId?: string | null): Promise<number> {
   return countPendingChatMessages(ownerId);
 }
-
-/**
- * Clears the shared mutation outbox table.
- * Chat/order rows are owner-scoped; full private wipe remains in public-cache cleanup.
- */
-export async function clearMutationQueue(): Promise<void> {
-  await clearMutationOutbox();
-}
-
 
 export type { OutboxItem, OfflineCreateItem, PendingOrderOutboxItem, ChatMessageOutboxItem, ChatMediaOutboxItem };

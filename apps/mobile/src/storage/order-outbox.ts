@@ -96,14 +96,6 @@ export async function discardMarketplaceOrder(id: string, ownerId?: string | nul
   if (!id.trim() || !ownerId?.trim()) return false;
   const db = await database(); const result = await db.runAsync("DELETE FROM marketplace_order_outbox WHERE id=? AND owner_id=? AND state IN ('pending','failed')", id, ownerId); return result.changes === 1;
 }
-/** Called by the sync worker when the server permanently rejects an order
- *  (400/404/422). Deletes immediately so the FIFO queue doesn't stall forever. */
-export async function discardRejectedMarketplaceOrder(id: string, ownerId?: string | null): Promise<boolean> {
-  if (!id.trim() || !ownerId?.trim()) return false;
-  const db = await database();
-  const result = await db.runAsync("DELETE FROM marketplace_order_outbox WHERE id=? AND owner_id=? AND state='processing'", id, ownerId);
-  return result.changes === 1;
-}
 
 export async function retryMarketplaceOrder(id: string, ownerId?: string | null): Promise<boolean> {
   if (!id.trim() || !ownerId?.trim()) return false;

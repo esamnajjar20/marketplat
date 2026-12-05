@@ -101,14 +101,6 @@ export async function discardMarketplaceRequest(id: string, ownerId?: string | n
   const result = await db.runAsync("DELETE FROM request_create_outbox WHERE id=? AND owner_id=? AND state IN ('pending','failed')", id, ownerId);
   return result.changes === 1;
 }
-/** Called by the sync worker when the server permanently rejects a request
- *  (400/404/422). Deletes immediately so the FIFO queue doesn't stall forever. */
-export async function discardRejectedMarketplaceRequest(id: string, ownerId?: string | null): Promise<boolean> {
-  if (!id.trim() || !ownerId?.trim()) return false;
-  const db = await database();
-  const r = await db.runAsync("DELETE FROM request_create_outbox WHERE id=? AND owner_id=? AND state='processing'", id, ownerId);
-  return r.changes === 1;
-}
 
 export async function retryMarketplaceRequest(id: string, ownerId?: string | null): Promise<boolean> {
   if (!id.trim() || !ownerId?.trim()) return false;

@@ -22,10 +22,6 @@ export function setMobileNetworkProfile(profile: MobileNetworkProfile): void {
   networkProfile = { ...profile };
 }
 
-export function getMobileNetworkProfile(): MobileNetworkProfile {
-  return { ...networkProfile };
-}
-
 export function getMobileNetworkTier(): MobileNetworkTier {
   if (hardOffline) return 'very-slow';
   const generation = networkProfile.cellularGeneration?.toLowerCase();

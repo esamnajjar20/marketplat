@@ -17,10 +17,6 @@ let privateCleanupBlockedInMemory = false;
 let privateCleanupOwnerInMemory: string | null = null;
 let privateCleanupGlobalInMemory = false;
 
-export function isPrivateCleanupBlockedInMemory(): boolean {
-  return privateCleanupBlockedInMemory;
-}
-
 async function readCleanupRequirement(): Promise<CleanupRequirement | null> {
   if (privateCleanupBlockedInMemory) {
     return privateCleanupGlobalInMemory || !privateCleanupOwnerInMemory

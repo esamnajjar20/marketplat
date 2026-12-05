@@ -8,8 +8,6 @@ import { colors } from '@/theme/tokens';
 const ANDROID_PUSH_OPT_IN_KEY = 'marketplat.mobile.android-push-opt-in.v1';
 const ANDROID_PUSH_TOKEN_KEY = 'marketplat.mobile.android-push-token.v1';
 
-export type NativePushPlatform = 'android';
-
 export async function isAndroidPushEnabled(): Promise<boolean> {
   if (Platform.OS !== 'android') return false;
   try {
@@ -85,15 +83,6 @@ async function deleteFcmToken(accessToken: string, csrfToken: string | null | un
     ...(csrfToken ? { headers: { 'X-CSRF-Token': csrfToken } } : {}),
     body: JSON.stringify({ token }),
   });
-}
-
-export async function unregisterFcmTokenValue(
-  accessToken: string,
-  csrfToken: string | null | undefined,
-  token: string,
-): Promise<void> {
-  if (!token || token.length > 500) return;
-  await deleteFcmToken(accessToken, csrfToken, token);
 }
 
 export async function registerAndroidFcmToken(

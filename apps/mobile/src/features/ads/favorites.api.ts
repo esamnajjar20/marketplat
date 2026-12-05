@@ -47,29 +47,6 @@ export async function fetchFavoriteAdIds(token: string): Promise<string[]> {
   return [...ids];
 }
 
-/** Server-confirmed toggle. Caller should update local state only after this resolves. */
-export async function toggleFavoriteAd(
-  adId: string,
-  token: string,
-  csrfToken?: string | null,
-): Promise<'added' | 'removed'> {
-  if (!adId.trim()) throw new Error('معرّف الإعلان غير صالح.');
-  const response = await apiRequest<Envelope<{ action?: 'added' | 'removed' }>>(
-    `/api/v1/favorites/${encodeURIComponent(adId)}`,
-    {
-      method: 'POST',
-      token,
-      ...(csrfToken ? { headers: { 'X-CSRF-Token': csrfToken } } : {}),
-      body: JSON.stringify({}),
-    },
-  );
-  const action = response?.data?.action;
-  if (response?.success !== true || (action !== 'added' && action !== 'removed')) {
-    throw new Error('لم يؤكد الخادم تحديث المفضلة.');
-  }
-  return action;
-}
-
 /** Set an explicit desired state. This endpoint is safe to replay after a lost acknowledgement. */
 export async function setFavoriteAdState(
   adId: string,
@@ -94,7 +71,6 @@ export async function setFavoriteAdState(
   }
   return response.data.isFavorited;
 }
-
 
 /** Fetch only one page of ad favorites; the screen requests more as the user scrolls. */
 export async function fetchFavoriteAdsPage(
