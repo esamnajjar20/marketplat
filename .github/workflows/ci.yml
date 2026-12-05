@@ -389,7 +389,7 @@ jobs:
       - name: Unit tests
         env:
           NODE_OPTIONS: --max-old-space-size=4096
-        run: npm run test -- --maxWorkers=2
+        run: npm run test
 
       - name: Generate coverage report
         run: npm run test:coverage
