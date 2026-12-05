@@ -21,6 +21,7 @@ var workerEnvNames = []string{
 	"ANALYTICS_RETENTION_DAYS", "ANALYTICS_RETENTION_BATCH_SIZE", "FAILED_TASK_RETENTION_DAYS", "CONVERSATION_RETENTION_DAYS", "MARKETPLACE_ORDER_PENDING_TTL_HOURS", "DB_MAX_OPEN_CONNS",
 	"GO_WORKER_API_URL", "GO_WORKER_ADDR",
 	"GO_WORKER_INTERNAL_FLUSH_ENABLED", "GO_WORKER_INTERNAL_FLUSH_INTERVAL_SECONDS",
+	"GO_WORKER_INTERNAL_SCHEDULER_ENABLED", "GO_WORKER_INTERNAL_SCHEDULER_INTERVAL_SECONDS",
 	"GO_WORKER_BUFFER_REDIS_URL", "REDIS_BUFFER_URL", "GO_WORKER_REDIS_URL", "REDIS_URL",
 	"GO_WORKER_BUFFER_REDIS_HOST", "GO_WORKER_REDIS_HOST", "REDIS_HOST",
 	"GO_WORKER_WEBHOOK_URL", "GO_WORKER_WEBHOOK_SECRET",
@@ -596,4 +597,31 @@ func TestLoadConfigNativeEmailFallbackRequirements(t *testing.T) {
 			t.Fatalf("EmailFallbackGapMinutes = %d, want 75", cfg.EmailFallbackGapMinutes)
 		}
 	})
+}
+
+func TestLoadConfigInternalScheduler(t *testing.T) {
+	setMinimalWorkerEnv(t)
+	cfg, err := loadConfig()
+	if err != nil {
+		t.Fatalf("default config should load: %v", err)
+	}
+	if cfg.InternalSchedulerEnabled {
+		t.Fatal("internal scheduler must be disabled by default")
+	}
+	if cfg.InternalSchedulerInterval != defaultInternalSchedulerSeconds*time.Second {
+		t.Fatalf("interval = %v, want %v", cfg.InternalSchedulerInterval, defaultInternalSchedulerSeconds*time.Second)
+	}
+
+	t.Setenv("GO_WORKER_INTERNAL_SCHEDULER_ENABLED", "true")
+	if _, err := loadConfig(); err == nil {
+		t.Fatal("expected an error when the internal scheduler is enabled without a valid GO_WORKER_API_URL")
+	}
+	t.Setenv("GO_WORKER_API_URL", "https://api.example.com")
+	if _, err := loadConfig(); err != nil {
+		t.Fatalf("enabled with a valid API URL should load: %v", err)
+	}
+	t.Setenv("GO_WORKER_INTERNAL_SCHEDULER_INTERVAL_SECONDS", "30")
+	if _, err := loadConfig(); err == nil {
+		t.Fatal("expected an error for an interval below 60 seconds")
+	}
 }
