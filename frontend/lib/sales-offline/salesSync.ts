@@ -14,11 +14,11 @@ import {
 import type { CreateSalePayload } from '@/types/sale.types';
 import { getCurrentOfflineUserId } from '@/lib/offlineUserScope';
 
-export function createSaleOperationId(): string {
+function createSaleOperationId(): string {
   return newOfflineOperationId();
 }
 
-export async function persistSalesDraft(userId: string, operationId: string, payload: CreateSalePayload): Promise<void> {
+async function persistSalesDraft(userId: string, operationId: string, payload: CreateSalePayload): Promise<void> {
   await createSalesDraft(userId, operationId, payload);
 }
 
@@ -136,7 +136,7 @@ function isConflictError(error: unknown): boolean {
   return status === 409 || status === 412;
 }
 
-export const SALE_OPERATION_CONFLICT_CODE = 'SALE_OPERATION_CONFLICT';
+const SALE_OPERATION_CONFLICT_CODE = 'SALE_OPERATION_CONFLICT';
 
 export const SALE_ALREADY_RECORDED_MESSAGE =
   'هذا البيع سُجّل مسبقًا في حسابك بنفس معرّف العملية لكن ببيانات مختلفة. لم يُنشأ بيع ثانٍ. افتح البيع المسجّل وراجعه، ثم احذف هذه المسودة أو أدخل بيعًا جديدًا إن كان مختلفًا فعلًا.';

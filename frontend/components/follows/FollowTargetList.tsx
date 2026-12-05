@@ -6,13 +6,12 @@ import IntentPrefetchLink from '@/components/navigation/IntentPrefetchLink';
 import { FolderOpen, Store, UserRound, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useMyFollowing, useFollowStatus } from '@/hooks/queries/useFollows';
 import { useToggleFollow } from '@/hooks/mutations/useFollowMutations';
-import { useAuthStore } from '@/store/auth.store';
 import { SafeImage } from '@/components/shared/ui/SafeImage';
 import type { FollowCategory, FollowPerson, FollowStore, FollowTargetType } from '@/api/follows.api';
 import type { PaginationMeta } from '@/types/api.types';
 
 import { Spinner } from '@/components/ui/spinner';
-export function FollowPagination({ meta, page, onPageChange }: { meta?: PaginationMeta; page: number; onPageChange: (page: number) => void }) {
+function FollowPagination({ meta, page, onPageChange }: { meta?: PaginationMeta; page: number; onPageChange: (page: number) => void }) {
   const totalPages = meta?.totalPages ?? 0;
   if (!meta || totalPages <= 1) return null;
   return (
@@ -34,7 +33,7 @@ function FollowAvatar({ src, name, kind }: { src?: string | null; name: string; 
   return <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground"><Icon className="h-5 w-5" /></span>;
 }
 
-export function TargetRow({ type, target }: { type: FollowTargetType; target: FollowPerson | FollowStore | FollowCategory | null | undefined }) {
+function TargetRow({ type, target }: { type: FollowTargetType; target: FollowPerson | FollowStore | FollowCategory | null | undefined }) {
   const targetId = target ? (type === 'CATEGORY' ? `${(target as FollowCategory).categoryType}:${target.id}` : target.id) : '';
   const { data: following = false, isLoading: statusLoading } = useFollowStatus(type, targetId);
   const toggle = useToggleFollow();
@@ -103,24 +102,5 @@ export function MyFollowingList() {
   </>;
 }
 
-function FollowPersonRow({ user }: { user: FollowPerson }) {
-  const currentUserId = useAuthStore((state) => state.user?.id ?? null);
-  const { data: following = false, isLoading: statusLoading } = useFollowStatus('USER', user.id);
-  const toggle = useToggleFollow();
-  return (
-    <div className="flex items-center gap-3 rounded-2xl border border-border/70 bg-card p-3 shadow-sm transition hover:border-primary/30 sm:p-4">
-      <IntentPrefetchLink href={`/profile/${user.id}`} className="flex min-w-0 flex-1 items-center gap-3 rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2" prefetch={false}>
-        <FollowAvatar src={user.avatarUrl} name={user.name} kind="user" />
-        <span className="min-w-0 flex-1"><span className="block truncate font-semibold">{user.name}</span><span className="mt-0.5 block truncate text-xs text-muted-foreground">{user.city || 'مستخدم في Marketplat'}</span></span>
-      </IntentPrefetchLink>
-      {currentUserId !== user.id && <button type="button" disabled={statusLoading || toggle.isPending} aria-pressed={following} onClick={() => toggle.mutate({ targetType: 'USER', targetId: user.id })} className={`inline-flex min-h-10 shrink-0 items-center justify-center gap-1.5 rounded-xl border px-3 text-xs font-semibold transition disabled:opacity-60 ${following ? 'border-border bg-muted/60 hover:bg-muted' : 'border-primary bg-primary text-primary-foreground hover:bg-primary/90'}`}>
-        {(statusLoading || toggle.isPending) && <Spinner size="xs" />}{statusLoading ? 'جارٍ التحقق' : toggle.isPending ? 'جارٍ التحديث' : following ? 'تتابعه' : 'متابعة'}
-      </button>}
-    </div>
-  );
-}
 
-export function FollowPeopleList({ items, empty = 'لا يوجد مستخدمون.' }: { items: FollowPerson[]; empty?: string }) {
-  if (!items.length) return <div className="rounded-2xl border border-dashed border-border p-10 text-center text-sm text-muted-foreground">{empty}</div>;
-  return <div className="space-y-2.5">{items.map((user) => <FollowPersonRow key={user.id} user={user} />)}</div>;
-}
+

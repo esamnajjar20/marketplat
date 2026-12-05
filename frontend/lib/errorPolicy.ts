@@ -15,7 +15,7 @@ export function isRetryableError(error: Partial<ParsedError> | null | undefined)
   return isNetworkError(error) || isRetryableStatus(error?.statusCode);
 }
 
-export function isServerError(statusCode: number | undefined): boolean {
+function isServerError(statusCode: number | undefined): boolean {
   return typeof statusCode === 'number' && statusCode >= 500 && statusCode <= 599;
 }
 

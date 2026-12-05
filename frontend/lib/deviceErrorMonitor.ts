@@ -16,10 +16,10 @@ export type DeviceErrorRecord = {
   breadcrumbs?: DeviceErrorBreadcrumb[]; performance?: PerformanceSnapshot; reproductionMode?: boolean;
 };
 
-export const DEVICE_ERRORS_KEY = 'marketplat:device-error-journal:v1';
+const DEVICE_ERRORS_KEY = 'marketplat:device-error-journal:v1';
 export const DEVICE_ERRORS_EVENT = 'marketplat:device-errors-updated';
 export const DEVICE_ERRORS_CHANNEL = 'marketplat:device-errors';
-export const REPRODUCE_MODE_KEY = 'marketplat:device-errors:reproduce-mode';
+const REPRODUCE_MODE_KEY = 'marketplat:device-errors:reproduce-mode';
 const DB_NAME = 'marketplat-device-diagnostics';
 const DB_VERSION = 1;
 const DB_STORE = 'records';
@@ -147,7 +147,7 @@ export function addBreadcrumb(category: BreadcrumbCategory, message: string, dat
   breadcrumbs.push({ timestamp: new Date().toISOString(), category, message: redactSensitive(message).slice(0, 160), ...(safeData && Object.keys(safeData).length ? { data: safeData } : {}) });
   if (breadcrumbs.length > MAX_BREADCRUMBS) breadcrumbs.splice(0, breadcrumbs.length - MAX_BREADCRUMBS);
 }
-export function getRecentBreadcrumbs(): DeviceErrorBreadcrumb[] { return breadcrumbs.map((item) => ({ ...item, data: item.data ? { ...item.data } : undefined })); }
+function getRecentBreadcrumbs(): DeviceErrorBreadcrumb[] { return breadcrumbs.map((item) => ({ ...item, data: item.data ? { ...item.data } : undefined })); }
 export function getDeviceErrors(): DeviceErrorRecord[] { return (cachedRecords ?? readLocalRecords()).slice(); }
 export async function getDeviceErrorsAsync(): Promise<DeviceErrorRecord[]> {
   const db = await getDb();
@@ -216,7 +216,7 @@ function performanceSnapshot(): PerformanceSnapshot | undefined {
   } catch { /* partial snapshot is fine */ }
   return snapshot;
 }
-export function recordDeviceError(input: {
+function recordDeviceError(input: {
   category: string; severity?: DeviceErrorSeverity; title: string; message: string; source?: string;
   line?: number; column?: number; stack?: string; details?: string;
 }): void {

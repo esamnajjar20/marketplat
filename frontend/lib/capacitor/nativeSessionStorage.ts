@@ -32,7 +32,7 @@
  *   npm i @capacitor/preferences
  *   npx cap sync
  */
-import { safeStorageGet, safeStorageRemove, safeStorageSet } from '@/lib/browserStorage';
+import { safeStorageRemove, safeStorageSet } from '@/lib/browserStorage';
 
 
 const STORAGE_KEY = 'marketplat:native-session';
@@ -43,11 +43,6 @@ export interface NativeSessionMeta {
   updatedAt: string;
 }
 
-const EMPTY: NativeSessionMeta = {
-  userId: null,
-  hasSession: false,
-  updatedAt: '',
-};
 
 async function usePreferences(): Promise<boolean> {
   try {
@@ -60,11 +55,6 @@ async function usePreferences(): Promise<boolean> {
   }
 }
 
-async function prefsGet(key: string): Promise<string | null> {
-  const { Preferences } = await import('@capacitor/preferences');
-  const { value } = await Preferences.get({ key });
-  return value ?? null;
-}
 
 async function prefsSet(key: string, value: string): Promise<void> {
   const { Preferences } = await import('@capacitor/preferences');
@@ -76,21 +66,6 @@ async function prefsRemove(key: string): Promise<void> {
   await Preferences.remove({ key });
 }
 
-function localGet(): NativeSessionMeta {
-  if (typeof window === 'undefined') return { ...EMPTY };
-  try {
-    const raw = safeStorageGet(STORAGE_KEY);
-    if (!raw) return { ...EMPTY };
-    const parsed = JSON.parse(raw) as NativeSessionMeta;
-    return {
-      userId: parsed.userId ?? null,
-      hasSession: Boolean(parsed.hasSession),
-      updatedAt: parsed.updatedAt ?? '',
-    };
-  } catch {
-    return { ...EMPTY };
-  }
-}
 
 function localSet(meta: NativeSessionMeta): void {
   if (typeof window === 'undefined') return;
@@ -110,24 +85,7 @@ function localRemove(): void {
   }
 }
 
-/** Read session meta (native Preferences → localStorage). */
-export async function getNativeSessionMeta(): Promise<NativeSessionMeta> {
-  if (await usePreferences()) {
-    try {
-      const raw = await prefsGet(STORAGE_KEY);
-      if (!raw) return { ...EMPTY };
-      const parsed = JSON.parse(raw) as NativeSessionMeta;
-      return {
-        userId: parsed.userId ?? null,
-        hasSession: Boolean(parsed.hasSession),
-        updatedAt: parsed.updatedAt ?? '',
-      };
-    } catch {
-      return localGet();
-    }
-  }
-  return localGet();
-}
+
 
 /**
  * Mark that a real session exists for this user.

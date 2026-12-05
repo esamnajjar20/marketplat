@@ -5,7 +5,6 @@ import { ROUTES } from '@/lib/constants';
 import type { RequestType } from '@/types/request.types';
 import { useServiceTypes } from '@/hooks/queries/useServiceTypes';
 import { useUnifiedFilters } from '@/hooks/useUnifiedFilters';
-import { buildFilterHref, buildFilterParams } from '../../../shared/filters';
 import { FilterSearchInput } from '@/components/shared/filters/FilterSearchInput';
 import { FilterCitySelect } from '@/components/shared/filters/FilterCitySelect';
 import { FilterSelect } from '@/components/shared/filters/FilterSelect';
@@ -15,35 +14,16 @@ import { cn } from '@/lib/utils';
 /** ترتيب قائمة الطلبات (واجهة — يُطبَّق على الصفحة الحالية) */
 export type RequestSort = 'newest' | 'expiring' | 'budget_high' | 'fewest_offers';
 
-export const REQUEST_SORT_OPTIONS = [
+const REQUEST_SORT_OPTIONS = [
   { value: 'newest', label: 'الأحدث' },
   { value: 'expiring', label: 'الأقرب للانتهاء' },
   { value: 'budget_high', label: 'الأعلى ميزانية' },
   { value: 'fewest_offers', label: 'أقل عروضًا' },
 ] as const;
 
-/** Compatibility serializer backed by the monorepo filter core. */
-export function buildRequestsHref(opts: {
-  type?: RequestType;
-  city?: string;
-  serviceTypeId?: string;
-  q?: string;
-  sort?: RequestSort;
-  page?: number;
-  base?: string;
-}): string {
-  const params = buildFilterParams({
-    type: opts.type,
-    city: opts.city,
-    serviceTypeId: opts.type === 'SERVICE' ? opts.serviceTypeId : undefined,
-    q: opts.q,
-    sort: opts.sort && opts.sort !== 'newest' ? opts.sort : undefined,
-    page: opts.page && opts.page > 1 ? opts.page : undefined,
-  }, { profile: 'openRequests' });
-  return buildFilterHref(opts.base ?? ROUTES.requests, params);
-}
 
-export function parseRequestSort(raw: string | null | undefined): RequestSort {
+
+function parseRequestSort(raw: string | null | undefined): RequestSort {
   if (raw === 'expiring' || raw === 'budget_high' || raw === 'fewest_offers' || raw === 'newest') return raw;
   return 'newest';
 }

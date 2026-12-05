@@ -95,7 +95,7 @@ export function hrefFor(notification: HrefSource): string | null {
   }
 }
 
-export function dayBucketLabel(iso: string, now = new Date()): string {
+function dayBucketLabel(iso: string, now = new Date()): string {
   const diffDays = calendarDayDifference(now, iso);
   if (diffDays === null || diffDays < 0) return 'أقدم';
   if (diffDays === 0) return 'اليوم';
@@ -122,32 +122,7 @@ export function groupNotificationsByDay(items: Notification[]): { label: string;
   return order.map((label) => ({ label, items: map.get(label) ?? [] }));
 }
 
-/**
- * Collapse near-identical consecutive notifications (same type + title)
- * into a single display row with a count — keeps the list scannable.
- */
-export function groupNotificationsByContext(
-  items: Notification[],
-): { key: string; items: Notification[]; label: string }[] {
-  const groups: { key: string; items: Notification[]; label: string }[] = [];
-  for (const n of items) {
-    const baseTitle = n.title;
-    const key = `${n.type}:${baseTitle}`;
-    const last = groups[groups.length - 1];
-    if (last && last.key === key) {
-      last.items.push(n);
-      const count = last.items.length;
-      last.label = count > 1 ? `${count}× ${baseTitle}` : baseTitle;
-    } else {
-      groups.push({
-        key,
-        items: [n],
-        label: baseTitle,
-      });
-    }
-  }
-  return groups;
-}
+
 
 /** Safe icon lookup — never returns undefined for unknown future types. */
 export function iconFor(type: string): LucideIcon {

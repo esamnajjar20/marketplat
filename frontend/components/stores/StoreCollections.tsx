@@ -19,7 +19,7 @@ export function StoreCollections({ storeId }: Props) {
   return <div className="space-y-4">{collections.map((collection) => <StoreCollectionCard key={collection.id} storeId={storeId} collection={collection} />)}</div>;
 }
 
-export function StoreCollectionCard({ storeId, collection }: { storeId: string; collection: StoreCollectionWithCount }) {
+function StoreCollectionCard({ storeId, collection }: { storeId: string; collection: StoreCollectionWithCount }) {
   const { data: products, isLoading } = useCollectionProducts(collection.id);
   if (!isLoading && (!products || products.length === 0)) return null;
   return (

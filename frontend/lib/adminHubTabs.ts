@@ -47,9 +47,9 @@ export const ADMIN_TABS = [
 ] as const;
 export type AdminTab = (typeof ADMIN_TABS)[number];
 
-export const DEFAULT_ADMIN_TAB: AdminTab = 'dashboard';
+const DEFAULT_ADMIN_TAB: AdminTab = 'dashboard';
 
-export const ADMIN_HUB_PATH = '/admin';
+const ADMIN_HUB_PATH = '/admin';
 
 /** Old URLs → tab (next.config redirects + path-based resolution). */
 export const LEGACY_ADMIN_PATH_TO_TAB: Readonly<Record<string, AdminTab>> = Object.fromEntries(
@@ -68,13 +68,11 @@ export const MODERATOR_ADMIN_TABS: readonly AdminTab[] = [
 ];
 
 /** Where a MODERATOR lands when no (allowed) tab is requested. */
-export const MODERATOR_DEFAULT_ADMIN_TAB: AdminTab = 'ads';
+const MODERATOR_DEFAULT_ADMIN_TAB: AdminTab = 'ads';
 
 export type AdminRoleLike = string | null | undefined;
 
-export function isAdminTierRole(role: AdminRoleLike): boolean {
-  return role === 'ADMIN' || role === 'SUPER_ADMIN' || role === 'MODERATOR';
-}
+
 
 /** Fails closed: an unknown / missing role can open nothing. */
 export function canOpenAdminTab(tab: AdminTab, role: AdminRoleLike): boolean {

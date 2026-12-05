@@ -106,14 +106,7 @@ export function getRecentSearches(): string[] {
     .slice(0, 8);
 }
 
-/** Full ranked entries (for richer UI). */
-export function getRankedRecentSearches(): RecentSearchEntry[] {
-  const now = Date.now();
-  return readEntries()
-    .slice()
-    .sort((a, b) => score(b, now) - score(a, now))
-    .slice(0, 8);
-}
+
 
 /**
  * Substring suggestions while typing — ranked by local history.

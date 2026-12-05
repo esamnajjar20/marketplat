@@ -93,17 +93,4 @@ export function classifyHttpConflict(
   };
 }
 
-export function conflictFromUnknown(err: unknown): ConflictInfo {
-  if (!err || typeof err !== 'object') {
-    return classifyHttpConflict(0);
-  }
-  const e = err as {
-    statusCode?: number;
-    status?: number;
-    response?: { status?: number; data?: { message?: string } };
-    message?: string;
-  };
-  const status = e.statusCode ?? e.status ?? e.response?.status ?? 0;
-  const message = e.message ?? e.response?.data?.message ?? null;
-  return classifyHttpConflict(status, message);
-}
+

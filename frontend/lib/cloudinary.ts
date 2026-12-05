@@ -127,11 +127,11 @@ export function getOptimisedUrl(
  * Used for ad list cards and search results.
  */
 /** Default card size on normal networks. */
-export const CARD_THUMB_WIDTH = 400;
-export const CARD_THUMB_HEIGHT = 300;
+const CARD_THUMB_WIDTH = 400;
+const CARD_THUMB_HEIGHT = 300;
 /** Smaller card size when data-saver / a constrained connection is active. */
-export const CARD_THUMB_WIDTH_SAVER = 280;
-export const CARD_THUMB_HEIGHT_SAVER = 210;
+const CARD_THUMB_WIDTH_SAVER = 280;
+
 
 /**
  * Build an SSR/hydration-stable thumbnail URL.
