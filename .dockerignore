@@ -23,3 +23,5 @@
 
 # Local npm lockfiles are not used by the pnpm workspace images
 **/package-lock.json
+# The standalone frontend installs with npm ci and needs its lockfile
+!frontend/package-lock.json

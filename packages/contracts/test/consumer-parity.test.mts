@@ -5,7 +5,7 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
-const read = (path) => readFile(resolve(repoRoot, path), 'utf8');
+const read = (path: string) => readFile(resolve(repoRoot, path), 'utf8');
 
 test('API pagination delegates to the single shared contract', async () => {
   const [shared, api] = await Promise.all([

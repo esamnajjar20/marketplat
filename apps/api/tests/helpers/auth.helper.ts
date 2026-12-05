@@ -2,6 +2,8 @@ import { hashPassword } from '../../src/shared/auth/hash';
 import { signTokenPair } from '../../src/shared/auth/jwt';
 import { prisma } from '../../src/config/prisma';
 import { userCache } from '../../src/shared/cache/userCache';
+import { redis } from '../../src/config/redis';
+import { getSessionMetadataKey } from '../../src/shared/auth/tokenStore';
 
 export interface TestUser {
   id: string;
@@ -31,6 +33,8 @@ export const createTestUser = async (overrides?: {
   });
 
   const tokens = signTokenPair(user.id);
+  // Access tokens are bound to a live Redis session record (see authenticate middleware).
+  await redis.set(getSessionMetadataKey(user.id, tokens.sessionId), JSON.stringify({ createdAt: Date.now() }));
   await userCache.set({ id: user.id, role: user.role, isActive: user.isActive });
   return {
     id: user.id,

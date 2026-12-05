@@ -17,7 +17,6 @@ import { BulkActionBar } from '@/components/shared/admin/BulkActionBar';
 import { EditPageHeader } from '@/components/shared/EditPageHeader';
 import { PageTransition } from '@/components/shared/PageTransition';
 import { PresenceHeartbeat } from '@/components/shared/PresenceHeartbeat';
-import { WebVitals } from '@/components/shared/WebVitals';
 import { TableSkeleton } from '@/components/shared/skeletons/TableSkeleton';
 import { AdDetailsSkeleton } from '@/components/shared/skeletons/AdDetailsSkeleton';
 import { ProfileSkeleton } from '@/components/shared/skeletons/ProfileSkeleton';
@@ -122,7 +121,6 @@ vi.mock('next/image', () => ({
 import { useMyStoreAnalytics } from '@/hooks/queries/useStores';
 import { useMyServiceProviderAnalytics } from '@/hooks/queries/useServiceProviders';
 import { usersApi } from '@/api/users.api';
-import { track } from '@/lib/analytics';
 
 describe('AuthDivider / AuthField', () => {
   it('renders the أو separator', () => {

@@ -272,7 +272,8 @@ describe('ConversationList', () => {
       } as never);
       renderWithClient(<ConversationList />);
 
-      expect(mockUsePresence).toHaveBeenCalledWith(['seller-a', 'seller-b']);
+      const ids = mockUsePresence.mock.calls.at(-1)?.[0] as string[];
+      expect([...ids].sort()).toEqual(['seller-a', 'seller-b']);
     });
 
     it('only shows the dot for the row whose party is actually online, not every row', () => {

@@ -191,6 +191,17 @@ export function ChatWindow({ conversationId }: Props) {
       : { before: '__disabled__', limit: MESSAGES_PAGE_SIZE },
   );
 
+  function captureMessageScrollAnchor() {
+    const el = scrollRef.current;
+    if (!el) return;
+    const paneTop = el.getBoundingClientRect().top;
+    const row = Array.from(el.querySelectorAll<HTMLElement>('[data-message-id]'))
+      .find((candidate) => candidate.getBoundingClientRect().bottom > paneTop + 8);
+    pendingScrollAnchorRef.current = row?.dataset.messageId
+      ? { id: row.dataset.messageId, top: row.getBoundingClientRect().top - paneTop }
+      : null;
+  }
+
   useEffect(() => {
     if (olderCursorToFetch === null || !olderPageData) return;
     const knownIds = new Set([
@@ -356,17 +367,6 @@ export function ChatWindow({ conversationId }: Props) {
   // them forward. Anchor + useLayoutEffect keyed to olderMessages.length
   // runs synchronously after the commit that includes the new rows, before
   // paint, with the correct post-prepend scrollHeight.
-  function captureMessageScrollAnchor() {
-    const el = scrollRef.current;
-    if (!el) return;
-    const paneTop = el.getBoundingClientRect().top;
-    const row = Array.from(el.querySelectorAll<HTMLElement>('[data-message-id]'))
-      .find((candidate) => candidate.getBoundingClientRect().bottom > paneTop + 8);
-    pendingScrollAnchorRef.current = row?.dataset.messageId
-      ? { id: row.dataset.messageId, top: row.getBoundingClientRect().top - paneTop }
-      : null;
-  }
-
   function handleLoadOlder() {
     if (fetchingOlder) return;
     if (olderPageError) {

@@ -9,7 +9,7 @@ import path from 'node:path';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const prefetch = await readFile(path.join(root, 'lib/prefetch.ts'), 'utf8');
 const serverFetch = await readFile(path.join(root, 'lib/server/serverApiFetch.ts'), 'utf8');
-const tags = await readFile(path.join(root, 'lib/server/serverCacheTags.ts'), 'utf8');
+const tags = await readFile(path.join(root, 'lib/cache/cache-contract.json'), 'utf8');
 
 assert.match(serverFetch, /unstable_cache\(/,
   'Public server API reads must use Next Data Cache with an explicit policy.');

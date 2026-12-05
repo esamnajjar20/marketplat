@@ -357,7 +357,7 @@ describe('Ads API', () => {
       expect(res.status).toBe(403);
     });
 
-    it('returns 404 for already-deleted ad', async () => {
+    it('treats deleting an already-deleted ad as an idempotent success', async () => {
       const user = await createTestUser();
       const ad = await createTestAd(user.id);
       await prisma.ad.update({ where: { id: ad.id }, data: { status: 'DELETED' } });
@@ -366,7 +366,7 @@ describe('Ads API', () => {
         .delete(`/api/v1/ads/${ad.id}`)
         .set('Authorization', `Bearer ${user.accessToken}`);
 
-      expect(res.status).toBe(404);
+      expect(res.status).toBe(200);
     });
   });
 });

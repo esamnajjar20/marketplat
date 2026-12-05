@@ -5,7 +5,12 @@ import vm from 'node:vm';
 
 
 
+// The compiled worker imports the generated policy module. The vm harness below
+// evaluates a single script, so inline that module (minus its export keywords).
+const generatedPolicy = fs.readFileSync(new URL('./dist/src/cachePolicy.generated.js', import.meta.url), 'utf8')
+  .replace(/^export /gm, '');
 const source = fs.readFileSync(new URL('./dist/worker.js', import.meta.url), 'utf8')
+  .replace(/^import \{ GENERATED_CACHE_POLICY \} from '[^']+';\r?\n/m, () => `${generatedPolicy}\n`)
   .replace('export class GatewayHealthCoordinator', 'class GatewayHealthCoordinator')
   .replace('export default {', 'globalThis.__worker = {');
 
