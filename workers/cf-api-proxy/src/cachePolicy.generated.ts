@@ -110,7 +110,7 @@ export const GENERATED_CACHE_POLICY = {
       "staleWhileRevalidateSec": 600
     },
     "client": {
-      "staleTimeMs": 300000,
+      "staleTimeMs": 900000,
       "gcTimeMs": 86400000
     },
     "offline": {
@@ -480,7 +480,8 @@ export const GENERATED_CACHE_POLICY = {
     "purgeAware": {
       "adsListSharedMaxAgeSec": 600,
       "adsDetailSharedMaxAgeSec": 3600,
-      "staticDetailSharedMaxAgeSec": 600
+      "staticDetailSharedMaxAgeSec": 600,
+      "publicListSharedMaxAgeSec": 600
     }
   }
 } as const;

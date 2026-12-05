@@ -460,11 +460,14 @@ export function purgeReferenceKv(): void {
  *   adsList       600s   create/edit/pin/boost/expiry paths purge city/list tags or route:ads
  *   adsDetail    3600s   edit/status/remove paths purge the matching `ad:<id>` tag
  *   staticDetail  600s   product/store/service/provider writes purge route + entity tags
+ *   publicList    600s   product/store/service-listing list reads carry route:<resource>; their writes
+ *                        (and category/type/seller/user writes) purge those route tags (publicMutationTags)
  */
 export const EDGE_PURGE_SHARED_MAX_AGE = {
   adsList: CACHE_POLICY.edge.purgeAware.adsListSharedMaxAgeSec,
   adsDetail: CACHE_POLICY.edge.purgeAware.adsDetailSharedMaxAgeSec,
   staticDetail: CACHE_POLICY.edge.purgeAware.staticDetailSharedMaxAgeSec,
+  publicList: CACHE_POLICY.edge.purgeAware.publicListSharedMaxAgeSec,
 } as const;
 
 export function purgeAwareSharedMaxAge(

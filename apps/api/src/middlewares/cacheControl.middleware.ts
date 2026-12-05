@@ -165,6 +165,15 @@ export const CACHE = {
     PUBLIC_LIVE.staleWhileRevalidateSec,
     purgeAwareSharedMaxAge('adsDetail', sharedMaxOf(PUBLIC_LIVE))
   ),
+  // Products / stores / service-listings list routes. Their writes purge the
+  // matching route:<resource> edge tag (contract.publicMutationTags), so with
+  // Worker purge configured the edge may keep them longer than LIVE. With purge
+  // OFF this is byte-identical to LIVE/SHORT.
+  PUBLIC_LIST: cacheControl(
+    PUBLIC_LIVE.maxAgeSec,
+    PUBLIC_LIVE.staleWhileRevalidateSec,
+    purgeAwareSharedMaxAge('publicList', sharedMaxOf(PUBLIC_LIVE))
+  ),
   PUBLIC_HOME: cachePolicyControl('publicHome'),
   PERSONAL: cachePolicyControl('personal'),
   MESSAGES: cachePolicyControl('messages'),

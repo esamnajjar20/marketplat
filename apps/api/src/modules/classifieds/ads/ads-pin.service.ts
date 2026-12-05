@@ -7,7 +7,7 @@ import { prisma } from '../../../config/prisma';
 import { NotFoundError } from '../../../shared/errors/NotFoundError';
 import { ForbiddenError } from '../../../shared/errors/ForbiddenError';
 import { BadRequestError } from '../../../shared/errors/BadRequestError';
-import { bumpAdsCacheVersion } from './ads.cache.keys';
+import { invalidateCache } from '../../../shared/cache/serverCacheInvalidation';
 
 export const adsPinService = {
   setPinned: async (userId: string, adId: string, isPinned: boolean) => {
@@ -33,7 +33,7 @@ export const adsPinService = {
         where: { id: adId },
         data: { isPinned: false, pinnedByAdmin: false },
       });
-      await bumpAdsCacheVersion({ adId, city: unpinned.city ?? null });
+      await invalidateCache('ads', { strength: 'soft', edge: { adId, city: unpinned.city ?? null } });
       return unpinned;
     }
 
@@ -82,7 +82,7 @@ export const adsPinService = {
     const pinned = await prisma.ad.findUniqueOrThrow({ where: { id: adId } });
     // Pinned ads sort first: the unpinned sibling is in the same user's lists, so
     // an unknown-scope purge of the city lists is enough.
-    await bumpAdsCacheVersion({ adId, city: pinned.city ?? null });
+    await invalidateCache('ads', { strength: 'soft', edge: { adId, city: pinned.city ?? null } });
     return pinned;
   },
 };
