@@ -43,7 +43,7 @@
 # A direct file path is preferred (CI passes the exact artifact created by
 # pg_dump). A directory path selects the newest *.sql.gz inside it. The old
 # docker-volume default is intentionally removed: it did not match the current
-# Neon/GitHub Actions backup workflow and silently encouraged stale paths.
+# GitHub Actions backup workflow and silently encouraged stale paths.
 
 set -euo pipefail
 
@@ -87,7 +87,7 @@ trap cleanup EXIT INT TERM
 
 # ── Step 1: resolve the exact backup file ─────────────────────────
 if [ -z "$BACKUP_INPUT" ]; then
-  fail "Pass the exact .sql.gz file or a directory containing backups. The legacy docker-volume default was removed because this repository's current Neon backup uses GitHub Actions artifacts."
+  fail "Pass the exact .sql.gz file or a directory containing backups. The legacy docker-volume default was removed because this repository's backups are produced by the GitHub Actions backup workflow."
 fi
 if [ -f "$BACKUP_INPUT" ]; then
   LATEST_BACKUP="$BACKUP_INPUT"
