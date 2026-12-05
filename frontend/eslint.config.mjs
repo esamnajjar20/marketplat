@@ -39,7 +39,6 @@ const eslintConfig = [
     'android/**',
     'ios/**',
     'www/**',
-    'lib/vendor/jsQR.js',
     'next-env.d.ts',
     '**/*.min.js',
     '**/*.bundle.js',

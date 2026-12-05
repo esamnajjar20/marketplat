@@ -10,7 +10,6 @@
       "Read(./workers/cf-api-proxy/package-lock.json)",
       "Read(./frontend/docs/prefetch-review-manifest.json)",
       "Read(./frontend/docs/HTTP_REQUEST_CALLSITE_INVENTORY.csv)",
-      "Read(./frontend/lib/vendor/jsQR.js)",
       "Read(./frontend/public/sw.js)",
       "Read(./apps/api/load-tests/catalog/route-inventory.js)",
       "Read(./docs/archive/**)"
