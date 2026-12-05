@@ -18,19 +18,6 @@ type ApiEnvelope<T> = SharedApiEnvelope<T>;
 let memoryCache: { items: PublicCategory[]; savedAt: number } | null = null;
 let inFlight: Promise<PublicCategory[]> | null = null;
 
-/** Read saved categories immediately for local-first rendering. */
-export async function getCachedPublicCategories(): Promise<PublicCategory[] | null> {
-  if (memoryCache && Date.now() - memoryCache.savedAt < CATEGORY_MEMORY_TTL_MS) {
-    return memoryCache.items;
-  }
-  const cached = await readPublicCache<PublicCategory[]>('categories');
-  if (Array.isArray(cached)) {
-    memoryCache = { items: cached, savedAt: Date.now() };
-    return cached;
-  }
-  return null;
-}
-
 /** Uses the existing public GET /api/v1/categories tree with a shared TTL and request de-duplication. */
 export async function fetchPublicCategories(options: { forceRefresh?: boolean } = {}): Promise<PublicCategory[]> {
   if (!options.forceRefresh && memoryCache && Date.now() - memoryCache.savedAt < CATEGORY_MEMORY_TTL_MS) {

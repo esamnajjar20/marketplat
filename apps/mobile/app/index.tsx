@@ -14,7 +14,7 @@ import { DrawerMenuButton } from '@/components/MobileDrawer';
 import { ScreenFrame } from '@/components/ui/ScreenFrame';
 import { fontSizes, radius, sizes, spacing, ux, fontWeights } from '@/theme/tokens';
 import { AppIcon } from '@/components/Icons';
-import { HORIZONTAL_AD_CARD_WIDTH, HorizontalAdCard } from '@/components/MarketCards';
+import { HorizontalAdCard } from '@/components/MarketCards';
 import { useAuthStatus, useAuthUser } from '@/features/auth/AuthContext';
 import HomeCommunitySections from '@/features/discovery/HomeCommunitySections';
 import HomeMarketplaceSections from '@/features/discovery/HomeMarketplaceSections';

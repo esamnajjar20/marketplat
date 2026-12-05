@@ -36,10 +36,6 @@ export async function fetchPublicUserAds(id: string, page = 1, limit = 12): Prom
   if (!Array.isArray(items)) throw new Error('استجابة إعلانات المستخدم غير صالحة.');
   return { items, meta: response.meta?.pagination };
 }
-export async function fetchFollowStatus(id: string, token: string): Promise<boolean> {
-  const response = await apiRequest<Envelope<{ following: boolean }>>(`/api/v1/follows/status/USER/${encodeURIComponent(id)}`, { token });
-  return Boolean(unwrap(response, 'تعذر التحقق من حالة المتابعة.').following);
-}
 export async function toggleUserFollow(id: string, token: string, csrfToken?: string | null): Promise<'followed' | 'unfollowed'> {
   const response = await apiRequest<Envelope<{ action: 'followed' | 'unfollowed' }>>('/api/v1/follows', {
     method: 'POST', token, headers: csrfToken ? { 'X-CSRF-Token': csrfToken } : undefined,

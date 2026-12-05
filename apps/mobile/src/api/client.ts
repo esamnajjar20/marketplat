@@ -28,11 +28,6 @@ export class ApiError extends Error {
 /** Marker set on responses served from offline cache after a network failure. */
 export type CachedResult<T> = T & { readonly __fromCache?: true; readonly __cachedAt?: number; readonly __staleForMs?: number };
 
-/** Returns true when the given API response was served from offline cache. */
-export function isFromCache(value: unknown): boolean {
-  return Boolean(value && typeof value === 'object' && (value as { __fromCache?: boolean }).__fromCache === true);
-}
-
 /** Wrap a cached payload so callers can detect stale data (spread only safe for object envelopes). */
 function tagFromCache<T>(value: T, savedAt: number): CachedResult<T> {
   if (value && typeof value === 'object' && !Array.isArray(value)) {

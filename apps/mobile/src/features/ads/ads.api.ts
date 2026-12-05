@@ -69,12 +69,6 @@ export function publicAdsCacheKey(options: PublicAdsOptions = {}): string {
   return `ads:${params.toString()}`;
 }
 
-/** Read previously saved results without waiting for the network. */
-export async function getCachedPublicAds(options: PublicAdsOptions = {}): Promise<AdListResult | null> {
-  const cached = await readPublicCache<AdListResult>(publicAdsCacheKey(options));
-  return cached && Array.isArray(cached.items) ? cached : null;
-}
-
 /** Includes the durable save time so the UI can distinguish local data from a fresh sync. */
 export async function getCachedPublicAdsWithMetadata(options: PublicAdsOptions = {}): Promise<{ result: AdListResult; savedAt: number } | null> {
   const entry = await readPublicCacheEntry<AdListResult>(publicAdsCacheKey(options));
