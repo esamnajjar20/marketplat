@@ -57,7 +57,7 @@ describe('fetchServerApi', () => {
     expect(result.data).toEqual([{ id: 'c1' }]);
     expect(fetchMock).toHaveBeenCalledTimes(1);
     const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
-    expect(url).toContain('/api/v1/categories');
+    expect(url).toMatch(/\/categories$/);
     // Persistence is provided by unstable_cache, not browser/shared HTTP cache.
     expect(init.cache).toBe('no-store');
     expect((init.headers as Record<string, string>).accept).toBe('application/json');

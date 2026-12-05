@@ -76,14 +76,9 @@ test.describe('login form validation and recovery links', () => {
 
   test('login fields expose programmatic labels', async ({ page }) => {
     await page.goto('/login');
-    const labelStatus = await page.evaluate(() => {
-      const email = document.querySelector<HTMLInputElement>('#email');
-      const password = document.querySelector<HTMLInputElement>('#password');
-      return {
-        email: Boolean(email && email.labels?.length),
-        password: Boolean(password && password.labels?.length),
-      };
-    });
+    await expect(page.getByRole('textbox', { name: /البريد الإلكتروني/ })).toBeVisible();
+    await expect(page.getByRole('textbox', { name: /كلمة المرور/ })).toBeVisible();
+  });
     expect(labelStatus).toEqual({ email: true, password: true });
   });
 });

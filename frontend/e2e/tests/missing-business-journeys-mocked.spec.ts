@@ -76,7 +76,7 @@ test.describe('real low-coverage business journeys (live frontend + backend + te
     const message = `E2E message ${Date.now()}`;
     await page.getByRole('textbox', { name: 'نص الرسالة' }).fill(message);
     await page.getByRole('button', { name: 'إرسال' }).click();
-    await expect(page.getByText(message, { exact: true })).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByRole('log', { name: 'سجل الرسائل' }).getByText(message, { exact: true })).toBeVisible({ timeout: 20_000 });
   });
 
   test('notification data is loaded from the database and marked read through the UI', async ({ page }) => {

@@ -458,6 +458,8 @@ jobs:
       JWT_SECRET: ci-test-jwt-secret-please-change-me-32chars
       JWT_REFRESH_SECRET: ci-test-refresh-secret-please-change-me-32c
       FRONTEND_URL: http://localhost:3000
+      # Frontend and backend run on plain-http localhost in this job, so use Lax cookies.
+      COOKIE_SAMESITE: lax
       REDIS_HOST: localhost
       REDIS_PORT: '6379'
       TRUST_PROXY: '0'
