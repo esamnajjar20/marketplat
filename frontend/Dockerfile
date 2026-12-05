@@ -15,6 +15,7 @@ WORKDIR /app
 COPY tools ./tools
 COPY packages/contracts ./packages/contracts
 COPY frontend/package.json frontend/package-lock.json ./frontend/
+COPY frontend/scripts/sync-tessdata.mts ./frontend/scripts/sync-tessdata.mts
 
 WORKDIR /app/frontend
 RUN npm ci
