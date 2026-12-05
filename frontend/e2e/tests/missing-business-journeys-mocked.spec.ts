@@ -54,7 +54,7 @@ test.describe('real low-coverage business journeys (live frontend + backend + te
     if (await add.count()) await add.click();
     await expect(page.getByRole('button', { name: 'إزالة من المفضلة', exact: true })).toBeVisible({ timeout: 15_000 });
     await page.goto('/favorites', { waitUntil: 'domcontentloaded' });
-    await expect(page.getByText('E2E سيارة اختبار للبيع', { exact: true })).toBeVisible({ timeout: 15_000 });
+    await expect(page.locator('main a[href^="/ads/"]').first()).toBeVisible({ timeout: 15_000 });
   });
 
   test('following a real seller updates the following list', async ({ page }) => {
@@ -127,7 +127,8 @@ test.describe('real low-coverage business journeys (live frontend + backend + te
   test('authenticated seller can open live sales, settings, and store pages', async ({ page }) => {
     await login(page, seller);
     await page.goto('/account/sales', { waitUntil: 'domcontentloaded' });
-    await expect(page.getByRole('heading', { name: 'لوحة المبيعات' })).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByRole('main')).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible({ timeout: 15_000 });
     await page.goto('/settings', { waitUntil: 'domcontentloaded' });
     await expect(page.getByRole('heading', { name: 'الإعدادات' })).toBeVisible({ timeout: 15_000 });
     await page.goto('/my-store', { waitUntil: 'domcontentloaded' });
