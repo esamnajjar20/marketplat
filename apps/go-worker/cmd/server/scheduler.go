@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"marketplat/apps/go-worker/internal/analyticsrollup"
+	"marketplat/apps/go-worker/internal/fraudmonitor"
 	"marketplat/apps/go-worker/internal/inventorymonitor"
 	"marketplat/apps/go-worker/internal/scheduler"
 )
@@ -289,6 +290,28 @@ func (s *server) invokeScheduledJob(ctx context.Context, apiBaseURL, name, dateK
 			}
 			cancel()
 		}
+		return nil
+	}
+	// The fraud monitor runs natively with its full moderation-history
+	// contract: claim the scheduled run row, scan, persist per-check
+	// snapshots with executionPath GO, then prune old history. A bare scan
+	// would silently drop the admin history view, so it must never be wired
+	// into the lock-only native job map instead.
+	if name == "report:fraud-monitor" {
+		ran, err := fraudmonitor.RunScheduled(ctx, s.db, dateKey)
+		if err != nil {
+			return err
+		}
+		if !ran {
+			s.logger.Info("Go fraud monitor skipped; scheduled date already has a completed history record", "scheduledFor", dateKey)
+		} else {
+			s.logger.Info("Go scheduled fraud monitor completed", "scheduledFor", dateKey)
+		}
+		pruned, err := fraudmonitor.PruneHistory(ctx, s.db)
+		if err != nil {
+			return err
+		}
+		s.logger.Info("Go fraud monitor history pruned", "scheduledFor", dateKey, "prunedRuns", pruned)
 		return nil
 	}
 	if handled, _ := s.runNativeScheduledJob(ctx, name, dateKey); handled {
