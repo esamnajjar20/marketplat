@@ -667,7 +667,10 @@ export const salesService = {
         ) {
           throw new ConflictError(
             'Sale operation id was already used with a different payload.',
-            'SALE_OPERATION_CONFLICT'
+            'SALE_OPERATION_CONFLICT',
+            // The original sale is already stored; clients use this to show it
+            // instead of retrying forever.
+            { existingSaleId: existing.id }
           );
         }
         return replay;

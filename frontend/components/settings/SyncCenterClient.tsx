@@ -684,9 +684,16 @@ export function SyncCenterClient() {
                     <p className="font-medium">{draft.payload.entityTitle || 'بيع'}</p>
                     <p className="text-xs text-muted-foreground">{draft.payload.quantity} × {draft.payload.unitPrice} ₪ · {conflict ? 'تعارض يحتاج مراجعة' : 'بانتظار المزامنة'}</p>
                     {draft.lastError?.message ? <p className="mt-1 text-xs text-destructive">{draft.lastError.message}</p> : null}
+                    {draft.lastError?.code === 'SALE_OPERATION_CONFLICT' && draft.lastError.existingSaleId ? (
+                      <IntentPrefetchLink href={`/account/sales/${draft.lastError.existingSaleId}/receipt`} prefetch={false} className="mt-1 inline-block text-xs underline">
+                        عرض البيع المسجّل
+                      </IntentPrefetchLink>
+                    ) : null}
                   </div>
                   <div className="flex gap-2">
-                    <Button size="sm" variant="outline" onClick={() => void handleSalesAction(draft.operationId, 'retry')} disabled={!isOnline || busyActions.has(`sales:${draft.operationId}:retry`)}>إعادة المحاولة</Button>
+                    {draft.lastError?.code === 'SALE_OPERATION_CONFLICT' ? null : (
+                      <Button size="sm" variant="outline" onClick={() => void handleSalesAction(draft.operationId, 'retry')} disabled={!isOnline || busyActions.has(`sales:${draft.operationId}:retry`)}>إعادة المحاولة</Button>
+                    )}
                     <Button size="sm" variant="ghost" onClick={() => void handleSalesAction(draft.operationId, 'discard')} disabled={busyActions.has(`sales:${draft.operationId}:discard`)}>حذف المسودة</Button>
                   </div>
                 </li>
