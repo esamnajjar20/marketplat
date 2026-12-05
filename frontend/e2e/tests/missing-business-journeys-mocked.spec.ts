@@ -41,7 +41,7 @@ test.describe('real low-coverage business journeys (live frontend + backend + te
     await save.click();
     await page.getByRole('button', { name: 'إعلان', exact: true }).click();
     await page.locator('#saved-search-label').fill(label);
-    await page.getByRole('dialog').getByRole('button', { name: 'حفظ البحث', exact: true }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'حفظ', exact: true }).click();
     await page.goto('/saved-searches', { waitUntil: 'domcontentloaded' });
     await expect(page.getByText(label, { exact: true })).toBeVisible({ timeout: 15_000 });
   });
