@@ -64,6 +64,24 @@ jobs:
         run: |
           npx --yes @lhci/cli@0.14.0 collect --url=http://127.0.0.1:3000/ --numberOfRuns=3
           npx --yes @lhci/cli@0.14.0 assert --config=.lighthouserc.json
+      - name: Client module diagnostics (TEMPORARY)
+        if: always()
+        working-directory: frontend
+        run: |
+          node -e '
+          const fs=require("fs"),zlib=require("zlib");
+          const files=["app/(public)/page_client-reference-manifest.js","app/layout_client-reference-manifest.js","app/(public)/layout_client-reference-manifest.js"];
+          for(const f of files){
+            const p=".next/server/"+f; if(!fs.existsSync(p)){console.log("MISSING",f);continue;}
+            const src=fs.readFileSync(p,"utf8");
+            const m=src.match(/=\s*(\{[\s\S]*\})\s*;?\s*$/);
+            let j; try{ j=JSON.parse(m[1]); }catch(e){ const i=src.indexOf("{"); try{ j=JSON.parse(src.slice(i,src.lastIndexOf("}")+1)); }catch(e2){ console.log("PARSEFAIL",f,String(e2).slice(0,100)); continue; } }
+            const cm=j.clientModules||{};
+            const sizes={};
+            const mods=Object.keys(cm).map(k=>{ const e=cm[k]; const ch=(e.chunks||[]).filter((c,i)=>i%2===1||/\.js/.test(c)).filter(c=>/\.js/.test(c)); return k.split("?")[0].replace(/^.*\/frontend\//,"")+" -> "+[...new Set(ch.map(c=>c.replace("static/chunks/","").slice(0,22)))].join("|"); });
+            console.log("MODULES",f,mods.length);
+            for(const x of [...new Set(mods)].slice(0,400)) console.log("MOD",x);
+          }'
       - name: Upload PR Lighthouse report
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
