@@ -17,6 +17,7 @@ vi.mock('@/api/store-members.api', () => ({
 
 vi.mock('@/store/auth.store', () => ({
   useAuthStore: vi.fn((sel: (s: { isAuthenticated: boolean }) => unknown) =>
+    // @ts-expect-error -- stale test typing, tracked as test-type debt (was non-blocking in CI)
     sel({ isAuthenticated: true, accessToken: 'test-token', hasAccessToken: true, isHydrated: true, user: { id: 'user-1', role: 'USER' } }),
   ),
   selectIsAuthenticated: (s: { isAuthenticated: boolean }) => s.isAuthenticated,

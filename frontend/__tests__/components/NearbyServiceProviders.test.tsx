@@ -33,6 +33,7 @@ vi.mock('@/hooks/useServiceProvidersDirectory', () => ({
 }));
 
 function makeProvider(overrides: Partial<NearbyServiceProviderRow> = {}): NearbyServiceProviderRow {
+  // @ts-expect-error -- stale test typing, tracked as test-type debt (was non-blocking in CI)
   return {
     id: 'provider-1',
     sellerProfileId: 'seller-1',

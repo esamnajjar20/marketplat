@@ -40,11 +40,11 @@ export default tseslint.config(
     // (including scripts/**/*.mts), kept at warn.
     rules: {
       'prettier/prettier': 'warn',
-      'no-useless-escape': 'warn',
+      'no-useless-escape': 'error',
       'no-constant-condition': 'warn',
       'no-control-regex': 'warn',
       'no-misleading-character-class': 'warn',
-      'prefer-const': 'warn',
+      'prefer-const': 'error',
     },
   },
   {
@@ -70,7 +70,7 @@ export default tseslint.config(
       ],
       '@typescript-eslint/no-floating-promises': 'error',
       'no-console': 'warn',
-      '@typescript-eslint/await-thenable': 'warn',
+      '@typescript-eslint/await-thenable': 'error',
       '@typescript-eslint/no-misused-promises': 'warn',
       '@typescript-eslint/no-unnecessary-type-assertion': 'warn',
       '@typescript-eslint/no-unsafe-assignment': 'warn',

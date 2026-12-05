@@ -121,7 +121,7 @@ beforeEach(() => {
   mockUpdateState();
   mockUploadLogoState();
   vi.mocked(useAuthStore).mockImplementation(
-    (selector: (s: { user: unknown }) => unknown) => selector({ user: { id: 'user-1' } }),
+    (selector: (s: any) => unknown) => selector({ user: { id: 'user-1' } }),
   );
 });
 

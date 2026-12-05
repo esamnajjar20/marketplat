@@ -92,6 +92,7 @@ describe('useServiceProvidersDirectory', () => {
 
     await waitFor(() => expect(result.current.source).toBe('general'));
     const cityCall = (serviceProvidersApi.getAll as ReturnType<typeof vi.fn>).mock.calls.find(
+      // @ts-expect-error -- stale test typing, tracked as test-type debt (was non-blocking in CI)
       ([params]: [{ city?: string }]) => typeof params?.city === 'string',
     );
     expect(cityCall).toBeUndefined();

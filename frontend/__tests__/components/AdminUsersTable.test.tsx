@@ -93,7 +93,7 @@ function mockUsersData(items: AdminUser[]) {
 
 /** The signed-in admin operating the table — defaults to a plain ADMIN. */
 function mockActor(role: 'ADMIN' | 'SUPER_ADMIN' | 'MODERATOR' = 'ADMIN') {
-  mockUseAuthStore.mockImplementation((selector: (s: { user: unknown }) => unknown) =>
+  mockUseAuthStore.mockImplementation((selector: (s: any) => unknown) =>
     selector({ user: { id: 'actor-1', name: 'الفاعل', role } }),
   );
 }

@@ -1,8 +1,7 @@
 /**
  * Regression tests for the homepage audit 
  */
-import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render } from '@testing-library/react';
+import { describe, it, expect, vi } from 'vitest';
 import { Car, Home, Smartphone, Wrench } from 'lucide-react';
 import { greeting } from '@/components/home/WelcomeBar';
 import {
@@ -10,8 +9,6 @@ import {
   scrollLeftForSlide,
 } from '@/components/home/FeaturedCarousel';
 import { iconFor, interleave, MAX_HOME_CATEGORIES, type Item } from '@/components/home/CategoriesRow';
-import { useHomepage } from '@/hooks/queries/useHomepage';
-import { useProducts } from '@/hooks/queries/useProducts';
 
 vi.mock('@/hooks/queries/useHomepage', () => ({ useHomepage: vi.fn() }));
 vi.mock('@/hooks/queries/useProducts', () => ({ useProducts: vi.fn() }));

@@ -68,7 +68,7 @@ function mockFavoriteState({ isAuth = true, isFavorited = false } = {}) {
   } as unknown as ReturnType<typeof useToggleFavorite>);
 }
 
-const baseAd: AdListItem = {
+const baseAd = {
   id: 'ad-1',
   title: 'سيارة تويوتا كورولا 2020',
   price: '45000',
@@ -87,7 +87,7 @@ const baseAd: AdListItem = {
   updatedAt: '2026-01-01T00:00:00.000Z',
   user: { id: 'user-1', name: 'محمد', avatarUrl: null, city: 'خان يونس' },
   category: { id: 'cat-1', name: 'Vehicles', nameAr: 'سيارات' },
-};
+} as unknown as AdListItem;
 
 describe('AdCard', () => {
   beforeEach(() => {

@@ -42,7 +42,7 @@ export const sanitizeDiagnosticText = (
 ): string | undefined => {
   if (value === undefined) return undefined;
   return value
-    .replace(/\bBearer\s+[A-Za-z0-9._~+\/-]+=*/gi, 'Bearer [redacted]')
+    .replace(/\bBearer\s+[A-Za-z0-9._~+/-]+=*/gi, 'Bearer [redacted]')
     .replace(
       /(^|[?&\s])((?:access_token|refresh_token|token|api_key|password|secret)=)([^&#\s]*)/gi,
       (_match, prefix: string, key: string) => `${prefix}${key}[redacted]`

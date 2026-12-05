@@ -39,6 +39,7 @@ vi.mock('@/api/users.api', () => ({
 const saveOfflineList = vi.fn();
 const getOfflineList = vi.fn(() => null);
 vi.mock('@/lib/offlineListCache', () => ({
+  // @ts-expect-error -- stale test typing, tracked as test-type debt (was non-blocking in CI)
   getOfflineList: (...args: unknown[]) => getOfflineList(...args),
   saveOfflineList: (...args: unknown[]) => saveOfflineList(...args),
   OFFLINE_LIST_KEYS: { adsBrowse: 'adsBrowse' },

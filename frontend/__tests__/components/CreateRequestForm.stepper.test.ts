@@ -3,8 +3,6 @@
  * Mirrors inferStepFromDraft rules used inside the component.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
 
 // Pure replica of component helper — keep in sync with CreateRequestForm.inferStepFromDraft
 function inferStepFromDraft(d: {

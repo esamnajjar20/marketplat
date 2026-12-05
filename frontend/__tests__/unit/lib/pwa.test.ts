@@ -147,12 +147,12 @@ function removeNotificationGlobal() {
 beforeEach(() => {
   vi.clearAllMocks();
   process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY = 'BEl62iUYgUivxIkv69yViEuiBIa40HI0DLLuxazjBHNJcXsMDMZW-M9GKJgKcQe';
-  process.env.NODE_ENV = 'test';
+  (process.env as Record<string, string | undefined>).NODE_ENV = 'test';
 });
 
 afterEach(() => {
   process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY = ORIGINAL_ENV;
-  process.env.NODE_ENV = ORIGINAL_NODE_ENV;
+  (process.env as Record<string, string | undefined>).NODE_ENV = ORIGINAL_NODE_ENV;
   delete process.env.NEXT_PUBLIC_ENABLE_SW_DEV;
   removePushManagerGlobal();
   removeServiceWorkerGlobal();
@@ -411,13 +411,13 @@ describe('unsubscribeFromPush', () => {
 describe('registerServiceWorker', () => {
   it('returns null when serviceWorker is not supported', async () => {
     removeServiceWorkerGlobal();
-    process.env.NODE_ENV = 'production';
+    (process.env as Record<string, string | undefined>).NODE_ENV = 'production';
     expect(await registerServiceWorker()).toBeNull();
   });
 
   it('can register after an earlier unsupported environment once a container becomes available', async () => {
     removeServiceWorkerGlobal();
-    process.env.NODE_ENV = 'production';
+    (process.env as Record<string, string | undefined>).NODE_ENV = 'production';
     await expect(registerServiceWorker()).resolves.toBeNull();
 
     const { swContainer, registration } = installServiceWorkerStub();
@@ -429,7 +429,7 @@ describe('registerServiceWorker', () => {
   });
 
   it('skips registration in development without the escape hatch', async () => {
-    process.env.NODE_ENV = 'development';
+    (process.env as Record<string, string | undefined>).NODE_ENV = 'development';
     delete process.env.NEXT_PUBLIC_ENABLE_SW_DEV;
     const { swContainer } = installServiceWorkerStub();
 
@@ -438,7 +438,7 @@ describe('registerServiceWorker', () => {
   });
 
   it('registers in development when NEXT_PUBLIC_ENABLE_SW_DEV is "true"', async () => {
-    process.env.NODE_ENV = 'development';
+    (process.env as Record<string, string | undefined>).NODE_ENV = 'development';
     process.env.NEXT_PUBLIC_ENABLE_SW_DEV = 'true';
     const { swContainer, registration } = installServiceWorkerStub();
 
@@ -452,7 +452,7 @@ describe('registerServiceWorker', () => {
   });
 
   it('registers successfully in production and returns the registration', async () => {
-    process.env.NODE_ENV = 'production';
+    (process.env as Record<string, string | undefined>).NODE_ENV = 'production';
     const { swContainer, registration } = installServiceWorkerStub();
 
     const result = await registerServiceWorker();
@@ -465,7 +465,7 @@ describe('registerServiceWorker', () => {
   });
 
   it('does not start a background update check while offline', async () => {
-    process.env.NODE_ENV = 'production';
+    (process.env as Record<string, string | undefined>).NODE_ENV = 'production';
     const { registration } = installServiceWorkerStub();
     Object.defineProperty(window.navigator, 'onLine', { value: false, configurable: true });
 
@@ -476,7 +476,7 @@ describe('registerServiceWorker', () => {
   });
 
   it('notifies waiting-update listeners immediately if a worker is already waiting', async () => {
-    process.env.NODE_ENV = 'production';
+    (process.env as Record<string, string | undefined>).NODE_ENV = 'production';
     const waitingWorker = { postMessage: vi.fn() };
     installServiceWorkerStub({ extra: { waiting: waitingWorker } });
 
@@ -490,7 +490,7 @@ describe('registerServiceWorker', () => {
   });
 
   it('returns null and does not throw when registration itself rejects', async () => {
-    process.env.NODE_ENV = 'production';
+    (process.env as Record<string, string | undefined>).NODE_ENV = 'production';
     installServiceWorkerStub({ register: vi.fn().mockRejectedValue(new Error('boom')) });
     const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
 
@@ -502,7 +502,7 @@ describe('registerServiceWorker', () => {
   });
 
   it('notifies listeners once a newly-installing worker reaches "installed" with an existing controller', async () => {
-    process.env.NODE_ENV = 'production';
+    (process.env as Record<string, string | undefined>).NODE_ENV = 'production';
     let statechangeCb: (() => void) | undefined;
     const installingWorker = {
       state: 'installing',
@@ -539,7 +539,7 @@ describe('registerServiceWorker', () => {
   });
 
   it('does not reload for an unsolicited controller change', async () => {
-    process.env.NODE_ENV = 'production';
+    (process.env as Record<string, string | undefined>).NODE_ENV = 'production';
     let controllerchangeCb: (() => void) | undefined;
     const registration = {
       pushManager: { getSubscription: vi.fn().mockResolvedValue(null), subscribe: vi.fn() },
@@ -575,7 +575,7 @@ describe('registerServiceWorker', () => {
   });
 
   it('reloads exactly once only after an explicit update activation', async () => {
-    process.env.NODE_ENV = 'production';
+    (process.env as Record<string, string | undefined>).NODE_ENV = 'production';
     let controllerchangeCb: (() => void) | undefined;
     const waitingWorker = { postMessage: vi.fn() };
     const registration = {
@@ -618,7 +618,7 @@ describe('registerServiceWorker', () => {
 
 describe('onServiceWorkerUpdate', () => {
   it('returns an unsubscribe function that stops future notifications', async () => {
-    process.env.NODE_ENV = 'production';
+    (process.env as Record<string, string | undefined>).NODE_ENV = 'production';
     const waitingWorker = { postMessage: vi.fn() };
     const { registration } = installServiceWorkerStub({ extra: { waiting: waitingWorker } });
 
@@ -633,7 +633,7 @@ describe('onServiceWorkerUpdate', () => {
   });
 
   it('supports multiple independent listeners', async () => {
-    process.env.NODE_ENV = 'production';
+    (process.env as Record<string, string | undefined>).NODE_ENV = 'production';
     const waitingWorker = { postMessage: vi.fn() };
     installServiceWorkerStub({ extra: { waiting: waitingWorker } });
 

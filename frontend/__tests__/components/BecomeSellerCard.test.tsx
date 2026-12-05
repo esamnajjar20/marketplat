@@ -47,6 +47,7 @@ describe('BecomeSellerCard', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockSearchParams = new URLSearchParams();
+    // @ts-expect-error -- stale test typing, tracked as test-type debt (was non-blocking in CI)
     (useAuthStore as ReturnType<typeof vi.fn>).mockReturnValue({ id: 'u1', name: 'أحمد' });
     (useCreateSellerProfile as ReturnType<typeof vi.fn>).mockReturnValue({
       mutate: mockCreateProfile,

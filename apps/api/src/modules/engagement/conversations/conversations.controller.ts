@@ -248,7 +248,7 @@ export const conversationsController = {
         remote.headers.get('content-type')
       );
       const safeFileName = (asset.fileName || `message-${messageId}`)
-        .replace(/[\u0000-\u001f\u007f\/\\"]/g, '_')
+        .replace(/[\u0000-\u001f\u007f/\\"]/g, '_')
         .slice(0, 180);
       res.status(200);
       res.setHeader('Content-Type', contentType);

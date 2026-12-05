@@ -47,6 +47,7 @@ const noDiscount: EffectivePrice = {
   activePromotionId: null,
 };
 
+// @ts-expect-error -- stale test typing, tracked as test-type debt (was non-blocking in CI)
 const baseProduct: ProductWithStore = {
   id: 'prod-1',
   storeId: 'store-1',

@@ -30,7 +30,7 @@ describe('unwrapPaginated', () => {
 
     const result = unwrapPaginated(res);
 
-    expect(result.data.data.items).toEqual(items);
+    expect(result.data.data!.items).toEqual(items);
   });
 
   it('moves meta.pagination into data.meta', () => {
@@ -41,7 +41,7 @@ describe('unwrapPaginated', () => {
 
     const result = unwrapPaginated(res);
 
-    expect(result.data.data.meta).toEqual(pagination);
+    expect(result.data.data!.meta).toEqual(pagination);
   });
 
   it('does not mutate the original response object', () => {
@@ -58,7 +58,7 @@ describe('unwrapPaginated', () => {
 
     const result = unwrapPaginated(res);
 
-    expect(result.data.data.items).toEqual([]);
+    expect(result.data.data!.items).toEqual([]);
   });
 
   it('defaults meta to real zero values (not undefined) when meta.pagination is missing', () => {
@@ -66,12 +66,12 @@ describe('unwrapPaginated', () => {
 
     const result = unwrapPaginated(res);
 
-    expect(result.data.data.meta).toEqual({
+    expect(result.data.data!.meta).toEqual({
       total: 0, page: 1, limit: 0, totalPages: 0, hasNextPage: false, hasPrevPage: false,
     });
     // Every field must be a real value a component's `.totalPages` etc.
     // can safely read — never `undefined` silently typed as a number.
-    expect(result.data.data.meta.totalPages).toBe(0);
+    expect(result.data.data!.meta.totalPages).toBe(0);
   });
 
   it('preserves success/message on the outer envelope', () => {

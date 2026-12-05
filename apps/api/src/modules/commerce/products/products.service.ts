@@ -759,7 +759,7 @@ export const productsService = {
     await Promise.all(
       product.images.map(imageUrl => {
         const publicId = extractCloudinaryPublicId(imageUrl);
-        return publicId ? deleteCloudinaryAsset(publicId, 'image') : undefined;
+        return publicId ? deleteCloudinaryAsset(publicId, 'image') : Promise.resolve();
       })
     );
 

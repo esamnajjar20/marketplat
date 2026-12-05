@@ -12,7 +12,7 @@ vi.mock('sonner', () => ({
 }));
 
 vi.mock('@tanstack/react-query', async (importOriginal) => {
-  const actual = await importOriginal();
+  const actual = await importOriginal<Record<string, unknown>>();
   return {
     ...actual,
     useQueryClient: () => ({ invalidateQueries: vi.fn() }),

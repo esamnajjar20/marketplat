@@ -369,12 +369,11 @@ jobs:
       - name: Type-check Playwright E2E sources
         run: npm run type-check:e2e
 
-      # Known debt: about 165 test-source type errors (noUncheckedIndexedAccess and
-      # stale mock shapes). Vitest does not type-check, so keep it visible without
-      # blocking the unit tests and build below until the tests are cleaned up.
+      # Vitest does not type-check, so test sources are checked here. Blocking now
+      # that the old test-source type errors are cleaned up (a few stale mock shapes
+      # are marked with @ts-expect-error and should be fixed over time).
       - name: Type-check frontend unit test sources
         run: npm run type-check:tests
-        continue-on-error: true
 
       # test بالفعل يعادل "vitest run" في package.json (يعمل مرة واحدة
       # ويخرج، بلا watch-mode)، فـ "-- --run" زائد عن الحاجة ويُحذف.

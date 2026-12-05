@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const mocks = vi.hoisted(() => ({
   getAverageRequestMs: vi.fn(() => null as number | null),
   getConsecutiveFailures: vi.fn(() => 0),
-  getConnectionQuality: vi.fn(() => 'unknown' as const),
+  getConnectionQuality: vi.fn((): 'fast' | 'slow' | 'offline' | 'unknown' => 'unknown'),
 }));
 
 vi.mock('@/lib/connectionQuality', () => mocks);

@@ -196,8 +196,8 @@ describe('productsApi — paginated response unwrapping', () => {
       },
     });
     const res = await productsApi.getAll();
-    expect(res.data.data.items).toEqual([{ id: 'p-1' }]);
-    expect(res.data.data.meta.total).toBe(1);
+    expect(res.data.data!.items).toEqual([{ id: 'p-1' }]);
+    expect(res.data.data!.meta.total).toBe(1);
   });
 
   it('getMine returns { items, meta } the same way', async () => {
@@ -209,6 +209,6 @@ describe('productsApi — paginated response unwrapping', () => {
       },
     });
     const res = await productsApi.getMine();
-    expect(res.data.data.items).toEqual([{ id: 'p-2' }]);
+    expect(res.data.data!.items).toEqual([{ id: 'p-2' }]);
   });
 });

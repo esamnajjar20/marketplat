@@ -247,6 +247,7 @@ export const userCache = {
     if (existing) return existing;
 
     let fetchPromise: Promise<CachedUser | null> | undefined;
+    // eslint-disable-next-line prefer-const -- referenced inside the IIFE below, assigned once after it starts
     fetchPromise = (async () => {
       // Yield once so `fetchPromise` is assigned and registered in
       // inflightMap before any code path (incl. a synchronous throw)

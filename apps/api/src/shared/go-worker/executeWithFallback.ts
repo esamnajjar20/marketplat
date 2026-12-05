@@ -21,7 +21,7 @@ function safeDiagnosticText(value: unknown): string | undefined {
 
   safe = safe
     .replace(/\bBearer\s+[^\s,;]+/gi, 'Bearer [redacted]')
-    .replace(/https?:\/\/[^\s\"'<>]+/gi, '[url]');
+    .replace(/https?:\/\/[^\s"'<>]+/gi, '[url]');
 
   return safe.slice(0, 240);
 }

@@ -369,6 +369,7 @@ export function addNotificationStreamClient(
 ): () => void {
   void ensureRedisSub();
 
+  // eslint-disable-next-line prefer-const -- referenced by the heartbeat closure, assigned once below
   let client: Client;
   const heartbeat = setInterval(() => {
     // Do not add heartbeat frames to an already blocked socket's queue.

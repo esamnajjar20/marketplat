@@ -10,8 +10,8 @@ describe('outbox retention safety', () => {
     expect(worker).toContain('const OUTBOX_PROCESSED_RETENTION_MS = 30 * 24 * 60 * 60 * 1_000;');
     expect(worker).toContain('const OUTBOX_RETENTION_BATCH_SIZE = 500;');
     expect(worker).toContain('candidate."processedAt" IS NOT NULL');
-    expect(worker).toContain('candidate."processedAt" < \${cutoff}');
-    expect(worker).toContain('LIMIT \${OUTBOX_RETENTION_BATCH_SIZE}');
+    expect(worker).toContain('candidate."processedAt" < ${cutoff}');
+    expect(worker).toContain('LIMIT ${OUTBOX_RETENTION_BATCH_SIZE}');
     expect(worker).toContain('FOR UPDATE SKIP LOCKED');
   });
 
