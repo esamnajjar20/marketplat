@@ -29,6 +29,7 @@ func (s *server) runInternalSchedulerWorker(ctx context.Context) {
 			return
 		case <-ticker.C:
 			s.invokeInternalJobEndpoint(ctx, "/internal/scheduler/run-due")
+			s.invokeInternalJobEndpoint(ctx, "/internal/scheduler/run-sales-notifications")
 			if time.Since(lastPromotion) >= promotionLifecycleInterval {
 				lastPromotion = time.Now()
 				s.invokeInternalJobEndpoint(ctx, "/internal/jobs/promotion-lifecycle")
