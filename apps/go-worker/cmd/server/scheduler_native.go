@@ -19,6 +19,7 @@ import (
 	"marketplat/apps/go-worker/internal/observability"
 	"marketplat/apps/go-worker/internal/platformjobs"
 	"marketplat/apps/go-worker/internal/requestexpiry"
+	"marketplat/apps/go-worker/internal/salesjobs"
 	"marketplat/apps/go-worker/internal/sellerresponse"
 	"marketplat/apps/go-worker/internal/serviceexpiry"
 	"marketplat/apps/go-worker/internal/staleboosts"
@@ -323,6 +324,8 @@ func (s *server) publishNativeJobNotifications(ctx context.Context, result any) 
 	case notificationdigest.Result:
 		ids = value.NotificationIDs
 	case weeklyreports.Result:
+		ids = value.NotificationIDs
+	case salesjobs.Result:
 		ids = value.NotificationIDs
 	case appointmentreminders.Result:
 		ids = value.NotificationIDs
