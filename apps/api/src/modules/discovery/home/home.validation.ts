@@ -52,4 +52,4 @@ export const getHomepageSchema = z.object({
   }),
 });
 
-export type GetHomepageQuery = z.infer<typeof getHomepageSchema>['query'];
+export type GetHomepageQuery = Partial<z.infer<typeof getHomepageSchema>['query']>;

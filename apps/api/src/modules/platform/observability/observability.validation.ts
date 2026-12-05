@@ -27,7 +27,7 @@ export const clientErrorSchema = z.object({
       // point of this field is that different call sites attach
       // different data, and a rigid schema here would force every new
       // caller to edit this file.
-      context: z.record(z.unknown()).optional(),
+      context: z.record(z.string(), z.unknown()).optional(),
       // Where in the browser the error happened.
       url: z.string().max(2_000).optional(),
       userAgent: z.string().max(500).optional(),

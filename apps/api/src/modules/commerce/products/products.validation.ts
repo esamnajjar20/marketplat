@@ -13,7 +13,7 @@ const productAttributesSchema = z.preprocess(
       return value;
     }
   },
-  z.record(z.union([z.string().max(500), z.number().finite(), z.boolean()]))
+  z.record(z.string(), z.union([z.string().max(500), z.number().finite(), z.boolean()]))
 );
 
 export const createProductSchema = z.object({

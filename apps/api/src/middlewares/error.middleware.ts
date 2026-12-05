@@ -61,7 +61,7 @@ export const errorMiddleware = (
     // key, same push order) so index i in one array always corresponds
     // to index i in the other for a given field.
     const errorMeta: Record<string, { code: string; params?: Record<string, unknown> }[]> = {};
-    err.errors.forEach(e => {
+    err.issues.forEach(e => {
       const field = e.path.join('.') || 'general';
       if (!errors[field]) errors[field] = [];
       errors[field].push(e.message);

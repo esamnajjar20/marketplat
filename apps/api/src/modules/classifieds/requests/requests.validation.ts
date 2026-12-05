@@ -21,7 +21,7 @@ export const createRequestSchema = z.object({
       // Optional budgets — product decision: not required for every type.
       budgetMin: nonNegativeMoneySchema.optional(),
       budgetMax: positiveMoneySchema.optional(),
-      attributes: z.record(z.unknown()).optional(),
+      attributes: z.record(z.string(), z.unknown()).optional(),
       /** Days until expiry; default applied in service if omitted (14). */
       expiresInDays: z.coerce.number().int().min(1).max(60).optional(),
       serviceTypeId: z.string().min(1).optional(),
@@ -97,7 +97,7 @@ export const submitOfferSchema = z.object({
   body: z.object({
     price: positiveMoneySchema,
     message: z.string().max(1000).optional(),
-    meta: z.record(z.unknown()).optional(),
+    meta: z.record(z.string(), z.unknown()).optional(),
   }),
 });
 

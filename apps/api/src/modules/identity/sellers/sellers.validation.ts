@@ -28,7 +28,7 @@ export const createSellerProfileSchema = z.object({
     bio: z.string().max(300, 'Bio must be at most 300 characters').optional(),
     avatarUrl: z.string().url('avatarUrl must be a valid URL').optional(),
     agreedToSellerTerms: z.literal(true, {
-      errorMap: () => ({ message: 'You must agree to the seller terms.' }),
+      error: 'You must agree to the seller terms.',
     }),
   }),
 });

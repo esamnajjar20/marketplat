@@ -13,7 +13,8 @@ describe('LazySection', () => {
     trigger = null;
     vi.stubGlobal(
       'IntersectionObserver',
-      vi.fn((cb: IntersectionObserverCallback) => {
+      // vitest 4: see InfiniteScrollTrigger.test.tsx — must be constructable.
+      vi.fn(function (cb: IntersectionObserverCallback) {
         trigger = cb as unknown as (entries: IntersectionObserverEntry[]) => void;
         return { observe, unobserve: vi.fn(), disconnect, takeRecords: vi.fn(), root: null, rootMargin: '', thresholds: [] };
       }),

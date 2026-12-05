@@ -23,7 +23,7 @@ const analyticsEventSchema = z.object({
   // documented on the Prisma model (adId, query text, categoryId, step
   // name) and rejects anything trying to smuggle a large blob through.
   metadata: z
-    .record(z.unknown())
+    .record(z.string(), z.unknown())
     .optional()
     .refine(val => !val || JSON.stringify(val).length <= 10_000, { message: 'metadata too large' }),
   path: z.string().trim().max(500).optional(),

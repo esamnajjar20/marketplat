@@ -323,9 +323,14 @@ describe('AdminSellersTable', () => {
       const input = screen.getByPlaceholderText('بحث عن بائع…');
       await user.clear(input);
 
-      await waitFor(() => expect(replaceState).toHaveBeenCalled());
-      const url = replaceState.mock.calls.at(-1)![2] as string;
-      expect(url).not.toContain('q=');
+      // Wait for the debounced clear (300ms) to write the URL; the
+      // mount-time sync also calls replaceState (with the old q), so
+      // assert on the final state, not just "was called".
+      await waitFor(() => {
+        const url = replaceState.mock.calls.at(-1)?.[2] as string | undefined;
+        expect(url).toBeDefined();
+        expect(url).not.toContain('q=');
+      });
     });
   });
 

@@ -404,7 +404,7 @@ test('JavaScript toolchain versions are pinned with documented platform exceptio
   assert.equal(nodeNvm.trim(), '22.18.0');
   assert.equal(nodeVersion.trim(), '22.18.0');
   for (const [name, pkg] of [['API', apiPackage], ['Web', webPackage], ['Mobile', mobilePackage], ['Contracts', contractPackage]]) {
-    assert.equal(pkg.dependencies?.zod ?? pkg.devDependencies?.zod, '3.25.76', `${name} Zod version must be aligned`);
+    assert.equal(pkg.dependencies?.zod ?? pkg.devDependencies?.zod, '4.6.6', `${name} Zod version must be aligned`);
   }
   assert.equal(apiPackage.devDependencies.typescript, '5.9.3');
   assert.equal(webPackage.devDependencies.typescript, '5.9.3');

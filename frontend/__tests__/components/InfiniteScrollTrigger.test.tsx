@@ -6,7 +6,11 @@ describe('InfiniteScrollTrigger', () => {
   let observerCtor: ReturnType<typeof vi.fn>;
 
   beforeEach(() => {
-    observerCtor = vi.fn(() => ({
+    // vitest 4: mocks with arrow implementations are not constructable;
+    // the component calls `new IntersectionObserver(...)`, so use a
+    // function expression (returning an object overrides `this`).
+    observerCtor = vi.fn(function () {
+      return {
       observe: vi.fn(),
       unobserve: vi.fn(),
       disconnect: vi.fn(),
@@ -14,7 +18,8 @@ describe('InfiniteScrollTrigger', () => {
       root: null,
       rootMargin: '',
       thresholds: [],
-    }));
+      };
+    });
     vi.stubGlobal('IntersectionObserver', observerCtor);
   });
 
