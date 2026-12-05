@@ -70,9 +70,10 @@ vi.mock('@/lib/networkPolicy', () => ({
   getNetworkPolicy: () => ({ allowPrefetch: false }),
 }));
 
+const mockPathname = vi.hoisted(() => ({ current: '/' }));
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), back: vi.fn(), prefetch: vi.fn() }),
-  usePathname: () => '/',
+  usePathname: () => mockPathname.current,
 }));
 
 vi.mock('@/lib/authSessionBroadcast', () => ({
@@ -149,6 +150,7 @@ describe('AuthHydrationProvider', () => {
   });
 
   afterEach(() => {
+    mockPathname.current = '/';
     cleanup();
     clearPendingServerLogout();
   });
@@ -169,6 +171,9 @@ describe('AuthHydrationProvider', () => {
   });
 
   it('shows a visible route skeleton, not a blank viewport, while auth persistence hydrates', () => {
+    // The home page ('/') is the server-rendered public shell (PERF-SSR-SHELL-01)
+    // and is deliberately not gated; every other route keeps the skeleton.
+    mockPathname.current = '/search';
     useAuthStore.setState({
       user: null,
       accessToken: null,
@@ -185,6 +190,27 @@ describe('AuthHydrationProvider', () => {
     );
 
     expect(getByRole('status')).toBeTruthy();
+  });
+
+  it('PERF-SSR-SHELL-01: the home page renders its server-rendered shell while auth hydrates (no skeleton gate)', () => {
+    mockPathname.current = '/';
+    useAuthStore.setState({
+      user: null,
+      accessToken: null,
+      isAuthenticated: false,
+      isHydrated: false,
+      isAuthResolving: true,
+    });
+    refreshSessionShared.mockReturnValue(new Promise(() => {}));
+
+    const { getByText, queryByRole } = renderWithClient(
+      <AuthHydrationProvider>
+        <div>App content</div>
+      </AuthHydrationProvider>,
+    );
+
+    expect(getByText('App content')).toBeTruthy();
+    expect(queryByRole('status')).toBeNull();
   });
 
   it('renders children immediately without blocking', () => {
