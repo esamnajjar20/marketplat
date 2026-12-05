@@ -7,7 +7,6 @@ import {
   forgotPasswordSchema,
   loginSchema,
   registerSchema,
-  resendVerificationSchema,
   resetPasswordSchema,
   verifyEmailSchema,
   mobileGoogleExchangeSchema,

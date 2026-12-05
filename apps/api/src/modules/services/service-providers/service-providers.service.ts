@@ -1,4 +1,3 @@
-import { reportBackgroundFailure } from '../../../shared/jobs/backgroundTask';
 import { prisma } from '../../../config/prisma';
 import { ServiceProviderDetails, ServiceListing } from '@prisma/client';
 import { uploadServiceProviderLogo } from '../../../config/cloudinary';

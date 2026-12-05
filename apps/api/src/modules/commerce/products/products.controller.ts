@@ -11,7 +11,6 @@ import {
 } from './products.validation';
 import { successResponse } from '../../../shared/types/api-response.types';
 import { requireUser } from '../../../shared/auth/requireUser';
-import { paginationQuerySchema } from '../../../shared/http/pagination';
 import { BadRequestError } from '../../../shared/errors/BadRequestError';
 import { resolveDirectImageUploads } from '../../../shared/media/directImageUpload';
 import { directImagePublicIdsSchema } from '../../../shared/media/directImageValidation';

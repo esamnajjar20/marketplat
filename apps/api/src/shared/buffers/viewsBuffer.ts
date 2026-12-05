@@ -430,9 +430,6 @@ export const viewsBuffer = {
   },
 };
 
-interface RedisEval {
-  eval(script: string, numKeys: number, ...args: string[]): Promise<unknown>;
-}
 
 // Atomic deduplication and counter increment: a failed INCR cannot leave a
 // viewer dedup key behind and silently suppress a later retry.

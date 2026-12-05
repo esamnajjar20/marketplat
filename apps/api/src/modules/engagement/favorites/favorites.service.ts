@@ -9,7 +9,7 @@ import { productsService } from '../../commerce/products/products.service';
 import { storesService } from '../../commerce/stores/stores.service';
 import { serviceListingsService } from '../../services/service-listings/service-listings.service';
 import { activityService, activityTemplates } from '../activity';
-import { GetFavoritesQuery, FAVORITE_QUERY_TYPE_MAP } from './favorites.validation';
+import { GetFavoritesQuery } from './favorites.validation';
 import { NotFoundError } from '../../../shared/errors/NotFoundError';
 import { buildPaginationMeta } from '../../../shared/http/pagination';
 import { PaginatedResult } from '../../../shared/types/pagination.types';

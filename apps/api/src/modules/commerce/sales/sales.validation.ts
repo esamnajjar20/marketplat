@@ -4,7 +4,6 @@ import {
   SaleEntityType,
   SalePaymentStatus,
   SaleTransferMethod,
-  InstallmentStatus,
   ReturnReason,
 } from '@prisma/client';
 import { paginationQuerySchema } from '../../../shared/http/pagination';

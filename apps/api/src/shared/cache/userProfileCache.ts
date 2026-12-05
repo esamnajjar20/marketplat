@@ -1,7 +1,7 @@
 import { cachePolicy } from './cachePolicy';
 import { getCacheDomain } from './cacheContract';
 import { canonicalCacheKey, type CanonicalScope } from './cacheKey';
-import { bumpGeneration, swrGet, swrGetWithStatus, SwrStatus } from './swrCache';
+import { bumpGeneration, swrGetWithStatus, SwrStatus } from './swrCache';
 
 const PROFILE_CACHE_DOMAIN = getCacheDomain('userProfile');
 const PROFILE_CACHE_POLICY = cachePolicy('privateUserProfile').server;

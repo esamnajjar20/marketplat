@@ -33,7 +33,6 @@ import { fraudService } from '../../trust/fraud';
 import { followsService } from '../../engagement/follows/follows.service';
 import { withServiceListingImagesLock } from '../../../shared/locks/adLock';
 import { createEntityImageOperations } from '../../../shared/media/entityImageOperations';
-import { logger } from '../../../shared/observability/logger';
 import { MAX_IMAGES_PER_ENTITY } from '../../../config/limits';
 import { consumeDirectImageUploadIntents } from '../../../shared/media/directImageUpload';
 import { cachedPublicList } from '../../../shared/cache/publicListCache';

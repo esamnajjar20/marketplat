@@ -2,7 +2,7 @@ import { reportBackgroundFailure } from '../../../shared/jobs/backgroundTask';
 import { authRepository } from './auth.repository';
 import { prisma } from '../../../config/prisma';
 import crypto from 'crypto';
-import { hashPassword, comparePassword, comparePasswordOrDummy } from '../../../shared/auth/hash';
+import { hashPassword, comparePasswordOrDummy } from '../../../shared/auth/hash';
 import {
   signTokenPair,
   rotateTokenPair,
