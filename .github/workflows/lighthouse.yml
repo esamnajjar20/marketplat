@@ -64,6 +64,26 @@ jobs:
         run: |
           npx --yes @lhci/cli@0.14.0 collect --url=http://127.0.0.1:3000/ --numberOfRuns=3
           npx --yes @lhci/cli@0.14.0 assert --config=.lighthouserc.json
+      - name: Trace diagnostics (TEMPORARY, LCP element and long tasks)
+        if: always()
+        run: |
+          npx --yes lighthouse@12.8.2 http://127.0.0.1:3000/ -G --output-path=/tmp/lhgather --chrome-flags="--headless=new --no-sandbox" --quiet || true
+          node -e '
+          const fs=require("fs");
+          const dir=fs.existsSync("/tmp/lhgather")?"/tmp/lhgather":"latest-run";
+          const art=JSON.parse(fs.readFileSync(dir+"/artifacts.json"));
+          const te=(art.TraceElements||[]).filter(x=>/largest|lcp/i.test(x.traceEventType||""));
+          console.log("LCP TRACE ELEMENTS:",JSON.stringify(te).slice(0,2500));
+          const tr=JSON.parse(fs.readFileSync(dir+"/defaultPass.trace.json"));
+          const ev=tr.traceEvents||tr;
+          const nav=ev.find(e=>e.name==="navigationStart");
+          const c=ev.filter(e=>e.name==="largestContentfulPaint::Candidate").map(e=>({t:Math.round((e.ts-nav.ts)/1000),d:e.args&&e.args.data}));
+          console.log("LCP CANDIDATES:",JSON.stringify(c).slice(0,2500));
+          const tasks=ev.filter(e=>e.name==="RunTask"&&e.dur>50000).map(e=>({t:Math.round((e.ts-nav.ts)/1000),ms:Math.round(e.dur/1000)}));
+          console.log("TASKS>50ms:",JSON.stringify(tasks).slice(0,1500));
+          const fn=ev.filter(e=>e.name==="FunctionCall"&&e.dur>40000).map(e=>({t:Math.round((e.ts-nav.ts)/1000),ms:Math.round(e.dur/1000),u:(e.args.data.url||"").slice(-50),fn:e.args.data.functionName}));
+          console.log("FUNCS>40ms:",JSON.stringify(fn).slice(0,2000));
+          ' || ls -la /tmp/lhgather latest-run 2>&1 | head
       - name: Upload PR Lighthouse report
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
