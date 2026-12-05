@@ -31,7 +31,7 @@ import {
   STICKY_BAR,
 } from '@/components/shared/detail/detailTokens';
 import type { ServiceListingWithProvider, ServiceLocationType } from '@/types/service.types';
-import { DOMAIN_STATUS_LABELS } from '@marketplat/contracts';
+import { DOMAIN_STATUS_LABELS } from '@marketplat/contracts/labels';
 
 interface Props {
   listing: ServiceListingWithProvider;

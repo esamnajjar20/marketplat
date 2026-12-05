@@ -11,7 +11,7 @@ import { useCreatePromotion } from '@/hooks/mutations/usePromotionMutations';
 import { parseApiError } from '@/lib/errorParser';
 import { formatPrice } from '@/lib/formatters';
 import type { DiscountType } from '@/types/promotion.types';
-import { DOMAIN_STATUS_LABELS } from '@marketplat/contracts';
+import { DOMAIN_STATUS_LABELS } from '@marketplat/contracts/labels';
 
 interface Props {
   open: boolean;

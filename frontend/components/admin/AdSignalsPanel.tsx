@@ -7,7 +7,7 @@ import { ApiError } from '@/components/shared/ApiError';
 import { useAdminFraudSignals } from '@/hooks/queries/useAdmin';
 import { useAdminReviewFraudSignal } from '@/hooks/mutations/useAdminMutations';
 import { parseApiError } from '@/lib/errorParser';
-import { DOMAIN_STATUS_LABELS } from '@marketplat/contracts';
+import { DOMAIN_STATUS_LABELS } from '@marketplat/contracts/labels';
 export function AdSignalsPanel({ adId }: { adId: string }) {
   const { data, isLoading, isError, error, refetch } = useAdminFraudSignals({ adId, limit: 20 });
   const reviewSignal = useAdminReviewFraudSignal();

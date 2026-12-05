@@ -1,4 +1,4 @@
-import { DOMAIN_STATUS_LABELS } from '@marketplat/contracts';
+import { DOMAIN_STATUS_LABELS } from '@marketplat/contracts/labels';
 import type { AdSortField, AdSortOrder } from '@/types/ad.types';
 import { getRawApiUrl, getRawAppUrl } from '@/lib/env';
 import type { StoreSortField } from '@/types/store.types';

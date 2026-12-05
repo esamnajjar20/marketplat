@@ -9,7 +9,7 @@ import { Badge } from '@/components/shared/ui/Badge';
 import { Checkbox } from '@/components/shared/ui/Checkbox';
 import { ROUTES, REPORT_REASON_LABELS } from '@/lib/constants';
 import type { Report, ReportStatus } from '@/types/admin.types';
-import { DOMAIN_STATUS_LABELS } from '@marketplat/contracts';
+import { DOMAIN_STATUS_LABELS } from '@marketplat/contracts/labels';
 
 const TARGET_TYPE_LABELS = DOMAIN_STATUS_LABELS.reportTargetType;
 

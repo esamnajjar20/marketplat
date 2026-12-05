@@ -141,10 +141,15 @@ describe('EagerHomeSections order (first screen: hero → featured)', () => {
     expect(container.querySelector('[data-testid="latest-ads"]')).toBeNull();
   });
 
-  it('shows skeleton while homepage is pending', () => {
+  it('renders the static shell immediately while the feed is pending (PERF-LCP-02)', () => {
     vi.mocked(useHomeFeed).mockReturnValue({ isPending: true } as never);
     const { container } = render(<EagerHomeSections />);
-    expect(container.querySelector('[data-testid="featured-carousel"]')).toBeNull();
+    // The hero and the carousel mount point no longer wait on the feed query:
+    // the LCP element (hero) must paint from the SSR HTML even when the feed
+    // is slow or unreachable. Only the carousel's own content waits — its
+    // pending skeleton lives inside FeaturedCarousel (mocked here).
+    expect(container.querySelector('[data-testid="hero"]')).toBeTruthy();
+    expect(container.querySelector('[data-testid="featured-carousel"]')).toBeTruthy();
     expect(container.querySelector('[data-testid="latest-ads"]')).toBeNull();
   });
 });

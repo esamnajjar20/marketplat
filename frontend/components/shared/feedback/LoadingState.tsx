@@ -1,7 +1,7 @@
 import type React from 'react';
 import { Spinner, type SpinnerSize } from '@/components/ui/spinner';
 import { cn } from '@/lib/utils';
-import { getLoadingLabel, LOADING_TIMING, type LoadingPhase } from '@marketplat/contracts';
+import { getLoadingLabel, LOADING_TIMING, type LoadingPhase } from '@marketplat/contracts/loading';
 
 /**
  * Single accessible presentation layer for loading states across the app.

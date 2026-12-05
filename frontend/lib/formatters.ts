@@ -6,7 +6,7 @@
  */
 
 import type { ServicePricingType } from '@/types/service.types';
-import { calendarDayDifference, formatCurrencyValue, formatDateValue, formatListingPriceValue, formatNumberValue, formatShortDateValue, toValidSharedDate } from '@marketplat/contracts';
+import { calendarDayDifference, formatCurrencyValue, formatDateValue, formatListingPriceValue, formatNumberValue, formatShortDateValue, toValidSharedDate } from '@marketplat/contracts/formatters';
 
 // ── Number ────────────────────────────────────────────────────────
 

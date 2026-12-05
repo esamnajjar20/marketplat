@@ -1,5 +1,5 @@
 import type { RequestOfferStatus, RequestStatus, RequestType } from '@/types/request.types';
-import { DOMAIN_STATUS_LABELS } from '@marketplat/contracts';
+import { DOMAIN_STATUS_LABELS } from '@marketplat/contracts/labels';
 import { formatNumber } from '@/lib/formatters';
 
 export const REQUEST_STATUS_LABEL: Record<RequestStatus, string> = DOMAIN_STATUS_LABELS.request;

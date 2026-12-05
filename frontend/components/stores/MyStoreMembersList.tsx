@@ -36,7 +36,7 @@ import {
 import { BecomeStoreOwnerCard } from './BecomeStoreOwnerCard';
 import type { ParsedError } from '@/lib/errorParser';
 import type { StoreMember, StoreMemberRole } from '@/types/store-member.types';
-import { DOMAIN_STATUS_LABELS } from '@marketplat/contracts';
+import { DOMAIN_STATUS_LABELS } from '@marketplat/contracts/labels';
 
 import { Spinner } from '@/components/ui/spinner';
 import { STORE_MEMBER_STATUS_LABELS, STORE_MEMBER_STATUS_VARIANT } from '@/lib/storeStatus';

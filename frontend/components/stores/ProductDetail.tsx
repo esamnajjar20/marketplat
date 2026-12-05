@@ -1,5 +1,5 @@
 'use client';
-import { DOMAIN_STATUS_LABELS } from '@marketplat/contracts';
+import { DOMAIN_STATUS_LABELS } from '@marketplat/contracts/labels';
 import { HydrationSafeRelativeTime } from '@/components/shared/HydrationSafeRelativeTime';
 import {
   DETAIL_PANEL_PADDED,

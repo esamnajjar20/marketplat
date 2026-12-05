@@ -1,10 +1,8 @@
 'use client';
 
-import { useHomeFeed } from '@/hooks/queries/useHomeFeed';
 import { HomeDiscoverHero } from './HomeDiscoverHero';
 import { HomeContextStrip } from './HomeContextStrip';
-import { CAROUSEL_ASPECT, FeaturedCarousel } from './FeaturedCarousel';
-import { Skeleton } from '@/components/shared/ui/Skeleton';
+import { FeaturedCarousel } from './FeaturedCarousel';
 
 /**
  * Homepage first-screen order:
@@ -12,21 +10,16 @@ import { Skeleton } from '@/components/shared/ui/Skeleton';
  *
  * The type shortcuts (إعلانات/منتجات/خدمات/متاجر) and the inline search field
  * were removed on purpose: both duplicate the Explore tab / header search icon.
+ *
+ * PERF-LCP-02: the hero and city strip are static content — they do not read
+ * the home feed — so they render immediately, including in the SSR HTML.
+ * Previously the whole first screen was gated on `feed.isPending`, which kept
+ * the LCP element (the hero heading) off the page until the feed query
+ * resolved; on a slow network or a waking backend that meant seconds of
+ * skeleton before the largest paint. The carousel keeps its own pending
+ * skeleton inside FeaturedCarousel, so only the data-dependent block waits.
  */
 export function EagerHomeSections() {
-  const feed = useHomeFeed();
-
-  if (feed.isPending) {
-    return (
-      <div className="pb-2">
-        <div className="container mx-auto max-w-7xl space-y-3 px-4 py-4">
-          <Skeleton className="h-8 w-2/3 max-w-md rounded-lg" />
-          <Skeleton className={`${CAROUSEL_ASPECT} w-full rounded-2xl`} />
-        </div>
-      </div>
-    );
-  }
-
   return (
     <>
       <HomeDiscoverHero />

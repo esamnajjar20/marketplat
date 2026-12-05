@@ -29,7 +29,7 @@ import { myStoreTabHref } from '@/lib/myStoreHubTabs';
 import { FilterChipGroup } from '@/components/shared/filters/FilterChipGroup';
 
 import { formatPrice } from '@/lib/formatters';
-import { DOMAIN_STATUS_LABELS } from '@marketplat/contracts';
+import { DOMAIN_STATUS_LABELS } from '@marketplat/contracts/labels';
 import { getThumbnailUrl, PLACEHOLDER_SVG } from '@/lib/cloudinary';
 import type { ProductAvailability, ProductStatus } from '@/types/product.types';
 

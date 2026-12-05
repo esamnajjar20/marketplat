@@ -46,7 +46,8 @@ import type {
   ServiceListingFormValues,
   ServiceTypeField,
 } from '@/types/service.types';
-import { serviceListingComposerFieldsSchema, DOMAIN_STATUS_LABELS } from '@marketplat/contracts';
+import { DOMAIN_STATUS_LABELS } from '@marketplat/contracts/labels';
+import { serviceListingComposerFieldsSchema } from '@marketplat/contracts';
 
 interface Props {
   mode: 'create' | 'edit';

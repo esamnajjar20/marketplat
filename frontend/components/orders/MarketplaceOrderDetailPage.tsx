@@ -11,7 +11,7 @@ import { useMarketplaceOrder } from '@/hooks/queries/useMarketplaceOrders';
 import { marketplaceOrdersApi, type MarketplaceOrderStatus } from '@/api/marketplaceOrders.api';
 import { useAuthStore } from '@/store/auth.store';
 import { formatDateTimeMedium, formatMoney } from '@/lib/formatters';
-import { DOMAIN_STATUS_LABELS } from '@marketplat/contracts';
+import { DOMAIN_STATUS_LABELS } from '@marketplat/contracts/labels';
 import IntentPrefetchLink from '@/components/navigation/IntentPrefetchLink';
 import { queryKeys } from '@/lib/queryKeys';
 

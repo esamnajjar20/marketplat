@@ -9,7 +9,7 @@ import type React from 'react';
 import { Skeleton } from '@/components/shared/ui/Skeleton';
 import { cn } from '@/lib/utils';
 import { LOADING_COPY } from '@/lib/loadingCopy';
-import { LOADING_TIMING } from '@marketplat/contracts';
+import { LOADING_TIMING } from '@marketplat/contracts/loading';
 
 export type PageLoadingVariant =
   | 'home'

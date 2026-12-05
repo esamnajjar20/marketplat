@@ -7,7 +7,7 @@ import { EmptyState } from '@/components/shared/feedback/EmptyState';
 import { FilterChipGroup } from '@/components/shared/filters/FilterChipGroup';
 import { useMarketplaceOrders } from '@/hooks/queries/useMarketplaceOrders';
 import { formatDateTimeMedium, formatMoney } from '@/lib/formatters';
-import { DOMAIN_STATUS_LABELS } from '@marketplat/contracts';
+import { DOMAIN_STATUS_LABELS } from '@marketplat/contracts/labels';
 import type { MarketplaceOrderStatus } from '@/api/marketplaceOrders.api';
 import { ClipboardList, RefreshCw, ShoppingBag, Store } from 'lucide-react';
 

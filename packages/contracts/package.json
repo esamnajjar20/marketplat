@@ -12,6 +12,24 @@
       "require": "./dist/index.js",
       "import": "./dist/index.js",
       "default": "./dist/index.js"
+    },
+    "./labels": {
+      "types": "./dist/labels.d.ts",
+      "require": "./dist/labels.js",
+      "import": "./dist/labels.js",
+      "default": "./dist/labels.js"
+    },
+    "./loading": {
+      "types": "./dist/loading.d.ts",
+      "require": "./dist/loading.js",
+      "import": "./dist/loading.js",
+      "default": "./dist/loading.js"
+    },
+    "./formatters": {
+      "types": "./dist/formatters.d.ts",
+      "require": "./dist/formatters.js",
+      "import": "./dist/formatters.js",
+      "default": "./dist/formatters.js"
     }
   },
   "scripts": {

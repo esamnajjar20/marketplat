@@ -3,7 +3,7 @@
 import { Suspense, useEffect, useRef, useState } from 'react';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { LOADING_COPY } from '@/lib/loadingCopy';
-import { LOADING_TIMING } from '@marketplat/contracts';
+import { LOADING_TIMING } from '@marketplat/contracts/loading';
 
 const START_EVENT = 'marketplace:nav-start';
 const SHOW_DELAY_MS = LOADING_TIMING.navigationStartDelayMs;

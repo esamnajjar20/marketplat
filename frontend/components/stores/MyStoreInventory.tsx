@@ -23,7 +23,7 @@ import { normalizeFilterPage } from '../../../shared/filters';
 import { FilterChipGroup } from '@/components/shared/filters/FilterChipGroup';
 import type { ProductAvailability } from '@/types/product.types';
 import { cn } from '@/lib/utils';
-import { DOMAIN_STATUS_LABELS } from '@marketplat/contracts';
+import { DOMAIN_STATUS_LABELS } from '@marketplat/contracts/labels';
 import { formatTimestamp } from '@/lib/formatters';
 
 const AVAIL_LABELS: Record<ProductAvailability, string> = DOMAIN_STATUS_LABELS.productAvailability;

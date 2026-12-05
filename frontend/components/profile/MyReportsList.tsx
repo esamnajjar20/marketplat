@@ -10,7 +10,7 @@ import { LoadingSpinner } from '@/components/shared/feedback/LoadingSpinner';
 import { useMyReports } from '@/hooks/queries/useMyReports';
 import { REPORT_STATUS_LABELS, ROUTES } from '@/lib/constants';
 import type { Report, ReportTargetType } from '@/types/admin.types';
-import { DOMAIN_STATUS_LABELS } from '@marketplat/contracts';
+import { DOMAIN_STATUS_LABELS } from '@marketplat/contracts/labels';
 
 // FEAT-REPORT-USER-STORE: same three target kinds AdminReportsTable
 // renders, but from the reporter's own point of view — what did I

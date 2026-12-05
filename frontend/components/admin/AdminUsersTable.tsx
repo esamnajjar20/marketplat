@@ -32,7 +32,8 @@ import type { AdminUser, AssignableRole } from '@/types/admin.types';
 import type { UserRole } from '@/types/auth.types';
 import { adminPagination } from '@/lib/adminHubTabs';
 import { AdminTableFrame, ADMIN_THEAD_CLASS } from '@/components/admin/AdminTableFrame';
-import { canManageRole, DOMAIN_STATUS_LABELS } from '@marketplat/contracts';
+import { DOMAIN_STATUS_LABELS } from '@marketplat/contracts/labels';
+import { canManageRole } from '@marketplat/contracts';
 
 // Gap #20 (admin permission tiers): frontend mirror of the backend's
 // single source of truth (roleHierarchy.ts's canManageRole). This is

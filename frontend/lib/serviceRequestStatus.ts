@@ -1,5 +1,5 @@
 import type { ServiceRequestStatus } from '@/types/service.types';
-import { DOMAIN_STATUS_LABELS } from '@marketplat/contracts';
+import { DOMAIN_STATUS_LABELS } from '@marketplat/contracts/labels';
 
 /** Shared between MyServiceRequestsList (customer) and IncomingServiceRequestsList (provider). */
 export const SERVICE_REQUEST_STATUS_LABELS: Record<ServiceRequestStatus, string> = DOMAIN_STATUS_LABELS.serviceRequest;

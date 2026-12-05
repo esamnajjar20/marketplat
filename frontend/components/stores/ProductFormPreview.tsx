@@ -1,5 +1,5 @@
 'use client';
-import { DOMAIN_STATUS_LABELS } from '@marketplat/contracts';
+import { DOMAIN_STATUS_LABELS } from '@marketplat/contracts/labels';
 
 /**
  * DESKTOP-AUDIT-05: live preview of how the product will appear as a
