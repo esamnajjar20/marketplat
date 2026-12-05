@@ -64,6 +64,29 @@ jobs:
         run: |
           npx --yes @lhci/cli@0.14.0 collect --url=http://127.0.0.1:3000/ --numberOfRuns=3
           npx --yes @lhci/cli@0.14.0 assert --config=.lighthouserc.json
+      - name: Summarize Lighthouse diagnostics (LCP element, long tasks)
+        if: always()
+        run: |
+          node -e '
+          const fs=require("fs");
+          const d=fs.existsSync(".lighthouseci")?".lighthouseci":"frontend/.lighthouseci";
+          if(!fs.existsSync(d)){console.log("no lighthouse dir");process.exit(0);}
+          for(const f of fs.readdirSync(d).filter(x=>/^lhr-.*\.json$/.test(x))){
+            const r=JSON.parse(fs.readFileSync(d+"/"+f));
+            const a=r.audits;
+            console.log("==",f,"perf",r.categories.performance.score,"LCP",Math.round(a["largest-contentful-paint"].numericValue),"FCP",Math.round(a["first-contentful-paint"].numericValue),"TBT",Math.round(a["total-blocking-time"].numericValue));
+            const el=a["largest-contentful-paint-element"];
+            if(el&&el.details&&el.details.items) console.log("LCP element:",JSON.stringify(el.details.items.slice(0,2)).slice(0,1500));
+            const ph=a["lcp-breakdown-insight"]||a["largest-contentful-paint-element"];
+            const lt=a["long-tasks"];
+            if(lt&&lt.details) console.log("long tasks:",JSON.stringify(lt.details.items.slice(0,8)));
+            const bt=a["bootup-time"];
+            if(bt&&bt.details) console.log("bootup:",JSON.stringify(bt.details.items.slice(0,6)));
+            const rb=a["render-blocking-resources"];
+            if(rb&&rb.details) console.log("render-blocking:",JSON.stringify(rb.details.items.slice(0,6)));
+            const nr=a["network-requests"];
+            if(nr&&nr.details) console.log("slowest reqs:",JSON.stringify(nr.details.items.sort((x,y)=>y.networkEndTime-x.networkEndTime).slice(0,6).map(i=>[i.url.slice(-60),Math.round(i.networkEndTime)])));
+          }'
       - name: Upload PR Lighthouse report
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
