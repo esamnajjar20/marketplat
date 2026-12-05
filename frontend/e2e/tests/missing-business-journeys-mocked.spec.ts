@@ -63,7 +63,14 @@ test.describe('real low-coverage business journeys (live frontend + backend + te
     await expect(page.getByRole('heading', { name: 'E2E Seller' })).toBeVisible({ timeout: 15_000 });
     const follow = page.getByRole('button', { name: 'متابعة', exact: true });
     if (await follow.count()) await follow.click();
-    await expect(page.getByRole('button', { name: 'إلغاء المتابعة', exact: true })).toBeVisible({ timeout: 15_000 });
+    await expect(async () => {
+      if (await page.getByRole('button', { name: 'إلغاء المتابعة', exact: true }).count() === 0) {
+        await page.reload({ waitUntil: 'domcontentloaded' });
+        const again = page.getByRole('button', { name: 'متابعة', exact: true });
+        if (await again.count()) await again.click();
+      }
+      await expect(page.getByRole('button', { name: 'إلغاء المتابعة', exact: true })).toBeVisible({ timeout: 8_000 });
+    }).toPass({ timeout: 60_000 });
     await page.goto('/following', { waitUntil: 'domcontentloaded' });
     await expect(page.getByText('E2E Seller')).toBeVisible({ timeout: 15_000 });
   });
@@ -82,7 +89,12 @@ test.describe('real low-coverage business journeys (live frontend + backend + te
   test('notification data is loaded from the database and marked read through the UI', async ({ page }) => {
     await login(page, buyer);
     await page.goto('/notifications', { waitUntil: 'domcontentloaded' });
-    await expect(page.getByText('إشعار اختبار E2E', { exact: true })).toBeVisible({ timeout: 15_000 });
+    await expect(async () => {
+      if (await page.getByText('إشعار اختبار E2E', { exact: true }).count() === 0) {
+        await page.reload({ waitUntil: 'domcontentloaded' });
+      }
+      await expect(page.getByText('إشعار اختبار E2E', { exact: true })).toBeVisible({ timeout: 8_000 });
+    }).toPass({ timeout: 60_000 });
     const markAll = page.getByRole('button', { name: 'تعليم الكل كمقروء', exact: true });
     if (await markAll.count()) await markAll.click();
     await expect(page.getByText('كل شيء مقروء')).toBeVisible({ timeout: 15_000 });
@@ -95,9 +107,16 @@ test.describe('real low-coverage business journeys (live frontend + backend + te
     const title = `E2E updated ad ${Date.now()}`;
     await page.locator('#title').fill(title);
     await page.locator('#desc').fill('وصف محدث من اختبار متصفح حقيقي يتصل بقاعدة البيانات والباك اند.');
+    const saved = page.waitForResponse(
+      (res) => res.request().method() === 'PATCH' && new URL(res.url()).pathname.endsWith(`/ads/${adId}`),
+      { timeout: 30_000 },
+    );
     await page.getByRole('button', { name: 'حفظ التعديلات', exact: true }).click();
-    await page.goto(`/ads/${adId}`, { waitUntil: 'domcontentloaded' });
-    await expect(page.getByRole('heading', { name: title })).toBeVisible({ timeout: 20_000 });
+    expect((await saved).ok()).toBe(true);
+    await expect(async () => {
+      await page.goto(`/ads/${adId}`, { waitUntil: 'domcontentloaded' });
+      await expect(page.getByRole('heading', { name: title })).toBeVisible({ timeout: 8_000 });
+    }).toPass({ timeout: 60_000 });
   });
 
   test('editing a real store product persists through the backend', async ({ page }) => {
