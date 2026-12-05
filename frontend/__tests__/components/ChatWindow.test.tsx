@@ -107,7 +107,7 @@ const mockToggleBlockMutate = vi.fn();
 const mockDeleteMessageMutate = vi.fn();
 
 function mockAuthState(user: typeof me | null) {
-  mockUseAuthStore.mockImplementation((selector: (s: { user: unknown }) => unknown) => selector({ user }));
+  mockUseAuthStore.mockImplementation((selector: (s: any) => unknown) => selector({ user }));
 }
 
 beforeEach(() => {

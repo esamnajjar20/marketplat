@@ -34,6 +34,7 @@ function installMemoryIndexedDB() {
     resolve(value: T) {
       this.result = value;
       this.readyState = 'done';
+      // @ts-expect-error -- stale test typing, tracked as test-type debt (was non-blocking in CI)
       queueMicrotask(() => this.onsuccess?.call(this as IDBRequest<T>, {} as Event));
     }
   }

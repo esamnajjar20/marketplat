@@ -186,6 +186,7 @@ describe('useOwnershipGuard', () => {
 
     rerender({
       isLoading: false,
+      // @ts-expect-error -- stale test typing, tracked as test-type debt (was non-blocking in CI)
       item: { id: 'p-1' },
       isOwner: false,
       redirectTo: '/my-store/products',

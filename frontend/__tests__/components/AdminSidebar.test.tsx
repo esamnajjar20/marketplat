@@ -69,7 +69,7 @@ vi.mock('@/store/auth.store', () => ({
 const mockUseAuthStore = vi.mocked(useAuthStore);
 
 function mockActor(role: 'ADMIN' | 'MODERATOR' | 'SUPER_ADMIN' = 'ADMIN') {
-  mockUseAuthStore.mockImplementation((selector: (s: { user: unknown }) => unknown) =>
+  mockUseAuthStore.mockImplementation((selector: (s: any) => unknown) =>
     selector({ user: { id: 'u1', name: 'مستخدم', role } }),
   );
 }

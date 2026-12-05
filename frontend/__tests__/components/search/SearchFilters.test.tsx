@@ -35,7 +35,7 @@ vi.mock('next/navigation', () => ({
 
 /** Set both the useSearchParams mock and the real address bar (live source).
  * pushState is used because replaceState is the spied no-op. */
-function setSearch(query: string | URLSearchParams) {
+function setSearch(query: string | Record<string, string> | URLSearchParams) {
   mockSearchParams = new URLSearchParams(query);
   const qs = mockSearchParams.toString();
   window.history.pushState({}, '', `/search${qs ? `?${qs}` : ''}`);

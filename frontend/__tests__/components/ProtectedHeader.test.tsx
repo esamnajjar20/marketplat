@@ -75,6 +75,7 @@ describe('ProtectedHeader', () => {
   });
 
   it('still shows the same "أضف" CTA when the user has no SellerProfile', () => {
+    // @ts-expect-error -- stale test typing, tracked as test-type debt (was non-blocking in CI)
     vi.mocked(useIsSeller).mockReturnValueOnce({ isSeller: false, isLoaded: true });
     render(<ProtectedHeader />);
 

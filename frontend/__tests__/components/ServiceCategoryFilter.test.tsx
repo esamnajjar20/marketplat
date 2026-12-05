@@ -35,7 +35,7 @@ function setSearch(query: string) {
 }
 
 vi.mock('next/navigation', () => ({
-  useRouter: () => ({ push: mockPush }),
+  useRouter: () => ({ push: vi.fn() }),
   useSearchParams: () => mockSearchParams,
 }));
 

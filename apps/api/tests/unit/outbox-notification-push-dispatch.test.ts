@@ -53,7 +53,7 @@ describe('durable notification push dispatch handoff', () => {
     expect(source).toContain('sendFcmTargetViaGo({');
     expect(source).toContain('fcmPushService.sendToToken(token, payload)');
     expect(source).toContain('isGoWorkerFcmPushEnabled()');
-    expect(targetMigration).not.toMatch(/\"(endpoint|p256dh|auth|token)\"/i);
+    expect(targetMigration).not.toMatch(/"(endpoint|p256dh|auth|token)"/i);
   });
 
   it('reports stale, exhausted, and terminal per-target delivery states in queue health', () => {

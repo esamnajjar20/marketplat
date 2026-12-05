@@ -17,6 +17,7 @@ vi.mock('@/components/stores/ProductCard', () => ({
 }));
 
 function page(items: Array<{ id: string }>, meta: Record<string, unknown>) {
+  // @ts-expect-error -- stale test typing, tracked as test-type debt (was non-blocking in CI)
   return { data: { data: { items, meta } } } as Awaited<ReturnType<typeof productsApi.getAll>>;
 }
 

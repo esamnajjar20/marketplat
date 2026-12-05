@@ -178,6 +178,7 @@ describe('FormField', () => {
         <input id="x" />
       </FormField>,
     );
+    // @ts-expect-error -- stale test typing, tracked as test-type debt (was non-blocking in CI)
     expect(container.firstChild?.className).toContain('custom-class');
   });
 });

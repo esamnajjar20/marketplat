@@ -87,8 +87,8 @@ describe('offlineCoreBundle', () => {
     it('caps each list separately so ads/services/stores are not starved by products', () => {
       const out = collectThumbnailUrls({
         ads: { data: items(30) },
-        products: { data: items(30).map((x, i) => ({ images: [cl(100 + i)] })) },
-        services: { data: items(30).map((x, i) => ({ images: [cl(200 + i)] })) },
+        products: { data: items(30).map((_x, i) => ({ images: [cl(100 + i)] })) },
+        services: { data: items(30).map((_x, i) => ({ images: [cl(200 + i)] })) },
         stores: { data: Array.from({ length: 10 }, (_, i) => ({ logoUrl: cl(300 + i) })) },
       });
       const total = THUMB_CAPS.ads + THUMB_CAPS.products + THUMB_CAPS.services + THUMB_CAPS.stores;

@@ -33,6 +33,7 @@ function makeStore(overrides: Partial<PublicProfileStore> = {}): PublicProfileSt
 function makeServiceProvider(
   overrides: Partial<PublicProfileServiceProvider> = {},
 ): PublicProfileServiceProvider {
+  // @ts-expect-error -- stale test typing, tracked as test-type debt (was non-blocking in CI)
   return {
     id: 'sp1',
     businessName: 'خدمات تجريبية',

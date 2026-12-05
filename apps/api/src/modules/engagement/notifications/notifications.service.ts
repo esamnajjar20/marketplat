@@ -1141,7 +1141,7 @@ export const notificationEvents = {
   ) => {
     if (!(await userAllowsPref(targetUserId, 'storeUpdates'))) return null;
     const title = 'دعوة انضمام لمتجر';
-    const body = `تمت دعوتك للانضمام إلى فريق متجر \"${storeName}\"`;
+    const body = `تمت دعوتك للانضمام إلى فريق متجر "${storeName}"`;
     void notificationDispatcher
       .pushUser(targetUserId, {
         title,
@@ -1319,7 +1319,7 @@ export const notificationEvents = {
     if (!(await userAllowsPref(customerUserId, 'serviceQuotes'))) return null;
     const title = 'انتهت مهلة طلبك';
     // FIX SR-EXPIRY-BODY (audit H4): no hardcoded 7 — follows the TTL constant.
-    const body = `لم يردّ مقدم الخدمة على طلبك \"${listingTitle}\" خلال ${ttlDays} أيام فتم إغلاقه — يمكنك تقديم طلب جديد أو اختيار مقدم خدمة آخر`;
+    const body = `لم يردّ مقدم الخدمة على طلبك "${listingTitle}" خلال ${ttlDays} أيام فتم إغلاقه — يمكنك تقديم طلب جديد أو اختيار مقدم خدمة آخر`;
     void notificationDispatcher
       .pushUser(customerUserId, {
         title,

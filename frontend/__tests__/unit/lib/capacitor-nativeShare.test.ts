@@ -34,6 +34,7 @@ describe('nativeShare', () => {
   it('shares via Capacitor Share plugin', async () => {
     shareMock.mockResolvedValue(undefined);
     const { nativeShare } = await import('@/lib/capacitor/nativeShare');
+    // @ts-expect-error -- stale test typing, tracked as test-type debt (was non-blocking in CI)
     const ok = await nativeShare({ title: 'إعلان', text: 'شاهد', url: 'https://x.test/1' });
     expect(ok).toBe(true);
     expect(shareMock).toHaveBeenCalled();

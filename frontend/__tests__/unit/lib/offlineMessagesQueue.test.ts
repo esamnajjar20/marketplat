@@ -15,7 +15,6 @@ describe('offlineMessagesQueue', () => {
 
   it('listQueuedMessages returns [] when indexedDB unavailable', async () => {
     const original = globalThis.indexedDB;
-    // @ts-expect-error force undefined
     delete (globalThis as { indexedDB?: IDBFactory }).indexedDB;
     const result = await listQueuedMessages('c1').catch(() => []);
     expect(Array.isArray(result)).toBe(true);

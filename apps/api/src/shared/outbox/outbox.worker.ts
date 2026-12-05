@@ -844,7 +844,7 @@ async function processSavedSearchMatchEvent(
               userId: match.userId,
               type: NotificationType.SAVED_SEARCH_MATCH,
               title,
-              body: `\"${payload.adTitle}\" يطابق بحثك المحفوظ \"${match.label}\"`,
+              body: `"${payload.adTitle}" يطابق بحثك المحفوظ "${match.label}"`,
               data: {
                 adId: payload.adId,
                 savedSearchId: match.savedSearchId,

@@ -111,7 +111,7 @@ describe('durable purge outbox routing', () => {
     expect(workerSource).toContain('await processEdgeCachePurgeEvent(event, workerId)');
     expect(goAllowlist).toContain('EventTypes is deliberately allowlisted');
     expect(goAllowlist).not.toContain('EDGE_CACHE_PURGE');
-    expect(goStatus).toContain('AND \"availableAt\" <= NOW()');
+    expect(goStatus).toContain('AND "availableAt" <= NOW()');
   });
 
   it('persists the purge intent before handing the request to the API router', () => {

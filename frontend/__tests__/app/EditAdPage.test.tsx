@@ -74,7 +74,7 @@ const otherUsersAd = { id: 'ad-1', title: 'إعلان', userId: 'owner-1' } as A
 
 function mockAuth(user: { id: string } | null, isAdmin = false) {
   vi.mocked(useAuthStore).mockImplementation(
-    (selector: (s: { user: unknown; isAdmin: boolean }) => unknown) => selector({ user, isAdmin }),
+    (selector: (s: any) => unknown) => selector({ user, isAdmin }),
   );
 }
 

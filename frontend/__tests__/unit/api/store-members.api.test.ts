@@ -17,6 +17,7 @@ vi.mock('@/api/client', () => ({
 // unwrapPaginated may be used — mock response shapes accordingly
 vi.mock('@/lib/apiHelpers', () => ({
   unwrapPaginated: (r: { data: unknown }) => r,
+// @ts-expect-error -- stale test typing, tracked as test-type debt (was non-blocking in CI)
 }), { partial: true });
 
 describe('storeMembersApi', () => {

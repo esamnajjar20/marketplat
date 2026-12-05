@@ -40,7 +40,7 @@ vi.mock('@/hooks/mutations/useFollowMutations', () => ({
 }));
 
 vi.mock('@/store/auth.store', () => ({
-  useAuthStore: vi.fn((selector: (s: { isAuthenticated: boolean; user: unknown }) => unknown) =>
+  useAuthStore: vi.fn((selector: (s: any) => unknown) =>
     selector({ isAuthenticated: false, user: null }),
   ),
   selectUser: (s: { user: unknown }) => s.user,
@@ -84,7 +84,7 @@ function renderWithClient(ui: React.ReactElement) {
 
 beforeEach(() => {
   vi.mocked(useAuthStore).mockImplementation(
-    (selector: (s: { isAuthenticated: boolean; user: unknown }) => unknown) =>
+    (selector: (s: any) => unknown) =>
       selector({ isAuthenticated: false, user: null }),
   );
 });
@@ -136,7 +136,7 @@ describe('PublicProfileHeader', () => {
 
   it('shows the block button for a visitor viewing someone else’s profile', () => {
     vi.mocked(useAuthStore).mockImplementation(
-      (selector: (s: { isAuthenticated: boolean; user: unknown }) => unknown) =>
+      (selector: (s: any) => unknown) =>
         selector({ isAuthenticated: true, user: { id: 'viewer-1' } }),
     );
     renderWithClient(<PublicProfileHeader user={makeUser({ id: 'other-user' })} />);
@@ -185,7 +185,7 @@ describe('PublicProfileHeader', () => {
 
   it('hides the message button when viewing your own profile', () => {
     vi.mocked(useAuthStore).mockImplementation(
-      (selector: (s: { isAuthenticated: boolean; user: unknown }) => unknown) =>
+      (selector: (s: any) => unknown) =>
         selector({ isAuthenticated: true, user: { id: 'u1' } }),
     );
     renderWithClient(<PublicProfileHeader user={makeUser({ id: 'u1' })} />);

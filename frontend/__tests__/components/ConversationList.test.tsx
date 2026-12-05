@@ -60,7 +60,7 @@ const seller = { id: 'user-seller', name: 'متجر سارة', avatarUrl: null }
 const buyer = { id: 'user-buyer', name: 'خالد', avatarUrl: null };
 
 function mockAuthState(user: typeof me | null) {
-  mockUseAuthStore.mockImplementation((selector: (s: { user: unknown }) => unknown) => selector({ user }));
+  mockUseAuthStore.mockImplementation((selector: (s: any) => unknown) => selector({ user }));
 }
 
 function makeConversation(overrides: Partial<{

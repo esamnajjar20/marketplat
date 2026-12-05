@@ -139,8 +139,8 @@ describe('storesApi — paginated response unwrapping', () => {
   it('getAll returns { items, meta } with the compact store card list under items', async () => {
     (apiClient.get as ReturnType<typeof vi.fn>).mockResolvedValue(paginatedResponse([directoryStore]));
     const res = await storesApi.getAll();
-    expect(res.data.data.items).toEqual([directoryStore]);
-    expect(res.data.data.meta.total).toBe(1);
+    expect(res.data.data!.items).toEqual([directoryStore]);
+    expect(res.data.data!.meta.total).toBe(1);
   });
 
   it('getMyFollowedStores returns { items, meta } with follow records under items', async () => {
@@ -149,7 +149,7 @@ describe('storesApi — paginated response unwrapping', () => {
     };
     (apiClient.get as ReturnType<typeof vi.fn>).mockResolvedValue(paginatedResponse([follow]));
     const res = await storesApi.getMyFollowedStores();
-    expect(res.data.data.items).toEqual([follow]);
+    expect(res.data.data!.items).toEqual([follow]);
   });
 
   it('getReviews returns { items, meta } with review records under items', async () => {
@@ -160,14 +160,14 @@ describe('storesApi — paginated response unwrapping', () => {
     };
     (apiClient.get as ReturnType<typeof vi.fn>).mockResolvedValue(paginatedResponse([review]));
     const res = await storesApi.getReviews('s-1');
-    expect(res.data.data.items).toEqual([review]);
+    expect(res.data.data!.items).toEqual([review]);
   });
 
   it('getAll defaults meta to empty pagination when the response has no meta.pagination', async () => {
     (apiClient.get as ReturnType<typeof vi.fn>).mockResolvedValue({ data: { success: true, data: [] } });
     const res = await storesApi.getAll();
-    expect(res.data.data.items).toEqual([]);
-    expect(res.data.data.meta.total).toBe(0);
-    expect(res.data.data.meta.totalPages).toBe(0);
+    expect(res.data.data!.items).toEqual([]);
+    expect(res.data.data!.meta.total).toBe(0);
+    expect(res.data.data!.meta.totalPages).toBe(0);
   });
 });

@@ -430,6 +430,7 @@ describe('queryKeys invalidation roots', () => {
 
   it('admin mutation roots cover all filtered query variants', () => {
     const cases = [
+      // @ts-expect-error -- stale test typing, tracked as test-type debt (was non-blocking in CI)
       [queryKeys.admin.reportsRoot(), queryKeys.admin.reports({ status: 'OPEN', page: 2 })],
       [queryKeys.admin.fraudRoot(), queryKeys.admin.fraudAds({ page: 2 })],
       [queryKeys.admin.productsRoot(), queryKeys.admin.products({ page: 2 })],

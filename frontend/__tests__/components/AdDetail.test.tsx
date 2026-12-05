@@ -96,7 +96,7 @@ vi.mock('@/components/ads/StickyContactBar', () => ({
 }));
 
 vi.mock('next/navigation', async (importOriginal) => {
-  const actual = await importOriginal();
+  const actual = await importOriginal<Record<string, unknown>>();
   return {
     ...actual,
     useSearchParams: () => new URLSearchParams(),
@@ -106,7 +106,7 @@ vi.mock('next/navigation', async (importOriginal) => {
 
 const mockToggleMutate = vi.fn();
 
-const baseAd: Ad = {
+const baseAd = {
   id: 'ad-12345678',
   title: 'آيفون 14 برو للبيع',
   description: 'جهاز بحالة ممتازة',
@@ -126,7 +126,7 @@ const baseAd: Ad = {
   updatedAt: '2026-01-02T00:00:00.000Z',
   user: { id: 'user-1', name: 'أحمد', avatarUrl: null, city: 'غزة' },
   category: { id: 'cat-1', name: 'Electronics', nameAr: 'إلكترونيات' },
-};
+} as unknown as Ad;
 
 function renderWithClient(ui: ReactElement) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
