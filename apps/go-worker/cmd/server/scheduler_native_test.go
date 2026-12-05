@@ -43,7 +43,7 @@ func TestNativeScheduledJobsAreKnownAndGuarded(t *testing.T) {
 		}
 	}
 	if _, ok := native["report:fraud-monitor"]; ok {
-		t.Error("fraud-monitor uses a read-only report API with a separate moderation-history contract; do not silently replace it with a bare scan")
+		t.Error("fraud-monitor runs natively in invokeScheduledJob with its moderation-history contract (claim, snapshots, prune); the lock-only native map has no scheduledFor and would bypass history")
 	}
 }
 
