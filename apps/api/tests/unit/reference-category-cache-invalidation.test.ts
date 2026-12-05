@@ -12,14 +12,12 @@ describe('reference category cache dependency invalidation', () => {
   );
 
   it('invalidates product-list and homepage caches when product category labels/tree change', () => {
-    expect(productCategoriesSource).toContain("bumpPublicListCache('products')");
-    expect(productCategoriesSource).toContain('await invalidateHomeCache()');
+    expect(productCategoriesSource).toContain("invalidateCache(['products', 'home']");
     expect(productCategoriesSource).toContain('await invalidateProductCategoriesCache()');
   });
 
   it('invalidates cached ads and homepage when ad category reference data changes', () => {
-    expect(categoriesSource).toContain('bumpAdsCacheVersionAndHome');
-    expect(categoriesSource).toContain('await bumpAdsCacheVersionAndHome()');
+    expect(categoriesSource).toContain("invalidateCache('ads')");
     expect(categoriesSource).toContain('await invalidateCategoriesCache()');
   });
 });
