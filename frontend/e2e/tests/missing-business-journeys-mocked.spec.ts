@@ -22,18 +22,14 @@ test.describe('real low-coverage business journeys (live frontend + backend + te
     await expect(page.locator('body')).not.toBeEmpty();
   }
 
-  test('CRM creates a customer and persists a VIP update through the real API', async ({ page }) => {
+  test('customers tab of the sales hub loads for the seller', async ({ page }) => {
+    // Customers are now derived from sales inside the sales hub (/account/customers redirects
+    // there), so the old create-customer and VIP flow no longer exists in the UI.
     await login(page, seller);
     await page.goto('/account/customers', { waitUntil: 'domcontentloaded' });
-    await expect(page.getByRole('heading', { name: 'إدارة العملاء CRM' })).toBeVisible();
-    const name = `E2E Customer ${Date.now()}`;
-    await page.getByRole('button', { name: 'عميل جديد' }).click();
-    await page.getByPlaceholder('الاسم *').fill(name);
-    await page.getByRole('button', { name: 'حفظ العميل' }).click();
-    const card = page.locator('article').filter({ hasText: name });
-    await expect(card).toBeVisible({ timeout: 15_000 });
-    await card.getByRole('button', { name: 'تعيين VIP' }).click();
-    await expect(card.getByRole('button', { name: 'إزالة VIP' })).toBeVisible({ timeout: 15_000 });
+    await expect(page).toHaveURL(/\/account\/sales\?tab=customers/);
+    await expect(page.getByRole('tabpanel', { name: 'العملاء' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'العملاء', level: 2 })).toBeVisible();
   });
 
   test('saved search is created by the UI and appears in the real saved-search list', async ({ page }) => {
