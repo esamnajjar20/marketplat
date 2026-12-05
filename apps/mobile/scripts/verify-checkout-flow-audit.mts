@@ -2,8 +2,8 @@ import fs from 'node:fs';
 import assert from 'node:assert/strict';
 
 const checkout = fs.readFileSync(new URL('../app/order-checkout.tsx', import.meta.url), 'utf8');
-assert.match(checkout, /effectivePrice\?\.price \?\? product\?\.effectivePrice\?\.amount/,
-  'checkout must honor computed effectivePrice.amount when price is absent');
+assert.match(checkout, /getProductPricing\(product\)\.currentPrice/,
+  'checkout must price through getProductPricing (covers computed effectivePrice)');
 assert.match(checkout, /const validPrice = .*Number\.isFinite\(unitPrice\)/,
   'checkout must reject malformed or negative prices before ordering');
 assert.match(checkout, /const maxQuantity = Math\.max\(1, Math\.min\(product\?\.stockQuantity \?\? 100, 100\)\)/,

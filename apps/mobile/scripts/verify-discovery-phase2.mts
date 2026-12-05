@@ -9,7 +9,7 @@ const read = (file: string) => fs.readFileSync(path.join(root, file), 'utf8');
 const checks = [
   ['unified search calls existing API', () => assert.match(read('src/features/discovery/discovery.api.ts'), /\/api\/v1\/search\?/)],
   ['seller ranking calls existing API', () => assert.match(read('src/features/discovery/discovery.api.ts'), /\/api\/v1\/sellers\/ranking\?/)],
-  ['recommendations use existing mixed endpoint', () => assert.match(read('src/features/discovery/discovery.api.ts'), /\/api\/v1\/recommendations\?type=mixed/)],
+  ['recommendations use existing mixed endpoint', () => assert.match(read('src/features/discovery/discovery.api.ts'), /\/api\/v1\/recommendations\?\$\{buildFilterParams\(\{ type: 'mixed'/)],
   ['advanced search exposes entity types', () => { const s = read('app/search.tsx'); for (const v of ['ads', 'products', 'stores', 'services']) assert.ok(s.includes(`value: '${v}'`)); }],
   ['advanced search supports price validation', () => assert.match(read('app/search.tsx'), /min > max/)],
   ['advanced search supports pagination', () => assert.match(read('app/search.tsx'), /تحميل المزيد/)],

@@ -15,11 +15,11 @@ const transport = await readMobile('src/storage/outbox-transport.ts');
 assert.match(transport, /sendOutboxUpdateAd/);
 assert.match(transport, /sendOutboxUpdateAd[\s\S]*?new FormData\(\)/);
 
-const controller = await readApi('src/modules/ads/ads.controller.ts');
-const routes = await readApi('src/modules/ads/ads.routes.ts');
-const service = await readApi('src/modules/ads/ads.service.ts');
+const controller = await readApi('src/modules/classifieds/ads/ads.controller.ts');
+const routes = await readApi('src/modules/classifieds/ads/ads.routes.ts');
+const service = await readApi('src/modules/classifieds/ads/ads.service.ts');
 assert.match(routes, /'\/:id\/images'[\s\S]*?adsController\.addImages/);
-assert.match(controller, /adsService\.addImages\(params\.id, user\.userId, user\.role, files, offlineOpId\)/);
+assert.match(controller, /adsService\.addImages\(params\.id, user\.userId, user\.role, files, offlineOpId/);
 assert.match(controller, /x-offline-op-id/i);
 assert.match(service, /addImages:/);
 assert.match(service, /uploadAdImages\(files\)/);

@@ -16,7 +16,7 @@ assert.match(inbox, /useUnreadCounts\(\)/, 'inbox should subscribe to unread cou
 assert.match(inbox, /counts\.messages > 0/, 'inbox should display unread-message count');
 assert.match(inbox, /counts\.notifications > 0/, 'inbox header should expose unread-notification count');
 assert.match(notifications, /useUnreadCounts\(\)/, 'notification screen should subscribe to unread counts');
-assert.match(notifications, /void refreshUnreadCounts\(\)/, 'mark-read actions should refresh the server-backed count');
+assert.match(notifications, /adjustNotificationCount\(-counts\.notifications\)/, 'mark-read actions adjust the unread count optimistically (the live stream resyncs it)');
 assert.match(notifications, /counts\.notifications > 0/, 'notification screen should display unread count');
 assert.match(pkg.scripts['verify:static'], /run-all-verifications\.mts/, 'verify:static must invoke the discovery runner');
 assert.match(readFileSync(new URL('./run-all-verifications.mts', import.meta.url), 'utf8'), /startsWith\('verify-'\)[\s\S]*endsWith\('\.mts'\)/, 'unread-count lifecycle audit must run in npm test');

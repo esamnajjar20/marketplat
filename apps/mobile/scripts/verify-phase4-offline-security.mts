@@ -97,8 +97,8 @@ check('Explicit offline saves keep only verified local images and report partial
 });
 
 check('Image references are persisted before pruning after public API cache writes', () => {
-  assert.match(adsApi, /await writePublicCache\(cacheKey, cachedResult\);\s*await prunePublicImageCache\(\)/);
-  assert.match(adsApi, /pageImageUris\.slice\(0, 8\)/);
+  assert.match(adsApi, /await writePublicCache\(cacheKey, \w+\);\s*await prunePublicImageCache\(\)/);
+  assert.match(imageCache, /uris\.slice\(0, 8\)/);
   assert.match(adsApi, /await writePublicCache\(cacheKey, cachedDetail\);\s*await prunePublicImageCache\(\)/);
 });
 

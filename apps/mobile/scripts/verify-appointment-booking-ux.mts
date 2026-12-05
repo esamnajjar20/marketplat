@@ -21,7 +21,7 @@ assert.match(screen, /availabilityAbortRef\.current\?\.abort/);
 assert.match(screen, /setAvailability\(null\)/);
 assert.match(screen, /accessibilityState=\{\{ selected \}\}/);
 assert.match(screen, /pathname: '\/login', params: \{ redirect:/);
-assert.match(api, /page=\$\{safePage\}&limit=\$\{safeLimit\}/);
+assert.match(api, /buildFilterParams\(\{ page: safePage, limit: safeLimit \}/);
 assert.match(api, /signal, cacheOwnerId/);
 assert.match(api, /totalPages: pagination\?\.totalPages/);
 assert.match(api, /fetchProviderAvailability\(providerId: string, date: string, signal\?: AbortSignal\)/);
@@ -53,7 +53,7 @@ assert.match(servicesScreen, /enabled: Boolean\(accessToken && user && !isRestor
 assert.match(screen, /fetchServiceRequest\(requestId, token, controller\.signal\)/);
 assert.match(screen, /await loadAvailability\(\);\s+setAvailabilityError\(\(current\) => current \|\| message\)/);
 assert.match(screen, /setAvailabilityError\(\(current\) => current \|\| message\)/);
-assert.match(formatters, /timeZone: 'Asia\/Gaza'/);
+assert.match(await read('../src/features/appointments/appointment-slots.ts'), /MARKET_TIME_ZONE = 'Asia\/Gaza'/);
 assert.match(serviceRequestsScreen, /accountIdRef\.current !== nextAccountId/);
 assert.match(serviceRequestsScreen, /itemsOwnerId !== \(user\?\.id \?\? null\)/);
 assert.match(serviceRequestsScreen, /loadRef\.current\(true, accountChanged\)/);

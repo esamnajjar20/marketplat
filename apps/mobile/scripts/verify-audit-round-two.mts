@@ -40,7 +40,7 @@ check('Search and list screens use the shared pagination hook', read('app/search
 check('Unused Query wrappers are removed rather than pretending TanStack Query is active', !exists('src/providers/QueryProvider.tsx') && !exists('src/features/discovery/useHomeAdsQuery.ts') && !exists('app/_layout.QUERY-SNIPPET.tsx') && !JSON.parse(read('package.json')).dependencies?.['@tanstack/react-query']);
 
 const formatters = read('src/lib/formatters.ts');
-check('Money, dates, and numbers share an explicit Latin-digit locale', formatters.includes("'ar-u-nu-latn'") && formatters.includes('formatMoney') && formatters.includes('formatDate') && formatters.includes('formatNumber'));
+check('Money, dates, and numbers share an explicit Latin-digit locale', read('../../packages/contracts/src/formatters.ts').includes("-u-nu-latn'") && formatters.includes('formatMoney') && formatters.includes('formatDate') && formatters.includes('formatNumber'));
 check('The currency sign and Intl formatting are centralized', !/₪/.test(fs.readdirSync(path.join(root, 'app'), { recursive: true }).filter((file) => typeof file === 'string' && file.endsWith('.tsx')).map((file) => fs.readFileSync(path.join(root, 'app', file), 'utf8')).join('\n')) && !/Intl\.(Number|Date)Format|toLocale(Date|String)/.test(read('app/search.tsx')));
 
 check('Toast host is mounted at the application root with accessible, actionable feedback', read('app/_layout.tsx').includes('<ToastHost />') && exists('src/components/ToastHost.tsx') && read('src/lib/toast.ts').includes('action?: ToastAction') && read('src/components/ToastHost.tsx').includes('action?.onPress()'));

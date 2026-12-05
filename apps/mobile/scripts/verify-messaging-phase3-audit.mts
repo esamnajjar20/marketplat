@@ -41,7 +41,7 @@ const checks: Array<[string, boolean]> = [
   ],
   [
     'New reply targets must be live messages in the same authorized conversation',
-    /source\.conversationId !== conversationId \|\| source\.deletedAt/.test(service) &&
+    /source\.conversationId !== conversationId/.test(service) && /if \(source\.deletedAt\) replyToMessageId = null/.test(service) &&
       /INVALID_REPLY_TARGET/.test(service),
   ],
   [

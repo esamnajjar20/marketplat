@@ -15,7 +15,7 @@ assert.match(transport, /method: 'DELETE'/);
 assert.match(transport, /'X-Offline-Op-Id': item\.idempotencyKey/);
 assert.match(transport, /item\.resourceId\?\.trim\(\)/);
 const sync = await read('src/storage/outbox-sync.ts');
-assert.match(sync, /await sendOutboxDeleteAd\(claimed, token, csrfToken\)/);
+assert.match(sync, /await sendOutboxDeleteAd\(claimed, token, csrfToken(?:, controller\.signal)?\)/);
 assert.match(sync, /acknowledgeMutation\(claimed\.id, leaseOwner\)/);
 const screen = await read('app/my-ads.tsx');
 assert.match(screen, /enqueueMutation\(/);

@@ -9,7 +9,8 @@ const checks = [
   ['debts screen', 'app/debts.tsx', ['fetchDebtSummary', 'fetchDebts', '/sales/[id]', 'إجمالي المستحق']],
   ['installments screen', 'app/installments.tsx', ['fetchInstallments', 'payInstallment', 'تسجيل التحصيل']],
   ['activity screen', 'app/activity.tsx', ['fetchMyActivity', 'group', 'سجل النشاط']],
-  ['sale details screen', 'app/sales/[id].tsx', ['fetchSaleDetail', 'fetchSaleReceipt', 'الدفعات المسجلة']],
+  ['sale details screen', 'app/sales/[id].tsx', ['fetchSaleDetail', 'fetchSaleReceipt']],
+  ['sale payments list', 'src/features/sales/SaleCorrections.tsx', ['الدفعات المسجلة']],
   ['sale receipt screen', 'app/sales/[id]/receipt.tsx', ['fetchSaleReceipt', 'فاتورة بيع']],
   ['extra account APIs', 'src/features/sales/sales-extra.api.ts', ['/api/v1/customers', '/api/v1/activity', '/api/v1/sales/installments']],
 ];
