@@ -23,7 +23,7 @@ import { CACHE } from '../../../middlewares/cacheControl.middleware';
 export const productsRouter = Router();
 
 // Public
-productsRouter.get('/', CACHE.SHORT, productsController.getProducts);
+productsRouter.get('/', CACHE.PUBLIC_LIST, productsController.getProducts);
 // Registered before /:id so "me" is never swallowed as an :id param.
 productsRouter.get('/me', authenticate, CACHE.NONE, productsController.getMyProducts);
 productsRouter.get(

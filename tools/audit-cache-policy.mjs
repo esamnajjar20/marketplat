@@ -148,15 +148,10 @@ for (const file of POLICY_ONLY_TTL_FILES) {
 const GATEWAY_FILE = 'apps/api/src/shared/cache/serverCacheInvalidation.ts';
 assert.ok(read(GATEWAY_FILE).includes('export async function invalidateCache'), 'server invalidation gateway is missing');
 const LEGACY_DIRECT_INVALIDATION_FILES = new Set([
-  'apps/api/src/modules/classifieds/ads/ads-pin.service.ts',
-  'apps/api/src/modules/classifieds/ads/ads-republish.service.ts',
   'apps/api/src/modules/classifieds/ads/ads.cache.keys.ts',
   'apps/api/src/modules/classifieds/ads/ads.service.ts',
-  'apps/api/src/modules/classifieds/categories/categories.service.ts',
-  'apps/api/src/modules/commerce/product-categories/product-categories.service.ts',
   'apps/api/src/modules/commerce/products/products.service.ts',
   'apps/api/src/modules/commerce/store-types/store-type-fields.service.ts',
-  'apps/api/src/modules/commerce/store-types/store-types.service.ts',
   'apps/api/src/modules/commerce/stores/stores.service.ts',
   'apps/api/src/modules/discovery/home/home.cache.keys.ts',
   'apps/api/src/modules/discovery/home/home.cache.ts',
