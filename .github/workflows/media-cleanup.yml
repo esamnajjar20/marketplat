@@ -46,18 +46,28 @@ jobs:
             *) echo "Go media cleanup returned HTTP $HTTP_CODE."; exit 1 ;;
           esac
 
+      - name: Setup pnpm for Express fallback
+        if: steps.go-cleanup.outcome == 'failure'
+        uses: pnpm/action-setup@fe02b34f77f8bc703788d5817da081398fad5dd2 # v4
+        with:
+          version: 10.18.0
+          run_install: false
+
       - name: Setup Node for Express fallback
         if: steps.go-cleanup.outcome == 'failure'
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: '22.18.0'
-          cache: npm
-          cache-dependency-path: apps/api/package-lock.json
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
 
       - name: Install API dependencies
         if: steps.go-cleanup.outcome == 'failure'
-        working-directory: apps/api
-        run: npm ci --prefer-offline --no-audit --no-fund
+        run: pnpm install --frozen-lockfile --filter classifieds-platform-backend...
+
+      - name: Build shared contracts package
+        if: steps.go-cleanup.outcome == 'failure'
+        run: pnpm --filter @marketplat/contracts run build
 
       - name: Generate Prisma client
         if: steps.go-cleanup.outcome == 'failure'
@@ -70,7 +80,7 @@ jobs:
       - name: Run Express fallback
         if: steps.go-cleanup.outcome == 'failure'
         working-directory: apps/api
-        run: npm run report:cleanup-media-assets
+        run: pnpm run report:cleanup-media-assets
         env:
           NODE_ENV: production
           DATABASE_URL: ${{ secrets.DATABASE_URL }}

@@ -46,18 +46,28 @@ jobs:
           GO_WORKER_URL: ${{ secrets.GO_WORKER_URL }}
           GO_WORKER_TOKEN: ${{ secrets.GO_WORKER_TOKEN }}
 
+      - name: Setup pnpm for Express fallback
+        if: steps.go-scheduler.outcome == 'failure'
+        uses: pnpm/action-setup@fe02b34f77f8bc703788d5817da081398fad5dd2 # v4
+        with:
+          version: 10.18.0
+          run_install: false
+
       - name: Setup Node for Express fallback
         if: steps.go-scheduler.outcome == 'failure'
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: '22.18.0'
-          cache: 'npm'
-          cache-dependency-path: apps/api/package-lock.json
+          cache: 'pnpm'
+          cache-dependency-path: pnpm-lock.yaml
 
       - name: Install backend deps for fallback
         if: steps.go-scheduler.outcome == 'failure'
-        working-directory: apps/api
-        run: npm ci
+        run: pnpm install --frozen-lockfile --filter classifieds-platform-backend...
+
+      - name: Build shared contracts package
+        if: steps.go-scheduler.outcome == 'failure'
+        run: pnpm --filter @marketplat/contracts run build
 
       - name: Prisma generate for fallback
         if: steps.go-scheduler.outcome == 'failure'
@@ -70,7 +80,7 @@ jobs:
       - name: Express scheduler fallback
         if: steps.go-scheduler.outcome == 'failure'
         working-directory: apps/api
-        run: npm run cron:scheduled
+        run: pnpm run cron:scheduled
         env:
           NODE_ENV: production
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
