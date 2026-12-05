@@ -1,32 +1,19 @@
 import { z } from 'zod';
-import {
-  nonNegativeMoneySchema,
-  positiveMoneySchema,
-  requestFieldsSchema,
-  requestTypeSchema,
-  requestStatusSchema,
-  requestOfferStatusSchema,
-} from '@marketplat/contracts';
+import { nonNegativeMoneySchema, positiveMoneySchema, requestFieldsSchema, requestTypeSchema, requestStatusSchema, requestOfferStatusSchema } from '@marketplat/contracts';
 import { optionalQueryNumber } from '../../../shared/http/queryHelpers';
 import { directImagePublicIdsSchema } from '../../../shared/media/directImageValidation';
 
-const attachedImageUrlSchema = z
-  .string()
-  .url()
-  .refine(
-    url => !/\/classifieds\/(?:ads|products|service-listings|requests)\//i.test(url),
-    'MarketPlat Cloudinary assets must be submitted as directImagePublicIds so their one-time intent can be consumed atomically'
-  );
+const attachedImageUrlSchema = z.string().url().refine(
+  url => !/\/classifieds\/(?:ads|products|service-listings|requests)\//i.test(url),
+  'MarketPlat Cloudinary assets must be submitted as directImagePublicIds so their one-time intent can be consumed atomically'
+);
 
 export const createRequestSchema = z.object({
   body: requestFieldsSchema
     .extend({
       type: requestTypeSchema,
       city: z.string().min(1).max(100).optional(),
-      attachedImages: z
-        .array(attachedImageUrlSchema)
-        .max(5, 'At most 5 attached images')
-        .optional(),
+      attachedImages: z.array(attachedImageUrlSchema).max(5, 'At most 5 attached images').optional(),
       directImagePublicIds: directImagePublicIdsSchema.refine(
         ids => ids === undefined || ids.length <= 5,
         'At most 5 direct image uploads are allowed for a request'
@@ -40,10 +27,7 @@ export const createRequestSchema = z.object({
       serviceTypeId: z.string().min(1).optional(),
     })
     .refine(
-      body =>
-        body.budgetMin === undefined ||
-        body.budgetMax === undefined ||
-        body.budgetMin <= body.budgetMax,
+      body => body.budgetMin === undefined || body.budgetMax === undefined || body.budgetMin <= body.budgetMax,
       { message: 'budgetMin must be <= budgetMax', path: ['budgetMin'] }
     )
     .refine(body => body.serviceTypeId === undefined || body.type === 'SERVICE', {
@@ -72,8 +56,8 @@ export const getOpenRequestsSchema = z.object({
       limit: optionalQueryNumber(z.number().int().min(1).max(100)),
       type: requestTypeSchema.optional(),
       categoryId: z.string().min(1).optional(),
-      serviceTypeId: z.string().min(1).optional(),
-      city: z.string().min(1).optional(),
+    serviceTypeId: z.string().min(1).optional(),
+    city: z.string().min(1).optional(),
       q: z.string().min(1).max(100).optional(),
       sort: openRequestSortEnum.optional(),
     })

@@ -196,14 +196,9 @@ export const adsService = {
     }
 
     // P-01: bounded Cloudinary uploads avoid opening ten provider streams at once
-    if (directUploads && files.length)
-      throw new BadRequestError('Use one image upload mode at a time.', 'MIXED_IMAGE_UPLOAD_MODES');
-    if ((directImagePublicIds?.length ?? 0) !== (directUploads?.length ?? 0))
-      throw new BadRequestError(
-        'Direct image intent metadata is incomplete.',
-        'DIRECT_UPLOAD_INVALID'
-      );
-    const uploads = directUploads ?? (await uploadAdImages(files));
+    if (directUploads && files.length) throw new BadRequestError('Use one image upload mode at a time.', 'MIXED_IMAGE_UPLOAD_MODES');
+    if ((directImagePublicIds?.length ?? 0) !== (directUploads?.length ?? 0)) throw new BadRequestError('Direct image intent metadata is incomplete.', 'DIRECT_UPLOAD_INVALID');
+    const uploads = directUploads ?? await uploadAdImages(files);
     const cleanupUploads = !directUploads;
     try {
       // Authoritative check-and-insert, serialized per-user so no two
@@ -325,9 +320,7 @@ export const adsService = {
               SELECT clock_timestamp() AS "snapshotAt"
             `;
             if (!databaseClock[0]?.snapshotAt) {
-              throw new Error(
-                'Unable to capture the database snapshot time for saved-search matching'
-              );
+              throw new Error('Unable to capture the database snapshot time for saved-search matching');
             }
             await tx.outboxEvent.create({
               data: {
@@ -807,19 +800,10 @@ export const adsService = {
     directUploads?: UploadResult[],
     directImagePublicIds?: string[]
   ): Promise<AdWithAuthor> => {
-    if ((directImagePublicIds?.length ?? 0) !== (directUploads?.length ?? 0))
-      throw new BadRequestError(
-        'Direct image intent metadata is incomplete.',
-        'DIRECT_UPLOAD_INVALID'
-      );
+    if ((directImagePublicIds?.length ?? 0) !== (directUploads?.length ?? 0)) throw new BadRequestError('Direct image intent metadata is incomplete.', 'DIRECT_UPLOAD_INVALID');
     const incomingImageCount = directUploads?.length ?? files.length;
-    if (directUploads && files.length)
-      throw new BadRequestError('Use one image upload mode at a time.', 'MIXED_IMAGE_UPLOAD_MODES');
-    if ((directImagePublicIds?.length ?? 0) !== (directUploads?.length ?? 0))
-      throw new BadRequestError(
-        'Direct image intent metadata is incomplete.',
-        'DIRECT_UPLOAD_INVALID'
-      );
+    if (directUploads && files.length) throw new BadRequestError('Use one image upload mode at a time.', 'MIXED_IMAGE_UPLOAD_MODES');
+    if ((directImagePublicIds?.length ?? 0) !== (directUploads?.length ?? 0)) throw new BadRequestError('Direct image intent metadata is incomplete.', 'DIRECT_UPLOAD_INVALID');
     const ad = await adsRepository.findById(adId);
     if (!ad || ad.status === 'DELETED') throw new NotFoundError('Ad not found', 'AD_NOT_FOUND');
     if (!(await canManageAd(ad, userId, userRole))) {
@@ -867,7 +851,7 @@ export const adsService = {
       }
 
       // P-01: bounded Cloudinary uploads
-      const uploads = directUploads ?? (await uploadAdImages(files));
+      const uploads = directUploads ?? await uploadAdImages(files);
       try {
         const imageUrls = uploads.map(upload => upload.url);
         const updated = directImagePublicIds?.length
@@ -875,21 +859,12 @@ export const adsService = {
               await consumeDirectImageUploadIntents(tx, userId, 'ads', directImagePublicIds);
               return offlineOperationId
                 ? adsRepository.addImagesWithOfflineOperation(
-                    adId,
-                    userId,
-                    offlineOperationId,
-                    imageUrls,
-                    tx
+                    adId, userId, offlineOperationId, imageUrls, tx
                   )
                 : adsRepository.addImages(adId, imageUrls, MAX_IMAGES_PER_ENTITY, tx);
             })
           : offlineOperationId
-            ? await adsRepository.addImagesWithOfflineOperation(
-                adId,
-                userId,
-                offlineOperationId,
-                imageUrls
-              )
+            ? await adsRepository.addImagesWithOfflineOperation(adId, userId, offlineOperationId, imageUrls)
             : await adsRepository.addImages(adId, imageUrls);
         // FIX AUDIT-V4-06: cached listing payloads include `images` —
         // without this, a newly added photo wouldn't show up in /ads

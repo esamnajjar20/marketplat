@@ -43,24 +43,10 @@ const envSchema = z.object({
   FRONTEND_URL: z.string().url().default('http://localhost:3000'),
   DATABASE_URL: z.string().min(1, 'DATABASE_URL is required'),
   // Bound each Prisma process explicitly; a PM2 worker owns its own pool.
-  DB_CONNECTION_LIMIT: z
-    .string()
-    .regex(/^\d+$/)
-    .transform(Number)
-    .refine(v => v >= 1 && v <= 100)
-    .default('1'),
-  DB_POOL_TIMEOUT_SECONDS: z
-    .string()
-    .regex(/^\d+$/)
-    .transform(Number)
-    .refine(v => v >= 1 && v <= 300)
-    .default('15'),
+  DB_CONNECTION_LIMIT: z.string().regex(/^\d+$/).transform(Number).refine(v => v >= 1 && v <= 100).default('1'),
+  DB_POOL_TIMEOUT_SECONDS: z.string().regex(/^\d+$/).transform(Number).refine(v => v >= 1 && v <= 300).default('15'),
   // PostgreSQL connection label used to attribute this service in pg_stat_activity.
-  DB_APPLICATION_NAME: z
-    .string()
-    .trim()
-    .regex(/^[A-Za-z0-9_.-]{1,63}$/)
-    .default('marketplat-api'),
+  DB_APPLICATION_NAME: z.string().trim().regex(/^[A-Za-z0-9_.-]{1,63}$/).default('marketplat-api'),
   JWT_SECRET: z.string().min(32, 'JWT_SECRET must be at least 32 characters'),
   JWT_REFRESH_SECRET: z.string().min(32, 'JWT_REFRESH_SECRET must be at least 32 characters'),
   JWT_EXPIRES_IN: z.string().default('15m'),
@@ -206,10 +192,7 @@ const envSchema = z.object({
   // uses Resend over HTTPS; otherwise it falls through to the legacy
   // SMTP path (which still works on Render's paid tiers and in dev).
   RESEND_API_KEY: z.string().optional(),
-  EMAIL_OUTBOX_ENABLED: z
-    .string()
-    .transform(v => v === 'true')
-    .default('false'),
+  EMAIL_OUTBOX_ENABLED: z.string().transform(v => v === 'true').default('false'),
   EMAIL_OUTBOX_ENCRYPTION_KEY: z.string().optional(),
   // Gmail REST API over HTTPS (port 443).
   // No domain required, accepts any recipient. Refresh token is
@@ -715,9 +698,9 @@ if (_env.EMAIL_OUTBOX_ENABLED) {
   const hasValidKey = /^[A-Za-z0-9_-]{43}=?$/.test(encryptionKey) && decodedKey.length === 32;
   const hasGmail = Boolean(
     _env.GMAIL_USER &&
-    _env.GOOGLE_REFRESH_TOKEN &&
-    _env.GOOGLE_CLIENT_ID &&
-    _env.GOOGLE_CLIENT_SECRET
+      _env.GOOGLE_REFRESH_TOKEN &&
+      _env.GOOGLE_CLIENT_ID &&
+      _env.GOOGLE_CLIENT_SECRET
   );
   const hasResend = Boolean(_env.RESEND_API_KEY && _env.SMTP_FROM_EMAIL);
   const hasSmtp = Boolean(
@@ -725,24 +708,14 @@ if (_env.EMAIL_OUTBOX_ENABLED) {
   );
   if (!hasValidKey || !(hasGmail || hasResend || hasSmtp)) {
     const fieldErrors = {
-      ...(hasValidKey
-        ? {}
-        : { EMAIL_OUTBOX_ENCRYPTION_KEY: ['Must be a base64url-encoded 32-byte key'] }),
+      ...(hasValidKey ? {} : { EMAIL_OUTBOX_ENCRYPTION_KEY: ['Must be a base64url-encoded 32-byte key'] }),
       ...(hasGmail || hasResend || hasSmtp
         ? {}
-        : {
-            EMAIL_OUTBOX_ENABLED: [
-              'Requires a complete Gmail OAuth, Resend, or SMTP provider configuration',
-            ],
-          }),
+        : { EMAIL_OUTBOX_ENABLED: ['Requires a complete Gmail OAuth, Resend, or SMTP provider configuration'] }),
     };
     console.error('❌ Invalid email outbox environment:');
     console.error(fieldErrors);
-    if (
-      process.env.JEST_WORKER_ID !== undefined ||
-      process.env.VITEST !== undefined ||
-      process.env.NODE_ENV === 'test'
-    ) {
+    if (process.env.JEST_WORKER_ID !== undefined || process.env.VITEST !== undefined || process.env.NODE_ENV === 'test') {
       throw new Error(`Invalid email outbox environment: ${JSON.stringify(fieldErrors)}`);
     }
     process.exit(1);

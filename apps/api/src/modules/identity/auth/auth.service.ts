@@ -240,12 +240,7 @@ export const authService = {
           where: { userId: user.id, used: false },
         });
         await prisma.emailVerificationToken.create({
-          data: {
-            token: null,
-            tokenHash: hashOpaqueToken(token),
-            userId: user.id,
-            expiresAt: expiry,
-          },
+          data: { token: null, tokenHash: hashOpaqueToken(token), userId: user.id, expiresAt: expiry },
         });
 
         await emailService.sendVerificationEmail(user.email, token);

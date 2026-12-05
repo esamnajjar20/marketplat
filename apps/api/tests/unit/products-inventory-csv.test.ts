@@ -17,8 +17,8 @@ jest.mock('../../src/modules/commerce/products/products.service', () => ({
   productsService: { updateProduct: jest.fn() },
 }));
 jest.mock('../../src/shared/go-worker/requestJsonWithFallback', () => ({
-  requestJsonWithGoFallback: jest.fn(
-    async (options: { runExpressFallback: () => Promise<unknown> }) => options.runExpressFallback()
+  requestJsonWithGoFallback: jest.fn(async (options: { runExpressFallback: () => Promise<unknown> }) =>
+    options.runExpressFallback()
   ),
 }));
 
@@ -36,7 +36,9 @@ describe('product inventory CSV', () => {
   });
 
   it('validates a full CSV before applying existing-product updates through productsService', async () => {
-    const csv = 'productId,name,price,stockQuantity\r\n' + 'p1,"Android, phone",120,0\r\n';
+    const csv =
+      'productId,name,price,stockQuantity\r\n' +
+      'p1,"Android, phone",120,0\r\n';
 
     const result = await importProductInventoryCsv('user-1', 'store-1', csv);
 

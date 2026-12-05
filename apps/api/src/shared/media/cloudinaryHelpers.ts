@@ -94,17 +94,12 @@ export async function queueCloudinaryAssetCleanupBatch(
   executor: MediaCleanupQueueExecutor = prisma
 ): Promise<void> {
   const normalized = Array.from(
-    new Set(
-      publicIds.map(value => value.trim()).filter(value => value.length > 0 && value.length <= 512)
-    )
+    new Set(publicIds.map(value => value.trim()).filter(value => value.length > 0 && value.length <= 512))
   );
   for (let offset = 0; offset < normalized.length; offset += 250) {
-    const rows = normalized
-      .slice(offset, offset + 250)
-      .map(
-        publicId =>
-          Prisma.sql`(${randomUUID()}::uuid, ${publicId}, ${resourceType}, 'PENDING', 0, NOW(), NOW(), NOW())`
-      );
+    const rows = normalized.slice(offset, offset + 250).map(publicId =>
+      Prisma.sql`(${randomUUID()}::uuid, ${publicId}, ${resourceType}, 'PENDING', 0, NOW(), NOW(), NOW())`
+    );
     if (rows.length === 0) continue;
     await executor.$executeRaw(Prisma.sql`
       INSERT INTO "media_cleanup_jobs" (

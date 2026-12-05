@@ -77,20 +77,14 @@ function parseCsvRecords(input: string): string[][] {
     if (afterQuote) {
       if (char === ' ' || char === '\t') continue;
       if (char !== ',' && char !== '\r' && char !== '\n') {
-        throw new BadRequestError(
-          'CSV contains invalid characters after a quoted field.',
-          'PRODUCT_IMPORT_INVALID_CSV'
-        );
+        throw new BadRequestError('CSV contains invalid characters after a quoted field.', 'PRODUCT_IMPORT_INVALID_CSV');
       }
       afterQuote = false;
     }
 
     if (char === '"') {
       if (fieldStarted || field.length > 0) {
-        throw new BadRequestError(
-          'CSV contains an unexpected quote inside an unquoted field.',
-          'PRODUCT_IMPORT_INVALID_CSV'
-        );
+        throw new BadRequestError('CSV contains an unexpected quote inside an unquoted field.', 'PRODUCT_IMPORT_INVALID_CSV');
       }
       inQuotes = true;
       fieldStarted = true;
@@ -111,11 +105,7 @@ function parseCsvRecords(input: string): string[][] {
     }
   }
 
-  if (inQuotes)
-    throw new BadRequestError(
-      'CSV contains an unterminated quoted field.',
-      'PRODUCT_IMPORT_INVALID_CSV'
-    );
+  if (inQuotes) throw new BadRequestError('CSV contains an unterminated quoted field.', 'PRODUCT_IMPORT_INVALID_CSV');
   if (field.length > 0 || record.length > 0 || fieldStarted || afterQuote) {
     record.push(field);
     records.push(record);
@@ -126,16 +116,10 @@ function parseCsvRecords(input: string): string[][] {
 function parseMoney(value: string, label: string, rowNumber: number): number {
   const parsed = Number(value.trim());
   if (!Number.isFinite(parsed) || parsed <= 0 || parsed > 99_999_999.99) {
-    throw new BadRequestError(
-      `CSV row ${rowNumber} ${label} must be a positive supported amount.`,
-      'PRODUCT_IMPORT_INVALID_AMOUNT'
-    );
+    throw new BadRequestError(`CSV row ${rowNumber} ${label} must be a positive supported amount.`, 'PRODUCT_IMPORT_INVALID_AMOUNT');
   }
   if (Math.abs(parsed * 100 - Math.round(parsed * 100)) > 0.000001) {
-    throw new BadRequestError(
-      `CSV row ${rowNumber} ${label} must have no more than 2 decimal places.`,
-      'PRODUCT_IMPORT_INVALID_AMOUNT'
-    );
+    throw new BadRequestError(`CSV row ${rowNumber} ${label} must have no more than 2 decimal places.`, 'PRODUCT_IMPORT_INVALID_AMOUNT');
   }
   return parsed;
 }
@@ -148,10 +132,7 @@ function parseInteger(
   maximum: number
 ): number {
   if (!/^-?\d+$/.test(value.trim())) {
-    throw new BadRequestError(
-      `CSV row ${rowNumber} ${label} must be an integer.`,
-      'PRODUCT_IMPORT_INVALID_QUANTITY'
-    );
+    throw new BadRequestError(`CSV row ${rowNumber} ${label} must be an integer.`, 'PRODUCT_IMPORT_INVALID_QUANTITY');
   }
   const parsed = Number(value.trim());
   if (!Number.isSafeInteger(parsed) || parsed < minimum || parsed > maximum) {
@@ -171,29 +152,20 @@ function parseProductInventoryCsvFallback(csv: string): ProductInventoryParseRes
   const records = parseCsvRecords(content);
   const [rawHeader, ...dataRows] = records;
   if (!rawHeader || rawHeader.length === 0 || rawHeader.length > MAX_COLUMNS) {
-    throw new BadRequestError(
-      'CSV header is missing or has too many columns.',
-      'PRODUCT_IMPORT_INVALID_CSV'
-    );
+    throw new BadRequestError('CSV header is missing or has too many columns.', 'PRODUCT_IMPORT_INVALID_CSV');
   }
 
   const columns = new Map<string, number>();
   rawHeader.forEach((raw, index) => {
     const name = normalizeHeader(raw);
     if (!name || !ALLOWED_HEADERS.has(name) || columns.has(name)) {
-      throw new BadRequestError(
-        `CSV header column ${index + 1} is unsupported or duplicated.`,
-        'PRODUCT_IMPORT_INVALID_HEADER'
-      );
+      throw new BadRequestError(`CSV header column ${index + 1} is unsupported or duplicated.`, 'PRODUCT_IMPORT_INVALID_HEADER');
     }
     columns.set(name, index);
   });
   const productIdColumn = columns.get('productid');
   if (productIdColumn === undefined) {
-    throw new BadRequestError(
-      'CSV must contain a productId column.',
-      'PRODUCT_IMPORT_PRODUCT_ID_REQUIRED'
-    );
+    throw new BadRequestError('CSV must contain a productId column.', 'PRODUCT_IMPORT_PRODUCT_ID_REQUIRED');
   }
 
   const rows: ProductInventoryImportRow[] = [];
@@ -202,30 +174,18 @@ function parseProductInventoryCsvFallback(csv: string): ProductInventoryParseRes
     const rowNumber = index + 2;
     if (record.every(value => value.trim() === '')) return;
     if (rows.length >= MAX_ROWS) {
-      throw new BadRequestError(
-        `CSV cannot contain more than ${MAX_ROWS} product rows.`,
-        'PRODUCT_IMPORT_ROW_LIMIT'
-      );
+      throw new BadRequestError(`CSV cannot contain more than ${MAX_ROWS} product rows.`, 'PRODUCT_IMPORT_ROW_LIMIT');
     }
     if (record.length !== rawHeader.length) {
-      throw new BadRequestError(
-        `CSV row ${rowNumber} has an unexpected number of columns.`,
-        'PRODUCT_IMPORT_INVALID_ROW'
-      );
+      throw new BadRequestError(`CSV row ${rowNumber} has an unexpected number of columns.`, 'PRODUCT_IMPORT_INVALID_ROW');
     }
 
     const productId = record[productIdColumn].trim();
     if (!productId || productId.length > 128 || productId.includes('\0')) {
-      throw new BadRequestError(
-        `CSV row ${rowNumber} has an invalid productId.`,
-        'PRODUCT_IMPORT_INVALID_PRODUCT_ID'
-      );
+      throw new BadRequestError(`CSV row ${rowNumber} has an invalid productId.`, 'PRODUCT_IMPORT_INVALID_PRODUCT_ID');
     }
     if (seen.has(productId)) {
-      throw new BadRequestError(
-        `CSV row ${rowNumber} repeats productId ${productId}.`,
-        'PRODUCT_IMPORT_DUPLICATE_PRODUCT'
-      );
+      throw new BadRequestError(`CSV row ${rowNumber} repeats productId ${productId}.`, 'PRODUCT_IMPORT_DUPLICATE_PRODUCT');
     }
     seen.add(productId);
 
@@ -235,42 +195,16 @@ function parseProductInventoryCsvFallback(csv: string): ProductInventoryParseRes
     };
     const row: ProductInventoryImportRow = { rowNumber, productId };
     if (value('price')) row.price = parseMoney(value('price'), 'price', rowNumber);
-    if (value('discountprice'))
-      row.discountPrice = parseMoney(value('discountprice'), 'discountPrice', rowNumber);
-    if (value('wholesaleprice'))
-      row.wholesalePrice = parseMoney(value('wholesaleprice'), 'wholesalePrice', rowNumber);
-    if (value('wholesaleminqty'))
-      row.wholesaleMinQty = parseInteger(
-        value('wholesaleminqty'),
-        'wholesaleMinQty',
-        rowNumber,
-        1,
-        1_000_000
-      );
-    if (value('stockquantity'))
-      row.stockQuantity = parseInteger(
-        value('stockquantity'),
-        'stockQuantity',
-        rowNumber,
-        0,
-        1_000_000
-      );
+    if (value('discountprice')) row.discountPrice = parseMoney(value('discountprice'), 'discountPrice', rowNumber);
+    if (value('wholesaleprice')) row.wholesalePrice = parseMoney(value('wholesaleprice'), 'wholesalePrice', rowNumber);
+    if (value('wholesaleminqty')) row.wholesaleMinQty = parseInteger(value('wholesaleminqty'), 'wholesaleMinQty', rowNumber, 1, 1_000_000);
+    if (value('stockquantity')) row.stockQuantity = parseInteger(value('stockquantity'), 'stockQuantity', rowNumber, 0, 1_000_000);
 
     if ((row.wholesalePrice === undefined) !== (row.wholesaleMinQty === undefined)) {
-      throw new BadRequestError(
-        `CSV row ${rowNumber} must provide wholesalePrice and wholesaleMinQty together.`,
-        'PRODUCT_IMPORT_WHOLESALE_PAIR_REQUIRED'
-      );
+      throw new BadRequestError(`CSV row ${rowNumber} must provide wholesalePrice and wholesaleMinQty together.`, 'PRODUCT_IMPORT_WHOLESALE_PAIR_REQUIRED');
     }
-    if (
-      row.price !== undefined &&
-      row.discountPrice !== undefined &&
-      row.discountPrice >= row.price
-    ) {
-      throw new BadRequestError(
-        `CSV row ${rowNumber} discountPrice must be less than price.`,
-        'PRODUCT_IMPORT_INVALID_DISCOUNT'
-      );
+    if (row.price !== undefined && row.discountPrice !== undefined && row.discountPrice >= row.price) {
+      throw new BadRequestError(`CSV row ${rowNumber} discountPrice must be less than price.`, 'PRODUCT_IMPORT_INVALID_DISCOUNT');
     }
     if (
       row.price === undefined &&
@@ -278,10 +212,7 @@ function parseProductInventoryCsvFallback(csv: string): ProductInventoryParseRes
       row.wholesalePrice === undefined &&
       row.stockQuantity === undefined
     ) {
-      throw new BadRequestError(
-        `CSV row ${rowNumber} contains no editable values.`,
-        'PRODUCT_IMPORT_NO_CHANGES'
-      );
+      throw new BadRequestError(`CSV row ${rowNumber} contains no editable values.`, 'PRODUCT_IMPORT_NO_CHANGES');
     }
     rows.push(row);
   });
@@ -296,12 +227,7 @@ function isProductInventoryParseResult(value: unknown): value is ProductInventor
   if (!value || typeof value !== 'object') return false;
   const candidate = value as ProductInventoryParseResult;
   if (!Number.isInteger(candidate.totalRows) || !Array.isArray(candidate.rows)) return false;
-  if (
-    candidate.totalRows !== candidate.rows.length ||
-    candidate.rows.length < 1 ||
-    candidate.rows.length > MAX_ROWS
-  )
-    return false;
+  if (candidate.totalRows !== candidate.rows.length || candidate.rows.length < 1 || candidate.rows.length > MAX_ROWS) return false;
   const ids = new Set<string>();
   return candidate.rows.every(row => {
     if (
@@ -312,36 +238,28 @@ function isProductInventoryParseResult(value: unknown): value is ProductInventor
       !row.productId ||
       row.productId.length > 128 ||
       ids.has(row.productId)
-    )
-      return false;
+    ) return false;
     ids.add(row.productId);
     for (const key of ['price', 'discountPrice', 'wholesalePrice'] as const) {
       const amount = row[key];
       if (
         amount !== undefined &&
-        (!Number.isFinite(amount) ||
-          amount <= 0 ||
-          amount > 99_999_999.99 ||
+        (!Number.isFinite(amount) || amount <= 0 || amount > 99_999_999.99 ||
           Math.abs(amount * 100 - Math.round(amount * 100)) > 0.000001)
-      )
-        return false;
+      ) return false;
     }
     for (const key of ['wholesaleMinQty', 'stockQuantity'] as const) {
       const quantity = row[key];
       if (
         quantity !== undefined &&
-        (!Number.isSafeInteger(quantity) ||
-          quantity < (key === 'stockQuantity' ? 0 : 1) ||
-          quantity > 1_000_000)
-      )
-        return false;
+        (!Number.isSafeInteger(quantity) || quantity < (key === 'stockQuantity' ? 0 : 1) || quantity > 1_000_000)
+      ) return false;
     }
     if (
       row.price !== undefined &&
       row.discountPrice !== undefined &&
       row.discountPrice >= row.price
-    )
-      return false;
+    ) return false;
     return (row.wholesalePrice === undefined) === (row.wholesaleMinQty === undefined);
   });
 }
@@ -434,22 +352,20 @@ function csvCell(value: unknown): string {
   return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
 }
 
-function productToCsvRow(
-  product: Pick<
-    Product,
-    | 'id'
-    | 'name'
-    | 'price'
-    | 'discountPrice'
-    | 'wholesalePrice'
-    | 'wholesaleMinQty'
-    | 'availability'
-    | 'stockQuantity'
-    | 'views'
-    | 'createdAt'
-    | 'updatedAt'
-  > & { category: { name: string; nameAr: string } }
-): string {
+function productToCsvRow(product: Pick<
+  Product,
+  | 'id'
+  | 'name'
+  | 'price'
+  | 'discountPrice'
+  | 'wholesalePrice'
+  | 'wholesaleMinQty'
+  | 'availability'
+  | 'stockQuantity'
+  | 'views'
+  | 'createdAt'
+  | 'updatedAt'
+> & { category: { name: string; nameAr: string } }): string {
   return [
     product.id,
     product.name,
@@ -463,9 +379,7 @@ function productToCsvRow(
     product.views,
     product.createdAt.toISOString(),
     product.updatedAt.toISOString(),
-  ]
-    .map(csvCell)
-    .join(',');
+  ].map(csvCell).join(',');
 }
 
 export async function* streamStoreProductsCsv(storeId: string): AsyncGenerator<string> {

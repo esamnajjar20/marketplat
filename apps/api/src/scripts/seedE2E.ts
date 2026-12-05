@@ -36,7 +36,7 @@ const prisma = new PrismaClient({
       url: buildPrismaDatabaseUrl(
         process.env.DATABASE_URL ?? '',
         Number(process.env.DB_CONNECTION_LIMIT ?? '1'),
-        Number(process.env.DB_POOL_TIMEOUT_SECONDS ?? '15')
+        Number(process.env.DB_POOL_TIMEOUT_SECONDS ?? '15'),
       ),
     },
   },

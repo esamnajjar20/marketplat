@@ -1,7 +1,4 @@
-import {
-  createRequestSchema,
-  submitOfferSchema,
-} from '../../src/modules/classifieds/requests/requests.validation';
+import { createRequestSchema, submitOfferSchema } from '../../src/modules/classifieds/requests/requests.validation';
 
 describe('requests.validation', () => {
   it('accepts a minimal valid SERVICE body without budgets', () => {
@@ -28,7 +25,7 @@ describe('requests.validation', () => {
           budgetMin: 3000,
           budgetMax: 1000,
         },
-      })
+      }),
     ).toThrow();
   });
 
@@ -41,7 +38,7 @@ describe('requests.validation', () => {
           title: 'Hi',
           description: 'Need a two bedroom apartment downtown',
         },
-      })
+      }),
     ).toThrow();
   });
 
@@ -61,54 +58,46 @@ describe('requests.validation', () => {
   });
 
   it('rejects MarketPlat Cloudinary URLs in attachedImages to prevent upload intent reuse by URL', () => {
-    expect(() =>
-      createRequestSchema.parse({
-        body: {
-          type: 'PRODUCT',
-          categoryId: 'cat_1',
-          title: 'Want a phone',
-          description: 'Looking for a used flagship phone',
-          attachedImages: [
-            'https://res.cloudinary.com/demo/image/upload/v123/classifieds/requests/mp_111111111111111111111111_22222222222222222222222222222222.webp',
-          ],
-        },
-      })
-    ).toThrow(/MarketPlat Cloudinary assets must be submitted as directImagePublicIds/);
+    expect(() => createRequestSchema.parse({
+      body: {
+        type: 'PRODUCT',
+        categoryId: 'cat_1',
+        title: 'Want a phone',
+        description: 'Looking for a used flagship phone',
+        attachedImages: [
+          'https://res.cloudinary.com/demo/image/upload/v123/classifieds/requests/mp_111111111111111111111111_22222222222222222222222222222222.webp',
+        ],
+      },
+    })).toThrow(/MarketPlat Cloudinary assets must be submitted as directImagePublicIds/);
   });
 
   it('rejects legacy request-upload URLs because they have no one-time intent to consume', () => {
-    expect(() =>
-      createRequestSchema.parse({
-        body: {
-          type: 'PRODUCT',
-          categoryId: 'cat_1',
-          title: 'Want a phone',
-          description: 'Looking for a used flagship phone',
-          attachedImages: [
-            'https://res.cloudinary.com/demo/image/upload/v123/classifieds/requests/legacy-random-asset.webp',
-          ],
-        },
-      })
-    ).toThrow(/MarketPlat Cloudinary assets must be submitted as directImagePublicIds/);
+    expect(() => createRequestSchema.parse({
+      body: {
+        type: 'PRODUCT',
+        categoryId: 'cat_1',
+        title: 'Want a phone',
+        description: 'Looking for a used flagship phone',
+        attachedImages: [
+          'https://res.cloudinary.com/demo/image/upload/v123/classifieds/requests/legacy-random-asset.webp',
+        ],
+      },
+    })).toThrow(/MarketPlat Cloudinary assets must be submitted as directImagePublicIds/);
   });
 
   it('caps direct image references for a request at five', () => {
-    const directImagePublicIds = Array.from(
-      { length: 6 },
-      (_, index) =>
-        `classifieds/requests/mp_111111111111111111111111_${String(index).padStart(32, '2')}`
+    const directImagePublicIds = Array.from({ length: 6 }, (_, index) =>
+      `classifieds/requests/mp_111111111111111111111111_${String(index).padStart(32, '2')}`
     );
-    expect(() =>
-      createRequestSchema.parse({
-        body: {
-          type: 'PRODUCT',
-          categoryId: 'cat_1',
-          title: 'Want a phone',
-          description: 'Looking for a used flagship phone',
-          directImagePublicIds,
-        },
-      })
-    ).toThrow();
+    expect(() => createRequestSchema.parse({
+      body: {
+        type: 'PRODUCT',
+        categoryId: 'cat_1',
+        title: 'Want a phone',
+        description: 'Looking for a used flagship phone',
+        directImagePublicIds,
+      },
+    })).toThrow();
   });
 
   it('accepts offer body with price only', () => {

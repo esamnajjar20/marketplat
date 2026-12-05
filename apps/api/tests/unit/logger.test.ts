@@ -41,7 +41,7 @@ describe('logger — webhook error reporter transport', () => {
       if (Date.now() - start > timeoutMs) {
         throw new Error('waitForCondition timed out');
       }
-      await new Promise(resolve => setTimeout(resolve, 5));
+      await new Promise((resolve) => setTimeout(resolve, 5));
     }
   }
 
@@ -101,7 +101,7 @@ describe('logger — webhook error reporter transport', () => {
 
     // Give any (incorrect) dispatch a fair chance to happen before
     // asserting it didn't.
-    await new Promise(resolve => setTimeout(resolve, 50));
+    await new Promise((resolve) => setTimeout(resolve, 50));
     expect(mockFetch).not.toHaveBeenCalled();
   });
 
@@ -155,7 +155,7 @@ describe('logger — Sentry error reporter transport', () => {
         const state = describeState ? `\nActual state: ${describeState()}` : '';
         throw new Error(`waitForCondition timed out${state}`);
       }
-      await new Promise(resolve => setTimeout(resolve, 5));
+      await new Promise((resolve) => setTimeout(resolve, 5));
     }
   }
 
@@ -179,7 +179,7 @@ describe('logger — Sentry error reporter transport', () => {
     const { logger } = require('../../src/shared/observability/logger');
     logger.error('something broke');
 
-    await new Promise(resolve => setTimeout(resolve, 50));
+    await new Promise((resolve) => setTimeout(resolve, 50));
     expect(Sentry.captureException).not.toHaveBeenCalled();
     expect(Sentry.captureMessage).not.toHaveBeenCalled();
   });
@@ -262,7 +262,7 @@ describe('logger — Sentry error reporter transport', () => {
     logger.info('just some info');
     logger.warn('just a warning');
 
-    await new Promise(resolve => setTimeout(resolve, 50));
+    await new Promise((resolve) => setTimeout(resolve, 50));
     expect(Sentry.captureException).not.toHaveBeenCalled();
     expect(Sentry.captureMessage).not.toHaveBeenCalled();
   });
@@ -291,9 +291,7 @@ describe('logger — Sentry error reporter transport', () => {
     logger.error('needs both destinations');
 
     await waitForCondition(
-      () =>
-        mockFetch.mock.calls.length > 0 &&
-        (Sentry.captureMessage as jest.Mock).mock.calls.length > 0
+      () => mockFetch.mock.calls.length > 0 && (Sentry.captureMessage as jest.Mock).mock.calls.length > 0,
     );
 
     expect(mockFetch).toHaveBeenCalledTimes(1);

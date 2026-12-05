@@ -33,14 +33,7 @@ jest.mock('../../src/modules/engagement/notifications', () => ({
   },
 }));
 jest.mock('../../src/config/env', () => ({
-  env: {
-    database: {
-      url: 'postgresql://test:test@localhost:5432/test',
-      connectionLimit: 5,
-      poolTimeoutSeconds: 10,
-      applicationName: 'test',
-    },
-    redisServices: {},
+  env: { database: { url: 'postgresql://test:test@localhost:5432/test', connectionLimit: 5, poolTimeoutSeconds: 10, applicationName: 'test' }, redisServices: {},
     cloudinary: { cloudName: 'demo' },
     ads: { maxPerUser: 50, imageLockTtlSeconds: 30 },
     locks: {
@@ -77,9 +70,7 @@ describe('AdsService.updateAd — FAV_AD_SOLD notification trigger (Gap #15)', (
     jest.clearAllMocks();
     (favoritesRepository.findUserIdsByAdId as jest.Mock).mockResolvedValue(['fav-user-1']);
     // the service now passes the (lazy) recipient-id promise; consume it like the real event does
-    (notificationEvents.onFavoritedAdSold as jest.Mock).mockImplementation(
-      async (ids: Promise<string[]>) => ({ count: (await ids).length })
-    );
+    (notificationEvents.onFavoritedAdSold as jest.Mock).mockImplementation(async (ids: Promise<string[]>) => ({ count: (await ids).length }));
   });
 
   it('fires for a plain ad with no SellerProfile (sellerProfileId null)', async () => {
@@ -103,9 +94,7 @@ describe('AdsService.updateAd — FAV_AD_SOLD notification trigger (Gap #15)', (
       'Old Title',
       'https://res.cloudinary.com/demo/image/upload/v1/ads/photo.jpg'
     );
-    await expect(
-      (notificationEvents.onFavoritedAdSold as jest.Mock).mock.calls[0][0]
-    ).resolves.toEqual(['fav-user-1']);
+    await expect((notificationEvents.onFavoritedAdSold as jest.Mock).mock.calls[0][0]).resolves.toEqual(['fav-user-1']);
   });
 
   it('fires for an ad with a SellerProfile, alongside the immediate sales counter', async () => {
@@ -129,9 +118,7 @@ describe('AdsService.updateAd — FAV_AD_SOLD notification trigger (Gap #15)', (
       'Old Title',
       'https://res.cloudinary.com/demo/image/upload/v1/ads/photo.jpg'
     );
-    await expect(
-      (notificationEvents.onFavoritedAdSold as jest.Mock).mock.calls[0][0]
-    ).resolves.toEqual(['fav-user-1']);
+    await expect((notificationEvents.onFavoritedAdSold as jest.Mock).mock.calls[0][0]).resolves.toEqual(['fav-user-1']);
   });
 
   it('does not fire when the ad is already SOLD (no real transition)', async () => {

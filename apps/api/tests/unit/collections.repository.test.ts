@@ -53,7 +53,7 @@ describe('collectionsRepository', () => {
     await collectionsRepository.findActiveByStoreId('s1');
     expect(prisma.storeCollection.findUnique).toHaveBeenCalled();
     expect(prisma.storeCollection.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { storeId: 's1', isActive: true } })
+      expect.objectContaining({ where: { storeId: 's1', isActive: true } }),
     );
   });
 
@@ -77,7 +77,9 @@ describe('collectionsRepository', () => {
   });
 
   it('membership helpers', async () => {
-    (prisma.storeCollectionProduct.findMany as jest.Mock).mockResolvedValue([{ productId: 'p1' }]);
+    (prisma.storeCollectionProduct.findMany as jest.Mock).mockResolvedValue([
+      { productId: 'p1' },
+    ]);
     (prisma.storeCollectionProduct.findUnique as jest.Mock).mockResolvedValue({ id: 'm1' });
     (prisma.storeCollectionProduct.create as jest.Mock).mockResolvedValue({});
     (prisma.storeCollectionProduct.delete as jest.Mock).mockResolvedValue({});
@@ -92,7 +94,7 @@ describe('collectionsRepository', () => {
     expect(prisma.storeCollectionProduct.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
         where: { collectionId: 'c1', product: { status: 'ACTIVE' } },
-      })
+      }),
     );
   });
 

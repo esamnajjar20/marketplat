@@ -180,10 +180,7 @@ function parseFollowedActivityPayload(value: unknown): FollowedActivityPayload {
   const data = payload.data;
   return {
     ...(payload as unknown as FollowedActivityPayload),
-    data:
-      data && typeof data === 'object' && !Array.isArray(data)
-        ? (data as Record<string, unknown>)
-        : {},
+    data: data && typeof data === 'object' && !Array.isArray(data) ? (data as Record<string, unknown>) : {},
   };
 }
 
@@ -251,30 +248,23 @@ function nullableString(value: unknown): string | null {
 function parseSavedSearchMatchScanPayload(value: unknown): SavedSearchMatchScanPayload {
   const payload = asRecord(value, 'Saved-search scan');
   const legacyAdId = typeof payload.adId === 'string' ? payload.adId : '';
-  const entityType =
-    payload.entityType === 'PRODUCT' || payload.entityType === 'SERVICE_LISTING'
-      ? payload.entityType
-      : 'AD';
-  const entityId =
-    typeof payload.entityId === 'string' && payload.entityId
-      ? payload.entityId
-      : entityType === 'PRODUCT'
-        ? typeof payload.productId === 'string'
-          ? payload.productId
-          : ''
-        : entityType === 'SERVICE_LISTING'
-          ? typeof payload.listingId === 'string'
-            ? payload.listingId
-            : ''
-          : legacyAdId;
-  const entityTitle =
-    typeof payload.entityTitle === 'string'
-      ? payload.entityTitle
-      : typeof payload.title === 'string'
-        ? payload.title
-        : typeof payload.adTitle === 'string'
-          ? payload.adTitle
-          : '';
+  const entityType = payload.entityType === 'PRODUCT' || payload.entityType === 'SERVICE_LISTING'
+    ? payload.entityType
+    : 'AD';
+  const entityId = typeof payload.entityId === 'string' && payload.entityId
+    ? payload.entityId
+    : entityType === 'PRODUCT'
+      ? (typeof payload.productId === 'string' ? payload.productId : '')
+      : entityType === 'SERVICE_LISTING'
+        ? (typeof payload.listingId === 'string' ? payload.listingId : '')
+        : legacyAdId;
+  const entityTitle = typeof payload.entityTitle === 'string'
+    ? payload.entityTitle
+    : typeof payload.title === 'string'
+      ? payload.title
+      : typeof payload.adTitle === 'string'
+        ? payload.adTitle
+        : '';
   if (
     !entityId ||
     !entityTitle ||
@@ -306,13 +296,10 @@ function parseSavedSearchMatchScanPayload(value: unknown): SavedSearchMatchScanP
 }
 
 /** Matches saved-searches.service's entity-specific predicates on an outbox snapshot. */
-function savedSearchMatchesEntity(
-  filtersJson: unknown,
-  entity: SavedSearchMatchScanPayload
-): boolean {
-  const filters = (
-    filtersJson && typeof filtersJson === 'object' && !Array.isArray(filtersJson) ? filtersJson : {}
-  ) as {
+function savedSearchMatchesEntity(filtersJson: unknown, entity: SavedSearchMatchScanPayload): boolean {
+  const filters = (filtersJson && typeof filtersJson === 'object' && !Array.isArray(filtersJson)
+    ? filtersJson
+    : {}) as {
     type?: string;
     q?: string;
     city?: string;
@@ -321,18 +308,16 @@ function savedSearchMatchesEntity(
     minPrice?: number;
     maxPrice?: number;
   };
-  const expectedType =
-    entity.entityType === 'PRODUCT'
-      ? 'products'
-      : entity.entityType === 'SERVICE_LISTING'
-        ? 'services'
-        : 'ads';
+  const expectedType = entity.entityType === 'PRODUCT'
+    ? 'products'
+    : entity.entityType === 'SERVICE_LISTING'
+      ? 'services'
+      : 'ads';
   // Rows saved before the `type` field existed default to Ad searches.
   if ((filters.type ?? 'ads') !== expectedType) return false;
   if (filters.q && !matchesSearchQuery([entity.title, entity.description], filters.q)) return false;
   if (entity.entityType === 'AD') {
-    if (filters.city && (entity.city ?? '').toLowerCase() !== filters.city.toLowerCase())
-      return false;
+    if (filters.city && (entity.city ?? '').toLowerCase() !== filters.city.toLowerCase()) return false;
     if (filters.categoryId && entity.categoryId !== filters.categoryId) return false;
     if (filters.condition && entity.condition !== filters.condition) return false;
   } else if (filters.categoryId && entity.categoryId !== filters.categoryId) {
@@ -588,13 +573,7 @@ async function publishOutboxEventNotificationsByEvent(
 ): Promise<void> {
   const state = await prisma.outboxEvent.findUnique({
     where: { id: eventId },
-    select: {
-      processedAt: true,
-      notificationsPublishedAt: true,
-      lockedBy: true,
-      notificationFanoutCursor: true,
-      notificationFanoutDeadLetterAt: true,
-    },
+    select: { processedAt: true, notificationsPublishedAt: true, lockedBy: true, notificationFanoutCursor: true, notificationFanoutDeadLetterAt: true },
   });
   if (!state || !state.processedAt) {
     throw new Error(`Outbox event ${eventId} is not committed for notification fan-out`);
@@ -646,9 +625,7 @@ async function publishOutboxEventNotificationsByEvent(
       data: { notificationFanoutCursor: cursor },
     });
     if (checkpoint.count !== 1) {
-      throw new Error(
-        `Outbox notification fan-out lease lost before cursor checkpoint (${eventId})`
-      );
+      throw new Error(`Outbox notification fan-out lease lost before cursor checkpoint (${eventId})`);
     }
     if (rows.length < BATCH_SIZE) break;
   }
@@ -768,14 +745,11 @@ async function scheduleOutboxNotificationFanoutRetry(
     RETURNING "id"
   `;
   if (updated.length !== 1) {
-    logger.warn(
-      'Outbox notification fan-out retry could not be scheduled because the lease was lost',
-      {
-        eventId,
-        workerId,
-        attempts,
-      }
-    );
+    logger.warn('Outbox notification fan-out retry could not be scheduled because the lease was lost', {
+      eventId,
+      workerId,
+      attempts,
+    });
     return;
   }
   if (deadLetter) {
@@ -844,91 +818,88 @@ async function processSavedSearchMatchEvent(
     await publishOutboxEventNotificationsByEvent(event.id, 'Saved-search', workerId);
     return;
   }
-  const processed = await prisma.$transaction(
-    async tx => {
-      if (!(await tryAcquireOutboxExecutionLock(tx, event.id))) return false;
-      const userIds = Array.from(new Set(payload.matches.map(match => match.userId)));
-      const allowed = new Set<string>();
-      // Keep preference reads bounded even if a valid saved-search event carries
-      // the maximum supported number of matches.
-      for (let offset = 0; offset < userIds.length; offset += 500) {
-        const users = await tx.user.findMany({
-          where: { id: { in: userIds.slice(offset, offset + 500) } },
-          select: { id: true, notificationPreferences: true },
-        });
-        for (const user of users) {
-          if (preferenceAllowsSavedSearch(user.notificationPreferences)) allowed.add(user.id);
-        }
-      }
-
-      const eligibleMatches = payload.matches.filter(match => allowed.has(match.userId));
-      const title = 'إعلان جديد يطابق بحثك المحفوظ';
-      for (let offset = 0; offset < eligibleMatches.length; offset += 500) {
-        const batch = eligibleMatches.slice(offset, offset + 500);
-        const inserted = batch.length
-          ? await tx.notification.createManyAndReturn({
-              data: batch.map(match => ({
-                userId: match.userId,
-                type: NotificationType.SAVED_SEARCH_MATCH,
-                title,
-                body: `\"${payload.adTitle}\" يطابق بحثك المحفوظ \"${match.label}\"`,
-                data: {
-                  adId: payload.adId,
-                  savedSearchId: match.savedSearchId,
-                } as Prisma.InputJsonValue,
-                idempotencyKey: `outbox:${event.id}:saved-search:${match.savedSearchId}:recipient:${match.userId}`,
-              })),
-              skipDuplicates: true,
-              select: { id: true, userId: true, type: true, title: true, body: true, data: true },
-            })
-          : [];
-        if (inserted.length) {
-          await tx.notificationPushDispatch.createMany({
-            data: inserted.map(row => {
-              const data = asPlainObject(row.data);
-              const savedSearchId = data?.savedSearchId ? String(data.savedSearchId) : event.id;
-              const pushPayload: PushPayload = {
-                title: row.title,
-                body: row.body,
-                url: data?.adId ? `/ads/${String(data.adId)}` : '/',
-                tag: `saved-search-${savedSearchId}`,
-                type: row.type,
-              };
-              return {
-                notificationId: row.id,
-                userId: row.userId,
-                payload: pushPayload as unknown as Prisma.InputJsonValue,
-                idempotencyKey: `notification-push:${row.id}`,
-              };
-            }),
-            skipDuplicates: true,
-          });
-        }
-      }
-
-      const searchIds = Array.from(new Set(payload.matches.map(match => match.savedSearchId)));
-      for (let offset = 0; offset < searchIds.length; offset += 500) {
-        await tx.savedSearch.updateMany({
-          where: { id: { in: searchIds.slice(offset, offset + 500) } },
-          data: { lastNotifiedAt: new Date() },
-        });
-      }
-      const acknowledged = await tx.outboxEvent.updateMany({
-        where: { id: event.id, lockedBy: workerId, processedAt: null },
-        data: {
-          processedAt: new Date(),
-          notificationsPublishedAt: null,
-          lockedAt: new Date(),
-          lockedBy: workerId,
-          lastError: null,
-        },
+  const processed = await prisma.$transaction(async tx => {
+    if (!(await tryAcquireOutboxExecutionLock(tx, event.id))) return false;
+    const userIds = Array.from(new Set(payload.matches.map(match => match.userId)));
+    const allowed = new Set<string>();
+    // Keep preference reads bounded even if a valid saved-search event carries
+    // the maximum supported number of matches.
+    for (let offset = 0; offset < userIds.length; offset += 500) {
+      const users = await tx.user.findMany({
+        where: { id: { in: userIds.slice(offset, offset + 500) } },
+        select: { id: true, notificationPreferences: true },
       });
-      if (acknowledged.count !== 1)
-        throw new Error('Outbox lease lost before saved-search acknowledgement');
-      return true;
-    },
-    { maxWait: 10_000, timeout: 120_000 }
-  );
+      for (const user of users) {
+        if (preferenceAllowsSavedSearch(user.notificationPreferences)) allowed.add(user.id);
+      }
+    }
+
+    const eligibleMatches = payload.matches.filter(match => allowed.has(match.userId));
+    const title = 'إعلان جديد يطابق بحثك المحفوظ';
+    for (let offset = 0; offset < eligibleMatches.length; offset += 500) {
+      const batch = eligibleMatches.slice(offset, offset + 500);
+      const inserted = batch.length
+        ? await tx.notification.createManyAndReturn({
+            data: batch.map(match => ({
+              userId: match.userId,
+              type: NotificationType.SAVED_SEARCH_MATCH,
+              title,
+              body: `\"${payload.adTitle}\" يطابق بحثك المحفوظ \"${match.label}\"`,
+              data: {
+                adId: payload.adId,
+                savedSearchId: match.savedSearchId,
+              } as Prisma.InputJsonValue,
+              idempotencyKey: `outbox:${event.id}:saved-search:${match.savedSearchId}:recipient:${match.userId}`,
+            })),
+            skipDuplicates: true,
+            select: { id: true, userId: true, type: true, title: true, body: true, data: true },
+          })
+        : [];
+      if (inserted.length) {
+        await tx.notificationPushDispatch.createMany({
+          data: inserted.map(row => {
+            const data = asPlainObject(row.data);
+            const savedSearchId = data?.savedSearchId ? String(data.savedSearchId) : event.id;
+            const pushPayload: PushPayload = {
+              title: row.title,
+              body: row.body,
+              url: data?.adId ? `/ads/${String(data.adId)}` : '/',
+              tag: `saved-search-${savedSearchId}`,
+              type: row.type,
+            };
+            return {
+              notificationId: row.id,
+              userId: row.userId,
+              payload: pushPayload as unknown as Prisma.InputJsonValue,
+              idempotencyKey: `notification-push:${row.id}`,
+            };
+          }),
+          skipDuplicates: true,
+        });
+      }
+    }
+
+    const searchIds = Array.from(new Set(payload.matches.map(match => match.savedSearchId)));
+    for (let offset = 0; offset < searchIds.length; offset += 500) {
+      await tx.savedSearch.updateMany({
+        where: { id: { in: searchIds.slice(offset, offset + 500) } },
+        data: { lastNotifiedAt: new Date() },
+      });
+    }
+    const acknowledged = await tx.outboxEvent.updateMany({
+      where: { id: event.id, lockedBy: workerId, processedAt: null },
+      data: {
+        processedAt: new Date(),
+        notificationsPublishedAt: null,
+        lockedAt: new Date(),
+        lockedBy: workerId,
+        lastError: null,
+      },
+    });
+    if (acknowledged.count !== 1)
+      throw new Error('Outbox lease lost before saved-search acknowledgement');
+    return true;
+  }, { maxWait: 10_000, timeout: 120_000 });
 
   if (processed) await publishOutboxEventNotificationsByEvent(event.id, 'Saved-search', workerId);
 }
@@ -960,9 +931,7 @@ async function tryExecuteSavedSearchScanPageInGo(
     if (response.ok) {
       const result: unknown = await response.json().catch(() => undefined);
       if (
-        result &&
-        typeof result === 'object' &&
-        !Array.isArray(result) &&
+        result && typeof result === 'object' && !Array.isArray(result) &&
         (result as Record<string, unknown>).eventId === event.id &&
         (result as Record<string, unknown>).eventType === event.eventType &&
         typeof (result as Record<string, unknown>).processed === 'boolean'
@@ -1000,7 +969,9 @@ async function processSavedSearchMatchScanEvent(
   workerId: string,
   allowGoExecution = true
 ): Promise<void> {
-  const goPage = allowGoExecution ? await tryExecuteSavedSearchScanPageInGo(event, workerId) : null;
+  const goPage = allowGoExecution
+    ? await tryExecuteSavedSearchScanPageInGo(event, workerId)
+    : null;
   if (goPage === 'continued') return; // Go committed one page and released the lease; a later worker pass resumes it.
   if (goPage === 'completed') {
     await publishOutboxEventNotificationsByEvent(event.id, 'Saved-search scan', workerId);
@@ -1008,132 +979,123 @@ async function processSavedSearchMatchScanEvent(
   }
 
   while (true) {
-    const result = await prisma.$transaction(
-      async tx => {
-        const current = await tx.outboxEvent.findFirst({
-          where: { id: event.id, lockedBy: workerId, processedAt: null },
-          select: { payload: true },
-        });
-        if (!current) return { owned: false, complete: true };
+    const result = await prisma.$transaction(async tx => {
+      const current = await tx.outboxEvent.findFirst({
+        where: { id: event.id, lockedBy: workerId, processedAt: null },
+        select: { payload: true },
+      });
+      if (!current) return { owned: false, complete: true };
 
-        const payload = parseSavedSearchMatchScanPayload(current.payload);
-        const snapshotAt = new Date(payload.snapshotAt);
-        const searches = await tx.savedSearch.findMany({
-          where: {
-            createdAt: { lte: snapshotAt },
-            ...(payload.cursor ? { id: { gt: payload.cursor } } : {}),
-          },
-          orderBy: { id: 'asc' },
-          take: 500,
-          select: { id: true, userId: true, label: true, filters: true },
+      const payload = parseSavedSearchMatchScanPayload(current.payload);
+      const snapshotAt = new Date(payload.snapshotAt);
+      const searches = await tx.savedSearch.findMany({
+        where: {
+          createdAt: { lte: snapshotAt },
+          ...(payload.cursor ? { id: { gt: payload.cursor } } : {}),
+        },
+        orderBy: { id: 'asc' },
+        take: 500,
+        select: { id: true, userId: true, label: true, filters: true },
+      });
+      const matching = searches.filter(
+        search => search.userId !== payload.ownerUserId && savedSearchMatchesEntity(search.filters, payload)
+      );
+
+      if (matching.length > 0) {
+        const userIds = Array.from(new Set(matching.map(search => search.userId)));
+        const users = await tx.user.findMany({
+          where: { id: { in: userIds } },
+          select: { id: true, notificationPreferences: true },
         });
-        const matching = searches.filter(
-          search =>
-            search.userId !== payload.ownerUserId &&
-            savedSearchMatchesEntity(search.filters, payload)
+        const allowed = new Set(
+          users.filter(user => preferenceAllowsSavedSearch(user.notificationPreferences)).map(user => user.id)
         );
-
-        if (matching.length > 0) {
-          const userIds = Array.from(new Set(matching.map(search => search.userId)));
-          const users = await tx.user.findMany({
-            where: { id: { in: userIds } },
-            select: { id: true, notificationPreferences: true },
-          });
-          const allowed = new Set(
-            users
-              .filter(user => preferenceAllowsSavedSearch(user.notificationPreferences))
-              .map(user => user.id)
-          );
-          const eligible = matching.filter(search => allowed.has(search.userId));
-          const inserted = eligible.length
-            ? await tx.notification.createManyAndReturn({
-                data: eligible.map(search => ({
-                  userId: search.userId,
-                  type: NotificationType.SAVED_SEARCH_MATCH,
-                  title:
-                    payload.entityType === 'PRODUCT'
-                      ? 'منتج جديد يطابق بحثك المحفوظ'
-                      : payload.entityType === 'SERVICE_LISTING'
-                        ? 'خدمة جديدة تطابق بحثك المحفوظ'
-                        : 'إعلان جديد يطابق بحثك المحفوظ',
-                  body: `"${payload.entityTitle}" يطابق بحثك المحفوظ "${search.label}"`,
-                  data: {
-                    ...(payload.entityType === 'PRODUCT'
-                      ? { productId: payload.entityId }
-                      : payload.entityType === 'SERVICE_LISTING'
-                        ? { listingId: payload.entityId }
-                        : { adId: payload.entityId }),
-                    savedSearchId: search.id,
-                  } as Prisma.InputJsonValue,
-                  idempotencyKey: `outbox:${event.id}:saved-search:${search.id}:recipient:${search.userId}`,
-                })),
-                skipDuplicates: true,
-                select: { id: true, userId: true, type: true, title: true, body: true, data: true },
-              })
-            : [];
-
-          if (inserted.length > 0) {
-            await tx.notificationPushDispatch.createMany({
-              data: inserted.map(row => {
-                const data = asPlainObject(row.data);
-                const savedSearchId = data?.savedSearchId ? String(data.savedSearchId) : event.id;
-                const entityPath = data?.productId
-                  ? `/products/${String(data.productId)}`
-                  : data?.listingId
-                    ? `/services/${String(data.listingId)}`
-                    : data?.adId
-                      ? `/ads/${String(data.adId)}`
-                      : '/';
-                const pushPayload: PushPayload = {
-                  title: row.title,
-                  body: row.body,
-                  url: entityPath,
-                  tag: `saved-search-${savedSearchId}`,
-                  type: row.type,
-                };
-                return {
-                  notificationId: row.id,
-                  userId: row.userId,
-                  payload: pushPayload as unknown as Prisma.InputJsonValue,
-                  idempotencyKey: `notification-push:${row.id}`,
-                };
-              }),
+        const eligible = matching.filter(search => allowed.has(search.userId));
+        const inserted = eligible.length
+          ? await tx.notification.createManyAndReturn({
+              data: eligible.map(search => ({
+                userId: search.userId,
+                type: NotificationType.SAVED_SEARCH_MATCH,
+                title: payload.entityType === 'PRODUCT'
+                  ? 'منتج جديد يطابق بحثك المحفوظ'
+                  : payload.entityType === 'SERVICE_LISTING'
+                    ? 'خدمة جديدة تطابق بحثك المحفوظ'
+                    : 'إعلان جديد يطابق بحثك المحفوظ',
+                body: `"${payload.entityTitle}" يطابق بحثك المحفوظ "${search.label}"`,
+                data: {
+                  ...(payload.entityType === 'PRODUCT'
+                    ? { productId: payload.entityId }
+                    : payload.entityType === 'SERVICE_LISTING'
+                      ? { listingId: payload.entityId }
+                      : { adId: payload.entityId }),
+                  savedSearchId: search.id,
+                } as Prisma.InputJsonValue,
+                idempotencyKey: `outbox:${event.id}:saved-search:${search.id}:recipient:${search.userId}`,
+              })),
               skipDuplicates: true,
-            });
-          }
+              select: { id: true, userId: true, type: true, title: true, body: true, data: true },
+            })
+          : [];
 
-          // Preserve the established behavior: a matching search is marked as
-          // considered even when the recipient has opted out of this notification.
-          await tx.savedSearch.updateMany({
-            where: { id: { in: matching.map(search => search.id) } },
-            data: { lastNotifiedAt: new Date() },
+        if (inserted.length > 0) {
+          await tx.notificationPushDispatch.createMany({
+            data: inserted.map(row => {
+              const data = asPlainObject(row.data);
+              const savedSearchId = data?.savedSearchId ? String(data.savedSearchId) : event.id;
+              const entityPath = data?.productId
+                ? `/products/${String(data.productId)}`
+                : data?.listingId
+                  ? `/services/${String(data.listingId)}`
+                  : data?.adId
+                    ? `/ads/${String(data.adId)}`
+                    : '/';
+              const pushPayload: PushPayload = {
+                title: row.title,
+                body: row.body,
+                url: entityPath,
+                tag: `saved-search-${savedSearchId}`,
+                type: row.type,
+              };
+              return {
+                notificationId: row.id,
+                userId: row.userId,
+                payload: pushPayload as unknown as Prisma.InputJsonValue,
+                idempotencyKey: `notification-push:${row.id}`,
+              };
+            }),
+            skipDuplicates: true,
           });
         }
 
-        const complete = searches.length < 500;
-        const nextPayload: SavedSearchMatchScanPayload = {
-          ...payload,
-          cursor: searches.length ? searches[searches.length - 1]!.id : payload.cursor,
-        };
-        const update = await tx.outboxEvent.updateMany({
-          where: { id: event.id, lockedBy: workerId, processedAt: null },
-          data: complete
-            ? {
-                payload: nextPayload as unknown as Prisma.InputJsonValue,
-                processedAt: new Date(),
-                notificationsPublishedAt: null,
-                lockedAt: new Date(),
-                lockedBy: workerId,
-                lastError: null,
-              }
-            : { payload: nextPayload as unknown as Prisma.InputJsonValue },
+        // Preserve the established behavior: a matching search is marked as
+        // considered even when the recipient has opted out of this notification.
+        await tx.savedSearch.updateMany({
+          where: { id: { in: matching.map(search => search.id) } },
+          data: { lastNotifiedAt: new Date() },
         });
-        if (update.count !== 1)
-          throw new Error('Saved-search scan outbox lease was lost before checkpoint');
-        return { owned: true, complete };
-      },
-      { maxWait: 10_000, timeout: 30_000 }
-    );
+      }
+
+      const complete = searches.length < 500;
+      const nextPayload: SavedSearchMatchScanPayload = {
+        ...payload,
+        cursor: searches.length ? searches[searches.length - 1]!.id : payload.cursor,
+      };
+      const update = await tx.outboxEvent.updateMany({
+        where: { id: event.id, lockedBy: workerId, processedAt: null },
+        data: complete
+          ? {
+              payload: nextPayload as unknown as Prisma.InputJsonValue,
+              processedAt: new Date(),
+              notificationsPublishedAt: null,
+              lockedAt: new Date(),
+              lockedBy: workerId,
+              lastError: null,
+            }
+          : { payload: nextPayload as unknown as Prisma.InputJsonValue },
+      });
+      if (update.count !== 1) throw new Error('Saved-search scan outbox lease was lost before checkpoint');
+      return { owned: true, complete };
+    }, { maxWait: 10_000, timeout: 30_000 });
 
     if (!result.owned) return;
     if (result.complete) {
@@ -1415,19 +1377,15 @@ async function processFollowedActivityEvent(
     await publishOutboxEventNotificationsByEvent(event.id, 'Followed-activity', workerId);
     return;
   }
-  const processed = await prisma.$transaction(
-    async tx => {
-      if (!(await tryAcquireOutboxExecutionLock(tx, event.id))) return false;
-      const targetPredicate = Prisma.join(
-        payload.targets.map(
-          target =>
-            Prisma.sql`("targetType" = ${target.targetType} AND "targetId" = ${target.targetId})`
-        ),
-        ' OR '
-      );
-      let cursor: string | undefined;
-      while (true) {
-        const followers = await tx.$queryRaw<Array<{ followerId: string }>>`
+  const processed = await prisma.$transaction(async tx => {
+    if (!(await tryAcquireOutboxExecutionLock(tx, event.id))) return false;
+    const targetPredicate = Prisma.join(
+      payload.targets.map(target => Prisma.sql`("targetType" = ${target.targetType} AND "targetId" = ${target.targetId})`),
+      ' OR ',
+    );
+    let cursor: string | undefined;
+    while (true) {
+      const followers = await tx.$queryRaw<Array<{ followerId: string }>>`
         SELECT DISTINCT "followerId"
         FROM "follows"
         WHERE (${targetPredicate})
@@ -1435,71 +1393,68 @@ async function processFollowedActivityEvent(
         ORDER BY "followerId" ASC
         LIMIT 500
       `;
-        if (followers.length === 0) break;
-        cursor = followers[followers.length - 1].followerId;
-        const candidateIds = followers.map(row => row.followerId);
-        const users = await tx.user.findMany({
-          where: { id: { in: candidateIds } },
-          select: { id: true, notificationPreferences: true },
-        });
-        const allowedIds = users
-          .filter(user => preferenceAllowsFollowUpdates(user.notificationPreferences))
-          .map(user => user.id);
+      if (followers.length === 0) break;
+      cursor = followers[followers.length - 1].followerId;
+      const candidateIds = followers.map(row => row.followerId);
+      const users = await tx.user.findMany({
+        where: { id: { in: candidateIds } },
+        select: { id: true, notificationPreferences: true },
+      });
+      const allowedIds = users
+        .filter(user => preferenceAllowsFollowUpdates(user.notificationPreferences))
+        .map(user => user.id);
 
-        // Each insert and push-dispatch write is capped at 500 rows. The whole
-        // event and acknowledgement still share one transaction for retry safety.
-        const inserted = allowedIds.length
-          ? await tx.notification.createManyAndReturn({
-              data: allowedIds.map(userId => ({
-                userId,
-                type: payload.type,
-                title: payload.title,
-                body: payload.body,
-                data: payload.data as Prisma.InputJsonValue,
-                idempotencyKey: `outbox:${event.id}:recipient:${userId}`,
-              })),
-              skipDuplicates: true,
-              select: { id: true, userId: true, type: true, title: true, body: true, data: true },
-            })
-          : [];
-        if (inserted.length) {
-          await tx.notificationPushDispatch.createMany({
-            data: inserted.map(row => ({
-              notificationId: row.id,
-              userId: row.userId,
-              payload: {
-                title: row.title,
-                body: row.body,
-                url: '/?feed=following',
-                tag: `followed-activity-${event.aggregateId}`,
-                type: row.type,
-              } as unknown as Prisma.InputJsonValue,
-              idempotencyKey: `notification-push:${row.id}`,
+      // Each insert and push-dispatch write is capped at 500 rows. The whole
+      // event and acknowledgement still share one transaction for retry safety.
+      const inserted = allowedIds.length
+        ? await tx.notification.createManyAndReturn({
+            data: allowedIds.map(userId => ({
+              userId,
+              type: payload.type,
+              title: payload.title,
+              body: payload.body,
+              data: payload.data as Prisma.InputJsonValue,
+              idempotencyKey: `outbox:${event.id}:recipient:${userId}`,
             })),
             skipDuplicates: true,
-          });
-        }
-        if (followers.length < 500) break;
+            select: { id: true, userId: true, type: true, title: true, body: true, data: true },
+          })
+        : [];
+      if (inserted.length) {
+        await tx.notificationPushDispatch.createMany({
+          data: inserted.map(row => ({
+            notificationId: row.id,
+            userId: row.userId,
+            payload: {
+              title: row.title,
+              body: row.body,
+              url: '/?feed=following',
+              tag: `followed-activity-${event.aggregateId}`,
+              type: row.type,
+            } as unknown as Prisma.InputJsonValue,
+            idempotencyKey: `notification-push:${row.id}`,
+          })),
+          skipDuplicates: true,
+        });
       }
-      const acknowledged = await tx.outboxEvent.updateMany({
-        where: { id: event.id, lockedBy: workerId, processedAt: null },
-        data: {
-          processedAt: new Date(),
-          notificationsPublishedAt: null,
-          lockedAt: new Date(),
-          lockedBy: workerId,
-          lastError: null,
-        },
-      });
-      if (acknowledged.count !== 1)
-        throw new Error('Outbox lease lost before notification acknowledgement');
-      return true;
-    },
-    { maxWait: 10_000, timeout: 120_000 }
-  );
+      if (followers.length < 500) break;
+    }
+    const acknowledged = await tx.outboxEvent.updateMany({
+      where: { id: event.id, lockedBy: workerId, processedAt: null },
+      data: {
+        processedAt: new Date(),
+        notificationsPublishedAt: null,
+        lockedAt: new Date(),
+        lockedBy: workerId,
+        lastError: null,
+      },
+    });
+    if (acknowledged.count !== 1)
+      throw new Error('Outbox lease lost before notification acknowledgement');
+    return true;
+  }, { maxWait: 10_000, timeout: 120_000 });
 
-  if (processed)
-    await publishOutboxEventNotificationsByEvent(event.id, 'Followed-activity', workerId);
+  if (processed) await publishOutboxEventNotificationsByEvent(event.id, 'Followed-activity', workerId);
 }
 
 interface NotificationPushDispatchRow {
@@ -1515,12 +1470,7 @@ function parsePushDispatchPayload(value: unknown): PushPayload {
     throw new Error('Notification push dispatch payload must be an object');
   }
   const payload = value as Record<string, unknown>;
-  if (
-    typeof payload.title !== 'string' ||
-    !payload.title ||
-    typeof payload.body !== 'string' ||
-    payload.body.length > 500
-  ) {
+  if (typeof payload.title !== 'string' || !payload.title || typeof payload.body !== 'string' || payload.body.length > 500) {
     throw new Error('Notification push dispatch payload is missing title/body');
   }
   for (const key of ['url', 'tag', 'image', 'type'] as const) {
@@ -2207,11 +2157,7 @@ async function reportOutboxHealth(): Promise<void> {
       },
     }),
     prisma.outboxEvent.count({
-      where: {
-        processedAt: { not: null },
-        notificationsPublishedAt: null,
-        notificationFanoutDeadLetterAt: { not: null },
-      },
+      where: { processedAt: { not: null }, notificationsPublishedAt: null, notificationFanoutDeadLetterAt: { not: null } },
     }),
     prisma.outboxEvent.count({
       where: { processedAt: null, deadLetterAt: null, attempts: { gte: HIGH_ATTEMPT_THRESHOLD } },
@@ -2435,12 +2381,7 @@ export async function processOutboxBatch(
         // waiting for the 120-second lease to expire.
         const state = await prisma.outboxEvent.findUnique({
           where: { id: event.id },
-          select: {
-            processedAt: true,
-            notificationsPublishedAt: true,
-            lockedBy: true,
-            notificationFanoutAttempts: true,
-          },
+          select: { processedAt: true, notificationsPublishedAt: true, lockedBy: true, notificationFanoutAttempts: true },
         });
         if (
           state?.processedAt &&

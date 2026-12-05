@@ -20,6 +20,7 @@ jest.mock('../../src/config/prisma', () => ({
 const mockTx = { product: { create: jest.fn() } } as any;
 const storeId = 'store-1';
 
+
 describe('productsRepository', () => {
   beforeEach(() => jest.clearAllMocks());
 
@@ -105,15 +106,13 @@ describe('productsRepository', () => {
       (prisma.product.findUnique as jest.Mock).mockResolvedValue(null);
       await productsRepository.findPublicDetailById('product-1');
       expect(prisma.product.findUnique).toHaveBeenCalledWith({
-        where: { id: 'product-1' },
-        include: productPublicDetailWithRelations,
+        where: { id: 'product-1' }, include: productPublicDetailWithRelations,
       });
       expect(productPublicDetailWithRelations.store.include.sellerProfile).toEqual({
         include: { user: { select: { isActive: true } } },
       });
       expect(productPublicDetailWithRelations.promotions).toEqual({
-        where: { status: { in: ['SCHEDULED', 'ACTIVE'] } },
-        take: 1,
+        where: { status: { in: ['SCHEDULED', 'ACTIVE'] } }, take: 1,
       });
     });
 
@@ -260,10 +259,7 @@ describe('productsRepository', () => {
     });
 
     it('constrains results to the full-text-search matching ids (no ILIKE OR)', async () => {
-      (prisma.$queryRaw as jest.Mock).mockResolvedValueOnce([
-        { id: 'product-1' },
-        { id: 'product-2' },
-      ]);
+      (prisma.$queryRaw as jest.Mock).mockResolvedValueOnce([{ id: 'product-1' }, { id: 'product-2' }]);
       await productsRepository.findMany({ search: 'phone' } as any);
       expect(prisma.$queryRaw).toHaveBeenCalledTimes(1);
       const call = (prisma.product.findMany as jest.Mock).mock.calls[0][0];
@@ -298,11 +294,7 @@ describe('productsRepository', () => {
         categoryId: 'cat-1',
         storeId: 'store-1',
         availability: 'OUT_OF_STOCK',
-        store: {
-          status: 'ACTIVE',
-          sellerProfile: { suspended: false, user: { isActive: true } },
-          city: 'Gaza',
-        },
+        store: { status: 'ACTIVE', sellerProfile: { suspended: false, user: { isActive: true } }, city: 'Gaza' },
         price: { gte: 50, lte: 200 },
         id: { in: ['product-1'] },
       });

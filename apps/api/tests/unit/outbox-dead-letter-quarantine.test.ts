@@ -4,13 +4,7 @@ import { join } from 'node:path';
 describe('outbox bounded retry quarantine', () => {
   const source = readFileSync(join(__dirname, '../../src/shared/outbox/outbox.worker.ts'), 'utf8');
   const schema = readFileSync(join(__dirname, '../../prisma/schema.prisma'), 'utf8');
-  const migration = readFileSync(
-    join(
-      __dirname,
-      '../../prisma/migrations/20261011140000_outbox_dead_letter_quarantine/migration.sql'
-    ),
-    'utf8'
-  );
+  const migration = readFileSync(join(__dirname, '../../prisma/migrations/20261011140000_outbox_dead_letter_quarantine/migration.sql'), 'utf8');
 
   it('quarantines repeatedly failing events only while the worker still owns the lease', () => {
     expect(source).toContain('const MAX_PROCESSING_ATTEMPTS = 25;');

@@ -73,9 +73,7 @@ describe('authController', () => {
       const req = mockRequest({ body: validRegisterBody });
       const res = mockResponse();
       const next = mockNext();
-      (authService.register as jest.Mock).mockRejectedValue(
-        new BadRequestError('Email already in use')
-      );
+      (authService.register as jest.Mock).mockRejectedValue(new BadRequestError('Email already in use'));
 
       await authController.register(req, res, next);
 
@@ -160,9 +158,7 @@ describe('authController', () => {
       const res = mockResponse();
       const next = mockNext();
       (authCookies.getRefreshTokenFromCookie as jest.Mock).mockReturnValue('stale-token');
-      (authService.refresh as jest.Mock).mockRejectedValue(
-        new UnauthorizedError('Session expired. Please login again')
-      );
+      (authService.refresh as jest.Mock).mockRejectedValue(new UnauthorizedError('Session expired. Please login again'));
 
       await authController.refresh(req, res, next);
 
@@ -215,12 +211,7 @@ describe('authController', () => {
 
       await authController.logout(req, res, next);
 
-      expect(authService.logout).toHaveBeenCalledWith(
-        'user-1',
-        'session-1',
-        'access-token-1',
-        '1.2.3.4'
-      );
+      expect(authService.logout).toHaveBeenCalledWith('user-1', 'session-1', 'access-token-1', '1.2.3.4');
       expect(authCookies.clearRefreshTokenCookie).toHaveBeenCalledWith(res);
       expect(authCookies.clearCsrfCookie).toHaveBeenCalledWith(res);
       expect(authCookies.clearSessionHintCookie).toHaveBeenCalledWith(res);
@@ -267,9 +258,7 @@ describe('authController', () => {
       await authController.getSessions(req, res, next);
 
       expect(res.status).toHaveBeenCalledWith(200);
-      expect(res.json).toHaveBeenCalledWith(
-        expect.objectContaining({ success: true, data: sessions })
-      );
+      expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ success: true, data: sessions }));
     });
 
     it('calls next(error) when unauthenticated', async () => {
@@ -326,9 +315,7 @@ describe('authController', () => {
       const res = mockResponse();
       const next = mockNext();
       const { NotFoundError } = require('../../src/shared/errors/NotFoundError');
-      (authService.revokeSession as jest.Mock).mockRejectedValue(
-        new NotFoundError('Session not found')
-      );
+      (authService.revokeSession as jest.Mock).mockRejectedValue(new NotFoundError('Session not found'));
 
       await authController.revokeSession(req, res, next);
 

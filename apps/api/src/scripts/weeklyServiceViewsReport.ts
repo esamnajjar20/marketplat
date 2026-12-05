@@ -36,24 +36,10 @@ async function main(): Promise<void> {
     lockId: LOCK_ID,
     validateResult: isResult,
     runExpressFallback: tx => runWeeklyViewsExpressFallback(tx, 'services'),
-    onGoSuccess: result =>
-      notificationDispatcher.publishDurable(
-        prisma,
-        result.notificationIds,
-        'weekly-service-views Go worker'
-      ),
+    onGoSuccess: result => notificationDispatcher.publishDurable(prisma, result.notificationIds, 'weekly-service-views Go worker'),
     onExpressFallbackSuccess: result => {
-      if (
-        result &&
-        typeof result === 'object' &&
-        'notificationIds' in result &&
-        Array.isArray(result.notificationIds)
-      ) {
-        return notificationDispatcher.publishDurable(
-          prisma,
-          result.notificationIds as string[],
-          'weekly-service-views Express fallback'
-        );
+      if (result && typeof result === 'object' && 'notificationIds' in result && Array.isArray(result.notificationIds)) {
+        return notificationDispatcher.publishDurable(prisma, result.notificationIds as string[], 'weekly-service-views Express fallback');
       }
     },
   });

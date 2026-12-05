@@ -80,9 +80,7 @@ describe('auth.validation', () => {
 
   describe('forgotPasswordSchema', () => {
     it('accepts a valid email', () => {
-      expect(() =>
-        forgotPasswordSchema.parse({ body: { email: 'test@example.com' } })
-      ).not.toThrow();
+      expect(() => forgotPasswordSchema.parse({ body: { email: 'test@example.com' } })).not.toThrow();
     });
 
     it('rejects an invalid email format', () => {

@@ -1,8 +1,4 @@
-import {
-  createAdSchema,
-  updateAdSchema,
-  getAdsSchema,
-} from '../../src/modules/classifieds/ads/ads.validation';
+import { createAdSchema, updateAdSchema, getAdsSchema } from '../../src/modules/classifieds/ads/ads.validation';
 
 /**
  * the core bug: isNegotiable used plain z.boolean(),
@@ -32,7 +28,7 @@ describe('createAdSchema — isNegotiable (FIX INTEG-05)', () => {
   it('accepts the string "false" and parses it as boolean false — NOT true', () => {
     const result = createAdSchema.safeParse({ body: { ...baseBody, isNegotiable: 'false' } });
     expect(result.success).toBe(true);
-    // The exact regression a naive z.coerce.boolean()
+    // The exact regression a naive z.coerce.boolean() 
     // reintroduce: any non-empty string (including "false") is
     // JS-truthy, so a coerce-based silently flip this to true.
     if (result.success) expect(result.data.body.isNegotiable).toBe(false);

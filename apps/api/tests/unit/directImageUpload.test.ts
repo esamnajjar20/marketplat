@@ -54,9 +54,7 @@ describe('direct image upload intent lifecycle', () => {
     } as any;
     const ids = ['image-a', 'image-b'];
 
-    await expect(
-      consumeDirectImageUploadIntents(tx, 'user-1', 'ads', ids)
-    ).resolves.toBeUndefined();
+    await expect(consumeDirectImageUploadIntents(tx, 'user-1', 'ads', ids)).resolves.toBeUndefined();
     expect(tx.directUploadIntent.updateMany).toHaveBeenCalledWith({
       where: {
         publicId: { in: ids },
@@ -88,6 +86,7 @@ describe('direct image upload intent lifecycle', () => {
     expect(tx.directUploadIntent.updateMany).not.toHaveBeenCalled();
   });
 
+
   it('enforces the five-image request cap in the transactional consumer', async () => {
     const tx = { directUploadIntent: { updateMany: jest.fn() } } as any;
     const sixIds = Array.from({ length: 6 }, (_, index) => `request-image-${index}`);
@@ -113,9 +112,7 @@ describe('direct image upload intent lifecycle', () => {
   });
 
   it('caps request image intents at five', async () => {
-    await expect(createDirectImageUploadIntents('user-1', 'requests', 6)).rejects.toBeInstanceOf(
-      BadRequestError
-    );
+    await expect(createDirectImageUploadIntents('user-1', 'requests', 6)).rejects.toBeInstanceOf(BadRequestError);
     expect(prisma.directUploadIntent.createMany).not.toHaveBeenCalled();
   });
 });

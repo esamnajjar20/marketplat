@@ -50,9 +50,7 @@ describe('AuthService — extended', () => {
     (tokenStore.deleteAllRefreshTokens as jest.Mock).mockResolvedValue(undefined);
     (tokenStore.blacklistAccessToken as jest.Mock).mockResolvedValue(undefined);
     (tokenStore.getSessionMetadata as jest.Mock).mockResolvedValue({ createdAt: Date.now() });
-    (tokenStore.getAllSessions as jest.Mock).mockResolvedValue([
-      { sessionId: 'session-1', isCurrent: true },
-    ]);
+    (tokenStore.getAllSessions as jest.Mock).mockResolvedValue([{ sessionId: 'session-1', isCurrent: true }]);
     (userCache.invalidate as jest.Mock).mockResolvedValue(undefined);
     // BUGFIX (found during a post-implementation code audit):
     // authService.refresh() now checks userCache.getOrFetch(...).isActive
@@ -188,9 +186,7 @@ describe('AuthService — extended', () => {
   describe('revokeSession', () => {
     it('throws when session not found', async () => {
       (tokenStore.getSessionMetadata as jest.Mock).mockResolvedValue(null);
-      await expect(authService.revokeSession('user-123', 'missing-session')).rejects.toThrow(
-        NotFoundError
-      );
+      await expect(authService.revokeSession('user-123', 'missing-session')).rejects.toThrow(NotFoundError);
     });
 
     it('deletes session when found', async () => {

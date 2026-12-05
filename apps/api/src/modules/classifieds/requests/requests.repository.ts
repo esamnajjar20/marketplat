@@ -24,7 +24,10 @@ const requestDetailInclude = Prisma.validator<Prisma.RequestInclude>()({
           status: { not: 'WITHDRAWN' },
           offerer: {
             isActive: true,
-            OR: [{ sellerProfile: { is: null } }, { sellerProfile: { is: { suspended: false } } }],
+            OR: [
+              { sellerProfile: { is: null } },
+              { sellerProfile: { is: { suspended: false } } },
+            ],
           },
         },
       },
@@ -34,7 +37,10 @@ const requestDetailInclude = Prisma.validator<Prisma.RequestInclude>()({
     where: {
       offerer: {
         isActive: true,
-        OR: [{ sellerProfile: { is: null } }, { sellerProfile: { is: { suspended: false } } }],
+        OR: [
+          { sellerProfile: { is: null } },
+          { sellerProfile: { is: { suspended: false } } },
+        ],
       },
     },
     include: { offerer: { select: offererSelect } },
@@ -55,7 +61,10 @@ const requestListInclude = Prisma.validator<Prisma.RequestInclude>()({
           status: { not: 'WITHDRAWN' },
           offerer: {
             isActive: true,
-            OR: [{ sellerProfile: { is: null } }, { sellerProfile: { is: { suspended: false } } }],
+            OR: [
+              { sellerProfile: { is: null } },
+              { sellerProfile: { is: { suspended: false } } },
+            ],
           },
         },
       },
@@ -114,9 +123,7 @@ export const requestsRepository = {
       expiresAt: data.expiresAt ?? null,
       ...(data.offlineOperationId ? { offlineOperationId: data.offlineOperationId } : {}),
     };
-    return tx
-      ? tx.request.create({ data: createData })
-      : prisma.request.create({ data: createData });
+    return tx ? tx.request.create({ data: createData }) : prisma.request.create({ data: createData });
   },
 
   // Count only requests that are still active. The public feed and offer
@@ -169,7 +176,10 @@ export const requestsRepository = {
       status: 'OPEN',
       customer: {
         isActive: true,
-        OR: [{ sellerProfile: { is: null } }, { sellerProfile: { is: { suspended: false } } }],
+        OR: [
+          { sellerProfile: { is: null } },
+          { sellerProfile: { is: { suspended: false } } },
+        ],
       },
       AND: [
         {

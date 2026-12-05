@@ -13,9 +13,7 @@ describe('hyperdriveProbeSettings', () => {
     });
 
     it('keeps valid fields and falls back per field for invalid ones', () => {
-      expect(
-        normalizeHyperdriveProbeSettings({ enabled: false, maxSamples: 99, cooldownSeconds: 10 })
-      ).toEqual({
+      expect(normalizeHyperdriveProbeSettings({ enabled: false, maxSamples: 99, cooldownSeconds: 10 })).toEqual({
         enabled: false,
         maxSamples: HYPERDRIVE_PROBE_DEFAULTS.maxSamples,
         cooldownSeconds: 10,
@@ -29,10 +27,7 @@ describe('hyperdriveProbeSettings', () => {
 
   describe('parseHyperdriveProbeSettingsPatch', () => {
     it('accepts a partial valid patch', () => {
-      expect(parseHyperdriveProbeSettingsPatch({ enabled: false })).toEqual({
-        ok: true,
-        value: { enabled: false },
-      });
+      expect(parseHyperdriveProbeSettingsPatch({ enabled: false })).toEqual({ ok: true, value: { enabled: false } });
       expect(parseHyperdriveProbeSettingsPatch({ maxSamples: 2, cooldownSeconds: 30 })).toEqual({
         ok: true,
         value: { maxSamples: 2, cooldownSeconds: 30 },
@@ -52,7 +47,7 @@ describe('hyperdriveProbeSettings', () => {
       [{ cooldownSeconds: 61 }],
       [{ enabled: true, url: 'https://evil.example' }],
       [{ token: 'x'.repeat(40) }],
-    ])('rejects %j', body => {
+    ])('rejects %j', (body) => {
       expect(parseHyperdriveProbeSettingsPatch(body).ok).toBe(false);
     });
   });

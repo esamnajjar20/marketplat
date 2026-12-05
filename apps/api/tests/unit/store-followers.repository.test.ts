@@ -115,10 +115,7 @@ describe('storeFollowersRepository', () => {
 
     it('pages by id cursor until a short page', async () => {
       (prisma.storeFollower.findMany as jest.Mock)
-        .mockResolvedValueOnce([
-          { id: 'f-1', userId: 'u-1' },
-          { id: 'f-2', userId: 'u-2' },
-        ])
+        .mockResolvedValueOnce([{ id: 'f-1', userId: 'u-1' }, { id: 'f-2', userId: 'u-2' }])
         .mockResolvedValueOnce([{ id: 'f-3', userId: 'u-3' }]);
 
       const result = await collect(storeFollowersRepository.findUserIdsByStoreId(storeId, 2));

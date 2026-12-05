@@ -56,8 +56,8 @@ describe('adsRepository — status filter scoping (FIX TEST-V4-07)', () => {
   describe('findManyByUserId (GET /ads/me)', () => {
     it('with no statusFilter, returns ACTIVE and SOLD but not DELETED', async () => {
       const user = await createTestUser();
-      const activeAd = await createTestAd(user.id, { title: 'Active ad title here' });
-      const soldAd = await createTestAd(user.id, { title: 'Sold ad title here' });
+      const activeAd  = await createTestAd(user.id, { title: 'Active ad title here' });
+      const soldAd    = await createTestAd(user.id, { title: 'Sold ad title here' });
       const deletedAd = await createTestAd(user.id, { title: 'Deleted ad title here' });
       await prisma.ad.update({ where: { id: soldAd.id }, data: { status: AdStatus.SOLD } });
       await prisma.ad.update({ where: { id: deletedAd.id }, data: { status: AdStatus.DELETED } });
@@ -70,16 +70,14 @@ describe('adsRepository — status filter scoping (FIX TEST-V4-07)', () => {
       expect(ids).not.toContain(deletedAd.id);
     });
 
-    it("with statusFilter=DELETED, returns only the caller's own deleted ads", async () => {
+    it('with statusFilter=DELETED, returns only the caller\'s own deleted ads', async () => {
       const user = await createTestUser();
-      const activeAd = await createTestAd(user.id, { title: 'Active ad title here' });
+      const activeAd  = await createTestAd(user.id, { title: 'Active ad title here' });
       const deletedAd = await createTestAd(user.id, { title: 'Deleted ad title here' });
       await prisma.ad.update({ where: { id: deletedAd.id }, data: { status: AdStatus.DELETED } });
 
       const { ads } = await adsRepository.findManyByUserId(user.id, {
-        page: 1,
-        limit: 20,
-        statusFilter: AdStatus.DELETED,
+        page: 1, limit: 20, statusFilter: AdStatus.DELETED,
       });
       const ids = ads.map(a => a.id);
 
@@ -87,34 +85,27 @@ describe('adsRepository — status filter scoping (FIX TEST-V4-07)', () => {
       expect(ids).not.toContain(activeAd.id);
     });
 
-    it("SECURITY: never returns another user's ads, even when that user has a DELETED ad and the same statusFilter is requested", async () => {
+    it('SECURITY: never returns another user\'s ads, even when that user has a DELETED ad and the same statusFilter is requested', async () => {
       const userA = await createTestUser();
       const userB = await createTestUser();
       const userBsDeletedAd = await createTestAd(userB.id, { title: 'User B deleted ad title' });
-      await prisma.ad.update({
-        where: { id: userBsDeletedAd.id },
-        data: { status: AdStatus.DELETED },
-      });
+      await prisma.ad.update({ where: { id: userBsDeletedAd.id }, data: { status: AdStatus.DELETED } });
 
       const { ads } = await adsRepository.findManyByUserId(userA.id, {
-        page: 1,
-        limit: 20,
-        statusFilter: AdStatus.DELETED,
+        page: 1, limit: 20, statusFilter: AdStatus.DELETED,
       });
 
       expect(ads.find(a => a.id === userBsDeletedAd.id)).toBeUndefined();
     });
 
-    it("with statusFilter=ACTIVE, excludes the same user's SOLD and DELETED ads", async () => {
+    it('with statusFilter=ACTIVE, excludes the same user\'s SOLD and DELETED ads', async () => {
       const user = await createTestUser();
-      const activeAd = await createTestAd(user.id, { title: 'Active ad title here' });
-      const soldAd = await createTestAd(user.id, { title: 'Sold ad title here' });
+      const activeAd  = await createTestAd(user.id, { title: 'Active ad title here' });
+      const soldAd    = await createTestAd(user.id, { title: 'Sold ad title here' });
       await prisma.ad.update({ where: { id: soldAd.id }, data: { status: AdStatus.SOLD } });
 
       const { ads } = await adsRepository.findManyByUserId(user.id, {
-        page: 1,
-        limit: 20,
-        statusFilter: AdStatus.ACTIVE,
+        page: 1, limit: 20, statusFilter: AdStatus.ACTIVE,
       });
       const ids = ads.map(a => a.id);
 
@@ -122,16 +113,14 @@ describe('adsRepository — status filter scoping (FIX TEST-V4-07)', () => {
       expect(ids).not.toContain(soldAd.id);
     });
 
-    it("total count matches the filtered set, not the user's total ad count", async () => {
+    it('total count matches the filtered set, not the user\'s total ad count', async () => {
       const user = await createTestUser();
       await createTestAd(user.id, { title: 'Active ad number one' });
       const soldAd = await createTestAd(user.id, { title: 'Sold ad title here' });
       await prisma.ad.update({ where: { id: soldAd.id }, data: { status: AdStatus.SOLD } });
 
       const { total } = await adsRepository.findManyByUserId(user.id, {
-        page: 1,
-        limit: 20,
-        statusFilter: AdStatus.SOLD,
+        page: 1, limit: 20, statusFilter: AdStatus.SOLD,
       });
 
       expect(total).toBe(1);

@@ -1,8 +1,5 @@
 import { recommendationsController } from '../../src/modules/discovery/recommendations/recommendations.controller';
-import {
-  recommendationsService,
-  resolveOptionalUserId,
-} from '../../src/modules/discovery/recommendations/recommendations.service'; // RECS-CACHE-FIX-01
+import { recommendationsService, resolveOptionalUserId } from '../../src/modules/discovery/recommendations/recommendations.service'; // RECS-CACHE-FIX-01
 import { mockRequest, mockResponse, mockNext } from '../helpers/httpMocks.helper';
 
 jest.mock('../../src/modules/discovery/recommendations/recommendations.service');
@@ -11,10 +8,11 @@ jest.mock('../../src/modules/discovery/recommendations/recommendations.service')
 // cache itself is covered in recommendations.cache.test.ts).
 jest.mock('../../src/modules/discovery/recommendations/recommendations.cache', () => ({
   getCachedRecommendations: jest.fn(
-    async (query: unknown, _userId: string | null, build: (q: unknown) => Promise<unknown>) => ({
-      value: await build(query),
-      status: 'miss',
-    })
+    async (
+      query: unknown,
+      _userId: string | null,
+      build: (q: unknown) => Promise<unknown>,
+    ) => ({ value: await build(query), status: 'miss' }),
   ),
 }));
 
@@ -32,14 +30,22 @@ describe('recommendationsController', () => {
   it('getRecommendations (default ads) returns 200', async () => {
     (recommendationsService.getRecommendations as jest.Mock).mockResolvedValue([]);
     const res = makeRes();
-    await recommendationsController.getRecommendations(mockRequest({ query: {} }), res, mockNext());
+    await recommendationsController.getRecommendations(
+      mockRequest({ query: {} }),
+      res,
+      mockNext(),
+    );
     expect(res.status).toHaveBeenCalledWith(200);
   });
 
   it('exposes the cache verdict as X-App-Cache and keeps Vary: Authorization', async () => {
     (recommendationsService.getRecommendations as jest.Mock).mockResolvedValue([]);
     const res = makeRes();
-    await recommendationsController.getRecommendations(mockRequest({ query: {} }), res, mockNext());
+    await recommendationsController.getRecommendations(
+      mockRequest({ query: {} }),
+      res,
+      mockNext(),
+    );
     expect(res.setHeader).toHaveBeenCalledWith('Vary', 'Authorization');
     expect(res.setHeader).toHaveBeenCalledWith('X-App-Cache', 'miss');
   });
@@ -50,12 +56,12 @@ describe('recommendationsController', () => {
     await recommendationsController.getRecommendations(
       mockRequest({ query: {}, headers: { authorization: 'Bearer t' } }),
       makeRes(),
-      mockNext()
+      mockNext(),
     );
     expect(recommendationsService.getRecommendations).toHaveBeenCalledWith(
       expect.any(Object),
       'Bearer t',
-      'user-1'
+      'user-1',
     );
   });
 
@@ -69,12 +75,12 @@ describe('recommendationsController', () => {
     await recommendationsController.getRecommendations(
       mockRequest({ query: { type: 'mixed', limit: '3' } }),
       res,
-      mockNext()
+      mockNext(),
     );
     expect(recommendationsService.getMixedRecommendations).toHaveBeenCalledWith(
       expect.objectContaining({ type: 'mixed', limit: 3 }),
       undefined,
-      expect.anything() // optional resolved userId (null or string)
+      expect.anything(), // optional resolved userId (null or string)
     );
     expect(res.status).toHaveBeenCalledWith(200);
   });
@@ -85,7 +91,7 @@ describe('recommendationsController', () => {
     await recommendationsController.getRecommendations(
       mockRequest({ query: { type: 'store' } }),
       res,
-      mockNext()
+      mockNext(),
     );
     expect(recommendationsService.getStoreRecommendations).toHaveBeenCalled();
     expect(res.status).toHaveBeenCalledWith(200);
@@ -97,7 +103,7 @@ describe('recommendationsController', () => {
     await recommendationsController.getRecommendations(
       mockRequest({ query: { type: 'product' } }),
       res,
-      mockNext()
+      mockNext(),
     );
     expect(recommendationsService.getProductRecommendations).toHaveBeenCalled();
   });
@@ -108,7 +114,7 @@ describe('recommendationsController', () => {
     await recommendationsController.getRecommendations(
       mockRequest({ query: { type: 'service' } }),
       res,
-      mockNext()
+      mockNext(),
     );
     expect(recommendationsService.getServiceListingRecommendations).toHaveBeenCalled();
   });
@@ -116,7 +122,11 @@ describe('recommendationsController', () => {
   it('forwards errors to next', async () => {
     (recommendationsService.getRecommendations as jest.Mock).mockRejectedValue(new Error('x'));
     const next = mockNext();
-    await recommendationsController.getRecommendations(mockRequest({ query: {} }), makeRes(), next);
+    await recommendationsController.getRecommendations(
+      mockRequest({ query: {} }),
+      makeRes(),
+      next,
+    );
     expect(next).toHaveBeenCalledWith(expect.any(Error));
   });
 });

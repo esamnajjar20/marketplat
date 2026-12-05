@@ -23,7 +23,9 @@ describe('productCategoriesController', () => {
       });
       const res = mockResponse();
       const next = mockNext();
-      (productCategoriesService.createProductCategory as jest.Mock).mockResolvedValue(mockCategory);
+      (productCategoriesService.createProductCategory as jest.Mock).mockResolvedValue(
+        mockCategory
+      );
 
       await productCategoriesController.createProductCategory(req, res, next);
 
@@ -169,7 +171,9 @@ describe('productCategoriesController', () => {
       await productCategoriesController.getProductCategoryBySlug(req, res, next);
 
       expect(res.status).toHaveBeenCalledWith(200);
-      expect(productCategoriesService.getProductCategoryBySlug).toHaveBeenCalledWith('electronics');
+      expect(productCategoriesService.getProductCategoryBySlug).toHaveBeenCalledWith(
+        'electronics'
+      );
     });
 
     it('calls next(error) when the service throws NotFoundError', async () => {

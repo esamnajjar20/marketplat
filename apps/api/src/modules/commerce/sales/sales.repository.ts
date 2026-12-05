@@ -32,9 +32,7 @@ export const salesRepository = {
               { buyerPhone: { contains: query.q } },
               { entityTitle: { contains: query.q, mode: 'insensitive' as const } },
               { invoiceNumber: { contains: query.q, mode: 'insensitive' as const } },
-              {
-                customer: { is: { address: { contains: query.q, mode: 'insensitive' as const } } },
-              },
+              { customer: { is: { address: { contains: query.q, mode: 'insensitive' as const } } } },
             ],
           }
         : {}),

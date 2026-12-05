@@ -27,9 +27,7 @@ function safeDiagnosticText(value: unknown): string | undefined {
 }
 
 function isEmptyBufferFlushResult(jobName: string, value: unknown): boolean {
-  if (
-    !['activity-buffer-flush', 'analytics-buffer-flush', 'views-buffer-flush'].includes(jobName)
-  ) {
+  if (!['activity-buffer-flush', 'analytics-buffer-flush', 'views-buffer-flush'].includes(jobName)) {
     return false;
   }
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false;

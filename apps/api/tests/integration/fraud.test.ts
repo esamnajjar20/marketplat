@@ -18,38 +18,10 @@ jest.mock('../../src/config/cloudinary', () => ({
 }));
 
 const TEST_IMAGE_BUFFER = Buffer.from([
-  0x89,
-  0x50,
-  0x4e,
-  0x47,
-  0x0d,
-  0x0a,
-  0x1a,
-  0x0a, // PNG signature
-  0x00,
-  0x00,
-  0x00,
-  0x0d,
-  0x49,
-  0x48,
-  0x44,
-  0x52, // IHDR chunk start
-  0x00,
-  0x00,
-  0x00,
-  0x01,
-  0x00,
-  0x00,
-  0x00,
-  0x01,
-  0x08,
-  0x02,
-  0x00,
-  0x00,
-  0x00,
-  0x90,
-  0x77,
-  0x53,
+  0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, // PNG signature
+  0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44, 0x52, // IHDR chunk start
+  0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01,
+  0x08, 0x02, 0x00, 0x00, 0x00, 0x90, 0x77, 0x53,
   0xde,
 ]);
 
@@ -202,16 +174,18 @@ describe('Fraud Detection API', () => {
 
       expect(res.status).toBe(200);
       expect(res.body.data.length).toBeGreaterThan(0);
-      expect(res.body.data.every((s: { type: string }) => s.type === 'RAPID_POSTING')).toBe(true);
+      expect(
+        res.body.data.every((s: { type: string }) => s.type === 'RAPID_POSTING')
+      ).toBe(true);
 
       const reviewedRes = await request(app)
         .get('/api/v1/admin/fraud/signals')
         .query({ reviewed: 'true' })
         .set('Authorization', `Bearer ${admin.accessToken}`);
       expect(reviewedRes.status).toBe(200);
-      expect(reviewedRes.body.data.every((s: { reviewed: boolean }) => s.reviewed === true)).toBe(
-        true
-      );
+      expect(
+        reviewedRes.body.data.every((s: { reviewed: boolean }) => s.reviewed === true)
+      ).toBe(true);
     });
   });
 
@@ -321,7 +295,7 @@ describe('Fraud Detection API', () => {
         });
         scored = await prisma.ad.findUniqueOrThrow({ where: { id: ad.id } });
         if (signals.length > 0 && scored.flaggedForReview) break;
-        await new Promise(resolve => setTimeout(resolve, 100));
+        await new Promise((resolve) => setTimeout(resolve, 100));
       }
 
       expect(signals.length).toBeGreaterThan(0);

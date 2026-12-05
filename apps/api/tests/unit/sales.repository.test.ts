@@ -49,9 +49,7 @@ describe('salesRepository.topProducts', () => {
     const [queryTemplate, sellerId, limit] = (prisma.$queryRaw as jest.Mock).mock.calls[0];
     const sql = queryTemplate.join('');
     expect(sql).toContain('MAX(si."title") AS "title"');
-    expect(sql).toContain(
-      'GROUP BY\n        si."productId",\n        CASE WHEN si."productId" IS NULL THEN si."title" ELSE NULL END'
-    );
+    expect(sql).toContain('GROUP BY\n        si."productId",\n        CASE WHEN si."productId" IS NULL THEN si."title" ELSE NULL END');
     expect(sql).not.toContain('ELSE si."title" END AS "title"');
     expect(sellerId).toBe('seller-1');
     expect(limit).toBe(5);
@@ -87,11 +85,9 @@ describe('salesRepository.summary', () => {
       totalDue: 45,
     });
 
-    expect(prisma.saleRecord.aggregate).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: { sellerId: 'seller-1', soldAt: { gte: from, lt: to } },
-      })
-    );
+    expect(prisma.saleRecord.aggregate).toHaveBeenCalledWith(expect.objectContaining({
+      where: { sellerId: 'seller-1', soldAt: { gte: from, lt: to } },
+    }));
     expect(prisma.$queryRaw).toHaveBeenCalledTimes(1);
     const [queryTemplate, ...values] = (prisma.$queryRaw as jest.Mock).mock.calls[0];
     expect(queryTemplate.join('')).toContain('FROM "sale_items" si');
@@ -105,13 +101,7 @@ describe('salesRepository.summary', () => {
   it('treats absent item-cost aggregate rows as zero without failing the summary', async () => {
     (prisma.saleRecord.aggregate as jest.Mock).mockResolvedValue({
       _count: { _all: 0 },
-      _sum: {
-        totalPrice: null,
-        refundedAmount: null,
-        paidAmount: null,
-        dueAmount: null,
-        quantity: null,
-      },
+      _sum: { totalPrice: null, refundedAmount: null, paidAmount: null, dueAmount: null, quantity: null },
     });
     (prisma.$queryRaw as jest.Mock).mockResolvedValue([]);
 
@@ -134,12 +124,7 @@ describe('salesRepository.reportTotals', () => {
     (prisma.$queryRaw as jest.Mock).mockResolvedValue([{ totalCost: 400.5 }]);
 
     await expect(
-      salesRepository.reportTotals('seller-1', {
-        storeId: 'store-1',
-        status: 'PAID' as any,
-        from,
-        to,
-      })
+      salesRepository.reportTotals('seller-1', { storeId: 'store-1', status: 'PAID' as any, from, to })
     ).resolves.toEqual({
       count: 1200,
       revenue: 900,
@@ -176,13 +161,7 @@ describe('salesRepository.reportTotals', () => {
     (prisma.$queryRaw as jest.Mock).mockResolvedValue([]);
 
     await expect(salesRepository.reportTotals('seller-1', {})).resolves.toEqual({
-      count: 0,
-      revenue: 0,
-      cost: 0,
-      profit: 0,
-      paid: 0,
-      due: 0,
-      refunded: 0,
+      count: 0, revenue: 0, cost: 0, profit: 0, paid: 0, due: 0, refunded: 0,
     });
     expect(prisma.saleRecord.aggregate).toHaveBeenCalledWith(
       expect.objectContaining({ where: { sellerId: 'seller-1' } })

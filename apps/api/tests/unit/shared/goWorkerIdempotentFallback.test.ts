@@ -6,11 +6,7 @@ jest.mock('../../../src/shared/observability/logger', () => ({
 
 type Payload = { accepted: number };
 const isPayload = (value: unknown): value is Payload =>
-  Boolean(
-    value &&
-    typeof value === 'object' &&
-    Number.isSafeInteger((value as { accepted?: unknown }).accepted)
-  );
+  Boolean(value && typeof value === 'object' && Number.isSafeInteger((value as { accepted?: unknown }).accepted));
 
 describe('requestJsonWithGoIdempotentFallback', () => {
   const originalUrl = process.env.GO_WORKER_URL;
@@ -25,24 +21,22 @@ describe('requestJsonWithGoIdempotentFallback', () => {
   });
 
   it('requires a stable idempotency key', async () => {
-    await expect(
-      requestJsonWithGoIdempotentFallback({
-        jobName: 'analytics-ingest',
-        path: '/internal/analytics/events',
-        body: { events: [] },
-        idempotencyKey: ' ',
-        validateResult: isPayload,
-        runExpressFallback: async () => ({ accepted: 0 }),
-      })
-    ).rejects.toThrow('idempotency key');
+    await expect(requestJsonWithGoIdempotentFallback({
+      jobName: 'analytics-ingest',
+      path: '/internal/analytics/events',
+      body: { events: [] },
+      idempotencyKey: ' ',
+      validateResult: isPayload,
+      runExpressFallback: async () => ({ accepted: 0 }),
+    })).rejects.toThrow('idempotency key');
   });
 
   it('sends the idempotency key to Go and avoids fallback on a valid result', async () => {
     process.env.GO_WORKER_URL = 'https://worker.example/';
     process.env.GO_WORKER_TOKEN = 'secret';
-    const fetchMock = jest
-      .spyOn(globalThis, 'fetch')
-      .mockResolvedValue(new Response(JSON.stringify({ accepted: 2 }), { status: 202 }));
+    const fetchMock = jest.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(JSON.stringify({ accepted: 2 }), { status: 202 })
+    );
     const fallback = jest.fn(async () => ({ accepted: 0 }));
 
     const result = await requestJsonWithGoIdempotentFallback({
@@ -55,12 +49,9 @@ describe('requestJsonWithGoIdempotentFallback', () => {
     });
 
     expect(result).toEqual({ accepted: 2 });
-    expect(fetchMock).toHaveBeenCalledWith(
-      'https://worker.example/internal/analytics/events',
-      expect.objectContaining({
-        headers: expect.objectContaining({ 'Idempotency-Key': 'batch-evt-1' }),
-      })
-    );
+    expect(fetchMock).toHaveBeenCalledWith('https://worker.example/internal/analytics/events', expect.objectContaining({
+      headers: expect.objectContaining({ 'Idempotency-Key': 'batch-evt-1' }),
+    }));
     expect(fallback).not.toHaveBeenCalled();
   });
 

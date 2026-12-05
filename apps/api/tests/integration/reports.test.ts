@@ -68,7 +68,9 @@ describe('Reports API', () => {
     });
 
     it('returns 401 without token', async () => {
-      const res = await request(app).post('/api/v1/reports/ads/some-id').send({ reason: 'SPAM' });
+      const res = await request(app)
+        .post('/api/v1/reports/ads/some-id')
+        .send({ reason: 'SPAM' });
 
       expect(res.status).toBe(401);
     });
@@ -133,7 +135,9 @@ describe('Reports API', () => {
     });
 
     it('returns 401 without token', async () => {
-      const res = await request(app).post('/api/v1/reports/users/some-id').send({ reason: 'SPAM' });
+      const res = await request(app)
+        .post('/api/v1/reports/users/some-id')
+        .send({ reason: 'SPAM' });
 
       expect(res.status).toBe(401);
     });
@@ -242,13 +246,7 @@ describe('Reports API', () => {
       const ad = await createTestAd(owner.id);
 
       await prisma.report.create({
-        data: {
-          userId: reporter.id,
-          adId: ad.id,
-          targetType: 'AD',
-          targetId: ad.id,
-          reason: 'SPAM',
-        },
+        data: { userId: reporter.id, adId: ad.id, targetType: 'AD', targetId: ad.id, reason: 'SPAM' },
       });
 
       const res = await request(app)
@@ -270,13 +268,7 @@ describe('Reports API', () => {
       const ad = await createTestAd(owner.id);
 
       const report = await prisma.report.create({
-        data: {
-          userId: reporter.id,
-          adId: ad.id,
-          targetType: 'AD',
-          targetId: ad.id,
-          reason: 'OFFENSIVE',
-        },
+        data: { userId: reporter.id, adId: ad.id, targetType: 'AD', targetId: ad.id, reason: 'OFFENSIVE' },
       });
 
       const res = await request(app)
@@ -306,13 +298,7 @@ describe('Reports API', () => {
       const ad = await createTestAd(owner.id);
 
       const report = await prisma.report.create({
-        data: {
-          userId: reporter.id,
-          adId: ad.id,
-          targetType: 'AD',
-          targetId: ad.id,
-          reason: 'SCAM',
-        },
+        data: { userId: reporter.id, adId: ad.id, targetType: 'AD', targetId: ad.id, reason: 'SCAM' },
       });
 
       const res = await request(app)
@@ -345,22 +331,10 @@ describe('Reports API', () => {
       const ad2 = await createTestAd(owner.id);
 
       const report1 = await prisma.report.create({
-        data: {
-          userId: reporter.id,
-          adId: ad1.id,
-          targetType: 'AD',
-          targetId: ad1.id,
-          reason: 'SCAM',
-        },
+        data: { userId: reporter.id, adId: ad1.id, targetType: 'AD', targetId: ad1.id, reason: 'SCAM' },
       });
       const report2 = await prisma.report.create({
-        data: {
-          userId: reporter.id,
-          adId: ad2.id,
-          targetType: 'AD',
-          targetId: ad2.id,
-          reason: 'SPAM',
-        },
+        data: { userId: reporter.id, adId: ad2.id, targetType: 'AD', targetId: ad2.id, reason: 'SPAM' },
       });
 
       const res = await request(app)
@@ -371,10 +345,7 @@ describe('Reports API', () => {
       expect(res.status).toBe(200);
       expect(res.body.meta.updatedCount).toBe(2);
       expect(res.body.meta.failed).toEqual([]);
-      expect(res.body.data.map((r: { status: string }) => r.status)).toEqual([
-        'RESOLVED',
-        'RESOLVED',
-      ]);
+      expect(res.body.data.map((r: { status: string }) => r.status)).toEqual(['RESOLVED', 'RESOLVED']);
 
       const refetched = await prisma.report.findUnique({ where: { id: report1.id } });
       expect(refetched?.status).toBe('RESOLVED');
@@ -387,13 +358,7 @@ describe('Reports API', () => {
       const ad = await createTestAd(owner.id);
 
       const validReport = await prisma.report.create({
-        data: {
-          userId: reporter.id,
-          adId: ad.id,
-          targetType: 'AD',
-          targetId: ad.id,
-          reason: 'SCAM',
-        },
+        data: { userId: reporter.id, adId: ad.id, targetType: 'AD', targetId: ad.id, reason: 'SCAM' },
       });
 
       const res = await request(app)

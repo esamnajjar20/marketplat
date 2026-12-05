@@ -26,15 +26,13 @@ describe('AdminService', () => {
   // hit) that needs its own explicit coverage.
   describe('getStats', () => {
     it('computes stats from the database on a cache miss and returns them', async () => {
-      jest
-        .spyOn(prisma.ad, 'count')
+      jest.spyOn(prisma.ad, 'count')
         .mockResolvedValueOnce(100) // totalAds
         .mockResolvedValueOnce(80); // activeAds
-      jest
-        .spyOn(prisma.user, 'count')
+      jest.spyOn(prisma.user, 'count')
         .mockResolvedValueOnce(50) // totalUsers
         .mockResolvedValueOnce(45) // activeUsers
-        .mockResolvedValueOnce(4) // newUsersToday
+        .mockResolvedValueOnce(4)  // newUsersToday
         .mockResolvedValueOnce(15) // newUsersThisWeek
         .mockResolvedValueOnce(30); // newUsersThisMonth
       jest.spyOn(prisma.report, 'count').mockResolvedValue(3);
@@ -56,12 +54,10 @@ describe('AdminService', () => {
     });
 
     it('serves the cached result on a second call without hitting the database again', async () => {
-      const countSpy = jest
-        .spyOn(prisma.ad, 'count')
+      const countSpy = jest.spyOn(prisma.ad, 'count')
         .mockResolvedValueOnce(100)
         .mockResolvedValueOnce(80);
-      jest
-        .spyOn(prisma.user, 'count')
+      jest.spyOn(prisma.user, 'count')
         .mockResolvedValueOnce(50)
         .mockResolvedValueOnce(45)
         .mockResolvedValueOnce(4)
@@ -81,8 +77,7 @@ describe('AdminService', () => {
 
     it('treats a null views aggregate as 0 rather than null/undefined', async () => {
       jest.spyOn(prisma.ad, 'count').mockResolvedValueOnce(0).mockResolvedValueOnce(0);
-      jest
-        .spyOn(prisma.user, 'count')
+      jest.spyOn(prisma.user, 'count')
         .mockResolvedValueOnce(0)
         .mockResolvedValueOnce(0)
         .mockResolvedValueOnce(0)
@@ -100,8 +95,7 @@ describe('AdminService', () => {
     // with a different lower bound (today/week/month starts).
     it('queries newUsersToday/ThisWeek/ThisMonth as three separate User.createdAt counts', async () => {
       jest.spyOn(prisma.ad, 'count').mockResolvedValueOnce(0).mockResolvedValueOnce(0);
-      const userCountSpy = jest
-        .spyOn(prisma.user, 'count')
+      const userCountSpy = jest.spyOn(prisma.user, 'count')
         .mockResolvedValueOnce(0) // totalUsers
         .mockResolvedValueOnce(0) // activeUsers
         .mockResolvedValueOnce(2) // newUsersToday
@@ -117,15 +111,9 @@ describe('AdminService', () => {
       expect(stats.newUsersThisMonth).toBe(40);
       // 3rd/4th/5th calls are the new-user counts, each filtered on
       // User.createdAt with a different lower bound.
-      expect(userCountSpy.mock.calls[2][0]).toEqual({
-        where: { createdAt: { gte: expect.any(Date) } },
-      });
-      expect(userCountSpy.mock.calls[3][0]).toEqual({
-        where: { createdAt: { gte: expect.any(Date) } },
-      });
-      expect(userCountSpy.mock.calls[4][0]).toEqual({
-        where: { createdAt: { gte: expect.any(Date) } },
-      });
+      expect(userCountSpy.mock.calls[2][0]).toEqual({ where: { createdAt: { gte: expect.any(Date) } } });
+      expect(userCountSpy.mock.calls[3][0]).toEqual({ where: { createdAt: { gte: expect.any(Date) } } });
+      expect(userCountSpy.mock.calls[4][0]).toEqual({ where: { createdAt: { gte: expect.any(Date) } } });
       // week start is always the most recent Sunday on/before today —
       // never later than today's own start.
       const [, , todayCall, weekCall, monthCall] = userCountSpy.mock.calls;
@@ -137,7 +125,7 @@ describe('AdminService', () => {
       // NOTE: monthStart is NOT guaranteed <= weekStart near a month
       // boundary — e.g. if the 1st falls on a Saturday, "this week"
       // (Sunday-start) reaches back into the previous month, so
-      // weekStart can be earlier than monthStart. Asserting a
+      // weekStart can be earlier than monthStart. Asserting a 
       // ordering here would be wrong, not just untested.
       expect(monthStart.getDate()).toBe(1);
       expect(monthStart.getHours()).toBe(0);
@@ -149,12 +137,10 @@ describe('AdminService', () => {
     // in-memory list, applying the same where the service builds.
     let ads: any[];
     const applyAdWhere = (where: any = {}) =>
-      ads.filter(
-        ad =>
-          (!where.status || ad.status === where.status) &&
-          (!where.userId || ad.userId === where.userId) &&
-          (!where.title ||
-            ad.title.toLowerCase().includes(String(where.title.contains).toLowerCase()))
+      ads.filter(ad =>
+        (!where.status || ad.status === where.status) &&
+        (!where.userId || ad.userId === where.userId) &&
+        (!where.title || ad.title.toLowerCase().includes(String(where.title.contains).toLowerCase()))
       );
     let adSeq = 0;
     const makeAd = (over: any = {}) => ({
@@ -171,15 +157,11 @@ describe('AdminService', () => {
     });
     beforeEach(() => {
       ads = [];
-      (jest.spyOn(prisma.ad, 'findMany') as unknown as jest.Mock).mockImplementation(
-        async ({ where, skip = 0, take = 20 }: any = {}) => {
-          const rows = applyAdWhere(where);
-          return rows.slice(skip, skip + take) as any;
-        }
-      );
-      (jest.spyOn(prisma.ad, 'count') as unknown as jest.Mock).mockImplementation(
-        async ({ where }: any = {}) => applyAdWhere(where).length
-      );
+      (jest.spyOn(prisma.ad, 'findMany') as unknown as jest.Mock).mockImplementation(async ({ where, skip = 0, take = 20 }: any = {}) => {
+        const rows = applyAdWhere(where);
+        return rows.slice(skip, skip + take) as any;
+      });
+      (jest.spyOn(prisma.ad, 'count') as unknown as jest.Mock).mockImplementation(async ({ where }: any = {}) => applyAdWhere(where).length);
     });
 
     it('returns paginated ads', async () => {
@@ -204,11 +186,7 @@ describe('AdminService', () => {
       const found = result.items.find((ad: any) => ad.categoryId === 'cat-1');
 
       expect(found).toBeDefined();
-      expect((found as any).category).toEqual({
-        id: 'cat-1',
-        name: 'Electronics',
-        nameAr: 'إلكترونيات',
-      });
+      expect((found as any).category).toEqual({ id: 'cat-1', name: 'Electronics', nameAr: 'إلكترونيات' });
       expect(prisma.ad.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
           include: expect.objectContaining({
@@ -224,11 +202,7 @@ describe('AdminService', () => {
       const result = await adminService.getAllAds({ page: 1, limit: 10 });
       const found = result.items.find((a: any) => a.id === ads[0].id);
 
-      expect((found as any).user).toEqual({
-        id: 'user-1',
-        name: 'Test Seller',
-        email: 'seller@test.com',
-      });
+      expect((found as any).user).toEqual({ id: 'user-1', name: 'Test Seller', email: 'seller@test.com' });
     });
 
     it('includes _count.reports', async () => {
@@ -393,15 +367,11 @@ describe('AdminService', () => {
     });
     beforeEach(() => {
       users = [];
-      (jest.spyOn(prisma.user, 'findMany') as unknown as jest.Mock).mockImplementation(
-        async ({ where, skip = 0, take = 20 }: any = {}) => {
-          const rows = applyUserWhere(where);
-          return rows.slice(skip, skip + take) as any;
-        }
-      );
-      (jest.spyOn(prisma.user, 'count') as unknown as jest.Mock).mockImplementation(
-        async ({ where }: any = {}) => applyUserWhere(where).length
-      );
+      (jest.spyOn(prisma.user, 'findMany') as unknown as jest.Mock).mockImplementation(async ({ where, skip = 0, take = 20 }: any = {}) => {
+        const rows = applyUserWhere(where);
+        return rows.slice(skip, skip + take) as any;
+      });
+      (jest.spyOn(prisma.user, 'count') as unknown as jest.Mock).mockImplementation(async ({ where }: any = {}) => applyUserWhere(where).length);
     });
 
     it('filters by isActive', async () => {
@@ -426,9 +396,7 @@ describe('AdminService', () => {
       const result = await adminService.getAllUsers({ page: 1, limit: 10, q: 'ahmad' });
 
       expect(result.items.some((u: any) => u.id === users[0].id)).toBe(true);
-      expect(result.items.every((u: any) => /ahmad/i.test(u.name) || /ahmad/i.test(u.email))).toBe(
-        true
-      );
+      expect(result.items.every((u: any) => /ahmad/i.test(u.name) || /ahmad/i.test(u.email))).toBe(true);
     });
 
     it('filters by q against email when it does not match the name', async () => {
@@ -457,11 +425,9 @@ describe('AdminService', () => {
       // the same jest.spyOn-mocked methods, executing the callback with
       // `prisma` itself as `tx` lets every existing spyOn(prisma.user, …)
       // call below keep working unmodified.
-      jest
-        .spyOn(prisma, '$transaction')
-        .mockImplementation((arg: any) =>
-          typeof arg === 'function' ? arg(prisma) : Promise.resolve(arg)
-        );
+      jest.spyOn(prisma, '$transaction').mockImplementation((arg: any) =>
+        typeof arg === 'function' ? arg(prisma) : Promise.resolve(arg),
+      );
     });
 
     it('revokes sessions when deactivating a non-admin user', async () => {
@@ -504,9 +470,7 @@ describe('AdminService', () => {
         clientVersion: '5.0.0',
       });
       jest.spyOn(prisma.user, 'update').mockRejectedValue(err);
-      await expect(adminService.toggleUserActive('missing', false, 'admin-1')).rejects.toThrow(
-        NotFoundError
-      );
+      await expect(adminService.toggleUserActive('missing', false, 'admin-1')).rejects.toThrow(NotFoundError);
     });
 
     // coverage: a Postgres serialization conflict (two
@@ -519,9 +483,9 @@ describe('AdminService', () => {
       });
       jest.spyOn(prisma, '$transaction').mockRejectedValue(err);
 
-      await expect(adminService.toggleUserActive('u1', false, 'admin-1')).rejects.toThrow(
-        'This action conflicted with another operation, please try again'
-      );
+      await expect(
+        adminService.toggleUserActive('u1', false, 'admin-1'),
+      ).rejects.toThrow('This action conflicted with another operation, please try again');
     });
 
     // --- New guards added in this round ---
@@ -530,9 +494,9 @@ describe('AdminService', () => {
       jest.spyOn(prisma.user, 'findUnique');
       jest.spyOn(prisma.user, 'update');
 
-      await expect(adminService.toggleUserActive('admin-1', false, 'admin-1')).rejects.toThrow(
-        'You cannot deactivate your own account'
-      );
+      await expect(
+        adminService.toggleUserActive('admin-1', false, 'admin-1'),
+      ).rejects.toThrow('You cannot deactivate your own account');
 
       // Should fail fast — never even queries the target user.
       expect(prisma.user.findUnique).not.toHaveBeenCalled();
@@ -545,7 +509,7 @@ describe('AdminService', () => {
       jest.spyOn(prisma.user, 'update');
 
       await expect(
-        adminService.toggleUserActive('admin-2', false, 'super-1', 'SUPER_ADMIN')
+        adminService.toggleUserActive('admin-2', false, 'super-1', 'SUPER_ADMIN'),
       ).rejects.toThrow('Cannot deactivate the last active admin in the system');
 
       expect(prisma.user.update).not.toHaveBeenCalled();
@@ -555,20 +519,12 @@ describe('AdminService', () => {
       jest.spyOn(prisma.user, 'findUnique').mockResolvedValue({ role: 'ADMIN' } as any);
       jest.spyOn(prisma.user, 'count').mockResolvedValue(2);
       jest.spyOn(prisma.user, 'update').mockResolvedValue({
-        id: 'admin-2',
-        name: 'Other Admin',
-        email: 'a2@t.com',
-        isActive: false,
+        id: 'admin-2', name: 'Other Admin', email: 'a2@t.com', isActive: false,
       } as any);
       jest.spyOn(userCache, 'invalidate').mockResolvedValue(undefined);
       jest.spyOn(tokenStore, 'deleteAllRefreshTokens').mockResolvedValue(undefined);
 
-      const result = await adminService.toggleUserActive(
-        'admin-2',
-        false,
-        'super-1',
-        'SUPER_ADMIN'
-      );
+      const result = await adminService.toggleUserActive('admin-2', false, 'super-1', 'SUPER_ADMIN');
       expect(result.isActive).toBe(false);
     });
 
@@ -580,7 +536,7 @@ describe('AdminService', () => {
       jest.spyOn(prisma.user, 'update');
 
       await expect(
-        adminService.toggleUserActive('admin-2', false, 'admin-1', 'ADMIN')
+        adminService.toggleUserActive('admin-2', false, 'admin-1', 'ADMIN'),
       ).rejects.toThrow('You do not have permission to deactivate this user');
 
       expect(prisma.user.update).not.toHaveBeenCalled();
@@ -596,7 +552,7 @@ describe('AdminService', () => {
       // last-one-standing guard itself using a direct call, in case a
       // future rank is ever inserted above SUPER_ADMIN.
       await expect(
-        adminService.toggleUserActive('super-2', false, 'super-1', 'SUPER_ADMIN')
+        adminService.toggleUserActive('super-2', false, 'super-1', 'SUPER_ADMIN'),
       ).rejects.toThrow('You do not have permission to deactivate this user');
     });
 
@@ -604,10 +560,7 @@ describe('AdminService', () => {
       jest.spyOn(prisma.user, 'findUnique').mockResolvedValue({ role: 'USER' } as any);
       const countSpy = jest.spyOn(prisma.user, 'count');
       jest.spyOn(prisma.user, 'update').mockResolvedValue({
-        id: 'u2',
-        name: 'User',
-        email: 'u2@t.com',
-        isActive: false,
+        id: 'u2', name: 'User', email: 'u2@t.com', isActive: false,
       } as any);
       jest.spyOn(userCache, 'invalidate').mockResolvedValue(undefined);
       jest.spyOn(tokenStore, 'deleteAllRefreshTokens').mockResolvedValue(undefined);
@@ -621,20 +574,18 @@ describe('AdminService', () => {
   // despite the same last-admin/self-demotion guards as toggleUserActive.
   describe('changeRole', () => {
     beforeEach(() => {
-      jest
-        .spyOn(prisma, '$transaction')
-        .mockImplementation((arg: any) =>
-          typeof arg === 'function' ? arg(prisma) : Promise.resolve(arg)
-        );
+      jest.spyOn(prisma, '$transaction').mockImplementation((arg: any) =>
+        typeof arg === 'function' ? arg(prisma) : Promise.resolve(arg),
+      );
     });
 
     it('rejects an admin trying to change their own role', async () => {
       jest.spyOn(prisma.user, 'findUnique');
       jest.spyOn(prisma.user, 'update');
 
-      await expect(adminService.changeRole('admin-1', 'USER', 'admin-1', 'ADMIN')).rejects.toThrow(
-        'You cannot change your own role'
-      );
+      await expect(
+        adminService.changeRole('admin-1', 'USER', 'admin-1', 'ADMIN'),
+      ).rejects.toThrow('You cannot change your own role');
 
       expect(prisma.user.findUnique).not.toHaveBeenCalled();
       expect(prisma.user.update).not.toHaveBeenCalled();
@@ -647,7 +598,7 @@ describe('AdminService', () => {
       jest.spyOn(prisma.user, 'update');
 
       await expect(
-        adminService.changeRole('u1', 'SUPER_ADMIN', 'super-1', 'SUPER_ADMIN')
+        adminService.changeRole('u1', 'SUPER_ADMIN', 'super-1', 'SUPER_ADMIN'),
       ).rejects.toThrow('SUPER_ADMIN cannot be granted through this endpoint');
 
       expect(prisma.user.findUnique).not.toHaveBeenCalled();
@@ -661,9 +612,9 @@ describe('AdminService', () => {
       jest.spyOn(prisma.user, 'findUnique').mockResolvedValue({ role: 'ADMIN' } as any);
       jest.spyOn(prisma.user, 'update');
 
-      await expect(adminService.changeRole('admin-2', 'USER', 'admin-1', 'ADMIN')).rejects.toThrow(
-        'You do not have permission to assign this role to this user'
-      );
+      await expect(
+        adminService.changeRole('admin-2', 'USER', 'admin-1', 'ADMIN'),
+      ).rejects.toThrow('You do not have permission to assign this role to this user');
 
       expect(prisma.user.update).not.toHaveBeenCalled();
     });
@@ -674,7 +625,7 @@ describe('AdminService', () => {
       jest.spyOn(prisma.user, 'update');
 
       await expect(
-        adminService.changeRole('admin-2', 'USER', 'super-1', 'SUPER_ADMIN')
+        adminService.changeRole('admin-2', 'USER', 'super-1', 'SUPER_ADMIN'),
       ).rejects.toThrow('Cannot demote the last active admin in the system');
 
       expect(prisma.user.update).not.toHaveBeenCalled();
@@ -684,10 +635,7 @@ describe('AdminService', () => {
       jest.spyOn(prisma.user, 'findUnique').mockResolvedValue({ role: 'ADMIN' } as any);
       jest.spyOn(prisma.user, 'count').mockResolvedValue(2);
       jest.spyOn(prisma.user, 'update').mockResolvedValue({
-        id: 'admin-2',
-        name: 'Other Admin',
-        email: 'a2@t.com',
-        role: 'USER',
+        id: 'admin-2', name: 'Other Admin', email: 'a2@t.com', role: 'USER',
       } as any);
       jest.spyOn(userCache, 'invalidate').mockResolvedValue(undefined);
       jest.spyOn(tokenStore, 'deleteAllRefreshTokens').mockResolvedValue(undefined);
@@ -699,10 +647,7 @@ describe('AdminService', () => {
     it('allows an ADMIN actor to promote a USER to MODERATOR', async () => {
       jest.spyOn(prisma.user, 'findUnique').mockResolvedValue({ role: 'USER' } as any);
       jest.spyOn(prisma.user, 'update').mockResolvedValue({
-        id: 'u2',
-        name: 'User',
-        email: 'u2@t.com',
-        role: 'MODERATOR',
+        id: 'u2', name: 'User', email: 'u2@t.com', role: 'MODERATOR',
       } as any);
       jest.spyOn(userCache, 'invalidate').mockResolvedValue(undefined);
       jest.spyOn(tokenStore, 'deleteAllRefreshTokens').mockResolvedValue(undefined);
@@ -715,9 +660,9 @@ describe('AdminService', () => {
       jest.spyOn(prisma.user, 'findUnique').mockResolvedValue({ role: 'USER' } as any);
       jest.spyOn(prisma.user, 'update');
 
-      await expect(adminService.changeRole('u2', 'ADMIN', 'admin-1', 'ADMIN')).rejects.toThrow(
-        'You do not have permission to assign this role to this user'
-      );
+      await expect(
+        adminService.changeRole('u2', 'ADMIN', 'admin-1', 'ADMIN'),
+      ).rejects.toThrow('You do not have permission to assign this role to this user');
 
       expect(prisma.user.update).not.toHaveBeenCalled();
     });
@@ -726,10 +671,7 @@ describe('AdminService', () => {
       const countSpy = jest.spyOn(prisma.user, 'count');
       jest.spyOn(prisma.user, 'findUnique').mockResolvedValue({ role: 'USER' } as any);
       jest.spyOn(prisma.user, 'update').mockResolvedValue({
-        id: 'u2',
-        name: 'User',
-        email: 'u2@t.com',
-        role: 'ADMIN',
+        id: 'u2', name: 'User', email: 'u2@t.com', role: 'ADMIN',
       } as any);
       jest.spyOn(userCache, 'invalidate').mockResolvedValue(undefined);
       jest.spyOn(tokenStore, 'deleteAllRefreshTokens').mockResolvedValue(undefined);
@@ -741,15 +683,10 @@ describe('AdminService', () => {
     it('invalidates the cache and revokes sessions on every role change (not just demotions)', async () => {
       jest.spyOn(prisma.user, 'findUnique').mockResolvedValue({ role: 'USER' } as any);
       jest.spyOn(prisma.user, 'update').mockResolvedValue({
-        id: 'u2',
-        name: 'User',
-        email: 'u2@t.com',
-        role: 'ADMIN',
+        id: 'u2', name: 'User', email: 'u2@t.com', role: 'ADMIN',
       } as any);
       const invalidateSpy = jest.spyOn(userCache, 'invalidate').mockResolvedValue(undefined);
-      const deleteAllSpy = jest
-        .spyOn(tokenStore, 'deleteAllRefreshTokens')
-        .mockResolvedValue(undefined);
+      const deleteAllSpy = jest.spyOn(tokenStore, 'deleteAllRefreshTokens').mockResolvedValue(undefined);
 
       await adminService.changeRole('u2', 'ADMIN', 'super-1', 'SUPER_ADMIN');
 
@@ -765,14 +702,14 @@ describe('AdminService', () => {
       });
       jest.spyOn(prisma.user, 'update').mockRejectedValue(err);
       await expect(
-        adminService.changeRole('missing', 'ADMIN', 'super-1', 'SUPER_ADMIN')
+        adminService.changeRole('missing', 'ADMIN', 'super-1', 'SUPER_ADMIN'),
       ).rejects.toThrow(NotFoundError);
     });
 
     it('throws NotFoundError when the target user does not exist', async () => {
       jest.spyOn(prisma.user, 'findUnique').mockResolvedValue(null);
       await expect(
-        adminService.changeRole('missing', 'ADMIN', 'super-1', 'SUPER_ADMIN')
+        adminService.changeRole('missing', 'ADMIN', 'super-1', 'SUPER_ADMIN'),
       ).rejects.toThrow(NotFoundError);
     });
 
@@ -784,10 +721,11 @@ describe('AdminService', () => {
       jest.spyOn(prisma, '$transaction').mockRejectedValue(err);
 
       await expect(
-        adminService.changeRole('u1', 'ADMIN', 'super-1', 'SUPER_ADMIN')
+        adminService.changeRole('u1', 'ADMIN', 'super-1', 'SUPER_ADMIN'),
       ).rejects.toThrow('This action conflicted with another operation, please try again');
     });
   });
+
 
   describe('getOpsQueue', () => {
     it('returns aggregated action counts', async () => {
@@ -819,16 +757,14 @@ describe('AdminService', () => {
       const health = await adminService.getSystemHealth();
       expect(health).toHaveProperty('db');
       expect(health).toHaveProperty('redis');
-      expect(health.redisServices).toEqual(
-        expect.arrayContaining([
-          expect.objectContaining({ key: 'sessions', ok: expect.any(Boolean) }),
-          expect.objectContaining({ key: 'rateLimit', ok: expect.any(Boolean) }),
-          expect.objectContaining({ key: 'pubSub', ok: expect.any(Boolean) }),
-          expect.objectContaining({ key: 'queue', ok: expect.any(Boolean) }),
-          expect.objectContaining({ key: 'presence', ok: expect.any(Boolean) }),
-          expect.objectContaining({ key: 'buffer', ok: expect.any(Boolean) }),
-        ])
-      );
+      expect(health.redisServices).toEqual(expect.arrayContaining([
+        expect.objectContaining({ key: 'sessions', ok: expect.any(Boolean) }),
+        expect.objectContaining({ key: 'rateLimit', ok: expect.any(Boolean) }),
+        expect.objectContaining({ key: 'pubSub', ok: expect.any(Boolean) }),
+        expect.objectContaining({ key: 'queue', ok: expect.any(Boolean) }),
+        expect.objectContaining({ key: 'presence', ok: expect.any(Boolean) }),
+        expect.objectContaining({ key: 'buffer', ok: expect.any(Boolean) }),
+      ]));
       expect(health).toHaveProperty('checkedAt');
       expect(health).toHaveProperty('runtime');
       expect(health.runtime.uptimeSeconds).toBeGreaterThanOrEqual(0);
@@ -839,12 +775,10 @@ describe('AdminService', () => {
       expect(health.runtime.memoryHeapUsedPercent).toBeLessThanOrEqual(100);
       expect(health.runtime.nodeVersion).toMatch(/^v\d+/);
       expect(health).toHaveProperty('backgroundWork');
-      expect(health.backgroundWork).toEqual(
-        expect.objectContaining({
-          available: expect.any(Boolean),
-          checkedAt: expect.any(String),
-        })
-      );
+      expect(health.backgroundWork).toEqual(expect.objectContaining({
+        available: expect.any(Boolean),
+        checkedAt: expect.any(String),
+      }));
       expect(health.backgroundWork).toHaveProperty('pendingOutbox');
       expect(health.backgroundWork).toHaveProperty('deadLetterOutbox');
       expect(health.backgroundWork).toHaveProperty('staleOutbox');
@@ -852,6 +786,7 @@ describe('AdminService', () => {
       expect(health.db.ok).toBe(true);
     });
   });
+
 });
 
 describe('AdminService.runDataIntegrityScan', () => {
@@ -864,17 +799,7 @@ describe('AdminService.runDataIntegrityScan', () => {
     checkCount: 1,
     findingCount: 0,
     bySeverity: { critical: 0, warning: 0, info: 0 },
-    checks: [
-      {
-        code: 'TEST',
-        severity: 'warning',
-        title: 'Test',
-        description: 'Read-only',
-        entityType: 'product',
-        count: 0,
-        samples: [],
-      },
-    ],
+    checks: [{ code: 'TEST', severity: 'warning', title: 'Test', description: 'Read-only', entityType: 'product', count: 0, samples: [] }],
   };
 
   beforeEach(() => {

@@ -19,10 +19,7 @@ import { adminStatsCache } from '../../../shared/cache/adminStatsCache';
 // mutate Ad rows the GET /ads list cache is built from, but previously
 // never invalidated it.
 import { bumpAdsCacheVersion, bumpAdsCacheVersionAndHome } from '../../classifieds/ads/ads.service';
-import {
-  ALL_PUBLIC_LIST_NAMESPACES,
-  hidePublicEntities,
-} from '../../../shared/cache/publicListCache';
+import { ALL_PUBLIC_LIST_NAMESPACES, hidePublicEntities } from '../../../shared/cache/publicListCache';
 import { logger } from '../../../shared/observability/logger';
 import { getGoWorkerBaseUrl, getGoWorkerToken } from '../../../shared/go-worker/goWorkerConfig';
 
@@ -161,28 +158,13 @@ export const adminService = {
           AND "computedAt" >= NOW() - INTERVAL '15 minutes'
         LIMIT 1`;
       const payload = snapshots[0]?.payload as Record<string, unknown> | undefined;
-      const required = [
-        'totalAds',
-        'activeAds',
-        'totalUsers',
-        'activeUsers',
-        'openReports',
-        'viewsToday',
-        'newUsersToday',
-        'newUsersThisWeek',
-        'newUsersThisMonth',
-      ];
+      const required = ['totalAds', 'activeAds', 'totalUsers', 'activeUsers', 'openReports',
+        'viewsToday', 'newUsersToday', 'newUsersThisWeek', 'newUsersThisMonth'];
       if (payload && required.every(key => Number.isFinite(Number(payload[key])))) {
         const stats = Object.fromEntries(required.map(key => [key, Number(payload[key])])) as {
-          totalAds: number;
-          activeAds: number;
-          totalUsers: number;
-          activeUsers: number;
-          openReports: number;
-          viewsToday: number;
-          newUsersToday: number;
-          newUsersThisWeek: number;
-          newUsersThisMonth: number;
+          totalAds: number; activeAds: number; totalUsers: number; activeUsers: number;
+          openReports: number; viewsToday: number; newUsersToday: number;
+          newUsersThisWeek: number; newUsersThisMonth: number;
         };
         await adminStatsCache.set(stats);
         return stats;
@@ -798,6 +780,7 @@ export const adminService = {
       if (users.length < take) return;
     }
   },
+
 
   /**
    * Ops queue counts for the admin dashboard / sidebar badges —

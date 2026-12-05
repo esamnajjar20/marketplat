@@ -56,9 +56,7 @@ describe('serviceCategoriesController', () => {
       const req = mockRequest();
       const res = mockResponse();
       const next = mockNext();
-      (serviceCategoriesService.getServiceCategories as jest.Mock).mockResolvedValue([
-        mockCategory,
-      ]);
+      (serviceCategoriesService.getServiceCategories as jest.Mock).mockResolvedValue([mockCategory]);
 
       await serviceCategoriesController.getServiceCategories(req, res, next);
 
@@ -85,9 +83,7 @@ describe('serviceCategoriesController', () => {
       const req = mockRequest({ params: { id: 'cat-1' } });
       const res = mockResponse();
       const next = mockNext();
-      (serviceCategoriesService.getServiceCategoryById as jest.Mock).mockResolvedValue(
-        mockCategory
-      );
+      (serviceCategoriesService.getServiceCategoryById as jest.Mock).mockResolvedValue(mockCategory);
 
       await serviceCategoriesController.getServiceCategoryById(req, res, next);
 
@@ -124,9 +120,7 @@ describe('serviceCategoriesController', () => {
       const req = mockRequest({ params: { slug: 'plumbing' } });
       const res = mockResponse();
       const next = mockNext();
-      (serviceCategoriesService.getServiceCategoryBySlug as jest.Mock).mockResolvedValue(
-        mockCategory
-      );
+      (serviceCategoriesService.getServiceCategoryBySlug as jest.Mock).mockResolvedValue(mockCategory);
 
       await serviceCategoriesController.getServiceCategoryBySlug(req, res, next);
 

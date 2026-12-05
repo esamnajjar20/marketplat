@@ -17,9 +17,7 @@ const bodySchema = z.object({
 const createSchema = z.object({ body: bodySchema });
 const updateSchema = z.object({
   params: z.object({ id: z.string().min(1) }),
-  body: bodySchema
-    .partial()
-    .refine(v => Object.keys(v).length > 0, { message: 'Nothing to update' }),
+  body: bodySchema.partial().refine(v => Object.keys(v).length > 0, { message: 'Nothing to update' }),
 });
 const idSchema = z.object({ params: z.object({ id: z.string().min(1) }) });
 
@@ -41,15 +39,13 @@ export const quickRepliesService = {
 
   update: async (userId: string, id: string, input: Partial<z.infer<typeof bodySchema>>) => {
     const result = await prisma.quickReply.updateMany({ where: { id, userId }, data: input });
-    if (result.count !== 1)
-      throw new NotFoundError('Quick reply not found', 'QUICK_REPLY_NOT_FOUND');
+    if (result.count !== 1) throw new NotFoundError('Quick reply not found', 'QUICK_REPLY_NOT_FOUND');
     return prisma.quickReply.findUniqueOrThrow({ where: { id } });
   },
 
   remove: async (userId: string, id: string) => {
     const result = await prisma.quickReply.deleteMany({ where: { id, userId } });
-    if (result.count !== 1)
-      throw new NotFoundError('Quick reply not found', 'QUICK_REPLY_NOT_FOUND');
+    if (result.count !== 1) throw new NotFoundError('Quick reply not found', 'QUICK_REPLY_NOT_FOUND');
   },
 };
 

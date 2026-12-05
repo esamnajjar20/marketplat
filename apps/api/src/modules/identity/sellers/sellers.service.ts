@@ -223,10 +223,7 @@ export const sellersService = {
     if (profile.suspended) {
       throw new ForbiddenError('This account is blocked or unavailable.', 'PUBLIC_ACCOUNT_BLOCKED');
     }
-    const owner = await prisma.user.findUnique({
-      where: { id: profile.userId },
-      select: { isActive: true },
-    });
+    const owner = await prisma.user.findUnique({ where: { id: profile.userId }, select: { isActive: true } });
     if (!owner?.isActive) {
       throw new ForbiddenError('This account is blocked or unavailable.', 'PUBLIC_ACCOUNT_BLOCKED');
     }
@@ -314,10 +311,7 @@ export const sellersService = {
     if (profile.suspended) {
       throw new ForbiddenError('This account is blocked or unavailable.', 'PUBLIC_ACCOUNT_BLOCKED');
     }
-    const owner = await prisma.user.findUnique({
-      where: { id: profile.userId },
-      select: { isActive: true },
-    });
+    const owner = await prisma.user.findUnique({ where: { id: profile.userId }, select: { isActive: true } });
     if (!owner?.isActive) {
       throw new ForbiddenError('This account is blocked or unavailable.', 'PUBLIC_ACCOUNT_BLOCKED');
     }

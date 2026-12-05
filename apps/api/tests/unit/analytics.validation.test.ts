@@ -13,16 +13,12 @@ describe('trackEventsSchema', () => {
   });
 
   it('accepts distinct stable event IDs in a batch', () => {
-    const result = trackEventsSchema.safeParse({
-      body: { events: [event('event-1'), event('event-2')] },
-    });
+    const result = trackEventsSchema.safeParse({ body: { events: [event('event-1'), event('event-2')] } });
     expect(result.success).toBe(true);
   });
 
   it('rejects duplicate stable event IDs before Go or Express writes', () => {
-    const result = trackEventsSchema.safeParse({
-      body: { events: [event('same'), event('same')] },
-    });
+    const result = trackEventsSchema.safeParse({ body: { events: [event('same'), event('same')] } });
     expect(result.success).toBe(false);
   });
 });

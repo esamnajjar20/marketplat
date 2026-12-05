@@ -64,6 +64,7 @@ function writeSearchResultsL1(key: string, value: UnifiedSearchResponse): void {
   }
 }
 
+
 const suggestionsCacheKey = (q: string): string =>
   // Lowercased so "iPhone" and "iphone" share a cache entry — the
   // underlying ILIKE match is already case-insensitive, the cache key
@@ -144,9 +145,7 @@ async function buildSearchResponse(
     // Never make the result depend on Redis availability or wait for cache
     // writes on the request path. Five-second shared TTL complements, rather
     // than replaces, the existing short public HTTP cache.
-    void withCacheTimeout(() =>
-      redis.setex(cacheKey, SEARCH_RESULTS_TTL_SECONDS, JSON.stringify(response))
-    )
+    void withCacheTimeout(() => redis.setex(cacheKey, SEARCH_RESULTS_TTL_SECONDS, JSON.stringify(response)))
       .then(() => cacheMetrics.record('search:results', 'refresh_ok'))
       .catch(() => {
         cacheMetrics.record('search:results', 'refresh_fail');
@@ -265,9 +264,7 @@ export const searchService = {
     }
 
     try {
-      await withCacheTimeout(() =>
-        redis.setex(cacheKey, SUGGESTIONS_TTL, JSON.stringify(suggestions))
-      );
+      await withCacheTimeout(() => redis.setex(cacheKey, SUGGESTIONS_TTL, JSON.stringify(suggestions)));
     } catch {
       // Fail silently — DB result is still returned
     }

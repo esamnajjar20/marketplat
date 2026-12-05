@@ -48,7 +48,9 @@ describe('stores.validation', () => {
     });
 
     it('rejects a description shorter than 10 characters', () => {
-      expect(() => createStoreSchema.parse({ body: { ...valid, description: 'short' } })).toThrow();
+      expect(() =>
+        createStoreSchema.parse({ body: { ...valid, description: 'short' } })
+      ).toThrow();
     });
 
     it('rejects a description longer than 1000 characters', () => {
@@ -73,7 +75,9 @@ describe('stores.validation', () => {
     });
 
     it('rejects an invalid logoUrl', () => {
-      expect(() => createStoreSchema.parse({ body: { ...valid, logoUrl: 'not-a-url' } })).toThrow();
+      expect(() =>
+        createStoreSchema.parse({ body: { ...valid, logoUrl: 'not-a-url' } })
+      ).toThrow();
     });
 
     it('rejects an invalid coverImageUrl', () => {
@@ -97,15 +101,11 @@ describe('stores.validation', () => {
     const week = { sun: null, mon: null, tue: null, wed: null, thu: null, fri: null, sat: null };
 
     it('accepts overnight hours that close on the following day', () => {
-      expect(() =>
-        workingHoursSchema.parse({ ...week, fri: { open: '20:00', close: '02:00' } })
-      ).not.toThrow();
+      expect(() => workingHoursSchema.parse({ ...week, fri: { open: '20:00', close: '02:00' } })).not.toThrow();
     });
 
     it('rejects equal opening and closing times', () => {
-      expect(() =>
-        workingHoursSchema.parse({ ...week, fri: { open: '09:00', close: '09:00' } })
-      ).toThrow();
+      expect(() => workingHoursSchema.parse({ ...week, fri: { open: '09:00', close: '09:00' } })).toThrow();
     });
   });
 

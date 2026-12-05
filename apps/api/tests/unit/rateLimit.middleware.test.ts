@@ -1,8 +1,4 @@
-import {
-  makeSendCommand,
-  shouldUseRedisRateLimitStore,
-  userOrIpKey,
-} from '../../src/middlewares/rateLimit.middleware';
+import { makeSendCommand, shouldUseRedisRateLimitStore, userOrIpKey } from '../../src/middlewares/rateLimit.middleware';
 import { redis } from '../../src/config/redis';
 import type { Request } from 'express';
 
@@ -112,7 +108,9 @@ describe('rateLimit.middleware — makeSendCommand fail-open/fail-closed', () =>
       await expect(sendCommand('EVALSHA', 'sha', '1', 'key')).rejects.toThrow('ECONNREFUSED');
     });
   });
+
 });
+
 
 describe('rateLimit.middleware — userOrIpKey', () => {
   it('uses a stable user-specific key for authenticated requests', () => {

@@ -35,9 +35,7 @@ describe('sellersRepository', () => {
     it('queries by id', async () => {
       (prisma.sellerProfile.findUnique as jest.Mock).mockResolvedValue(null);
       await sellersRepository.findById(sellerProfileId);
-      expect(prisma.sellerProfile.findUnique).toHaveBeenCalledWith({
-        where: { id: sellerProfileId },
-      });
+      expect(prisma.sellerProfile.findUnique).toHaveBeenCalledWith({ where: { id: sellerProfileId } });
     });
   });
 
@@ -135,13 +133,7 @@ describe('sellersRepository', () => {
   describe('createRating', () => {
     it('creates the rating inside the caller transaction', async () => {
       mockTx.sellerRating.create.mockResolvedValue({ id: 'rating-1' });
-      const data = {
-        sellerProfileId,
-        raterId: 'user-2',
-        adId: 'ad-1',
-        score: 5,
-        comment: 'Great!',
-      };
+      const data = { sellerProfileId, raterId: 'user-2', adId: 'ad-1', score: 5, comment: 'Great!' };
       await sellersRepository.createRating(mockTx, data);
       expect(mockTx.sellerRating.create).toHaveBeenCalledWith({ data });
     });

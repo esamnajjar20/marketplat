@@ -170,11 +170,9 @@ function enqueueSse(client: Client, event: string, data: unknown, id?: string): 
     return false;
   }
 
-  if (
-    bytes > MAX_CLIENT_OUTBOUND_BYTES ||
-    client.outbound.length >= MAX_CLIENT_OUTBOUND_EVENTS ||
-    client.outboundBytes + bytes > MAX_CLIENT_OUTBOUND_BYTES
-  ) {
+  if (bytes > MAX_CLIENT_OUTBOUND_BYTES ||
+      client.outbound.length >= MAX_CLIENT_OUTBOUND_EVENTS ||
+      client.outboundBytes + bytes > MAX_CLIENT_OUTBOUND_BYTES) {
     if (!client.ready) {
       client.pending.length = 0;
       client.pendingBytes = 0;
@@ -274,11 +272,7 @@ function ensureRedisSub(): Promise<void> {
 }
 
 /** Appends to the replay buffer; null = not buffered (disabled, failed or slow) → live-only. */
-async function bufferEvent(
-  userId: string,
-  event: LiveStreamEvent,
-  strict = false
-): Promise<string | null> {
+async function bufferEvent(userId: string, event: LiveStreamEvent, strict = false): Promise<string | null> {
   try {
     const id = await withTimeout(
       appendReplayEvent(cacheRedis as unknown as ReplayRedis, userId, event, replayOptions()),
@@ -379,13 +373,7 @@ export function addNotificationStreamClient(
   const heartbeat = setInterval(() => {
     // Do not add heartbeat frames to an already blocked socket's queue.
     // The client watchdog will reconnect if the network remains half-open.
-    if (
-      client &&
-      !client.blocked &&
-      client.outbound.length === 0 &&
-      !res.destroyed &&
-      !res.writableEnded
-    ) {
+    if (client && !client.blocked && client.outbound.length === 0 && !res.destroyed && !res.writableEnded) {
       try {
         if (!res.write(': ping\n\n')) client.blocked = true;
       } catch {
@@ -469,10 +457,7 @@ export async function publishNotificationEvent(
 
   try {
     await ensureRedisSub();
-    const subscribers = await redis.publish(
-      CHANNEL,
-      JSON.stringify({ userId, event, id, origin: INSTANCE_ID })
-    );
+    const subscribers = await redis.publish(CHANNEL, JSON.stringify({ userId, event, id, origin: INSTANCE_ID }));
     if (strict && subscribers < 1) {
       throw new Error('notificationStream publish had no active Redis subscribers');
     }
@@ -523,9 +508,7 @@ export async function publishNotificationEventsToMany(
     await Promise.all(unique.map(userId => appendBulkGapMarker(userId, opts.strict === true)));
   }
   await Promise.all(
-    entries.map(entry =>
-      publishNotificationEvent(entry.userId, entry.event, { buffer, strict: opts.strict })
-    )
+    entries.map(entry => publishNotificationEvent(entry.userId, entry.event, { buffer, strict: opts.strict }))
   );
 }
 

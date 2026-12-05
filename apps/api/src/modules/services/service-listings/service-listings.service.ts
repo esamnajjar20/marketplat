@@ -110,13 +110,8 @@ export const serviceListingsService = {
     const provider = await requireOwnProvider(userId);
 
     // AUDIT-FIX (#3): require at least one image at create time.
-    if (directUploads && files.length)
-      throw new BadRequestError('Use one image upload mode at a time.', 'MIXED_IMAGE_UPLOAD_MODES');
-    if ((directImagePublicIds?.length ?? 0) !== (directUploads?.length ?? 0))
-      throw new BadRequestError(
-        'Direct image intent metadata is incomplete.',
-        'DIRECT_UPLOAD_INVALID'
-      );
+    if (directUploads && files.length) throw new BadRequestError('Use one image upload mode at a time.', 'MIXED_IMAGE_UPLOAD_MODES');
+    if ((directImagePublicIds?.length ?? 0) !== (directUploads?.length ?? 0)) throw new BadRequestError('Direct image intent metadata is incomplete.', 'DIRECT_UPLOAD_INVALID');
     const incomingImageCount = directUploads?.length ?? files.length;
     if (incomingImageCount < 1) {
       throw new BadRequestError(
@@ -164,7 +159,7 @@ export const serviceListingsService = {
     }
 
     // P-01 pattern (ads.service.ts): bounded uploads before the DB write.
-    const uploads = directUploads ?? (await uploadImageBatch(files, 'service-listings'));
+    const uploads = directUploads ?? await uploadImageBatch(files, 'service-listings');
     const cleanupUploads = !directUploads;
 
     let listing: ServiceListing;
@@ -173,12 +168,7 @@ export const serviceListingsService = {
     try {
       listing = await prisma.$transaction(async tx => {
         if (directImagePublicIds?.length) {
-          await consumeDirectImageUploadIntents(
-            tx,
-            userId,
-            'service-listings',
-            directImagePublicIds
-          );
+          await consumeDirectImageUploadIntents(tx, userId, 'service-listings', directImagePublicIds);
         }
         const lockedCategory = await serviceCategoriesRepository.lockForListingCreation(
           tx,
@@ -338,6 +328,7 @@ export const serviceListingsService = {
             error
           )
         );
+
     }
 
     return listing;
@@ -664,11 +655,7 @@ export const serviceListingsService = {
     directUploads?: UploadResult[],
     directImagePublicIds?: string[]
   ): Promise<ServiceListing> => {
-    if ((directImagePublicIds?.length ?? 0) !== (directUploads?.length ?? 0))
-      throw new BadRequestError(
-        'Direct image intent metadata is incomplete.',
-        'DIRECT_UPLOAD_INVALID'
-      );
+    if ((directImagePublicIds?.length ?? 0) !== (directUploads?.length ?? 0)) throw new BadRequestError('Direct image intent metadata is incomplete.', 'DIRECT_UPLOAD_INVALID');
     const provider = await requireOwnProvider(userId);
     return listingImageOperations.addImages(
       listingId,

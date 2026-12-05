@@ -35,8 +35,9 @@ export function enqueueGoPush(
   payload: NotificationPushPayload,
   delayMs = 0
 ): Promise<void> {
-  const dedupeKey =
-    delayMs > 0 && payload.tag ? `push:${stableDedupeKey(`${userId}:${payload.tag}`)}` : undefined;
+  const dedupeKey = delayMs > 0 && payload.tag
+    ? `push:${stableDedupeKey(`${userId}:${payload.tag}`)}`
+    : undefined;
   return enqueue({
     jobType: 'PUSH',
     userId,

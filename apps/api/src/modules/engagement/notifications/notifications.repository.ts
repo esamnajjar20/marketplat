@@ -163,8 +163,7 @@ export const notificationsRepository = {
           const currentGeneration = await unreadNotificationsCache.getGeneration(userId);
           const currentLocalGeneration = unreadNotificationsCache.getLocalGeneration(userId);
           const sharedGenerationChanged =
-            expectedGeneration !== null &&
-            currentGeneration !== null &&
+            expectedGeneration !== null && currentGeneration !== null &&
             expectedGeneration !== currentGeneration;
           const localGenerationChanged = expectedLocalGeneration !== currentLocalGeneration;
 
@@ -175,10 +174,7 @@ export const notificationsRepository = {
           }
 
           const stored = await unreadNotificationsCache.set(
-            userId,
-            count,
-            expectedGeneration,
-            expectedLocalGeneration
+            userId, count, expectedGeneration, expectedLocalGeneration,
           );
           if (!stored && expectedGeneration !== null && attempt === 0) {
             expectedGeneration = await unreadNotificationsCache.getGeneration(userId);
@@ -216,13 +212,7 @@ export const notificationsRepository = {
     // but real race (count read stale-cached as unread between this
     // notification actually being read by another concurrent request
     // and this one landing) leaving a stale badge count uncorrected.
-    await notificationDispatcher.publishStateChange({
-      userId,
-      action: 'read',
-      notificationId: id,
-      changed: result.count > 0,
-      label: 'notifications.repository.markRead',
-    });
+    await notificationDispatcher.publishStateChange({ userId, action: 'read', notificationId: id, changed: result.count > 0, label: 'notifications.repository.markRead' });
     return result;
   },
 
@@ -232,13 +222,7 @@ export const notificationsRepository = {
       where: { id, userId, readAt: { not: null } },
       data: { readAt: null },
     });
-    await notificationDispatcher.publishStateChange({
-      userId,
-      action: 'updated',
-      notificationId: id,
-      changed: result.count > 0,
-      label: 'notifications.repository.markUnread',
-    });
+    await notificationDispatcher.publishStateChange({ userId, action: 'updated', notificationId: id, changed: result.count > 0, label: 'notifications.repository.markUnread' });
     return result;
   },
 
@@ -247,24 +231,13 @@ export const notificationsRepository = {
       where: { userId, readAt: null },
       data: { readAt: new Date() },
     });
-    await notificationDispatcher.publishStateChange({
-      userId,
-      action: 'read',
-      changed: result.count > 0,
-      label: 'notifications.repository.markAllRead',
-    });
+    await notificationDispatcher.publishStateChange({ userId, action: 'read', changed: result.count > 0, label: 'notifications.repository.markAllRead' });
     return result;
   },
 
   deleteForUser: async (id: string, userId: string): Promise<Prisma.BatchPayload> => {
     const result = await prisma.notification.deleteMany({ where: { id, userId } });
-    if (result.count > 0)
-      await notificationDispatcher.publishStateChange({
-        userId,
-        action: 'deleted',
-        notificationId: id,
-        label: 'notifications.repository.deleteForUser',
-      });
+    if (result.count > 0) await notificationDispatcher.publishStateChange({ userId, action: 'deleted', notificationId: id, label: 'notifications.repository.deleteForUser' });
     return result;
   },
 
@@ -272,12 +245,7 @@ export const notificationsRepository = {
     const result = await prisma.notification.deleteMany({
       where: { userId, readAt: { not: null } },
     });
-    await notificationDispatcher.publishStateChange({
-      userId,
-      action: 'deleted',
-      changed: result.count > 0,
-      label: 'notifications.repository.deleteAllReadForUser',
-    });
+    await notificationDispatcher.publishStateChange({ userId, action: 'deleted', changed: result.count > 0, label: 'notifications.repository.deleteAllReadForUser' });
     return result;
   },
 
@@ -306,19 +274,15 @@ export const notificationsRepository = {
       // Retention is a bulk delete, so publish one refetch signal per affected
       // user rather than broadcasting every expired row to every device.
       if (result.count > 0) {
-        const affectedUsers = Array.from(
-          new Set(candidates.map(notification => notification.userId))
-        );
-        await Promise.all(
-          affectedUsers.map(userId =>
-            notificationDispatcher.publishStateChange({
-              userId,
-              action: 'deleted',
-              changed: true,
-              label: 'notifications.repository.deleteReadOlderThan',
-            })
-          )
-        );
+        const affectedUsers = Array.from(new Set(candidates.map(notification => notification.userId)));
+        await Promise.all(affectedUsers.map(userId =>
+          notificationDispatcher.publishStateChange({
+            userId,
+            action: 'deleted',
+            changed: true,
+            label: 'notifications.repository.deleteReadOlderThan',
+          })
+        ));
       }
 
       // A concurrent update can make some candidates no longer eligible.
@@ -352,7 +316,7 @@ export const notificationsRepository = {
     // findFirst -> update/create race without adding a schema migration or
     // forcing unrelated conversations to wait on one another.
     const lockKey = `notification:new-message:${input.userId}:${input.conversationId}`;
-    const result = await prisma.$transaction(async tx => {
+    const result = await prisma.$transaction(async (tx) => {
       // pg_advisory_xact_lock returns void, which Prisma cannot deserialize
       // through $queryRaw. $executeRaw discards the result set (same pattern
       // as invoices.service.ts).
@@ -373,14 +337,12 @@ export const notificationsRepository = {
       if (existing) {
         // data.count = unread messages folded into this row. Rows written
         // before this field existed count as 1, so the first refresh yields 2.
-        const prev =
-          existing.data && typeof existing.data === 'object' && !Array.isArray(existing.data)
-            ? (existing.data as Record<string, unknown>)
-            : {};
-        const prevCount =
-          typeof prev.count === 'number' && Number.isFinite(prev.count) && prev.count >= 1
-            ? Math.floor(prev.count)
-            : 1;
+        const prev = existing.data && typeof existing.data === 'object' && !Array.isArray(existing.data)
+          ? (existing.data as Record<string, unknown>)
+          : {};
+        const prevCount = typeof prev.count === 'number' && Number.isFinite(prev.count) && prev.count >= 1
+          ? Math.floor(prev.count)
+          : 1;
         const notification = await tx.notification.update({
           where: { id: existing.id },
           data: {
@@ -408,10 +370,7 @@ export const notificationsRepository = {
     // Publish only after commit: subscribers and unread-count caches must
     // never observe a notification row that later rolls back.
     if (result.created) {
-      await notificationDispatcher.publishCreated(
-        [result.notification],
-        'notifications.repository.createOrRefreshNewMessage'
-      );
+      await notificationDispatcher.publishCreated([result.notification], 'notifications.repository.createOrRefreshNewMessage');
     } else {
       await notificationDispatcher.publishStateChange({
         userId: input.userId,
@@ -437,12 +396,7 @@ export const notificationsRepository = {
       data: { readAt: new Date() },
     });
     if (result.count > 0) {
-      await notificationDispatcher.publishStateChange({
-        userId,
-        action: 'read',
-        changed: true,
-        label: 'notifications.repository.markConversationMessagesRead',
-      });
+      await notificationDispatcher.publishStateChange({ userId, action: 'read', changed: true, label: 'notifications.repository.markConversationMessagesRead' });
     }
     return result;
   },

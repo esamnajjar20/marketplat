@@ -133,7 +133,7 @@ describe('authCookies', () => {
       expect(res.cookie).toHaveBeenCalledWith(
         'refreshToken',
         'a-real-refresh-token',
-        expect.objectContaining({ secure: true, sameSite: 'none' })
+        expect.objectContaining({ secure: true, sameSite: 'none' }),
       );
     });
   });
@@ -193,7 +193,7 @@ describe('authCookies', () => {
       expect(res.cookie).toHaveBeenCalledWith(
         'csrfToken',
         expect.any(String),
-        expect.objectContaining({ httpOnly: false, path: '/', secure: true, sameSite: 'none' })
+        expect.objectContaining({ httpOnly: false, path: '/', secure: true, sameSite: 'none' }),
       );
     });
 
@@ -276,7 +276,7 @@ describe('authCookies', () => {
       expect(res.cookie).toHaveBeenCalledWith(
         'app_has_session',
         '1',
-        expect.objectContaining({ secure: true, sameSite: 'none' })
+        expect.objectContaining({ secure: true, sameSite: 'none' }),
       );
     });
   });

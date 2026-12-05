@@ -40,10 +40,7 @@ describe('ServiceListingsService', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     (serviceTypesRepository.findActiveById as jest.Mock).mockResolvedValue({
-      id: 'st_general',
-      isActive: true,
-      capabilities: {},
-      fields: [],
+      id: 'st_general', isActive: true, capabilities: {}, fields: [],
     });
     const st = { id: 'st_general', isActive: true, capabilities: {}, fields: [] };
     (serviceTypesRepository.findById as jest.Mock).mockResolvedValue(st);
@@ -51,8 +48,7 @@ describe('ServiceListingsService', () => {
     (serviceTypesRepository.findByIdWithAllFields as jest.Mock).mockResolvedValue(st);
     (serviceTypesRepository.lockForListingCreation as jest.Mock).mockResolvedValue(true);
     (serviceCategoriesRepository.lockForListingCreation as jest.Mock).mockResolvedValue({
-      serviceTypeId: 'st_general',
-      isActive: true,
+      serviceTypeId: 'st_general', isActive: true,
     });
   });
   afterEach(() => jest.restoreAllMocks());
@@ -67,8 +63,7 @@ describe('ServiceListingsService', () => {
 
       await expect(
         serviceListingsService.createServiceListing(
-          'user-1',
-          { categoryId: 'cat-1', pricingType: 'FIXED', price: 25 } as any,
+          'user-1', { categoryId: 'cat-1', pricingType: 'FIXED', price: 25 } as any,
           [{ buffer: Buffer.from('image') } as any]
         )
       ).rejects.toThrow(ForbiddenError);
@@ -86,9 +81,7 @@ describe('ServiceListingsService', () => {
       createOutboxEvent = jest.fn().mockResolvedValue({});
       const tx = {
         serviceProviderServiceType: { upsert: jest.fn().mockResolvedValue({}) },
-        $queryRaw: jest
-          .fn()
-          .mockResolvedValue([{ snapshotAt: new Date('2026-12-02T00:00:00.000Z') }]),
+        $queryRaw: jest.fn().mockResolvedValue([{ snapshotAt: new Date('2026-12-02T00:00:00.000Z') }]),
         outboxEvent: { create: createOutboxEvent },
       };
       jest.spyOn(prisma, '$transaction').mockImplementation(async (cb: any) => cb(tx) as any);
@@ -101,15 +94,13 @@ describe('ServiceListingsService', () => {
       );
 
       expect(result).toEqual({ id: 'listing-1' });
-      expect(createOutboxEvent).toHaveBeenCalledWith(
-        expect.objectContaining({
-          data: expect.objectContaining({
-            eventType: 'SAVED_SEARCH_MATCH_SCAN',
-            aggregateType: 'SERVICE_LISTING',
-            aggregateId: 'listing-1',
-          }),
-        })
-      );
+      expect(createOutboxEvent).toHaveBeenCalledWith(expect.objectContaining({
+        data: expect.objectContaining({
+          eventType: 'SAVED_SEARCH_MATCH_SCAN',
+          aggregateType: 'SERVICE_LISTING',
+          aggregateId: 'listing-1',
+        }),
+      }));
     });
 
     it('allows listing creation when the provider is BUSY (only UNAVAILABLE blocks)', async () => {
@@ -123,9 +114,7 @@ describe('ServiceListingsService', () => {
       createOutboxEvent = jest.fn().mockResolvedValue({});
       const tx = {
         serviceProviderServiceType: { upsert: jest.fn().mockResolvedValue({}) },
-        $queryRaw: jest
-          .fn()
-          .mockResolvedValue([{ snapshotAt: new Date('2026-12-02T00:00:00.000Z') }]),
+        $queryRaw: jest.fn().mockResolvedValue([{ snapshotAt: new Date('2026-12-02T00:00:00.000Z') }]),
         outboxEvent: { create: createOutboxEvent },
       };
       jest.spyOn(prisma, '$transaction').mockImplementation(async (cb: any) => cb(tx) as any);

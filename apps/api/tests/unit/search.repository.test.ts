@@ -1,7 +1,4 @@
-import {
-  perBranchLimit,
-  searchRepository,
-} from '../../src/modules/discovery/search/search.repository';
+import { perBranchLimit, searchRepository } from '../../src/modules/discovery/search/search.repository';
 import { prisma } from '../../src/config/prisma';
 import type { SearchQuery } from '../../src/modules/discovery/search/search.validation';
 
@@ -45,9 +42,7 @@ describe('searchRepository', () => {
       // "4 entities" must still mean exactly 2 $queryRaw calls (rows +
       // count) — one call per branch would mean the UNION strategy
       // silently regressed into N separate round trips.
-      (prisma.$queryRaw as jest.Mock)
-        .mockResolvedValueOnce([])
-        .mockResolvedValueOnce([{ count: 0n }]);
+      (prisma.$queryRaw as jest.Mock).mockResolvedValueOnce([]).mockResolvedValueOnce([{ count: 0n }]);
 
       await searchRepository.search({ ...baseQuery, type: 'all' });
 
@@ -58,11 +53,7 @@ describe('searchRepository', () => {
       // Stores have no category of their own (see search.repository.ts's
       // storeBranch) — a categoryId filter can never match a store, so
       // this must never reach $queryRaw.
-      const result = await searchRepository.search({
-        ...baseQuery,
-        type: 'stores',
-        categoryId: 'cat-1',
-      });
+      const result = await searchRepository.search({ ...baseQuery, type: 'stores', categoryId: 'cat-1' });
 
       expect(result).toEqual({ rows: [], total: 0 });
       expect(prisma.$queryRaw).not.toHaveBeenCalled();
@@ -79,9 +70,7 @@ describe('searchRepository', () => {
     it.each(['relevance', 'rating', 'newest', 'views'] as const)(
       'accepts sort=%s without throwing (every SearchSort value has a matching ORDER BY branch)',
       async sort => {
-        (prisma.$queryRaw as jest.Mock)
-          .mockResolvedValueOnce([])
-          .mockResolvedValueOnce([{ count: 0n }]);
+        (prisma.$queryRaw as jest.Mock).mockResolvedValueOnce([]).mockResolvedValueOnce([{ count: 0n }]);
         await expect(searchRepository.search({ ...baseQuery, sort })).resolves.not.toThrow();
       }
     );
@@ -106,35 +95,28 @@ describe('searchRepository', () => {
     // this test would be gambling on.
     it('wraps every to_tsvector column expression and the search term itself in arabic_normalize(), matching the GIN indexes', async () => {
       let capturedSql = '';
-      (prisma.$queryRaw as jest.Mock).mockImplementationOnce(
-        (strings: TemplateStringsArray, ...values: unknown[]) => {
-          // `unioned` (the UNION ALL of all branches) and `orderBySql`
-          // are BOTH interpolated Prisma.Sql objects into this same
-          // matching on `'UNION ALL'` in the flattened text
-          // (rather than just taking the first Prisma.Sql-shaped value)
-          // makes this robust to that call's own argument order ever
-          // changing, since `unioned` is specifically what carries every
-          // branch's arabic_normalize() column expression.
-          const unioned = values.find(
-            (v): v is { sql: string } =>
-              typeof v === 'object' &&
-              v !== null &&
-              'sql' in v &&
-              (v as { sql: string }).sql.includes('UNION ALL')
-          );
-          capturedSql = unioned?.sql ?? '';
-          return Promise.resolve([]);
-        }
-      );
+      (prisma.$queryRaw as jest.Mock).mockImplementationOnce((strings: TemplateStringsArray, ...values: unknown[]) => {
+        // `unioned` (the UNION ALL of all branches) and `orderBySql`
+        // are BOTH interpolated Prisma.Sql objects into this same
+        // matching on `'UNION ALL'` in the flattened text
+        // (rather than just taking the first Prisma.Sql-shaped value)
+        // makes this robust to that call's own argument order ever
+        // changing, since `unioned` is specifically what carries every
+        // branch's arabic_normalize() column expression.
+        const unioned = values.find(
+          (v): v is { sql: string } =>
+            typeof v === 'object' && v !== null && 'sql' in v && (v as { sql: string }).sql.includes('UNION ALL')
+        );
+        capturedSql = unioned?.sql ?? '';
+        return Promise.resolve([]);
+      });
       (prisma.$queryRaw as jest.Mock).mockResolvedValueOnce([{ count: 0n }]);
 
       await searchRepository.search({ ...baseQuery, q: 'أحمد' });
 
       // Every branch's column expression (4 branches × title/name +
       // description = 8 occurrences).
-      const columnWraps = (
-        capturedSql.match(/to_tsvector\('simple', arabic_normalize\(coalesce\(/g) ?? []
-      ).length;
+      const columnWraps = (capturedSql.match(/to_tsvector\('simple', arabic_normalize\(coalesce\(/g) ?? []).length;
       expect(columnWraps).toBeGreaterThanOrEqual(8);
 
       // The shared search-term wrap from buildTsQuery.
@@ -151,19 +133,14 @@ describe('searchRepository', () => {
     // the already-joined alias is enough.
     it('excludes suspended sellers from every branch (ads/products/stores/services)', async () => {
       let capturedSql = '';
-      (prisma.$queryRaw as jest.Mock).mockImplementationOnce(
-        (strings: TemplateStringsArray, ...values: unknown[]) => {
-          const unioned = values.find(
-            (v): v is { sql: string } =>
-              typeof v === 'object' &&
-              v !== null &&
-              'sql' in v &&
-              (v as { sql: string }).sql.includes('UNION ALL')
-          );
-          capturedSql = unioned?.sql ?? '';
-          return Promise.resolve([]);
-        }
-      );
+      (prisma.$queryRaw as jest.Mock).mockImplementationOnce((strings: TemplateStringsArray, ...values: unknown[]) => {
+        const unioned = values.find(
+          (v): v is { sql: string } =>
+            typeof v === 'object' && v !== null && 'sql' in v && (v as { sql: string }).sql.includes('UNION ALL')
+        );
+        capturedSql = unioned?.sql ?? '';
+        return Promise.resolve([]);
+      });
       (prisma.$queryRaw as jest.Mock).mockResolvedValueOnce([{ count: 0n }]);
 
       await searchRepository.search({ ...baseQuery, type: 'all' });

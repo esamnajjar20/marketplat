@@ -13,7 +13,7 @@ describe('notificationsController — device list', () => {
     (requireUser as jest.Mock).mockReturnValue({ userId: 'user-1' });
   });
 
-  it("listDevices returns the caller's devices", async () => {
+  it('listDevices returns the caller\'s devices', async () => {
     (notificationsService.listDevices as jest.Mock).mockResolvedValue([{ id: 'w1' }]);
     const res = mockResponse();
     await notificationsController.listDevices(mockRequest({}), res, mockNext());
@@ -37,11 +37,7 @@ describe('notificationsController — device list', () => {
     [{ kind: 'desktop', id: 'w1' }, { label: 'ok' }],
   ])('renameDevice rejects invalid input (%j, %j)', async (params, body) => {
     const next = mockNext();
-    await notificationsController.renameDevice(
-      mockRequest({ params, body } as never),
-      mockResponse(),
-      next
-    );
+    await notificationsController.renameDevice(mockRequest({ params, body } as never), mockResponse(), next);
     expect(next).toHaveBeenCalledWith(expect.anything());
     expect(notificationsService.renameDevice).not.toHaveBeenCalled();
   });

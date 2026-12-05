@@ -65,9 +65,9 @@ describe('Audit Logs API', () => {
         .set('Authorization', `Bearer ${admin.accessToken}`);
 
       expect(res.status).toBe(200);
-      expect(res.body.data.every((log: { event: string }) => log.event === 'LOGIN_SUCCESS')).toBe(
-        true
-      );
+      expect(
+        res.body.data.every((log: { event: string }) => log.event === 'LOGIN_SUCCESS')
+      ).toBe(true);
     });
 
     it('filters by userId', async () => {
@@ -82,7 +82,9 @@ describe('Audit Logs API', () => {
         .set('Authorization', `Bearer ${admin.accessToken}`);
 
       expect(res.status).toBe(200);
-      expect(res.body.data.every((log: { userId: string }) => log.userId === admin.id)).toBe(true);
+      expect(
+        res.body.data.every((log: { userId: string }) => log.userId === admin.id)
+      ).toBe(true);
     });
 
     it('filters by date range (from/to)', async () => {

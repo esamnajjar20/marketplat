@@ -1,7 +1,4 @@
-import {
-  notificationsService,
-  notificationEvents,
-} from '../../src/modules/engagement/notifications/notifications.service';
+import { notificationsService, notificationEvents } from '../../src/modules/engagement/notifications/notifications.service';
 import { notificationsRepository } from '../../src/modules/engagement/notifications/notifications.repository';
 import { pushService } from '../../src/shared/notifications/pushService';
 import { NotFoundError } from '../../src/shared/errors/NotFoundError';
@@ -96,7 +93,9 @@ describe('notificationsService', () => {
     it('throws NotFoundError when the update affects zero rows (wrong id or wrong owner)', async () => {
       (notificationsRepository.markRead as jest.Mock).mockResolvedValue({ count: 0 });
 
-      await expect(notificationsService.markRead(userId, 'notif-1')).rejects.toThrow(NotFoundError);
+      await expect(notificationsService.markRead(userId, 'notif-1')).rejects.toThrow(
+        NotFoundError
+      );
     });
   });
 
@@ -157,12 +156,10 @@ describe('notificationsService', () => {
         async ({ where }: { where: { id: { in: string[] } } }) =>
           where.id.in.map((id: string) => ({ id, notificationPreferences: { promotions: true } }))
       );
-      (notificationsRepository.createMany as jest.Mock).mockImplementation(
-        async (rows: unknown[]) => {
-          order.push(`createMany:${rows.length}`);
-          return { count: rows.length };
-        }
-      );
+      (notificationsRepository.createMany as jest.Mock).mockImplementation(async (rows: unknown[]) => {
+        order.push(`createMany:${rows.length}`);
+        return { count: rows.length };
+      });
       (pushService.notifyUsers as jest.Mock).mockImplementation(async (ids: string[]) => {
         order.push(`push:${ids.length}`);
       });
@@ -192,17 +189,11 @@ describe('notificationsService', () => {
       });
 
       await expect(notificationsService.subscribeToPush(userId, input)).resolves.toBeUndefined();
-      expect(notificationsRepository.upsertPushSubscription).toHaveBeenCalledWith(
-        userId,
-        input,
-        null
-      );
+      expect(notificationsRepository.upsertPushSubscription).toHaveBeenCalledWith(userId, input, null);
     });
 
     it('derives a default device label from the User-Agent', async () => {
-      (notificationsRepository.upsertPushSubscription as jest.Mock).mockResolvedValue({
-        id: 'sub-1',
-      });
+      (notificationsRepository.upsertPushSubscription as jest.Mock).mockResolvedValue({ id: 'sub-1' });
       const ua =
         'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36';
 
@@ -222,28 +213,15 @@ describe('notificationsService', () => {
 
     it('merges browser and native registrations, newest activity first, without exposing credentials', async () => {
       (pushSubscriptionsRepository.listForUser as jest.Mock).mockResolvedValue([
-        {
-          id: 'w1',
-          endpoint: 'https://push.example/secret-endpoint',
-          label: 'Chrome · Android',
-          createdAt: t1,
-          lastSeenAt: t1,
-        },
+        { id: 'w1', endpoint: 'https://push.example/secret-endpoint', label: 'Chrome · Android', createdAt: t1, lastSeenAt: t1 },
       ]);
       (fcmDeviceTokensRepository.listForUser as jest.Mock).mockResolvedValue([
-        {
-          id: 'n1',
-          token: 'secret-fcm-token',
-          platform: 'android',
-          label: null,
-          createdAt: t1,
-          lastSeenAt: t2,
-        },
+        { id: 'n1', token: 'secret-fcm-token', platform: 'android', label: null, createdAt: t1, lastSeenAt: t2 },
       ]);
 
       const devices = await notificationsService.listDevices(userId);
 
-      expect(devices.map(d => d.id)).toEqual(['n1', 'w1']);
+      expect(devices.map((d) => d.id)).toEqual(['n1', 'w1']);
       expect(devices[0]).toMatchObject({ kind: 'native', platform: 'android', label: null });
       expect(devices[1]).toMatchObject({ kind: 'web', platform: null, label: 'Chrome · Android' });
       for (const d of devices) {
@@ -260,15 +238,11 @@ describe('notificationsService', () => {
       expect(pushSubscriptionsRepository.renameForUser).toHaveBeenCalledWith(userId, 'w1', 'هاتفي');
     });
 
-    it("rename/remove throw NotFoundError when the id is not the caller's", async () => {
+    it('rename/remove throw NotFoundError when the id is not the caller\'s', async () => {
       (fcmDeviceTokensRepository.renameForUser as jest.Mock).mockResolvedValue({ count: 0 });
       (fcmDeviceTokensRepository.deleteByIdForUser as jest.Mock).mockResolvedValue({ count: 0 });
-      await expect(notificationsService.renameDevice(userId, 'native', 'x', 'a')).rejects.toThrow(
-        NotFoundError
-      );
-      await expect(notificationsService.removeDevice(userId, 'native', 'x')).rejects.toThrow(
-        NotFoundError
-      );
+      await expect(notificationsService.renameDevice(userId, 'native', 'x', 'a')).rejects.toThrow(NotFoundError);
+      await expect(notificationsService.removeDevice(userId, 'native', 'x')).rejects.toThrow(NotFoundError);
     });
 
     it('removes a device by id', async () => {
@@ -285,9 +259,7 @@ describe('notificationsService', () => {
     });
     it('throws NotFoundError when zero rows deleted', async () => {
       (notificationsRepository.deleteForUser as jest.Mock).mockResolvedValue({ count: 0 });
-      await expect(notificationsService.deleteNotification(userId, 'n1')).rejects.toThrow(
-        NotFoundError
-      );
+      await expect(notificationsService.deleteNotification(userId, 'n1')).rejects.toThrow(NotFoundError);
     });
   });
 
@@ -305,10 +277,7 @@ describe('notificationsService', () => {
       });
 
       await expect(
-        notificationsService.unsubscribeFromPush(
-          userId,
-          'https://fcm.googleapis.com/fcm/send/abc123'
-        )
+        notificationsService.unsubscribeFromPush(userId, 'https://fcm.googleapis.com/fcm/send/abc123')
       ).resolves.toBeUndefined();
       expect(notificationsRepository.deletePushSubscription).toHaveBeenCalledWith(
         userId,
@@ -326,17 +295,14 @@ describe('notificationEvents', () => {
     // userAllowsPref saw `undefined` and returned false (no row, no push).
     (prisma.user.findUnique as jest.Mock).mockResolvedValue({ notificationPreferences: {} });
     // Empty prefs blob → service defaults (all critical channels on).
-    (prisma.user.findMany as jest.Mock).mockImplementation(
-      async ({ where }: { where: { id: { in: string[] } } }) =>
-        (where.id.in ?? []).map((id: string) => ({ id, notificationPreferences: {} }))
+    (prisma.user.findMany as jest.Mock).mockImplementation(async ({ where }: { where: { id: { in: string[] } } }) =>
+      (where.id.in ?? []).map((id: string) => ({ id, notificationPreferences: {} })),
     );
   });
 
   describe('onNewMessage', () => {
     it('creates/refreshes a NEW_MESSAGE notification for the recipient', async () => {
-      (notificationsRepository.createOrRefreshNewMessage as jest.Mock).mockResolvedValue({
-        id: 'notif-1',
-      });
+      (notificationsRepository.createOrRefreshNewMessage as jest.Mock).mockResolvedValue({ id: 'notif-1' });
 
       await notificationEvents.onNewMessage('recipient-1', 'conv-1', 'Sender Name');
 
@@ -349,9 +315,7 @@ describe('notificationEvents', () => {
     });
 
     it('also fires a push to the recipient with a link to the conversation', async () => {
-      (notificationsRepository.createOrRefreshNewMessage as jest.Mock).mockResolvedValue({
-        id: 'notif-1',
-      });
+      (notificationsRepository.createOrRefreshNewMessage as jest.Mock).mockResolvedValue({ id: 'notif-1' });
 
       await notificationEvents.onNewMessage('recipient-1', 'conv-1', 'Sender Name');
 
@@ -395,9 +359,7 @@ describe('notificationEvents', () => {
     });
 
     it('still creates the in-app notification even if the push send rejects', async () => {
-      (notificationsRepository.createOrRefreshNewMessage as jest.Mock).mockResolvedValue({
-        id: 'notif-1',
-      });
+      (notificationsRepository.createOrRefreshNewMessage as jest.Mock).mockResolvedValue({ id: 'notif-1' });
       (pushService.notifyUser as jest.Mock).mockRejectedValueOnce(new Error('push failed'));
 
       await expect(
@@ -585,20 +547,12 @@ describe('notificationEvents — service requests & appointments', () => {
     jest.clearAllMocks();
     // One mock serves both the preference lookup and the name lookup.
     findUnique().mockResolvedValue({ notificationPreferences: {}, name: 'سارة' });
-    (notificationsRepository.create as jest.Mock).mockImplementation(async input => ({
-      id: 'n-1',
-      ...input,
-    }));
+    (notificationsRepository.create as jest.Mock).mockImplementation(async (input) => ({ id: 'n-1', ...input }));
   });
 
   describe('onServiceRequestCreated', () => {
     it('creates SERVICE_REQUEST_NEW for the provider with the customer name and a request link', async () => {
-      await notificationEvents.onServiceRequestCreated(
-        'provider-1',
-        'req-1',
-        'سباكة',
-        'customer-1'
-      );
+      await notificationEvents.onServiceRequestCreated('provider-1', 'req-1', 'سباكة', 'customer-1');
 
       expect(notificationsRepository.create).toHaveBeenCalledWith({
         userId: 'provider-1',
@@ -614,17 +568,9 @@ describe('notificationEvents — service requests & appointments', () => {
     });
 
     it('skips everything when the provider turned serviceQuotes off', async () => {
-      findUnique().mockResolvedValue({
-        notificationPreferences: { serviceQuotes: false },
-        name: 'سارة',
-      });
+      findUnique().mockResolvedValue({ notificationPreferences: { serviceQuotes: false }, name: 'سارة' });
 
-      const result = await notificationEvents.onServiceRequestCreated(
-        'provider-1',
-        'req-1',
-        'سباكة',
-        'customer-1'
-      );
+      const result = await notificationEvents.onServiceRequestCreated('provider-1', 'req-1', 'سباكة', 'customer-1');
 
       expect(result).toBeNull();
       expect(notificationsRepository.create).not.toHaveBeenCalled();
@@ -635,14 +581,8 @@ describe('notificationEvents — service requests & appointments', () => {
   describe('onServiceRequestStatusChanged', () => {
     it.each(['ACCEPTED', 'REJECTED', 'IN_PROGRESS', 'COMPLETED', 'CANCELLED'])(
       'notifies the customer on %s and carries the status in data',
-      async status => {
-        await notificationEvents.onServiceRequestStatusChanged(
-          'customer-1',
-          'customer',
-          'req-1',
-          'سباكة',
-          status
-        );
+      async (status) => {
+        await notificationEvents.onServiceRequestStatusChanged('customer-1', 'customer', 'req-1', 'سباكة', status);
 
         expect(notificationsRepository.create).toHaveBeenCalledWith(
           expect.objectContaining({
@@ -655,13 +595,7 @@ describe('notificationEvents — service requests & appointments', () => {
     );
 
     it('tells the provider when the customer cancels, with provider-side wording', async () => {
-      await notificationEvents.onServiceRequestStatusChanged(
-        'provider-1',
-        'provider',
-        'req-1',
-        'سباكة',
-        'CANCELLED'
-      );
+      await notificationEvents.onServiceRequestStatusChanged('provider-1', 'provider', 'req-1', 'سباكة', 'CANCELLED');
 
       expect(notificationsRepository.create).toHaveBeenCalledWith(
         expect.objectContaining({ body: 'ألغى العميل طلبه على "سباكة"' })
@@ -701,13 +635,7 @@ describe('notificationEvents — service requests & appointments', () => {
     const start = new Date('2026-10-05T10:00:00.000Z');
 
     it('creates APPOINTMENT_UPDATE for a booking and links to the request', async () => {
-      await notificationEvents.onAppointmentChanged(
-        'customer-1',
-        'req-1',
-        'سباكة',
-        'booked',
-        start
-      );
+      await notificationEvents.onAppointmentChanged('customer-1', 'req-1', 'سباكة', 'booked', start);
 
       expect(notificationsRepository.create).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -724,13 +652,7 @@ describe('notificationEvents — service requests & appointments', () => {
     });
 
     it('uses cancellation wording for a cancelled appointment', async () => {
-      await notificationEvents.onAppointmentChanged(
-        'customer-1',
-        'req-1',
-        'سباكة',
-        'cancelled',
-        start
-      );
+      await notificationEvents.onAppointmentChanged('customer-1', 'req-1', 'سباكة', 'cancelled', start);
 
       expect(notificationsRepository.create).toHaveBeenCalledWith(
         expect.objectContaining({ title: 'تم إلغاء الموعد' })
@@ -740,16 +662,12 @@ describe('notificationEvents — service requests & appointments', () => {
 
   describe('getMyNotifications category filters', () => {
     beforeEach(() => {
-      (notificationsRepository.findManyForUser as jest.Mock).mockResolvedValue({
-        notifications: [],
-        total: 0,
-      });
+      (notificationsRepository.findManyForUser as jest.Mock).mockResolvedValue({ notifications: [], total: 0 });
     });
 
     it('filters following notifications to follower and followed-activity types', async () => {
       await notificationsService.getMyNotifications(userId, { category: 'following' });
-      const types = (notificationsRepository.findManyForUser as jest.Mock).mock.calls[0][1]
-        .types as string[];
+      const types = (notificationsRepository.findManyForUser as jest.Mock).mock.calls[0][1].types as string[];
       expect(types).toEqual([
         'NEW_FOLLOWER',
         'FOLLOWED_USER_ACTIVITY',
@@ -760,43 +678,31 @@ describe('notificationEvents — service requests & appointments', () => {
 
     it('includes ad lifecycle and moderation notifications in the system category', async () => {
       await notificationsService.getMyNotifications(userId, { category: 'system' });
-      const types = (notificationsRepository.findManyForUser as jest.Mock).mock.calls[0][1]
-        .types as string[];
-      expect(types).toEqual(
-        expect.arrayContaining([
-          'AD_EXPIRING_SOON',
-          'AD_EXPIRED',
-          'MODERATION_REPORT_RECEIVED',
-          'MODERATION_DECISION',
-        ])
-      );
+      const types = (notificationsRepository.findManyForUser as jest.Mock).mock.calls[0][1].types as string[];
+      expect(types).toEqual(expect.arrayContaining([
+        'AD_EXPIRING_SOON',
+        'AD_EXPIRED',
+        'MODERATION_REPORT_RECEIVED',
+        'MODERATION_DECISION',
+      ]));
     });
 
     it('filters sales notifications from the shared category definition', async () => {
       await notificationsService.getMyNotifications(userId, { category: 'sales' });
-      const types = (notificationsRepository.findManyForUser as jest.Mock).mock.calls[0][1]
-        .types as string[];
+      const types = (notificationsRepository.findManyForUser as jest.Mock).mock.calls[0][1].types as string[];
       expect(types).toContain('SALES_SMART_INSIGHT');
     });
   });
 
   describe('getMyNotifications category "services"', () => {
     it('includes the three new types so the UI filter shows them', async () => {
-      (notificationsRepository.findManyForUser as jest.Mock).mockResolvedValue({
-        notifications: [],
-        total: 0,
-      });
+      (notificationsRepository.findManyForUser as jest.Mock).mockResolvedValue({ notifications: [], total: 0 });
 
       await notificationsService.getMyNotifications('user-1', { category: 'services' });
 
-      const types = (notificationsRepository.findManyForUser as jest.Mock).mock.calls[0][1]
-        .types as string[];
+      const types = (notificationsRepository.findManyForUser as jest.Mock).mock.calls[0][1].types as string[];
       expect(types).toEqual(
-        expect.arrayContaining([
-          'SERVICE_REQUEST_NEW',
-          'SERVICE_REQUEST_UPDATE',
-          'APPOINTMENT_UPDATE',
-        ])
+        expect.arrayContaining(['SERVICE_REQUEST_NEW', 'SERVICE_REQUEST_UPDATE', 'APPOINTMENT_UPDATE'])
       );
     });
   });

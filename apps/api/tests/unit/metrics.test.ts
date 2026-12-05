@@ -42,14 +42,14 @@ describe('metrics', () => {
 
     const metricValue = await httpRequestsTotal.get();
     const sample = metricValue.values.find(
-      v => v.labels.route === '/widgets/:id' && v.labels.method === 'GET'
+      (v) => v.labels.route === '/widgets/:id' && v.labels.method === 'GET',
     );
 
     expect(sample).toBeDefined();
     expect(sample?.value).toBe(1);
     // Critically: the raw ID must NOT appear as its own label value —
     // that would be the unbounded-cardinality bug this design avoids.
-    const leakedIdLabel = metricValue.values.find(v => v.labels.route === '/widgets/abc-123');
+    const leakedIdLabel = metricValue.values.find((v) => v.labels.route === '/widgets/abc-123');
     expect(leakedIdLabel).toBeUndefined();
   });
 
@@ -59,7 +59,7 @@ describe('metrics', () => {
     await request(app).get('/widgets/xyz-789');
 
     const metricValue = await httpRequestsTotal.get();
-    const sample = metricValue.values.find(v => v.labels.route === '/widgets/:id');
+    const sample = metricValue.values.find((v) => v.labels.route === '/widgets/:id');
 
     expect(sample?.value).toBe(2);
   });
@@ -70,7 +70,7 @@ describe('metrics', () => {
 
     const metricValue = await httpRequestsTotal.get();
     const sample = metricValue.values.find(
-      v => v.labels.route === '/error-route' && v.labels.status_code === '500'
+      (v) => v.labels.route === '/error-route' && v.labels.status_code === '500',
     );
 
     expect(sample?.value).toBe(1);
@@ -81,7 +81,7 @@ describe('metrics', () => {
     await request(app).get('/this-route-does-not-exist');
 
     const metricValue = await httpRequestsTotal.get();
-    const sample = metricValue.values.find(v => v.labels.route === 'unmatched');
+    const sample = metricValue.values.find((v) => v.labels.route === 'unmatched');
 
     expect(sample).toBeDefined();
     expect(sample?.labels.status_code).toBe('404');
@@ -93,8 +93,7 @@ describe('metrics', () => {
 
     const histValue = await httpRequestDurationSeconds.get();
     const countSample = histValue.values.find(
-      v =>
-        v.metricName === 'http_request_duration_seconds_count' && v.labels.route === '/widgets/:id'
+      (v) => v.metricName === 'http_request_duration_seconds_count' && v.labels.route === '/widgets/:id',
     );
 
     expect(countSample?.value).toBe(1);

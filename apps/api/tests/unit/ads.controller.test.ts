@@ -11,10 +11,7 @@ jest.mock('../../src/modules/classifieds/ads/ads.service');
 jest.mock('../../src/shared/auth/requireUser');
 
 const mockAd = { id: 'ad-1', title: 'Test Ad' } as any;
-const mockFile = {
-  buffer: Buffer.from('fake-image'),
-  mimetype: 'image/jpeg',
-} as Express.Multer.File;
+const mockFile = { buffer: Buffer.from('fake-image'), mimetype: 'image/jpeg' } as Express.Multer.File;
 
 const validCreateBody = {
   title: 'A nice used bicycle',
@@ -39,17 +36,8 @@ describe('adsController', () => {
       await adsController.createAd(req, res, next);
 
       expect(res.status).toHaveBeenCalledWith(201);
-      expect(res.json).toHaveBeenCalledWith(
-        expect.objectContaining({ success: true, data: mockAd })
-      );
-      expect(adsService.createAd).toHaveBeenCalledWith(
-        'user-1',
-        expect.any(Object),
-        [mockFile],
-        null,
-        undefined,
-        []
-      );
+      expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ success: true, data: mockAd }));
+      expect(adsService.createAd).toHaveBeenCalledWith('user-1', expect.any(Object), [mockFile], null, undefined, []);
     });
 
     // / TRACK-IMG-HOSTING: re-enabled under
@@ -116,14 +104,7 @@ describe('adsController', () => {
       const res = mockResponse();
       const next = mockNext();
       const items = [mockAd];
-      const meta = {
-        total: 1,
-        page: 1,
-        limit: 20,
-        totalPages: 1,
-        hasNextPage: false,
-        hasPrevPage: false,
-      };
+      const meta = { total: 1, page: 1, limit: 20, totalPages: 1, hasNextPage: false, hasPrevPage: false };
       (adsService.getAds as jest.Mock).mockResolvedValue({ items, meta });
 
       await adsController.getAds(req, res, next);
@@ -188,23 +169,13 @@ describe('adsController', () => {
       const res = mockResponse();
       const next = mockNext();
       const items = [mockAd];
-      const meta = {
-        total: 1,
-        page: 1,
-        limit: 20,
-        totalPages: 1,
-        hasNextPage: false,
-        hasPrevPage: false,
-      };
+      const meta = { total: 1, page: 1, limit: 20, totalPages: 1, hasNextPage: false, hasPrevPage: false };
       (adsService.getMyAds as jest.Mock).mockResolvedValue({ items, meta });
 
       await adsController.getMyAds(req, res, next);
 
       expect(res.status).toHaveBeenCalledWith(200);
-      expect(adsService.getMyAds).toHaveBeenCalledWith(
-        'user-1',
-        expect.objectContaining({ status: 'ACTIVE' })
-      );
+      expect(adsService.getMyAds).toHaveBeenCalledWith('user-1', expect.objectContaining({ status: 'ACTIVE' }));
     });
 
     it('calls next(error) when unauthenticated', async () => {
@@ -243,9 +214,7 @@ describe('adsController', () => {
       await adsController.getMyStats(req, res, next);
 
       expect(res.status).toHaveBeenCalledWith(200);
-      expect(res.json).toHaveBeenCalledWith(
-        expect.objectContaining({ success: true, data: stats })
-      );
+      expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ success: true, data: stats }));
       expect(adsService.getMyStats).toHaveBeenCalledWith('user-1');
     });
 
@@ -275,9 +244,7 @@ describe('adsController', () => {
       await adsController.getRelatedAds(req, res, next);
 
       expect(res.status).toHaveBeenCalledWith(200);
-      expect(res.json).toHaveBeenCalledWith(
-        expect.objectContaining({ success: true, data: related })
-      );
+      expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ success: true, data: related }));
     });
 
     it('calls next(error) when the id param is missing', async () => {
@@ -346,15 +313,7 @@ describe('adsController', () => {
       await adsController.addImages(req, res, next);
 
       expect(res.status).toHaveBeenCalledWith(200);
-      expect(adsService.addImages).toHaveBeenCalledWith(
-        'ad-1',
-        'user-1',
-        'USER',
-        [mockFile],
-        null,
-        undefined,
-        []
-      );
+      expect(adsService.addImages).toHaveBeenCalledWith('ad-1', 'user-1', 'USER', [mockFile], null, undefined, []);
     });
 
     it('calls next(error) with BadRequestError when no files are attached', async () => {
@@ -435,22 +394,13 @@ describe('adsController', () => {
       const res = mockResponse();
       const next = mockNext();
       const items = [mockAd];
-      const meta = {
-        total: 1,
-        page: 1,
-        limit: 20,
-        totalPages: 1,
-        hasNextPage: false,
-        hasPrevPage: false,
-      };
+      const meta = { total: 1, page: 1, limit: 20, totalPages: 1, hasNextPage: false, hasPrevPage: false };
       (adsService.getAds as jest.Mock).mockResolvedValue({ items, meta });
 
       await adsController.searchAds(req, res, next);
 
       expect(res.status).toHaveBeenCalledWith(200);
-      expect(adsService.getAds).toHaveBeenCalledWith(
-        expect.objectContaining({ search: 'bicycle' })
-      );
+      expect(adsService.getAds).toHaveBeenCalledWith(expect.objectContaining({ search: 'bicycle' }));
       // q itself must not leak through as a raw filter key
       const callArg = (adsService.getAds as jest.Mock).mock.calls[0][0];
       expect(callArg).not.toHaveProperty('q');

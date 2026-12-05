@@ -30,7 +30,9 @@ describe('createEntityImageOperations', () => {
     reorderImages: jest.fn(),
   };
 
-  const withLock = jest.fn(async <T>(_id: string, fn: () => Promise<T>): Promise<T> => fn());
+  const withLock = jest.fn(
+    async <T>(_id: string, fn: () => Promise<T>): Promise<T> => fn(),
+  );
 
   const ops = createEntityImageOperations({
     repository,
@@ -51,13 +53,13 @@ describe('createEntityImageOperations', () => {
   it('addImages throws when entity is missing', async () => {
     repository.findById.mockResolvedValue(null);
     await expect(
-      ops.addImages('e1', () => true, [{ buffer: Buffer.from('x') } as any])
+      ops.addImages('e1', () => true, [{ buffer: Buffer.from('x') } as any]),
     ).rejects.toBeInstanceOf(NotFoundError);
   });
 
   it('addImages throws when not owner', async () => {
     await expect(
-      ops.addImages('e1', () => false, [{ buffer: Buffer.from('x') } as any])
+      ops.addImages('e1', () => false, [{ buffer: Buffer.from('x') } as any]),
     ).rejects.toBeInstanceOf(ForbiddenError);
   });
 
@@ -67,14 +69,14 @@ describe('createEntityImageOperations', () => {
       images: Array.from({ length: 10 }, (_, i) => `https://cdn/${i}.jpg`),
     });
     await expect(
-      ops.addImages('e1', () => true, [{ buffer: Buffer.from('x') } as any])
+      ops.addImages('e1', () => true, [{ buffer: Buffer.from('x') } as any]),
     ).rejects.toBeInstanceOf(BadRequestError);
   });
 
   it('addImages rechecks ownership after acquiring the lock', async () => {
     const ownerCheck = jest.fn().mockReturnValueOnce(true).mockReturnValueOnce(false);
     await expect(
-      ops.addImages('e1', ownerCheck, [{ buffer: Buffer.from('x') } as any])
+      ops.addImages('e1', ownerCheck, [{ buffer: Buffer.from('x') } as any]),
     ).rejects.toBeInstanceOf(ForbiddenError);
     expect(ownerCheck).toHaveBeenCalledTimes(2);
     expect(uploadImage).not.toHaveBeenCalled();
@@ -82,11 +84,10 @@ describe('createEntityImageOperations', () => {
   });
 
   it('addImages uploads and persists under lock', async () => {
-    repository.addImages.mockResolvedValue({
-      ...entity,
-      images: [...entity.images, 'https://cdn/x.jpg'],
-    });
-    const result = await ops.addImages('e1', () => true, [{ buffer: Buffer.from('x') } as any]);
+    repository.addImages.mockResolvedValue({ ...entity, images: [...entity.images, 'https://cdn/x.jpg'] });
+    const result = await ops.addImages('e1', () => true, [
+      { buffer: Buffer.from('x') } as any,
+    ]);
     expect(withLock).toHaveBeenCalled();
     expect(repository.addImages).toHaveBeenCalled();
     expect(result.images).toContain('https://cdn/x.jpg');
@@ -101,7 +102,7 @@ describe('createEntityImageOperations', () => {
       ops.addImages('e1', () => true, [
         { buffer: Buffer.from('ok') } as any,
         { buffer: Buffer.from('fail') } as any,
-      ])
+      ]),
     ).rejects.toThrow('Cloudinary upload failed');
 
     expect(cleanupUploadedImages).toHaveBeenCalledWith(['ok-upload']);
@@ -113,22 +114,22 @@ describe('createEntityImageOperations', () => {
       ...entity,
       images: ['https://cdn/a.jpg'],
     });
-    await expect(ops.removeImage('e1', () => true, 'https://cdn/a.jpg')).rejects.toBeInstanceOf(
-      BadRequestError
-    );
+    await expect(
+      ops.removeImage('e1', () => true, 'https://cdn/a.jpg'),
+    ).rejects.toBeInstanceOf(BadRequestError);
   });
 
   it('removeImage rejects unknown url', async () => {
     await expect(
-      ops.removeImage('e1', () => true, 'https://cdn/missing.jpg')
+      ops.removeImage('e1', () => true, 'https://cdn/missing.jpg'),
     ).rejects.toBeInstanceOf(BadRequestError);
   });
 
   it('removeImage rechecks ownership after acquiring the lock', async () => {
     const ownerCheck = jest.fn().mockReturnValueOnce(true).mockReturnValueOnce(false);
-    await expect(ops.removeImage('e1', ownerCheck, 'https://cdn/a.jpg')).rejects.toBeInstanceOf(
-      ForbiddenError
-    );
+    await expect(
+      ops.removeImage('e1', ownerCheck, 'https://cdn/a.jpg'),
+    ).rejects.toBeInstanceOf(ForbiddenError);
     expect(ownerCheck).toHaveBeenCalledTimes(2);
     expect(repository.removeImage).not.toHaveBeenCalled();
   });
@@ -140,9 +141,9 @@ describe('createEntityImageOperations', () => {
   });
 
   it('reorderImages rejects non-permutation', async () => {
-    await expect(ops.reorderImages('e1', () => true, ['https://cdn/a.jpg'])).rejects.toBeInstanceOf(
-      BadRequestError
-    );
+    await expect(
+      ops.reorderImages('e1', () => true, ['https://cdn/a.jpg']),
+    ).rejects.toBeInstanceOf(BadRequestError);
   });
 
   it('reorderImages no-ops when order unchanged', async () => {
@@ -154,7 +155,7 @@ describe('createEntityImageOperations', () => {
   it('reorderImages rechecks ownership after acquiring the lock', async () => {
     const ownerCheck = jest.fn().mockReturnValueOnce(true).mockReturnValueOnce(false);
     await expect(
-      ops.reorderImages('e1', ownerCheck, ['https://cdn/b.jpg', 'https://cdn/a.jpg'])
+      ops.reorderImages('e1', ownerCheck, ['https://cdn/b.jpg', 'https://cdn/a.jpg']),
     ).rejects.toBeInstanceOf(ForbiddenError);
     expect(ownerCheck).toHaveBeenCalledTimes(2);
     expect(repository.reorderImages).not.toHaveBeenCalled();

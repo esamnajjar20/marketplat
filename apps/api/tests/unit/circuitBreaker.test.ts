@@ -1,7 +1,4 @@
-import {
-  CircuitBreaker,
-  CircuitBreakerOpenError,
-} from '../../src/shared/resilience/circuitBreaker';
+import { CircuitBreaker, CircuitBreakerOpenError } from '../../src/shared/resilience/circuitBreaker';
 import { logger } from '../../src/shared/observability/logger';
 
 /**
@@ -22,9 +19,7 @@ describe('CircuitBreaker', () => {
     jest.restoreAllMocks();
   });
 
-  function makeBreaker(
-    overrides: Partial<{ failureThreshold: number; resetTimeoutMs: number }> = {}
-  ) {
+  function makeBreaker(overrides: Partial<{ failureThreshold: number; resetTimeoutMs: number }> = {}) {
     return new CircuitBreaker({
       name: 'test-breaker',
       failureThreshold: overrides.failureThreshold ?? 3,
@@ -44,16 +39,8 @@ describe('CircuitBreaker', () => {
   it('stays CLOSED after fewer than failureThreshold consecutive failures', async () => {
     const breaker = makeBreaker({ failureThreshold: 3 });
 
-    await expect(
-      breaker.execute(async () => {
-        throw new Error('boom');
-      })
-    ).rejects.toThrow('boom');
-    await expect(
-      breaker.execute(async () => {
-        throw new Error('boom');
-      })
-    ).rejects.toThrow('boom');
+    await expect(breaker.execute(async () => { throw new Error('boom'); })).rejects.toThrow('boom');
+    await expect(breaker.execute(async () => { throw new Error('boom'); })).rejects.toThrow('boom');
 
     expect(breaker.getState()).toBe('CLOSED');
   });
@@ -62,11 +49,7 @@ describe('CircuitBreaker', () => {
     const breaker = makeBreaker({ failureThreshold: 3 });
 
     for (let i = 0; i < 3; i++) {
-      await expect(
-        breaker.execute(async () => {
-          throw new Error('boom');
-        })
-      ).rejects.toThrow('boom');
+      await expect(breaker.execute(async () => { throw new Error('boom'); })).rejects.toThrow('boom');
     }
 
     expect(breaker.getState()).toBe('OPEN');
@@ -74,11 +57,7 @@ describe('CircuitBreaker', () => {
 
   it('rejects immediately with CircuitBreakerOpenError while OPEN, without calling fn()', async () => {
     const breaker = makeBreaker({ failureThreshold: 1 });
-    await expect(
-      breaker.execute(async () => {
-        throw new Error('boom');
-      })
-    ).rejects.toThrow('boom');
+    await expect(breaker.execute(async () => { throw new Error('boom'); })).rejects.toThrow('boom');
     expect(breaker.getState()).toBe('OPEN');
 
     const fn = jest.fn(async () => 'should not run');
@@ -89,27 +68,11 @@ describe('CircuitBreaker', () => {
   it('a successful call resets the consecutive-failure count (does not trip on a mix of successes and failures)', async () => {
     const breaker = makeBreaker({ failureThreshold: 3 });
 
-    await expect(
-      breaker.execute(async () => {
-        throw new Error('boom');
-      })
-    ).rejects.toThrow('boom');
-    await expect(
-      breaker.execute(async () => {
-        throw new Error('boom');
-      })
-    ).rejects.toThrow('boom');
+    await expect(breaker.execute(async () => { throw new Error('boom'); })).rejects.toThrow('boom');
+    await expect(breaker.execute(async () => { throw new Error('boom'); })).rejects.toThrow('boom');
     await breaker.execute(async () => 'ok'); // resets consecutiveFailures to 0
-    await expect(
-      breaker.execute(async () => {
-        throw new Error('boom');
-      })
-    ).rejects.toThrow('boom');
-    await expect(
-      breaker.execute(async () => {
-        throw new Error('boom');
-      })
-    ).rejects.toThrow('boom');
+    await expect(breaker.execute(async () => { throw new Error('boom'); })).rejects.toThrow('boom');
+    await expect(breaker.execute(async () => { throw new Error('boom'); })).rejects.toThrow('boom');
 
     // 4 total failures, but never 3 in a row — should still be CLOSED.
     expect(breaker.getState()).toBe('CLOSED');
@@ -119,18 +82,12 @@ describe('CircuitBreaker', () => {
     jest.useFakeTimers();
     const breaker = makeBreaker({ failureThreshold: 1, resetTimeoutMs: 5000 });
 
-    await expect(
-      breaker.execute(async () => {
-        throw new Error('boom');
-      })
-    ).rejects.toThrow('boom');
+    await expect(breaker.execute(async () => { throw new Error('boom'); })).rejects.toThrow('boom');
     expect(breaker.getState()).toBe('OPEN');
 
     // Still within the cooldown — rejected without calling fn().
     const blockedDuringCooldown = jest.fn(async () => 'should not run');
-    await expect(breaker.execute(blockedDuringCooldown)).rejects.toBeInstanceOf(
-      CircuitBreakerOpenError
-    );
+    await expect(breaker.execute(blockedDuringCooldown)).rejects.toBeInstanceOf(CircuitBreakerOpenError);
     expect(blockedDuringCooldown).not.toHaveBeenCalled();
 
     jest.advanceTimersByTime(5001);
@@ -162,11 +119,7 @@ describe('CircuitBreaker', () => {
     jest.useFakeTimers();
     const breaker = makeBreaker({ failureThreshold: 1, resetTimeoutMs: 5000 });
 
-    await expect(
-      breaker.execute(async () => {
-        throw new Error('boom');
-      })
-    ).rejects.toThrow('boom');
+    await expect(breaker.execute(async () => { throw new Error('boom'); })).rejects.toThrow('boom');
     expect(breaker.getState()).toBe('OPEN');
 
     jest.advanceTimersByTime(5001);
@@ -206,21 +159,13 @@ describe('CircuitBreaker', () => {
     jest.useFakeTimers();
     const breaker = makeBreaker({ failureThreshold: 1, resetTimeoutMs: 5000 });
 
-    await expect(
-      breaker.execute(async () => {
-        throw new Error('boom');
-      })
-    ).rejects.toThrow('boom');
+    await expect(breaker.execute(async () => { throw new Error('boom'); })).rejects.toThrow('boom');
     expect(breaker.getState()).toBe('OPEN');
 
     jest.advanceTimersByTime(5001);
 
     // The trial call itself fails.
-    await expect(
-      breaker.execute(async () => {
-        throw new Error('still broken');
-      })
-    ).rejects.toThrow('still broken');
+    await expect(breaker.execute(async () => { throw new Error('still broken'); })).rejects.toThrow('still broken');
     expect(breaker.getState()).toBe('OPEN');
 
     // Cooldown should have restarted — immediately after the failed
@@ -234,11 +179,7 @@ describe('CircuitBreaker', () => {
 
   it('reset() forces the breaker back to CLOSED with a clean failure count', async () => {
     const breaker = makeBreaker({ failureThreshold: 1 });
-    await expect(
-      breaker.execute(async () => {
-        throw new Error('boom');
-      })
-    ).rejects.toThrow('boom');
+    await expect(breaker.execute(async () => { throw new Error('boom'); })).rejects.toThrow('boom');
     expect(breaker.getState()).toBe('OPEN');
 
     breaker.reset();
@@ -251,15 +192,11 @@ describe('CircuitBreaker', () => {
 
   it('logs a warning when the circuit trips', async () => {
     const breaker = makeBreaker({ failureThreshold: 1 });
-    await expect(
-      breaker.execute(async () => {
-        throw new Error('boom');
-      })
-    ).rejects.toThrow('boom');
+    await expect(breaker.execute(async () => { throw new Error('boom'); })).rejects.toThrow('boom');
 
     expect(logger.warn).toHaveBeenCalledWith(
       expect.stringContaining('OPEN'),
-      expect.objectContaining({ name: 'test-breaker', consecutiveFailures: 1 })
+      expect.objectContaining({ name: 'test-breaker', consecutiveFailures: 1 }),
     );
   });
 });

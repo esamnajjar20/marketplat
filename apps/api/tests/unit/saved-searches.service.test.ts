@@ -63,9 +63,11 @@ describe('savedSearchesService', () => {
       const result = await savedSearchesService.createSavedSearch('user-1', input);
 
       expect(result).toEqual({ id: 'search-1' });
-      expect(savedSearchesRepository.create).toHaveBeenCalledWith('user-1', 'Cheap phones', {
-        city: 'Gaza',
-      });
+      expect(savedSearchesRepository.create).toHaveBeenCalledWith(
+        'user-1',
+        'Cheap phones',
+        { city: 'Gaza' }
+      );
     });
 
     it('rejects at exactly the max limit (20)', async () => {
@@ -81,9 +83,9 @@ describe('savedSearchesService', () => {
       (savedSearchesRepository.countByUserId as jest.Mock).mockResolvedValue(19);
       (savedSearchesRepository.create as jest.Mock).mockResolvedValue({ id: 'search-1' });
 
-      await expect(savedSearchesService.createSavedSearch('user-1', input)).resolves.toEqual({
-        id: 'search-1',
-      });
+      await expect(
+        savedSearchesService.createSavedSearch('user-1', input)
+      ).resolves.toEqual({ id: 'search-1' });
     });
 
     it('includes the limit in the error meta', async () => {
@@ -110,9 +112,9 @@ describe('savedSearchesService', () => {
     it('throws NotFoundError when nothing was deleted (missing or wrong owner)', async () => {
       (savedSearchesRepository.delete as jest.Mock).mockResolvedValue({ count: 0 });
 
-      await expect(savedSearchesService.deleteSavedSearch('search-1', 'user-1')).rejects.toThrow(
-        NotFoundError
-      );
+      await expect(
+        savedSearchesService.deleteSavedSearch('search-1', 'user-1')
+      ).rejects.toThrow(NotFoundError);
     });
   });
 
@@ -234,7 +236,7 @@ describe('savedSearchesService', () => {
       filters: { q: 'iPhone' },
     } as any;
 
-    it("excludes the ad author's own saved searches from matching", async () => {
+    it('excludes the ad author\'s own saved searches from matching', async () => {
       const ownSearch = { ...otherUserSearch, userId: 'seller-1' };
       mockMatchingSearches([ownSearch]);
 
@@ -324,18 +326,12 @@ describe('savedSearchesService', () => {
     });
 
     it('matches regardless of word order, split across name/description', () => {
-      expect(matchesProductFilters(baseProduct, { type: 'products', q: 'stock iphone' })).toBe(
-        true
-      );
+      expect(matchesProductFilters(baseProduct, { type: 'products', q: 'stock iphone' })).toBe(true);
     });
 
     it('matches on exact categoryId', () => {
-      expect(matchesProductFilters(baseProduct, { categoryId: 'pcat-1', type: 'products' })).toBe(
-        true
-      );
-      expect(matchesProductFilters(baseProduct, { categoryId: 'pcat-2', type: 'products' })).toBe(
-        false
-      );
+      expect(matchesProductFilters(baseProduct, { categoryId: 'pcat-1', type: 'products' })).toBe(true);
+      expect(matchesProductFilters(baseProduct, { categoryId: 'pcat-2', type: 'products' })).toBe(false);
     });
 
     it('matches when price is within minPrice/maxPrice range', () => {
@@ -368,12 +364,8 @@ describe('savedSearchesService', () => {
     });
 
     it('matches on exact categoryId', () => {
-      expect(matchesServiceFilters(baseListing, { categoryId: 'scat-1', type: 'services' })).toBe(
-        true
-      );
-      expect(matchesServiceFilters(baseListing, { categoryId: 'scat-2', type: 'services' })).toBe(
-        false
-      );
+      expect(matchesServiceFilters(baseListing, { categoryId: 'scat-1', type: 'services' })).toBe(true);
+      expect(matchesServiceFilters(baseListing, { categoryId: 'scat-2', type: 'services' })).toBe(false);
     });
 
     it('does not match a priced filter when the listing has a null price (negotiable)', () => {

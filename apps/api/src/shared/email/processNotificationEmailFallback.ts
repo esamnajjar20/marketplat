@@ -35,11 +35,7 @@ export async function processNotificationEmailFallback(
   const quiet = evaluateQuietHours(user.notificationPreferences, false);
   if (quiet.blocked) {
     if (deferrals < MAX_DEFERRALS) {
-      await scheduleGoEmailFallback(
-        userId,
-        deferrals + 1,
-        quiet.resumeInMs + Math.floor(Math.random() * 60_000)
-      );
+      await scheduleGoEmailFallback(userId, deferrals + 1, quiet.resumeInMs + Math.floor(Math.random() * 60_000));
     }
     return;
   }
@@ -53,24 +49,13 @@ export async function processNotificationEmailFallback(
     createdAt: { gte: new Date(Date.now() - LOOKBACK_MS) },
   };
   const [items, total] = await Promise.all([
-    prisma.notification.findMany({
-      where,
-      orderBy: { createdAt: 'desc' },
-      take: DIGEST_MAX_ITEMS,
-      select: { title: true, body: true },
-    }),
+    prisma.notification.findMany({ where, orderBy: { createdAt: 'desc' }, take: DIGEST_MAX_ITEMS, select: { title: true, body: true } }),
     prisma.notification.count({ where }),
   ]);
   if (items.length === 0) return;
 
   const gapKey = emailFallbackGapKey(userId);
-  const claimed = await redis.set(
-    gapKey,
-    '1',
-    'EX',
-    env.notificationQueue.emailFallbackGapMinutes * 60,
-    'NX'
-  );
+  const claimed = await redis.set(gapKey, '1', 'EX', env.notificationQueue.emailFallbackGapMinutes * 60, 'NX');
   if (claimed !== 'OK') return;
   const sent = await emailService.sendNotificationDigestEmail(
     user.email,

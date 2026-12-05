@@ -14,7 +14,9 @@ describe('users.validation', () => {
     });
 
     it('rejects invalid phone format', () => {
-      expect(() => updateProfileSchema.parse({ body: { phone: 'not-a-phone' } })).toThrow();
+      expect(() =>
+        updateProfileSchema.parse({ body: { phone: 'not-a-phone' } })
+      ).toThrow();
     });
 
     // L-6 (audit fix): avatarUrl removed from updateProfileSchema (dead
@@ -29,10 +31,7 @@ describe('users.validation', () => {
     // must go through POST /users/me/avatar.
     it('ignores avatarUrl if a client still sends it (dead field, silently dropped)', () => {
       const result = updateProfileSchema.parse({
-        body: {
-          name: 'Updated Name',
-          avatarUrl: 'https://res.cloudinary.com/demo/image/upload/avatar.jpg',
-        },
+        body: { name: 'Updated Name', avatarUrl: 'https://res.cloudinary.com/demo/image/upload/avatar.jpg' },
       });
       expect(result.body.name).toBe('Updated Name');
       expect((result.body as Record<string, unknown>).avatarUrl).toBeUndefined();
@@ -66,19 +65,16 @@ describe('users.validation', () => {
   });
 });
 
+
 describe('deleteMeWithReauthSchema', () => {
   it('accepts a non-empty current password', () => {
-    expect(
-      deleteMeWithReauthSchema.parse({ body: { currentPassword: 'current-password' } }).body
-        .currentPassword
-    ).toBe('current-password');
+    expect(deleteMeWithReauthSchema.parse({ body: { currentPassword: 'current-password' } }).body.currentPassword)
+      .toBe('current-password');
   });
 
   it('rejects a missing or empty password', () => {
     expect(() => deleteMeWithReauthSchema.parse({ body: {} })).toThrow();
     expect(() => deleteMeWithReauthSchema.parse({ body: { currentPassword: '' } })).toThrow();
-    expect(() =>
-      deleteMeWithReauthSchema.parse({ body: { currentPassword: 'x'.repeat(129) } })
-    ).toThrow();
+    expect(() => deleteMeWithReauthSchema.parse({ body: { currentPassword: 'x'.repeat(129) } })).toThrow();
   });
 });

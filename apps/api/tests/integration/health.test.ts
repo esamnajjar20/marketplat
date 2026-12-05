@@ -65,9 +65,9 @@ describe('Health & Docs endpoints', () => {
       // rateLimit.middleware.test.ts), just confirms /metrics wasn't
       // accidentally mounted under /api.
       const results = await Promise.all(
-        Array.from({ length: 5 }, () => request(app).get('/metrics'))
+        Array.from({ length: 5 }, () => request(app).get('/metrics')),
       );
-      results.forEach(res => expect(res.status).toBe(200));
+      results.forEach((res) => expect(res.status).toBe(200));
     });
   });
 

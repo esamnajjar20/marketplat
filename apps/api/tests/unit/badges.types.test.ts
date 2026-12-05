@@ -39,8 +39,8 @@ describe('computeBadges (store)', () => {
 
   it('adds VERIFIED when sellerVerified is true', () => {
     const badges = computeBadges(baseStore({ sellerVerified: true }), now);
-    expect(badges.map(b => b.type)).toContain('VERIFIED');
-    expect(badges.find(b => b.type === 'VERIFIED')?.label).toBe('متجر موثّق');
+    expect(badges.map((b) => b.type)).toContain('VERIFIED');
+    expect(badges.find((b) => b.type === 'VERIFIED')?.label).toBe('متجر موثّق');
   });
 
   it('adds HIGHLY_RATED only when avg and review count both meet thresholds', () => {
@@ -50,8 +50,8 @@ describe('computeBadges (store)', () => {
           avgRating: BADGE_THRESHOLDS.HIGHLY_RATED_MIN_AVG,
           reviewCount: BADGE_THRESHOLDS.HIGHLY_RATED_MIN_REVIEWS - 1,
         }),
-        now
-      )
+        now,
+      ),
     ).toEqual([]);
 
     const badges = computeBadges(
@@ -59,34 +59,37 @@ describe('computeBadges (store)', () => {
         avgRating: BADGE_THRESHOLDS.HIGHLY_RATED_MIN_AVG,
         reviewCount: BADGE_THRESHOLDS.HIGHLY_RATED_MIN_REVIEWS,
       }),
-      now
+      now,
     );
-    expect(badges.map(b => b.type)).toContain('HIGHLY_RATED');
+    expect(badges.map((b) => b.type)).toContain('HIGHLY_RATED');
   });
 
   it('adds POPULAR from views OR followers', () => {
     expect(
-      computeBadges(baseStore({ views: BADGE_THRESHOLDS.POPULAR_MIN_VIEWS }), now).map(b => b.type)
+      computeBadges(baseStore({ views: BADGE_THRESHOLDS.POPULAR_MIN_VIEWS }), now).map(
+        (b) => b.type,
+      ),
     ).toContain('POPULAR');
 
     expect(
-      computeBadges(baseStore({ followerCount: BADGE_THRESHOLDS.POPULAR_MIN_FOLLOWERS }), now).map(
-        b => b.type
-      )
+      computeBadges(
+        baseStore({ followerCount: BADGE_THRESHOLDS.POPULAR_MIN_FOLLOWERS }),
+        now,
+      ).map((b) => b.type),
     ).toContain('POPULAR');
   });
 
   it('adds NEW_STORE when created within the age window', () => {
     const recent = new Date(now.getTime() - 5 * 24 * 60 * 60 * 1000);
-    expect(computeBadges(baseStore({ createdAt: recent }), now).map(b => b.type)).toContain(
-      'NEW_STORE'
+    expect(computeBadges(baseStore({ createdAt: recent }), now).map((b) => b.type)).toContain(
+      'NEW_STORE',
     );
 
     const old = new Date(
-      now.getTime() - (BADGE_THRESHOLDS.NEW_STORE_MAX_AGE_DAYS + 1) * 24 * 60 * 60 * 1000
+      now.getTime() - (BADGE_THRESHOLDS.NEW_STORE_MAX_AGE_DAYS + 1) * 24 * 60 * 60 * 1000,
     );
-    expect(computeBadges(baseStore({ createdAt: old }), now).map(b => b.type)).not.toContain(
-      'NEW_STORE'
+    expect(computeBadges(baseStore({ createdAt: old }), now).map((b) => b.type)).not.toContain(
+      'NEW_STORE',
     );
   });
 
@@ -99,11 +102,11 @@ describe('computeBadges (store)', () => {
         reviewCount: 25,
         createdAt: new Date(now.getTime() - 2 * 24 * 60 * 60 * 1000),
       }),
-      now
-    ).map(b => b.type);
+      now,
+    ).map((b) => b.type);
 
     expect(types).toEqual(
-      expect.arrayContaining(['VERIFIED', 'HIGHLY_RATED', 'POPULAR', 'NEW_STORE'])
+      expect.arrayContaining(['VERIFIED', 'HIGHLY_RATED', 'POPULAR', 'NEW_STORE']),
     );
   });
 });
@@ -119,24 +122,24 @@ describe('computeProviderBadges', () => {
     expect(
       computeProviderBadges(
         baseProvider({ totalViews: BADGE_THRESHOLDS.POPULAR_MIN_VIEWS }),
-        now
-      ).map(b => b.type)
+        now,
+      ).map((b) => b.type),
     ).toContain('POPULAR');
 
     expect(
       computeProviderBadges(
         baseProvider({ completedRequestsCount: BADGE_THRESHOLDS.POPULAR_MIN_FOLLOWERS }),
-        now
-      ).map(b => b.type)
+        now,
+      ).map((b) => b.type),
     ).toContain('POPULAR');
   });
 
   it('uses NEW_PROVIDER (not NEW_STORE) for young providers', () => {
     const recent = new Date(now.getTime() - 3 * 24 * 60 * 60 * 1000);
     const badges = computeProviderBadges(baseProvider({ createdAt: recent }), now);
-    expect(badges.map(b => b.type)).toContain('NEW_PROVIDER');
-    expect(badges.map(b => b.type)).not.toContain('NEW_STORE');
-    expect(badges.find(b => b.type === 'NEW_PROVIDER')?.label).toBe('مقدم خدمة جديد');
+    expect(badges.map((b) => b.type)).toContain('NEW_PROVIDER');
+    expect(badges.map((b) => b.type)).not.toContain('NEW_STORE');
+    expect(badges.find((b) => b.type === 'NEW_PROVIDER')?.label).toBe('مقدم خدمة جديد');
   });
 
   it('adds VERIFIED and HIGHLY_RATED with the same thresholds as stores', () => {
@@ -146,8 +149,10 @@ describe('computeProviderBadges', () => {
         avgRating: 4.5,
         reviewCount: 20,
       }),
-      now
+      now,
     );
-    expect(badges.map(b => b.type)).toEqual(expect.arrayContaining(['VERIFIED', 'HIGHLY_RATED']));
+    expect(badges.map((b) => b.type)).toEqual(
+      expect.arrayContaining(['VERIFIED', 'HIGHLY_RATED']),
+    );
   });
 });

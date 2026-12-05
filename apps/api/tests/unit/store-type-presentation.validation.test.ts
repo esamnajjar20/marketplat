@@ -1,7 +1,4 @@
-import {
-  createStoreTypeSchema,
-  updateStoreTypeSchema,
-} from '../../src/modules/commerce/store-types/store-types.validation';
+import { createStoreTypeSchema, updateStoreTypeSchema } from '../../src/modules/commerce/store-types/store-types.validation';
 
 describe('store type presentation validation', () => {
   const presentation = {
@@ -35,28 +32,15 @@ describe('store type presentation validation', () => {
 
   it('accepts admin-controlled card and page names', () => {
     const result = createStoreTypeSchema.parse({
-      body: {
-        slug: 'restaurant',
-        nameAr: 'مطعم',
-        icon: 'Utensils',
-        labels: {
-          products: 'القائمة',
-          product: 'طبق',
-          addProduct: 'أضف طبقًا',
-          categories: 'الأقسام',
-        },
-        presentation,
-      },
+      body: { slug: 'restaurant', nameAr: 'مطعم', icon: 'Utensils', labels: { products: 'القائمة', product: 'طبق', addProduct: 'أضف طبقًا', categories: 'الأقسام' }, presentation },
     });
     expect(result.body.presentation).toEqual(presentation);
   });
 
   it('rejects unknown presentation keys', () => {
-    expect(() =>
-      updateStoreTypeSchema.parse({
-        params: { id: 'st_restaurant' },
-        body: { presentation: { ...presentation, extra: true } },
-      })
-    ).toThrow();
+    expect(() => updateStoreTypeSchema.parse({
+      params: { id: 'st_restaurant' },
+      body: { presentation: { ...presentation, extra: true } },
+    })).toThrow();
   });
 });

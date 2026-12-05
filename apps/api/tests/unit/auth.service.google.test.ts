@@ -15,9 +15,7 @@ jest.mock('../../src/shared/audit/auditLog', () => ({
     OAUTH_SIGNUP: 'OAUTH_SIGNUP',
   },
 }));
-jest.mock('../../src/shared/auth/securityAlert', () => ({
-  sendSecurityAlert: jest.fn().mockResolvedValue(undefined),
-}));
+jest.mock('../../src/shared/auth/securityAlert', () => ({ sendSecurityAlert: jest.fn().mockResolvedValue(undefined) }));
 
 const baseUser = {
   id: 'user-123',
@@ -48,23 +46,13 @@ describe('AuthService.login — regression for OAuth-only accounts (passwordHash
     jest.clearAllMocks();
     (tokenStore.isAccountLocked as jest.Mock).mockResolvedValue(false);
     (tokenStore.getIpStats as jest.Mock).mockResolvedValue({ attempts: 0, distinctEmails: 0 });
-    (tokenStore.incrementFailedLogins as jest.Mock).mockResolvedValue({
-      emailAttempts: 1,
-      ipAttempts: 1,
-      attempts: 1,
-      distinctEmails: 1,
-    });
+    (tokenStore.incrementFailedLogins as jest.Mock).mockResolvedValue({ emailAttempts: 1, ipAttempts: 1, attempts: 1, distinctEmails: 1 });
     (tokenStore.clearFailedLogins as jest.Mock).mockResolvedValue(undefined);
     (tokenStore.lockAccount as jest.Mock).mockResolvedValue(undefined);
   });
 
   it('rejects local email/password login for a Google-only account (no passwordHash) with the same generic invalid-credentials error', async () => {
-    const oauthOnlyUser = {
-      ...baseUser,
-      provider: 'google',
-      googleId: 'google-abc-123',
-      passwordHash: null,
-    };
+    const oauthOnlyUser = { ...baseUser, provider: 'google', googleId: 'google-abc-123', passwordHash: null };
     (authRepository.findByEmail as jest.Mock).mockResolvedValue(oauthOnlyUser);
 
     await expect(
@@ -108,18 +96,11 @@ describe('AuthService.loginWithGoogle', () => {
         expect.any(String),
         expect.objectContaining({ rawIp: '1.2.3.4', userAgent: 'jest-agent' })
       );
-      expect(auditLog).toHaveBeenCalledWith(
-        expect.objectContaining({ event: AuditEvent.OAUTH_LOGIN, userId: existing.id })
-      );
+      expect(auditLog).toHaveBeenCalledWith(expect.objectContaining({ event: AuditEvent.OAUTH_LOGIN, userId: existing.id }));
     });
 
     it('rejects login for a deactivated account', async () => {
-      const existing = {
-        ...baseUser,
-        provider: 'google',
-        googleId: googleProfile.googleId,
-        isActive: false,
-      };
+      const existing = { ...baseUser, provider: 'google', googleId: googleProfile.googleId, isActive: false };
       (authRepository.findByGoogleId as jest.Mock).mockResolvedValue(existing);
 
       await expect(authService.loginWithGoogle(googleProfile)).rejects.toMatchObject({
@@ -130,12 +111,7 @@ describe('AuthService.loginWithGoogle', () => {
 
   describe('case 2 — existing email, no googleId (explicit linking required)', () => {
     it('does not silently link Google to an existing local account', async () => {
-      const existingLocal = {
-        ...baseUser,
-        provider: 'local',
-        googleId: null,
-        passwordHash: 'hashed',
-      };
+      const existingLocal = { ...baseUser, provider: 'local', googleId: null, passwordHash: 'hashed' };
       (authRepository.findByGoogleId as jest.Mock).mockResolvedValue(null);
       (authRepository.findByEmail as jest.Mock).mockResolvedValue(existingLocal);
 
@@ -147,12 +123,7 @@ describe('AuthService.loginWithGoogle', () => {
     });
 
     it('never creates a duplicate or mutates the password when an email already exists', async () => {
-      const existingLocal = {
-        ...baseUser,
-        provider: 'local',
-        googleId: null,
-        passwordHash: 'existing-hash',
-      };
+      const existingLocal = { ...baseUser, provider: 'local', googleId: null, passwordHash: 'existing-hash' };
       (authRepository.findByGoogleId as jest.Mock).mockResolvedValue(null);
       (authRepository.findByEmail as jest.Mock).mockResolvedValue(existingLocal);
 
@@ -198,9 +169,7 @@ describe('AuthService.loginWithGoogle', () => {
       });
       expect(authRepository.linkGoogleAccount).not.toHaveBeenCalled();
       expect(result.user.id).toBe('new-user-1');
-      expect(auditLog).toHaveBeenCalledWith(
-        expect.objectContaining({ event: AuditEvent.OAUTH_SIGNUP, userId: 'new-user-1' })
-      );
+      expect(auditLog).toHaveBeenCalledWith(expect.objectContaining({ event: AuditEvent.OAUTH_SIGNUP, userId: 'new-user-1' }));
 
       // requirement: Google signup never creates a
       // SellerProfile — that stays an explicit opt-in via a separate
@@ -211,12 +180,7 @@ describe('AuthService.loginWithGoogle', () => {
     });
 
     it('reuses the same issueSession token-issuing path as local login/register', async () => {
-      const created = {
-        ...baseUser,
-        id: 'new-user-2',
-        provider: 'google',
-        googleId: googleProfile.googleId,
-      };
+      const created = { ...baseUser, id: 'new-user-2', provider: 'google', googleId: googleProfile.googleId };
       (authRepository.findByGoogleId as jest.Mock).mockResolvedValue(null);
       (authRepository.findByEmail as jest.Mock).mockResolvedValue(null);
       (authRepository.createWithGoogle as jest.Mock).mockResolvedValue(created);
@@ -246,12 +210,7 @@ describe('AuthService.loginWithGoogle', () => {
         // Simulate real DB latency so a second call, if not locked out,
         // would start before the first one commits.
         await new Promise(resolve => setTimeout(resolve, 10));
-        return {
-          ...baseUser,
-          id: `new-user-${createCalls}`,
-          provider: 'google',
-          googleId: googleProfile.googleId,
-        };
+        return { ...baseUser, id: `new-user-${createCalls}`, provider: 'google', googleId: googleProfile.googleId };
       });
 
       const [first, second] = await Promise.allSettled([

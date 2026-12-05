@@ -2,11 +2,7 @@ import { Router } from 'express';
 import { usersController } from './users.controller';
 import { authenticate } from '../../../middlewares/auth.middleware';
 import { requireVerifiedEmail } from '../../../middlewares/requireVerifiedEmail.middleware';
-import {
-  usersRateLimit,
-  changePasswordRateLimit,
-  userExportRateLimit,
-} from '../../../middlewares/rateLimit.middleware';
+import { usersRateLimit, changePasswordRateLimit, userExportRateLimit } from '../../../middlewares/rateLimit.middleware';
 import { uploadMiddleware } from '../../../middlewares/upload.middleware';
 import { CACHE } from '../../../middlewares/cacheControl.middleware';
 

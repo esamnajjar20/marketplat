@@ -62,10 +62,7 @@ describe('ReportsService', () => {
     });
 
     it('throws when reporting own ad', async () => {
-      (adsService.findAdForReference as jest.Mock).mockResolvedValue({
-        ...mockAd,
-        userId: 'user-1',
-      });
+      (adsService.findAdForReference as jest.Mock).mockResolvedValue({ ...mockAd, userId: 'user-1' });
       await expect(
         reportsService.createReport('user-1', 'ad-1', { reason: 'SPAM' })
       ).rejects.toThrow(BadRequestError);
@@ -209,10 +206,7 @@ describe('ReportsService', () => {
   describe('updateReportStatus', () => {
     it('updates status', async () => {
       (reportsRepository.findById as jest.Mock).mockResolvedValue(mockReport);
-      (reportsRepository.updateStatus as jest.Mock).mockResolvedValue({
-        ...mockReport,
-        status: 'RESOLVED',
-      });
+      (reportsRepository.updateStatus as jest.Mock).mockResolvedValue({ ...mockReport, status: 'RESOLVED' });
 
       const result = await reportsService.updateReportStatus('report-1', { status: 'RESOLVED' });
       expect(result.status).toBe('RESOLVED');
@@ -243,32 +237,23 @@ describe('ReportsService', () => {
       expect(result.updated).toHaveLength(2);
       expect(result.failed).toHaveLength(1);
       expect(notificationEvents.onModerationDecision).toHaveBeenCalledTimes(2);
-      expect(notificationEvents.onModerationDecision).toHaveBeenCalledWith(
-        expect.objectContaining({
-          userIds: ['reporter-1', 'owner-1'],
-          reportId: 'report-1',
-          targetTitle: 'Test ad',
-          status: 'RESOLVED',
-        })
-      );
-      expect(notificationEvents.onModerationDecision).toHaveBeenCalledWith(
-        expect.objectContaining({
-          userIds: ['reporter-2'],
-          reportId: 'report-2',
-        })
-      );
-      expect(
-        JSON.stringify((notificationEvents.onModerationDecision as jest.Mock).mock.calls)
-      ).not.toContain('moderator note');
+      expect(notificationEvents.onModerationDecision).toHaveBeenCalledWith(expect.objectContaining({
+        userIds: ['reporter-1', 'owner-1'],
+        reportId: 'report-1',
+        targetTitle: 'Test ad',
+        status: 'RESOLVED',
+      }));
+      expect(notificationEvents.onModerationDecision).toHaveBeenCalledWith(expect.objectContaining({
+        userIds: ['reporter-2'],
+        reportId: 'report-2',
+      }));
+      expect(JSON.stringify((notificationEvents.onModerationDecision as jest.Mock).mock.calls)).not.toContain('moderator note');
     });
   });
 
   describe('getReports', () => {
     it('returns paginated reports', async () => {
-      (reportsRepository.findMany as jest.Mock).mockResolvedValue({
-        reports: [mockReport],
-        total: 1,
-      });
+      (reportsRepository.findMany as jest.Mock).mockResolvedValue({ reports: [mockReport], total: 1 });
       const result = await reportsService.getReports({ page: 1, limit: 10 });
       expect(result.items).toHaveLength(1);
     });

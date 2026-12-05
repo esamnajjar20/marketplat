@@ -40,9 +40,9 @@ describe('sellerLock / withSellerProfileCreationLock', () => {
 
     await firstCallStarted;
 
-    await expect(
-      withSellerProfileCreationLock('user-2', async () => 'second')
-    ).rejects.toBeInstanceOf(ConflictError);
+    await expect(withSellerProfileCreationLock('user-2', async () => 'second')).rejects.toBeInstanceOf(
+      ConflictError
+    );
 
     releaseFirst!();
   });

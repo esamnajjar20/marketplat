@@ -31,7 +31,9 @@ describe('ads.validation — additional coverage', () => {
     });
 
     it('rejects a description shorter than 10 characters', () => {
-      expect(() => createAdSchema.parse({ body: { ...valid, description: 'short' } })).toThrow();
+      expect(() =>
+        createAdSchema.parse({ body: { ...valid, description: 'short' } })
+      ).toThrow();
     });
 
     it('rejects a description longer than 5000 characters', () => {
@@ -59,8 +61,12 @@ describe('ads.validation — additional coverage', () => {
     });
 
     it('accepts a valid condition enum value and rejects an invalid one', () => {
-      expect(() => createAdSchema.parse({ body: { ...valid, condition: 'NEW' } })).not.toThrow();
-      expect(() => createAdSchema.parse({ body: { ...valid, condition: 'BOGUS' } })).toThrow();
+      expect(() =>
+        createAdSchema.parse({ body: { ...valid, condition: 'NEW' } })
+      ).not.toThrow();
+      expect(() =>
+        createAdSchema.parse({ body: { ...valid, condition: 'BOGUS' } })
+      ).toThrow();
     });
   });
 
@@ -72,7 +78,9 @@ describe('ads.validation — additional coverage', () => {
     });
 
     it('rejects an empty id param', () => {
-      expect(() => updateAdSchema.parse({ params: { id: '' }, body: {} })).toThrow();
+      expect(() =>
+        updateAdSchema.parse({ params: { id: '' }, body: {} })
+      ).toThrow();
     });
 
     it('allows price to be explicitly nulled (unlike createAdSchema)', () => {
@@ -163,55 +171,44 @@ describe('ads.validation — additional coverage', () => {
 
   describe('removeAdImageSchema', () => {
     it('accepts a valid route id and absolute image URL', () => {
-      expect(() =>
-        removeAdImageSchema.parse({
-          params: { id: 'ad-1' },
-          body: { imageUrl: 'https://cdn.example.test/ad.jpg' },
-        })
-      ).not.toThrow();
+      expect(() => removeAdImageSchema.parse({
+        params: { id: 'ad-1' },
+        body: { imageUrl: 'https://cdn.example.test/ad.jpg' },
+      })).not.toThrow();
     });
 
     it('rejects an invalid image URL', () => {
-      expect(() =>
-        removeAdImageSchema.parse({
-          params: { id: 'ad-1' },
-          body: { imageUrl: 'not-a-url' },
-        })
-      ).toThrow();
+      expect(() => removeAdImageSchema.parse({
+        params: { id: 'ad-1' },
+        body: { imageUrl: 'not-a-url' },
+      })).toThrow();
     });
   });
 
   describe('reorderAdImagesSchema', () => {
-    const images = Array.from(
-      { length: 20 },
-      (_, index) => `https://cdn.example.test/ad-${index + 1}.jpg`
+    const images = Array.from({ length: 20 }, (_, index) =>
+      `https://cdn.example.test/ad-${index + 1}.jpg`
     );
 
     it('accepts between 1 and 20 valid image URLs', () => {
-      expect(() =>
-        reorderAdImagesSchema.parse({
-          params: { id: 'ad-1' },
-          body: { images },
-        })
-      ).not.toThrow();
+      expect(() => reorderAdImagesSchema.parse({
+        params: { id: 'ad-1' },
+        body: { images },
+      })).not.toThrow();
     });
 
     it('rejects an empty image list', () => {
-      expect(() =>
-        reorderAdImagesSchema.parse({
-          params: { id: 'ad-1' },
-          body: { images: [] },
-        })
-      ).toThrow();
+      expect(() => reorderAdImagesSchema.parse({
+        params: { id: 'ad-1' },
+        body: { images: [] },
+      })).toThrow();
     });
 
     it('rejects more than 20 image URLs', () => {
-      expect(() =>
-        reorderAdImagesSchema.parse({
-          params: { id: 'ad-1' },
-          body: { images: [...images, 'https://cdn.example.test/ad-21.jpg'] },
-        })
-      ).toThrow();
+      expect(() => reorderAdImagesSchema.parse({
+        params: { id: 'ad-1' },
+        body: { images: [...images, 'https://cdn.example.test/ad-21.jpg'] },
+      })).toThrow();
     });
   });
 
@@ -233,3 +230,4 @@ describe('ads.validation — additional coverage', () => {
     });
   });
 });
+

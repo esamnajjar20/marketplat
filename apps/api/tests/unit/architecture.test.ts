@@ -79,12 +79,7 @@ function importsOf(file: string): string[] {
   let m: RegExpExecArray | null;
   IMPORT_RE.lastIndex = 0;
   while ((m = IMPORT_RE.exec(text))) {
-    found.push(
-      path
-        .relative(SRC, path.resolve(path.dirname(file), m[1]))
-        .split(path.sep)
-        .join('/')
-    );
+    found.push(path.relative(SRC, path.resolve(path.dirname(file), m[1])).split(path.sep).join('/'));
   }
   return found;
 }
@@ -130,9 +125,7 @@ describe('backend architecture', () => {
   it('every module is reachable from exactly one domain (no duplicate module names)', () => {
     const seen = new Map<string, string>();
     for (const domain of domains) {
-      for (const mod of fs
-        .readdirSync(path.join(MODULES, domain), { withFileTypes: true })
-        .filter(e => e.isDirectory())) {
+      for (const mod of fs.readdirSync(path.join(MODULES, domain), { withFileTypes: true }).filter(e => e.isDirectory())) {
         expect(seen.has(mod.name)).toBe(false);
         seen.set(mod.name, domain);
       }
@@ -154,11 +147,8 @@ describe('backend architecture', () => {
   it('every module folder exposes an index.ts', () => {
     const missing: string[] = [];
     for (const domain of domains) {
-      for (const mod of fs
-        .readdirSync(path.join(MODULES, domain), { withFileTypes: true })
-        .filter(e => e.isDirectory())) {
-        if (!fs.existsSync(path.join(MODULES, domain, mod.name, 'index.ts')))
-          missing.push(`${domain}/${mod.name}`);
+      for (const mod of fs.readdirSync(path.join(MODULES, domain), { withFileTypes: true }).filter(e => e.isDirectory())) {
+        if (!fs.existsSync(path.join(MODULES, domain, mod.name, 'index.ts'))) missing.push(`${domain}/${mod.name}`);
       }
     }
     expect(missing).toEqual([]);
@@ -170,8 +160,7 @@ describe('backend architecture', () => {
       const from = rel(file).split('/')[1];
       for (const target of importsOf(file)) {
         const parts = target.split('/');
-        if (parts[0] === 'modules' && parts[1] && parts[1] !== from && domains.includes(parts[1]))
-          found.add(`${from}>${parts[1]}`);
+        if (parts[0] === 'modules' && parts[1] && parts[1] !== from && domains.includes(parts[1])) found.add(`${from}>${parts[1]}`);
       }
     }
     const added = [...found].filter(e => !ALLOWED_DOMAIN_EDGES.has(e)).sort();

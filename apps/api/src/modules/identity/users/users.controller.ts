@@ -26,10 +26,7 @@ export const usersController = {
       const baseUrl = getGoWorkerBaseUrl();
       const token = getGoWorkerToken();
       if (!baseUrl || !token) {
-        throw new ServiceUnavailableError(
-          'خدمة تصدير البيانات غير متاحة حاليًا.',
-          ErrorCode.USER_EXPORT_UNAVAILABLE
-        );
+        throw new ServiceUnavailableError('خدمة تصدير البيانات غير متاحة حاليًا.', ErrorCode.USER_EXPORT_UNAVAILABLE);
       }
       const response = await fetch(`${baseUrl.replace(/\/$/, '')}/internal/exports/user.json`, {
         method: 'POST',
@@ -39,21 +36,11 @@ export const usersController = {
         body: JSON.stringify({ userId: user.userId }),
       });
       if (!response.ok || !response.body) {
-        throw new ServiceUnavailableError(
-          'تعذر إنشاء نسخة بيانات الحساب.',
-          ErrorCode.USER_EXPORT_FAILED
-        );
+        throw new ServiceUnavailableError('تعذر إنشاء نسخة بيانات الحساب.', ErrorCode.USER_EXPORT_FAILED);
       }
       res.status(200);
-      res.setHeader(
-        'Content-Type',
-        response.headers.get('content-type') ?? 'application/json; charset=utf-8'
-      );
-      res.setHeader(
-        'Content-Disposition',
-        response.headers.get('content-disposition') ??
-          'attachment; filename="marketplat-my-data.json"'
-      );
+      res.setHeader('Content-Type', response.headers.get('content-type') ?? 'application/json; charset=utf-8');
+      res.setHeader('Content-Disposition', response.headers.get('content-disposition') ?? 'attachment; filename="marketplat-my-data.json"');
       res.setHeader('Cache-Control', 'no-store, private');
       res.setHeader('X-Content-Type-Options', 'nosniff');
       await pipeline(Readable.fromWeb(response.body as any), res);

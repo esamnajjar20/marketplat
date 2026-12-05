@@ -37,26 +37,15 @@ describe('warmed list hard TTL (FIX WARM-LIST-HARD-TTL-01)', () => {
     ['service-providers', WARMED_SERVICE_PROVIDERS_DEFAULT_QUERY],
   ] as const)('%s: the warmed shape gets the long hard TTL', (scope, query) => {
     expect(isWarmedListQuery(scope, query)).toBe(true);
-    expect(listHardTtlSec(scope, query, PUBLIC_LIST_HARD_TTL_SECONDS)).toBe(
-      WARMED_LIST_HARD_TTL_SECONDS
-    );
+    expect(listHardTtlSec(scope, query, PUBLIC_LIST_HARD_TTL_SECONDS)).toBe(WARMED_LIST_HARD_TTL_SECONDS);
   });
 
   it('key order and undefined fields do not change the shape identity', () => {
-    expect(
-      isWarmedListQuery('products', {
-        sortOrder: 'desc',
-        limit: 8,
-        sortBy: 'createdAt',
-        q: undefined,
-      })
-    ).toBe(true);
+    expect(isWarmedListQuery('products', { sortOrder: 'desc', limit: 8, sortBy: 'createdAt', q: undefined })).toBe(true);
   });
 
   it('filtered, searched, deep-paged or other-scope queries keep the short policy TTL', () => {
-    expect(listHardTtlSec('products', { ...WARMED_PRODUCTS_DEFAULT_QUERY, q: 'phone' }, 90)).toBe(
-      90
-    );
+    expect(listHardTtlSec('products', { ...WARMED_PRODUCTS_DEFAULT_QUERY, q: 'phone' }, 90)).toBe(90);
     expect(listHardTtlSec('products', { ...WARMED_PRODUCTS_DEFAULT_QUERY, page: 2 }, 90)).toBe(90);
     expect(listHardTtlSec('ads', { page: 1 }, 90)).toBe(90);
     // an ads shape is not a stores shape

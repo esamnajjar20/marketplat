@@ -38,15 +38,7 @@ const allDay = { open: '06:00', close: '23:00' };
 const provider = {
   id: 'provider-1',
   sellerProfileId: 'seller-1',
-  workingHours: {
-    sun: allDay,
-    mon: allDay,
-    tue: allDay,
-    wed: allDay,
-    thu: allDay,
-    fri: allDay,
-    sat: allDay,
-  },
+  workingHours: { sun: allDay, mon: allDay, tue: allDay, wed: allDay, thu: allDay, fri: allDay, sat: allDay },
 } as any;
 
 const mockAppointment = {
@@ -150,17 +142,12 @@ describe('appointmentsService', () => {
       expect(result).toEqual(mockAppointment);
     });
 
-    it("notifies the request's customer when an appointment is booked for their request", async () => {
+    it('notifies the request\'s customer when an appointment is booked for their request', async () => {
       (serviceRequestsRepository.findById as jest.Mock).mockResolvedValue({
         id: 'req-1',
         customerId: 'customer-1',
         status: 'ACCEPTED',
-        listing: {
-          providerId: provider.id,
-          title: 'Plumbing',
-          serviceTypeId: 'service-type-1',
-          provider: { sellerProfile: { userId: 'provider-user-1' } },
-        },
+        listing: { providerId: provider.id, title: 'Plumbing', serviceTypeId: 'service-type-1', provider: { sellerProfile: { userId: 'provider-user-1' } } },
       });
       (appointmentsRepository.findOverlapping as jest.Mock).mockResolvedValue(null);
       (appointmentsRepository.create as jest.Mock).mockResolvedValue(mockAppointment);
@@ -223,9 +210,7 @@ describe('appointmentsService', () => {
         scheduledEnd: new Date('2099-08-01T03:00:00.000Z'),
       } as any;
 
-      await expect(appointmentsService.createAppointment(userId, early)).rejects.toThrow(
-        BadRequestError
-      );
+      await expect(appointmentsService.createAppointment(userId, early)).rejects.toThrow(BadRequestError);
       expect(appointmentsRepository.create).not.toHaveBeenCalled();
     });
 
@@ -236,9 +221,7 @@ describe('appointmentsService', () => {
         scheduledEnd: new Date('2099-08-01T21:00:00.000Z'),
       } as any;
 
-      await expect(appointmentsService.createAppointment(userId, late)).rejects.toThrow(
-        BadRequestError
-      );
+      await expect(appointmentsService.createAppointment(userId, late)).rejects.toThrow(BadRequestError);
     });
 
     it('rejects a slot on a day the provider is closed', async () => {
@@ -247,9 +230,7 @@ describe('appointmentsService', () => {
         workingHours: { ...provider.workingHours, sat: null },
       });
       // 2099-08-01 is a Saturday.
-      await expect(appointmentsService.createAppointment(userId, input)).rejects.toThrow(
-        BadRequestError
-      );
+      await expect(appointmentsService.createAppointment(userId, input)).rejects.toThrow(BadRequestError);
     });
 
     it('does not block providers whose workingHours was never configured', async () => {
@@ -260,9 +241,7 @@ describe('appointmentsService', () => {
       (appointmentsRepository.findOverlapping as jest.Mock).mockResolvedValue(null);
       (appointmentsRepository.create as jest.Mock).mockResolvedValue(mockAppointment);
 
-      await expect(appointmentsService.createAppointment(userId, input)).resolves.toEqual(
-        mockAppointment
-      );
+      await expect(appointmentsService.createAppointment(userId, input)).resolves.toEqual(mockAppointment);
     });
 
     it('throws ConflictError when the pre-lock overlap check finds a conflict', async () => {
@@ -294,10 +273,7 @@ describe('appointmentsService', () => {
       (appointmentsRepository.findOverlapping as jest.Mock).mockResolvedValue(null);
       (appointmentsRepository.create as jest.Mock).mockResolvedValue(mockAppointment);
 
-      await appointmentsService.createAppointment(userId, {
-        ...input,
-        notes: 'Bring the car in early',
-      });
+      await appointmentsService.createAppointment(userId, { ...input, notes: 'Bring the car in early' });
 
       expect(appointmentsRepository.create).toHaveBeenCalledWith(
         provider.id,
@@ -335,7 +311,7 @@ describe('appointmentsService', () => {
   });
 
   describe('getMyAppointments', () => {
-    it("still lists the caller's own (customer) appointments when they have no provider profile", async () => {
+    it('still lists the caller\'s own (customer) appointments when they have no provider profile', async () => {
       // Customers can own appointments too (via their service requests), so a
       // missing provider profile is no longer an error — the repository is
       // queried with providerId=null and filters by userId instead.
@@ -361,10 +337,11 @@ describe('appointmentsService', () => {
 
       expect(result.items).toEqual([mockAppointment]);
       expect(result.meta.total).toBe(1);
-      expect(appointmentsRepository.findManyByUserId).toHaveBeenCalledWith(provider.id, userId, {
-        page: 1,
-        limit: 20,
-      });
+      expect(appointmentsRepository.findManyByUserId).toHaveBeenCalledWith(
+        provider.id,
+        userId,
+        { page: 1, limit: 20 }
+      );
     });
 
     it('defaults page/limit in pagination meta when the query omits them', async () => {
@@ -382,7 +359,7 @@ describe('appointmentsService', () => {
   });
 
   describe('updateAppointmentStatus', () => {
-    it("throws ForbiddenError when the caller has no provider profile and is not the request's customer", async () => {
+    it('throws ForbiddenError when the caller has no provider profile and is not the request\'s customer', async () => {
       // Ownership is now provider-or-customer: with no provider profile (and no
       // linked request making the caller the customer) the appointment is not theirs.
       (serviceProvidersRepository.findBySellerProfileId as jest.Mock).mockResolvedValue(null);
@@ -403,10 +380,7 @@ describe('appointmentsService', () => {
     });
 
     it('blocks a suspended provider from changing appointment status', async () => {
-      (sellersRepository.findByUserId as jest.Mock).mockResolvedValue({
-        ...sellerProfile,
-        suspended: true,
-      });
+      (sellersRepository.findByUserId as jest.Mock).mockResolvedValue({ ...sellerProfile, suspended: true });
       (appointmentsRepository.findById as jest.Mock).mockResolvedValue(mockAppointment);
 
       await expect(
@@ -453,11 +427,8 @@ describe('appointmentsService', () => {
       }
     );
 
-    it("notifies the request's customer when a linked appointment is cancelled", async () => {
-      (appointmentsRepository.findById as jest.Mock).mockResolvedValue({
-        ...mockAppointment,
-        requestId: 'req-1',
-      });
+    it('notifies the request\'s customer when a linked appointment is cancelled', async () => {
+      (appointmentsRepository.findById as jest.Mock).mockResolvedValue({ ...mockAppointment, requestId: 'req-1' });
       (appointmentsRepository.updateStatus as jest.Mock).mockResolvedValue({
         ...mockAppointment,
         requestId: 'req-1',
@@ -470,7 +441,7 @@ describe('appointmentsService', () => {
       });
 
       await appointmentsService.updateAppointmentStatus(userId, 'appt-1', 'CANCELLED');
-      await new Promise(resolve => setImmediate(resolve)); // let the fire-and-forget lookup settle
+      await new Promise((resolve) => setImmediate(resolve)); // let the fire-and-forget lookup settle
 
       expect(notificationEvents.onAppointmentChanged).toHaveBeenCalledWith(
         'customer-1',
@@ -484,10 +455,7 @@ describe('appointmentsService', () => {
     });
 
     it('fails closed (no status change) when the linked-request lookup used for ownership throws', async () => {
-      (appointmentsRepository.findById as jest.Mock).mockResolvedValue({
-        ...mockAppointment,
-        requestId: 'req-1',
-      });
+      (appointmentsRepository.findById as jest.Mock).mockResolvedValue({ ...mockAppointment, requestId: 'req-1' });
       (appointmentsRepository.updateStatus as jest.Mock).mockResolvedValue({
         ...mockAppointment,
         requestId: 'req-1',
@@ -506,10 +474,7 @@ describe('appointmentsService', () => {
 
     it('notifies with kind completed/no_show for COMPLETED or NO_SHOW when linked to a request', async () => {
       // Source now notifies on every status change; kind maps COMPLETED->completed, NO_SHOW->no_show.
-      (appointmentsRepository.findById as jest.Mock).mockResolvedValue({
-        ...mockAppointment,
-        requestId: 'req-1',
-      });
+      (appointmentsRepository.findById as jest.Mock).mockResolvedValue({ ...mockAppointment, requestId: 'req-1' });
       (appointmentsRepository.updateStatus as jest.Mock).mockResolvedValue({
         ...mockAppointment,
         requestId: 'req-1',
@@ -517,7 +482,7 @@ describe('appointmentsService', () => {
       });
 
       await appointmentsService.updateAppointmentStatus(userId, 'appt-1', 'COMPLETED');
-      await new Promise(resolve => setImmediate(resolve));
+      await new Promise((resolve) => setImmediate(resolve));
 
       expect(notificationEvents.onAppointmentChanged).toHaveBeenCalledWith(
         'customer-1',
@@ -545,15 +510,7 @@ describe('appointmentsService', () => {
     it('returns unavailable with no free ranges when the provider is closed that weekday', async () => {
       // 2026-08-03 is a Monday — closed if workingHours.mon is null.
       (serviceProvidersRepository.findById as jest.Mock).mockResolvedValue({
-        workingHours: {
-          sun: null,
-          mon: null,
-          tue: null,
-          wed: null,
-          thu: null,
-          fri: null,
-          sat: null,
-        },
+        workingHours: { sun: null, mon: null, tue: null, wed: null, thu: null, fri: null, sat: null },
       });
 
       const result = await appointmentsService.getAvailability(providerId, '2026-08-03');
@@ -564,15 +521,7 @@ describe('appointmentsService', () => {
 
     it('builds the window in market time (Asia/Gaza), not UTC: 09:00–17:00 local in August = 06:00–14:00Z', async () => {
       (serviceProvidersRepository.findById as jest.Mock).mockResolvedValue({
-        workingHours: {
-          sun: null,
-          mon: { open: '09:00', close: '17:00' },
-          tue: null,
-          wed: null,
-          thu: null,
-          fri: null,
-          sat: null,
-        },
+        workingHours: { sun: null, mon: { open: '09:00', close: '17:00' }, tue: null, wed: null, thu: null, fri: null, sat: null },
       });
       (appointmentsRepository.findManyInRange as jest.Mock).mockResolvedValue([]);
 
@@ -585,15 +534,7 @@ describe('appointmentsService', () => {
 
     it('extends an overnight window (18:00–02:00) into the next calendar day', async () => {
       (serviceProvidersRepository.findById as jest.Mock).mockResolvedValue({
-        workingHours: {
-          sun: null,
-          mon: { open: '18:00', close: '02:00' },
-          tue: null,
-          wed: null,
-          thu: null,
-          fri: null,
-          sat: null,
-        },
+        workingHours: { sun: null, mon: { open: '18:00', close: '02:00' }, tue: null, wed: null, thu: null, fri: null, sat: null },
       });
       (appointmentsRepository.findManyInRange as jest.Mock).mockResolvedValue([]);
 
@@ -606,15 +547,7 @@ describe('appointmentsService', () => {
 
     it('returns unavailable for a non-existent calendar date instead of rolling over', async () => {
       (serviceProvidersRepository.findById as jest.Mock).mockResolvedValue({
-        workingHours: {
-          sun: null,
-          mon: { open: '09:00', close: '17:00' },
-          tue: null,
-          wed: null,
-          thu: null,
-          fri: null,
-          sat: null,
-        },
+        workingHours: { sun: null, mon: { open: '09:00', close: '17:00' }, tue: null, wed: null, thu: null, fri: null, sat: null },
       });
 
       const result = await appointmentsService.getAvailability(providerId, '2026-02-31');
@@ -624,15 +557,7 @@ describe('appointmentsService', () => {
 
     it('returns the full working window as free when there are no bookings', async () => {
       (serviceProvidersRepository.findById as jest.Mock).mockResolvedValue({
-        workingHours: {
-          sun: null,
-          mon: { open: '09:00', close: '17:00' },
-          tue: null,
-          wed: null,
-          thu: null,
-          fri: null,
-          sat: null,
-        },
+        workingHours: { sun: null, mon: { open: '09:00', close: '17:00' }, tue: null, wed: null, thu: null, fri: null, sat: null },
       });
       (appointmentsRepository.findManyInRange as jest.Mock).mockResolvedValue([]);
 
@@ -646,15 +571,7 @@ describe('appointmentsService', () => {
 
     it('subtracts a single booking from the middle of the working window', async () => {
       (serviceProvidersRepository.findById as jest.Mock).mockResolvedValue({
-        workingHours: {
-          sun: null,
-          mon: { open: '09:00', close: '17:00' },
-          tue: null,
-          wed: null,
-          thu: null,
-          fri: null,
-          sat: null,
-        },
+        workingHours: { sun: null, mon: { open: '09:00', close: '17:00' }, tue: null, wed: null, thu: null, fri: null, sat: null },
       });
       (appointmentsRepository.findManyInRange as jest.Mock).mockResolvedValue([
         {
@@ -674,15 +591,7 @@ describe('appointmentsService', () => {
 
     it('returns unavailable with no free ranges when a booking covers the entire working window', async () => {
       (serviceProvidersRepository.findById as jest.Mock).mockResolvedValue({
-        workingHours: {
-          sun: null,
-          mon: { open: '09:00', close: '17:00' },
-          tue: null,
-          wed: null,
-          thu: null,
-          fri: null,
-          sat: null,
-        },
+        workingHours: { sun: null, mon: { open: '09:00', close: '17:00' }, tue: null, wed: null, thu: null, fri: null, sat: null },
       });
       (appointmentsRepository.findManyInRange as jest.Mock).mockResolvedValue([
         {
@@ -699,15 +608,7 @@ describe('appointmentsService', () => {
 
     it('clamps a booking that starts before the working window to the window start', async () => {
       (serviceProvidersRepository.findById as jest.Mock).mockResolvedValue({
-        workingHours: {
-          sun: null,
-          mon: { open: '09:00', close: '17:00' },
-          tue: null,
-          wed: null,
-          thu: null,
-          fri: null,
-          sat: null,
-        },
+        workingHours: { sun: null, mon: { open: '09:00', close: '17:00' }, tue: null, wed: null, thu: null, fri: null, sat: null },
       });
       (appointmentsRepository.findManyInRange as jest.Mock).mockResolvedValue([
         {
@@ -727,15 +628,7 @@ describe('appointmentsService', () => {
 
     it('clamps a booking that ends after the working window to the window end', async () => {
       (serviceProvidersRepository.findById as jest.Mock).mockResolvedValue({
-        workingHours: {
-          sun: null,
-          mon: { open: '09:00', close: '17:00' },
-          tue: null,
-          wed: null,
-          thu: null,
-          fri: null,
-          sat: null,
-        },
+        workingHours: { sun: null, mon: { open: '09:00', close: '17:00' }, tue: null, wed: null, thu: null, fri: null, sat: null },
       });
       (appointmentsRepository.findManyInRange as jest.Mock).mockResolvedValue([
         {
@@ -754,15 +647,7 @@ describe('appointmentsService', () => {
 
     it('handles multiple bookings with a gap between them', async () => {
       (serviceProvidersRepository.findById as jest.Mock).mockResolvedValue({
-        workingHours: {
-          sun: null,
-          mon: { open: '09:00', close: '17:00' },
-          tue: null,
-          wed: null,
-          thu: null,
-          fri: null,
-          sat: null,
-        },
+        workingHours: { sun: null, mon: { open: '09:00', close: '17:00' }, tue: null, wed: null, thu: null, fri: null, sat: null },
       });
       (appointmentsRepository.findManyInRange as jest.Mock).mockResolvedValue([
         {
@@ -785,15 +670,7 @@ describe('appointmentsService', () => {
 
     it('handles back-to-back bookings with no gap between them (cursor exactly meets the next appt start)', async () => {
       (serviceProvidersRepository.findById as jest.Mock).mockResolvedValue({
-        workingHours: {
-          sun: null,
-          mon: { open: '09:00', close: '17:00' },
-          tue: null,
-          wed: null,
-          thu: null,
-          fri: null,
-          sat: null,
-        },
+        workingHours: { sun: null, mon: { open: '09:00', close: '17:00' }, tue: null, wed: null, thu: null, fri: null, sat: null },
       });
       (appointmentsRepository.findManyInRange as jest.Mock).mockResolvedValue([
         {

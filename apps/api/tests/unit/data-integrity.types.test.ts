@@ -7,17 +7,15 @@ const validReport = {
   checkCount: 1,
   findingCount: 1,
   bySeverity: { critical: 1, warning: 0, info: 0 },
-  checks: [
-    {
-      code: 'PRODUCT_NEGATIVE_STOCK',
-      severity: 'critical',
-      title: 'Negative stock',
-      description: 'Read-only check',
-      entityType: 'product',
-      count: 1,
-      samples: [{ id: 'product-1', stockQuantity: -1 }],
-    },
-  ],
+  checks: [{
+    code: 'PRODUCT_NEGATIVE_STOCK',
+    severity: 'critical',
+    title: 'Negative stock',
+    description: 'Read-only check',
+    entityType: 'product',
+    count: 1,
+    samples: [{ id: 'product-1', stockQuantity: -1 }],
+  }],
 };
 
 describe('isDataIntegrityScanReport', () => {
@@ -31,19 +29,14 @@ describe('isDataIntegrityScanReport', () => {
 
   it('rejects samples without a stable entity id', () => {
     const value = structuredClone(validReport);
-    // @ts-expect-error - Testing missing id constraint
+// @ts-expect-error - Testing missing id constraint
     value.checks[0].samples = [{ stockQuantity: -1 }];
     expect(isDataIntegrityScanReport(value)).toBe(false);
   });
 
   it('rejects totals that do not match individual checks', () => {
     expect(isDataIntegrityScanReport({ ...validReport, findingCount: 0 })).toBe(false);
-    expect(
-      isDataIntegrityScanReport({
-        ...validReport,
-        bySeverity: { critical: 0, warning: 1, info: 0 },
-      })
-    ).toBe(false);
+    expect(isDataIntegrityScanReport({ ...validReport, bySeverity: { critical: 0, warning: 1, info: 0 } })).toBe(false);
   });
 
   it('rejects duplicate check codes', () => {

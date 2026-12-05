@@ -6,7 +6,7 @@ describe('parseTrustedCloudinaryMediaUrl', () => {
   it('accepts canonical HTTPS Cloudinary delivery URLs for this cloud', () => {
     const url = parseTrustedCloudinaryMediaUrl(
       'https://res.cloudinary.com/marketplat/image/upload/v1740000000/chat/photo.webp',
-      cloudName
+      cloudName,
     );
 
     expect(url?.hostname).toBe('res.cloudinary.com');
@@ -24,16 +24,14 @@ describe('parseTrustedCloudinaryMediaUrl', () => {
     'https://res.cloudinary.com/marketplat/image/upload/photo.webp?redirect=https://127.0.0.1',
     'https://res.cloudinary.com/marketplat/image/upload/photo.webp#fragment',
     'https://res.cloudinary.com/marketplat/image/upload',
-  ])('rejects unsafe or non-canonical URL: %s', candidate => {
+  ])('rejects unsafe or non-canonical URL: %s', (candidate) => {
     expect(parseTrustedCloudinaryMediaUrl(candidate, cloudName)).toBeNull();
   });
 
   it('rejects an invalid configured cloud name', () => {
-    expect(
-      parseTrustedCloudinaryMediaUrl(
-        'https://res.cloudinary.com/marketplat/image/upload/photo.webp',
-        'marketplat/path'
-      )
-    ).toBeNull();
+    expect(parseTrustedCloudinaryMediaUrl(
+      'https://res.cloudinary.com/marketplat/image/upload/photo.webp',
+      'marketplat/path',
+    )).toBeNull();
   });
 });

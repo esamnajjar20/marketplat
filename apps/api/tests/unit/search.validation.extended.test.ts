@@ -54,7 +54,7 @@ describe('search.validation', () => {
       expect(() => searchQuerySchema.parse({ query: { page: '1001' } })).toThrow();
     });
 
-    it("rejects a limit above 50 (tighter cap than the ads module's 100)", () => {
+    it('rejects a limit above 50 (tighter cap than the ads module\'s 100)', () => {
       expect(() => searchQuerySchema.parse({ query: { limit: '51' } })).toThrow();
     });
 
@@ -110,8 +110,12 @@ describe('search.validation', () => {
     });
 
     it('rejects radius below 0.5 or above 100', () => {
-      expect(() => searchQuerySchema.parse({ query: { lat: 0, lng: 0, radius: 0.1 } })).toThrow();
-      expect(() => searchQuerySchema.parse({ query: { lat: 0, lng: 0, radius: 101 } })).toThrow();
+      expect(() =>
+        searchQuerySchema.parse({ query: { lat: 0, lng: 0, radius: 0.1 } }),
+      ).toThrow();
+      expect(() =>
+        searchQuerySchema.parse({ query: { lat: 0, lng: 0, radius: 101 } }),
+      ).toThrow();
     });
   });
 
@@ -132,7 +136,9 @@ describe('search.validation', () => {
     });
 
     it('rejects a q longer than 100 characters', () => {
-      expect(() => searchSuggestionsQuerySchema.parse({ query: { q: 'x'.repeat(101) } })).toThrow();
+      expect(() =>
+        searchSuggestionsQuerySchema.parse({ query: { q: 'x'.repeat(101) } })
+      ).toThrow();
     });
 
     it('has no pagination or sort fields (autocomplete-only surface)', () => {

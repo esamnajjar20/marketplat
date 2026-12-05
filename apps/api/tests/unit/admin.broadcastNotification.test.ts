@@ -46,11 +46,7 @@ describe('adminController.broadcastNotification', () => {
     });
     const res = mockResponse();
     const next = mockNext();
-    (adminService.iterateActiveUserIdBatches as jest.Mock).mockReturnValue(
-      (async function* () {
-        yield ['u1', 'u2', 'u3'];
-      })()
-    );
+    (adminService.iterateActiveUserIdBatches as jest.Mock).mockReturnValue((async function* () { yield ['u1', 'u2', 'u3']; })());
     (notificationsService.broadcastPromotion as jest.Mock).mockResolvedValue(3);
 
     await adminController.broadcastNotification(req, res, next);
@@ -66,7 +62,9 @@ describe('adminController.broadcastNotification', () => {
       'عرض',
       'نص'
     );
-    expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ data: { recipientCount: 3 } }));
+    expect(res.json).toHaveBeenCalledWith(
+      expect.objectContaining({ data: { recipientCount: 3 } })
+    );
   });
 
   it('calls next(error) when userIds is empty and allUsers is not set', async () => {

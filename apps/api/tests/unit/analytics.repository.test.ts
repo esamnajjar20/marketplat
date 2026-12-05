@@ -20,12 +20,9 @@ jest.mock('../../src/shared/db/queryTimeout', () => ({
 // Row mapping now happens inside the runWithQueryTimeout callback, so tests run
 // the callback against a fake tx: first query = rollup readiness, second = rows.
 const withRows = (rows: unknown[]) => {
-  const query = jest
-    .fn()
-    .mockResolvedValueOnce([{ ready: true }])
-    .mockResolvedValueOnce(rows);
-  (runWithQueryTimeout as jest.Mock).mockImplementation(
-    async (callback: (tx: unknown) => Promise<unknown>) => callback({ $queryRaw: query } as any)
+  const query = jest.fn().mockResolvedValueOnce([{ ready: true }]).mockResolvedValueOnce(rows);
+  (runWithQueryTimeout as jest.Mock).mockImplementation(async (callback: (tx: unknown) => Promise<unknown>) =>
+    callback({ $queryRaw: query } as any),
   );
 };
 
@@ -46,7 +43,7 @@ describe('analyticsRepository', () => {
           metadata: { a: 1 },
         } as any,
       ],
-      'user-1'
+      'user-1',
     );
     expect(prisma.analyticsEvent.createMany).toHaveBeenCalledWith({
       data: [
@@ -61,11 +58,12 @@ describe('analyticsRepository', () => {
     });
   });
 
+
   it('uses the stable event ID as the database primary key for idempotent fallback writes', async () => {
     (prisma.analyticsEvent.createMany as jest.Mock).mockResolvedValue({ count: 1 });
     await analyticsRepository.createMany(
       [{ eventId: 'event-uuid-1', event: AnalyticsEventType.PAGE_VIEW, sessionId: 's1' } as any],
-      null
+      null,
     );
     expect(prisma.analyticsEvent.createMany).toHaveBeenCalledWith({
       data: [expect.objectContaining({ id: 'event-uuid-1', event: AnalyticsEventType.PAGE_VIEW })],
@@ -74,19 +72,20 @@ describe('analyticsRepository', () => {
   });
 
   it('countByEvent uses the bounded summary query and maps bigint counts', async () => {
-    withRows([{ event: AnalyticsEventType.SEARCH, count: 5n }]);
+    withRows([
+      { event: AnalyticsEventType.SEARCH, count: 5n },
+    ]);
     const rows = await analyticsRepository.countByEvent(from, to);
     expect(runWithQueryTimeout).toHaveBeenCalled();
     expect(rows).toEqual([{ event: AnalyticsEventType.SEARCH, count: 5 }]);
   });
 
   it('uses daily rollups for full UTC days while retaining raw-event fallback for uncovered dates', async () => {
-    const query = jest
-      .fn()
+    const query = jest.fn()
       .mockResolvedValueOnce([{ ready: true }])
       .mockResolvedValueOnce([{ event: AnalyticsEventType.SEARCH, count: 15n }]);
-    (runWithQueryTimeout as jest.Mock).mockImplementation(
-      async (callback: (tx: unknown) => Promise<unknown>) => callback({ $queryRaw: query } as any)
+    (runWithQueryTimeout as jest.Mock).mockImplementation(async (callback: (tx: unknown) => Promise<unknown>) =>
+      callback({ $queryRaw: query } as any),
     );
 
     const rows = await analyticsRepository.countByEvent(from, to);
@@ -100,16 +99,16 @@ describe('analyticsRepository', () => {
   });
 
   it('uses raw events when the requested range contains no full UTC day', async () => {
-    const query = jest
-      .fn()
-      .mockResolvedValueOnce([{ event: AnalyticsEventType.SEARCH, count: 2n }]);
-    (runWithQueryTimeout as jest.Mock).mockImplementation(
-      async (callback: (tx: unknown) => Promise<unknown>) => callback({ $queryRaw: query } as any)
+    const query = jest.fn().mockResolvedValueOnce([
+      { event: AnalyticsEventType.SEARCH, count: 2n },
+    ]);
+    (runWithQueryTimeout as jest.Mock).mockImplementation(async (callback: (tx: unknown) => Promise<unknown>) =>
+      callback({ $queryRaw: query } as any),
     );
 
     const rows = await analyticsRepository.countByEvent(
       new Date('2026-01-01T12:00:00.000Z'),
-      new Date('2026-01-01T20:00:00.000Z')
+      new Date('2026-01-01T20:00:00.000Z'),
     );
 
     expect(rows).toEqual([{ event: AnalyticsEventType.SEARCH, count: 2 }]);
@@ -119,7 +118,9 @@ describe('analyticsRepository', () => {
   });
 
   it('trendByEvent uses runWithQueryTimeout and maps bigint counts', async () => {
-    withRows([{ bucket: from, event: AnalyticsEventType.PAGE_VIEW, count: 3n }]);
+    withRows([
+      { bucket: from, event: AnalyticsEventType.PAGE_VIEW, count: 3n },
+    ]);
     const rows = await analyticsRepository.trendByEvent(from, to, 'day');
     expect(runWithQueryTimeout).toHaveBeenCalled();
     expect(rows[0]).toEqual({
@@ -130,7 +131,9 @@ describe('analyticsRepository', () => {
   });
 
   it('topCategories maps category browse counts', async () => {
-    withRows([{ categoryId: 'cat-1', count: 9n }]);
+    withRows([
+      { categoryId: 'cat-1', count: 9n },
+    ]);
     const rows = await analyticsRepository.topCategories(from, to, 10);
     expect(rows).toEqual([{ categoryId: 'cat-1', count: 9 }]);
   });

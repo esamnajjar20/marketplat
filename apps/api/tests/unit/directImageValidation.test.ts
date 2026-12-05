@@ -15,23 +15,12 @@ describe('direct image upload validation', () => {
     const ids = ['classifieds/ads/mp_0123456789abcdef01234567_0123456789abcdef0123456789abcdef'];
     expect(directImagePublicIdsSchema.parse(ids)).toEqual(ids);
     expect(directImagePublicIdsSchema.parse(JSON.stringify(ids))).toEqual(ids);
-    expect(
-      directImagePublicIdsSchema.safeParse(['https://attacker.example/image.jpg']).success
-    ).toBe(false);
+    expect(directImagePublicIdsSchema.safeParse(['https://attacker.example/image.jpg']).success).toBe(false);
   });
 
   it('rejects empty, duplicated-shape and unsupported verify payloads', () => {
-    expect(directImageVerifySchema.safeParse({ purpose: 'requests', publicIds: [] }).success).toBe(
-      false
-    );
-    expect(
-      directImageVerifySchema.safeParse({ purpose: 'requests', publicIds: ['short'] }).success
-    ).toBe(false);
-    expect(
-      directImageVerifySchema.safeParse({
-        purpose: 'unknown',
-        publicIds: ['classifieds/ads/mp_0123456789abcdef01234567_0123456789abcdef0123456789abcdef'],
-      }).success
-    ).toBe(false);
+    expect(directImageVerifySchema.safeParse({ purpose: 'requests', publicIds: [] }).success).toBe(false);
+    expect(directImageVerifySchema.safeParse({ purpose: 'requests', publicIds: ['short'] }).success).toBe(false);
+    expect(directImageVerifySchema.safeParse({ purpose: 'unknown', publicIds: ['classifieds/ads/mp_0123456789abcdef01234567_0123456789abcdef0123456789abcdef'] }).success).toBe(false);
   });
 });

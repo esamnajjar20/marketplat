@@ -66,9 +66,7 @@ export async function invalidateCache(
   options: InvalidateCacheOptions = {}
 ): Promise<void> {
   const { strength = 'hard', edge } = options;
-  const unique = [
-    ...new Set(Array.isArray(domains) ? domains : [domains]),
-  ] as InvalidatableDomain[];
+  const unique = [...new Set(Array.isArray(domains) ? domains : [domains])] as InvalidatableDomain[];
 
   const lists = unique.filter(isListNamespace);
   const wantsAds = unique.includes('ads');

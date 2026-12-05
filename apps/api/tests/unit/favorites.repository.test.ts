@@ -30,13 +30,7 @@ describe('favoritesRepository', () => {
   describe('findManyByUserId', () => {
     const sqlOf = (callIndex = 0) => (prisma.$queryRaw as jest.Mock).mock.calls[callIndex][0];
     const row = (id: string, entityId: string, total: number) => ({
-      id,
-      userId,
-      entityType: 'AD',
-      entityId,
-      listId: null,
-      createdAt: new Date('2026-01-01'),
-      total,
+      id, userId, entityType: 'AD', entityId, listId: null, createdAt: new Date('2026-01-01'), total,
     });
 
     // PERF: filtering (DELETED excluded), ordering, pagination and total are
@@ -59,19 +53,13 @@ describe('favoritesRepository', () => {
 
     it('returns favorites joined with their entity, and the window total', async () => {
       (prisma.$queryRaw as jest.Mock).mockResolvedValue([row('fav-1', 'ad-1', 7)]);
-      (prisma.ad.findMany as jest.Mock).mockResolvedValue([
-        { id: 'ad-1', status: 'ACTIVE', title: 'Test Ad' },
-      ]);
+      (prisma.ad.findMany as jest.Mock).mockResolvedValue([{ id: 'ad-1', status: 'ACTIVE', title: 'Test Ad' }]);
 
       const result = await favoritesRepository.findManyByUserId(userId, {});
 
       expect(result.total).toBe(7);
       expect(result.favorites).toHaveLength(1);
-      expect(result.favorites[0].entity).toEqual({
-        id: 'ad-1',
-        status: 'ACTIVE',
-        title: 'Test Ad',
-      });
+      expect(result.favorites[0].entity).toEqual({ id: 'ad-1', status: 'ACTIVE', title: 'Test Ad' });
       expect(prisma.ad.findMany).toHaveBeenCalledWith(
         // Account-block visibility (2637c0f6): hidden/inactive owners and suspended sellers are excluded.
         expect.objectContaining({
@@ -177,43 +165,23 @@ describe('favoritesRepository', () => {
     });
 
     it('fetches only public store card fields and excludes pending or suspended stores', async () => {
-      (prisma.$queryRaw as jest.Mock).mockResolvedValue([
-        {
-          id: 'fav-store-1',
-          userId,
-          entityType: 'STORE',
-          entityId: 'store-1',
-          listId: null,
-          createdAt: new Date('2026-01-01'),
-          total: 1,
-        },
-      ]);
-      (prisma.storeDetails.findMany as jest.Mock).mockResolvedValue([
-        {
-          id: 'store-1',
-          name: 'Public Store',
-          status: 'ACTIVE',
-          sellerProfile: { id: 'seller-1' },
-        },
-      ]);
+      (prisma.$queryRaw as jest.Mock).mockResolvedValue([{
+        id: 'fav-store-1', userId, entityType: 'STORE', entityId: 'store-1',
+        listId: null, createdAt: new Date('2026-01-01'), total: 1,
+      }]);
+      (prisma.storeDetails.findMany as jest.Mock).mockResolvedValue([{
+        id: 'store-1', name: 'Public Store', status: 'ACTIVE', sellerProfile: { id: 'seller-1' },
+      }]);
 
       const result = await favoritesRepository.findManyByUserId(userId, { type: 'store' });
 
       expect(result.favorites).toHaveLength(1);
-      expect(prisma.storeDetails.findMany).toHaveBeenCalledWith(
-        expect.objectContaining({
-          where: {
-            id: { in: ['store-1'] },
-            status: 'ACTIVE',
-            sellerProfile: { suspended: false, user: { isActive: true } },
-          },
-          select: expect.objectContaining({
-            sellerProfile: {
-              select: { id: true, verified: true, averageRating: true, totalRatings: true },
-            },
-          }),
-        })
-      );
+      expect(prisma.storeDetails.findMany).toHaveBeenCalledWith(expect.objectContaining({
+        where: { id: { in: ['store-1'] }, status: 'ACTIVE', sellerProfile: { suspended: false, user: { isActive: true } } },
+        select: expect.objectContaining({
+          sellerProfile: { select: { id: true, verified: true, averageRating: true, totalRatings: true } },
+        }),
+      }));
     });
 
     it('returns 0 when the query yields no row', async () => {
@@ -250,10 +218,7 @@ describe('favoritesRepository', () => {
 
     it('pages by id cursor until a short page', async () => {
       (prisma.favorite.findMany as jest.Mock)
-        .mockResolvedValueOnce([
-          { id: 'f1', userId: 'u1' },
-          { id: 'f2', userId: 'u2' },
-        ])
+        .mockResolvedValueOnce([{ id: 'f1', userId: 'u1' }, { id: 'f2', userId: 'u2' }])
         .mockResolvedValueOnce([{ id: 'f3', userId: 'u3' }]);
 
       const result = await collect(favoritesRepository.findUserIdsByAdId(adId, 2));

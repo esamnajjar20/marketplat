@@ -123,13 +123,7 @@ export const notificationsService = {
   ) => {
     if (!(await userAllowsPref(userId, key))) return null;
     const notification = await notificationsRepository.create({ userId, type, title, body, data });
-    void notificationDispatcher.pushUsers([userId], {
-      title,
-      body,
-      url: '/account/sales',
-      tag: type,
-      type,
-    });
+    void notificationDispatcher.pushUsers([userId], { title, body, url: '/account/sales', tag: type, type });
     return notification;
   },
 
@@ -149,13 +143,7 @@ export const notificationsService = {
     });
     if (existing) return null;
     const notification = await notificationsRepository.create({ userId, type, title, body, data });
-    void notificationDispatcher.pushUsers([userId], {
-      title,
-      body,
-      url: '/account/sales',
-      tag: type,
-      type,
-    });
+    void notificationDispatcher.pushUsers([userId], { title, body, url: '/account/sales', tag: type, type });
     return notification;
   },
 
@@ -486,11 +474,7 @@ async function fanOutSameContentNotification(
 
     const inserted = await notificationsRepository.createMany(
       recipients.map(userId => ({
-        userId,
-        type,
-        title,
-        body,
-        data,
+        userId, type, title, body, data,
         ...(idempotencySeed ? { idempotencyKey: `failed-task:${idempotencySeed}:${userId}` } : {}),
       }))
     );
@@ -500,22 +484,21 @@ async function fanOutSameContentNotification(
     // Wait for this bounded push slice before pulling the next recipient
     // page. This applies backpressure instead of accumulating one detached
     // network fan-out promise for every page of a very large audience.
-    if (deliveredRecipients.length > 0)
-      await notificationDispatcher
-        .pushUsers(deliveredRecipients, {
-          title,
-          body,
-          url: pushUrl,
-          tag: pushTag,
-          type,
-          ...(pushImage ? { image: pushImage } : {}),
-        })
-        .catch(error =>
-          reportBackgroundFailure(
-            'apps/api/src/modules/engagement/notifications/notifications.service.ts',
-            error
-          )
-        );
+    if (deliveredRecipients.length > 0) await notificationDispatcher
+      .pushUsers(deliveredRecipients, {
+        title,
+        body,
+        url: pushUrl,
+        tag: pushTag,
+        type,
+        ...(pushImage ? { image: pushImage } : {}),
+      })
+      .catch(error =>
+        reportBackgroundFailure(
+          'apps/api/src/modules/engagement/notifications/notifications.service.ts',
+          error
+        )
+      );
   }
 
   return { count: totalCreated };
@@ -986,11 +969,7 @@ export const notificationEvents = {
     // Bound preference queries and push bursts for broad search matches.
     const allowedIds = new Set<string>();
     const distinctUserIds = Array.from(new Set(matches.map(match => match.userId)));
-    for (
-      let offset = 0;
-      offset < distinctUserIds.length;
-      offset += NOTIFICATION_FAN_OUT_BATCH_SIZE
-    ) {
+    for (let offset = 0; offset < distinctUserIds.length; offset += NOTIFICATION_FAN_OUT_BATCH_SIZE) {
       const allowed = await filterUserIdsByPref(
         distinctUserIds.slice(offset, offset + NOTIFICATION_FAN_OUT_BATCH_SIZE),
         'savedSearch'

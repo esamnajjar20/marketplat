@@ -41,7 +41,8 @@ export const createServiceListingSchema = z.object({
       title: z.string().min(3, 'Title must be at least 3 characters').max(200),
       description: z.string().min(10, 'Description must be at least 10 characters').max(2000),
       pricingType: z.nativeEnum(ServicePricingType).default('NEGOTIABLE'),
-      price: positiveMoneySchema.optional(),
+      price: positiveMoneySchema
+        .optional(),
       durationEstimate: z.string().max(100).optional(),
       depositAmount: positiveMoneySchema.optional(),
       attributes: serviceAttributesSchema,

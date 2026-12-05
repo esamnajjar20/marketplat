@@ -69,12 +69,8 @@ function buildSaturatedUploadApp(middleware: RequestHandler, field: 'image' | 'i
   const app = express();
   let release!: () => void;
   let markThreeArrived!: () => void;
-  const gate = new Promise<void>(resolve => {
-    release = resolve;
-  });
-  const threeArrived = new Promise<void>(resolve => {
-    markThreeArrived = resolve;
-  });
+  const gate = new Promise<void>(resolve => { release = resolve; });
+  const threeArrived = new Promise<void>(resolve => { markThreeArrived = resolve; });
   let arrivals = 0;
 
   app.post('/upload', middleware, async (_req: Request, res: Response) => {
@@ -92,51 +88,46 @@ describe('upload.middleware', () => {
     it.each([
       ['single-image uploads', uploadMiddleware, 'image'],
       ['multi-image uploads', uploadMultipleMiddleware, 'images'],
-    ] as const)(
-      'limits %s to the shared three-upload capacity',
-      async (_label, middleware, field) => {
-        const { app, threeArrived, release } = buildSaturatedUploadApp(middleware, field);
-        const makeUpload = () => {
-          const uploadRequest = request(app).post('/upload');
-          if (field === 'image') {
-            return uploadRequest.attach('image', validJpegBuffer(), {
-              filename: 'photo.jpg',
-              contentType: 'image/jpeg',
-            });
-          }
-          return uploadRequest.attach('images', validJpegBuffer(), {
-            filename: 'photo.jpg',
-            contentType: 'image/jpeg',
+    ] as const)('limits %s to the shared three-upload capacity', async (_label, middleware, field) => {
+      const { app, threeArrived, release } = buildSaturatedUploadApp(middleware, field);
+      const makeUpload = () => {
+        const uploadRequest = request(app).post('/upload');
+        if (field === 'image') {
+          return uploadRequest.attach('image', validJpegBuffer(), {
+            filename: 'photo.jpg', contentType: 'image/jpeg',
           });
-        };
+        }
+        return uploadRequest.attach('images', validJpegBuffer(), {
+          filename: 'photo.jpg', contentType: 'image/jpeg',
+        });
+      };
 
-        // supertest requests are lazy thenables: attach .then() so they are actually sent now.
-        const firstThree = [makeUpload(), makeUpload(), makeUpload()].map(upload =>
-          upload.then(response => response)
-        );
-        await threeArrived;
-        const overflow = await makeUpload();
-        expect(overflow.status).toBe(503);
-        expect(overflow.body.code).toBe('MEDIA_UPLOAD_CAPACITY');
+      // supertest requests are lazy thenables: attach .then() so they are actually sent now.
+      const firstThree = [makeUpload(), makeUpload(), makeUpload()].map(upload => upload.then(response => response));
+      await threeArrived;
+      const overflow = await makeUpload();
+      expect(overflow.status).toBe(503);
+      expect(overflow.body.code).toBe('MEDIA_UPLOAD_CAPACITY');
 
-        release();
-        const completed = await Promise.all(firstThree);
-        expect(completed.map(response => response.status)).toEqual([200, 200, 200]);
-        // The request-finish cleanup must release all three leases so later uploads
-        // are not stuck behind a stale capacity reservation.
-        await new Promise(resolve => setImmediate(resolve));
-        expect(mockLeases.held).toBe(0);
-      }
-    );
+      release();
+      const completed = await Promise.all(firstThree);
+      expect(completed.map(response => response.status)).toEqual([200, 200, 200]);
+      // The request-finish cleanup must release all three leases so later uploads
+      // are not stuck behind a stale capacity reservation.
+      await new Promise(resolve => setImmediate(resolve));
+      expect(mockLeases.held).toBe(0);
+    });
   });
 
   describe('uploadMiddleware (single image)', () => {
     it('accepts a valid JPEG under the size limit', async () => {
       const app = buildSingleUploadApp();
-      const res = await request(app).post('/upload').attach('image', validJpegBuffer(), {
-        filename: 'photo.jpg',
-        contentType: 'image/jpeg',
-      });
+      const res = await request(app)
+        .post('/upload')
+        .attach('image', validJpegBuffer(), {
+          filename: 'photo.jpg',
+          contentType: 'image/jpeg',
+        });
 
       expect(res.status).toBe(200);
       expect(res.body.file).toBe('photo.jpg');
@@ -144,10 +135,12 @@ describe('upload.middleware', () => {
 
     it('rejects a disallowed mime type (e.g. PDF) with 400', async () => {
       const app = buildSingleUploadApp();
-      const res = await request(app).post('/upload').attach('image', Buffer.from('%PDF-1.4 fake'), {
-        filename: 'doc.pdf',
-        contentType: 'application/pdf',
-      });
+      const res = await request(app)
+        .post('/upload')
+        .attach('image', Buffer.from('%PDF-1.4 fake'), {
+          filename: 'doc.pdf',
+          contentType: 'application/pdf',
+        });
 
       expect(res.status).toBe(400);
       expect(res.body.success).toBe(false);
@@ -248,10 +241,12 @@ describe('upload.middleware', () => {
   describe('content verification (magic bytes)', () => {
     it('rejects a file whose real bytes are not an image, even with a spoofed image Content-Type', async () => {
       const app = buildSingleUploadApp();
-      const res = await request(app).post('/upload').attach('image', invalidImageBuffer(), {
-        filename: 'malware.jpg',
-        contentType: 'image/jpeg', // spoofed — declares JPEG, but bytes are plain text
-      });
+      const res = await request(app)
+        .post('/upload')
+        .attach('image', invalidImageBuffer(), {
+          filename: 'malware.jpg',
+          contentType: 'image/jpeg', // spoofed — declares JPEG, but bytes are plain text
+        });
 
       expect(res.status).toBe(400);
       expect(res.body.message).toMatch(/not a valid/i);
@@ -334,7 +329,7 @@ describe('upload.middleware', () => {
       expect(next).toHaveBeenCalledWith();
     });
 
-    it("passes through when Content-Length is absent (e.g. chunked transfer-encoding) — multer's own limits still apply downstream", () => {
+    it('passes through when Content-Length is absent (e.g. chunked transfer-encoding) — multer\'s own limits still apply downstream', () => {
       const req = makeReq(undefined);
       const next = jest.fn();
 

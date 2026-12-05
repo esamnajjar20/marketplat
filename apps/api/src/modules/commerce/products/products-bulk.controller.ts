@@ -3,7 +3,10 @@ import { requireUser } from '../../../shared/auth/requireUser';
 import { successResponse } from '../../../shared/types/api-response.types';
 import { requireStoreAccessForProducts } from '../stores/store-members.service';
 import { streamCsvWithGoFallback } from '../../../shared/go-worker/streamCsvWithFallback';
-import { importProductInventoryCsv, streamStoreProductsCsv } from './products-inventory-csv';
+import {
+  importProductInventoryCsv,
+  streamStoreProductsCsv,
+} from './products-inventory-csv';
 import { BadRequestError } from '../../../shared/errors/BadRequestError';
 import {
   bulkPriceSchema,

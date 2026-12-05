@@ -50,32 +50,25 @@ describe('config/cloudinary — circuit breaker integration', () => {
    * callback is invoked asynchronously with (error, result).
    */
   function mockUploadStreamToFail() {
-    mockUploadStream.mockImplementation(
-      (_options: unknown, callback: (err: Error | null, result: unknown) => void) => ({
-        end: () => {
-          // Simulate Cloudinary invoking the callback with an error,
-          // asynchronously (as the real SDK does).
-          setImmediate(() => callback(new Error('simulated Cloudinary failure'), null));
-        },
-        destroy: jest.fn(),
-      })
-    );
+    mockUploadStream.mockImplementation((_options: unknown, callback: (err: Error | null, result: unknown) => void) => ({
+      end: () => {
+        // Simulate Cloudinary invoking the callback with an error,
+        // asynchronously (as the real SDK does).
+        setImmediate(() => callback(new Error('simulated Cloudinary failure'), null));
+      },
+      destroy: jest.fn(),
+    }));
   }
 
   function mockUploadStreamToSucceed() {
-    mockUploadStream.mockImplementation(
-      (_options: unknown, callback: (err: Error | null, result: unknown) => void) => ({
-        end: () => {
-          setImmediate(() =>
-            callback(null, {
-              secure_url: 'https://cloudinary.example/img.webp',
-              public_id: 'abc123',
-            })
-          );
-        },
-        destroy: jest.fn(),
-      })
-    );
+    mockUploadStream.mockImplementation((_options: unknown, callback: (err: Error | null, result: unknown) => void) => ({
+      end: () => {
+        setImmediate(() =>
+          callback(null, { secure_url: 'https://cloudinary.example/img.webp', public_id: 'abc123' }),
+        );
+      },
+      destroy: jest.fn(),
+    }));
   }
 
   it('uploadImage succeeds normally while the circuit is CLOSED', async () => {
@@ -87,6 +80,7 @@ describe('config/cloudinary — circuit breaker integration', () => {
     expect(result).toEqual({ url: 'https://cloudinary.example/img.webp', publicId: 'abc123' });
     expect(getCloudinaryCircuitState().upload).toBe('CLOSED');
   });
+
 
   it('aborts the underlying upload stream when the wrapper timeout expires', async () => {
     jest.useFakeTimers();
@@ -109,8 +103,7 @@ describe('config/cloudinary — circuit breaker integration', () => {
   it('opens the upload circuit after 5 consecutive upload failures, then rejects the 6th call immediately', async () => {
     mockUploadStreamToFail();
     const { uploadImage, getCloudinaryCircuitState } = await import('../../src/config/cloudinary');
-    const { ServiceUnavailableError } =
-      await import('../../src/shared/errors/ServiceUnavailableError');
+    const { ServiceUnavailableError } = await import('../../src/shared/errors/ServiceUnavailableError');
 
     for (let i = 0; i < 5; i++) {
       await expect(uploadImage(Buffer.from('x'), 'ads')).rejects.toThrow();
@@ -118,9 +111,7 @@ describe('config/cloudinary — circuit breaker integration', () => {
     expect(getCloudinaryCircuitState().upload).toBe('OPEN');
 
     mockUploadStream.mockClear();
-    await expect(uploadImage(Buffer.from('x'), 'ads')).rejects.toBeInstanceOf(
-      ServiceUnavailableError
-    );
+    await expect(uploadImage(Buffer.from('x'), 'ads')).rejects.toBeInstanceOf(ServiceUnavailableError);
     // The 6th call must be rejected WITHOUT even attempting the real
     // upload_stream call — that's the entire point of the breaker.
     expect(mockUploadStream).not.toHaveBeenCalled();
@@ -129,8 +120,9 @@ describe('config/cloudinary — circuit breaker integration', () => {
   it('the upload and delete circuits are independent — 5 failed uploads do not open the delete circuit', async () => {
     mockUploadStreamToFail();
     mockDestroy.mockResolvedValue({ result: 'ok' });
-    const { uploadImage, deleteImage, getCloudinaryCircuitState } =
-      await import('../../src/config/cloudinary');
+    const { uploadImage, deleteImage, getCloudinaryCircuitState } = await import(
+      '../../src/config/cloudinary'
+    );
 
     for (let i = 0; i < 5; i++) {
       await expect(uploadImage(Buffer.from('x'), 'ads')).rejects.toThrow();
@@ -146,8 +138,9 @@ describe('config/cloudinary — circuit breaker integration', () => {
 
   it('uploadImage and uploadAvatar share the same circuit — failures via one open it for both', async () => {
     mockUploadStreamToFail();
-    const { uploadImage, uploadAvatar, getCloudinaryCircuitState } =
-      await import('../../src/config/cloudinary');
+    const { uploadImage, uploadAvatar, getCloudinaryCircuitState } = await import(
+      '../../src/config/cloudinary'
+    );
 
     for (let i = 0; i < 5; i++) {
       await expect(uploadImage(Buffer.from('x'), 'ads')).rejects.toThrow();
@@ -155,8 +148,7 @@ describe('config/cloudinary — circuit breaker integration', () => {
     expect(getCloudinaryCircuitState().upload).toBe('OPEN');
 
     mockUploadStream.mockClear();
-    const { ServiceUnavailableError } =
-      await import('../../src/shared/errors/ServiceUnavailableError');
+    const { ServiceUnavailableError } = await import('../../src/shared/errors/ServiceUnavailableError');
     await expect(uploadAvatar(Buffer.from('x'))).rejects.toBeInstanceOf(ServiceUnavailableError);
     expect(mockUploadStream).not.toHaveBeenCalled();
   });

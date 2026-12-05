@@ -19,35 +19,18 @@ describe('customersService', () => {
   beforeEach(() => jest.clearAllMocks());
 
   it('builds the customer overview from summary and the first list page in parallel', async () => {
-    const summary = {
-      totalCustomers: 4,
-      vipCustomers: 1,
-      debtors: 2,
-      inactiveCustomers: 0,
-      totalSpent: 120,
-      averageCustomerSpend: 30,
-    };
-    const customers = {
-      items: [{ id: 'c1' }],
-      meta: { total: 1, page: 1, limit: 50, totalPages: 1, hasNextPage: false, hasPrevPage: false },
-    };
+    const summary = { totalCustomers: 4, vipCustomers: 1, debtors: 2, inactiveCustomers: 0, totalSpent: 120, averageCustomerSpend: 30 };
+    const customers = { items: [{ id: 'c1' }], meta: { total: 1, page: 1, limit: 50, totalPages: 1, hasNextPage: false, hasPrevPage: false } };
     (customersRepository.summary as jest.Mock).mockResolvedValue(summary);
     (customersRepository.list as jest.Mock).mockResolvedValue(customers);
 
-    await expect(customersService.overview('seller-1', { page: 1, limit: 50 })).resolves.toEqual({
-      summary,
-      customers,
-      failures: { summary: false, customers: false },
-    });
+    await expect(customersService.overview('seller-1', { page: 1, limit: 50 })).resolves.toEqual({ summary, customers, failures: { summary: false, customers: false } });
     expect(customersRepository.summary).toHaveBeenCalledWith('seller-1');
     expect(customersRepository.list).toHaveBeenCalledWith('seller-1', { page: 1, limit: 50 });
   });
 
   it('keeps customer list available when the summary query fails', async () => {
-    const customers = {
-      items: [{ id: 'c1' }],
-      meta: { total: 1, page: 1, limit: 50, totalPages: 1, hasNextPage: false, hasPrevPage: false },
-    };
+    const customers = { items: [{ id: 'c1' }], meta: { total: 1, page: 1, limit: 50, totalPages: 1, hasNextPage: false, hasPrevPage: false } };
     (customersRepository.summary as jest.Mock).mockRejectedValue(new Error('summary unavailable'));
     (customersRepository.list as jest.Mock).mockResolvedValue(customers);
 
@@ -63,15 +46,11 @@ describe('customersService', () => {
     (customersRepository.create as jest.Mock).mockResolvedValue({ id: 'c1' });
     await customersService.create('u1', { name: 'Ali', phone: '059 123-4567', tags: [] });
     expect(customersRepository.findByPhone).toHaveBeenCalledWith('u1', '0591234567');
-    expect(customersRepository.create).toHaveBeenCalledWith(
-      expect.objectContaining({ phone: '0591234567' })
-    );
+    expect(customersRepository.create).toHaveBeenCalledWith(expect.objectContaining({ phone: '0591234567' }));
   });
   it('prevents duplicate phone numbers inside one seller ledger', async () => {
     (customersRepository.findByPhone as jest.Mock).mockResolvedValue({ id: 'existing' });
-    await expect(
-      customersService.create('u1', { name: 'Ali', phone: '0591234567', tags: [] })
-    ).rejects.toThrow(ConflictError);
+    await expect(customersService.create('u1', { name: 'Ali', phone: '0591234567', tags: [] })).rejects.toThrow(ConflictError);
   });
 
   it('locks the customer and audits the really stored before-state on update', async () => {
@@ -101,39 +80,23 @@ describe('customersService', () => {
   });
 
   it('deletes a customer without debt and records a snapshot in the audit log', async () => {
-    (customersRepository.findBySellerAndId as jest.Mock).mockResolvedValue({
-      id: 'c1',
-      name: 'Ali',
-      sales: [{ id: 's1' }],
-    });
+    (customersRepository.findBySellerAndId as jest.Mock).mockResolvedValue({ id: 'c1', name: 'Ali', sales: [{ id: 's1' }] });
     mockTx.$queryRaw.mockResolvedValue([{ id: 'c1', totalDue: 0 }]);
 
     await customersService.remove('u1', 'c1', 'duplicate entry');
 
-    expect(salesAuditService.record).toHaveBeenCalledWith(
-      mockTx,
-      expect.objectContaining({
-        action: 'CUSTOMER_DELETED',
-        entityId: 'c1',
-        sellerId: 'u1',
-        reason: 'duplicate entry',
-        before: expect.objectContaining({ name: 'Ali', linkedSalesCount: 1 }),
-      })
-    );
+    expect(salesAuditService.record).toHaveBeenCalledWith(mockTx, expect.objectContaining({
+      action: 'CUSTOMER_DELETED', entityId: 'c1', sellerId: 'u1', reason: 'duplicate entry',
+      before: expect.objectContaining({ name: 'Ali', linkedSalesCount: 1 }),
+    }));
     expect(mockTx.customer.delete).toHaveBeenCalledWith({ where: { id: 'c1' } });
   });
 
   it('refuses to delete a customer who still owes money', async () => {
-    (customersRepository.findBySellerAndId as jest.Mock).mockResolvedValue({
-      id: 'c1',
-      name: 'Ali',
-      sales: [],
-    });
+    (customersRepository.findBySellerAndId as jest.Mock).mockResolvedValue({ id: 'c1', name: 'Ali', sales: [] });
     mockTx.$queryRaw.mockResolvedValue([{ id: 'c1', totalDue: 25 }]);
 
-    await expect(customersService.remove('u1', 'c1')).rejects.toMatchObject({
-      code: 'CUSTOMER_HAS_DUE',
-    });
+    await expect(customersService.remove('u1', 'c1')).rejects.toMatchObject({ code: 'CUSTOMER_HAS_DUE' });
     expect(mockTx.customer.delete).not.toHaveBeenCalled();
   });
 });

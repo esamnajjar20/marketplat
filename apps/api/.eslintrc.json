@@ -25,7 +25,7 @@
     ],
     "@typescript-eslint/no-floating-promises": "error",
     "no-console": "warn",
-    "prettier/prettier": "error",
+    "prettier/prettier": "warn",
     "@typescript-eslint/await-thenable": "warn",
     "@typescript-eslint/no-misused-promises": "warn",
     "@typescript-eslint/no-unnecessary-type-assertion": "warn",

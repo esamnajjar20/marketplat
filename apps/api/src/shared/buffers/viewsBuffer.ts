@@ -282,13 +282,8 @@ export const viewsBuffer = {
    * Accepts optional viewerKey for deduplication (IP-based).
    * Returns true if this was a new (non-duplicate) view.
    */
-  increment: async (
-    entityType: ViewEntityType,
-    entityId: string,
-    viewerKey?: string
-  ): Promise<boolean> => {
-    if (!['AD', 'PRODUCT', 'STORE', 'SERVICE'].includes(entityType) || !entityId.trim())
-      return false;
+  increment: async (entityType: ViewEntityType, entityId: string, viewerKey?: string): Promise<boolean> => {
+    if (!['AD', 'PRODUCT', 'STORE', 'SERVICE'].includes(entityType) || !entityId.trim()) return false;
     try {
       const dedupEnabled = Boolean(viewerKey);
       const dedupKey = dedupEnabled
@@ -309,28 +304,16 @@ export const viewsBuffer = {
       if (env.nodeEnv === 'test') {
         switch (entityType) {
           case 'AD':
-            await prisma.ad.updateMany({
-              where: { id: entityId, status: { not: 'DELETED' } },
-              data: { views: { increment: 1 } },
-            });
+            await prisma.ad.updateMany({ where: { id: entityId, status: { not: 'DELETED' } }, data: { views: { increment: 1 } } });
             break;
           case 'PRODUCT':
-            await prisma.product.updateMany({
-              where: { id: entityId, status: { not: 'DELETED' } },
-              data: { views: { increment: 1 } },
-            });
+            await prisma.product.updateMany({ where: { id: entityId, status: { not: 'DELETED' } }, data: { views: { increment: 1 } } });
             break;
           case 'STORE':
-            await prisma.storeDetails.updateMany({
-              where: { id: entityId, status: 'ACTIVE' },
-              data: { views: { increment: 1 } },
-            });
+            await prisma.storeDetails.updateMany({ where: { id: entityId, status: 'ACTIVE' }, data: { views: { increment: 1 } } });
             break;
           case 'SERVICE':
-            await prisma.serviceListing.updateMany({
-              where: { id: entityId, status: { not: 'DELETED' } },
-              data: { views: { increment: 1 } },
-            });
+            await prisma.serviceListing.updateMany({ where: { id: entityId, status: { not: 'DELETED' } }, data: { views: { increment: 1 } } });
             break;
         }
       }
@@ -364,16 +347,12 @@ export const viewsBuffer = {
           // Redis SCAN is allowed to return duplicate keys while the keyspace
           // changes. De-duplicate before the Lua drain; otherwise the same
           // counter could be read twice before the script deletes it.
-          const counterKeys = Array.from(
-            new Set(
-              keys.filter(
-                (key: string) =>
-                  key.startsWith(VIEWS_PREFIX) &&
-                  key !== VIEWS_INFLIGHT_KEY &&
-                  key.length > VIEWS_PREFIX.length
-              )
-            )
-          );
+          const counterKeys = Array.from(new Set(keys.filter(
+            (key: string) =>
+              key.startsWith(VIEWS_PREFIX) &&
+              key !== VIEWS_INFLIGHT_KEY &&
+              key.length > VIEWS_PREFIX.length
+          )));
           if (counterKeys.length === 0) continue;
 
           const batchId = `api_${crypto.randomUUID()}`;

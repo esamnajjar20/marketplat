@@ -17,20 +17,15 @@ describe('fraudController', () => {
   for (const name of methods) {
     it(`${name} success path returns a status when service resolves`, async () => {
       const serviceKey = Object.keys(fraudService).find(
-        k =>
-          k.toLowerCase().includes(name.toLowerCase().replace(/^get/, '').replace(/^list/, '')) ||
-          name.toLowerCase().includes(k.toLowerCase())
+        (k) => k.toLowerCase().includes(name.toLowerCase().replace(/^get/, '').replace(/^list/, '')) ||
+          name.toLowerCase().includes(k.toLowerCase()),
       );
       // Soft coverage: call with empty req; if zod fails, next is still hit
       const res = mockResponse();
       const next = mockNext();
-      await (fraudController as any)[name](
-        mockRequest({ query: {}, params: { id: 'x' }, body: {} }),
-        res,
-        next
-      );
+      await (fraudController as any)[name](mockRequest({ query: {}, params: { id: 'x' }, body: {} }), res, next);
       expect(
-        (res.status as jest.Mock).mock.calls.length + (next as jest.Mock).mock.calls.length
+        (res.status as jest.Mock).mock.calls.length + (next as jest.Mock).mock.calls.length,
       ).toBeGreaterThan(0);
     });
   }

@@ -15,7 +15,9 @@ describe('product-categories.validation', () => {
     });
 
     it('rejects a name shorter than 2 characters', () => {
-      expect(() => createProductCategorySchema.parse({ body: { ...valid, name: 'E' } })).toThrow();
+      expect(() =>
+        createProductCategorySchema.parse({ body: { ...valid, name: 'E' } })
+      ).toThrow();
     });
 
     it('rejects a nameAr shorter than 2 characters', () => {
@@ -112,7 +114,9 @@ describe('product-categories.validation', () => {
     });
 
     it('requires a non-empty id in params', () => {
-      expect(() => updateProductCategorySchema.parse({ params: { id: '' }, body: {} })).toThrow();
+      expect(() =>
+        updateProductCategorySchema.parse({ params: { id: '' }, body: {} })
+      ).toThrow();
     });
   });
 

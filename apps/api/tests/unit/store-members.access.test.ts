@@ -1,7 +1,4 @@
-import {
-  requireStoreAccess,
-  requireStoreAccessForProducts,
-} from '../../src/modules/commerce/stores/store-members.service';
+import { requireStoreAccess, requireStoreAccessForProducts } from '../../src/modules/commerce/stores/store-members.service';
 import { storeMembersRepository } from '../../src/modules/commerce/stores/store-members.repository';
 import { storesRepository } from '../../src/modules/commerce/stores/stores.repository';
 import { sellersRepository } from '../../src/modules/identity/sellers/sellers.repository';
@@ -22,16 +19,10 @@ jest.mock('../../src/shared/audit/auditLog', () => ({
 
 const userId = 'staff-1';
 const store = { id: 'store-1', sellerProfileId: 'owner-seller', status: 'ACTIVE' } as any;
-const accessStore = {
-  ...store,
-  sellerProfile: { id: 'owner-seller', userId: 'store-owner', suspended: false },
-};
+const accessStore = { ...store, sellerProfile: { id: 'owner-seller', userId: 'store-owner', suspended: false } };
 
-const membership = (
-  role: 'MANAGER' | 'EDITOR' | 'STAFF',
-  storeId = store.id,
-  invitedAt = '2026-01-01'
-) => ({ userId, storeId, role, status: 'ACTIVE', invitedAt: new Date(invitedAt) }) as any;
+const membership = (role: 'MANAGER' | 'EDITOR' | 'STAFF', storeId = store.id, invitedAt = '2026-01-01') =>
+  ({ userId, storeId, role, status: 'ACTIVE', invitedAt: new Date(invitedAt) }) as any;
 
 describe('requireStoreAccessForProducts (audit H1: members, not just owners)', () => {
   beforeEach(() => {
@@ -47,13 +38,7 @@ describe('requireStoreAccessForProducts (audit H1: members, not just owners)', (
   });
 
   // Role × capability matrix, mirrors ROLE_CAPABILITIES.
-  const matrix: Array<
-    [
-      'MANAGER' | 'EDITOR' | 'STAFF',
-      'manageProducts' | 'managePromotions' | 'manageCollections',
-      boolean,
-    ]
-  > = [
+  const matrix: Array<['MANAGER' | 'EDITOR' | 'STAFF', 'manageProducts' | 'managePromotions' | 'manageCollections', boolean]> = [
     ['MANAGER', 'manageProducts', true],
     ['MANAGER', 'managePromotions', true],
     ['MANAGER', 'manageCollections', true],
@@ -78,19 +63,15 @@ describe('requireStoreAccessForProducts (audit H1: members, not just owners)', (
   });
 
   it('defaults to the manageProducts capability', async () => {
-    (storeMembersRepository.findActiveByUserId as jest.Mock).mockResolvedValue([
-      membership('EDITOR'),
-    ]);
+    (storeMembersRepository.findActiveByUserId as jest.Mock).mockResolvedValue([membership('EDITOR')]);
     await expect(requireStoreAccessForProducts(userId)).resolves.toMatchObject(store);
   });
 
-  it("prefers the caller's own store over a membership elsewhere", async () => {
+  it('prefers the caller\'s own store over a membership elsewhere', async () => {
     const own = { id: 'own-store', sellerProfileId: 'me', status: 'ACTIVE' } as any;
     (sellersRepository.findByUserId as jest.Mock).mockResolvedValue({ id: 'me', suspended: false });
     (storesRepository.findBySellerProfileId as jest.Mock).mockResolvedValue(own);
-    (storeMembersRepository.findActiveByUserId as jest.Mock).mockResolvedValue([
-      membership('MANAGER'),
-    ]);
+    (storeMembersRepository.findActiveByUserId as jest.Mock).mockResolvedValue([membership('MANAGER')]);
 
     await expect(requireStoreAccessForProducts(userId, 'manageProducts')).resolves.toEqual(own);
   });
@@ -102,9 +83,7 @@ describe('requireStoreAccessForProducts (audit H1: members, not just owners)', (
   });
 
   it('blocks staff writes while the store owner is suspended', async () => {
-    (storeMembersRepository.findActiveByUserId as jest.Mock).mockResolvedValue([
-      membership('MANAGER'),
-    ]);
+    (storeMembersRepository.findActiveByUserId as jest.Mock).mockResolvedValue([membership('MANAGER')]);
     (storesRepository.findManyForStaffAccess as jest.Mock).mockResolvedValue([
       { ...store, sellerProfile: { suspended: true } },
     ]);
@@ -152,9 +131,7 @@ describe('requireStoreAccessForProducts (audit H1: members, not just owners)', (
   it('throws BadRequestError (STORE_REQUIRED) when the user has neither a store nor a membership', async () => {
     (storeMembersRepository.findActiveByUserId as jest.Mock).mockResolvedValue([]);
 
-    await expect(requireStoreAccessForProducts(userId)).rejects.toMatchObject({
-      code: 'STORE_REQUIRED',
-    });
+    await expect(requireStoreAccessForProducts(userId)).rejects.toMatchObject({ code: 'STORE_REQUIRED' });
   });
 
   it('resolves an owner from the joined store row without extra seller queries', async () => {
@@ -187,10 +164,7 @@ describe('requireStoreAccessForProducts (audit H1: members, not just owners)', (
 
   it('blocks the owner fallback path when their own store is BLOCKED', async () => {
     (sellersRepository.findByUserId as jest.Mock).mockResolvedValue({ id: 'me', suspended: false });
-    (storesRepository.findBySellerProfileId as jest.Mock).mockResolvedValue({
-      ...store,
-      status: 'BLOCKED',
-    });
+    (storesRepository.findBySellerProfileId as jest.Mock).mockResolvedValue({ ...store, status: 'BLOCKED' });
 
     await expect(requireStoreAccessForProducts(userId, 'manageProducts')).rejects.toMatchObject({
       code: 'STORE_BLOCKED',
@@ -199,31 +173,22 @@ describe('requireStoreAccessForProducts (audit H1: members, not just owners)', (
 
   it('allows MANAGER but not EDITOR to use the delegated store-settings capability', async () => {
     (storeMembersRepository.findActive as jest.Mock).mockResolvedValue(membership('MANAGER'));
-    await expect(
-      requireStoreAccess(userId, store.id, 'manageStoreSettings')
-    ).resolves.toMatchObject({
+    await expect(requireStoreAccess(userId, store.id, 'manageStoreSettings')).resolves.toMatchObject({
       kind: 'member',
       role: 'MANAGER',
     });
 
     (storeMembersRepository.findActive as jest.Mock).mockResolvedValue(membership('EDITOR'));
-    await expect(requireStoreAccess(userId, store.id, 'manageStoreSettings')).rejects.toMatchObject(
-      {
-        code: 'STORE_ROLE_INSUFFICIENT',
-      }
-    );
+    await expect(requireStoreAccess(userId, store.id, 'manageStoreSettings')).rejects.toMatchObject({
+      code: 'STORE_ROLE_INSUFFICIENT',
+    });
   });
 
   it('blocks capability writes to a BLOCKED store for owners and members', async () => {
-    (storesRepository.findByIdForAccess as jest.Mock).mockResolvedValue({
-      ...accessStore,
-      status: 'BLOCKED',
-    });
+    (storesRepository.findByIdForAccess as jest.Mock).mockResolvedValue({ ...accessStore, status: 'BLOCKED' });
     (storeMembersRepository.findActive as jest.Mock).mockResolvedValue(membership('MANAGER'));
 
-    await expect(requireStoreAccess(userId, store.id, 'manageAds')).rejects.toMatchObject({
-      code: 'STORE_BLOCKED',
-    });
+    await expect(requireStoreAccess(userId, store.id, 'manageAds')).rejects.toMatchObject({ code: 'STORE_BLOCKED' });
   });
 
   it('blocks capability writes when the owning seller is suspended', async () => {
@@ -233,21 +198,13 @@ describe('requireStoreAccessForProducts (audit H1: members, not just owners)', (
     });
     (storeMembersRepository.findActive as jest.Mock).mockResolvedValue(membership('MANAGER'));
 
-    await expect(requireStoreAccess(userId, store.id, 'manageAds')).rejects.toMatchObject({
-      code: 'STORE_OWNER_SUSPENDED',
-    });
+    await expect(requireStoreAccess(userId, store.id, 'manageAds')).rejects.toMatchObject({ code: 'STORE_OWNER_SUSPENDED' });
   });
 
   it('keeps read-only access to the member list available for a blocked store', async () => {
-    (storesRepository.findByIdForAccess as jest.Mock).mockResolvedValue({
-      ...accessStore,
-      status: 'BLOCKED',
-    });
+    (storesRepository.findByIdForAccess as jest.Mock).mockResolvedValue({ ...accessStore, status: 'BLOCKED' });
     (storeMembersRepository.findActive as jest.Mock).mockResolvedValue(membership('MANAGER'));
 
-    await expect(requireStoreAccess(userId, store.id)).resolves.toMatchObject({
-      kind: 'member',
-      store: { status: 'BLOCKED' },
-    });
+    await expect(requireStoreAccess(userId, store.id)).resolves.toMatchObject({ kind: 'member', store: { status: 'BLOCKED' } });
   });
 });

@@ -18,44 +18,30 @@ describe('favoritesController', () => {
     await favoritesController.toggleFavorite(
       mockRequest({ params: { adId: 'ad-1' } }),
       res,
-      mockNext()
+      mockNext(),
     );
     expect(res.status).toHaveBeenCalledWith(200);
     expect(favoritesService.toggleFavorite).toHaveBeenCalledWith('u1', 'ad-1');
   });
 
   it('setFavoriteEntityState validates the desired state and returns 200', async () => {
-    (favoritesService.setFavoriteEntityState as jest.Mock).mockResolvedValue({
-      action: 'added',
-      isFavorited: true,
-    });
+    (favoritesService.setFavoriteEntityState as jest.Mock).mockResolvedValue({ action: 'added', isFavorited: true });
     const res = mockResponse();
     await favoritesController.setFavoriteEntityState(
-      mockRequest({
-        params: { entityType: 'products', entityId: 'product-1' },
-        body: { favorited: true },
-      }),
+      mockRequest({ params: { entityType: 'products', entityId: 'product-1' }, body: { favorited: true } }),
       res,
-      mockNext()
+      mockNext(),
     );
     expect(res.status).toHaveBeenCalledWith(200);
-    expect(favoritesService.setFavoriteEntityState).toHaveBeenCalledWith(
-      'u1',
-      'PRODUCT',
-      'product-1',
-      true
-    );
+    expect(favoritesService.setFavoriteEntityState).toHaveBeenCalledWith('u1', 'PRODUCT', 'product-1', true);
   });
 
   it('rejects a non-boolean desired favorite state', async () => {
     const res = mockResponse();
     await favoritesController.setFavoriteEntityState(
-      mockRequest({
-        params: { entityType: 'products', entityId: 'product-1' },
-        body: { favorited: 'yes' },
-      }),
+      mockRequest({ params: { entityType: 'products', entityId: 'product-1' }, body: { favorited: 'yes' } }),
       res,
-      mockNext()
+      mockNext(),
     );
     expect(res.status).toHaveBeenCalledWith(400);
     expect(favoritesService.setFavoriteEntityState).not.toHaveBeenCalled();
@@ -67,10 +53,10 @@ describe('favoritesController', () => {
     await favoritesController.toggleFavorite(
       mockRequest({ params: { adId: 'ad-1' } }),
       res,
-      mockNext()
+      mockNext(),
     );
     expect(res.json).toHaveBeenCalledWith(
-      expect.objectContaining({ message: expect.stringMatching(/removed/i) })
+      expect.objectContaining({ message: expect.stringMatching(/removed/i) }),
     );
   });
 
@@ -80,7 +66,7 @@ describe('favoritesController', () => {
     await favoritesController.toggleFavorite(
       mockRequest({ params: { adId: 'ad-1' } }),
       mockResponse(),
-      next
+      next,
     );
     expect(next).toHaveBeenCalledWith(expect.any(Error));
   });

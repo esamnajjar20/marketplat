@@ -9,19 +9,13 @@ describe('publicMutationCacheTags', () => {
 
   it('invalidates ad lists, search and homepage on public ad writes', () => {
     expect(publicMutationCacheTags('POST', '/api/v1/ads')).toEqual([
-      'route:ads',
-      'route:home',
-      'route:search',
+      'route:ads', 'route:home', 'route:search',
     ]);
   });
 
   it('adds a validated entity tag for a detail mutation', () => {
     expect(publicMutationCacheTags('PATCH', '/api/v1/products/product_123?from=admin')).toEqual([
-      'route:products',
-      'route:collections',
-      'route:home',
-      'route:search',
-      'product:product_123',
+      'route:products', 'route:collections', 'route:home', 'route:search', 'product:product_123',
     ]);
   });
 
@@ -50,39 +44,25 @@ describe('publicMutationCacheTags', () => {
   });
 
   it('invalidates service listings when a provider changes', () => {
-    expect(publicMutationCacheTags('PUT', '/api/v1/service-providers/provider-7')).toContain(
-      'route:service-listings'
-    );
+    expect(publicMutationCacheTags('PUT', '/api/v1/service-providers/provider-7')).toContain('route:service-listings');
   });
 
   it('does not turn reserved route segments into entity identifiers', () => {
     expect(publicMutationCacheTags('POST', '/api/v1/ads/search')).toEqual([
-      'route:ads',
-      'route:home',
-      'route:search',
+      'route:ads', 'route:home', 'route:search',
     ]);
   });
 
+
   it('invalidates public catalogs for admin moderation writes', () => {
     expect(publicMutationCacheTags('PATCH', '/api/v1/admin/ads/ad_7/featured')).toEqual([
-      'route:ads',
-      'route:home',
-      'route:search',
-      'ad:ad_7',
+      'route:ads', 'route:home', 'route:search', 'ad:ad_7',
     ]);
     expect(publicMutationCacheTags('PATCH', '/api/v1/admin/products/product_7/status')).toEqual([
-      'route:products',
-      'route:collections',
-      'route:home',
-      'route:search',
-      'product:product_7',
+      'route:products', 'route:collections', 'route:home', 'route:search', 'product:product_7',
     ]);
-    expect(
-      publicMutationCacheTags('PATCH', '/api/v1/admin/service-listings/service_7/status')
-    ).toContain('service:service_7');
-    expect(publicMutationCacheTags('PATCH', '/api/v1/admin/fraud/ads/ad_9/clear')).toContain(
-      'route:ads'
-    );
+    expect(publicMutationCacheTags('PATCH', '/api/v1/admin/service-listings/service_7/status')).toContain('service:service_7');
+    expect(publicMutationCacheTags('PATCH', '/api/v1/admin/fraud/ads/ad_9/clear')).toContain('route:ads');
   });
 
   it('does not invalidate public cache for personal engagement or store-member operations', () => {
@@ -100,19 +80,11 @@ describe('publicMutationCacheTags', () => {
   });
 
   it('invalidates public collections when products, promotions, or collection membership change', () => {
-    expect(publicMutationCacheTags('PATCH', '/api/v1/products/product_1')).toContain(
-      'route:collections'
-    );
-    expect(publicMutationCacheTags('PATCH', '/api/v1/products/product_1')).toContain(
-      'route:search'
-    );
+    expect(publicMutationCacheTags('PATCH', '/api/v1/products/product_1')).toContain('route:collections');
+    expect(publicMutationCacheTags('PATCH', '/api/v1/products/product_1')).toContain('route:search');
     expect(publicMutationCacheTags('POST', '/api/v1/collections')).toContain('route:collections');
-    expect(
-      publicMutationCacheTags('POST', '/api/v1/collections/collection_1/products/product_1')
-    ).toContain('route:collections');
-    expect(publicMutationCacheTags('PATCH', '/api/v1/promotions/promotion_1')).toContain(
-      'route:collections'
-    );
+    expect(publicMutationCacheTags('POST', '/api/v1/collections/collection_1/products/product_1')).toContain('route:collections');
+    expect(publicMutationCacheTags('PATCH', '/api/v1/promotions/promotion_1')).toContain('route:collections');
   });
 
   it('invalidates public badges and store sales stats for relevant writes', () => {

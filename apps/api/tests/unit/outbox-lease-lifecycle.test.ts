@@ -6,9 +6,7 @@ describe('outbox lease lifecycle safeguards', () => {
 
   it('claims one event at a time so queued events cannot lose their leases before processing', () => {
     expect(source).toContain('const BATCH_SIZE = 1;');
-    expect(source).toContain(
-      "later events' leases expire while they wait behind a slow high-fan-out event."
-    );
+    expect(source).toContain('later events\' leases expire while they wait behind a slow high-fan-out event.');
   });
 
   it('renews the active lease conditionally and clears the heartbeat when processing ends', () => {

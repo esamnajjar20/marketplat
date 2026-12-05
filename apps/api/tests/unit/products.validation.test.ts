@@ -58,7 +58,9 @@ describe('products.validation', () => {
     });
 
     it('requires categoryId', () => {
-      expect(() => createProductSchema.parse({ body: { ...valid, categoryId: '' } })).toThrow();
+      expect(() =>
+        createProductSchema.parse({ body: { ...valid, categoryId: '' } })
+      ).toThrow();
     });
 
     it('rejects discountPrice that is not less than price', () => {
@@ -75,15 +77,15 @@ describe('products.validation', () => {
     });
 
     it('rejects wholesalePrice provided without wholesaleMinQty', () => {
-      expect(() => createProductSchema.parse({ body: { ...valid, wholesalePrice: 70 } })).toThrow(
-        /must be provided together/
-      );
+      expect(() =>
+        createProductSchema.parse({ body: { ...valid, wholesalePrice: 70 } })
+      ).toThrow(/must be provided together/);
     });
 
     it('rejects wholesaleMinQty provided without wholesalePrice', () => {
-      expect(() => createProductSchema.parse({ body: { ...valid, wholesaleMinQty: 10 } })).toThrow(
-        /must be provided together/
-      );
+      expect(() =>
+        createProductSchema.parse({ body: { ...valid, wholesaleMinQty: 10 } })
+      ).toThrow(/must be provided together/);
     });
 
     it('accepts wholesalePrice and wholesaleMinQty provided together', () => {

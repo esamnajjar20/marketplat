@@ -19,10 +19,7 @@ export const adPublicDetailWithRelations = {
   category: { select: { id: true, name: true, nameAr: true } },
   sellerProfile: {
     select: {
-      verified: true,
-      averageRating: true,
-      totalRatings: true,
-      suspended: true,
+      verified: true, averageRating: true, totalRatings: true, suspended: true,
       user: { select: { isActive: true } },
     },
   },
@@ -332,12 +329,7 @@ export const adsRepository = {
         {
           OR: [
             { storeId: null },
-            {
-              store: {
-                status: 'ACTIVE',
-                sellerProfile: { suspended: false, user: { isActive: true } },
-              },
-            },
+            { store: { status: 'ACTIVE', sellerProfile: { suspended: false, user: { isActive: true } } } },
           ],
         },
       ],
@@ -504,12 +496,7 @@ export const adsRepository = {
         {
           OR: [
             { storeId: null },
-            {
-              store: {
-                status: 'ACTIVE',
-                sellerProfile: { suspended: false, user: { isActive: true } },
-              },
-            },
+            { store: { status: 'ACTIVE', sellerProfile: { suspended: false, user: { isActive: true } } } },
           ],
         },
       ],
@@ -606,10 +593,7 @@ export const adsRepository = {
       ...newImages
     );
 
-    const updated = await (tx ?? prisma).ad.findUniqueOrThrow({
-      where: { id },
-      include: adWithRelations,
-    });
+    const updated = await (tx ?? prisma).ad.findUniqueOrThrow({ where: { id }, include: adWithRelations });
     return updated;
   },
 

@@ -55,9 +55,9 @@ describe('serviceProvidersService', () => {
     it('throws BadRequestError when the user has no seller profile', async () => {
       (sellersRepository.findByUserId as jest.Mock).mockResolvedValue(null);
 
-      await expect(
-        serviceProvidersService.createServiceProvider(userId, createInput)
-      ).rejects.toThrow('You need a seller profile before becoming a service provider.');
+      await expect(serviceProvidersService.createServiceProvider(userId, createInput)).rejects.toThrow(
+        'You need a seller profile before becoming a service provider.'
+      );
       expect(withServiceProviderCreationLock).not.toHaveBeenCalled();
     });
 
@@ -67,21 +67,19 @@ describe('serviceProvidersService', () => {
         suspended: true,
       });
 
-      await expect(
-        serviceProvidersService.createServiceProvider(userId, createInput)
-      ).rejects.toThrow(ForbiddenError);
+      await expect(serviceProvidersService.createServiceProvider(userId, createInput)).rejects.toThrow(
+        ForbiddenError
+      );
       expect(withServiceProviderCreationLock).not.toHaveBeenCalled();
     });
 
     it('throws ConflictError on the unlocked pre-check when a provider profile already exists', async () => {
       (sellersRepository.findByUserId as jest.Mock).mockResolvedValue(mockSellerProfile);
-      (serviceProvidersRepository.findBySellerProfileId as jest.Mock).mockResolvedValue(
-        mockProvider
-      );
+      (serviceProvidersRepository.findBySellerProfileId as jest.Mock).mockResolvedValue(mockProvider);
 
-      await expect(
-        serviceProvidersService.createServiceProvider(userId, createInput)
-      ).rejects.toThrow('You already have a service provider profile.');
+      await expect(serviceProvidersService.createServiceProvider(userId, createInput)).rejects.toThrow(
+        'You already have a service provider profile.'
+      );
       expect(withServiceProviderCreationLock).not.toHaveBeenCalled();
     });
 
@@ -91,9 +89,9 @@ describe('serviceProvidersService', () => {
         .mockResolvedValueOnce(null) // unlocked pre-check
         .mockResolvedValueOnce(mockProvider); // locked re-check
 
-      await expect(
-        serviceProvidersService.createServiceProvider(userId, createInput)
-      ).rejects.toThrow(ConflictError);
+      await expect(serviceProvidersService.createServiceProvider(userId, createInput)).rejects.toThrow(
+        ConflictError
+      );
     });
 
     it('creates the provider inside a transaction when no profile exists', async () => {
@@ -125,9 +123,9 @@ describe('serviceProvidersService', () => {
       const p2002Error = Object.assign(new Error('Unique constraint failed'), { code: 'P2002' });
       (prisma.$transaction as jest.Mock).mockRejectedValue(p2002Error);
 
-      await expect(
-        serviceProvidersService.createServiceProvider(userId, createInput)
-      ).rejects.toThrow('You already have a service provider profile.');
+      await expect(serviceProvidersService.createServiceProvider(userId, createInput)).rejects.toThrow(
+        'You already have a service provider profile.'
+      );
     });
 
     it('rethrows non-P2002 errors from the transaction unchanged', async () => {
@@ -135,23 +133,19 @@ describe('serviceProvidersService', () => {
       (serviceProvidersRepository.findBySellerProfileId as jest.Mock).mockResolvedValue(null);
       (prisma.$transaction as jest.Mock).mockRejectedValue(new Error('DB connection lost'));
 
-      await expect(
-        serviceProvidersService.createServiceProvider(userId, createInput)
-      ).rejects.toThrow('DB connection lost');
+      await expect(serviceProvidersService.createServiceProvider(userId, createInput)).rejects.toThrow(
+        'DB connection lost'
+      );
     });
 
     it('propagates ConflictError from the lock itself (lock not acquired)', async () => {
       (sellersRepository.findByUserId as jest.Mock).mockResolvedValue(mockSellerProfile);
       (serviceProvidersRepository.findBySellerProfileId as jest.Mock).mockResolvedValue(null);
       (withServiceProviderCreationLock as jest.Mock).mockRejectedValue(
-        new ConflictError(
-          'Your service provider profile is already being created. Please wait a moment.'
-        )
+        new ConflictError('Your service provider profile is already being created. Please wait a moment.')
       );
 
-      await expect(
-        serviceProvidersService.createServiceProvider(userId, createInput)
-      ).rejects.toThrow(
+      await expect(serviceProvidersService.createServiceProvider(userId, createInput)).rejects.toThrow(
         'Your service provider profile is already being created. Please wait a moment.'
       );
     });
@@ -175,9 +169,7 @@ describe('serviceProvidersService', () => {
 
     it('returns the provider profile when found', async () => {
       (sellersRepository.findByUserId as jest.Mock).mockResolvedValue(mockSellerProfile);
-      (serviceProvidersRepository.findBySellerProfileId as jest.Mock).mockResolvedValue(
-        mockProvider
-      );
+      (serviceProvidersRepository.findBySellerProfileId as jest.Mock).mockResolvedValue(mockProvider);
       const result = await serviceProvidersService.getMyServiceProvider(userId);
       expect(result).toEqual(mockProvider);
     });
@@ -186,27 +178,16 @@ describe('serviceProvidersService', () => {
   describe('getMyServiceProviderDashboard', () => {
     it('returns analytics and the requested listings page after resolving ownership once', async () => {
       (sellersRepository.findByUserId as jest.Mock).mockResolvedValue(mockSellerProfile);
-      (serviceProvidersRepository.findBySellerProfileId as jest.Mock).mockResolvedValue(
-        mockProvider
-      );
-      (serviceListingsRepository.getStatsByProviderId as jest.Mock).mockResolvedValue({
-        totalViews: 120,
-        activeCount: 4,
-      });
+      (serviceProvidersRepository.findBySellerProfileId as jest.Mock).mockResolvedValue(mockProvider);
+      (serviceListingsRepository.getStatsByProviderId as jest.Mock).mockResolvedValue({ totalViews: 120, activeCount: 4 });
       (serviceListingsRepository.findTopByProviderId as jest.Mock).mockResolvedValue([
         { id: 'listing-1', title: 'صيانة', views: 50, images: ['image-1'] },
       ]);
       (serviceRequestsRepository.countPendingByProviderId as jest.Mock).mockResolvedValue(3);
-      (serviceRequestsRepository.countTerminalStatsByProviderId as jest.Mock).mockResolvedValue({
-        completed: 8,
-        cancelledOrRejected: 2,
-      });
+      (serviceRequestsRepository.countTerminalStatsByProviderId as jest.Mock).mockResolvedValue({ completed: 8, cancelledOrRejected: 2 });
       (serviceRequestsRepository.sumRevenueByProviderId as jest.Mock).mockResolvedValue(450);
       (appointmentsRepository.countUpcomingByProviderId as jest.Mock).mockResolvedValue(2);
-      (serviceReviewsRepository.getRatingSummary as jest.Mock).mockResolvedValue({
-        avg: 4.8,
-        count: 12,
-      });
+      (serviceReviewsRepository.getRatingSummary as jest.Mock).mockResolvedValue({ avg: 4.8, count: 12 });
 
       const ownListing = { id: 'owned-listing-1', title: 'صيانة منزلية', status: 'ACTIVE' } as any;
       (serviceListingsRepository.findManyByProviderId as jest.Mock).mockResolvedValue({
@@ -215,42 +196,28 @@ describe('serviceProvidersService', () => {
       });
 
       const result = await serviceProvidersService.getMyServiceProviderDashboard(userId, {
-        period: 'all',
-        page: 2,
-        limit: 10,
-        status: 'ACTIVE',
-        search: 'صيانة',
+        period: 'all', page: 2, limit: 10, status: 'ACTIVE', search: 'صيانة',
       });
 
       expect(result.listings.items).toEqual([ownListing]);
-      expect(result.listings.meta).toEqual(
-        expect.objectContaining({
-          total: 11,
-          page: 2,
-          limit: 10,
-          totalPages: 2,
-        })
-      );
+      expect(result.listings.meta).toEqual(expect.objectContaining({
+        total: 11, page: 2, limit: 10, totalPages: 2,
+      }));
       expect(serviceListingsRepository.findManyByProviderId).toHaveBeenCalledWith('provider-1', {
-        page: 2,
-        limit: 10,
-        status: 'ACTIVE',
-        search: 'صيانة',
+        page: 2, limit: 10, status: 'ACTIVE', search: 'صيانة',
       });
-      expect(result.analytics).toEqual(
-        expect.objectContaining({
-          totalViews: 120,
-          activeListings: 4,
-          pendingRequests: 3,
-          completedRequests: 8,
-          fulfillmentRate: 80,
-          upcomingAppointments: 2,
-          averageRating: 4.8,
-          reviewCount: 12,
-          revenue: 450,
-          period: 'all',
-        })
-      );
+      expect(result.analytics).toEqual(expect.objectContaining({
+        totalViews: 120,
+        activeListings: 4,
+        pendingRequests: 3,
+        completedRequests: 8,
+        fulfillmentRate: 80,
+        upcomingAppointments: 2,
+        averageRating: 4.8,
+        reviewCount: 12,
+        revenue: 450,
+        period: 'all',
+      }));
       expect(result.analytics.topListings).toEqual([
         { id: 'listing-1', title: 'صيانة', views: 50, image: 'image-1' },
       ]);
@@ -262,13 +229,7 @@ describe('serviceProvidersService', () => {
       (sellersRepository.findByUserId as jest.Mock).mockResolvedValue(mockSellerProfile);
       (serviceProvidersRepository.findBySellerProfileId as jest.Mock).mockResolvedValue(null);
 
-      await expect(
-        serviceProvidersService.getMyServiceProviderDashboard(userId, {
-          period: 'all',
-          page: 1,
-          limit: 10,
-        })
-      ).rejects.toThrow(NotFoundError);
+      await expect(serviceProvidersService.getMyServiceProviderDashboard(userId, { period: 'all', page: 1, limit: 10 })).rejects.toThrow(NotFoundError);
       expect(serviceListingsRepository.getStatsByProviderId).not.toHaveBeenCalled();
     });
   });
@@ -291,9 +252,7 @@ describe('serviceProvidersService', () => {
 
     it('updates the provider profile by its own id when found', async () => {
       (sellersRepository.findByUserId as jest.Mock).mockResolvedValue(mockSellerProfile);
-      (serviceProvidersRepository.findBySellerProfileId as jest.Mock).mockResolvedValue(
-        mockProvider
-      );
+      (serviceProvidersRepository.findBySellerProfileId as jest.Mock).mockResolvedValue(mockProvider);
       const updated = { ...mockProvider, businessName: 'New' };
       (serviceProvidersRepository.update as jest.Mock).mockResolvedValue(updated);
 
@@ -323,10 +282,7 @@ describe('serviceProvidersService', () => {
     // undefined (reading 'filter')"). getPublicServiceProvider now also
     // fetches the provider's ACTIVE listings and attaches them.
     it('returns the provider (with seller) plus its ACTIVE listings when found', async () => {
-      const withSeller = {
-        ...mockProvider,
-        sellerProfile: { id: 'seller-profile-1', userId: 'owner-1', suspended: false },
-      };
+      const withSeller = { ...mockProvider, sellerProfile: { id: 'seller-profile-1', userId: 'owner-1', suspended: false } };
       (prisma.user.findUnique as jest.Mock).mockResolvedValue({ isActive: true });
       const activeListings = [{ id: 'listing-1', status: 'ACTIVE' }] as any;
       (serviceProvidersRepository.findPublicById as jest.Mock).mockResolvedValue(withSeller);
@@ -355,10 +311,7 @@ describe('serviceProvidersService', () => {
     // suspended seller's provider must 404 here even though
     // findPublicById itself has no way to filter for it.
     it('throws ForbiddenError when the seller is suspended', async () => {
-      const suspended = {
-        ...mockProvider,
-        sellerProfile: { id: 'seller-profile-1', suspended: true },
-      };
+      const suspended = { ...mockProvider, sellerProfile: { id: 'seller-profile-1', suspended: true } };
       (serviceProvidersRepository.findPublicById as jest.Mock).mockResolvedValue(suspended);
 
       await expect(serviceProvidersService.getPublicServiceProvider('provider-1')).rejects.toThrow(
@@ -436,10 +389,7 @@ describe('serviceProvidersService', () => {
     });
 
     it('defaults page/limit when omitted from the query', async () => {
-      (serviceProvidersRepository.findNearby as jest.Mock).mockResolvedValue({
-        rows: [],
-        total: 0,
-      });
+      (serviceProvidersRepository.findNearby as jest.Mock).mockResolvedValue({ rows: [], total: 0 });
 
       await serviceProvidersService.findNearby({ lat: 31.5, lng: 34.45, radius: 10 } as any);
 

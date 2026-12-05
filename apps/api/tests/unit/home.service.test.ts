@@ -30,10 +30,7 @@ const page = (n = 1) => ({ items: Array.from({ length: n }, (_, i) => ({ id: `i$
 
 function mockAllOk() {
   (adsService.getAds as jest.Mock).mockResolvedValue(page(2));
-  (storesService.getFeaturedStores as jest.Mock).mockResolvedValue({
-    stores: [{ id: 's1' }],
-    meta,
-  });
+  (storesService.getFeaturedStores as jest.Mock).mockResolvedValue({ stores: [{ id: 's1' }], meta });
   (storesService.getStores as jest.Mock).mockResolvedValue({ stores: [{ id: 's1' }], meta });
   (categoriesService.getCategories as jest.Mock).mockResolvedValue([{ id: 'c1' }]);
   (productCategoriesService.getProductCategories as jest.Mock).mockResolvedValue([{ id: 'pc1' }]);
@@ -46,9 +43,7 @@ function mockAllOk() {
   });
   (recommendationsService.getRecommendations as jest.Mock).mockResolvedValue([{ id: 'ra' }]);
   (recommendationsService.getProductRecommendations as jest.Mock).mockResolvedValue([{ id: 'rp' }]);
-  (recommendationsService.getServiceListingRecommendations as jest.Mock).mockResolvedValue([
-    { id: 'rs' },
-  ]);
+  (recommendationsService.getServiceListingRecommendations as jest.Mock).mockResolvedValue([{ id: 'rs' }]);
   (prisma.ad.count as jest.Mock).mockResolvedValueOnce(120).mockResolvedValueOnce(7);
 }
 
@@ -64,7 +59,7 @@ describe('homeService.getHomepage', () => {
     expect(result.belowFold.promotedProducts?.items).toHaveLength(8);
     // one promoted query (not two) feeds both places
     const promotedCalls = (productsService.getProducts as jest.Mock).mock.calls.filter(
-      ([q]) => q.hasPromotion === true
+      ([q]) => q.hasPromotion === true,
     );
     expect(promotedCalls).toHaveLength(1);
     expect(isHomepageDegraded(result)).toBe(false);
@@ -80,7 +75,7 @@ describe('homeService.getHomepage', () => {
   });
 
   it('nulls both promoted rail and carousel products when the promoted query fails', async () => {
-    (productsService.getProducts as jest.Mock).mockImplementation(async q => {
+    (productsService.getProducts as jest.Mock).mockImplementation(async (q) => {
       if (q.hasPromotion) throw new Error('boom');
       return page(8);
     });
@@ -109,8 +104,8 @@ describe('homeService.getHomepage', () => {
   });
 
   it('falls back to general results when the city has none', async () => {
-    (adsService.getAds as jest.Mock).mockImplementation(async q =>
-      q.city ? { items: [], meta } : page(2)
+    (adsService.getAds as jest.Mock).mockImplementation(async (q) =>
+      q.city ? { items: [], meta } : page(2),
     );
     const result = await homeService.getHomepage({ city: 'غزة' });
     expect(result.adsForHome?.source).toBe('general');
@@ -130,14 +125,12 @@ describe('guest trending + stats', () => {
     expect(result.guestTrending.services).toEqual([{ id: 'rs' }]);
     expect(recommendationsService.getRecommendations).toHaveBeenCalledWith(
       { limit: 3, city: 'غزة' },
-      undefined
+      undefined,
     );
   });
 
   it('isolates a failing trending slice as null and marks the page degraded', async () => {
-    (recommendationsService.getProductRecommendations as jest.Mock).mockRejectedValue(
-      new Error('x')
-    );
+    (recommendationsService.getProductRecommendations as jest.Mock).mockRejectedValue(new Error('x'));
     const result = await homeService.getHomepage({});
     expect(result.guestTrending.products).toBeNull();
     expect(result.guestTrending.ads).not.toBeNull();
@@ -156,8 +149,7 @@ describe('guest trending + stats', () => {
 });
 
 describe('getHomepageSchema city allow-list', () => {
-  const parse = (city?: string) =>
-    getHomepageSchema.parse({ query: city === undefined ? {} : { city } }).query.city;
+  const parse = (city?: string) => getHomepageSchema.parse({ query: city === undefined ? {} : { city } }).query.city;
 
   it('keeps a known city (trimmed)', () => {
     expect(parse('  غزة ')).toBe('غزة');

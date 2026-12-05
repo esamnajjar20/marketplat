@@ -9,19 +9,13 @@ import { promotionsService } from '../../src/modules/commerce/promotions/promoti
 import { prisma } from '../../src/config/prisma';
 import { viewsBuffer } from '../../src/shared/buffers/viewsBuffer';
 import { uploadImage } from '../../src/config/cloudinary';
-import {
-  cleanupUploadedImages,
-  extractCloudinaryPublicId,
-  deleteCloudinaryAsset,
-} from '../../src/shared/media/cloudinaryHelpers';
+import { cleanupUploadedImages, extractCloudinaryPublicId, deleteCloudinaryAsset } from '../../src/shared/media/cloudinaryHelpers';
 import { NotFoundError } from '../../src/shared/errors/NotFoundError';
 import { ForbiddenError } from '../../src/shared/errors/ForbiddenError';
 import { BadRequestError } from '../../src/shared/errors/BadRequestError';
 
 jest.mock('../../src/modules/commerce/products/products.repository');
-jest.mock('../../src/shared/buffers/viewsBuffer', () => ({
-  viewsBuffer: { increment: jest.fn().mockResolvedValue(true) },
-}));
+jest.mock('../../src/shared/buffers/viewsBuffer', () => ({ viewsBuffer: { increment: jest.fn().mockResolvedValue(true) } }));
 jest.mock('../../src/modules/commerce/product-categories/product-categories.repository');
 jest.mock('../../src/modules/commerce/stores/stores.repository');
 jest.mock('../../src/modules/commerce/stores/store-followers.repository');
@@ -99,9 +93,7 @@ describe('productsService', () => {
     (notificationEvents.onStoreNewProduct as jest.Mock).mockResolvedValue({ count: 0 });
     (notificationEvents.onStoreProductRestocked as jest.Mock).mockResolvedValue({ count: 0 });
     (promotionsService.getEffectivePrice as jest.Mock).mockResolvedValue(mockEffectivePrice);
-    (promotionsService.getEffectivePriceFromLoadedPromotion as jest.Mock).mockReturnValue(
-      mockEffectivePrice
-    );
+    (promotionsService.getEffectivePriceFromLoadedPromotion as jest.Mock).mockReturnValue(mockEffectivePrice);
     (promotionsService.getEffectivePrices as jest.Mock).mockResolvedValue(new Map());
   });
 
@@ -117,9 +109,7 @@ describe('productsService', () => {
       createOutboxEvent = jest.fn().mockResolvedValue({});
       const tx = {
         stockMovement: { create: jest.fn().mockResolvedValue({ id: 'movement-1' }) },
-        $queryRaw: jest
-          .fn()
-          .mockResolvedValue([{ snapshotAt: new Date('2026-12-02T00:00:00.000Z') }]),
+        $queryRaw: jest.fn().mockResolvedValue([{ snapshotAt: new Date('2026-12-02T00:00:00.000Z') }]),
         outboxEvent: { create: createOutboxEvent },
       };
       jest.spyOn(prisma, '$transaction').mockImplementation(async (cb: any) => cb(tx) as any);
@@ -130,15 +120,13 @@ describe('productsService', () => {
       const result = await productsService.createProduct('user-1', validInput, validFiles);
       expect(result).toEqual({ id: 'product-1' });
       expect(productsRepository.create).toHaveBeenCalled();
-      expect(createOutboxEvent).toHaveBeenCalledWith(
-        expect.objectContaining({
-          data: expect.objectContaining({
-            eventType: 'SAVED_SEARCH_MATCH_SCAN',
-            aggregateType: 'PRODUCT',
-            aggregateId: 'product-1',
-          }),
-        })
-      );
+      expect(createOutboxEvent).toHaveBeenCalledWith(expect.objectContaining({
+        data: expect.objectContaining({
+          eventType: 'SAVED_SEARCH_MATCH_SCAN',
+          aggregateType: 'PRODUCT',
+          aggregateId: 'product-1',
+        }),
+      }));
     });
 
     it('derives OUT_OF_STOCK availability when stockQuantity is 0', async () => {
@@ -271,10 +259,7 @@ describe('productsService', () => {
       const files = [{ buffer: Buffer.from('a') }] as any;
       (uploadImage as jest.Mock).mockResolvedValueOnce({ url: 'http://img1', publicId: 'pub-1' });
       const dbError = new Error('db failure');
-      jest
-        .spyOn(prisma, '$transaction')
-        .mockImplementation()
-        .mockRejectedValue(dbError as any);
+      jest.spyOn(prisma, '$transaction').mockImplementation().mockRejectedValue(dbError as any);
 
       await expect(productsService.createProduct('user-1', validInput, files)).rejects.toThrow(
         'db failure'
@@ -314,7 +299,7 @@ describe('productsService', () => {
   });
 
   describe('getMyProducts', () => {
-    it("returns paginated items scoped to the caller's own store", async () => {
+    it('returns paginated items scoped to the caller\'s own store', async () => {
       (requireStoreAccessForProducts as jest.Mock).mockResolvedValue(mockActiveStore);
       (productsRepository.findManyByStoreId as jest.Mock).mockResolvedValue({
         products: [{ id: 'product-1' }],
@@ -445,9 +430,9 @@ describe('productsService', () => {
         storeId: 'someone-elses-store',
       });
 
-      await expect(productsService.updateProduct('user-1', 'product-1', {})).rejects.toThrow(
-        ForbiddenError
-      );
+      await expect(
+        productsService.updateProduct('user-1', 'product-1', {})
+      ).rejects.toThrow(ForbiddenError);
       expect(productsRepository.updateWithStockMovement).not.toHaveBeenCalled();
     });
 
@@ -458,9 +443,7 @@ describe('productsService', () => {
         storeId: 'store-1',
         ...unpricedProductFields,
       });
-      (productsRepository.updateWithStockMovement as jest.Mock).mockResolvedValue({
-        id: 'product-1',
-      });
+      (productsRepository.updateWithStockMovement as jest.Mock).mockResolvedValue({ id: 'product-1' });
 
       const result = await productsService.updateProduct('user-1', 'product-1', {
         name: 'New name',
@@ -506,9 +489,9 @@ describe('productsService', () => {
       (requireStoreAccessForProducts as jest.Mock).mockResolvedValue(mockActiveStore);
       (productsRepository.findById as jest.Mock).mockResolvedValue(null);
 
-      await expect(productsService.updateProduct('user-1', 'missing', {})).rejects.toThrow(
-        NotFoundError
-      );
+      await expect(
+        productsService.updateProduct('user-1', 'missing', {})
+      ).rejects.toThrow(NotFoundError);
     });
 
     it('validates the new categoryId when one is provided', async () => {
@@ -572,9 +555,7 @@ describe('productsService', () => {
         storeId: 'store-1',
         ...unpricedProductFields,
       });
-      (productsRepository.updateWithStockMovement as jest.Mock).mockResolvedValue({
-        id: 'product-1',
-      });
+      (productsRepository.updateWithStockMovement as jest.Mock).mockResolvedValue({ id: 'product-1' });
 
       await productsService.updateProduct('user-1', 'product-1', { name: 'New name' });
       expect(productCategoriesRepository.findById).not.toHaveBeenCalled();
@@ -663,9 +644,9 @@ describe('productsService', () => {
         images: [],
       });
 
-      await expect(productsService.deleteProduct('user-1', 'product-1')).rejects.toThrow(
-        ForbiddenError
-      );
+      await expect(
+        productsService.deleteProduct('user-1', 'product-1')
+      ).rejects.toThrow(ForbiddenError);
       expect(productsRepository.softDelete).not.toHaveBeenCalled();
     });
 
@@ -673,9 +654,9 @@ describe('productsService', () => {
       (requireStoreAccessForProducts as jest.Mock).mockResolvedValue(mockActiveStore);
       (productsRepository.findById as jest.Mock).mockResolvedValue(null);
 
-      await expect(productsService.deleteProduct('user-1', 'missing')).rejects.toThrow(
-        NotFoundError
-      );
+      await expect(
+        productsService.deleteProduct('user-1', 'missing')
+      ).rejects.toThrow(NotFoundError);
     });
 
     it('soft-deletes and cleans up associated cloudinary images', async () => {
@@ -725,7 +706,9 @@ describe('productsService', () => {
       // deleteCloudinaryAsset swallows failures itself (queues durable cleanup), so it resolves.
       (deleteCloudinaryAsset as jest.Mock).mockResolvedValue(undefined);
 
-      await expect(productsService.deleteProduct('user-1', 'product-1')).resolves.toBeUndefined();
+      await expect(
+        productsService.deleteProduct('user-1', 'product-1')
+      ).resolves.toBeUndefined();
     });
   });
 });

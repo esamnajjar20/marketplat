@@ -71,12 +71,10 @@ describe('monitoringState', () => {
       durationMs: 10,
       errorCode: 'SERVICE_UNAVAILABLE',
     });
-    const alert = getMonitoringAlerts().find(item => item.id === 'server-errors');
+    const alert = getMonitoringAlerts().find((item) => item.id === 'server-errors');
     expect(alert?.status).toBe('active');
     expect(acknowledgeMonitoringAlert('server-errors')).toBe(true);
-    expect(getMonitoringAlerts().find(item => item.id === 'server-errors')?.status).toBe(
-      'acknowledged'
-    );
+    expect(getMonitoringAlerts().find((item) => item.id === 'server-errors')?.status).toBe('acknowledged');
     expect(acknowledgeMonitoringAlert('not-a-rule')).toBe(false);
   });
 

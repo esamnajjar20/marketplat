@@ -58,7 +58,7 @@ describe('emailService', () => {
     it('sendPasswordResetEmail does not throw and does not call nodemailer', async () => {
       const { emailService } = require('../../src/shared/email/emailService');
       await expect(
-        emailService.sendPasswordResetEmail('user@example.com', 'reset-token-abc')
+        emailService.sendPasswordResetEmail('user@example.com', 'reset-token-abc'),
       ).resolves.toBeUndefined();
 
       expect(mockCreateTransport).not.toHaveBeenCalled();
@@ -73,14 +73,14 @@ describe('emailService', () => {
 
       expect(logger.warn).toHaveBeenCalledWith(
         expect.stringContaining('EMAIL NOT SENT'),
-        expect.objectContaining({ to: 'user@example.com' })
+        expect.objectContaining({ to: 'user@example.com' }),
       );
     });
 
     it('sendSecurityAlertEmail also falls back to logging without throwing', async () => {
       const { emailService } = require('../../src/shared/email/emailService');
       await expect(
-        emailService.sendSecurityAlertEmail('user@example.com', 'ACCOUNT_LOCKED', { ip: '1.2.3.4' })
+        emailService.sendSecurityAlertEmail('user@example.com', 'ACCOUNT_LOCKED', { ip: '1.2.3.4' }),
       ).resolves.toBeUndefined();
       expect(mockSendMail).not.toHaveBeenCalled();
     });
@@ -149,9 +149,7 @@ describe('emailService', () => {
 
     it('sendSecurityAlertEmail sends with a subject distinct from the password-reset email', async () => {
       const { emailService } = require('../../src/shared/email/emailService');
-      await emailService.sendSecurityAlertEmail('user@example.com', 'TOKEN_REUSE', {
-        ip: '9.9.9.9',
-      });
+      await emailService.sendSecurityAlertEmail('user@example.com', 'TOKEN_REUSE', { ip: '9.9.9.9' });
 
       const call = mockSendMail.mock.calls[0][0];
       expect(call.to).toBe('user@example.com');
@@ -167,7 +165,7 @@ describe('emailService', () => {
       expect(mockSendMail).toHaveBeenCalledTimes(2);
     });
 
-    it("does not throw when sendMail rejects on every attempt — fails soft so the calling request is not 500'd", async () => {
+    it('does not throw when sendMail rejects on every attempt — fails soft so the calling request is not 500\'d', async () => {
       jest.useFakeTimers();
       mockSendMail.mockRejectedValue(new Error('SMTP connection refused'));
       const { emailService } = require('../../src/shared/email/emailService');
@@ -198,7 +196,7 @@ describe('emailService', () => {
 
       expect(logger.error).toHaveBeenCalledWith(
         'Failed to send email after all retries',
-        expect.objectContaining({ to: 'user@example.com', attempts: 3 })
+        expect.objectContaining({ to: 'user@example.com', attempts: 3 }),
       );
       jest.useRealTimers();
     });
@@ -219,7 +217,7 @@ describe('emailService', () => {
       expect(logger.error).not.toHaveBeenCalled();
       expect(logger.info).toHaveBeenCalledWith(
         'Email sent after retry',
-        expect.objectContaining({ to: 'user@example.com', attempt: 2 })
+        expect.objectContaining({ to: 'user@example.com', attempt: 2 }),
       );
       jest.useRealTimers();
     });

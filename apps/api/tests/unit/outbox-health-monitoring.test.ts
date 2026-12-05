@@ -7,9 +7,7 @@ describe('outbox health monitoring and retry truthfulness', () => {
   it('only reports a retry as persisted after a conditional update confirms ownership', () => {
     expect(source).toContain('await prisma.outboxEvent.updateMany');
     expect(source).toContain('.count !== 1');
-    expect(source).toContain(
-      'Outbox retry was not scheduled because this worker no longer owns the event lease'
-    );
+    expect(source).toContain('Outbox retry was not scheduled because this worker no longer owns the event lease');
     expect(source).toContain('Outbox event processing failed; retry persisted');
   });
 
@@ -26,9 +24,7 @@ describe('outbox health monitoring and retry truthfulness', () => {
   });
 
   it('keeps the worker alive if persisting retry metadata fails and leaves lease recovery possible', () => {
-    expect(source).toContain(
-      'Outbox retry persistence failed; event remains eligible for lease recovery'
-    );
+    expect(source).toContain('Outbox retry persistence failed; event remains eligible for lease recovery');
     expect(source).toContain('await reportOutboxHealth().catch');
   });
 });

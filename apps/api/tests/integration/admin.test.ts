@@ -1,12 +1,7 @@
 import request from 'supertest';
 import { app } from '../../src/app';
 import { prisma } from '../../src/config/prisma';
-import {
-  createTestUser,
-  createTestAdmin,
-  createTestModerator,
-  createTestSuperAdmin,
-} from '../helpers/auth.helper';
+import { createTestUser, createTestAdmin, createTestModerator, createTestSuperAdmin } from '../helpers/auth.helper';
 import { createTestAd } from '../helpers/ad.helper';
 import { createTestSellerProfile } from '../helpers/sellerProfile.helper';
 import { createTestStore } from '../helpers/store.helper';
@@ -513,7 +508,7 @@ describe('Admin API', () => {
       expect(res.status).toBe(403);
     });
 
-    it("rejects an ADMIN trying to change another ADMIN's role", async () => {
+    it('rejects an ADMIN trying to change another ADMIN\'s role', async () => {
       const admin = await createTestAdmin();
       const otherAdmin = await createTestAdmin();
 
@@ -638,11 +633,7 @@ describe('Admin API', () => {
       const res = await request(app)
         .patch('/api/v1/admin/sellers/bulk/suspend')
         .set('Authorization', `Bearer ${admin.accessToken}`)
-        .send({
-          sellerProfileIds: [seller.id],
-          suspended: true,
-          reason: 'Repeated policy violations',
-        });
+        .send({ sellerProfileIds: [seller.id], suspended: true, reason: 'Repeated policy violations' });
 
       expect(res.status).toBe(200);
       expect(res.body.meta.updatedCount).toBe(1);

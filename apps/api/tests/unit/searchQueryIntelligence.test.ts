@@ -1,7 +1,4 @@
-import {
-  analyzeSearchQuery,
-  expandedRequiredConcepts,
-} from '../../src/shared/search/searchQueryIntelligence';
+import { analyzeSearchQuery, expandedRequiredConcepts } from '../../src/shared/search/searchQueryIntelligence';
 import { matchesSearchQuery } from '../../src/shared/search/searchTextMatch';
 
 describe('searchQueryIntelligence', () => {
@@ -28,6 +25,6 @@ describe('searchQueryIntelligence', () => {
   it('expandedRequiredConcepts returns alternatives', () => {
     const c = expandedRequiredConcepts('جوال اسود');
     expect(c.length).toBeGreaterThanOrEqual(1);
-    expect(c[0].some(t => t.includes('موبايل') || t.includes('جوال'))).toBe(true);
+    expect(c[0].some((t) => t.includes('موبايل') || t.includes('جوال'))).toBe(true);
   });
 });

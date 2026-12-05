@@ -21,18 +21,12 @@ describe('cacheGuard (FIX REDIS-CACHE-TIMEOUT-01)', () => {
     await expect(withCacheTimeout(async () => 'ok')).resolves.toBe('ok');
   });
 
-  it("passes through the operation's own error", async () => {
-    await expect(
-      withCacheTimeout(async () => {
-        throw new Error('boom');
-      })
-    ).rejects.toThrow('boom');
+  it('passes through the operation\'s own error', async () => {
+    await expect(withCacheTimeout(async () => { throw new Error('boom'); })).rejects.toThrow('boom');
   });
 
   it('rejects a synchronous throw from the operation and clears its deadline', async () => {
-    const operation = jest.fn(() => {
-      throw new Error('sync boom');
-    });
+    const operation = jest.fn(() => { throw new Error('sync boom'); });
     await expect(withCacheTimeout(operation)).rejects.toThrow('sync boom');
     expect(operation).toHaveBeenCalledTimes(1);
   });

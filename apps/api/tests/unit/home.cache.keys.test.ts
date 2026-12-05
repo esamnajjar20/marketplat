@@ -54,9 +54,7 @@ describe('home cache keys / invalidation (FIX HOME-CACHE-INVALIDATE-01 / RACE-01
   it('never throws when Redis fails, and does not notify listeners', async () => {
     const listener = jest.fn();
     const off = onHomeInvalidated(listener);
-    fake.redis.set
-      .mockRejectedValueOnce(new Error('redis down'))
-      .mockRejectedValueOnce(new Error('redis down'));
+    fake.redis.set.mockRejectedValueOnce(new Error('redis down')).mockRejectedValueOnce(new Error('redis down'));
     await expect(invalidateHomeCache()).resolves.toBeUndefined();
     off();
     expect(listener).not.toHaveBeenCalled();

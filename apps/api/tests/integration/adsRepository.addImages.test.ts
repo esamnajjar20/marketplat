@@ -8,10 +8,7 @@ describe('adsRepository.addImages — ordering (report item #12)', () => {
     const user = await createTestUser();
     const ad = await createTestAd(user.id);
 
-    await prisma.ad.update({
-      where: { id: ad.id },
-      data: { images: ['existing-1', 'existing-2'] },
-    });
+    await prisma.ad.update({ where: { id: ad.id }, data: { images: ['existing-1', 'existing-2'] } });
 
     const updated = await adsRepository.addImages(ad.id, ['new-1', 'new-2'], 10);
 
@@ -77,8 +74,8 @@ describe('adsRepository.addImages — ordering (report item #12)', () => {
 
     await prisma.ad.update({ where: { id: ad.id }, data: { images: ['base-1', 'base-2'] } });
 
-    const firstCall = await adsRepository.addImages(ad.id, ['x1'], 10);
-    const secondAd = await prisma.ad.findUniqueOrThrow({ where: { id: ad.id } });
+    const firstCall  = await adsRepository.addImages(ad.id, ['x1'], 10);
+    const secondAd   = await prisma.ad.findUniqueOrThrow({ where: { id: ad.id } });
 
     // Re-running addImages with a fresh new image should not perturb the
     // order of what's already there.

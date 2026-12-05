@@ -59,7 +59,10 @@ export const providerSchedulingService = {
     });
   },
 
-  addMyTimeOff: async (userId: string, input: z.infer<typeof createTimeOffSchema>['body']) => {
+  addMyTimeOff: async (
+    userId: string,
+    input: z.infer<typeof createTimeOffSchema>['body']
+  ) => {
     const provider = await requireOwnProviderForScheduling(userId);
     const todayStr = getZonedParts(new Date()).dateStr;
     if (input.endDate < todayStr) {

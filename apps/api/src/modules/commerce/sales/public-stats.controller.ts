@@ -25,10 +25,7 @@ export const publicSalesStatsController = {
       if (!store || store.status !== 'ACTIVE')
         throw new NotFoundError('Store not found.', 'STORE_NOT_FOUND');
       if (store.sellerProfile.suspended || !store.sellerProfile.user.isActive) {
-        throw new ForbiddenError(
-          'This account is blocked or unavailable.',
-          'PUBLIC_ACCOUNT_BLOCKED'
-        );
+        throw new ForbiddenError('This account is blocked or unavailable.', 'PUBLIC_ACCOUNT_BLOCKED');
       }
       // Sales counts are a read projection maintained by the Go aggregate
       // worker. Keep the original query as a cold-start fallback only, so a

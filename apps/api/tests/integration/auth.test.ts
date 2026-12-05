@@ -11,8 +11,8 @@ function cookiePairsFrom(res: { headers: { [key: string]: unknown } }, names?: s
   const raw = res.headers['set-cookie'] as string[] | undefined;
   if (!raw?.length) return '';
   return raw
-    .map(c => c.split(';')[0])
-    .filter(pair => !names || names.some(n => pair.startsWith(`${n}=`)))
+    .map((c) => c.split(';')[0])
+    .filter((pair) => !names || names.some((n) => pair.startsWith(`${n}=`)))
     .join('; ');
 }
 
@@ -41,13 +41,13 @@ describe('POST /api/v1/auth/register', () => {
 
     // Confirm the cookie itself IS set, with the expected security attributes.
     const setCookieHeader = res.headers['set-cookie'] as unknown as string[];
-    const refreshCookie = setCookieHeader.find(c => c.startsWith('refreshToken='));
+    const refreshCookie = setCookieHeader.find((c) => c.startsWith('refreshToken='));
     expect(refreshCookie).toBeDefined();
     expect(refreshCookie).toContain('HttpOnly');
     expect(refreshCookie).toContain('SameSite=None');
     expect(refreshCookie).toContain('Path=/api/v1/auth');
 
-    const csrfCookie = setCookieHeader.find(c => c.startsWith('csrfToken='));
+    const csrfCookie = setCookieHeader.find((c) => c.startsWith('csrfToken='));
     expect(csrfCookie).toBeDefined();
     // csrfToken must NOT be HttpOnly — client JS needs to read it to
     // echo it back in the X-CSRF-Token header (see csrf.middleware.ts).
@@ -56,7 +56,7 @@ describe('POST /api/v1/auth/register', () => {
     // app_has_session must also be set — non-HttpOnly
     // (middleware.ts's Edge runtime and client JS both need to read
     // it), scoped site-wide, with a lifetime matching refreshToken's.
-    const sessionHintCookie = setCookieHeader.find(c => c.startsWith('app_has_session='));
+    const sessionHintCookie = setCookieHeader.find((c) => c.startsWith('app_has_session='));
     expect(sessionHintCookie).toBeDefined();
     expect(sessionHintCookie).toContain('HttpOnly');
     expect(sessionHintCookie).toContain('Path=/');
@@ -173,7 +173,10 @@ describe('POST /api/v1/auth/logout', () => {
 
   beforeEach(async () => {
     const user = makeUser();
-    const res = await request(app).post('/api/v1/auth/register').send(user).expect(201);
+    const res = await request(app)
+      .post('/api/v1/auth/register')
+      .send(user)
+      .expect(201);
     accessToken = res.body.data.tokens.accessToken;
   });
 
@@ -225,7 +228,7 @@ describe('POST /api/v1/auth/refresh (httpOnly cookie flow)', () => {
     const user = makeUser();
     const registerRes = await agent.post('/api/v1/auth/register').send(user).expect(201);
     const registerCookies = registerRes.headers['set-cookie'] as unknown as string[];
-    const originalRefreshCookie = registerCookies.find(c => c.startsWith('refreshToken='));
+    const originalRefreshCookie = registerCookies.find((c) => c.startsWith('refreshToken='));
     const csrfToken = registerRes.body.data.csrfToken as string;
     const cookies = cookiePairsFrom(registerRes, ['refreshToken', 'csrfToken']);
 
@@ -236,7 +239,7 @@ describe('POST /api/v1/auth/refresh (httpOnly cookie flow)', () => {
       .send()
       .expect(200);
     const refreshCookies = refreshRes.headers['set-cookie'] as unknown as string[];
-    const rotatedRefreshCookie = refreshCookies.find(c => c.startsWith('refreshToken='));
+    const rotatedRefreshCookie = refreshCookies.find((c) => c.startsWith('refreshToken='));
 
     expect(rotatedRefreshCookie).toBeDefined();
     expect(rotatedRefreshCookie).not.toBe(originalRefreshCookie);

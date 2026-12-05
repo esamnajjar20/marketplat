@@ -10,10 +10,7 @@ jest.mock('../../src/modules/services/service-listings/service-listings.reposito
 jest.mock('../../src/modules/services/service-providers/service-providers.repository');
 jest.mock('../../src/modules/identity/sellers/sellers.repository');
 jest.mock('../../src/modules/trust/blocked-users', () => ({ blockedUsersService: {} }));
-jest.mock('../../src/modules/engagement/activity', () => ({
-  activityService: { record: jest.fn() },
-  activityTemplates: {},
-}));
+jest.mock('../../src/modules/engagement/activity', () => ({ activityService: { record: jest.fn() }, activityTemplates: {} }));
 jest.mock('../../src/config/prisma', () => ({ prisma: {} }));
 jest.mock('../../src/modules/engagement/notifications/notifications.service', () => ({
   notificationEvents: { onServiceRequestExpired: jest.fn() },
@@ -44,59 +41,33 @@ describe('serviceRequestsService.expireStalePending (audit H4)', () => {
   });
 
   it('expires a stale batch with one repository update and notifies its customers', async () => {
-    (serviceRequestsRepository.findStalePending as jest.Mock).mockResolvedValue([
-      row('a'),
-      row('b'),
-    ]);
+    (serviceRequestsRepository.findStalePending as jest.Mock).mockResolvedValue([row('a'), row('b')]);
     (serviceRequestsRepository.expirePendingBatch as jest.Mock).mockResolvedValue(['a', 'b']);
 
     const n = await serviceRequestsService.expireStalePending(now);
 
     expect(n).toBe(2);
     expect(serviceRequestsRepository.expirePendingBatch).toHaveBeenCalledTimes(1);
-    expect(serviceRequestsRepository.expirePendingBatch).toHaveBeenCalledWith(
-      ['a', 'b'],
-      expect.any(Date)
-    );
-    expect(notificationEvents.onServiceRequestExpired).toHaveBeenCalledWith(
-      'cust-a',
-      'a',
-      'Service a',
-      7
-    );
-    expect(notificationEvents.onServiceRequestExpired).toHaveBeenCalledWith(
-      'cust-b',
-      'b',
-      'Service b',
-      7
-    );
+    expect(serviceRequestsRepository.expirePendingBatch).toHaveBeenCalledWith(['a', 'b'], expect.any(Date));
+    expect(notificationEvents.onServiceRequestExpired).toHaveBeenCalledWith('cust-a', 'a', 'Service a', 7);
+    expect(notificationEvents.onServiceRequestExpired).toHaveBeenCalledWith('cust-b', 'b', 'Service b', 7);
   });
 
   it('skips rows answered between the read and the atomic batch update', async () => {
-    (serviceRequestsRepository.findStalePending as jest.Mock).mockResolvedValue([
-      row('a'),
-      row('b'),
-    ]);
+    (serviceRequestsRepository.findStalePending as jest.Mock).mockResolvedValue([row('a'), row('b')]);
     (serviceRequestsRepository.expirePendingBatch as jest.Mock).mockResolvedValue(['b']);
 
     const n = await serviceRequestsService.expireStalePending(now);
 
     expect(n).toBe(1);
     expect(notificationEvents.onServiceRequestExpired).toHaveBeenCalledTimes(1);
-    expect(notificationEvents.onServiceRequestExpired).toHaveBeenCalledWith(
-      'cust-b',
-      'b',
-      'Service b',
-      7
-    );
+    expect(notificationEvents.onServiceRequestExpired).toHaveBeenCalledWith('cust-b', 'b', 'Service b', 7);
   });
 
   it('a failing notification never fails the run', async () => {
     (serviceRequestsRepository.findStalePending as jest.Mock).mockResolvedValue([row('a')]);
     (serviceRequestsRepository.expirePendingBatch as jest.Mock).mockResolvedValue(['a']);
-    (notificationEvents.onServiceRequestExpired as jest.Mock).mockRejectedValue(
-      new Error('push down')
-    );
+    (notificationEvents.onServiceRequestExpired as jest.Mock).mockRejectedValue(new Error('push down'));
 
     await expect(serviceRequestsService.expireStalePending(now)).resolves.toBe(1);
   });

@@ -73,13 +73,8 @@ function isFlushResult(value: unknown): value is {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
   const result = value as Record<string, unknown>;
   return [
-    'popped',
-    'backlog',
-    'inserted',
-    'duplicates',
-    'invalid',
-    'batchesStaged',
-    'batchesRetried',
+    'popped', 'backlog', 'inserted', 'duplicates', 'invalid',
+    'batchesStaged', 'batchesRetried',
   ].every(key => typeof result[key] === 'number' && Number.isFinite(result[key]));
 }
 
@@ -108,43 +103,31 @@ async function persistInflightBatch(batch: PendingBatch): Promise<void> {
     if (!value || typeof value !== 'object' || Array.isArray(value)) {
       deadLetters.push({
         field: `${batch.id}:${index}`,
-        value: JSON.stringify({
-          batchId: batch.id,
-          reason: 'event must be an object',
-          payload: encoded,
-        }),
+        value: JSON.stringify({ batchId: batch.id, reason: 'event must be an object', payload: encoded }),
       });
       continue;
     }
     const entry = value as Record<string, unknown>;
-    const event =
-      entry.event && typeof entry.event === 'object' && !Array.isArray(entry.event)
-        ? (entry.event as Record<string, unknown>)
-        : null;
+    const event = entry.event && typeof entry.event === 'object' && !Array.isArray(entry.event)
+      ? (entry.event as Record<string, unknown>)
+      : null;
     const createdAt = typeof entry.createdAt === 'string' ? entry.createdAt : '';
     const eventId = typeof event?.eventId === 'string' ? event.eventId : '';
     const eventType = typeof event?.event === 'string' ? event.event : '';
     const sessionId = typeof event?.sessionId === 'string' ? event.sessionId : '';
-    const userId =
-      entry.userId === null || typeof entry.userId === 'string' ? entry.userId : undefined;
+    const userId = entry.userId === null || typeof entry.userId === 'string' ? entry.userId : undefined;
     const metadata = event?.metadata === undefined ? null : event.metadata;
     const path = event?.path === undefined ? null : event.path;
     const referrer = event?.referrer === undefined ? null : event.referrer;
     const validMetadata =
       metadata === null ||
-      (typeof metadata === 'object' &&
-        !Array.isArray(metadata) &&
-        JSON.stringify(metadata).length <= 10_000);
-    const allowedEvent = Object.values(AnalyticsEventType).includes(
-      eventType as AnalyticsEventType
-    );
+      (typeof metadata === 'object' && !Array.isArray(metadata) && JSON.stringify(metadata).length <= 10_000);
+    const allowedEvent = Object.values(AnalyticsEventType).includes(eventType as AnalyticsEventType);
     if (
       !event ||
-      !eventId.trim() ||
-      eventId.length > 100 ||
+      !eventId.trim() || eventId.length > 100 ||
       !allowedEvent ||
-      !sessionId.trim() ||
-      sessionId.length > 100 ||
+      !sessionId.trim() || sessionId.length > 100 ||
       userId === undefined ||
       !Number.isFinite(Date.parse(createdAt)) ||
       !validMetadata ||
@@ -153,11 +136,7 @@ async function persistInflightBatch(batch: PendingBatch): Promise<void> {
     ) {
       deadLetters.push({
         field: `${batch.id}:${index}`,
-        value: JSON.stringify({
-          batchId: batch.id,
-          reason: 'invalid analytics event shape',
-          payload: encoded,
-        }),
+        value: JSON.stringify({ batchId: batch.id, reason: 'invalid analytics event shape', payload: encoded }),
       });
       continue;
     }
@@ -326,11 +305,8 @@ export const analyticsBuffer = {
             : undefined
         )
         .catch(error =>
-          reportBackgroundFailure(
-            'apps/api/src/modules/platform/analytics/analytics.buffer.ts',
-            error
-          )
-        );
+        reportBackgroundFailure('apps/api/src/modules/platform/analytics/analytics.buffer.ts', error)
+      );
     }, FLUSH_INTERVAL);
     flushTimer.unref();
     logger.info(`Analytics buffer flush timer started (every ${FLUSH_INTERVAL / 1000}s)`);

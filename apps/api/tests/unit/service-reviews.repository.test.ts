@@ -86,9 +86,7 @@ describe('serviceReviewsRepository', () => {
         skip: 0,
         take: 20,
       });
-      expect(prisma.serviceReview.count).toHaveBeenCalledWith({
-        where: { sellerProfileId, rater: PUBLIC_RATER_FILTER },
-      });
+      expect(prisma.serviceReview.count).toHaveBeenCalledWith({ where: { sellerProfileId, rater: PUBLIC_RATER_FILTER } });
     });
 
     it('applies custom pagination when page/limit are provided', async () => {

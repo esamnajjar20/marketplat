@@ -22,13 +22,9 @@ export const productsController = {
       const user = requireUser(req);
       const { body } = createProductSchema.parse({ body: req.body });
       const files = (req.files as Express.Multer.File[]) || [];
-      const directImagePublicIds =
-        directImagePublicIdsSchema.parse(body.directImagePublicIds) ?? [];
+      const directImagePublicIds = directImagePublicIdsSchema.parse(body.directImagePublicIds) ?? [];
       if (files.length && directImagePublicIds.length) {
-        throw new BadRequestError(
-          'Use multipart files or direct image IDs, not both.',
-          'MIXED_IMAGE_UPLOAD_MODES'
-        );
+        throw new BadRequestError('Use multipart files or direct image IDs, not both.', 'MIXED_IMAGE_UPLOAD_MODES');
       }
       const directUploads = directImagePublicIds.length
         ? await resolveDirectImageUploads(user.userId, 'products', directImagePublicIds)
@@ -116,26 +112,15 @@ export const productsController = {
       const user = requireUser(req);
       const { params } = productIdSchema.parse({ params: req.params });
       const files = (req.files as Express.Multer.File[]) || [];
-      const directImagePublicIds =
-        directImagePublicIdsSchema.parse(req.body?.directImagePublicIds) ?? [];
+      const directImagePublicIds = directImagePublicIdsSchema.parse(req.body?.directImagePublicIds) ?? [];
       if (files.length && directImagePublicIds.length) {
-        throw new BadRequestError(
-          'Use multipart files or direct image IDs, not both.',
-          'MIXED_IMAGE_UPLOAD_MODES'
-        );
+        throw new BadRequestError('Use multipart files or direct image IDs, not both.', 'MIXED_IMAGE_UPLOAD_MODES');
       }
       const directUploads = directImagePublicIds.length
         ? await resolveDirectImageUploads(user.userId, 'products', directImagePublicIds)
         : undefined;
-      if (files.length === 0 && !directUploads?.length)
-        throw new BadRequestError('No images provided');
-      const product = await productsService.addImages(
-        params.id,
-        user.userId,
-        files,
-        directUploads,
-        directImagePublicIds
-      );
+      if (files.length === 0 && !directUploads?.length) throw new BadRequestError('No images provided');
+      const product = await productsService.addImages(params.id, user.userId, files, directUploads, directImagePublicIds);
       res.status(200).json(successResponse('Images added', product));
     } catch (error) {
       next(error);

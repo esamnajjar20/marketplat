@@ -468,7 +468,9 @@ describe('Stores API', () => {
       const sellerProfile = await createTestSellerProfile(owner.id);
       const store = await createTestStore(sellerProfile.id, { status: 'ACTIVE' });
 
-      const res = await request(app).post(`/api/v1/stores/${store.id}/reviews`).send({ score: 5 });
+      const res = await request(app)
+        .post(`/api/v1/stores/${store.id}/reviews`)
+        .send({ score: 5 });
 
       expect(res.status).toBe(401);
     });

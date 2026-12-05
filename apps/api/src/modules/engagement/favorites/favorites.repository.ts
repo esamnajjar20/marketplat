@@ -110,12 +110,7 @@ const AD_CONFIG: EntityConfig<FavoriteAdEntity> = {
         sellerProfile: { suspended: false, user: { isActive: true } },
         OR: [
           { storeId: null },
-          {
-            store: {
-              status: 'ACTIVE',
-              sellerProfile: { suspended: false, user: { isActive: true } },
-            },
-          },
+          { store: { status: 'ACTIVE', sellerProfile: { suspended: false, user: { isActive: true } } } },
         ],
       },
       select: adSelect,
@@ -141,11 +136,7 @@ const PRODUCT_CONFIG: EntityConfig<ProductWithStoreLite> = {
 const STORE_CONFIG: EntityConfig<StoreDirectoryRow> = {
   fetchActive: ids =>
     prisma.storeDetails.findMany({
-      where: {
-        id: { in: ids },
-        status: 'ACTIVE',
-        sellerProfile: { suspended: false, user: { isActive: true } },
-      },
+      where: { id: { in: ids }, status: 'ACTIVE', sellerProfile: { suspended: false, user: { isActive: true } } },
       select: storeDirectorySelect,
     }),
   getId: e => e.id,

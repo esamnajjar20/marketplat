@@ -103,14 +103,7 @@ describe('serviceReviewsController', () => {
       const res = mockResponse();
       const next = mockNext();
       const items = [mockReview];
-      const meta = {
-        total: 1,
-        page: 1,
-        limit: 20,
-        totalPages: 1,
-        hasNextPage: false,
-        hasPrevPage: false,
-      };
+      const meta = { total: 1, page: 1, limit: 20, totalPages: 1, hasNextPage: false, hasPrevPage: false };
       (serviceReviewsService.getReviewsForSeller as jest.Mock).mockResolvedValue({ items, meta });
 
       await serviceReviewsController.getReviewsForSeller(req, res, next);
@@ -155,14 +148,7 @@ describe('serviceReviewsController', () => {
       const next = mockNext();
       (serviceReviewsService.getReviewsForSeller as jest.Mock).mockResolvedValue({
         items: [],
-        meta: {
-          total: 0,
-          page: 1,
-          limit: 20,
-          totalPages: 0,
-          hasNextPage: false,
-          hasPrevPage: false,
-        },
+        meta: { total: 0, page: 1, limit: 20, totalPages: 0, hasNextPage: false, hasPrevPage: false },
       });
 
       await serviceReviewsController.getReviewsForSeller(req, res, next);

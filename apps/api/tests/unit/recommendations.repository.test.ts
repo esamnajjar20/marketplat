@@ -22,7 +22,7 @@ jest.mock('../../src/config/prisma', () => {
   return {
     prisma: {
       ...prismaMock,
-      $transaction: jest.fn(async callback => callback(prismaMock)),
+      $transaction: jest.fn(async (callback) => callback(prismaMock)),
     },
   };
 });
@@ -34,12 +34,7 @@ const VISIBLE_AD_OWNER = {
     {
       OR: [
         { storeId: null },
-        {
-          store: {
-            status: 'ACTIVE',
-            sellerProfile: { suspended: false, user: { isActive: true } },
-          },
-        },
+        { store: { status: 'ACTIVE', sellerProfile: { suspended: false, user: { isActive: true } } } },
       ],
     },
   ],
@@ -159,7 +154,9 @@ describe('recommendationsRepository', () => {
 
       const result = await recommendationsRepository.getAdCategoryInterest('user-1');
 
-      expect(result).toEqual([{ categoryId: 'cat-1', score: 11 }]);
+      expect(result).toEqual([
+        { categoryId: 'cat-1', score: 11 },
+      ]);
     });
   });
 
@@ -229,12 +226,7 @@ describe('recommendationsRepository', () => {
       await recommendationsRepository.findTrending([], 8);
 
       const callArg = (prisma.ad.findMany as jest.Mock).mock.calls[0][0];
-      expect(callArg.where).toEqual({
-        status: 'ACTIVE',
-        flaggedForReview: false,
-        sellerProfile: { suspended: false, user: { isActive: true } },
-        ...VISIBLE_AD_OWNER,
-      });
+      expect(callArg.where).toEqual({ status: 'ACTIVE', flaggedForReview: false, sellerProfile: { suspended: false, user: { isActive: true } }, ...VISIBLE_AD_OWNER });
     });
 
     it('applies a notIn filter when exclusions are given', async () => {
@@ -261,21 +253,10 @@ describe('recommendationsRepository', () => {
     // the merge/re-rank/dedup/limit behavior is correct.
     describe('PR5B bounded composite ranking', () => {
       const daysAgo = (n: number): Date => new Date(Date.now() - n * 24 * 60 * 60 * 1000);
-      const fakeAd = (
-        over: Partial<{
-          id: string;
-          views: number;
-          createdAt: Date;
-          isPinned: boolean;
-          isFeatured: boolean;
-        }>
-      ) => ({
-        id: 'ad-x',
-        views: 0,
-        createdAt: new Date(),
-        isPinned: false,
-        isFeatured: false,
-        ...over,
+      const fakeAd = (over: Partial<{
+        id: string; views: number; createdAt: Date; isPinned: boolean; isFeatured: boolean;
+      }>) => ({
+        id: 'ad-x', views: 0, createdAt: new Date(), isPinned: false, isFeatured: false, ...over,
       });
 
       it('issues a second findMany call (mostRecent pool) alongside the first (topByViews)', async () => {
@@ -322,17 +303,8 @@ describe('recommendationsRepository', () => {
       it('keeps isPinned/isFeatured as hard priority tiers above the composite score', async () => {
         // A pinned ad with far fewer views/older than an unpinned one
         // must still sort first — PR5B never touches this semantics.
-        const pinned = fakeAd({
-          id: 'pinned-ad',
-          views: 1,
-          createdAt: daysAgo(300),
-          isPinned: true,
-        });
-        const unpinnedPopular = fakeAd({
-          id: 'unpinned-popular',
-          views: 9999,
-          createdAt: daysAgo(0),
-        });
+        const pinned = fakeAd({ id: 'pinned-ad', views: 1, createdAt: daysAgo(300), isPinned: true });
+        const unpinnedPopular = fakeAd({ id: 'unpinned-popular', views: 9999, createdAt: daysAgo(0) });
         (prisma.ad.findMany as jest.Mock)
           .mockResolvedValueOnce([pinned, unpinnedPopular])
           .mockResolvedValueOnce([]);
@@ -354,10 +326,10 @@ describe('recommendationsRepository', () => {
       });
 
       it('respects the requested limit after merging both pools', async () => {
-        const ads = [1, 2, 3, 4].map(n =>
-          fakeAd({ id: `ad-${n}`, views: n, createdAt: daysAgo(n) })
-        );
-        (prisma.ad.findMany as jest.Mock).mockResolvedValueOnce(ads).mockResolvedValueOnce([]);
+        const ads = [1, 2, 3, 4].map(n => fakeAd({ id: `ad-${n}`, views: n, createdAt: daysAgo(n) }));
+        (prisma.ad.findMany as jest.Mock)
+          .mockResolvedValueOnce(ads)
+          .mockResolvedValueOnce([]);
 
         const result = await recommendationsRepository.findTrending([], 2);
 
@@ -365,9 +337,7 @@ describe('recommendationsRepository', () => {
       });
 
       it('produces the same order on repeated calls with the same input (deterministic)', async () => {
-        const ads = [1, 2, 3].map(n =>
-          fakeAd({ id: `ad-${n}`, views: n, createdAt: daysAgo(n * 10) })
-        );
+        const ads = [1, 2, 3].map(n => fakeAd({ id: `ad-${n}`, views: n, createdAt: daysAgo(n * 10) }));
         (prisma.ad.findMany as jest.Mock)
           .mockResolvedValue(ads.slice())
           .mockResolvedValueOnce(ads.slice())
@@ -414,7 +384,9 @@ describe('recommendationsRepository', () => {
       });
 
       it('returns an empty array when both candidate pools are empty (cold start)', async () => {
-        (prisma.ad.findMany as jest.Mock).mockResolvedValueOnce([]).mockResolvedValueOnce([]);
+        (prisma.ad.findMany as jest.Mock)
+          .mockResolvedValueOnce([])
+          .mockResolvedValueOnce([]);
 
         const result = await recommendationsRepository.findTrending([], 8);
 
@@ -422,10 +394,10 @@ describe('recommendationsRepository', () => {
       });
 
       it('respects limit=1, returning exactly the single top-ranked candidate', async () => {
-        const ads = [1, 2, 3].map(n =>
-          fakeAd({ id: `ad-${n}`, views: n * 10, createdAt: daysAgo(n) })
-        );
-        (prisma.ad.findMany as jest.Mock).mockResolvedValueOnce(ads).mockResolvedValueOnce([]);
+        const ads = [1, 2, 3].map(n => fakeAd({ id: `ad-${n}`, views: n * 10, createdAt: daysAgo(n) }));
+        (prisma.ad.findMany as jest.Mock)
+          .mockResolvedValueOnce(ads)
+          .mockResolvedValueOnce([]);
 
         const result = await recommendationsRepository.findTrending([], 1);
 
@@ -435,11 +407,9 @@ describe('recommendationsRepository', () => {
 
       it('respects limit=24 (the maximum allowed) when more than 24 candidates exist across both pools', async () => {
         const topByViews = Array.from({ length: 20 }, (_, i) =>
-          fakeAd({ id: `views-${i}`, views: 100 - i, createdAt: daysAgo(50) })
-        );
+          fakeAd({ id: `views-${i}`, views: 100 - i, createdAt: daysAgo(50) }));
         const mostRecent = Array.from({ length: 20 }, (_, i) =>
-          fakeAd({ id: `recent-${i}`, views: 0, createdAt: daysAgo(i) })
-        );
+          fakeAd({ id: `recent-${i}`, views: 0, createdAt: daysAgo(i) }));
         (prisma.ad.findMany as jest.Mock)
           .mockResolvedValueOnce(topByViews)
           .mockResolvedValueOnce(mostRecent);
@@ -525,8 +495,7 @@ describe('serviceListingRecommendationsRepository.recentlyViewedCategoryIds', ()
   it('queries AnalyticsEvent joined on service_listings, filtered to the SERVICE_VIEW event and this user', async () => {
     (prisma.$queryRaw as jest.Mock).mockResolvedValue([{ categoryId: 'cat-3' }]);
 
-    const result =
-      await serviceListingRecommendationsRepository.recentlyViewedCategoryIds('user-1');
+    const result = await serviceListingRecommendationsRepository.recentlyViewedCategoryIds('user-1');
 
     expect(prisma.$queryRaw).toHaveBeenCalledTimes(1);
     const callArgs = (prisma.$queryRaw as jest.Mock).mock.calls[0];
@@ -541,8 +510,7 @@ describe('serviceListingRecommendationsRepository.recentlyViewedCategoryIds', ()
       { categoryId: null },
     ]);
 
-    const result =
-      await serviceListingRecommendationsRepository.recentlyViewedCategoryIds('user-1');
+    const result = await serviceListingRecommendationsRepository.recentlyViewedCategoryIds('user-1');
 
     expect(result).toEqual(['cat-1']);
   });
@@ -550,8 +518,7 @@ describe('serviceListingRecommendationsRepository.recentlyViewedCategoryIds', ()
   it('returns [] when the user has no SERVICE_VIEW events', async () => {
     (prisma.$queryRaw as jest.Mock).mockResolvedValue([]);
 
-    const result =
-      await serviceListingRecommendationsRepository.recentlyViewedCategoryIds('user-1');
+    const result = await serviceListingRecommendationsRepository.recentlyViewedCategoryIds('user-1');
 
     expect(result).toEqual([]);
   });
@@ -566,10 +533,7 @@ describe('productRecommendationsRepository.findTrending', () => {
   beforeEach(() => jest.clearAllMocks());
   const daysAgo = (n: number): Date => new Date(Date.now() - n * 24 * 60 * 60 * 1000);
   const fakeProduct = (over: Partial<{ id: string; views: number; createdAt: Date }>) => ({
-    id: 'product-x',
-    views: 0,
-    createdAt: new Date(),
-    ...over,
+    id: 'product-x', views: 0, createdAt: new Date(), ...over,
   });
 
   it('issues two findMany calls (topByViews, mostRecent)', async () => {
@@ -616,9 +580,7 @@ describe('productRecommendationsRepository.findTrending', () => {
   });
 
   it('respects the requested limit after merging both pools', async () => {
-    const products = [1, 2, 3, 4].map(n =>
-      fakeProduct({ id: `p-${n}`, views: n, createdAt: daysAgo(n) })
-    );
+    const products = [1, 2, 3, 4].map(n => fakeProduct({ id: `p-${n}`, views: n, createdAt: daysAgo(n) }));
     (prisma.product.findMany as jest.Mock)
       .mockResolvedValueOnce(products)
       .mockResolvedValueOnce([]);
@@ -638,10 +600,7 @@ describe('productRecommendationsRepository.findTrending', () => {
     await productRecommendationsRepository.findTrending([], 8);
 
     const callArg = (prisma.product.findMany as jest.Mock).mock.calls[0][0];
-    expect(callArg.where).toEqual({
-      status: 'ACTIVE',
-      store: { status: 'ACTIVE', sellerProfile: { suspended: false, user: { isActive: true } } },
-    });
+    expect(callArg.where).toEqual({ status: 'ACTIVE', store: { status: 'ACTIVE', sellerProfile: { suspended: false, user: { isActive: true } } } });
   });
 
   it('applies a notIn filter to both pool queries when exclusions are given', async () => {
@@ -671,7 +630,9 @@ describe('productRecommendationsRepository.findTrending', () => {
   });
 
   it('returns an empty array when both candidate pools are empty (cold start)', async () => {
-    (prisma.product.findMany as jest.Mock).mockResolvedValueOnce([]).mockResolvedValueOnce([]);
+    (prisma.product.findMany as jest.Mock)
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([]);
 
     const result = await productRecommendationsRepository.findTrending([], 8);
 
@@ -679,9 +640,7 @@ describe('productRecommendationsRepository.findTrending', () => {
   });
 
   it('produces the same order on repeated calls with the same input (deterministic)', async () => {
-    const products = [1, 2, 3].map(n =>
-      fakeProduct({ id: `p-${n}`, views: n, createdAt: daysAgo(n * 10) })
-    );
+    const products = [1, 2, 3].map(n => fakeProduct({ id: `p-${n}`, views: n, createdAt: daysAgo(n * 10) }));
     (prisma.product.findMany as jest.Mock)
       .mockResolvedValueOnce(products.slice())
       .mockResolvedValueOnce([]);
@@ -709,9 +668,7 @@ describe('productRecommendationsRepository.findTrending', () => {
   });
 
   it('respects limit=1, returning exactly the single top-ranked candidate', async () => {
-    const products = [1, 2, 3].map(n =>
-      fakeProduct({ id: `p-${n}`, views: n * 10, createdAt: daysAgo(n) })
-    );
+    const products = [1, 2, 3].map(n => fakeProduct({ id: `p-${n}`, views: n * 10, createdAt: daysAgo(n) }));
     (prisma.product.findMany as jest.Mock)
       .mockResolvedValueOnce(products)
       .mockResolvedValueOnce([]);
@@ -724,11 +681,9 @@ describe('productRecommendationsRepository.findTrending', () => {
 
   it('respects limit=24 (the maximum allowed) when more than 24 candidates exist across both pools', async () => {
     const topByViews = Array.from({ length: 20 }, (_, i) =>
-      fakeProduct({ id: `views-${i}`, views: 100 - i, createdAt: daysAgo(50) })
-    );
+      fakeProduct({ id: `views-${i}`, views: 100 - i, createdAt: daysAgo(50) }));
     const mostRecent = Array.from({ length: 20 }, (_, i) =>
-      fakeProduct({ id: `recent-${i}`, views: 0, createdAt: daysAgo(i) })
-    );
+      fakeProduct({ id: `recent-${i}`, views: 0, createdAt: daysAgo(i) }));
     (prisma.product.findMany as jest.Mock)
       .mockResolvedValueOnce(topByViews)
       .mockResolvedValueOnce(mostRecent);
@@ -744,10 +699,7 @@ describe('serviceListingRecommendationsRepository.findTrending', () => {
   beforeEach(() => jest.clearAllMocks());
   const daysAgo = (n: number): Date => new Date(Date.now() - n * 24 * 60 * 60 * 1000);
   const fakeListing = (over: Partial<{ id: string; views: number; createdAt: Date }>) => ({
-    id: 'listing-x',
-    views: 0,
-    createdAt: new Date(),
-    ...over,
+    id: 'listing-x', views: 0, createdAt: new Date(), ...over,
   });
 
   it('issues two findMany calls (topByViews, mostRecent)', async () => {
@@ -782,9 +734,7 @@ describe('serviceListingRecommendationsRepository.findTrending', () => {
   });
 
   it('respects the requested limit after merging both pools', async () => {
-    const listings = [1, 2, 3, 4].map(n =>
-      fakeListing({ id: `l-${n}`, views: n, createdAt: daysAgo(n) })
-    );
+    const listings = [1, 2, 3, 4].map(n => fakeListing({ id: `l-${n}`, views: n, createdAt: daysAgo(n) }));
     (prisma.serviceListing.findMany as jest.Mock)
       .mockResolvedValueOnce(listings)
       .mockResolvedValueOnce([]);
@@ -802,10 +752,7 @@ describe('serviceListingRecommendationsRepository.findTrending', () => {
     await serviceListingRecommendationsRepository.findTrending([], 8);
 
     const callArg = (prisma.serviceListing.findMany as jest.Mock).mock.calls[0][0];
-    expect(callArg.where).toEqual({
-      status: 'ACTIVE',
-      provider: { sellerProfile: { suspended: false, user: { isActive: true } } },
-    });
+    expect(callArg.where).toEqual({ status: 'ACTIVE', provider: { sellerProfile: { suspended: false, user: { isActive: true } } } });
   });
 
   it('applies a notIn filter to both pool queries when exclusions are given', async () => {
@@ -857,9 +804,7 @@ describe('serviceListingRecommendationsRepository.findTrending', () => {
   });
 
   it('produces the same order on repeated calls with the same input (deterministic)', async () => {
-    const listings = [1, 2, 3].map(n =>
-      fakeListing({ id: `l-${n}`, views: n, createdAt: daysAgo(n * 10) })
-    );
+    const listings = [1, 2, 3].map(n => fakeListing({ id: `l-${n}`, views: n, createdAt: daysAgo(n * 10) }));
     (prisma.serviceListing.findMany as jest.Mock)
       .mockResolvedValueOnce(listings.slice())
       .mockResolvedValueOnce([]);
@@ -887,9 +832,7 @@ describe('serviceListingRecommendationsRepository.findTrending', () => {
   });
 
   it('respects limit=1, returning exactly the single top-ranked candidate', async () => {
-    const listings = [1, 2, 3].map(n =>
-      fakeListing({ id: `l-${n}`, views: n * 10, createdAt: daysAgo(n) })
-    );
+    const listings = [1, 2, 3].map(n => fakeListing({ id: `l-${n}`, views: n * 10, createdAt: daysAgo(n) }));
     (prisma.serviceListing.findMany as jest.Mock)
       .mockResolvedValueOnce(listings)
       .mockResolvedValueOnce([]);
@@ -902,11 +845,9 @@ describe('serviceListingRecommendationsRepository.findTrending', () => {
 
   it('respects limit=24 (the maximum allowed) when more than 24 candidates exist across both pools', async () => {
     const topByViews = Array.from({ length: 20 }, (_, i) =>
-      fakeListing({ id: `views-${i}`, views: 100 - i, createdAt: daysAgo(50) })
-    );
+      fakeListing({ id: `views-${i}`, views: 100 - i, createdAt: daysAgo(50) }));
     const mostRecent = Array.from({ length: 20 }, (_, i) =>
-      fakeListing({ id: `recent-${i}`, views: 0, createdAt: daysAgo(i) })
-    );
+      fakeListing({ id: `recent-${i}`, views: 0, createdAt: daysAgo(i) }));
     (prisma.serviceListing.findMany as jest.Mock)
       .mockResolvedValueOnce(topByViews)
       .mockResolvedValueOnce(mostRecent);
@@ -1101,12 +1042,7 @@ describe('storeRecommendationsRepository', () => {
     it('wires the with-geo weights (0.45 freshness / 0.4 distance / 0.15 plan) into the query when lat/lng are supplied', async () => {
       (prisma.$queryRaw as jest.Mock).mockResolvedValue([]);
 
-      await storeRecommendationsRepository.findRanked({
-        excludeIds: [],
-        lat: 31.5,
-        lng: 34.4,
-        limit: 8,
-      });
+      await storeRecommendationsRepository.findRanked({ excludeIds: [], lat: 31.5, lng: 34.4, limit: 8 });
 
       const serialized = JSON.stringify((prisma.$queryRaw as jest.Mock).mock.calls[0]);
       expect(serialized).toContain('0.45');

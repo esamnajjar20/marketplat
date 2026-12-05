@@ -1,45 +1,25 @@
-import {
-  conversationsRepository,
-  messagesRepository,
-} from '../../src/modules/engagement/conversations/conversations.repository';
+import { conversationsRepository, messagesRepository } from '../../src/modules/engagement/conversations/conversations.repository';
 import { prisma } from '../../src/config/prisma';
 
 import { Prisma } from '@prisma/client';
 
 jest.mock('../../src/config/prisma', () => {
   const conversation = {
-    findUnique: jest.fn(),
-    findFirst: jest.fn(),
-    create: jest.fn(),
-    findMany: jest.fn(),
-    count: jest.fn(),
-    update: jest.fn(),
-    updateMany: jest.fn(),
+    findUnique: jest.fn(), findFirst: jest.fn(), create: jest.fn(),
+    findMany: jest.fn(), count: jest.fn(), update: jest.fn(), updateMany: jest.fn(),
   };
   const message = {
-    create: jest.fn(),
-    findMany: jest.fn(),
-    count: jest.fn(),
-    update: jest.fn(),
-    updateMany: jest.fn(),
+    create: jest.fn(), findMany: jest.fn(), count: jest.fn(), update: jest.fn(), updateMany: jest.fn(),
   };
   const messageReaction = { upsert: jest.fn(), deleteMany: jest.fn(), findMany: jest.fn() };
   const conversationUserSetting = {
     createMany: jest.fn().mockResolvedValue({ count: 0 }),
     findMany: jest.fn().mockResolvedValue([]),
-    findUnique: jest.fn(),
-    upsert: jest.fn(),
-    updateMany: jest.fn(),
+    findUnique: jest.fn(), upsert: jest.fn(), updateMany: jest.fn(),
   };
   const executeRaw = jest.fn().mockResolvedValue(1);
   const queryRaw = jest.fn().mockResolvedValue([]);
-  const tx = {
-    conversation,
-    message,
-    conversationUserSetting,
-    $executeRaw: executeRaw,
-    $queryRaw: queryRaw,
-  };
+  const tx = { conversation, message, conversationUserSetting, $executeRaw: executeRaw, $queryRaw: queryRaw };
   return {
     prisma: {
       ...tx,
@@ -286,18 +266,14 @@ describe('conversationsRepository', () => {
       expect(where.userSettings).toEqual({
         some: { userId: buyerId, archivedAt: null, deletedAt: null },
       });
-      expect(where.AND).toEqual(
-        expect.arrayContaining([
-          { messages: { some: { senderId: { not: buyerId }, readAt: null, deletedAt: null } } },
-          { context: { path: ['type'], equals: 'product' } },
-          {
-            OR: expect.arrayContaining([
-              { buyer: { is: { name: { contains: 'دراجة', mode: 'insensitive' } } } },
-              { seller: { is: { name: { contains: 'دراجة', mode: 'insensitive' } } } },
-            ]),
-          },
-        ])
-      );
+      expect(where.AND).toEqual(expect.arrayContaining([
+        { messages: { some: { senderId: { not: buyerId }, readAt: null, deletedAt: null } } },
+        { context: { path: ['type'], equals: 'product' } },
+        { OR: expect.arrayContaining([
+          { buyer: { is: { name: { contains: 'دراجة', mode: 'insensitive' } } } },
+          { seller: { is: { name: { contains: 'دراجة', mode: 'insensitive' } } } },
+        ]) },
+      ]));
       expect(prisma.conversation.count).toHaveBeenCalledWith({ where });
     });
 
@@ -309,17 +285,13 @@ describe('conversationsRepository', () => {
 
       const where = (prisma.conversation.findMany as jest.Mock).mock.calls[0][0].where;
       expect(where.OR).toEqual([{ buyerId }, { sellerId: buyerId }]);
-      expect(where.AND).toEqual(
-        expect.arrayContaining([
-          {
-            OR: expect.arrayContaining([
-              { context: { equals: Prisma.DbNull } },
-              { context: { equals: Prisma.JsonNull } },
-              { NOT: { context: { path: ['type'], equals: 'product' } } },
-            ]),
-          },
-        ])
-      );
+      expect(where.AND).toEqual(expect.arrayContaining([
+        { OR: expect.arrayContaining([
+          { context: { equals: Prisma.DbNull } },
+          { context: { equals: Prisma.JsonNull } },
+          { NOT: { context: { path: ['type'], equals: 'product' } } },
+        ]) },
+      ]));
     });
 
     it('applies pagination skip/take from page and limit', async () => {
@@ -350,18 +322,14 @@ describe('conversationsRepository', () => {
 
       expect(result).toEqual({
         conversations: [
-          {
-            id: 'conv-1',
-            unreadCount: 3,
-            lastMessage: { id: 'msg-1', body: 'hi' },
-            mySettings: null,
-          },
+          { id: 'conv-1', unreadCount: 3, lastMessage: { id: 'msg-1', body: 'hi' }, mySettings: null },
           { id: 'conv-2', unreadCount: 0, lastMessage: null, mySettings: null },
         ],
         total: 2,
       });
     });
   });
+
 
   describe('message media cleanup', () => {
     it('queues image, audio, and raw attachment cleanup in the same transaction as soft-delete', async () => {
@@ -412,9 +380,7 @@ describe('messagesRepository', () => {
           replyToMessageId: null,
         },
         include: {
-          replyToMessage: {
-            select: { id: true, senderId: true, body: true, deletedAt: true, createdAt: true },
-          },
+          replyToMessage: { select: { id: true, senderId: true, body: true, deletedAt: true, createdAt: true } },
         },
       });
     });
@@ -422,27 +388,12 @@ describe('messagesRepository', () => {
     it('persists a reply target and loads only the quoted-message preview', async () => {
       (prisma.message.create as jest.Mock).mockResolvedValue({ id: 'msg-reply' });
 
-      await messagesRepository.create(
-        'conv-1',
-        buyerId,
-        'Reply',
-        null,
-        null,
-        null,
-        'op-1',
-        'msg-parent'
-      );
+      await messagesRepository.create('conv-1', buyerId, 'Reply', null, null, null, 'op-1', 'msg-parent');
 
-      expect(prisma.message.create).toHaveBeenCalledWith(
-        expect.objectContaining({
-          data: expect.objectContaining({ replyToMessageId: 'msg-parent' }),
-          include: {
-            replyToMessage: {
-              select: { id: true, senderId: true, body: true, deletedAt: true, createdAt: true },
-            },
-          },
-        })
-      );
+      expect(prisma.message.create).toHaveBeenCalledWith(expect.objectContaining({
+        data: expect.objectContaining({ replyToMessageId: 'msg-parent' }),
+        include: { replyToMessage: { select: { id: true, senderId: true, body: true, deletedAt: true, createdAt: true } } },
+      }));
     });
   });
 
@@ -492,45 +443,36 @@ describe('messagesRepository', () => {
 
       const result = await messagesRepository.findManyByConversationId('conv-1', {});
 
-      expect(prisma.message.findMany).toHaveBeenCalledWith(
-        expect.objectContaining({
-          where: { conversationId: 'conv-1' },
-          orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-          take: 31,
-        })
-      );
+      expect(prisma.message.findMany).toHaveBeenCalledWith(expect.objectContaining({
+        where: { conversationId: 'conv-1' },
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        take: 31,
+      }));
       expect(result).toEqual({ messages: [], total: 0, nextCursor: null });
     });
 
     it('applies a stable before cursor instead of OFFSET', async () => {
       (prisma.message.findMany as jest.Mock).mockResolvedValue([]);
       (prisma.message.count as jest.Mock).mockResolvedValue(0);
-      const before = Buffer.from(
-        JSON.stringify({ createdAt: '2026-01-01T00:00:00.000Z', id: 'msg-10' })
-      ).toString('base64url');
+      const before = Buffer.from(JSON.stringify({ createdAt: '2026-01-01T00:00:00.000Z', id: 'msg-10' })).toString('base64url');
 
       await messagesRepository.findManyByConversationId('conv-1', { before, limit: 10 });
 
-      expect(prisma.message.findMany).toHaveBeenCalledWith(
-        expect.objectContaining({
-          where: {
-            conversationId: 'conv-1',
-            OR: [
-              { createdAt: { lt: new Date('2026-01-01T00:00:00.000Z') } },
-              { createdAt: new Date('2026-01-01T00:00:00.000Z'), id: { lt: 'msg-10' } },
-            ],
-          },
-          take: 11,
-        })
-      );
+      expect(prisma.message.findMany).toHaveBeenCalledWith(expect.objectContaining({
+        where: {
+          conversationId: 'conv-1',
+          OR: [
+            { createdAt: { lt: new Date('2026-01-01T00:00:00.000Z') } },
+            { createdAt: new Date('2026-01-01T00:00:00.000Z'), id: { lt: 'msg-10' } },
+          ],
+        },
+        take: 11,
+      }));
     });
 
     it('skips the full-thread COUNT for cursor-mode requests', async () => {
       (prisma.message.findMany as jest.Mock).mockResolvedValue([]);
-      const result = await messagesRepository.findManyByConversationId('conv-1', {
-        limit: 50,
-        cursor: true,
-      });
+      const result = await messagesRepository.findManyByConversationId('conv-1', { limit: 50, cursor: true });
       expect(prisma.message.count).not.toHaveBeenCalled();
       expect(result.total).toBeNull();
     });
@@ -558,12 +500,7 @@ describe('messagesRepository', () => {
       const result = await messagesRepository.markReadForRecipient('conv-1', buyerId);
 
       expect(prisma.message.updateMany).toHaveBeenCalledWith({
-        where: {
-          conversationId: 'conv-1',
-          senderId: { not: buyerId },
-          readAt: null,
-          deletedAt: null,
-        },
+        where: { conversationId: 'conv-1', senderId: { not: buyerId }, readAt: null, deletedAt: null },
         data: { readAt: expect.any(Date) },
       });
       expect(result).toEqual({ count: 3 });

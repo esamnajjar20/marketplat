@@ -67,9 +67,7 @@ describe('google.strategy', () => {
     it('rejects profiles when no email is explicitly verified', () => {
       expect(() =>
         extractGoogleProfile(
-          buildProfile({
-            emails: [{ value: 'only@example.com', verified: undefined as unknown as boolean }],
-          })
+          buildProfile({ emails: [{ value: 'only@example.com', verified: undefined as unknown as boolean }] })
         )
       ).toThrow('Google did not provide a verified email address');
     });
@@ -111,8 +109,7 @@ describe('google.strategy', () => {
       delete process.env.GOOGLE_CALLBACK_URL;
       jest.resetModules();
 
-      const { configureGoogleStrategy, passport } =
-        await import('../../src/modules/identity/auth/google.strategy');
+      const { configureGoogleStrategy, passport } = await import('../../src/modules/identity/auth/google.strategy');
       const useSpy = jest.spyOn(passport, 'use');
       const { logger } = await import('../../src/shared/observability/logger');
       const warnSpy = jest.spyOn(logger, 'warn').mockImplementation(() => logger);
@@ -120,9 +117,7 @@ describe('google.strategy', () => {
       configureGoogleStrategy();
 
       expect(useSpy).not.toHaveBeenCalled();
-      expect(warnSpy).toHaveBeenCalledWith(
-        expect.stringContaining('Google OAuth is not configured')
-      );
+      expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining('Google OAuth is not configured'));
 
       useSpy.mockRestore();
       warnSpy.mockRestore();
@@ -134,8 +129,7 @@ describe('google.strategy', () => {
       process.env.GOOGLE_CALLBACK_URL = 'http://localhost:5000/api/v1/auth/google/callback';
       jest.resetModules();
 
-      const { configureGoogleStrategy, passport } =
-        await import('../../src/modules/identity/auth/google.strategy');
+      const { configureGoogleStrategy, passport } = await import('../../src/modules/identity/auth/google.strategy');
       const useSpy = jest.spyOn(passport, 'use');
 
       configureGoogleStrategy();
@@ -152,8 +146,7 @@ describe('google.strategy', () => {
       process.env.GOOGLE_CALLBACK_URL = 'http://localhost:5000/api/v1/auth/google/callback';
       jest.resetModules();
 
-      const { configureGoogleStrategy, passport } =
-        await import('../../src/modules/identity/auth/google.strategy');
+      const { configureGoogleStrategy, passport } = await import('../../src/modules/identity/auth/google.strategy');
       const useSpy = jest.spyOn(passport, 'use');
 
       configureGoogleStrategy();

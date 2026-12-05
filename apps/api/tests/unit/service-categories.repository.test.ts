@@ -65,9 +65,7 @@ describe('serviceCategoriesRepository', () => {
     it('queries by slug', async () => {
       (prisma.serviceCategory.findUnique as jest.Mock).mockResolvedValue(null);
       await serviceCategoriesRepository.findBySlug('plumbing');
-      expect(prisma.serviceCategory.findUnique).toHaveBeenCalledWith(
-        expect.objectContaining({ where: expect.objectContaining({ slug: 'plumbing' }) })
-      );
+      expect(prisma.serviceCategory.findUnique).toHaveBeenCalledWith(expect.objectContaining({ where: expect.objectContaining({ slug: 'plumbing' }) }));
     });
   });
 
@@ -75,9 +73,7 @@ describe('serviceCategoriesRepository', () => {
     it('queries by name', async () => {
       (prisma.serviceCategory.findUnique as jest.Mock).mockResolvedValue(null);
       await serviceCategoriesRepository.findByName('Plumbing');
-      expect(prisma.serviceCategory.findUnique).toHaveBeenCalledWith({
-        where: { name: 'Plumbing' },
-      });
+      expect(prisma.serviceCategory.findUnique).toHaveBeenCalledWith({ where: { name: 'Plumbing' } });
     });
   });
 
@@ -85,9 +81,7 @@ describe('serviceCategoriesRepository', () => {
     it('queries by nameAr', async () => {
       (prisma.serviceCategory.findUnique as jest.Mock).mockResolvedValue(null);
       await serviceCategoriesRepository.findByNameAr('سباكة');
-      expect(prisma.serviceCategory.findUnique).toHaveBeenCalledWith({
-        where: { nameAr: 'سباكة' },
-      });
+      expect(prisma.serviceCategory.findUnique).toHaveBeenCalledWith({ where: { nameAr: 'سباكة' } });
     });
   });
 
@@ -119,3 +113,4 @@ describe('serviceCategoriesRepository', () => {
     });
   });
 });
+

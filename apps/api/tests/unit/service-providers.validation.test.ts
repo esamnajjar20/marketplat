@@ -176,9 +176,7 @@ describe('service-providers.validation', () => {
     });
 
     it('allows latitude/longitude to be explicitly nulled', () => {
-      const result = updateServiceProviderSchema.parse({
-        body: { latitude: null, longitude: null },
-      });
+      const result = updateServiceProviderSchema.parse({ body: { latitude: null, longitude: null } });
       expect(result.body.latitude).toBeNull();
       expect(result.body.longitude).toBeNull();
     });
@@ -235,7 +233,9 @@ describe('service-providers.validation', () => {
     });
 
     it('rejects a city longer than 100 characters', () => {
-      expect(() => getServiceProvidersSchema.parse({ query: { city: 'a'.repeat(101) } })).toThrow();
+      expect(() =>
+        getServiceProvidersSchema.parse({ query: { city: 'a'.repeat(101) } })
+      ).toThrow();
     });
   });
 

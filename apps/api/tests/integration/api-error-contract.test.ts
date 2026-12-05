@@ -17,9 +17,7 @@ describe('HTTP API error contract (real Express middleware chain)', () => {
     });
     expect(response.headers['x-request-id']).toEqual(response.body.requestId);
     expect(response.body).not.toHaveProperty('stack');
-    expect(JSON.stringify(response.body)).not.toMatch(
-      /entity\.parse\.failed|Unexpected end of JSON input/i
-    );
+    expect(JSON.stringify(response.body)).not.toMatch(/entity\.parse\.failed|Unexpected end of JSON input/i);
   });
 
   it('returns a safe 413 response when a JSON request exceeds the configured 50 KB limit', async () => {
@@ -38,9 +36,7 @@ describe('HTTP API error contract (real Express middleware chain)', () => {
     });
     expect(response.headers['x-request-id']).toEqual(response.body.requestId);
     expect(response.body).not.toHaveProperty('stack');
-    expect(JSON.stringify(response.body)).not.toMatch(
-      /PayloadTooLargeError|raw-body|node_modules/i
-    );
+    expect(JSON.stringify(response.body)).not.toMatch(/PayloadTooLargeError|raw-body|node_modules/i);
   });
 
   it('keeps unknown-route errors in the documented API error shape', async () => {

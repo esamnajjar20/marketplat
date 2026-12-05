@@ -62,12 +62,7 @@ serviceProvidersRouter.patch(
 
 // Provider time off (vacations / closed days). Registered with the other /me
 // routes so the public /:id route never swallows them.
-serviceProvidersRouter.get(
-  '/me/time-off',
-  authenticate,
-  CACHE.NONE,
-  providerSchedulingController.list
-);
+serviceProvidersRouter.get('/me/time-off', authenticate, CACHE.NONE, providerSchedulingController.list);
 serviceProvidersRouter.post(
   '/me/time-off',
   authenticate,

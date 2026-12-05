@@ -23,14 +23,7 @@ describe('notificationsController', () => {
       const next = mockNext();
       (notificationsService.getMyNotifications as jest.Mock).mockResolvedValue({
         items: [mockNotification],
-        meta: {
-          total: 1,
-          page: 1,
-          limit: 20,
-          totalPages: 1,
-          hasNextPage: false,
-          hasPrevPage: false,
-        },
+        meta: { total: 1, page: 1, limit: 20, totalPages: 1, hasNextPage: false, hasPrevPage: false },
       });
 
       await notificationsController.getMyNotifications(req, res, next);
@@ -181,11 +174,7 @@ describe('notificationsController', () => {
 
       await notificationsController.subscribeToPush(req, res, next);
 
-      expect(notificationsService.subscribeToPush).toHaveBeenCalledWith(
-        'user-1',
-        validBody,
-        undefined
-      );
+      expect(notificationsService.subscribeToPush).toHaveBeenCalledWith('user-1', validBody, undefined);
       expect(res.status).toHaveBeenCalledWith(201);
       expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ success: true }));
     });
@@ -312,8 +301,9 @@ describe('notificationsController', () => {
         expect.objectContaining({
           success: true,
           data: { count: 3 },
-        })
+        }),
       );
     });
   });
+
 });

@@ -26,7 +26,7 @@ describe('analyticsController', () => {
           headers: { authorization: 'Bearer x' },
         }),
         res,
-        mockNext()
+        mockNext(),
       );
       expect(analyticsService.trackEvents).toHaveBeenCalled();
       expect(res.status).toHaveBeenCalledWith(202);
@@ -37,7 +37,7 @@ describe('analyticsController', () => {
       await analyticsController.trackEvents(
         mockRequest({ body: { events: [] } }),
         mockResponse(),
-        next
+        next,
       );
       expect(next).toHaveBeenCalled();
     });
@@ -51,7 +51,7 @@ describe('analyticsController', () => {
       await analyticsController.getSummary(mockRequest({ query: {} }), res, mockNext());
       expect(res.status).toHaveBeenCalledWith(200);
       expect(res.json).toHaveBeenCalledWith(
-        expect.objectContaining({ success: true, data: summary })
+        expect.objectContaining({ success: true, data: summary }),
       );
     });
 

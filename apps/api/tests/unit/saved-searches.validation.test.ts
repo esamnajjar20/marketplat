@@ -52,9 +52,9 @@ describe('saved-searches.validation', () => {
     });
 
     it('rejects minPrice greater than maxPrice', () => {
-      expect(() => savedSearchFiltersSchema.parse({ minPrice: 200, maxPrice: 100 })).toThrow(
-        /must not exceed/
-      );
+      expect(() =>
+        savedSearchFiltersSchema.parse({ minPrice: 200, maxPrice: 100 })
+      ).toThrow(/must not exceed/);
     });
 
     it('accepts minPrice equal to maxPrice', () => {
@@ -110,7 +110,9 @@ describe('saved-searches.validation', () => {
     });
 
     it('rejects when filters is missing entirely', () => {
-      expect(() => createSavedSearchSchema.parse({ body: { label: 'Cheap phones' } })).toThrow();
+      expect(() =>
+        createSavedSearchSchema.parse({ body: { label: 'Cheap phones' } })
+      ).toThrow();
     });
 
     it('rejects when filters has no real criteria', () => {

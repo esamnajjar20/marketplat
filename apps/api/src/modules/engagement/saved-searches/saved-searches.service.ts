@@ -160,11 +160,7 @@ export const savedSearchEvents = {
 
       const ids = matched.map(search => search.id);
       await notificationEvents.onSavedSearchMatched(
-        matched.map(search => ({
-          userId: search.userId,
-          savedSearchId: search.id,
-          label: search.label,
-        })),
+        matched.map(search => ({ userId: search.userId, savedSearchId: search.id, label: search.label })),
         { type: 'ad', id: ad.id, title: ad.title }
       );
       await savedSearchesRepository.markNotified(ids);
@@ -185,11 +181,7 @@ export const savedSearchEvents = {
 
       const ids = matched.map(search => search.id);
       await notificationEvents.onSavedSearchMatched(
-        matched.map(search => ({
-          userId: search.userId,
-          savedSearchId: search.id,
-          label: search.label,
-        })),
+        matched.map(search => ({ userId: search.userId, savedSearchId: search.id, label: search.label })),
         { type: 'product', id: product.id, title: product.name }
       );
       await savedSearchesRepository.markNotified(ids);
@@ -210,11 +202,7 @@ export const savedSearchEvents = {
 
       const ids = matched.map(search => search.id);
       await notificationEvents.onSavedSearchMatched(
-        matched.map(search => ({
-          userId: search.userId,
-          savedSearchId: search.id,
-          label: search.label,
-        })),
+        matched.map(search => ({ userId: search.userId, savedSearchId: search.id, label: search.label })),
         { type: 'service', id: listing.id, title: listing.title }
       );
       await savedSearchesRepository.markNotified(ids);

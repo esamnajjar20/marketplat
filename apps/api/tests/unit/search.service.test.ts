@@ -1,7 +1,4 @@
-import {
-  searchService,
-  clearSearchSuggestL1ForTests,
-} from '../../src/modules/discovery/search/search.service';
+import { searchService, clearSearchSuggestL1ForTests } from '../../src/modules/discovery/search/search.service';
 import { searchRepository } from '../../src/modules/discovery/search/search.repository';
 import { cacheRedis } from '../../src/config/redis';
 import { resetCacheGuard } from '../../src/shared/resilience/cacheGuard';
@@ -63,20 +60,11 @@ describe('searchService', () => {
     it('reads a serialized result from Redis before executing the database search', async () => {
       const cachedResult = {
         results: [],
-        pagination: {
-          page: 1,
-          limit: 20,
-          total: 0,
-          totalPages: 0,
-          hasNextPage: false,
-          hasPrevPage: false,
-        },
+        pagination: { page: 1, limit: 20, total: 0, totalPages: 0, hasNextPage: false, hasPrevPage: false },
       };
       jest.spyOn(cacheRedis, 'get').mockResolvedValue(JSON.stringify(cachedResult));
 
-      await expect(searchService.search({ ...baseQuery, q: 'iphone' })).resolves.toEqual(
-        cachedResult
-      );
+      await expect(searchService.search({ ...baseQuery, q: 'iphone' })).resolves.toEqual(cachedResult);
       expect(searchRepository.search).not.toHaveBeenCalled();
     });
 
@@ -85,9 +73,7 @@ describe('searchService', () => {
       jest.spyOn(cacheRedis, 'setex').mockResolvedValue('OK');
       let resolveSearch!: (value: { rows: RawSearchRow[]; total: number }) => void;
       (searchRepository.search as jest.Mock).mockReturnValue(
-        new Promise(resolve => {
-          resolveSearch = resolve;
-        })
+        new Promise(resolve => { resolveSearch = resolve; })
       );
       (searchRepository.buildUrl as jest.Mock).mockReturnValue('/ads/ad-1');
 

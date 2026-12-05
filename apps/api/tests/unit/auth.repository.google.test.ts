@@ -20,9 +20,7 @@ describe('authRepository — Google OAuth methods', () => {
     it('queries by googleId', async () => {
       (prisma.user.findUnique as jest.Mock).mockResolvedValue(null);
       await authRepository.findByGoogleId('google-abc-123');
-      expect(prisma.user.findUnique).toHaveBeenCalledWith({
-        where: { googleId: 'google-abc-123' },
-      });
+      expect(prisma.user.findUnique).toHaveBeenCalledWith({ where: { googleId: 'google-abc-123' } });
     });
 
     it('returns null when no user has that googleId', async () => {
@@ -48,11 +46,7 @@ describe('authRepository — Google OAuth methods', () => {
     };
 
     it('creates a user with provider=google and no passwordHash field set', async () => {
-      (prisma.user.create as jest.Mock).mockResolvedValue({
-        id: 'new-user-1',
-        ...googleData,
-        provider: 'google',
-      });
+      (prisma.user.create as jest.Mock).mockResolvedValue({ id: 'new-user-1', ...googleData, provider: 'google' });
 
       await authRepository.createWithGoogle(googleData);
 
@@ -82,9 +76,7 @@ describe('authRepository — Google OAuth methods', () => {
       });
       (prisma.user.create as jest.Mock).mockRejectedValue(prismaError);
 
-      await expect(authRepository.createWithGoogle(googleData)).rejects.toBeInstanceOf(
-        BadRequestError
-      );
+      await expect(authRepository.createWithGoogle(googleData)).rejects.toBeInstanceOf(BadRequestError);
     });
   });
 
@@ -112,9 +104,7 @@ describe('authRepository — Google OAuth methods', () => {
       });
       (prisma.user.update as jest.Mock).mockRejectedValue(prismaError);
 
-      await expect(
-        authRepository.linkGoogleAccount('user-1', 'google-abc-123')
-      ).rejects.toBeInstanceOf(BadRequestError);
+      await expect(authRepository.linkGoogleAccount('user-1', 'google-abc-123')).rejects.toBeInstanceOf(BadRequestError);
     });
   });
 });

@@ -32,7 +32,7 @@ describe('store-types.validation', () => {
           freeProductLimit: 100,
           sortOrder: 1,
         },
-      })
+      }),
     ).not.toThrow();
   });
 
@@ -40,22 +40,19 @@ describe('store-types.validation', () => {
     expect(() =>
       createStoreTypeSchema.parse({
         body: { slug: 'Pharmacy!', nameAr: 'صيدلية', icon: 'Pill', labels },
-      })
+      }),
     ).toThrow();
   });
 
   it('does not allow slug changes in the update schema', () => {
     expect(() =>
-      updateStoreTypeSchema.parse({ params: { id: 'st_pharmacy' }, body: { slug: 'other' } })
+      updateStoreTypeSchema.parse({ params: { id: 'st_pharmacy' }, body: { slug: 'other' } }),
     ).toThrow();
   });
 
   it('validates activation status', () => {
     expect(() =>
-      updateStoreTypeStatusSchema.parse({
-        params: { id: 'st_pharmacy' },
-        body: { isActive: false },
-      })
+      updateStoreTypeStatusSchema.parse({ params: { id: 'st_pharmacy' }, body: { isActive: false } }),
     ).not.toThrow();
   });
 });

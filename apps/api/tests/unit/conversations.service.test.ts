@@ -1,8 +1,5 @@
 import { conversationsService } from '../../src/modules/engagement/conversations/conversations.service';
-import {
-  conversationsRepository,
-  messagesRepository,
-} from '../../src/modules/engagement/conversations/conversations.repository';
+import { conversationsRepository, messagesRepository } from '../../src/modules/engagement/conversations/conversations.repository';
 import { adsRepository } from '../../src/modules/classifieds/ads/ads.repository';
 import { usersRepository } from '../../src/modules/identity/users/users.repository';
 import { serviceRequestsRepository } from '../../src/modules/services/service-requests/service-requests.repository';
@@ -20,9 +17,7 @@ jest.mock('../../src/modules/identity/users/users.repository');
 jest.mock('../../src/modules/services/service-requests/service-requests.repository');
 jest.mock('../../src/modules/engagement/notifications', () => ({
   notificationEvents: { onNewMessage: jest.fn() },
-  notificationsService: {
-    markConversationNotificationsRead: jest.fn().mockResolvedValue({ count: 0 }),
-  },
+  notificationsService: { markConversationNotificationsRead: jest.fn().mockResolvedValue({ count: 0 }) },
 }));
 jest.mock('../../src/modules/trust/blocked-users', () => ({
   blockedUsersService: {
@@ -62,6 +57,7 @@ const mockConversation = {
   buyer: { id: buyerId, name: 'Buyer Name', avatarUrl: null },
   seller: { id: sellerId, name: 'Seller Name', avatarUrl: null },
 } as any;
+
 
 jest.mock('../../src/shared/realtime/notificationStream', () => ({
   publishNotificationEvent: jest.fn().mockResolvedValue(undefined),
@@ -114,10 +110,7 @@ describe('conversationsService', () => {
       expect(conversationsRepository.findOrCreate).toHaveBeenCalledWith(buyerId, sellerId, {
         adId,
         listingContext: {
-          type: 'ad',
-          id: adId,
-          title: mockAd.title,
-          imageUrl: mockAd.images?.[0] ?? null,
+          type: 'ad', id: adId, title: mockAd.title, imageUrl: mockAd.images?.[0] ?? null,
           url: `/ads/${adId}`,
         },
       });
@@ -140,9 +133,7 @@ describe('conversationsService', () => {
 
       const { publishNotificationEvent } = require('../../src/shared/realtime/notificationStream');
       expect(publishNotificationEvent).toHaveBeenCalledWith(buyerId, {
-        type: 'conversation:updated',
-        conversationId: 'conv-1',
-        action: 'updated',
+        type: 'conversation:updated', conversationId: 'conv-1', action: 'updated',
       });
     });
 
@@ -161,20 +152,14 @@ describe('conversationsService', () => {
       expect(conversationsRepository.findOrCreate).toHaveBeenNthCalledWith(1, buyerId, sellerId, {
         adId,
         listingContext: {
-          type: 'ad',
-          id: adId,
-          title: mockAd.title,
-          imageUrl: mockAd.images?.[0] ?? null,
+          type: 'ad', id: adId, title: mockAd.title, imageUrl: mockAd.images?.[0] ?? null,
           url: `/ads/${adId}`,
         },
       });
       expect(conversationsRepository.findOrCreate).toHaveBeenNthCalledWith(2, buyerId, sellerId, {
         adId: otherAdId,
         listingContext: {
-          type: 'ad',
-          id: otherAdId,
-          title: mockAd.title,
-          imageUrl: mockAd.images?.[0] ?? null,
+          type: 'ad', id: otherAdId, title: mockAd.title, imageUrl: mockAd.images?.[0] ?? null,
           url: `/ads/${otherAdId}`,
         },
       });
@@ -184,7 +169,9 @@ describe('conversationsService', () => {
       (adsRepository.findById as jest.Mock).mockResolvedValue(mockAd);
       (blockedUsersService.isBlockedEitherDirection as jest.Mock).mockResolvedValue(true);
 
-      await expect(conversationsService.startFromAd(buyerId, adId)).rejects.toThrow(ForbiddenError);
+      await expect(conversationsService.startFromAd(buyerId, adId)).rejects.toThrow(
+        ForbiddenError
+      );
       expect(blockedUsersService.isBlockedEitherDirection).toHaveBeenCalledWith(buyerId, sellerId);
       expect(conversationsRepository.findOrCreate).not.toHaveBeenCalled();
     });
@@ -241,9 +228,7 @@ describe('conversationsService', () => {
 
       const result = await conversationsService.startFromUser(buyerId, sellerId);
 
-      expect(conversationsRepository.findOrCreate).toHaveBeenCalledWith(buyerId, sellerId, {
-        listingContext: undefined,
-      });
+      expect(conversationsRepository.findOrCreate).toHaveBeenCalledWith(buyerId, sellerId, { listingContext: undefined });
       expect(result).toEqual(mockConversationNoAd);
     });
   });
@@ -292,9 +277,7 @@ describe('conversationsService', () => {
       expect(conversationsRepository.findOrCreate).toHaveBeenCalledWith(buyerId, sellerId, {
         serviceRequestId: requestId,
         listingContext: {
-          type: 'service',
-          id: mockRequest.listing.id,
-          title: mockRequest.listing.title,
+          type: 'service', id: mockRequest.listing.id, title: mockRequest.listing.title,
           imageUrl: mockRequest.listing.images?.[0] ?? null,
           url: `/services/${mockRequest.listing.id}`,
         },
@@ -327,9 +310,7 @@ describe('conversationsService', () => {
       expect(conversationsRepository.findOrCreate).toHaveBeenCalledWith(buyerId, sellerId, {
         serviceRequestId: requestId,
         listingContext: {
-          type: 'service',
-          id: mockRequest.listing.id,
-          title: mockRequest.listing.title,
+          type: 'service', id: mockRequest.listing.id, title: mockRequest.listing.title,
           imageUrl: mockRequest.listing.images?.[0] ?? null,
           url: `/services/${mockRequest.listing.id}`,
         },
@@ -347,10 +328,7 @@ describe('conversationsService', () => {
     });
 
     it('throws ForbiddenError when the caller is neither buyer nor seller', async () => {
-      (conversationsRepository.findByIdForUser as jest.Mock).mockResolvedValue({
-        ...mockConversation,
-        mySettings: null,
-      });
+      (conversationsRepository.findByIdForUser as jest.Mock).mockResolvedValue({ ...mockConversation, mySettings: null });
 
       await expect(
         conversationsService.getConversationById('stranger-1', 'conv-1')
@@ -358,10 +336,7 @@ describe('conversationsService', () => {
     });
 
     it('returns the conversation when the caller is the buyer', async () => {
-      (conversationsRepository.findByIdForUser as jest.Mock).mockResolvedValue({
-        ...mockConversation,
-        mySettings: null,
-      });
+      (conversationsRepository.findByIdForUser as jest.Mock).mockResolvedValue({ ...mockConversation, mySettings: null });
 
       const result = await conversationsService.getConversationById(buyerId, 'conv-1');
 
@@ -376,10 +351,7 @@ describe('conversationsService', () => {
     });
 
     it('bundles the other participant presence into the conversation response', async () => {
-      (conversationsRepository.findByIdForUser as jest.Mock).mockResolvedValue({
-        ...mockConversation,
-        mySettings: null,
-      });
+      (conversationsRepository.findByIdForUser as jest.Mock).mockResolvedValue({ ...mockConversation, mySettings: null });
       (presence.getPresence as jest.Mock).mockResolvedValue({
         [sellerId]: { online: true, lastSeenAt: '2026-11-08T10:00:00.000Z' },
       });
@@ -393,10 +365,7 @@ describe('conversationsService', () => {
     });
 
     it('returns the conversation when the caller is the seller', async () => {
-      (conversationsRepository.findByIdForUser as jest.Mock).mockResolvedValue({
-        ...mockConversation,
-        mySettings: null,
-      });
+      (conversationsRepository.findByIdForUser as jest.Mock).mockResolvedValue({ ...mockConversation, mySettings: null });
 
       const result = await conversationsService.getConversationById(sellerId, 'conv-1');
 
@@ -441,40 +410,22 @@ describe('conversationsService', () => {
         ...mockConversation,
         unreadCount: 0,
         lastMessage: {
-          id: 'msg-deleted',
-          conversationId: 'conv-1',
-          senderId: sellerId,
-          body: 'private caption',
-          imageUrl: 'https://media.example/image',
-          audioUrl: 'https://media.example/audio',
-          fileUrl: 'https://media.example/file',
-          fileName: 'private.pdf',
-          fileMimeType: 'application/pdf',
-          fileSize: 123,
-          readAt: null,
-          deletedAt,
+          id: 'msg-deleted', conversationId: 'conv-1', senderId: sellerId,
+          body: 'private caption', imageUrl: 'https://media.example/image',
+          audioUrl: 'https://media.example/audio', fileUrl: 'https://media.example/file',
+          fileName: 'private.pdf', fileMimeType: 'application/pdf', fileSize: 123,
+          readAt: null, deletedAt,
           createdAt: new Date('2026-11-27T09:00:00.000Z'),
         },
       };
-      (conversationsRepository.findManyForUser as jest.Mock).mockResolvedValue({
-        conversations: [item],
-        total: 1,
-      });
+      (conversationsRepository.findManyForUser as jest.Mock).mockResolvedValue({ conversations: [item], total: 1 });
 
       const result = await conversationsService.getMyConversations(buyerId, {});
 
-      expect(result.items[0].lastMessage).toEqual(
-        expect.objectContaining({
-          body: '',
-          imageUrl: null,
-          audioUrl: null,
-          fileUrl: null,
-          fileName: null,
-          fileMimeType: null,
-          fileSize: null,
-          deletedAt,
-        })
-      );
+      expect(result.items[0].lastMessage).toEqual(expect.objectContaining({
+        body: '', imageUrl: null, audioUrl: null, fileUrl: null,
+        fileName: null, fileMimeType: null, fileSize: null, deletedAt,
+      }));
     });
 
     it('decorates the current page from one batch of blocked ids', async () => {
@@ -491,10 +442,7 @@ describe('conversationsService', () => {
     });
 
     it('passes search, unread, and source filters explicitly to the repository', async () => {
-      (conversationsRepository.findManyForUser as jest.Mock).mockResolvedValue({
-        conversations: [],
-        total: 0,
-      });
+      (conversationsRepository.findManyForUser as jest.Mock).mockResolvedValue({ conversations: [], total: 0 });
 
       await conversationsService.getMyConversations(buyerId, {
         q: 'دراجة',
@@ -540,9 +488,9 @@ describe('conversationsService', () => {
     it('throws NotFoundError when the conversation does not exist', async () => {
       (conversationsRepository.findByIdForUser as jest.Mock).mockResolvedValue(null);
 
-      await expect(
-        conversationsService.sendMessage(buyerId, 'conv-1', { body: 'Hi' })
-      ).rejects.toThrow(NotFoundError);
+      await expect(conversationsService.sendMessage(buyerId, 'conv-1', { body: 'Hi' })).rejects.toThrow(
+        NotFoundError
+      );
     });
 
     it('throws ForbiddenError when the caller is not a party to the conversation', async () => {
@@ -558,9 +506,7 @@ describe('conversationsService', () => {
       (conversationsRepository.findByIdForUser as jest.Mock).mockResolvedValue(mockConversation);
 
       await expect(
-        conversationsService.sendMessage(buyerId, 'conv-1', {
-          body: 'Please use Western Union only',
-        })
+        conversationsService.sendMessage(buyerId, 'conv-1', { body: 'Please use Western Union only' })
       ).rejects.toThrow(BadRequestError);
       expect(messagesRepository.create).not.toHaveBeenCalled();
     });
@@ -570,12 +516,7 @@ describe('conversationsService', () => {
       (conversationsRepository.findByIdForUser as jest.Mock).mockResolvedValue(mockConversation);
       (messagesRepository.findBySenderAndOperationId as jest.Mock).mockResolvedValue(existing);
 
-      const result = await conversationsService.sendMessage(
-        buyerId,
-        'conv-1',
-        { body: 'Hi' },
-        'op-1'
-      );
+      const result = await conversationsService.sendMessage(buyerId, 'conv-1', { body: 'Hi' }, 'op-1');
 
       expect(result).toBe(existing);
       expect(messagesRepository.create).not.toHaveBeenCalled();
@@ -586,12 +527,7 @@ describe('conversationsService', () => {
       (conversationsRepository.findByIdForUser as jest.Mock).mockResolvedValue(mockConversation);
       (messagesRepository.findBySenderAndOperationId as jest.Mock).mockResolvedValue(existing);
 
-      const result = await conversationsService.sendMessage(
-        buyerId,
-        'conv-1',
-        { body: 'Reply', replyToMessageId: 'deleted-parent' },
-        'op-1'
-      );
+      const result = await conversationsService.sendMessage(buyerId, 'conv-1', { body: 'Reply', replyToMessageId: 'deleted-parent' }, 'op-1');
 
       expect(result).toBe(existing);
       expect(messagesRepository.findById).not.toHaveBeenCalled();
@@ -622,12 +558,7 @@ describe('conversationsService', () => {
         .mockResolvedValueOnce(existing);
 
       try {
-        const result = await conversationsService.sendMessage(
-          buyerId,
-          'conv-1',
-          { body: 'Reply' },
-          opId
-        );
+        const result = await conversationsService.sendMessage(buyerId, 'conv-1', { body: 'Reply' }, opId);
 
         expect(result.replyToMessage).toMatchObject({ id: 'parent-deleted', body: '' });
         expect(result.replyToMessage?.body ?? '').not.toContain('private text');
@@ -640,70 +571,29 @@ describe('conversationsService', () => {
 
     it('validates and persists the reply target for a new message', async () => {
       (conversationsRepository.findByIdForUser as jest.Mock).mockResolvedValue(mockConversation);
-      (messagesRepository.findById as jest.Mock).mockResolvedValue({
-        id: 'parent-1',
-        conversationId: 'conv-1',
-        deletedAt: null,
-      });
+      (messagesRepository.findById as jest.Mock).mockResolvedValue({ id: 'parent-1', conversationId: 'conv-1', deletedAt: null });
       (messagesRepository.create as jest.Mock).mockResolvedValue(mockMessage);
 
-      await conversationsService.sendMessage(buyerId, 'conv-1', {
-        body: 'Reply',
-        replyToMessageId: 'parent-1',
-      });
+      await conversationsService.sendMessage(buyerId, 'conv-1', { body: 'Reply', replyToMessageId: 'parent-1' });
 
-      expect(messagesRepository.create).toHaveBeenCalledWith(
-        'conv-1',
-        buyerId,
-        'Reply',
-        null,
-        null,
-        null,
-        null,
-        'parent-1'
-      );
+      expect(messagesRepository.create).toHaveBeenCalledWith('conv-1', buyerId, 'Reply', null, null, null, null, 'parent-1');
     });
 
     it('sends without the quote when the reply target was deleted in the meantime', async () => {
       (conversationsRepository.findByIdForUser as jest.Mock).mockResolvedValue(mockConversation);
-      (messagesRepository.findById as jest.Mock).mockResolvedValue({
-        id: 'parent-1',
-        conversationId: 'conv-1',
-        deletedAt: new Date(),
-      });
+      (messagesRepository.findById as jest.Mock).mockResolvedValue({ id: 'parent-1', conversationId: 'conv-1', deletedAt: new Date() });
       (messagesRepository.create as jest.Mock).mockResolvedValue(mockMessage);
 
-      await conversationsService.sendMessage(buyerId, 'conv-1', {
-        body: 'Reply',
-        replyToMessageId: 'parent-1',
-      });
+      await conversationsService.sendMessage(buyerId, 'conv-1', { body: 'Reply', replyToMessageId: 'parent-1' });
 
-      expect(messagesRepository.create).toHaveBeenCalledWith(
-        'conv-1',
-        buyerId,
-        'Reply',
-        null,
-        null,
-        null,
-        null,
-        null
-      );
+      expect(messagesRepository.create).toHaveBeenCalledWith('conv-1', buyerId, 'Reply', null, null, null, null, null);
     });
 
     it('rejects a reply target from another conversation', async () => {
       (conversationsRepository.findByIdForUser as jest.Mock).mockResolvedValue(mockConversation);
-      (messagesRepository.findById as jest.Mock).mockResolvedValue({
-        id: 'parent-1',
-        conversationId: 'another-conversation',
-        deletedAt: null,
-      });
+      (messagesRepository.findById as jest.Mock).mockResolvedValue({ id: 'parent-1', conversationId: 'another-conversation', deletedAt: null });
 
-      await expect(
-        conversationsService.sendMessage(buyerId, 'conv-1', {
-          body: 'Reply',
-          replyToMessageId: 'parent-1',
-        })
-      ).rejects.toThrow(BadRequestError);
+      await expect(conversationsService.sendMessage(buyerId, 'conv-1', { body: 'Reply', replyToMessageId: 'parent-1' })).rejects.toThrow(BadRequestError);
       expect(messagesRepository.create).not.toHaveBeenCalled();
     });
 
@@ -711,10 +601,7 @@ describe('conversationsService', () => {
       (conversationsRepository.findByIdForUser as jest.Mock).mockResolvedValue(mockConversation);
 
       await expect(
-        conversationsService.sendMessage(buyerId, 'conv-1', {
-          body: 'x'.repeat(2001),
-          imageUrl: 'https://media.example/image',
-        })
+        conversationsService.sendMessage(buyerId, 'conv-1', { body: 'x'.repeat(2001), imageUrl: 'https://media.example/image' }),
       ).rejects.toThrow(BadRequestError);
       expect(messagesRepository.create).not.toHaveBeenCalled();
     });
@@ -725,27 +612,18 @@ describe('conversationsService', () => {
 
       const result = await conversationsService.sendMessage(buyerId, 'conv-1', { body: 'Hi' });
 
-      expect(messagesRepository.create).toHaveBeenCalledWith(
-        'conv-1',
-        buyerId,
-        'Hi',
-        null,
-        null,
-        null,
-        null,
-        null
-      );
+      expect(messagesRepository.create).toHaveBeenCalledWith('conv-1', buyerId, 'Hi', null, null, null, null, null);
       // messagesRepository.create updates Conversation.updatedAt in the same transaction.
       expect(result).toEqual(mockMessage);
 
       const { publishNotificationEvent } = require('../../src/shared/realtime/notificationStream');
       expect(publishNotificationEvent).toHaveBeenCalledWith(
         sellerId,
-        expect.objectContaining({ type: 'message:new', conversationId: 'conv-1' })
+        expect.objectContaining({ type: 'message:new', conversationId: 'conv-1' }),
       );
       expect(publishNotificationEvent).toHaveBeenCalledWith(
         buyerId,
-        expect.objectContaining({ type: 'message:new', conversationId: 'conv-1' })
+        expect.objectContaining({ type: 'message:new', conversationId: 'conv-1' }),
       );
     });
 
@@ -789,9 +667,9 @@ describe('conversationsService', () => {
       (conversationsRepository.findByIdForUser as jest.Mock).mockResolvedValue(mockConversation);
       (blockedUsersService.isBlockedEitherDirection as jest.Mock).mockResolvedValue(true);
 
-      await expect(
-        conversationsService.sendMessage(buyerId, 'conv-1', { body: 'Hi' })
-      ).rejects.toThrow(ForbiddenError);
+      await expect(conversationsService.sendMessage(buyerId, 'conv-1', { body: 'Hi' })).rejects.toThrow(
+        ForbiddenError
+      );
       expect(blockedUsersService.isBlockedEitherDirection).toHaveBeenCalledWith(buyerId, sellerId);
       expect(messagesRepository.create).not.toHaveBeenCalled();
     });
@@ -800,61 +678,27 @@ describe('conversationsService', () => {
   describe('setMessageReaction', () => {
     it('persists an idempotent reaction and publishes exact counts to both participants', async () => {
       (conversationsRepository.findByIdForUser as jest.Mock).mockResolvedValue(mockConversation);
-      (messagesRepository.findById as jest.Mock).mockResolvedValue({
-        id: 'msg-1',
-        conversationId: 'conv-1',
-        deletedAt: null,
-      });
+      (messagesRepository.findById as jest.Mock).mockResolvedValue({ id: 'msg-1', conversationId: 'conv-1', deletedAt: null });
       (messagesRepository.findManyReactions as jest.Mock).mockResolvedValue([
         { userId: buyerId, emoji: '❤️' },
         { userId: sellerId, emoji: '❤️' },
         { userId: buyerId, emoji: '👍' },
       ]);
 
-      const result = await conversationsService.setMessageReaction(
-        buyerId,
-        'conv-1',
-        'msg-1',
-        '❤️',
-        true
-      );
+      const result = await conversationsService.setMessageReaction(buyerId, 'conv-1', 'msg-1', '❤️', true);
 
       expect(result).toEqual({ emoji: '❤️', count: 2, reactedByMe: true });
       expect(messagesRepository.setReaction).toHaveBeenCalledWith('msg-1', buyerId, '❤️', true);
       const { publishNotificationEvent } = require('../../src/shared/realtime/notificationStream');
-      expect(publishNotificationEvent).toHaveBeenCalledWith(
-        buyerId,
-        expect.objectContaining({
-          type: 'message:reaction',
-          messageId: 'msg-1',
-          emoji: '❤️',
-          count: 2,
-          reactedByMe: true,
-        })
-      );
-      expect(publishNotificationEvent).toHaveBeenCalledWith(
-        sellerId,
-        expect.objectContaining({
-          type: 'message:reaction',
-          messageId: 'msg-1',
-          emoji: '❤️',
-          count: 2,
-          reactedByMe: true,
-        })
-      );
+      expect(publishNotificationEvent).toHaveBeenCalledWith(buyerId, expect.objectContaining({ type: 'message:reaction', messageId: 'msg-1', emoji: '❤️', count: 2, reactedByMe: true }));
+      expect(publishNotificationEvent).toHaveBeenCalledWith(sellerId, expect.objectContaining({ type: 'message:reaction', messageId: 'msg-1', emoji: '❤️', count: 2, reactedByMe: true }));
     });
 
     it('rejects reactions on messages outside the conversation', async () => {
       (conversationsRepository.findByIdForUser as jest.Mock).mockResolvedValue(mockConversation);
-      (messagesRepository.findById as jest.Mock).mockResolvedValue({
-        id: 'msg-2',
-        conversationId: 'other-conversation',
-        deletedAt: null,
-      });
+      (messagesRepository.findById as jest.Mock).mockResolvedValue({ id: 'msg-2', conversationId: 'other-conversation', deletedAt: null });
 
-      await expect(
-        conversationsService.setMessageReaction(buyerId, 'conv-1', 'msg-2', '👍', true)
-      ).rejects.toThrow(NotFoundError);
+      await expect(conversationsService.setMessageReaction(buyerId, 'conv-1', 'msg-2', '👍', true)).rejects.toThrow(NotFoundError);
       expect(messagesRepository.setReaction).not.toHaveBeenCalled();
     });
   });
@@ -873,26 +717,19 @@ describe('conversationsService', () => {
     it('throws ForbiddenError when the caller is not a party to the conversation', async () => {
       (conversationsRepository.findByIdForUser as jest.Mock).mockResolvedValue(mockConversation);
 
-      await expect(conversationsService.getMessages('stranger-1', 'conv-1', {})).rejects.toThrow(
-        ForbiddenError
-      );
+      await expect(
+        conversationsService.getMessages('stranger-1', 'conv-1', {})
+      ).rejects.toThrow(ForbiddenError);
       expect(messagesRepository.findManyByConversationId).not.toHaveBeenCalled();
     });
 
     it('does not allow reading a conversation soft-deleted from this user inbox', async () => {
       (conversationsRepository.findByIdForUser as jest.Mock).mockResolvedValue({
         ...mockConversation,
-        mySettings: {
-          deletedAt: new Date(),
-          archivedAt: new Date(),
-          pinnedAt: null,
-          mutedUntil: null,
-        },
+        mySettings: { deletedAt: new Date(), archivedAt: new Date(), pinnedAt: null, mutedUntil: null },
       });
 
-      await expect(conversationsService.getMessages(buyerId, 'conv-1', {})).rejects.toThrow(
-        NotFoundError
-      );
+      await expect(conversationsService.getMessages(buyerId, 'conv-1', {})).rejects.toThrow(NotFoundError);
       expect(messagesRepository.findManyByConversationId).not.toHaveBeenCalled();
     });
 
@@ -911,37 +748,23 @@ describe('conversationsService', () => {
 
       const result = await conversationsService.getMessages(buyerId, 'conv-1', {});
 
-      expect(result.items).toEqual(
-        mockMessages.map(message => ({
-          ...message,
-          replyToMessage: null,
-          reactions: [],
-          isPinned: false,
-          isStarredByMe: false,
-        }))
-      );
+      expect(result.items).toEqual(mockMessages.map(message => ({ ...message, replyToMessage: null, reactions: [], isPinned: false, isStarredByMe: false })));
       expect(result.meta.limit).toBe(30);
       expect(result.meta.total).toBe(2);
       const { publishNotificationEvent } = require('../../src/shared/realtime/notificationStream');
       expect(publishNotificationEvent).toHaveBeenCalledWith(
         sellerId,
-        expect.objectContaining({
-          type: 'message:read',
-          conversationId: 'conv-1',
-          messageIds: ['msg-1'],
-        })
+        expect.objectContaining({ type: 'message:read', conversationId: 'conv-1', messageIds: ['msg-1'] }),
       );
     });
 
     it('commits read receipts before fetching the page so the response cannot return stale readAt', async () => {
       const calls: string[] = [];
       (conversationsRepository.findByIdForUser as jest.Mock).mockResolvedValue(mockConversation);
-      (messagesRepository.markReadForRecipientWithDetails as jest.Mock).mockImplementation(
-        async () => {
-          calls.push('mark-read');
-          return { count: 0, messageIds: [], readAt: null };
-        }
-      );
+      (messagesRepository.markReadForRecipientWithDetails as jest.Mock).mockImplementation(async () => {
+        calls.push('mark-read');
+        return { count: 0, messageIds: [], readAt: null };
+      });
       (messagesRepository.findManyByConversationId as jest.Mock).mockImplementation(async () => {
         calls.push('fetch-page');
         return { messages: [], total: 0, nextCursor: null };
@@ -959,31 +782,17 @@ describe('conversationsService', () => {
         total: 0,
         nextCursor: null,
       });
-      (messagesRepository.markReadForRecipientWithDetails as jest.Mock).mockResolvedValue({
-        count: 0,
-        messageIds: [],
-        readAt: null,
-      });
+      (messagesRepository.markReadForRecipientWithDetails as jest.Mock).mockResolvedValue({ count: 0, messageIds: [], readAt: null });
 
       await conversationsService.getMessages(buyerId, 'conv-1', {});
 
-      expect(messagesRepository.markReadForRecipientWithDetails).toHaveBeenCalledWith(
-        'conv-1',
-        buyerId
-      );
+      expect(messagesRepository.markReadForRecipientWithDetails).toHaveBeenCalledWith('conv-1', buyerId);
     });
 
     it('does not repeat read-receipt work when loading older cursor pages', async () => {
       (conversationsRepository.findByIdForUser as jest.Mock).mockResolvedValue(mockConversation);
-      (messagesRepository.findManyByConversationId as jest.Mock).mockResolvedValue({
-        messages: [],
-        total: null,
-        nextCursor: null,
-      });
-      await conversationsService.getMessages(buyerId, 'conv-1', {
-        before: 'cursor-token',
-        cursor: true,
-      });
+      (messagesRepository.findManyByConversationId as jest.Mock).mockResolvedValue({ messages: [], total: null, nextCursor: null });
+      await conversationsService.getMessages(buyerId, 'conv-1', { before: 'cursor-token', cursor: true });
       expect(messagesRepository.markReadForRecipientWithDetails).not.toHaveBeenCalled();
       const { notificationsService } = require('../../src/modules/engagement/notifications');
       expect(notificationsService.markConversationNotificationsRead).not.toHaveBeenCalled();
@@ -991,32 +800,18 @@ describe('conversationsService', () => {
 
     it('strips body from soft-deleted messages but leaves the other fields intact', async () => {
       const liveMessage = { id: 'msg-1', body: 'still here', deletedAt: null };
-      const deletedMessage = {
-        id: 'msg-2',
-        body: 'secret text',
-        deletedAt: new Date('2026-08-01'),
-      };
+      const deletedMessage = { id: 'msg-2', body: 'secret text', deletedAt: new Date('2026-08-01') };
       (conversationsRepository.findByIdForUser as jest.Mock).mockResolvedValue(mockConversation);
       (messagesRepository.findManyByConversationId as jest.Mock).mockResolvedValue({
         messages: [liveMessage, deletedMessage],
         total: 2,
         nextCursor: null,
       });
-      (messagesRepository.markReadForRecipientWithDetails as jest.Mock).mockResolvedValue({
-        count: 0,
-        messageIds: [],
-        readAt: null,
-      });
+      (messagesRepository.markReadForRecipientWithDetails as jest.Mock).mockResolvedValue({ count: 0, messageIds: [], readAt: null });
 
       const result = await conversationsService.getMessages(buyerId, 'conv-1', {});
 
-      expect(result.items[0]).toEqual({
-        ...liveMessage,
-        replyToMessage: null,
-        reactions: [],
-        isPinned: false,
-        isStarredByMe: false,
-      });
+      expect(result.items[0]).toEqual({ ...liveMessage, replyToMessage: null, reactions: [], isPinned: false, isStarredByMe: false });
       expect(result.items[1]).toEqual({
         ...deletedMessage,
         body: '',
@@ -1046,9 +841,9 @@ describe('conversationsService', () => {
     it('throws NotFoundError when the conversation does not exist', async () => {
       (conversationsRepository.findByIdForUser as jest.Mock).mockResolvedValue(null);
 
-      await expect(conversationsService.deleteMessage(buyerId, 'conv-1', 'msg-1')).rejects.toThrow(
-        NotFoundError
-      );
+      await expect(
+        conversationsService.deleteMessage(buyerId, 'conv-1', 'msg-1')
+      ).rejects.toThrow(NotFoundError);
     });
 
     it('throws ForbiddenError when the caller is not a party to the conversation', async () => {
@@ -1064,9 +859,9 @@ describe('conversationsService', () => {
       (conversationsRepository.findByIdForUser as jest.Mock).mockResolvedValue(mockConversation);
       (messagesRepository.findById as jest.Mock).mockResolvedValue(null);
 
-      await expect(conversationsService.deleteMessage(buyerId, 'conv-1', 'msg-1')).rejects.toThrow(
-        NotFoundError
-      );
+      await expect(
+        conversationsService.deleteMessage(buyerId, 'conv-1', 'msg-1')
+      ).rejects.toThrow(NotFoundError);
     });
 
     it('throws NotFoundError when the message belongs to a different conversation', async () => {
@@ -1076,18 +871,18 @@ describe('conversationsService', () => {
         conversationId: 'other-conv',
       });
 
-      await expect(conversationsService.deleteMessage(buyerId, 'conv-1', 'msg-1')).rejects.toThrow(
-        NotFoundError
-      );
+      await expect(
+        conversationsService.deleteMessage(buyerId, 'conv-1', 'msg-1')
+      ).rejects.toThrow(NotFoundError);
     });
 
     it('throws ForbiddenError when the caller is a party but not the sender', async () => {
       (conversationsRepository.findByIdForUser as jest.Mock).mockResolvedValue(mockConversation);
       (messagesRepository.findById as jest.Mock).mockResolvedValue(mockMessage); // sender is buyerId
 
-      await expect(conversationsService.deleteMessage(sellerId, 'conv-1', 'msg-1')).rejects.toThrow(
-        ForbiddenError
-      );
+      await expect(
+        conversationsService.deleteMessage(sellerId, 'conv-1', 'msg-1')
+      ).rejects.toThrow(ForbiddenError);
       expect(messagesRepository.softDelete).not.toHaveBeenCalled();
     });
 
@@ -1107,11 +902,7 @@ describe('conversationsService', () => {
     });
 
     it('is idempotent — calling delete on an already-deleted message does not call softDelete again', async () => {
-      const alreadyDeleted = {
-        ...mockMessage,
-        deletedAt: new Date('2026-08-01'),
-        body: 'old text',
-      };
+      const alreadyDeleted = { ...mockMessage, deletedAt: new Date('2026-08-01'), body: 'old text' };
       (conversationsRepository.findByIdForUser as jest.Mock).mockResolvedValue(mockConversation);
       (messagesRepository.findById as jest.Mock).mockResolvedValue(alreadyDeleted);
 

@@ -19,10 +19,8 @@ function isUnorderedPairUniqueViolation(error: unknown): boolean {
     // Some driver metadata can contain non-serializable values; the message
     // remains a useful fallback and this predicate must never mask the DB error.
   }
-  return (
-    (candidate.code === '23505' || candidate.code === 'P2010') &&
-    diagnosticParts.join(' ').includes('conversations_unordered_pair_key')
-  );
+  return (candidate.code === '23505' || candidate.code === 'P2010') &&
+    diagnosticParts.join(' ').includes('conversations_unordered_pair_key');
 }
 
 export type ConversationWithRelations = Prisma.ConversationGetPayload<{
@@ -288,16 +286,7 @@ export const conversationsRepository = {
       role?: 'buying' | 'selling';
     }
   ): Promise<{ conversations: ConversationListItem[]; total: number }> => {
-    const {
-      page = 1,
-      limit = 20,
-      includeArchived,
-      archivedOnly,
-      role,
-      q,
-      unreadOnly,
-      source,
-    } = query;
+    const { page = 1, limit = 20, includeArchived, archivedOnly, role, q, unreadOnly, source } = query;
     const { skip, take } = getPaginationParams(page, limit);
 
     const andFilters: Prisma.ConversationWhereInput[] = [];
@@ -476,9 +465,7 @@ export const messagesRepository = {
           replyToMessageId: replyToMessageId ?? null,
         },
         include: {
-          replyToMessage: {
-            select: { id: true, senderId: true, body: true, deletedAt: true, createdAt: true },
-          },
+          replyToMessage: { select: { id: true, senderId: true, body: true, deletedAt: true, createdAt: true } },
         },
       });
       // Only touch rows that are actually hidden: in the common case (both
@@ -509,9 +496,7 @@ export const messagesRepository = {
     prisma.message.findUnique({
       where: { senderId_clientOperationId: { senderId, clientOperationId } },
       include: {
-        replyToMessage: {
-          select: { id: true, senderId: true, body: true, deletedAt: true, createdAt: true },
-        },
+        replyToMessage: { select: { id: true, senderId: true, body: true, deletedAt: true, createdAt: true } },
       },
     }),
 
@@ -576,29 +561,17 @@ export const messagesRepository = {
   unstarMessage: (messageId: string, userId: string): Promise<void> =>
     prisma.messageStar.deleteMany({ where: { messageId, userId } }).then(() => undefined),
 
-  setReaction: (
-    messageId: string,
-    userId: string,
-    emoji: string,
-    active: boolean
-  ): Promise<void> =>
+  setReaction: (messageId: string, userId: string, emoji: string, active: boolean): Promise<void> =>
     active
-      ? prisma.messageReaction
-          .upsert({
-            where: { messageId_userId_emoji: { messageId, userId, emoji } },
-            create: { messageId, userId, emoji },
-            update: {},
-          })
-          .then(() => undefined)
-      : prisma.messageReaction
-          .deleteMany({ where: { messageId, userId, emoji } })
-          .then(() => undefined),
+      ? prisma.messageReaction.upsert({
+          where: { messageId_userId_emoji: { messageId, userId, emoji } },
+          create: { messageId, userId, emoji },
+          update: {},
+        }).then(() => undefined)
+      : prisma.messageReaction.deleteMany({ where: { messageId, userId, emoji } }).then(() => undefined),
 
   findManyReactions: (messageId: string) =>
-    prisma.messageReaction.findMany({
-      where: { messageId },
-      select: { userId: true, emoji: true },
-    }),
+    prisma.messageReaction.findMany({ where: { messageId }, select: { userId: true, emoji: true } }),
 
   findManyByConversationId: async (
     conversationId: string,
@@ -625,9 +598,7 @@ export const messagesRepository = {
       take: limit + 1,
       include: {
         pin: true,
-        replyToMessage: {
-          select: { id: true, senderId: true, body: true, deletedAt: true, createdAt: true },
-        },
+        replyToMessage: { select: { id: true, senderId: true, body: true, deletedAt: true, createdAt: true } },
         reactions: { select: { userId: true, emoji: true } },
         ...(viewerId ? { stars: { where: { userId: viewerId }, select: { userId: true } } } : {}),
       },

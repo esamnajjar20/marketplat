@@ -16,9 +16,7 @@ const mockUsers = new Map<string, { id: string; email: string }>();
 jest.mock('../../src/config/prisma', () => ({
   prisma: {
     user: {
-      findUnique: jest.fn(
-        async ({ where }: { where: { id: string } }) => mockUsers.get(where.id) ?? null
-      ),
+      findUnique: jest.fn(async ({ where }: { where: { id: string } }) => mockUsers.get(where.id) ?? null),
     },
   },
 }));
@@ -60,7 +58,7 @@ describe('sendSecurityAlert', () => {
     expect(emailService.sendSecurityAlertEmail).toHaveBeenCalledWith(
       user.email,
       'ACCOUNT_LOCKED',
-      expect.objectContaining({ ip: '1.2.3.4' })
+      expect.objectContaining({ ip: '1.2.3.4' }),
     );
   });
 
@@ -78,7 +76,7 @@ describe('sendSecurityAlert', () => {
     expect(emailService.sendSecurityAlertEmail).toHaveBeenCalledWith(
       user.email,
       'TOKEN_REUSE',
-      expect.objectContaining({ ip: '5.6.7.8', userAgent: 'jest-agent', sessionId: 'session-xyz' })
+      expect.objectContaining({ ip: '5.6.7.8', userAgent: 'jest-agent', sessionId: 'session-xyz' }),
     );
   });
 
@@ -88,23 +86,21 @@ describe('sendSecurityAlert', () => {
     expect(emailService.sendSecurityAlertEmail).not.toHaveBeenCalled();
     expect(logger.warn).toHaveBeenCalledWith(
       'Security alert: user not found for email notification',
-      { userId: 'nonexistent-user-id' }
+      { userId: 'nonexistent-user-id' },
     );
   });
 
   it('does not throw when emailService itself rejects — a failed notification must never block the security action that already happened', async () => {
-    (emailService.sendSecurityAlertEmail as jest.Mock).mockRejectedValueOnce(
-      new Error('SMTP down')
-    );
+    (emailService.sendSecurityAlertEmail as jest.Mock).mockRejectedValueOnce(new Error('SMTP down'));
     const user = await createTestUser({ email: `secalert-${Date.now()}@example.com` });
 
     await expect(
-      sendSecurityAlert({ userId: user.id, event: 'SUSPICIOUS_LOGIN' })
+      sendSecurityAlert({ userId: user.id, event: 'SUSPICIOUS_LOGIN' }),
     ).resolves.toBeUndefined();
 
     expect(logger.error).toHaveBeenCalledWith(
       'Failed to send security alert email',
-      expect.objectContaining({ err: expect.any(Error) })
+      expect.objectContaining({ err: expect.any(Error) }),
     );
   });
 
@@ -114,7 +110,7 @@ describe('sendSecurityAlert', () => {
 
     expect(logger.warn).toHaveBeenCalledWith(
       '[SECURITY ALERT] ACCOUNT_LOCKED',
-      expect.objectContaining({ userId: user.id, event: 'ACCOUNT_LOCKED' })
+      expect.objectContaining({ userId: user.id, event: 'ACCOUNT_LOCKED' }),
     );
   });
 
@@ -155,7 +151,7 @@ describe('sendSecurityAlert', () => {
         expect.objectContaining({
           method: 'POST',
           body: expect.stringContaining('"event":"ACCOUNT_LOCKED"'),
-        })
+        }),
       );
     });
 
@@ -171,7 +167,7 @@ describe('sendSecurityAlert', () => {
       const user = await createTestUser({ email: `secalert-${Date.now()}@example.com` });
 
       await expect(
-        sendAlertFresh({ userId: user.id, event: 'ACCOUNT_LOCKED' })
+        sendAlertFresh({ userId: user.id, event: 'ACCOUNT_LOCKED' }),
       ).resolves.toBeUndefined();
     });
 
@@ -198,7 +194,7 @@ describe('sendSecurityAlert', () => {
 
       expect(mockFetch).toHaveBeenCalledWith(
         'https://siem.example.com/ingest',
-        expect.objectContaining({ signal: expect.any(AbortSignal) })
+        expect.objectContaining({ signal: expect.any(AbortSignal) }),
       );
     });
   });

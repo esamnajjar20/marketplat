@@ -58,9 +58,7 @@ describe('appointmentsController', () => {
     });
 
     it('calls next(error) when the request body fails validation', async () => {
-      const req = mockRequest({
-        body: { scheduledStart: 'not-a-date', scheduledEnd: 'also-not-a-date' },
-      });
+      const req = mockRequest({ body: { scheduledStart: 'not-a-date', scheduledEnd: 'also-not-a-date' } });
       const res = mockResponse();
       const next = mockNext();
 
@@ -96,14 +94,7 @@ describe('appointmentsController', () => {
       const next = mockNext();
       (appointmentsService.getMyAppointments as jest.Mock).mockResolvedValue({
         items: [mockAppointment],
-        meta: {
-          total: 1,
-          page: 1,
-          limit: 20,
-          totalPages: 1,
-          hasNextPage: false,
-          hasPrevPage: false,
-        },
+        meta: { total: 1, page: 1, limit: 20, totalPages: 1, hasNextPage: false, hasPrevPage: false },
       });
 
       await appointmentsController.getMyAppointments(req, res, next);
@@ -190,10 +181,7 @@ describe('appointmentsController', () => {
 
   describe('getAvailability', () => {
     it('returns 200 with availability on success (no auth required)', async () => {
-      const req = mockRequest({
-        params: { providerId: 'provider-1' },
-        query: { date: '2026-08-03' },
-      });
+      const req = mockRequest({ params: { providerId: 'provider-1' }, query: { date: '2026-08-03' } });
       const res = mockResponse();
       const next = mockNext();
       const availability = { date: '2026-08-03', available: true, freeRanges: [] };
@@ -210,10 +198,7 @@ describe('appointmentsController', () => {
     });
 
     it('calls next(error) for a malformed date', async () => {
-      const req = mockRequest({
-        params: { providerId: 'provider-1' },
-        query: { date: 'not-a-date' },
-      });
+      const req = mockRequest({ params: { providerId: 'provider-1' }, query: { date: 'not-a-date' } });
       const res = mockResponse();
       const next = mockNext();
 
@@ -224,10 +209,7 @@ describe('appointmentsController', () => {
     });
 
     it('calls next(error) when the service throws NotFoundError', async () => {
-      const req = mockRequest({
-        params: { providerId: 'provider-1' },
-        query: { date: '2026-08-03' },
-      });
+      const req = mockRequest({ params: { providerId: 'provider-1' }, query: { date: '2026-08-03' } });
       const res = mockResponse();
       const next = mockNext();
       (appointmentsService.getAvailability as jest.Mock).mockRejectedValue(

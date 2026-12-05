@@ -15,9 +15,7 @@ describe('userCache', () => {
   afterEach(() => jest.restoreAllMocks());
 
   it('get returns parsed cached user', async () => {
-    jest
-      .spyOn(redis, 'get')
-      .mockResolvedValue(JSON.stringify({ id: 'u1', role: 'USER', isActive: true }));
+    jest.spyOn(redis, 'get').mockResolvedValue(JSON.stringify({ id: 'u1', role: 'USER', isActive: true }));
     const result = await userCache.get('u1');
     expect(result?.role).toBe('USER');
   });
@@ -30,9 +28,7 @@ describe('userCache', () => {
 
   it('set swallows redis errors', async () => {
     jest.spyOn(redis, 'setex').mockRejectedValue(new Error('redis down'));
-    await expect(
-      userCache.set({ id: 'u1', role: 'USER', isActive: true })
-    ).resolves.toBeUndefined();
+    await expect(userCache.set({ id: 'u1', role: 'USER', isActive: true })).resolves.toBeUndefined();
   });
 
   it('invalidate deletes cache key', async () => {

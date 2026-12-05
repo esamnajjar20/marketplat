@@ -1,5 +1,8 @@
 import { Prisma } from '@prisma/client';
-import { runWithQueryTimeout, AnalyticsQueryTimeoutError } from '../../src/shared/db/queryTimeout';
+import {
+  runWithQueryTimeout,
+  AnalyticsQueryTimeoutError,
+} from '../../src/shared/db/queryTimeout';
 import { prisma } from '../../src/config/prisma';
 
 jest.mock('../../src/config/prisma', () => ({
@@ -14,7 +17,7 @@ describe('runWithQueryTimeout', () => {
   it('runs fn inside a transaction after setting statement_timeout', async () => {
     const executeRaw = jest.fn().mockResolvedValue(undefined);
     const queryResult = { ok: true };
-    (prisma.$transaction as jest.Mock).mockImplementation(async cb => {
+    (prisma.$transaction as jest.Mock).mockImplementation(async (cb) => {
       const tx = { $executeRawUnsafe: executeRaw };
       return cb(tx);
     });
@@ -26,7 +29,7 @@ describe('runWithQueryTimeout', () => {
 
   it('clamps non-finite timeout to default 10000', async () => {
     const executeRaw = jest.fn().mockResolvedValue(undefined);
-    (prisma.$transaction as jest.Mock).mockImplementation(async cb => {
+    (prisma.$transaction as jest.Mock).mockImplementation(async (cb) => {
       await cb({ $executeRawUnsafe: executeRaw });
       return null;
     });
@@ -43,7 +46,7 @@ describe('runWithQueryTimeout', () => {
     (prisma.$transaction as jest.Mock).mockRejectedValue(err);
 
     await expect(runWithQueryTimeout(async () => null, 1000)).rejects.toBeInstanceOf(
-      AnalyticsQueryTimeoutError
+      AnalyticsQueryTimeoutError,
     );
   });
 

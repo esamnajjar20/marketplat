@@ -16,10 +16,12 @@ const DEFAULT_METRICS_URL = 'http://127.0.0.1:5000/metrics';
 const REQUEST_TIMEOUT_MS = 10_000;
 const TOP_ROUTES = 15;
 
-const unescapeLabel = (value: string): string =>
-  value.replace(/\\n/g, '\n').replace(/\\"/g, '"').replace(/\\\\/g, '\\');
+const unescapeLabel = (value: string): string => value
+  .replace(/\\n/g, '\n')
+  .replace(/\\"/g, '"')
+  .replace(/\\\\/g, '\\');
 
-const parseLabels = (source: string | any[]): string | any[] => {
+const parseLabels = (source: string|any[]): string|any[] => {
   const labels = {};
   if (!source) return labels;
   const body = source.slice(1, -1);
@@ -33,17 +35,14 @@ const parseMetrics = (text: string): string => {
   const samples = [];
   for (const line of text.split(/\r?\n/)) {
     if (!line || line.startsWith('#')) continue;
-    const match = line.match(
-      /^([a-zA-Z_:][a-zA-Z0-9_:]*)(\{.*\})?\s+([-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?|NaN|[+-]?Inf)(?:\s+\d+)?$/
-    );
+    const match = line.match(/^([a-zA-Z_:][a-zA-Z0-9_:]*)(\{.*\})?\s+([-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?|NaN|[+-]?Inf)(?:\s+\d+)?$/);
     if (!match) continue;
     const rawValue = match[3];
-    const value =
-      rawValue === '+Inf' || rawValue === 'Inf'
-        ? Number.POSITIVE_INFINITY
-        : rawValue === '-Inf'
-          ? Number.NEGATIVE_INFINITY
-          : Number(rawValue);
+    const value = rawValue === '+Inf' || rawValue === 'Inf'
+      ? Number.POSITIVE_INFINITY
+      : rawValue === '-Inf'
+        ? Number.NEGATIVE_INFINITY
+        : Number(rawValue);
     if (Number.isNaN(value)) continue;
     samples.push({ name: match[1], labels: parseLabels(match[2]), value });
   }
@@ -101,9 +100,7 @@ try {
   process.exit(1);
 }
 if (!response.ok) {
-  process.stderr.write(
-    `Metrics endpoint returned HTTP ${response.status}. Check METRICS_URL and METRICS_TOKEN.\n`
-  );
+  process.stderr.write(`Metrics endpoint returned HTTP ${response.status}. Check METRICS_URL and METRICS_TOKEN.\n`);
   process.exit(1);
 }
 
@@ -116,8 +113,7 @@ if (!samples.length) {
 const routes = new Map();
 const slowQueries = new Map();
 const repeatedShapes = new Map();
-const routeKey = (labels: { method: any; route: any }): { method: any; route: any } =>
-  `${labels.method || 'OTHER'} ${labels.route || 'unmatched'}`;
+const routeKey = (labels: { method: any; route: any; }): { method: any; route: any; } => `${labels.method || 'OTHER'} ${labels.route || 'unmatched'}`;
 const getRoute = (labels: any): {} => {
   const key = routeKey(labels);
   if (!routes.has(key)) {
@@ -143,8 +139,9 @@ for (const sample of samples) {
   } else if (name === 'prisma_queries_per_http_request_sum') {
     getRoute(labels).querySum += value;
   } else if (name === 'prisma_queries_per_http_request_bucket') {
-    const bound =
-      labels.le === '+Inf' || labels.le === 'Inf' ? Number.POSITIVE_INFINITY : Number(labels.le);
+    const bound = labels.le === '+Inf' || labels.le === 'Inf'
+      ? Number.POSITIVE_INFINITY
+      : Number(labels.le);
     if (Number.isFinite(bound) || bound === Number.POSITIVE_INFINITY) {
       getRoute(labels).queryBuckets.push({ bound, count: value });
     }
@@ -153,8 +150,9 @@ for (const sample of samples) {
   } else if (name === 'prisma_query_time_per_http_request_seconds_sum') {
     getRoute(labels).dbTimeSum += value;
   } else if (name === 'prisma_query_time_per_http_request_seconds_bucket') {
-    const bound =
-      labels.le === '+Inf' || labels.le === 'Inf' ? Number.POSITIVE_INFINITY : Number(labels.le);
+    const bound = labels.le === '+Inf' || labels.le === 'Inf'
+      ? Number.POSITIVE_INFINITY
+      : Number(labels.le);
     if (Number.isFinite(bound) || bound === Number.POSITIVE_INFINITY) {
       getRoute(labels).dbTimeBuckets.push({ bound, count: value });
     }
@@ -174,17 +172,14 @@ const rankedRoutes = [...routes.values()]
     averageQueries: route.queryCount > 0 ? route.querySum / route.queryCount : null,
     p95Queries: percentileFromCumulativeBuckets(route.queryBuckets, route.queryCount, 0.95),
     averageDbMs: route.dbTimeCount > 0 ? (route.dbTimeSum / route.dbTimeCount) * 1000 : null,
-    p95DbMs:
-      percentileFromCumulativeBuckets(route.dbTimeBuckets, route.dbTimeCount, 0.95) === null
-        ? null
-        : percentileFromCumulativeBuckets(route.dbTimeBuckets, route.dbTimeCount, 0.95) * 1000,
+    p95DbMs: percentileFromCumulativeBuckets(route.dbTimeBuckets, route.dbTimeCount, 0.95) === null
+      ? null
+      : percentileFromCumulativeBuckets(route.dbTimeBuckets, route.dbTimeCount, 0.95) * 1000,
   }))
   .sort((a, b) => (b.averageDbMs ?? 0) - (a.averageDbMs ?? 0))
   .slice(0, TOP_ROUTES);
 
-const format = (
-  value: { toFixed: (arg0: number) => number | null | undefined } | null | undefined
-): number | null | undefined => (value === null || value === undefined ? 'n/a' : value.toFixed(2));
+const format = (value: { toFixed: (arg0: number) => number|null|undefined; }|null|undefined): number|null|undefined => value === null || value === undefined ? 'n/a' : value.toFixed(2);
 process.stdout.write(`Prisma route profile (${url.origin}${url.pathname})\n`);
 process.stdout.write('Ranked by average cumulative Prisma-operation time per HTTP request.\n\n');
 if (!rankedRoutes.length) {
@@ -193,9 +188,7 @@ if (!rankedRoutes.length) {
   process.stdout.write('Route | Requests | Avg ops | P95 ops | Avg DB ms | P95 DB ms\n');
   process.stdout.write('--- | ---: | ---: | ---: | ---: | ---:\n');
   rankedRoutes.forEach((route, index) => {
-    process.stdout.write(
-      `${index + 1}. ${route.key} | ${route.requests} | ${format(route.averageQueries)} | ${format(route.p95Queries)} | ${format(route.averageDbMs)} | ${format(route.p95DbMs)}\n`
-    );
+    process.stdout.write(`${index + 1}. ${route.key} | ${route.requests} | ${format(route.averageQueries)} | ${format(route.p95Queries)} | ${format(route.averageDbMs)} | ${format(route.p95DbMs)}\n`);
   });
 }
 
@@ -211,6 +204,4 @@ if (topSlow.length) {
   for (const [key, count] of topSlow) process.stdout.write(`- ${key}: ${count}\n`);
 }
 
-process.stdout.write(
-  '\nNote: Prisma operation timing is application-side and is not a substitute for PostgreSQL EXPLAIN (ANALYZE, BUFFERS) or pg_stat_statements.\n'
-);
+process.stdout.write('\nNote: Prisma operation timing is application-side and is not a substitute for PostgreSQL EXPLAIN (ANALYZE, BUFFERS) or pg_stat_statements.\n');

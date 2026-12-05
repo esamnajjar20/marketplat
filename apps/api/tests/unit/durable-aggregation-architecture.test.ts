@@ -3,10 +3,7 @@ import { join } from 'node:path';
 
 describe('durable aggregate queue migration', () => {
   const migration = readFileSync(
-    join(
-      __dirname,
-      '../../prisma/migrations/20261130230000_add_durable_aggregate_queue/migration.sql'
-    ),
+    join(__dirname, '../../prisma/migrations/20261130230000_add_durable_aggregate_queue/migration.sql'),
     'utf8'
   );
 

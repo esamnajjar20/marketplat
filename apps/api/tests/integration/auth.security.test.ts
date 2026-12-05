@@ -5,17 +5,20 @@ import { redis } from '../../src/config/redis';
 import { hashToken } from '../../src/shared/locks/refreshLock';
 import { verifyRefreshToken } from '../../src/shared/auth/jwt';
 
+
 /** Superagent drops Secure cookies on http:// — re-attach from Set-Cookie. */
 function cookiePairsFrom(res: { headers: { [key: string]: unknown } }, names?: string[]): string {
   const raw = res.headers['set-cookie'] as string[] | undefined;
   if (!raw?.length) return '';
   return raw
-    .map(c => c.split(';')[0])
-    .filter(pair => !names || names.some(n => pair.startsWith(`${n}=`)))
+    .map((c) => c.split(';')[0])
+    .filter((pair) => !names || names.some((n) => pair.startsWith(`${n}=`)))
     .join('; ');
 }
 
+
 describe('Auth Security', () => {
+
   /**
    * refreshToken now lives exclusively in an httpOnly
    * cookie — request(app) alone does not persist cookies between
@@ -36,7 +39,7 @@ describe('Auth Security', () => {
 
       expect(registerRes.status).toBe(201);
       const registerCookies = registerRes.headers['set-cookie'] as unknown as string[];
-      const originalRefreshCookie = registerCookies.find(c => c.startsWith('refreshToken='));
+      const originalRefreshCookie = registerCookies.find((c) => c.startsWith('refreshToken='));
       expect(originalRefreshCookie).toBeDefined();
       const csrfToken = registerRes.body.data.csrfToken as string;
       const cookies = cookiePairsFrom(registerRes, ['refreshToken', 'csrfToken']);
@@ -55,7 +58,7 @@ describe('Auth Security', () => {
 
       // New refresh token cookie must be different from the old one (rotation).
       const refreshCookies = refreshRes.headers['set-cookie'] as unknown as string[];
-      const rotatedRefreshCookie = refreshCookies.find(c => c.startsWith('refreshToken='));
+      const rotatedRefreshCookie = refreshCookies.find((c) => c.startsWith('refreshToken='));
       expect(rotatedRefreshCookie).toBeDefined();
       expect(rotatedRefreshCookie).not.toBe(originalRefreshCookie);
     });
@@ -75,7 +78,7 @@ describe('Auth Security', () => {
           city: 'الرياض',
         });
       const cookies = registerRes.headers['set-cookie'] as unknown as string[];
-      const staleRefreshCookie = cookies.find(c => c.startsWith('refreshToken='))!.split(';')[0];
+      const staleRefreshCookie = cookies.find((c) => c.startsWith('refreshToken='))!.split(';')[0];
       const staleToken = decodeURIComponent(staleRefreshCookie.slice('refreshToken='.length));
       const payload = verifyRefreshToken(staleToken);
 
@@ -206,9 +209,8 @@ describe('Auth Security', () => {
         .get('/api/v1/auth/sessions')
         .set('Authorization', `Bearer ${firstAccessToken}`)
         .expect(200);
-      const secondSession = (
-        sessions.body.data as Array<{ sessionId: string; isCurrent: boolean }>
-      ).find(session => !session.isCurrent);
+      const secondSession = (sessions.body.data as Array<{ sessionId: string; isCurrent: boolean }>)
+        .find(session => !session.isCurrent);
       expect(secondSession).toBeDefined();
 
       await request(app)
@@ -230,6 +232,7 @@ describe('Auth Security', () => {
 });
 
 describe('Role-based Authorization', () => {
+
   describe('Admin endpoints reject regular users', () => {
     it('GET /api/v1/admin/ads returns 403 for USER role', async () => {
       const user = await createTestUser();
@@ -320,13 +323,7 @@ describe('CSRF protection on a real, non-exempt route (regression guard)', () =>
       .post('/api/v1/ads')
       .set('Cookie', cookies)
       .set('Authorization', `Bearer ${accessToken}`)
-      .send({
-        title: 'Should be rejected before validation',
-        description: 'x',
-        categoryId: 'x',
-        city: 'غزة',
-        price: 1,
-      });
+      .send({ title: 'Should be rejected before validation', description: 'x', categoryId: 'x', city: 'غزة', price: 1 });
 
     expect(res.status).toBe(403);
   });

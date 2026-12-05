@@ -29,12 +29,8 @@ async function invalidateRecipients(
   const unique = Array.from(new Set(userIds));
   for (let offset = 0; offset < unique.length; offset += CACHE_BATCH_SIZE) {
     const batch = unique.slice(offset, offset + CACHE_BATCH_SIZE);
-    const results = await Promise.allSettled(
-      batch.map(userId => unreadNotificationsCache.invalidate(userId, { strict }))
-    );
-    const failed = results.filter(
-      (result): result is PromiseRejectedResult => result.status === 'rejected'
-    );
+    const results = await Promise.allSettled(batch.map(userId => unreadNotificationsCache.invalidate(userId, { strict })));
+    const failed = results.filter((result): result is PromiseRejectedResult => result.status === 'rejected');
     if (failed.length > 0) {
       logger.warn(`${label}: unread notification cache invalidation partially failed`, {
         batchSize: batch.length,
@@ -42,13 +38,8 @@ async function invalidateRecipients(
       });
       if (strict) {
         const firstFailure = failed[0]?.reason;
-        const detail =
-          firstFailure instanceof Error
-            ? firstFailure.message
-            : String(firstFailure ?? 'unknown error');
-        throw new Error(
-          `${label}: unread notification cache invalidation failed for ${failed.length} recipient(s): ${detail}`
-        );
+        const detail = firstFailure instanceof Error ? firstFailure.message : String(firstFailure ?? 'unknown error');
+        throw new Error(`${label}: unread notification cache invalidation failed for ${failed.length} recipient(s): ${detail}`);
       }
     }
   }
@@ -67,11 +58,7 @@ export async function publishCreatedNotifications(
   if (records.length === 0) return;
 
   const strict = options.strictDelivery === true;
-  await invalidateRecipients(
-    records.map(record => record.userId),
-    label,
-    strict
-  );
+  await invalidateRecipients(records.map(record => record.userId), label, strict);
   for (const record of records) maybeScheduleEmailFallback(record.userId, record.type);
 
   for (let offset = 0; offset < records.length; offset += EVENT_BATCH_SIZE) {
@@ -115,9 +102,7 @@ export async function publishNotificationStateChanges(input: {
   label?: string;
 }): Promise<void> {
   const label = input.label ?? 'notifications';
-  const userIds = Array.from(
-    new Set(input.userIds.filter(userId => typeof userId === 'string' && userId.length > 0))
-  );
+  const userIds = Array.from(new Set(input.userIds.filter(userId => typeof userId === 'string' && userId.length > 0)));
   if (userIds.length === 0) return;
 
   const STATE_BATCH_SIZE = 500;

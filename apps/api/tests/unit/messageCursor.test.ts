@@ -9,10 +9,6 @@ describe('messageCursor', () => {
 
   it('rejects malformed cursors', () => {
     expect(decodeMessageCursor('not-a-cursor')).toBeNull();
-    expect(
-      decodeMessageCursor(
-        Buffer.from(JSON.stringify({ id: 'x', createdAt: 'bad' })).toString('base64url')
-      )
-    ).toBeNull();
+    expect(decodeMessageCursor(Buffer.from(JSON.stringify({ id: 'x', createdAt: 'bad' })).toString('base64url'))).toBeNull();
   });
 });

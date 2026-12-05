@@ -47,12 +47,12 @@ describe('recommendations cache (RECS-CACHE-01)', () => {
     expect(recommendationsCacheKey({ limit: 8, city: 'غزة' }, null)).not.toBe(base);
     expect(recommendationsCacheKey({ limit: 9 }, null)).not.toBe(base);
     expect(recommendationsCacheKey({ limit: 8, excludeAdId: 'x' }, null)).not.toBe(base);
-    expect(
-      recommendationsCacheKey({ limit: 8, type: 'service', serviceTypeId: 'st-1' }, null)
-    ).not.toBe(recommendationsCacheKey({ limit: 8, type: 'service' }, null));
-    expect(
-      recommendationsCacheKey({ limit: 8, type: 'service', serviceTypeId: 'st-1' }, null)
-    ).not.toBe(recommendationsCacheKey({ limit: 8, type: 'service', serviceTypeId: 'st-2' }, null));
+    expect(recommendationsCacheKey({ limit: 8, type: 'service', serviceTypeId: 'st-1' }, null)).not.toBe(
+      recommendationsCacheKey({ limit: 8, type: 'service' }, null),
+    );
+    expect(recommendationsCacheKey({ limit: 8, type: 'service', serviceTypeId: 'st-1' }, null)).not.toBe(
+      recommendationsCacheKey({ limit: 8, type: 'service', serviceTypeId: 'st-2' }, null),
+    );
   });
 
   it('rounds coordinates and hands the SAME normalized query to the builder', async () => {
@@ -95,18 +95,8 @@ describe('recommendations cache (RECS-CACHE-01)', () => {
       .mockResolvedValueOnce({ ads: null, products: [], services: [] })
       .mockResolvedValueOnce({ ads: [{ id: 'a' }], products: [], services: [] });
     const complete = (v: { ads: unknown }) => v.ads !== null;
-    const first = await getCachedRecommendations(
-      { type: 'mixed', limit: 3 },
-      null,
-      build,
-      complete
-    );
-    const second = await getCachedRecommendations(
-      { type: 'mixed', limit: 3 },
-      null,
-      build,
-      complete
-    );
+    const first = await getCachedRecommendations({ type: 'mixed', limit: 3 }, null, build, complete);
+    const second = await getCachedRecommendations({ type: 'mixed', limit: 3 }, null, build, complete);
     expect(first.value.ads).toBeNull();
     expect(second.value.ads).toEqual([{ id: 'a' }]);
     expect(build).toHaveBeenCalledTimes(2);
@@ -114,7 +104,7 @@ describe('recommendations cache (RECS-CACHE-01)', () => {
 
   it('mixed and single-type entries never collide', () => {
     expect(recommendationsCacheKey({ type: 'mixed', limit: 3 }, null)).not.toBe(
-      recommendationsCacheKey({ limit: 3 }, null)
+      recommendationsCacheKey({ limit: 3 }, null),
     );
   });
 });

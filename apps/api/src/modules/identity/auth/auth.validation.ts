@@ -1,10 +1,5 @@
 import { z } from 'zod';
-import {
-  emailSchema,
-  loginCredentialsSchema,
-  passwordSchema,
-  registerBodySchema,
-} from '@marketplat/contracts';
+import { emailSchema, loginCredentialsSchema, passwordSchema, registerBodySchema } from '@marketplat/contracts';
 
 /** Runtime request validation is sourced from @marketplat/contracts. */
 export const registerSchema = z.object({ body: registerBodySchema });
@@ -58,6 +53,7 @@ export const resetPasswordSchema = z.object({
 
 export type ForgotPasswordInput = z.infer<typeof forgotPasswordSchema>['body'];
 export type ResetPasswordInput = z.infer<typeof resetPasswordSchema>['body'];
+
 
 /** Start a Google step-up flow for deleting an authenticated native account. */
 export const mobileGoogleDeleteStartSchema = z.object({

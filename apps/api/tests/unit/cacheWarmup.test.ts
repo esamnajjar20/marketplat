@@ -33,23 +33,16 @@ jest.mock('../../src/modules/commerce/stores/stores.service', () => ({
   storesService: { getStores: jest.fn().mockResolvedValue({ stores: [], meta: {} }) },
 }));
 jest.mock('../../src/modules/services/service-listings/service-listings.service', () => ({
-  serviceListingsService: {
-    getServiceListings: jest.fn().mockResolvedValue({ items: [], meta: {} }),
-  },
+  serviceListingsService: { getServiceListings: jest.fn().mockResolvedValue({ items: [], meta: {} }) },
 }));
 jest.mock('../../src/modules/services/service-providers/service-providers.service', () => ({
-  serviceProvidersService: {
-    getServiceProviders: jest.fn().mockResolvedValue({ providers: [], meta: {} }),
-  },
+  serviceProvidersService: { getServiceProviders: jest.fn().mockResolvedValue({ providers: [], meta: {} }) },
 }));
 jest.mock('../../src/shared/observability/logger', () => ({
   logger: { error: jest.fn(), warn: jest.fn(), info: jest.fn(), debug: jest.fn() },
 }));
 
-const fake = redisModule as unknown as {
-  redis: Record<string, jest.Mock>;
-  __store: Map<string, unknown>;
-};
+const fake = redisModule as unknown as { redis: Record<string, jest.Mock>; __store: Map<string, unknown> };
 
 describe('warmPublicCaches (FIX CACHE-WARMUP-01 / CACHE-KEEPWARM-01)', () => {
   beforeEach(() => {
@@ -67,7 +60,7 @@ describe('warmPublicCaches (FIX CACHE-WARMUP-01 / CACHE-KEEPWARM-01)', () => {
         { name: 'important-home', priority: 100, run: high },
         { name: 'low-priority-city-variant', priority: 60, run: low },
       ],
-      0
+      0,
     );
 
     expect(high).toHaveBeenCalledTimes(1);
@@ -85,7 +78,7 @@ describe('warmPublicCaches (FIX CACHE-WARMUP-01 / CACHE-KEEPWARM-01)', () => {
         { name: 'important-home', priority: 100, run: high },
         { name: 'low-priority-city-variant', priority: 60, run: low },
       ],
-      0
+      0,
     );
 
     expect(high).toHaveBeenCalledTimes(1);
@@ -131,36 +124,22 @@ describe('warmPublicCaches (FIX CACHE-WARMUP-01 / CACHE-KEEPWARM-01)', () => {
   });
 
   it('home-strip warmup tasks use the exact shapes the home page requests (FIX WARM-HOME-STRIPS-01)', async () => {
-    const { productsService } = jest.requireMock(
-      '../../src/modules/commerce/products/products.service'
-    ) as {
+    const { productsService } = jest.requireMock('../../src/modules/commerce/products/products.service') as {
       productsService: { getProducts: jest.Mock };
     };
-    const { storesService } = jest.requireMock(
-      '../../src/modules/commerce/stores/stores.service'
-    ) as {
+    const { storesService } = jest.requireMock('../../src/modules/commerce/stores/stores.service') as {
       storesService: { getStores: jest.Mock };
     };
     productsService.getProducts.mockClear();
     storesService.getStores.mockClear();
     await WARMUP_TASKS.find(t => t.name === 'products:list:home')!.run();
     await WARMUP_TASKS.find(t => t.name === 'stores:list:home')!.run();
-    expect(productsService.getProducts).toHaveBeenCalledWith({
-      limit: 8,
-      sortBy: 'createdAt',
-      sortOrder: 'desc',
-    });
-    expect(storesService.getStores).toHaveBeenCalledWith({
-      limit: 6,
-      sortBy: 'createdAt',
-      sortOrder: 'desc',
-    });
+    expect(productsService.getProducts).toHaveBeenCalledWith({ limit: 8, sortBy: 'createdAt', sortOrder: 'desc' });
+    expect(storesService.getStores).toHaveBeenCalledWith({ limit: 6, sortBy: 'createdAt', sortOrder: 'desc' });
   });
 
   it('home tasks are age-gated so an idle healthy cache is not rebuilt every cycle (FIX CACHE-KEEPWARM-AGE-01)', async () => {
-    const { ensureHomepageFresh } = jest.requireMock(
-      '../../src/modules/discovery/home/home.cache'
-    ) as {
+    const { ensureHomepageFresh } = jest.requireMock('../../src/modules/discovery/home/home.cache') as {
       ensureHomepageFresh: jest.Mock;
     };
     ensureHomepageFresh.mockClear();
@@ -185,18 +164,8 @@ describe('warmPublicCaches (FIX CACHE-WARMUP-01 / CACHE-KEEPWARM-01)', () => {
   it('a failing task never throws and never stops the remaining tasks', async () => {
     const ran: string[] = [];
     const result = await warmPublicCaches([
-      {
-        name: 'boom',
-        run: async () => {
-          throw new Error('redis down');
-        },
-      },
-      {
-        name: 'after',
-        run: async () => {
-          ran.push('after');
-        },
-      },
+      { name: 'boom', run: async () => { throw new Error('redis down'); } },
+      { name: 'after', run: async () => { ran.push('after'); } },
     ]);
     expect(result).toEqual({ ok: 1, failed: 1 });
     expect(ran).toEqual(['after']);
@@ -220,9 +189,7 @@ describe('warmPublicCaches (FIX CACHE-WARMUP-01 / CACHE-KEEPWARM-01)', () => {
       jest.useFakeTimers();
       try {
         const stop = startCacheKeepWarm({ initialDelayMs: 100, intervalMs: 10_000 });
-        const { ensureHomepageFresh } = jest.requireMock(
-          '../../src/modules/discovery/home/home.cache'
-        ) as {
+        const { ensureHomepageFresh } = jest.requireMock('../../src/modules/discovery/home/home.cache') as {
           ensureHomepageFresh: jest.Mock;
         };
         ensureHomepageFresh.mockClear();

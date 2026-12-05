@@ -22,8 +22,7 @@ export function publicMutationCacheTags(method: string, originalUrl: string): st
     typeof originalUrl !== 'string' ||
     !originalUrl.startsWith('/') ||
     originalUrl.startsWith('//')
-  )
-    return [];
+  ) return [];
 
   let segments: string[];
   try {
@@ -58,13 +57,14 @@ export function publicMutationCacheTags(method: string, originalUrl: string): st
   if (resource === 'users' && candidateId?.toLowerCase() === 'me') return [];
   const trailingSegments = segments.slice(entityIndex + (candidateId ? 1 : 0));
   // User-specific counters, follows and member management do not change public catalogs.
-  if (trailingSegments.some(segment => NON_PUBLIC_CONTENT_ACTIONS.has(segment.toLowerCase()))) {
+  if (trailingSegments.some((segment) => NON_PUBLIC_CONTENT_ACTIONS.has(segment.toLowerCase()))) {
     return [];
   }
 
   const result = new Set<string>(resourcePolicy.routeTags);
-  const entityPrefix =
-    'entityTagPrefix' in resourcePolicy ? resourcePolicy.entityTagPrefix : undefined;
+  const entityPrefix = 'entityTagPrefix' in resourcePolicy
+    ? resourcePolicy.entityTagPrefix
+    : undefined;
   if (
     entityPrefix &&
     candidateId &&

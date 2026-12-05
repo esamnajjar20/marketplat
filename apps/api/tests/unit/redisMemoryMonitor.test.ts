@@ -39,30 +39,23 @@ describe('redisMemoryMonitor', () => {
   async function freshMocks() {
     const { redis } = await import('../../src/config/redis');
     const { logger } = await import('../../src/shared/observability/logger');
-    jest
-      .spyOn(logger, 'warn')
-      .mockImplementation(() => logger as unknown as ReturnType<typeof logger.warn>);
-    jest
-      .spyOn(logger, 'info')
-      .mockImplementation(() => logger as unknown as ReturnType<typeof logger.info>);
-    jest
-      .spyOn(logger, 'error')
-      .mockImplementation(() => logger as unknown as ReturnType<typeof logger.error>);
+    jest.spyOn(logger, 'warn').mockImplementation(() => logger as unknown as ReturnType<typeof logger.warn>);
+    jest.spyOn(logger, 'info').mockImplementation(() => logger as unknown as ReturnType<typeof logger.info>);
+    jest.spyOn(logger, 'error').mockImplementation(() => logger as unknown as ReturnType<typeof logger.error>);
     return { redis, logger };
   }
 
   function mockInfo(redis: typeof RedisModule, usedBytes: number, maxBytes: number) {
-    jest
-      .spyOn(redis, 'info')
-      .mockResolvedValue(`used_memory:${usedBytes}\r\nmaxmemory:${maxBytes}\r\n`);
+    jest.spyOn(redis, 'info').mockResolvedValue(`used_memory:${usedBytes}\r\nmaxmemory:${maxBytes}\r\n`);
   }
 
   it('sets both gauges from a successful INFO memory poll', async () => {
     const { redis } = await freshMocks();
     mockInfo(redis, 500_000_000, 1_000_000_000);
 
-    const { redisMemoryMonitor, redisMemoryUsedBytes, redisMemoryMaxBytes } =
-      await import('../../src/shared/observability/redisMemoryMonitor');
+    const { redisMemoryMonitor, redisMemoryUsedBytes, redisMemoryMaxBytes } = await import(
+      '../../src/shared/observability/redisMemoryMonitor'
+    );
 
     redisMemoryMonitor.start();
     // start() polls once synchronously-fired (void pollOnce()) — flush
@@ -81,8 +74,7 @@ describe('redisMemoryMonitor', () => {
     const { redis, logger } = await freshMocks();
     mockInfo(redis, 700_000_000, 1_000_000_000); // 70%
 
-    const { redisMemoryMonitor } =
-      await import('../../src/shared/observability/redisMemoryMonitor');
+    const { redisMemoryMonitor } = await import('../../src/shared/observability/redisMemoryMonitor');
     redisMemoryMonitor.start();
     await Promise.resolve();
     await Promise.resolve();
@@ -95,15 +87,14 @@ describe('redisMemoryMonitor', () => {
     const { redis, logger } = await freshMocks();
     mockInfo(redis, 850_000_000, 1_000_000_000); // 85%
 
-    const { redisMemoryMonitor } =
-      await import('../../src/shared/observability/redisMemoryMonitor');
+    const { redisMemoryMonitor } = await import('../../src/shared/observability/redisMemoryMonitor');
     redisMemoryMonitor.start();
     await Promise.resolve();
     await Promise.resolve();
 
     expect(logger.warn).toHaveBeenCalledWith(
       expect.stringContaining('Redis memory usage'),
-      expect.objectContaining({ usedBytes: 850_000_000, maxBytes: 1_000_000_000 })
+      expect.objectContaining({ usedBytes: 850_000_000, maxBytes: 1_000_000_000 }),
     );
     redisMemoryMonitor.stop();
   });
@@ -113,8 +104,7 @@ describe('redisMemoryMonitor', () => {
     const { redis, logger } = await freshMocks();
     mockInfo(redis, 900_000_000, 1_000_000_000); // 90%, well over threshold on every poll
 
-    const { redisMemoryMonitor } =
-      await import('../../src/shared/observability/redisMemoryMonitor');
+    const { redisMemoryMonitor } = await import('../../src/shared/observability/redisMemoryMonitor');
     redisMemoryMonitor.start();
     await jest.advanceTimersByTimeAsync(0); // flush the immediate poll
 
@@ -133,8 +123,7 @@ describe('redisMemoryMonitor', () => {
     const { redis, logger } = await freshMocks();
     mockInfo(redis, 900_000_000, 1_000_000_000);
 
-    const { redisMemoryMonitor } =
-      await import('../../src/shared/observability/redisMemoryMonitor');
+    const { redisMemoryMonitor } = await import('../../src/shared/observability/redisMemoryMonitor');
     redisMemoryMonitor.start();
     await jest.advanceTimersByTimeAsync(0);
     expect(logger.warn).toHaveBeenCalledTimes(1);
@@ -151,8 +140,7 @@ describe('redisMemoryMonitor', () => {
     const { redis, logger } = await freshMocks();
     mockInfo(redis, 5_000_000_000, 0);
 
-    const { redisMemoryMonitor } =
-      await import('../../src/shared/observability/redisMemoryMonitor');
+    const { redisMemoryMonitor } = await import('../../src/shared/observability/redisMemoryMonitor');
     redisMemoryMonitor.start();
     await Promise.resolve();
     await Promise.resolve();
@@ -165,8 +153,9 @@ describe('redisMemoryMonitor', () => {
     const { redis, logger } = await freshMocks();
     jest.spyOn(redis, 'info').mockResolvedValue('used_memory:850000000\r\n');
 
-    const { redisMemoryMonitor, redisMemoryUsedBytes, redisMemoryMaxBytes } =
-      await import('../../src/shared/observability/redisMemoryMonitor');
+    const { redisMemoryMonitor, redisMemoryUsedBytes, redisMemoryMaxBytes } = await import(
+      '../../src/shared/observability/redisMemoryMonitor'
+    );
 
     // Seed the gauges with known values, then verify a malformed response
     // is reported rather than misrepresented as zero/unbounded memory.
@@ -180,7 +169,7 @@ describe('redisMemoryMonitor', () => {
     expect((await redisMemoryMaxBytes.get()).values[0].value).toBe(1_000_000_000);
     expect(logger.error).toHaveBeenCalledWith(
       'Redis memory monitor poll failed',
-      expect.any(Error)
+      expect.any(Error),
     );
     redisMemoryMonitor.stop();
   });
@@ -192,8 +181,9 @@ describe('redisMemoryMonitor', () => {
     const { redis, logger } = await freshMocks();
     jest.spyOn(redis, 'info').mockResolvedValue(infoText);
 
-    const { redisMemoryMonitor, redisMemoryUsedBytes, redisMemoryMaxBytes } =
-      await import('../../src/shared/observability/redisMemoryMonitor');
+    const { redisMemoryMonitor, redisMemoryUsedBytes, redisMemoryMaxBytes } = await import(
+      '../../src/shared/observability/redisMemoryMonitor'
+    );
     redisMemoryUsedBytes.set(700_000_000);
     redisMemoryMaxBytes.set(1_000_000_000);
 
@@ -203,10 +193,7 @@ describe('redisMemoryMonitor', () => {
 
     expect((await redisMemoryUsedBytes.get()).values[0].value).toBe(700_000_000);
     expect((await redisMemoryMaxBytes.get()).values[0].value).toBe(1_000_000_000);
-    expect(logger.error).toHaveBeenCalledWith(
-      'Redis memory monitor poll failed',
-      expect.any(Error)
-    );
+    expect(logger.error).toHaveBeenCalledWith('Redis memory monitor poll failed', expect.any(Error));
     redisMemoryMonitor.stop();
   });
 
@@ -214,16 +201,12 @@ describe('redisMemoryMonitor', () => {
     const { redis, logger } = await freshMocks();
     jest.spyOn(redis, 'info').mockRejectedValue(new Error('connection reset'));
 
-    const { redisMemoryMonitor } =
-      await import('../../src/shared/observability/redisMemoryMonitor');
+    const { redisMemoryMonitor } = await import('../../src/shared/observability/redisMemoryMonitor');
     expect(() => redisMemoryMonitor.start()).not.toThrow();
     await Promise.resolve();
     await Promise.resolve();
 
-    expect(logger.error).toHaveBeenCalledWith(
-      'Redis memory monitor poll failed',
-      expect.any(Error)
-    );
+    expect(logger.error).toHaveBeenCalledWith('Redis memory monitor poll failed', expect.any(Error));
     redisMemoryMonitor.stop();
   });
 
@@ -233,8 +216,7 @@ describe('redisMemoryMonitor', () => {
     mockInfo(redis, 100, 1_000_000_000);
     const infoMock = jest.spyOn(redis, 'info');
 
-    const { redisMemoryMonitor } =
-      await import('../../src/shared/observability/redisMemoryMonitor');
+    const { redisMemoryMonitor } = await import('../../src/shared/observability/redisMemoryMonitor');
     redisMemoryMonitor.start();
     redisMemoryMonitor.start(); // second call should be a no-op
 

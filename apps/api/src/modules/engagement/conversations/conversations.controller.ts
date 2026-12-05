@@ -379,13 +379,7 @@ export const conversationsController = {
     try {
       const user = requireUser(req);
       const { params, body } = messageReactionSchema.parse({ params: req.params, body: req.body });
-      const reaction = await conversationsService.setMessageReaction(
-        user.userId,
-        params.id,
-        params.messageId,
-        body.emoji,
-        true
-      );
+      const reaction = await conversationsService.setMessageReaction(user.userId, params.id, params.messageId, body.emoji, true);
       res.status(200).json(successResponse('Reaction added', reaction));
     } catch (error) {
       next(error);
@@ -401,13 +395,7 @@ export const conversationsController = {
         sendApiError(req, res, 400, ErrorCode.BAD_REQUEST, 'Invalid reaction');
         return;
       }
-      const reaction = await conversationsService.setMessageReaction(
-        user.userId,
-        params.id,
-        params.messageId,
-        emoji,
-        false
-      );
+      const reaction = await conversationsService.setMessageReaction(user.userId, params.id, params.messageId, emoji, false);
       res.status(200).json(successResponse('Reaction removed', reaction));
     } catch (error) {
       next(error);
@@ -482,10 +470,7 @@ export const conversationsController = {
           {
             body: caption,
             imageUrl: uploaded.url,
-            replyToMessageId:
-              typeof req.body?.replyToMessageId === 'string'
-                ? req.body.replyToMessageId
-                : undefined,
+            replyToMessageId: typeof req.body?.replyToMessageId === 'string' ? req.body.replyToMessageId : undefined,
           },
           offlineOperationId
         );
@@ -532,10 +517,7 @@ export const conversationsController = {
               mimeType: file.mimetype,
               size: file.size,
             },
-            replyToMessageId:
-              typeof req.body?.replyToMessageId === 'string'
-                ? req.body.replyToMessageId
-                : undefined,
+            replyToMessageId: typeof req.body?.replyToMessageId === 'string' ? req.body.replyToMessageId : undefined,
           },
           offlineOperationId
         );
@@ -570,10 +552,7 @@ export const conversationsController = {
           {
             body: typeof req.body?.body === 'string' ? req.body.body : undefined,
             audioUrl: uploaded.url,
-            replyToMessageId:
-              typeof req.body?.replyToMessageId === 'string'
-                ? req.body.replyToMessageId
-                : undefined,
+            replyToMessageId: typeof req.body?.replyToMessageId === 'string' ? req.body.replyToMessageId : undefined,
           },
           offlineOperationId
         );

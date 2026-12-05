@@ -92,35 +92,14 @@ describe('serviceProvidersController', () => {
       const req = mockRequest({ query: { period: '30d' } });
       const res = mockResponse();
       const next = mockNext();
-      const dashboard = {
-        analytics: { pendingRequests: 2, period: '30d' },
-        listings: {
-          items: [],
-          meta: {
-            total: 0,
-            page: 1,
-            limit: 10,
-            totalPages: 0,
-            hasNextPage: false,
-            hasPrevPage: false,
-          },
-        },
-      };
-      (serviceProvidersService.getMyServiceProviderDashboard as jest.Mock).mockResolvedValue(
-        dashboard
-      );
+      const dashboard = { analytics: { pendingRequests: 2, period: '30d' }, listings: { items: [], meta: { total: 0, page: 1, limit: 10, totalPages: 0, hasNextPage: false, hasPrevPage: false } } };
+      (serviceProvidersService.getMyServiceProviderDashboard as jest.Mock).mockResolvedValue(dashboard);
 
       await serviceProvidersController.getMyServiceProviderDashboard(req, res, next);
 
-      expect(serviceProvidersService.getMyServiceProviderDashboard).toHaveBeenCalledWith('user-1', {
-        period: '30d',
-        page: 1,
-        limit: 10,
-      });
+      expect(serviceProvidersService.getMyServiceProviderDashboard).toHaveBeenCalledWith('user-1', { period: '30d', page: 1, limit: 10 });
       expect(res.status).toHaveBeenCalledWith(200);
-      expect(res.json).toHaveBeenCalledWith(
-        expect.objectContaining({ success: true, data: dashboard })
-      );
+      expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ success: true, data: dashboard }));
     });
 
     it('rejects an invalid period before calling the service', async () => {
@@ -186,9 +165,7 @@ describe('serviceProvidersController', () => {
       await serviceProvidersController.updateMyServiceProvider(req, res, next);
 
       expect(res.status).toHaveBeenCalledWith(200);
-      expect(res.json).toHaveBeenCalledWith(
-        expect.objectContaining({ success: true, data: updated })
-      );
+      expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ success: true, data: updated }));
     });
 
     it('calls next(error) on validation failure without invoking the service', async () => {
@@ -221,9 +198,7 @@ describe('serviceProvidersController', () => {
       const req = mockRequest({ params: { id: 'provider-1' } });
       const res = mockResponse();
       const next = mockNext();
-      (serviceProvidersService.getPublicServiceProvider as jest.Mock).mockResolvedValue(
-        mockProvider
-      );
+      (serviceProvidersService.getPublicServiceProvider as jest.Mock).mockResolvedValue(mockProvider);
 
       await serviceProvidersController.getPublicServiceProvider(req, res, next);
 
@@ -264,18 +239,8 @@ describe('serviceProvidersController', () => {
       const res = mockResponse();
       const next = mockNext();
       const providers = [{ id: 'p1', businessName: 'Gaza Fixer' }];
-      const meta = {
-        total: 1,
-        page: 1,
-        limit: 20,
-        totalPages: 1,
-        hasNextPage: false,
-        hasPrevPage: false,
-      };
-      (serviceProvidersService.getServiceProviders as jest.Mock).mockResolvedValue({
-        providers,
-        meta,
-      });
+      const meta = { total: 1, page: 1, limit: 20, totalPages: 1, hasNextPage: false, hasPrevPage: false };
+      (serviceProvidersService.getServiceProviders as jest.Mock).mockResolvedValue({ providers, meta });
 
       await serviceProvidersController.getServiceProviders(req, res, next);
 
@@ -293,18 +258,8 @@ describe('serviceProvidersController', () => {
       const req = mockRequest({ query: {} });
       const res = mockResponse();
       const next = mockNext();
-      const meta = {
-        total: 0,
-        page: 1,
-        limit: 20,
-        totalPages: 0,
-        hasNextPage: false,
-        hasPrevPage: false,
-      };
-      (serviceProvidersService.getServiceProviders as jest.Mock).mockResolvedValue({
-        providers: [],
-        meta,
-      });
+      const meta = { total: 0, page: 1, limit: 20, totalPages: 0, hasNextPage: false, hasPrevPage: false };
+      (serviceProvidersService.getServiceProviders as jest.Mock).mockResolvedValue({ providers: [], meta });
 
       await serviceProvidersController.getServiceProviders(req, res, next);
 
@@ -331,14 +286,7 @@ describe('serviceProvidersController', () => {
       const res = mockResponse();
       const next = mockNext();
       const providers = [{ id: 'p1', distanceKm: 1.2 }];
-      const meta = {
-        total: 1,
-        page: 1,
-        limit: 20,
-        totalPages: 1,
-        hasNextPage: false,
-        hasPrevPage: false,
-      };
+      const meta = { total: 1, page: 1, limit: 20, totalPages: 1, hasNextPage: false, hasPrevPage: false };
       (serviceProvidersService.findNearby as jest.Mock).mockResolvedValue({ providers, meta });
 
       await serviceProvidersController.getNearby(req, res, next);

@@ -16,12 +16,7 @@ jest.mock('../../src/modules/identity/users/users.repository');
 
 const userId = 'user-1';
 const user = { id: userId, email: 'seller@example.com', name: 'Sam Seller', avatarUrl: null };
-const mockProfile = {
-  id: 'seller-profile-1',
-  userId,
-  suspended: false,
-  verificationStatus: 'UNVERIFIED',
-} as any;
+const mockProfile = { id: 'seller-profile-1', userId, suspended: false, verificationStatus: 'UNVERIFIED' } as any;
 
 describe('sellersService — additional coverage', () => {
   beforeEach(() => {
@@ -123,10 +118,7 @@ describe('sellersService — additional coverage', () => {
     it('translates a P2002 unique-constraint error into ConflictError (belt-and-suspenders)', async () => {
       (sellersRepository.findByUserId as jest.Mock).mockResolvedValue(null);
       (usersRepository.findById as jest.Mock).mockResolvedValue(user);
-      jest
-        .spyOn(prisma, '$transaction')
-        .mockImplementation()
-        .mockRejectedValue({ code: 'P2002' } as any);
+      jest.spyOn(prisma, '$transaction').mockImplementation().mockRejectedValue({ code: 'P2002' } as any);
 
       await expect(
         sellersService.createSellerProfile(userId, { agreedToSellerTerms: true } as any)
@@ -137,10 +129,7 @@ describe('sellersService — additional coverage', () => {
       (sellersRepository.findByUserId as jest.Mock).mockResolvedValue(null);
       (usersRepository.findById as jest.Mock).mockResolvedValue(user);
       const dbError = new Error('connection pool exhausted');
-      jest
-        .spyOn(prisma, '$transaction')
-        .mockImplementation()
-        .mockRejectedValue(dbError as any);
+      jest.spyOn(prisma, '$transaction').mockImplementation().mockRejectedValue(dbError as any);
 
       await expect(
         sellersService.createSellerProfile(userId, { agreedToSellerTerms: true } as any)
@@ -223,18 +212,11 @@ describe('sellersService — additional coverage', () => {
 
       const result = await sellersService.setVerification('seller-profile-1', true);
       expect(result.verified).toBe(true);
-      expect(sellersRepository.setVerification).toHaveBeenCalledWith(
-        'seller-profile-1',
-        true,
-        'UNVERIFIED'
-      );
+      expect(sellersRepository.setVerification).toHaveBeenCalledWith('seller-profile-1', true, 'UNVERIFIED');
     });
 
     it('unverifies an existing seller profile', async () => {
-      (sellersRepository.findById as jest.Mock).mockResolvedValue({
-        ...mockProfile,
-        verified: true,
-      });
+      (sellersRepository.findById as jest.Mock).mockResolvedValue({ ...mockProfile, verified: true });
       (sellersRepository.setVerification as jest.Mock).mockResolvedValue({
         ...mockProfile,
         verified: false,

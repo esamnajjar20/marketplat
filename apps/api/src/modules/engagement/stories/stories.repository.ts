@@ -93,7 +93,10 @@ export const storiesRepository = {
         id: { in: ids },
         user: {
           isActive: true,
-          OR: [{ sellerProfile: { is: null } }, { sellerProfile: { is: { suspended: false } } }],
+          OR: [
+            { sellerProfile: { is: null } },
+            { sellerProfile: { is: { suspended: false } } },
+          ],
         },
       },
       include: {
@@ -114,7 +117,10 @@ export const storiesRepository = {
         expiresAt: { gt: new Date() },
         user: {
           isActive: true,
-          OR: [{ sellerProfile: { is: null } }, { sellerProfile: { is: { suspended: false } } }],
+          OR: [
+            { sellerProfile: { is: null } },
+            { sellerProfile: { is: { suspended: false } } },
+          ],
         },
       },
       orderBy: { createdAt: 'asc' },

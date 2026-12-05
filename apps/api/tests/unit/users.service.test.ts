@@ -9,11 +9,7 @@ import { BadRequestError } from '../../src/shared/errors/BadRequestError';
 import { ForbiddenError } from '../../src/shared/errors/ForbiddenError';
 import { hashPassword } from '../../src/shared/auth/hash';
 import { uploadAvatar } from '../../src/config/cloudinary';
-import {
-  extractCloudinaryPublicId,
-  cleanupUploadedImages,
-  deleteCloudinaryAsset,
-} from '../../src/shared/media/cloudinaryHelpers';
+import { extractCloudinaryPublicId, cleanupUploadedImages, deleteCloudinaryAsset } from '../../src/shared/media/cloudinaryHelpers';
 import { presence } from '../../src/shared/realtime/presence';
 import { followsService } from '../../src/modules/engagement/follows/follows.service';
 import { blockedUsersService } from '../../src/modules/trust/blocked-users';
@@ -69,16 +65,9 @@ describe('UsersService', () => {
         'peer-1': { online: false, lastSeenAt: '2026-12-01T10:00:00.000Z' },
       });
 
-      const result = await usersService.getPresence('viewer-1', [
-        'viewer-1',
-        'peer-1',
-        'stranger-1',
-      ]);
+      const result = await usersService.getPresence('viewer-1', ['viewer-1', 'peer-1', 'stranger-1']);
 
-      expect(usersRepository.findConversationPeerIds).toHaveBeenCalledWith('viewer-1', [
-        'peer-1',
-        'stranger-1',
-      ]);
+      expect(usersRepository.findConversationPeerIds).toHaveBeenCalledWith('viewer-1', ['peer-1', 'stranger-1']);
       expect(presence.getPresence).toHaveBeenCalledWith(['viewer-1', 'peer-1']);
       expect(result).toEqual({
         'viewer-1': { online: true, lastSeenAt: null },
@@ -112,27 +101,19 @@ describe('UsersService', () => {
         'profile-2': { online: true, lastSeenAt: null },
       });
 
-      await expect(
-        usersService.getProfileInteractionState('viewer-1', 'profile-2')
-      ).resolves.toEqual({
+      await expect(usersService.getProfileInteractionState('viewer-1', 'profile-2')).resolves.toEqual({
         following: true,
         online: true,
         lastSeenAt: null,
         isBlockedByMe: false,
         interactionRestricted: false,
       });
-      expect(followsService.status).toHaveBeenCalledWith(
-        'viewer-1',
-        expect.anything(),
-        'profile-2'
-      );
+      expect(followsService.status).toHaveBeenCalledWith('viewer-1', expect.anything(), 'profile-2');
       expect(presence.getPresence).toHaveBeenCalledWith(['profile-2']);
     });
 
     it('avoids both lookups for the viewer own profile', async () => {
-      await expect(
-        usersService.getProfileInteractionState('viewer-1', 'viewer-1')
-      ).resolves.toEqual({
+      await expect(usersService.getProfileInteractionState('viewer-1', 'viewer-1')).resolves.toEqual({
         following: false,
         online: false,
         lastSeenAt: null,
@@ -150,9 +131,7 @@ describe('UsersService', () => {
       (blockedUsersService.isBlockedBy as jest.Mock).mockResolvedValue(false);
       (blockedUsersService.isBlockedEitherDirection as jest.Mock).mockResolvedValue(true);
 
-      await expect(
-        usersService.getProfileInteractionState('viewer-1', 'profile-2')
-      ).resolves.toMatchObject({
+      await expect(usersService.getProfileInteractionState('viewer-1', 'profile-2')).resolves.toMatchObject({
         isBlockedByMe: false,
         interactionRestricted: true,
       });
@@ -176,11 +155,7 @@ describe('UsersService', () => {
     it('throws for inactive user', async () => {
       // Public reads go through findPublicById; an inactive owner is now a
       // ForbiddenError (PUBLIC_ACCOUNT_BLOCKED), not a 404.
-      (usersRepository.findPublicById as jest.Mock).mockResolvedValue({
-        ...mockUser,
-        isActive: false,
-        sellerProfile: null,
-      });
+      (usersRepository.findPublicById as jest.Mock).mockResolvedValue({ ...mockUser, isActive: false, sellerProfile: null });
       await expect(usersService.getUserById('user-1')).rejects.toThrow(ForbiddenError);
     });
 
@@ -209,10 +184,7 @@ describe('UsersService', () => {
 
   describe('getUserAds', () => {
     it('returns paginated ads', async () => {
-      (usersRepository.findPublicById as jest.Mock).mockResolvedValue({
-        ...mockUser,
-        sellerProfile: null,
-      });
+      (usersRepository.findPublicById as jest.Mock).mockResolvedValue({ ...mockUser, sellerProfile: null });
       (adsService.getUserAdsForProfile as jest.Mock).mockResolvedValue({ ads: [], total: 0 });
 
       const result = await usersService.getUserAds('user-1', { page: 1, limit: 10 });
@@ -247,17 +219,10 @@ describe('UsersService', () => {
       // deleteMe first collects every media URL the account owns; no database
       // in the unit run, so each lookup answers empty.
       for (const [model, method] of [
-        ['ad', 'findMany'],
-        ['product', 'findMany'],
-        ['serviceListing', 'findMany'],
-        ['serviceRequest', 'findMany'],
-        ['request', 'findMany'],
-        ['storeDetails', 'findMany'],
-        ['storeCollection', 'findMany'],
-        ['story', 'findMany'],
-        ['adImageOfflineOperation', 'findMany'],
-        ['directUploadIntent', 'findMany'],
-        ['sellerProfile', 'findUnique'],
+        ['ad', 'findMany'], ['product', 'findMany'], ['serviceListing', 'findMany'],
+        ['serviceRequest', 'findMany'], ['request', 'findMany'], ['storeDetails', 'findMany'],
+        ['storeCollection', 'findMany'], ['story', 'findMany'], ['adImageOfflineOperation', 'findMany'],
+        ['directUploadIntent', 'findMany'], ['sellerProfile', 'findUnique'],
         ['serviceProviderDetails', 'findFirst'],
       ] as const) {
         (jest.spyOn((prisma as any)[model], method) as unknown as jest.Mock).mockResolvedValue(
@@ -278,9 +243,7 @@ describe('UsersService', () => {
     it('deletes the account only when the current password matches', async () => {
       const currentHash = await hashPassword('correct-delete-password');
       jest.spyOn(prisma.user, 'findUnique').mockResolvedValue({
-        id: 'user-1',
-        passwordHash: currentHash,
-        isActive: true,
+        id: 'user-1', passwordHash: currentHash, isActive: true,
       } as any);
       const deleteSpy = jest.spyOn(usersService, 'deleteMe').mockResolvedValue(undefined);
 
@@ -292,50 +255,39 @@ describe('UsersService', () => {
     it('rejects an incorrect password without deleting the account', async () => {
       const currentHash = await hashPassword('correct-delete-password');
       jest.spyOn(prisma.user, 'findUnique').mockResolvedValue({
-        id: 'user-1',
-        passwordHash: currentHash,
-        isActive: true,
+        id: 'user-1', passwordHash: currentHash, isActive: true,
       } as any);
       const deleteSpy = jest.spyOn(usersService, 'deleteMe').mockResolvedValue(undefined);
 
-      await expect(usersService.deleteMeWithReauth('user-1', 'wrong-password')).rejects.toThrow(
-        BadRequestError
-      );
+      await expect(usersService.deleteMeWithReauth('user-1', 'wrong-password'))
+        .rejects.toThrow(BadRequestError);
       expect(deleteSpy).not.toHaveBeenCalled();
     });
 
     it('fails closed for OAuth-only users without a local password', async () => {
       jest.spyOn(prisma.user, 'findUnique').mockResolvedValue({
-        id: 'user-1',
-        passwordHash: null,
-        isActive: true,
+        id: 'user-1', passwordHash: null, isActive: true,
       } as any);
       const deleteSpy = jest.spyOn(usersService, 'deleteMe').mockResolvedValue(undefined);
 
-      await expect(usersService.deleteMeWithReauth('user-1', 'anything')).rejects.toThrow(
-        BadRequestError
-      );
+      await expect(usersService.deleteMeWithReauth('user-1', 'anything'))
+        .rejects.toThrow(BadRequestError);
       expect(deleteSpy).not.toHaveBeenCalled();
     });
 
     it('rejects deleted or missing accounts', async () => {
       jest.spyOn(prisma.user, 'findUnique').mockResolvedValue({
-        id: 'user-1',
-        passwordHash: 'hash',
-        isActive: false,
+        id: 'user-1', passwordHash: 'hash', isActive: false,
       } as any);
-      await expect(usersService.deleteMeWithReauth('user-1', 'anything')).rejects.toThrow(
-        NotFoundError
-      );
+      await expect(usersService.deleteMeWithReauth('user-1', 'anything'))
+        .rejects.toThrow(NotFoundError);
     });
   });
 
   describe('changePassword', () => {
     it('updates the password hash when the current password is correct', async () => {
       const currentHash = await hashPassword('correct-current-password');
-      jest
-        .spyOn(prisma.user, 'findUnique')
-        .mockResolvedValue({ id: 'user-1', passwordHash: currentHash } as any);
+      jest.spyOn(prisma.user, 'findUnique').mockResolvedValue({ id: 'user-1', passwordHash: currentHash } as any);
       const updateSpy = jest.spyOn(prisma.user, 'update').mockResolvedValue({} as any);
 
       await usersService.changePassword('user-1', 'correct-current-password', 'newPassword123');
@@ -350,13 +302,11 @@ describe('UsersService', () => {
 
     it('rejects when the current password is wrong', async () => {
       const currentHash = await hashPassword('correct-current-password');
-      jest
-        .spyOn(prisma.user, 'findUnique')
-        .mockResolvedValue({ id: 'user-1', passwordHash: currentHash } as any);
+      jest.spyOn(prisma.user, 'findUnique').mockResolvedValue({ id: 'user-1', passwordHash: currentHash } as any);
       const updateSpy = jest.spyOn(prisma.user, 'update');
 
       await expect(
-        usersService.changePassword('user-1', 'wrong-password', 'newPassword123')
+        usersService.changePassword('user-1', 'wrong-password', 'newPassword123'),
       ).rejects.toThrow('Current password is incorrect');
       expect(updateSpy).not.toHaveBeenCalled();
     });
@@ -365,7 +315,7 @@ describe('UsersService', () => {
       jest.spyOn(prisma.user, 'findUnique').mockResolvedValue(null);
 
       await expect(
-        usersService.changePassword('missing', 'whatever', 'newPassword123')
+        usersService.changePassword('missing', 'whatever', 'newPassword123'),
       ).rejects.toThrow(NotFoundError);
     });
 
@@ -373,13 +323,9 @@ describe('UsersService', () => {
     // session, not just update the hash.
     it('invalidates all refresh tokens and the user cache after a successful change', async () => {
       const currentHash = await hashPassword('correct-current-password');
-      jest
-        .spyOn(prisma.user, 'findUnique')
-        .mockResolvedValue({ id: 'user-1', passwordHash: currentHash } as any);
+      jest.spyOn(prisma.user, 'findUnique').mockResolvedValue({ id: 'user-1', passwordHash: currentHash } as any);
       jest.spyOn(prisma.user, 'update').mockResolvedValue({} as any);
-      const deleteAllSpy = jest
-        .spyOn(tokenStore, 'deleteAllRefreshTokens')
-        .mockResolvedValue(undefined);
+      const deleteAllSpy = jest.spyOn(tokenStore, 'deleteAllRefreshTokens').mockResolvedValue(undefined);
       const invalidateSpy = jest.spyOn(userCache, 'invalidate').mockResolvedValue(undefined);
 
       await usersService.changePassword('user-1', 'correct-current-password', 'newPassword123');
@@ -390,29 +336,16 @@ describe('UsersService', () => {
 
     it('blacklists the current access token when one is provided, using its remaining TTL', async () => {
       const currentHash = await hashPassword('correct-current-password');
-      jest
-        .spyOn(prisma.user, 'findUnique')
-        .mockResolvedValue({ id: 'user-1', passwordHash: currentHash } as any);
+      jest.spyOn(prisma.user, 'findUnique').mockResolvedValue({ id: 'user-1', passwordHash: currentHash } as any);
       jest.spyOn(prisma.user, 'update').mockResolvedValue({} as any);
       jest.spyOn(tokenStore, 'deleteAllRefreshTokens').mockResolvedValue(undefined);
       jest.spyOn(userCache, 'invalidate').mockResolvedValue(undefined);
-      const blacklistSpy = jest
-        .spyOn(tokenStore, 'blacklistAccessToken')
-        .mockResolvedValue(undefined);
+      const blacklistSpy = jest.spyOn(tokenStore, 'blacklistAccessToken').mockResolvedValue(undefined);
 
       // A token signed to expire far in the future so getTokenRemainingTTL > 0.
-      const futureToken = jwt.sign(
-        { userId: 'user-1' },
-        'test-secret-at-least-32-characters-long',
-        { expiresIn: '15m' }
-      );
+      const futureToken = jwt.sign({ userId: 'user-1' }, 'test-secret-at-least-32-characters-long', { expiresIn: '15m' });
 
-      await usersService.changePassword(
-        'user-1',
-        'correct-current-password',
-        'newPassword123',
-        futureToken
-      );
+      await usersService.changePassword('user-1', 'correct-current-password', 'newPassword123', futureToken);
 
       expect(blacklistSpy).toHaveBeenCalledWith(futureToken, expect.any(Number));
       expect(blacklistSpy.mock.calls[0][1]).toBeGreaterThan(0);
@@ -420,15 +353,11 @@ describe('UsersService', () => {
 
     it('does not attempt to blacklist anything when no access token is provided (e.g. called outside an HTTP request)', async () => {
       const currentHash = await hashPassword('correct-current-password');
-      jest
-        .spyOn(prisma.user, 'findUnique')
-        .mockResolvedValue({ id: 'user-1', passwordHash: currentHash } as any);
+      jest.spyOn(prisma.user, 'findUnique').mockResolvedValue({ id: 'user-1', passwordHash: currentHash } as any);
       jest.spyOn(prisma.user, 'update').mockResolvedValue({} as any);
       jest.spyOn(tokenStore, 'deleteAllRefreshTokens').mockResolvedValue(undefined);
       jest.spyOn(userCache, 'invalidate').mockResolvedValue(undefined);
-      const blacklistSpy = jest
-        .spyOn(tokenStore, 'blacklistAccessToken')
-        .mockResolvedValue(undefined);
+      const blacklistSpy = jest.spyOn(tokenStore, 'blacklistAccessToken').mockResolvedValue(undefined);
 
       await usersService.changePassword('user-1', 'correct-current-password', 'newPassword123');
 
@@ -437,15 +366,11 @@ describe('UsersService', () => {
 
     it('does NOT invalidate sessions when the current password is wrong', async () => {
       const currentHash = await hashPassword('correct-current-password');
-      jest
-        .spyOn(prisma.user, 'findUnique')
-        .mockResolvedValue({ id: 'user-1', passwordHash: currentHash } as any);
-      const deleteAllSpy = jest
-        .spyOn(tokenStore, 'deleteAllRefreshTokens')
-        .mockResolvedValue(undefined);
+      jest.spyOn(prisma.user, 'findUnique').mockResolvedValue({ id: 'user-1', passwordHash: currentHash } as any);
+      const deleteAllSpy = jest.spyOn(tokenStore, 'deleteAllRefreshTokens').mockResolvedValue(undefined);
 
       await expect(
-        usersService.changePassword('user-1', 'wrong-password', 'newPassword123')
+        usersService.changePassword('user-1', 'wrong-password', 'newPassword123'),
       ).rejects.toThrow(BadRequestError);
       expect(deleteAllSpy).not.toHaveBeenCalled();
     });
@@ -456,22 +381,14 @@ describe('UsersService', () => {
 
     it('uploads, persists the new avatarUrl, and invalidates the cache', async () => {
       (usersRepository.findById as jest.Mock).mockResolvedValue(mockUser); // avatarUrl: null
-      (uploadAvatar as jest.Mock).mockResolvedValue({
-        url: 'https://res.cloudinary.com/demo/avatar.webp',
-        publicId: 'classifieds/avatars/new-id',
-      });
-      (usersRepository.update as jest.Mock).mockResolvedValue({
-        ...mockUser,
-        avatarUrl: 'https://res.cloudinary.com/demo/avatar.webp',
-      });
+      (uploadAvatar as jest.Mock).mockResolvedValue({ url: 'https://res.cloudinary.com/demo/avatar.webp', publicId: 'classifieds/avatars/new-id' });
+      (usersRepository.update as jest.Mock).mockResolvedValue({ ...mockUser, avatarUrl: 'https://res.cloudinary.com/demo/avatar.webp' });
       jest.spyOn(userCache, 'invalidate').mockResolvedValue(undefined);
 
       const result = await usersService.uploadAvatar('user-1', mockFile);
 
       expect(uploadAvatar).toHaveBeenCalledWith(mockFile.buffer);
-      expect(usersRepository.update).toHaveBeenCalledWith('user-1', {
-        avatarUrl: 'https://res.cloudinary.com/demo/avatar.webp',
-      });
+      expect(usersRepository.update).toHaveBeenCalledWith('user-1', { avatarUrl: 'https://res.cloudinary.com/demo/avatar.webp' });
       expect(userCache.invalidate).toHaveBeenCalledWith('user-1');
       expect(result.avatarUrl).toBe('https://res.cloudinary.com/demo/avatar.webp');
     });
@@ -484,41 +401,24 @@ describe('UsersService', () => {
     });
 
     it('deletes the previous avatar from Cloudinary after a successful replace', async () => {
-      const userWithExistingAvatar = {
-        ...mockUser,
-        avatarUrl: 'https://res.cloudinary.com/demo/old-avatar.webp',
-      };
+      const userWithExistingAvatar = { ...mockUser, avatarUrl: 'https://res.cloudinary.com/demo/old-avatar.webp' };
       (usersRepository.findById as jest.Mock).mockResolvedValue(userWithExistingAvatar);
-      (uploadAvatar as jest.Mock).mockResolvedValue({
-        url: 'https://res.cloudinary.com/demo/new-avatar.webp',
-        publicId: 'classifieds/avatars/new-id',
-      });
-      (usersRepository.update as jest.Mock).mockResolvedValue({
-        ...userWithExistingAvatar,
-        avatarUrl: 'https://res.cloudinary.com/demo/new-avatar.webp',
-      });
+      (uploadAvatar as jest.Mock).mockResolvedValue({ url: 'https://res.cloudinary.com/demo/new-avatar.webp', publicId: 'classifieds/avatars/new-id' });
+      (usersRepository.update as jest.Mock).mockResolvedValue({ ...userWithExistingAvatar, avatarUrl: 'https://res.cloudinary.com/demo/new-avatar.webp' });
       jest.spyOn(userCache, 'invalidate').mockResolvedValue(undefined);
       (extractCloudinaryPublicId as jest.Mock).mockReturnValue('classifieds/avatars/old-id');
 
       await usersService.uploadAvatar('user-1', mockFile);
 
-      expect(extractCloudinaryPublicId).toHaveBeenCalledWith(
-        'https://res.cloudinary.com/demo/old-avatar.webp'
-      );
+      expect(extractCloudinaryPublicId).toHaveBeenCalledWith('https://res.cloudinary.com/demo/old-avatar.webp');
       // cleanup flows through cloudinaryHelpers.deleteCloudinaryAsset
       expect(deleteCloudinaryAsset).toHaveBeenCalledWith('classifieds/avatars/old-id', 'image');
     });
 
     it('does not attempt to delete anything when the user had no previous avatar', async () => {
       (usersRepository.findById as jest.Mock).mockResolvedValue(mockUser); // avatarUrl: null
-      (uploadAvatar as jest.Mock).mockResolvedValue({
-        url: 'https://res.cloudinary.com/demo/new.webp',
-        publicId: 'id-1',
-      });
-      (usersRepository.update as jest.Mock).mockResolvedValue({
-        ...mockUser,
-        avatarUrl: 'https://res.cloudinary.com/demo/new.webp',
-      });
+      (uploadAvatar as jest.Mock).mockResolvedValue({ url: 'https://res.cloudinary.com/demo/new.webp', publicId: 'id-1' });
+      (usersRepository.update as jest.Mock).mockResolvedValue({ ...mockUser, avatarUrl: 'https://res.cloudinary.com/demo/new.webp' });
       jest.spyOn(userCache, 'invalidate').mockResolvedValue(undefined);
 
       await usersService.uploadAvatar('user-1', mockFile);
@@ -528,28 +428,17 @@ describe('UsersService', () => {
 
     it('cleans up the newly-uploaded image if the database update fails', async () => {
       (usersRepository.findById as jest.Mock).mockResolvedValue(mockUser);
-      (uploadAvatar as jest.Mock).mockResolvedValue({
-        url: 'https://res.cloudinary.com/demo/new.webp',
-        publicId: 'orphan-id',
-      });
+      (uploadAvatar as jest.Mock).mockResolvedValue({ url: 'https://res.cloudinary.com/demo/new.webp', publicId: 'orphan-id' });
       (usersRepository.update as jest.Mock).mockRejectedValue(new Error('DB write failed'));
 
-      await expect(usersService.uploadAvatar('user-1', mockFile)).rejects.toThrow(
-        'DB write failed'
-      );
+      await expect(usersService.uploadAvatar('user-1', mockFile)).rejects.toThrow('DB write failed');
       expect(cleanupUploadedImages).toHaveBeenCalledWith(['orphan-id']);
     });
 
     it('does not delete the old avatar if the database update fails', async () => {
-      const userWithExistingAvatar = {
-        ...mockUser,
-        avatarUrl: 'https://res.cloudinary.com/demo/old.webp',
-      };
+      const userWithExistingAvatar = { ...mockUser, avatarUrl: 'https://res.cloudinary.com/demo/old.webp' };
       (usersRepository.findById as jest.Mock).mockResolvedValue(userWithExistingAvatar);
-      (uploadAvatar as jest.Mock).mockResolvedValue({
-        url: 'https://res.cloudinary.com/demo/new.webp',
-        publicId: 'orphan-id',
-      });
+      (uploadAvatar as jest.Mock).mockResolvedValue({ url: 'https://res.cloudinary.com/demo/new.webp', publicId: 'orphan-id' });
       (usersRepository.update as jest.Mock).mockRejectedValue(new Error('DB write failed'));
 
       await expect(usersService.uploadAvatar('user-1', mockFile)).rejects.toThrow();

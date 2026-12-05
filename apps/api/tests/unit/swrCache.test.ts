@@ -10,9 +10,7 @@ import { resetCacheGuard } from '../../src/shared/resilience/cacheGuard';
 import * as redisModule from '../../src/config/redis';
 
 jest.mock('../../src/config/redis', () => require('../helpers/fakeRedis.helper').fakeRedisModule());
-jest.mock('../../src/config/prisma', () => ({
-  prisma: { outboxEvent: { create: jest.fn().mockResolvedValue({ id: 'outbox-1' }) } },
-}));
+jest.mock('../../src/config/prisma', () => ({ prisma: { outboxEvent: { create: jest.fn().mockResolvedValue({ id: 'outbox-1' }) } } }));
 jest.mock('../../src/shared/observability/logger', () => ({
   logger: { error: jest.fn(), warn: jest.fn(), info: jest.fn(), debug: jest.fn() },
 }));
@@ -45,13 +43,7 @@ function setup(over: Partial<SwrOptions<Payload>> = {}, buildMs = 5) {
     },
     ...over,
   };
-  return {
-    options,
-    setVersion: (v: string) => {
-      version = v;
-    },
-    builds: () => builds,
-  };
+  return { options, setVersion: (v: string) => { version = v; }, builds: () => builds };
 }
 
 describe('swrCache (FIX SWR-ENGINE-01)', () => {
@@ -120,12 +112,8 @@ describe('swrCache (FIX SWR-ENGINE-01)', () => {
   it('RACE: an old build cannot overwrite a newer generation cache envelope', async () => {
     let releaseOldBuild!: (value: Payload) => void;
     let signalOldBuildStarted!: () => void;
-    const oldBuildStarted = new Promise<void>(resolve => {
-      signalOldBuildStarted = resolve;
-    });
-    const oldBuild = new Promise<Payload>(resolve => {
-      releaseOldBuild = resolve;
-    });
+    const oldBuildStarted = new Promise<void>(resolve => { signalOldBuildStarted = resolve; });
+    const oldBuild = new Promise<Payload>(resolve => { releaseOldBuild = resolve; });
     let buildCount = 0;
     const { options } = setup({
       build: async () => {
@@ -164,10 +152,7 @@ describe('swrCache (FIX SWR-ENGINE-01)', () => {
   });
 
   it('soft generation: serves the previous payload once, refreshes in background', async () => {
-    const { options, builds, setVersion } = setup({
-      softGenKey: 'gen:soft',
-      softTtlMs: () => 60_000,
-    });
+    const { options, builds, setVersion } = setup({ softGenKey: 'gen:soft', softTtlMs: () => 60_000 });
     await swrGet(options);
     setVersion('B');
     await bumpGeneration('gen:soft');
@@ -284,9 +269,7 @@ describe('swrCache (FIX SWR-ENGINE-01)', () => {
         expect(await swrEnsureFresh(options, { maxAgeMs: 60_000 })).toBe('fresh');
         expect(builds()).toBe(1);
 
-        rewrite(e => {
-          e.writtenAt = Date.now() - 120_000;
-        });
+        rewrite(e => { e.writtenAt = Date.now() - 120_000; });
         expect(await swrEnsureFresh(options, { maxAgeMs: 60_000 })).toBe('refreshed');
         expect(builds()).toBe(2);
       });
@@ -295,9 +278,7 @@ describe('swrCache (FIX SWR-ENGINE-01)', () => {
         const { options, builds } = setup();
         await swrEnsureFresh(options);
         await sleep(70);
-        rewrite(e => {
-          delete e.writtenAt;
-        });
+        rewrite(e => { delete e.writtenAt; });
         expect(await swrEnsureFresh(options, { maxAgeMs: 60_000 })).toBe('refreshed');
         expect(builds()).toBe(2);
       });
@@ -339,13 +320,8 @@ describe('swrCache (FIX SWR-ENGINE-01)', () => {
     await expect(bumpGeneration('gen:hard')).resolves.toBe(false);
     expect(cacheMetrics.snapshot().generation.generation_bump_fail).toBe(1);
     const { prisma } = require('../../src/config/prisma');
-    expect(prisma.outboxEvent.create).toHaveBeenCalledWith(
-      expect.objectContaining({
-        data: expect.objectContaining({
-          eventType: 'CACHE_GENERATION_BUMP',
-          aggregateId: 'gen:hard',
-        }),
-      })
-    );
+    expect(prisma.outboxEvent.create).toHaveBeenCalledWith(expect.objectContaining({
+      data: expect.objectContaining({ eventType: 'CACHE_GENERATION_BUMP', aggregateId: 'gen:hard' }),
+    }));
   });
 });

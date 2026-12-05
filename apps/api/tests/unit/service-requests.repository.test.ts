@@ -67,9 +67,10 @@ describe('serviceRequestsRepository', () => {
       (prisma.$queryRaw as jest.Mock).mockResolvedValue([{ id: 'a' }, { id: 'b' }]);
       const cutoff = new Date('2026-10-01T00:00:00.000Z');
 
-      await expect(
-        serviceRequestsRepository.expirePendingBatch(['a', 'b', 'a'], cutoff)
-      ).resolves.toEqual(['a', 'b']);
+      await expect(serviceRequestsRepository.expirePendingBatch(['a', 'b', 'a'], cutoff)).resolves.toEqual([
+        'a',
+        'b',
+      ]);
 
       expect(prisma.$queryRaw).toHaveBeenCalledTimes(1);
       const query = (prisma.$queryRaw as jest.Mock).mock.calls[0][0] as {
@@ -87,9 +88,7 @@ describe('serviceRequestsRepository', () => {
     });
 
     it('does not issue raw SQL for an empty batch', async () => {
-      await expect(serviceRequestsRepository.expirePendingBatch([], new Date())).resolves.toEqual(
-        []
-      );
+      await expect(serviceRequestsRepository.expirePendingBatch([], new Date())).resolves.toEqual([]);
       expect(prisma.$queryRaw).not.toHaveBeenCalled();
     });
   });
@@ -101,9 +100,7 @@ describe('serviceRequestsRepository', () => {
       expect(prisma.serviceRequest.findUnique).toHaveBeenCalledWith({
         where: { id: requestId },
         include: {
-          listing: {
-            include: { provider: { include: { sellerProfile: true } }, serviceType: true },
-          },
+          listing: { include: { provider: { include: { sellerProfile: true } }, serviceType: true } },
           customer: { select: { id: true, name: true, avatarUrl: true } },
           review: { select: { id: true } },
           appointment: {
@@ -158,15 +155,9 @@ describe('serviceRequestsRepository', () => {
     it('includes agreedPrice when provided', async () => {
       mockTx.serviceRequest.updateMany.mockResolvedValue({ count: 1 });
 
-      await serviceRequestsRepository.transitionStatus(
-        mockTx,
-        requestId,
-        'IN_PROGRESS',
-        'COMPLETED',
-        {
-          agreedPrice: 200,
-        }
-      );
+      await serviceRequestsRepository.transitionStatus(mockTx, requestId, 'IN_PROGRESS', 'COMPLETED', {
+        agreedPrice: 200,
+      });
 
       expect(mockTx.serviceRequest.updateMany).toHaveBeenCalledWith({
         where: { id: requestId, status: 'IN_PROGRESS' },
@@ -199,9 +190,7 @@ describe('serviceRequestsRepository', () => {
       await serviceRequestsRepository.transitionStatus(mockTx, requestId, 'PENDING', 'ACCEPTED', {
         cancelledBy: 'CUSTOMER',
       });
-      expect(mockTx.serviceRequest.updateMany.mock.calls[0][0].data).not.toHaveProperty(
-        'cancelledBy'
-      );
+      expect(mockTx.serviceRequest.updateMany.mock.calls[0][0].data).not.toHaveProperty('cancelledBy');
     });
 
     it('returns a count of 0 when the row no longer matches the expected status', async () => {
@@ -221,7 +210,7 @@ describe('serviceRequestsRepository', () => {
   describe('syncLinkedAppointment', () => {
     it.each(['CANCELLED', 'COMPLETED'] as const)(
       'moves only a SCHEDULED appointment of the request to %s',
-      async action => {
+      async (action) => {
         mockTx.appointment.updateMany.mockResolvedValue({ count: 1 });
 
         await serviceRequestsRepository.syncLinkedAppointment(mockTx, requestId, action);

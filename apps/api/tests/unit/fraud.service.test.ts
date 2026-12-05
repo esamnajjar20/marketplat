@@ -47,7 +47,7 @@ function mockCleanSignals() {
   (fraudRepository.getCategoryMedianPrice as jest.Mock).mockResolvedValue(null);
   (fraudRepository.findPotentialDuplicates as jest.Mock).mockResolvedValue([]);
   (fraudRepository.findUserCreatedAt as jest.Mock).mockResolvedValue(
-    new Date(Date.now() - 30 * 24 * 60 * 60 * 1000)
+    new Date(Date.now() - 30 * 24 * 60 * 60 * 1000),
   );
 }
 
@@ -56,21 +56,19 @@ describe('fraudService', () => {
     jest.clearAllMocks();
     mockCleanSignals();
     (fraudRepository.setAdRiskScore as jest.Mock).mockResolvedValue(undefined);
-    (prisma.$transaction as jest.Mock).mockImplementation(
-      async (fn: (tx: unknown) => Promise<unknown>) => {
-        const tx = {
-          fraudSignal: {
-            createMany: jest.fn().mockResolvedValue({ count: 0 }),
-            create: jest.fn().mockResolvedValue({ id: 'sig-1' }),
-          },
-          ad: {
-            findUnique: jest.fn().mockResolvedValue({ riskScore: 10 }),
-            update: jest.fn().mockResolvedValue({}),
-          },
-        };
-        return fn(tx);
-      }
-    );
+    (prisma.$transaction as jest.Mock).mockImplementation(async (fn: (tx: unknown) => Promise<unknown>) => {
+      const tx = {
+        fraudSignal: {
+          createMany: jest.fn().mockResolvedValue({ count: 0 }),
+          create: jest.fn().mockResolvedValue({ id: 'sig-1' }),
+        },
+        ad: {
+          findUnique: jest.fn().mockResolvedValue({ riskScore: 10 }),
+          update: jest.fn().mockResolvedValue({}),
+        },
+      };
+      return fn(tx);
+    });
   });
 
   describe('scoreAd — clean listing', () => {
@@ -82,27 +80,25 @@ describe('fraudService', () => {
         expect.anything(),
         'ad-1',
         0,
-        false
+        false,
       );
       expect(logger.warn).not.toHaveBeenCalled();
     });
 
     it('does not create FraudSignal rows when signals is empty', async () => {
       let createManyCalls = 0;
-      (prisma.$transaction as jest.Mock).mockImplementation(
-        async (fn: (tx: any) => Promise<unknown>) => {
-          const tx = {
-            fraudSignal: {
-              createMany: jest.fn().mockImplementation(() => {
-                createManyCalls += 1;
-                return Promise.resolve({ count: 0 });
-              }),
-            },
-          };
-          (fraudRepository.setAdRiskScore as jest.Mock).mockResolvedValue(undefined);
-          return fn(tx);
-        }
-      );
+      (prisma.$transaction as jest.Mock).mockImplementation(async (fn: (tx: any) => Promise<unknown>) => {
+        const tx = {
+          fraudSignal: {
+            createMany: jest.fn().mockImplementation(() => {
+              createManyCalls += 1;
+              return Promise.resolve({ count: 0 });
+            }),
+          },
+        };
+        (fraudRepository.setAdRiskScore as jest.Mock).mockResolvedValue(undefined);
+        return fn(tx);
+      });
 
       await fraudService.scoreAd(baseInput);
       expect(createManyCalls).toBe(0);
@@ -121,13 +117,13 @@ describe('fraudService', () => {
         expect.anything(),
         'ad-1',
         30,
-        false
+        false,
       );
     });
 
     it('does not fire at or below the max', async () => {
       (fraudRepository.countRecentAdsByUser as jest.Mock).mockResolvedValue(
-        env.fraud.rapidPostingMaxPosts
+        env.fraud.rapidPostingMaxPosts,
       );
 
       await fraudService.scoreAd(baseInput);
@@ -136,7 +132,7 @@ describe('fraudService', () => {
         expect.anything(),
         'ad-1',
         0,
-        false
+        false,
       );
     });
   });
@@ -151,7 +147,7 @@ describe('fraudService', () => {
         expect.anything(),
         'ad-1',
         30,
-        false
+        false,
       );
     });
 
@@ -164,7 +160,7 @@ describe('fraudService', () => {
         expect.anything(),
         'ad-1',
         15,
-        false
+        false,
       );
     });
 
@@ -184,7 +180,7 @@ describe('fraudService', () => {
         expect.anything(),
         'ad-1',
         0,
-        false
+        false,
       );
     });
   });
@@ -200,7 +196,7 @@ describe('fraudService', () => {
         expect.anything(),
         'ad-1',
         15,
-        false
+        false,
       );
     });
 
@@ -214,7 +210,7 @@ describe('fraudService', () => {
         expect.anything(),
         'ad-1',
         15,
-        false
+        false,
       );
     });
 
@@ -228,7 +224,7 @@ describe('fraudService', () => {
         expect.anything(),
         'ad-1',
         25,
-        false
+        false,
       );
     });
   });
@@ -244,7 +240,7 @@ describe('fraudService', () => {
         expect.anything(),
         'ad-1',
         35,
-        false
+        false,
       );
     });
 
@@ -258,7 +254,7 @@ describe('fraudService', () => {
         expect.anything(),
         'ad-1',
         35,
-        false
+        false,
       );
     });
   });
@@ -275,7 +271,7 @@ describe('fraudService', () => {
         expect.anything(),
         'ad-1',
         20,
-        false
+        false,
       );
     });
   });
@@ -286,7 +282,7 @@ describe('fraudService', () => {
         { id: 'ad-dup-1' },
       ]);
       (fraudRepository.findUserCreatedAt as jest.Mock).mockResolvedValue(
-        new Date(Date.now() - 2 * 60 * 60 * 1000) // 2h old
+        new Date(Date.now() - 2 * 60 * 60 * 1000), // 2h old
       );
 
       await fraudService.scoreAd(baseInput);
@@ -296,7 +292,7 @@ describe('fraudService', () => {
         expect.anything(),
         'ad-1',
         35,
-        false
+        false,
       );
     });
 
@@ -305,7 +301,7 @@ describe('fraudService', () => {
         { id: 'ad-dup-1' },
       ]);
       (fraudRepository.findUserCreatedAt as jest.Mock).mockResolvedValue(
-        new Date(Date.now() - 48 * 60 * 60 * 1000)
+        new Date(Date.now() - 48 * 60 * 60 * 1000),
       );
 
       await fraudService.scoreAd(baseInput);
@@ -314,7 +310,7 @@ describe('fraudService', () => {
         expect.anything(),
         'ad-1',
         20,
-        false
+        false,
       );
     });
 
@@ -328,19 +324,20 @@ describe('fraudService', () => {
     it('sets flaggedForReview when cumulative weight ≥ autoFlagThreshold', async () => {
       // RAPID_POSTING max weight 40 + KEYWORDS 35 = 75 ≥ 60
       (fraudRepository.countRecentAdsByUser as jest.Mock).mockResolvedValue(
-        env.fraud.rapidPostingMaxPosts + 10
+        env.fraud.rapidPostingMaxPosts + 10,
       );
       await fraudService.scoreAd({
         ...baseInput,
         description: 'Send deposit first via gift card',
       });
 
-      const [, , riskScore, flagged] = (fraudRepository.setAdRiskScore as jest.Mock).mock.calls[0];
+      const [, , riskScore, flagged] = (fraudRepository.setAdRiskScore as jest.Mock).mock
+        .calls[0];
       expect(riskScore).toBeGreaterThanOrEqual(env.fraud.autoFlagThreshold);
       expect(flagged).toBe(true);
       expect(logger.warn).toHaveBeenCalledWith(
         'Ad auto-flagged for fraud review',
-        expect.objectContaining({ adId: 'ad-1' })
+        expect.objectContaining({ adId: 'ad-1' }),
       );
     });
 
@@ -363,12 +360,14 @@ describe('fraudService', () => {
 
   describe('scoreAd — fire-and-forget contract', () => {
     it('swallows repository errors and logs them (never throws)', async () => {
-      (fraudRepository.countRecentAdsByUser as jest.Mock).mockRejectedValue(new Error('db down'));
+      (fraudRepository.countRecentAdsByUser as jest.Mock).mockRejectedValue(
+        new Error('db down'),
+      );
 
       await expect(fraudService.scoreAd(baseInput)).resolves.toBeUndefined();
       expect(logger.error).toHaveBeenCalledWith(
         'Fraud scoring failed for ad — ad creation itself is unaffected',
-        expect.objectContaining({ adId: 'ad-1', userId: 'user-1' })
+        expect.objectContaining({ adId: 'ad-1', userId: 'user-1' }),
       );
     });
 
@@ -414,7 +413,9 @@ describe('fraudService', () => {
     it('throws NotFoundError when the signal does not exist', async () => {
       (fraudRepository.findSignalById as jest.Mock).mockResolvedValue(null);
 
-      await expect(fraudService.reviewSignal('missing', 'admin-1')).rejects.toThrow(NotFoundError);
+      await expect(fraudService.reviewSignal('missing', 'admin-1')).rejects.toThrow(
+        NotFoundError,
+      );
     });
 
     it('marks the signal reviewed and writes an audit log', async () => {
@@ -438,7 +439,7 @@ describe('fraudService', () => {
           event: AuditEvent.ADMIN_FRAUD_SIGNAL_REVIEWED,
           userId: 'admin-1',
           details: expect.objectContaining({ signalId: 'sig-1' }),
-        })
+        }),
       );
     });
   });
@@ -454,52 +455,48 @@ describe('fraudService', () => {
         expect.objectContaining({
           event: AuditEvent.ADMIN_FRAUD_SIGNAL_REVIEWED,
           details: expect.objectContaining({ adId: 'ad-1', action: 'cleared_flag' }),
-        })
+        }),
       );
     });
   });
 
   describe('manualFlag', () => {
     it('throws NotFoundError when the ad does not exist', async () => {
-      (prisma.$transaction as jest.Mock).mockImplementation(
-        async (fn: (tx: any) => Promise<unknown>) => {
-          const tx = {
-            ad: { findUnique: jest.fn().mockResolvedValue(null) },
-            fraudSignal: { create: jest.fn() },
-          };
-          return fn(tx);
-        }
-      );
+      (prisma.$transaction as jest.Mock).mockImplementation(async (fn: (tx: any) => Promise<unknown>) => {
+        const tx = {
+          ad: { findUnique: jest.fn().mockResolvedValue(null) },
+          fraudSignal: { create: jest.fn() },
+        };
+        return fn(tx);
+      });
 
       await expect(
         fraudService.manualFlag(
           'missing',
           { weight: 40, reason: 'scam reports', userId: 'user-1' },
-          'admin-1'
-        )
+          'admin-1',
+        ),
       ).rejects.toThrow(NotFoundError);
     });
 
     it('creates a MANUAL_ADMIN_FLAG signal and raises riskScore (capped at 100)', async () => {
       const create = jest.fn().mockResolvedValue({ id: 'sig-m' });
       const update = jest.fn().mockResolvedValue({});
-      (prisma.$transaction as jest.Mock).mockImplementation(
-        async (fn: (tx: any) => Promise<unknown>) => {
-          const tx = {
-            ad: {
-              findUnique: jest.fn().mockResolvedValue({ riskScore: 80 }),
-              update,
-            },
-            fraudSignal: { create },
-          };
-          return fn(tx);
-        }
-      );
+      (prisma.$transaction as jest.Mock).mockImplementation(async (fn: (tx: any) => Promise<unknown>) => {
+        const tx = {
+          ad: {
+            findUnique: jest.fn().mockResolvedValue({ riskScore: 80 }),
+            update,
+          },
+          fraudSignal: { create },
+        };
+        return fn(tx);
+      });
 
       await fraudService.manualFlag(
         'ad-1',
         { weight: 40, reason: 'multiple buyer reports', userId: 'user-1' },
-        'admin-1'
+        'admin-1',
       );
 
       expect(create).toHaveBeenCalledWith(
@@ -509,7 +506,7 @@ describe('fraudService', () => {
             weight: 40,
             adId: 'ad-1',
           }),
-        })
+        }),
       );
       expect(update).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -517,13 +514,13 @@ describe('fraudService', () => {
             flaggedForReview: true,
             riskScore: 100, // min(100, 80+40)
           }),
-        })
+        }),
       );
       expect(auditLog).toHaveBeenCalledWith(
         expect.objectContaining({
           event: AuditEvent.ADMIN_FRAUD_MANUAL_FLAG,
           userId: 'admin-1',
-        })
+        }),
       );
     });
   });

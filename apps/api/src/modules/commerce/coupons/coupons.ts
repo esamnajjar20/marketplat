@@ -47,10 +47,7 @@ const windowOk = (d: { startsAt?: Date | null; endsAt?: Date | null }) =>
 const createSchema = z.object({
   body: z
     .object({ storeId: z.string().min(1), code: codeSchema, ...fields })
-    .refine(percentOk, {
-      message: 'A percentage discount cannot exceed 100',
-      path: ['discountValue'],
-    })
+    .refine(percentOk, { message: 'A percentage discount cannot exceed 100', path: ['discountValue'] })
     .refine(windowOk, { message: 'endsAt must be after startsAt', path: ['endsAt'] }),
 });
 const updateSchema = z.object({
@@ -59,10 +56,7 @@ const updateSchema = z.object({
     .object(fields)
     .partial()
     .refine(v => Object.keys(v).length > 0, { message: 'Nothing to update' })
-    .refine(percentOk, {
-      message: 'A percentage discount cannot exceed 100',
-      path: ['discountValue'],
-    })
+    .refine(percentOk, { message: 'A percentage discount cannot exceed 100', path: ['discountValue'] })
     .refine(windowOk, { message: 'endsAt must be after startsAt', path: ['endsAt'] }),
 });
 const idSchema = z.object({ params: z.object({ id: z.string().min(1) }) });
@@ -213,12 +207,7 @@ couponsRouter.post(
     const { body } = previewSchema.parse({ body: req.body });
     res
       .status(200)
-      .json(
-        successResponse(
-          'Coupon checked',
-          await couponsService.preview(requireUser(req).userId, body)
-        )
-      );
+      .json(successResponse('Coupon checked', await couponsService.preview(requireUser(req).userId, body)));
   })
 );
 couponsRouter.post(
@@ -227,12 +216,7 @@ couponsRouter.post(
     const { body } = createSchema.parse({ body: req.body });
     res
       .status(201)
-      .json(
-        successResponse(
-          'Coupon created',
-          await couponsService.create(requireUser(req).userId, body)
-        )
-      );
+      .json(successResponse('Coupon created', await couponsService.create(requireUser(req).userId, body)));
   })
 );
 couponsRouter.patch(
@@ -242,10 +226,7 @@ couponsRouter.patch(
     res
       .status(200)
       .json(
-        successResponse(
-          'Coupon updated',
-          await couponsService.update(requireUser(req).userId, params.id, body)
-        )
+        successResponse('Coupon updated', await couponsService.update(requireUser(req).userId, params.id, body))
       );
   })
 );

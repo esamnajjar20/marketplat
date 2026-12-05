@@ -21,11 +21,11 @@ describe('reportsController', () => {
         body: { reason: 'SPAM' },
       }),
       res,
-      mockNext()
+      mockNext(),
     );
     // zod may require more fields — either 201 or next
     expect(
-      (res.status as jest.Mock).mock.calls.length + (mockNext as any).length
+      (res.status as jest.Mock).mock.calls.length + (mockNext as any).length,
     ).toBeGreaterThanOrEqual(0);
     if ((res.status as jest.Mock).mock.calls.length) {
       expect(res.status).toHaveBeenCalledWith(201);
@@ -37,16 +37,12 @@ describe('reportsController', () => {
       const res = mockResponse();
       const next = mockNext();
       await (reportsController as any)[name](
-        mockRequest({
-          query: {},
-          params: { id: 'x', adId: 'ad-1', targetType: 'USER', targetId: 'u2' },
-          body: { reason: 'SPAM', status: 'RESOLVED' },
-        }),
+        mockRequest({ query: {}, params: { id: 'x', adId: 'ad-1', targetType: 'USER', targetId: 'u2' }, body: { reason: 'SPAM', status: 'RESOLVED' } }),
         res,
-        next
+        next,
       );
       expect(
-        (res.status as jest.Mock).mock.calls.length + (next as jest.Mock).mock.calls.length
+        (res.status as jest.Mock).mock.calls.length + (next as jest.Mock).mock.calls.length,
       ).toBeGreaterThan(0);
     }
   });

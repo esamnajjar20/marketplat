@@ -72,8 +72,7 @@ export const installmentsService = {
       const locked = await tx.$queryRaw<Array<{ id: string }>>(
         Prisma.sql`SELECT "id" FROM "sale_records" WHERE "id" = ${reference.saleId} FOR UPDATE`
       );
-      if (!locked.length)
-        throw new NotFoundError('Installment not found.', 'INSTALLMENT_NOT_FOUND');
+      if (!locked.length) throw new NotFoundError('Installment not found.', 'INSTALLMENT_NOT_FOUND');
       const sale = await tx.saleRecord.findUnique({ where: { id: reference.saleId } });
       const installment = await tx.saleInstallment.findUnique({ where: { id } });
       if (!sale || !installment || installment.saleId !== sale.id || sale.sellerId !== sellerId) {
@@ -158,8 +157,7 @@ export const installmentsService = {
       const locked = await tx.$queryRaw<Array<{ id: string }>>(
         Prisma.sql`SELECT "id" FROM "sale_records" WHERE "id" = ${reference.saleId} FOR UPDATE`
       );
-      if (!locked.length)
-        throw new NotFoundError('Installment not found.', 'INSTALLMENT_NOT_FOUND');
+      if (!locked.length) throw new NotFoundError('Installment not found.', 'INSTALLMENT_NOT_FOUND');
       const sale = await tx.saleRecord.findUnique({ where: { id: reference.saleId } });
       const installment = await tx.saleInstallment.findUnique({ where: { id } });
       if (!sale || !installment || installment.saleId !== sale.id || sale.sellerId !== sellerId) {

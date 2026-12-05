@@ -30,43 +30,16 @@ jest.mock('../../src/config/cloudinary', () => ({
 // different test suites in different repos with no reason to share a
 // binary across them.
 const TEST_IMAGE_BUFFER = Buffer.from([
-  0x89,
-  0x50,
-  0x4e,
-  0x47,
-  0x0d,
-  0x0a,
-  0x1a,
-  0x0a, // PNG signature
-  0x00,
-  0x00,
-  0x00,
-  0x0d,
-  0x49,
-  0x48,
-  0x44,
-  0x52, // IHDR chunk start
-  0x00,
-  0x00,
-  0x00,
-  0x01,
-  0x00,
-  0x00,
-  0x00,
-  0x01,
-  0x08,
-  0x02,
-  0x00,
-  0x00,
-  0x00,
-  0x90,
-  0x77,
-  0x53,
+  0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, // PNG signature
+  0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44, 0x52, // IHDR chunk start
+  0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01,
+  0x08, 0x02, 0x00, 0x00, 0x00, 0x90, 0x77, 0x53,
   0xde,
 ]);
 
 // T-04: each describe gets its own user — no shared let variables between suites
 describe('Ads API', () => {
+
   describe('GET /api/v1/ads', () => {
     it('returns paginated ads with correct shape', async () => {
       const user = await createTestUser();
@@ -221,7 +194,9 @@ describe('Ads API', () => {
     });
 
     it('rejects unauthenticated requests with 401', async () => {
-      const res = await request(app).post('/api/v1/ads').send({ title: 'x' });
+      const res = await request(app)
+        .post('/api/v1/ads')
+        .send({ title: 'x' });
       expect(res.status).toBe(401);
     });
 
@@ -329,7 +304,7 @@ describe('Ads API', () => {
       expect(res.body.data.title).toBe('Updated Title');
     });
 
-    it("returns 403 when updating another user's ad", async () => {
+    it('returns 403 when updating another user\'s ad', async () => {
       const owner = await createTestUser();
       const attacker = await createTestUser();
       const ad = await createTestAd(owner.id);
@@ -370,7 +345,7 @@ describe('Ads API', () => {
       expect(inDb?.status).toBe('DELETED');
     });
 
-    it("returns 403 when deleting another user's ad", async () => {
+    it('returns 403 when deleting another user\'s ad', async () => {
       const owner = await createTestUser();
       const attacker = await createTestUser();
       const ad = await createTestAd(owner.id);

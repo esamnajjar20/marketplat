@@ -1,9 +1,5 @@
 import { z } from 'zod';
-import {
-  optionalQueryBooleanSchema,
-  optionalQueryNumber,
-  queryBooleanSchema,
-} from '@marketplat/contracts';
+import { optionalQueryBooleanSchema, optionalQueryNumber, queryBooleanSchema } from '@marketplat/contracts';
 
 // FEAT: PublicProfileHeader's "مراسلة" button starts a thread directly
 // with a user, with no ad in context — adId stays the primary path
@@ -65,12 +61,9 @@ export const sendMessageSchema = z.object({
       fileUrl: z.string().url().optional(),
       replyToMessageId: z.string().min(1).max(128).optional(),
     })
-    .refine(
-      d => Boolean((d.body && d.body.trim().length > 0) || d.imageUrl || d.audioUrl || d.fileUrl),
-      {
-        message: 'Provide a non-empty body or an attachment',
-      }
-    ),
+    .refine(d => Boolean((d.body && d.body.trim().length > 0) || d.imageUrl || d.audioUrl || d.fileUrl), {
+      message: 'Provide a non-empty body or an attachment',
+    }),
 });
 
 export type SendMessageInput = z.infer<typeof sendMessageSchema>['body'];

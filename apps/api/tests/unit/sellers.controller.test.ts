@@ -28,9 +28,7 @@ describe('sellersController', () => {
       await sellersController.createSellerProfile(req, res, next);
 
       expect(res.status).toHaveBeenCalledWith(201);
-      expect(res.json).toHaveBeenCalledWith(
-        expect.objectContaining({ success: true, data: mockProfile })
-      );
+      expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ success: true, data: mockProfile }));
     });
 
     it('calls next(error) when unauthenticated', async () => {
@@ -215,11 +213,7 @@ describe('sellersController', () => {
       await sellersController.verifySeller(req, res, next);
 
       expect(res.status).toHaveBeenCalledWith(200);
-      expect(sellersService.setVerification).toHaveBeenCalledWith(
-        'seller-profile-1',
-        true,
-        'user-1'
-      );
+      expect(sellersService.setVerification).toHaveBeenCalledWith('seller-profile-1', true, 'user-1');
     });
 
     it('calls next(error) when verified is not a boolean', async () => {
@@ -267,7 +261,7 @@ describe('sellersController', () => {
         'seller-profile-1',
         true,
         'user-1',
-        'سياسة المنصة'
+        'سياسة المنصة',
       );
     });
 
@@ -392,4 +386,5 @@ describe('sellersController', () => {
       expect(next).toHaveBeenCalledWith(expect.any(UnauthorizedError));
     });
   });
+
 });

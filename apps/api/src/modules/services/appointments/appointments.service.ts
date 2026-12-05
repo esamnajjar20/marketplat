@@ -171,10 +171,7 @@ export const appointmentsService = {
       if (provider!.maxAppointmentsPerDay != null) {
         const booked = await providerSchedulingService.countDayBookings(provider!.id, dayStr);
         if (booked >= provider!.maxAppointmentsPerDay) {
-          throw new ConflictError(
-            'No more bookings are available that day.',
-            'DAILY_LIMIT_REACHED'
-          );
+          throw new ConflictError('No more bookings are available that day.', 'DAILY_LIMIT_REACHED');
         }
       }
 

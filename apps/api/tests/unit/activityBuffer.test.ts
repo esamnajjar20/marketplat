@@ -56,7 +56,10 @@ describe('activityBuffer', () => {
         'activity_buffer:pending',
         expect.stringContaining(input.userId)
       );
-      expect(pipelineMock.expire).toHaveBeenCalledWith('activity_buffer:pending', 24 * 60 * 60);
+      expect(pipelineMock.expire).toHaveBeenCalledWith(
+        'activity_buffer:pending',
+        24 * 60 * 60
+      );
       expect(pipelineMock.exec).toHaveBeenCalled();
     });
 
@@ -69,19 +72,17 @@ describe('activityBuffer', () => {
 
       await activityBuffer.push(input);
 
-      expect(create).toHaveBeenCalledWith({
-        data: { ...input, idempotencyKey: expect.any(String) },
-      });
+      expect(create).toHaveBeenCalledWith({ data: { ...input, idempotencyKey: expect.any(String) } });
     });
   });
 
   describe('flush', () => {
     // flush() now stages a batch atomically via a Lua script (evalScript),
     // persists it with createMany(skipDuplicates) and acks it with HDEL.
-    const stage = (entries: string[]) =>
-      (evalScript as jest.Mock).mockResolvedValue(JSON.stringify(entries));
+    const stage = (entries: string[]) => (evalScript as jest.Mock).mockResolvedValue(JSON.stringify(entries));
 
-    beforeEach(() => {});
+    beforeEach(() => {
+    });
 
     it('stages entries via the Lua script and inserts them with one createMany() call', async () => {
       const entry = { ...input, idempotencyKey: 'idem-1', createdAt: '2026-08-08T00:00:00.000Z' };
@@ -94,13 +95,8 @@ describe('activityBuffer', () => {
       await activityBuffer.flush();
 
       expect(evalScript).toHaveBeenCalledWith(
-        redis,
-        expect.any(String),
-        2,
-        'activity_buffer:pending',
-        'activity_buffer:inflight',
-        expect.any(String),
-        '500'
+        redis, expect.any(String), 2, 'activity_buffer:pending', 'activity_buffer:inflight',
+        expect.any(String), '500'
       );
       expect(createMany).toHaveBeenCalledWith({
         data: [
@@ -121,9 +117,7 @@ describe('activityBuffer', () => {
     it('does not overlap drains while a previous stage is pending', async () => {
       let resolveStage!: (value: string) => void;
       (evalScript as jest.Mock).mockReturnValue(
-        new Promise<string>(resolve => {
-          resolveStage = resolve;
-        })
+        new Promise<string>((resolve) => { resolveStage = resolve; })
       );
 
       const first = activityBuffer.flush();
@@ -161,11 +155,7 @@ describe('activityBuffer', () => {
     it('skips unparseable or incomplete entries instead of throwing', async () => {
       stage([
         'not-json',
-        JSON.stringify({
-          ...input,
-          idempotencyKey: 'idem-2',
-          createdAt: '2026-08-08T00:00:00.000Z',
-        }),
+        JSON.stringify({ ...input, idempotencyKey: 'idem-2', createdAt: '2026-08-08T00:00:00.000Z' }),
       ]);
       const prisma = await import('../../src/config/prisma');
       const createMany = jest
