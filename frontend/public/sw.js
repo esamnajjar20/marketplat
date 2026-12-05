@@ -449,6 +449,10 @@ const NETWORK_TIMEOUT_MS = 5000
 
 const NAVIGATE_TIMEOUT_MS = 15000
 
+// Exposed to the unit tests through the sw.test.ts harness.
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
+const NAVIGATE_TIMEOUT_CACHED_MS = 8000
+
 
 const NAVIGATE_MAX_WAIT_MS = 30000
 
