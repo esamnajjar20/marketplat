@@ -134,11 +134,24 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - name: Setup pnpm
+        uses: pnpm/action-setup@fe02b34f77f8bc703788d5817da081398fad5dd2 # v4
+        with:
+          version: 10.18.0
+          run_install: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
       - name: Verify monorepo and Docker build contexts
         run: node tools/verify-workspace.mts
+      # The worker test evaluates the compiled dist/worker.js, so compile it
+      # first. The workspace is a pnpm workspace; only this package is needed.
+      - name: Install Worker dependencies
+        run: pnpm install --frozen-lockfile --filter @marketplat/cf-api-proxy...
+      - name: Build API Worker
+        run: pnpm --filter @marketplat/cf-api-proxy run build
       - name: API Worker cache tests
         run: node workers/cf-api-proxy/cache-policy.test.mts
       - name: Policy copies are in sync with shared/cache-policy.json
@@ -197,17 +210,25 @@ jobs:
       - name: Checkout
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
 
+      - name: Setup pnpm
+        uses: pnpm/action-setup@fe02b34f77f8bc703788d5817da081398fad5dd2 # v4
+        with:
+          version: 10.18.0
+          run_install: false
+
       - name: Setup Node.js
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: ${{ env.NODE_VERSION }}
-          cache: npm
-          cache-dependency-path: apps/api/package-lock.json
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
 
-      # npm ci هو الخيار الصحيح في CI (تثبيت حتمي من package-lock.json،
-      # أسرع من npm install ويحذف node_modules تلقائيًا قبل التثبيت).
+      # apps/api depends on the @marketplat/contracts workspace package
+      # (workspace:*), which npm cannot install. Use the pnpm workspace
+      # lockfile at the repository root, limited to the API and its deps.
       - name: Install dependencies
-        run: npm ci --prefer-offline --no-audit --no-fund
+        working-directory: .
+        run: pnpm install --frozen-lockfile --filter classifieds-platform-backend...
 
       - name: Generate Prisma client
         run: npx prisma generate
@@ -232,7 +253,7 @@ jobs:
       # الدمج. ارفعه لبوابة فاشلة (احذف continue-on-error) بعد تنظيف
       # القائمة الحالية من التحذيرات المعروفة وغير القابلة للإصلاح فورًا.
       - name: Security audit (high severity)
-        run: npm audit --audit-level=high
+        run: pnpm audit --audit-level=high
         continue-on-error: true
 
       - name: Lint
@@ -442,17 +463,20 @@ jobs:
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
-          # قائمة صريحة بالمسارين بدل الاعتماد على الافتراضي التلقائي —
-          # يضمن أن كاش npm يغطي backend وfrontend معًا بشكل صحيح
-          # (الإعداد السابق ترك cache-dependency-path بلا تحديد).
-          cache-dependency-path: |
-            apps/api/package-lock.json
-            frontend/package-lock.json
+          # The backend now installs through pnpm; npm cache covers the
+          # standalone frontend only.
+          cache-dependency-path: frontend/package-lock.json
 
       # ── تجهيز الباك اند ──
+      - name: Setup pnpm
+        uses: pnpm/action-setup@fe02b34f77f8bc703788d5817da081398fad5dd2 # v4
+        with:
+          version: 10.18.0
+          run_install: false
+
       - name: Install backend dependencies
-        working-directory: apps/api
-        run: npm ci --prefer-offline --no-audit --no-fund
+        working-directory: .
+        run: pnpm install --frozen-lockfile --filter classifieds-platform-backend...
 
       - name: Generate Prisma client
         working-directory: apps/api
@@ -660,7 +684,7 @@ jobs:
           # Backend needs the monorepo root for pnpm workspace manifests;
           # frontend is a standalone npm project with its own lockfile.
           context: ${{ matrix.service == 'backend' && '.' || './frontend' }}
-          file: ${{ matrix.service == 'backend' && 'apps/api/Dockerfile' || 'Dockerfile' }}
+          file: ${{ matrix.service == 'backend' && 'apps/api/Dockerfile' || 'frontend/Dockerfile' }}
           push: false
           tags: marketplat-${{ matrix.service }}:ci
           cache-from: type=gha,scope=${{ matrix.service }}
