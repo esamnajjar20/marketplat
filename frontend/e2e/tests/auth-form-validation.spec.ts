@@ -80,8 +80,6 @@ test.describe('login form validation and recovery links', () => {
     await expect(page.getByRole('textbox', { name: /كلمة المرور/ })).toBeVisible();
   });
     expect(labelStatus).toEqual({ email: true, password: true });
-  });
-});
 
 test.describe('registration and password recovery validation', () => {
   test('registration exposes its required fields', async ({ page }) => {
