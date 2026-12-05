@@ -74,6 +74,7 @@ jobs:
           const art=JSON.parse(fs.readFileSync(dir+"/artifacts.json"));
           const te=(art.TraceElements||[]).filter(x=>/largest|lcp/i.test(x.traceEventType||""));
           console.log("LCP TRACE ELEMENTS:",JSON.stringify(te).slice(0,2500));
+          console.log("CONSOLE ERRORS:",JSON.stringify((art.ConsoleMessages||[]).filter(m=>m.level==="error"||/hydrat|418|#418/i.test(m.text)).map(m=>String(m.text).slice(0,300)).slice(0,10)));
           const tr=JSON.parse(fs.readFileSync(dir+"/defaultPass.trace.json"));
           const ev=tr.traceEvents||tr;
           const nav=ev.find(e=>e.name==="navigationStart");

@@ -7,7 +7,7 @@
  */
 'use client';
 
-import { Suspense, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { makeQueryClient }     from '@/lib/queryClient';
 import { AuthHydrationProvider } from './AuthHydrationProvider';
@@ -28,9 +28,6 @@ async function showServerWakingToast() {
   toast.loading('السيرفر يستيقظ، لحظات…', { id: 'server-waking', duration: 8000 });
 }
 import { ThemeProvider }       from './ThemeProvider';
-import { PwaBootstrap }        from '@/components/pwa/PwaBootstrap';
-import { OfflineNavigationFallback } from '@/components/pwa/OfflineNavigationFallback';
-import { VisitedPageShellTracker } from '@/components/pwa/VisitedPageShellTracker';
 import dynamic from 'next/dynamic';
 
 // BUNDLE-OPT-01: Lazy-load OfflineBootstrap (heavy IndexedDB/offline layer)
@@ -69,12 +66,9 @@ const ReactQueryDevtools =
         { ssr: false },
       )
     : null;
-import { PageViewTracker }     from '@/components/shared/PageViewTracker';
+import { DeferredAppTools } from './DeferredAppTools';
 import { AuthenticatedPresence } from '@/components/shared/AuthenticatedPresence';
 import { ProfileCompletionGate } from '@/components/auth/ProfileCompletionGate';
-import { NetworkStatusBanner } from '@/components/shared/NetworkStatusBanner';
-import { OfflineStatusNotices } from '@/components/offline/OfflineStatusNotices';
-import { GlobalSearchShortcut } from '@/components/shared/GlobalSearchShortcut';
 import { AnalyticsConsentBanner } from '@/components/shared/AnalyticsConsentBanner';
 import { installGlobalErrorHandlers } from '@/lib/globalErrorHandlers';
 // PERF-BUNDLE-PROVIDERS-01: offlineQueryCache (~23 KB مصدر) يُحمَّل داخل useEffect فقط.
@@ -187,13 +181,9 @@ export function AppProviders({ children, nonce }: AppProvidersProps) {
         </AuthHydrationProvider>
         {/* FIX NAV-DUP-01: NavigationProgress now mounts once in app/layout.tsx. */}
 
-        <PwaBootstrap />
+        <DeferredAppTools />
         {/* Converts failed App Router Flight navigation into a hard document
             navigation so the Service Worker can serve a visited HTML shell. */}
-        <OfflineNavigationFallback />
-        <Suspense fallback={null}>
-          <VisitedPageShellTracker />
-        </Suspense>
         {/* PLAN-runtime-separation (مرحلة 2/6): استُخرج من PwaBootstrap —
             نفس مكان التركيب، نفس السلوك، مكوّن منفصل. يُركَّب مباشرة بعد
             PwaBootstrap للحفاظ على نفس ترتيب التنفيذ التقريبي السابق
@@ -204,7 +194,6 @@ export function AppProviders({ children, nonce }: AppProvidersProps) {
 
         {/* Gap #7 (product analytics): see PageViewTracker.tsx's own
             header for why this is mounted here rather than per-page. */}
-        <PageViewTracker />
         <AnalyticsConsentBanner />
 
         {/* Presence needs a verified session; its API/polling chunk is
@@ -216,14 +205,11 @@ export function AppProviders({ children, nonce }: AppProvidersProps) {
             an Edge middleware rule. */}
         <ProfileCompletionGate />
 
-        <NetworkStatusBanner />
-        <OfflineStatusNotices />
 
         {/* DESKTOP-AUDIT-03: Ctrl/Cmd+K quick-search — see the
             component's own header for the full rationale. No props,
             no visible output, same mount-once posture as the trackers
             above. */}
-        <GlobalSearchShortcut />
 
         {/* RQ-DEVTOOLS-DYNAMIC-01: the const above is already null in
             production, so the guard lives in the declaration instead
