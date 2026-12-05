@@ -35,6 +35,7 @@
     "predev": "pnpm --dir ../.. --filter @marketplat/contracts build && node ../../tools/sync-cache-artifacts.mjs",
     "pretype-check": "pnpm --dir ../.. --filter @marketplat/contracts build && node ../../tools/sync-cache-artifacts.mjs",
     "pretest": "pnpm --dir ../.. --filter @marketplat/contracts build",
+    "preanalyze:bundle": "pnpm --dir ../.. --filter @marketplat/contracts build",
     "prebuild:bundle:ci": "pnpm --dir ../.. --filter @marketplat/contracts build && node ../../tools/sync-cache-artifacts.mjs",
     "preandroid": "pnpm --dir ../.. --filter @marketplat/contracts build",
     "preios": "pnpm --dir ../.. --filter @marketplat/contracts build",
