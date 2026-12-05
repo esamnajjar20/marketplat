@@ -9,7 +9,7 @@ export const createReportSchema = z.object({
   params: z.object({ adId: z.string().min(1) }),
   body: z.object({
     reason: z.nativeEnum(ReportReason, {
-      errorMap: () => ({ message: 'Invalid reason. Must be: SCAM, FAKE, OFFENSIVE, or SPAM' }),
+      error: 'Invalid reason. Must be: SCAM, FAKE, OFFENSIVE, or SPAM',
     }),
     notes: z.string().max(500).optional(),
   }),
@@ -29,9 +29,8 @@ export const createTargetReportSchema = z.object({
   params: z.object({
     targetType: z
       .enum(['users', 'stores', 'products', 'services'], {
-        errorMap: () => ({
-          message: 'Invalid report target. Must be: users, stores, products, or services',
-        }),
+        error:
+          'Invalid report target. Must be: users, stores, products, or services',
       })
       .transform((v): 'USER' | 'STORE' | 'PRODUCT' | 'SERVICE_LISTING' => {
         if (v === 'users') return 'USER';
@@ -43,7 +42,7 @@ export const createTargetReportSchema = z.object({
   }),
   body: z.object({
     reason: z.nativeEnum(ReportReason, {
-      errorMap: () => ({ message: 'Invalid reason. Must be: SCAM, FAKE, OFFENSIVE, or SPAM' }),
+      error: 'Invalid reason. Must be: SCAM, FAKE, OFFENSIVE, or SPAM',
     }),
     notes: z.string().max(500).optional(),
   }),
@@ -52,7 +51,7 @@ export const createTargetReportSchema = z.object({
 export const updateReportStatusSchema = z.object({
   params: z.object({ id: z.string().min(1) }),
   body: z.object({
-    status: z.nativeEnum(ReportStatus, { errorMap: () => ({ message: 'Invalid report status' }) }),
+    status: z.nativeEnum(ReportStatus, { error: 'Invalid report status' }),
   }),
 });
 
@@ -98,7 +97,7 @@ export const reportIdSchema = z.object({
 export const bulkUpdateReportStatusSchema = z.object({
   body: z.object({
     reportIds: z.array(z.string().min(1)).min(1, 'At least one reportId is required').max(100),
-    status: z.nativeEnum(ReportStatus, { errorMap: () => ({ message: 'Invalid report status' }) }),
+    status: z.nativeEnum(ReportStatus, { error: 'Invalid report status' }),
   }),
 });
 

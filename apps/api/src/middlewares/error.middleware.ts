@@ -4,6 +4,7 @@ import { buildApiErrorBody } from '../shared/errors/errorResponse';
 import { ErrorCode } from '../shared/errors/errorCodes';
 import { logger } from '../shared/observability/logger';
 import { ZodError } from 'zod';
+import { toLegacyIssueMeta } from '../shared/validation/zodLegacyCompat';
 import { Prisma } from '@prisma/client';
 
 // Fallback codes for errors that don't carry an explicit AppError.code —
@@ -61,23 +62,15 @@ export const errorMiddleware = (
     // key, same push order) so index i in one array always corresponds
     // to index i in the other for a given field.
     const errorMeta: Record<string, { code: string; params?: Record<string, unknown> }[]> = {};
-    err.errors.forEach(e => {
+    err.issues.forEach(e => {
       const field = e.path.join('.') || 'general';
       if (!errors[field]) errors[field] = [];
       errors[field].push(e.message);
       if (!errorMeta[field]) errorMeta[field] = [];
-      // `e` (a ZodIssue) always has `.code`; the remaining fields vary
-      // by issue type (minimum/maximum/type/expected/received/options/
-      // validation/...). Spreading everything except the ones already
-      // surfaced elsewhere (code, message, path) keeps this generic
-      // across all ZodIssueCode variants without a per-type switch.
-      const { code: issueCode, ...params } = e as unknown as Record<string, unknown>;
-      errorMeta[field].push({
-        code: String(issueCode),
-        ...(Object.keys(params).length > 0 && {
-          params: params as Record<string, unknown>,
-        }),
-      });
+      // zod 4 renamed issue codes/params; clients (see
+      // frontend/lib/i18n/ar/fieldErrors.ts) still read the zod 3 shape, so
+      // map each issue back to it (see shared/validation/zodLegacyCompat.ts).
+      errorMeta[field].push(toLegacyIssueMeta(e as unknown as Record<string, unknown>));
     });
     res.locals.errorCode = ErrorCode.VALIDATION_ERROR;
     res

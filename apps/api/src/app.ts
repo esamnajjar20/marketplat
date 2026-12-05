@@ -3,6 +3,7 @@ import cookieParser from 'cookie-parser';
 import compression from 'compression';
 import helmet from 'helmet';
 import { Sentry } from './instrument';
+import { installLegacyZodMessages } from './shared/validation/zodLegacyCompat';
 import { router } from './routes';
 import { env } from './config/env';
 import { errorMiddleware } from './middlewares/error.middleware';
@@ -33,6 +34,9 @@ import { requestLogger } from './bootstrap/requestLogging';
  *
  * ORDER MATTERS — each step below depends on the ones above it.
  */
+// Keep zod 3 default messages and issue shape (see shared/validation/zodLegacyCompat.ts).
+installLegacyZodMessages();
+
 const app = express();
 
 // M-01: trust proxy as number (1 = one trusted hop: nginx/Cloudflare)
