@@ -86,7 +86,27 @@ describe('salesService', () => {
     (prisma.saleRecord.findFirst as jest.Mock).mockResolvedValue({ id: 'sale-existing' });
     (salesRepository.findById as jest.Mock).mockResolvedValue(matchingReplaySale);
     await expect(salesService.create('user-1', { ...base, quantity: 3 }, 'op-1'))
-      .rejects.toMatchObject({ code: 'SALE_OPERATION_CONFLICT' });
+      .rejects.toMatchObject({
+        statusCode: 409,
+        code: 'SALE_OPERATION_CONFLICT',
+        meta: { existingSaleId: 'sale-existing' },
+      });
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+  });
+
+  it('rejects a changed unit price under the same key and does not create a second sale', async () => {
+    (prisma.saleRecord.findFirst as jest.Mock).mockResolvedValue({ id: 'sale-existing' });
+    (salesRepository.findById as jest.Mock).mockResolvedValue(matchingReplaySale);
+    await expect(salesService.create('user-1', { ...base, unitPrice: 26 }, 'op-1'))
+      .rejects.toMatchObject({ code: 'SALE_OPERATION_CONFLICT', meta: { existingSaleId: 'sale-existing' } });
+    expect(salesRepository.create).not.toHaveBeenCalled();
+  });
+
+  it('returns the stored sale (no conflict) when a multi-line replay reuses the key', async () => {
+    (prisma.saleRecord.findFirst as jest.Mock).mockResolvedValue({ id: 'sale-existing' });
+    (salesRepository.findById as jest.Mock).mockResolvedValue(matchingReplaySale);
+    const multi = { ...base, items: [{ productId: 'p1', quantity: 1 }] } as unknown as typeof base;
+    await expect(salesService.create('user-1', multi, 'op-1')).resolves.toEqual(matchingReplaySale);
     expect(prisma.$transaction).not.toHaveBeenCalled();
   });
 

@@ -5,37 +5,37 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
-const read = (path) => readFile(join(root, path), 'utf8');
+const read = (path: string) => readFile(join(root, path), 'utf8');
 
-function enumValues(source, enumName) {
+function enumValues(source: string, enumName: string) {
   const block = source.match(new RegExp(`enum\\s+${enumName}\\s*\\{([\\s\\S]*?)\\n\\}`))?.[1];
   assert.ok(block, `Prisma enum ${enumName} must exist`);
   return block.split(/\r?\n/)
-    .map(line => line.replace(/\/\/.*$/, '').trim())
-    .map(line => line.match(/^([A-Z][A-Z0-9_]*)\b/)?.[1])
+    .map((line: string) => line.replace(/\/\/.*$/, '').trim())
+    .map((line: string) => line.match(/^([A-Z][A-Z0-9_]*)\b/)?.[1])
     .filter(Boolean)
     .sort();
 }
 
-function contractValues(source, constantName) {
+function contractValues(source: string, constantName: string) {
   const block = source.match(new RegExp(`export const ${constantName}\\s*=\\s*\\[([\\s\\S]*?)\\]\\s*as const`))?.[1];
   assert.ok(block, `Shared contract constant ${constantName} must exist`);
   return [...block.matchAll(/['"]([^'"]+)['"]/g)].map(match => match[1]).sort();
 }
 
-async function walkFiles(dir, extensions) {
-  const output = [];
+async function walkFiles(dir: string, extensions: string[]): Promise<string[]> {
+  const output: string[] = [];
   for (const entry of await readdir(dir, { withFileTypes: true })) {
     if (entry.name === 'node_modules' || entry.name === '.git' || entry.name === 'dist' || entry.name === 'build') continue;
     const path = join(dir, entry.name);
     if (entry.isDirectory()) output.push(...await walkFiles(path, extensions));
-    else if (extensions.some((extension) => entry.name.endsWith(extension))) output.push(path);
+    else if (extensions.some((extension: string) => entry.name.endsWith(extension))) output.push(path);
   }
   return output;
 }
 
-async function walkTs(dir) {
-  const output = [];
+async function walkTs(dir: string): Promise<string[]> {
+  const output: string[] = [];
   for (const entry of await readdir(dir, { withFileTypes: true })) {
     if (entry.name === 'node_modules' || entry.name === '__tests__' && dir.endsWith('/node_modules')) continue;
     const path = join(dir, entry.name);
@@ -63,7 +63,6 @@ test('shared domain enums match Prisma exactly', async () => {
     ProductStatus: 'PRODUCT_STATUSES', MarketplaceOrderStatus: 'MARKETPLACE_ORDER_STATUSES',
     SaleEntityType: 'SALE_ENTITY_TYPES', SalePaymentStatus: 'SALE_PAYMENT_STATUSES',
     SaleTransferMethod: 'SALE_TRANSFER_METHODS', InstallmentStatus: 'INSTALLMENT_STATUSES', ReturnReason: 'RETURN_REASONS',
-    SellerVerificationStatus: 'SELLER_VERIFICATION_STATUSES',
     SellerVerificationStatus: 'SELLER_VERIFICATION_STATUSES',
     FavoriteEntityType: 'FAVORITE_ENTITY_TYPES', StoreFieldType: 'STORE_FIELD_TYPES', StoreFieldScope: 'STORE_FIELD_SCOPES',
     StoryVisibility: 'STORY_VISIBILITIES', FollowTargetType: 'FOLLOW_TARGET_TYPES', UserActivityType: 'USER_ACTIVITY_TYPES',
@@ -331,8 +330,8 @@ test('Go worker notification types and preference keys remain within the shared 
   assert.ok(preferenceBlock, 'shared notification preference defaults must exist');
   const allowedTypes = new Set([...typeBlock.matchAll(/['"]([A-Z][A-Z0-9_]*)['"]/g)].map((match) => match[1]));
   const allowedPreferences = new Set([...preferenceBlock.matchAll(/^\s*([A-Za-z][A-Za-z0-9]*):/gm)].map((match) => match[1]));
-  const usedTypes = new Set();
-  const usedPreferences = new Set();
+  const usedTypes = new Set<string>();
+  const usedPreferences = new Set<string>();
   for (const file of goFiles) {
     const source = await readFile(file, 'utf8');
     for (const match of source.matchAll(/['"]([A-Z][A-Z0-9_]*)['"]\s*::\s*"?NotificationType"?/g)) {

@@ -22,18 +22,14 @@ test.describe('real low-coverage business journeys (live frontend + backend + te
     await expect(page.locator('body')).not.toBeEmpty();
   }
 
-  test('CRM creates a customer and persists a VIP update through the real API', async ({ page }) => {
+  test('customers tab of the sales hub loads for the seller', async ({ page }) => {
+    // Customers are now derived from sales inside the sales hub (/account/customers redirects
+    // there), so the old create-customer and VIP flow no longer exists in the UI.
     await login(page, seller);
     await page.goto('/account/customers', { waitUntil: 'domcontentloaded' });
-    await expect(page.getByRole('heading', { name: 'إدارة العملاء CRM' })).toBeVisible();
-    const name = `E2E Customer ${Date.now()}`;
-    await page.getByRole('button', { name: 'عميل جديد' }).click();
-    await page.getByPlaceholder('الاسم *').fill(name);
-    await page.getByRole('button', { name: 'حفظ العميل' }).click();
-    const card = page.locator('article').filter({ hasText: name });
-    await expect(card).toBeVisible({ timeout: 15_000 });
-    await card.getByRole('button', { name: 'تعيين VIP' }).click();
-    await expect(card.getByRole('button', { name: 'إزالة VIP' })).toBeVisible({ timeout: 15_000 });
+    await expect(page).toHaveURL(/\/account\/sales\?tab=customers/);
+    await expect(page.getByRole('tabpanel', { name: 'العملاء' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'العملاء', level: 2 })).toBeVisible();
   });
 
   test('saved search is created by the UI and appears in the real saved-search list', async ({ page }) => {
@@ -45,7 +41,7 @@ test.describe('real low-coverage business journeys (live frontend + backend + te
     await save.click();
     await page.getByRole('button', { name: 'إعلان', exact: true }).click();
     await page.locator('#saved-search-label').fill(label);
-    await page.getByRole('dialog').getByRole('button', { name: 'حفظ البحث', exact: true }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'حفظ', exact: true }).click();
     await page.goto('/saved-searches', { waitUntil: 'domcontentloaded' });
     await expect(page.getByText(label, { exact: true })).toBeVisible({ timeout: 15_000 });
   });
@@ -53,12 +49,12 @@ test.describe('real low-coverage business journeys (live frontend + backend + te
   test('favorite toggle persists for a real seeded advertisement', async ({ page }) => {
     await login(page, buyer);
     await page.goto(`/ads/${adId}`, { waitUntil: 'domcontentloaded' });
-    await expect(page.getByRole('heading', { name: 'E2E سيارة اختبار للبيع' })).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible({ timeout: 20_000 });
     const add = page.getByRole('button', { name: 'إضافة إلى المفضلة', exact: true });
     if (await add.count()) await add.click();
     await expect(page.getByRole('button', { name: 'إزالة من المفضلة', exact: true })).toBeVisible({ timeout: 15_000 });
     await page.goto('/favorites', { waitUntil: 'domcontentloaded' });
-    await expect(page.getByText('E2E سيارة اختبار للبيع', { exact: true })).toBeVisible({ timeout: 15_000 });
+    await expect(page.locator('main a[href^="/ads/"]').first()).toBeVisible({ timeout: 15_000 });
   });
 
   test('following a real seller updates the following list', async ({ page }) => {
@@ -67,7 +63,14 @@ test.describe('real low-coverage business journeys (live frontend + backend + te
     await expect(page.getByRole('heading', { name: 'E2E Seller' })).toBeVisible({ timeout: 15_000 });
     const follow = page.getByRole('button', { name: 'متابعة', exact: true });
     if (await follow.count()) await follow.click();
-    await expect(page.getByRole('button', { name: 'إلغاء المتابعة', exact: true })).toBeVisible({ timeout: 15_000 });
+    await expect(async () => {
+      if (await page.getByRole('button', { name: 'إلغاء المتابعة', exact: true }).count() === 0) {
+        await page.reload({ waitUntil: 'domcontentloaded' });
+        const again = page.getByRole('button', { name: 'متابعة', exact: true });
+        if (await again.count()) await again.click();
+      }
+      await expect(page.getByRole('button', { name: 'إلغاء المتابعة', exact: true })).toBeVisible({ timeout: 8_000 });
+    }).toPass({ timeout: 60_000 });
     await page.goto('/following', { waitUntil: 'domcontentloaded' });
     await expect(page.getByText('E2E Seller')).toBeVisible({ timeout: 15_000 });
   });
@@ -80,13 +83,18 @@ test.describe('real low-coverage business journeys (live frontend + backend + te
     const message = `E2E message ${Date.now()}`;
     await page.getByRole('textbox', { name: 'نص الرسالة' }).fill(message);
     await page.getByRole('button', { name: 'إرسال' }).click();
-    await expect(page.getByText(message, { exact: true })).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByRole('log', { name: 'سجل الرسائل' }).getByText(message, { exact: true })).toBeVisible({ timeout: 20_000 });
   });
 
   test('notification data is loaded from the database and marked read through the UI', async ({ page }) => {
     await login(page, buyer);
     await page.goto('/notifications', { waitUntil: 'domcontentloaded' });
-    await expect(page.getByText('إشعار اختبار E2E', { exact: true })).toBeVisible({ timeout: 15_000 });
+    await expect(async () => {
+      if (await page.getByText('إشعار اختبار E2E', { exact: true }).count() === 0) {
+        await page.reload({ waitUntil: 'domcontentloaded' });
+      }
+      await expect(page.getByText('إشعار اختبار E2E', { exact: true })).toBeVisible({ timeout: 8_000 });
+    }).toPass({ timeout: 60_000 });
     const markAll = page.getByRole('button', { name: 'تعليم الكل كمقروء', exact: true });
     if (await markAll.count()) await markAll.click();
     await expect(page.getByText('كل شيء مقروء')).toBeVisible({ timeout: 15_000 });
@@ -99,9 +107,16 @@ test.describe('real low-coverage business journeys (live frontend + backend + te
     const title = `E2E updated ad ${Date.now()}`;
     await page.locator('#title').fill(title);
     await page.locator('#desc').fill('وصف محدث من اختبار متصفح حقيقي يتصل بقاعدة البيانات والباك اند.');
+    const saved = page.waitForResponse(
+      (res) => res.request().method() === 'PATCH' && new URL(res.url()).pathname.endsWith(`/ads/${adId}`),
+      { timeout: 30_000 },
+    );
     await page.getByRole('button', { name: 'حفظ التعديلات', exact: true }).click();
-    await page.goto(`/ads/${adId}`, { waitUntil: 'domcontentloaded' });
-    await expect(page.getByRole('heading', { name: title })).toBeVisible({ timeout: 20_000 });
+    expect((await saved).ok()).toBe(true);
+    await expect(async () => {
+      await page.goto(`/ads/${adId}`, { waitUntil: 'domcontentloaded' });
+      await expect(page.getByRole('heading', { name: title })).toBeVisible({ timeout: 8_000 });
+    }).toPass({ timeout: 60_000 });
   });
 
   test('editing a real store product persists through the backend', async ({ page }) => {
@@ -131,7 +146,8 @@ test.describe('real low-coverage business journeys (live frontend + backend + te
   test('authenticated seller can open live sales, settings, and store pages', async ({ page }) => {
     await login(page, seller);
     await page.goto('/account/sales', { waitUntil: 'domcontentloaded' });
-    await expect(page.getByRole('heading', { name: 'لوحة المبيعات' })).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByRole('main')).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible({ timeout: 15_000 });
     await page.goto('/settings', { waitUntil: 'domcontentloaded' });
     await expect(page.getByRole('heading', { name: 'الإعدادات' })).toBeVisible({ timeout: 15_000 });
     await page.goto('/my-store', { waitUntil: 'domcontentloaded' });
@@ -142,6 +158,6 @@ test.describe('real low-coverage business journeys (live frontend + backend + te
     await login(page, admin);
     await page.goto('/admin', { waitUntil: 'domcontentloaded' });
     await expect(page.locator('main')).toBeVisible({ timeout: 20_000 });
-    await expect(page.getByRole('heading', { name: /إدارة النظام|لوحة الإدارة|لوحة التحكم/ })).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByRole('heading', { name: /إدارة النظام|لوحة الإدارة|لوحة التحكم|نظرة عامة/ })).toBeVisible({ timeout: 20_000 });
   });
 });

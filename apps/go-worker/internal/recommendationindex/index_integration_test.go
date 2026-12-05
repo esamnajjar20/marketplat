@@ -54,7 +54,7 @@ func TestRecommendationAffinityMigrationAndRefreshAgainstPostgres(t *testing.T) 
 		t.Helper()
 		if _, err := db.ExecContext(ctx, `
 			INSERT INTO "analytics_events" ("id", "event", "sessionId", "metadata", "createdAt")
-			VALUES ($1, 'AD_VIEW', $2, jsonb_build_object('adId', $3), $4)
+			VALUES ($1, 'AD_VIEW', $2, jsonb_build_object('adId', $3::text), $4)
 		`, id, session, item, at); err != nil {
 			t.Fatalf("insert analytics view %s: %v", id, err)
 		}

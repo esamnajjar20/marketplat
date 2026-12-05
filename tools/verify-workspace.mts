@@ -174,9 +174,9 @@ const fullCompose = existsSync(resolve(root, fullComposePath))
 if (!fullCompose) {
   errors.push(`Missing ${fullComposePath}.`);
 } else {
-  const expectedFrontendBuild = /web:\s*\n\s*build:\s*\n\s*context:\s*\.\.\/\.\.\/frontend\s*\n\s*dockerfile:\s*Dockerfile/m;
+  const expectedFrontendBuild = /web:\s*\n\s*build:\s*\n\s*context:\s*\.\.\/\.\.\s*\n\s*dockerfile:\s*frontend\/Dockerfile/m;
   if (!expectedFrontendBuild.test(fullCompose)) {
-    errors.push(`${fullComposePath}: web service must build from ../../frontend using Dockerfile.`);
+    errors.push(`${fullComposePath}: web service must build from the monorepo root using frontend/Dockerfile.`);
   }
 }
 if (!existsSync(resolve(root, 'frontend/Dockerfile'))) errors.push('Missing frontend/Dockerfile.');
@@ -190,10 +190,10 @@ if (existsSync(resolve(root, 'frontend/.dockerignore'))) {
 const ciWorkflowPath = '.github/workflows/ci.yml';
 if (existsSync(resolve(root, ciWorkflowPath))) {
   const ciWorkflow = readFileSync(resolve(root, ciWorkflowPath), 'utf8');
-  if (!ciWorkflow.includes("matrix.service == 'backend' && '.' || './frontend'")) {
-    errors.push(`${ciWorkflowPath}: Docker matrix must use the monorepo root for backend and frontend/ for web.`);
+  if (!/context:\s*\.\s*$/m.test(ciWorkflow)) {
+    errors.push(`${ciWorkflowPath}: Docker matrix must use the monorepo root as the build context.`);
   }
-  if (!ciWorkflow.includes("matrix.service == 'backend' && 'apps/api/Dockerfile' || 'Dockerfile'")) {
+  if (!ciWorkflow.includes("matrix.service == 'backend' && 'apps/api/Dockerfile' || 'frontend/Dockerfile'")) {
     errors.push(`${ciWorkflowPath}: Docker matrix must select apps/api/Dockerfile for backend.`);
   }
   if (!ciWorkflow.includes('node tools/verify-workspace.mts')) {

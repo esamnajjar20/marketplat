@@ -13,6 +13,7 @@ import { useAuthStore } from '@/store/auth.store';
 import { formatDateTimeMedium, formatMoney } from '@/lib/formatters';
 import { DOMAIN_STATUS_LABELS } from '@marketplat/contracts';
 import IntentPrefetchLink from '@/components/navigation/IntentPrefetchLink';
+import { queryKeys } from '@/lib/queryKeys';
 
 const statusLabels: Record<MarketplaceOrderStatus, string> = DOMAIN_STATUS_LABELS.order;
 const transitions: Partial<Record<MarketplaceOrderStatus, MarketplaceOrderStatus>> = {
@@ -32,8 +33,8 @@ export function MarketplaceOrderDetailPage() {
     mutationFn: (status: MarketplaceOrderStatus) => marketplaceOrdersApi.updateStatus(id, status, sellerNote.trim() || undefined),
     onSuccess: async (response) => {
       if (!response.data.success || !response.data.data) throw new Error(response.data.message || 'تعذر تحديث الطلب.');
-      queryClient.setQueryData(['marketplace-order', id], response.data.data);
-      await queryClient.invalidateQueries({ queryKey: ['marketplace-orders'] });
+      queryClient.setQueryData(queryKeys.marketplaceOrders.detail(id), response.data.data);
+      await queryClient.invalidateQueries({ queryKey: queryKeys.marketplaceOrders.root() });
       toast.success('تم تحديث حالة الطلب');
       setSellerNote('');
     },

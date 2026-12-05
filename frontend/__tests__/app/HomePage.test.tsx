@@ -34,6 +34,7 @@ vi.mock('@/components/home/HomeSectionBoundary', () => ({
     <div data-testid="home-section-boundary">{children}</div>
   ),
 }));
+vi.mock('@/hooks/queries/useHomeFeed', () => ({ useHomeFeed: () => ({ data: undefined, isLoading: false, refetch: vi.fn() }) }));
 vi.mock('@/lib/prefetch', () => ({ prefetchHomeFeed: vi.fn().mockResolvedValue(undefined) }));
 
 describe('HomePageContent', () => {

@@ -276,6 +276,19 @@ export const queryKeys = {
     forProvider: (providerId: string) => ['badges', 'provider', providerId] as const,
   },
 
+  // ── Quick replies (messaging) ──────────────────────────────────
+  quickReplies: {
+    list: (userId?: string) => ['quick-replies', userId ?? 'anonymous'] as const,
+  },
+
+  // ── Marketplace orders ─────────────────────────────────────────
+  marketplaceOrders: {
+    root: () => ['marketplace-orders'] as const,
+    list: (kind: 'buyer' | 'seller', page: number) => ['marketplace-orders', kind, page] as const,
+    detailRoot: () => ['marketplace-order'] as const,
+    detail: (id: string) => ['marketplace-order', id] as const,
+  },
+
   // ── Products ───────────────────────────────────────────────────
   products: {
     all:    ()                => ['products'] as const,
@@ -289,6 +302,7 @@ export const queryKeys = {
     detailRoot: () => ['products', 'detail'] as const,
     detail: (id: string)      => ['products', 'detail', id] as const,
     mine:   (params?: ProductsQuery) => ['products', 'me', params ?? {}] as const,
+    mineInfinite: (params: Omit<ProductsQuery, 'page'>) => ['products', 'me', 'infinite', params] as const,
     stockSummary: () => ['products', 'stock', 'summary'] as const,
     stockHistoryRoot: () => ['products', 'stock', 'history'] as const,
     stockHistory: (params?: Readonly<Record<string, unknown>>) => ['products', 'stock', 'history', params ?? {}] as const,

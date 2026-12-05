@@ -3,10 +3,11 @@
 import { useQuery } from '@tanstack/react-query';
 import { CACHE_TTL } from '@/lib/constants';
 import { marketplaceOrdersApi } from '@/api/marketplaceOrders.api';
+import { queryKeys } from '@/lib/queryKeys';
 
 export function useMarketplaceOrders(kind: 'buyer' | 'seller', page = 1) {
   return useQuery({
-    queryKey: ['marketplace-orders', kind, page],
+    queryKey: queryKeys.marketplaceOrders.list(kind, page),
     queryFn: async ({ signal }) => {
       const response = kind === 'seller'
         ? await marketplaceOrdersApi.listForStore({ page, limit: 20 }, { signal })
@@ -32,7 +33,7 @@ export function useMarketplaceOrders(kind: 'buyer' | 'seller', page = 1) {
 
 export function useMarketplaceOrder(id: string) {
   return useQuery({
-    queryKey: ['marketplace-order', id],
+    queryKey: queryKeys.marketplaceOrders.detail(id),
     queryFn: async ({ signal }) => {
       const response = await marketplaceOrdersApi.getById(id, { signal });
       if (!response.data.success || !response.data.data) throw new Error(response.data.message || 'تعذر تحميل تفاصيل الطلب.');
