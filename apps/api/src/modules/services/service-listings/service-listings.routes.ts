@@ -17,7 +17,7 @@ import { CACHE } from '../../../middlewares/cacheControl.middleware';
 export const serviceListingsRouter = Router();
 
 // Public
-serviceListingsRouter.get('/', CACHE.SHORT, serviceListingsController.getServiceListings);
+serviceListingsRouter.get('/', CACHE.PUBLIC_LIST, serviceListingsController.getServiceListings);
 // Registered before /:id so "me" is never swallowed as an :id param.
 serviceListingsRouter.get(
   '/me',

@@ -5,7 +5,7 @@ import { purgeReferenceKv } from '../../../shared/cache/edgePurge';
 import { BadRequestError } from '../../../shared/errors/BadRequestError';
 import { NotFoundError } from '../../../shared/errors/NotFoundError';
 import { isPrismaError } from '../../../shared/db/prismaErrors';
-import { bumpPublicListCache } from '../../../shared/cache/publicListCache';
+import { invalidateCache } from '../../../shared/cache/serverCacheInvalidation';
 import { storeTypesRepository, StoreTypePublic } from './store-types.repository';
 import {
   CreateStoreTypeInput,
@@ -65,7 +65,7 @@ export const storeTypesService = {
     try {
       const created = await storeTypesRepository.create(input);
       await invalidate();
-      await bumpPublicListCache('stores');
+      await invalidateCache('stores', { strength: 'soft' });
       return created;
     } catch (error) {
       if (isPrismaError(error, 'P2002')) {
@@ -80,7 +80,7 @@ export const storeTypesService = {
     if (!existing) throw new NotFoundError('Store type not found', 'STORE_TYPE_NOT_FOUND');
     const updated = await storeTypesRepository.update(id, input);
     await invalidate();
-    await bumpPublicListCache('stores');
+    await invalidateCache('stores', { strength: 'soft' });
     return updated;
   },
 
@@ -89,7 +89,7 @@ export const storeTypesService = {
     if (!existing) throw new NotFoundError('Store type not found', 'STORE_TYPE_NOT_FOUND');
     const updated = await storeTypesRepository.setActive(id, input.isActive);
     await invalidate();
-    await bumpPublicListCache('stores');
+    await invalidateCache('stores', { strength: 'soft' });
     return updated;
   },
 };

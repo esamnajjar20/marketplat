@@ -14,7 +14,7 @@ try { importScripts('/cache-policy.js', '/cache-contract.js'); } catch (_) {}
 const MARKET_STORAGE_POLICY = self.MARKET_CACHE_POLICY?.storage?.serviceWorker ?? {};
 
 // ارفع الرقم عند تغيير سياسة الكاش أو استراتيجيات fetch.
-const CACHE_VERSION = 'v97';
+const CACHE_VERSION = 'v98';
 
 const STATIC_CACHE = `market-static-${CACHE_VERSION}`;
 const IMAGE_CACHE = `market-images-${CACHE_VERSION}`;
@@ -2344,11 +2344,12 @@ async function networkFirstApi(event, request, url) {
     if (publicListOk) await rememberLastUserId(userIdFromAuthorization(request));
   };
 
-  // Frequently revisited public lists use short stale-while-revalidate windows.
-  // Honor the origin's browser max-age (for example 30s for live lists and
-  // 300s for reference data); fall back to 30s when it is not supplied.
+  // Frequently revisited public lists and entity details use short
+  // stale-while-revalidate windows. Honor the origin's browser max-age
+  // (for example 30s for live lists and details, 300s for reference data);
+  // fall back to 30s when it is not supplied.
   // Mutations still invalidate these keys independently.
-  if (publicListOk && !isSensitiveApi) {
+  if ((publicListOk || publicEntityDetail) && !isSensitiveApi) {
     const fastFresh = (snapshot) => {
       if (!snapshot) return false;
       const cachedAt = Number(snapshot.headers.get('X-SW-Cached-At'));

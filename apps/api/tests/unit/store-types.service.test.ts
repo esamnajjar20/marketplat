@@ -1,11 +1,11 @@
 import { storeTypesService } from '../../src/modules/commerce/store-types/store-types.service';
 import { storeTypesRepository } from '../../src/modules/commerce/store-types/store-types.repository';
 import { redis } from '../../src/config/redis';
-import { bumpPublicListCache } from '../../src/shared/cache/publicListCache';
+import { invalidateCache } from '../../src/shared/cache/serverCacheInvalidation';
 
 jest.mock('../../src/modules/commerce/store-types/store-types.repository');
-jest.mock('../../src/shared/cache/publicListCache', () => ({
-  bumpPublicListCache: jest.fn().mockResolvedValue(undefined),
+jest.mock('../../src/shared/cache/serverCacheInvalidation', () => ({
+  invalidateCache: jest.fn().mockResolvedValue(undefined),
 }));
 
 describe('storeTypesService', () => {
@@ -66,6 +66,6 @@ describe('storeTypesService', () => {
     await storeTypesService.update(type.id, { nameAr: 'عام' });
 
     expect(redis.del).toHaveBeenCalledWith('store_types:active:v1');
-    expect(bumpPublicListCache).toHaveBeenCalledWith('stores');
+    expect(invalidateCache).toHaveBeenCalledWith('stores', { strength: 'soft' });
   });
 });

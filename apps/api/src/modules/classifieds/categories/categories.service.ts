@@ -6,7 +6,7 @@ import { BadRequestError } from '../../../shared/errors/BadRequestError';
 import { cacheRedis as redis } from '../../../config/redis';
 import { logger } from '../../../shared/observability/logger';
 import { isPrismaError } from '../../../shared/db/prismaErrors';
-import { bumpAdsCacheVersionAndHome } from '../ads/ads.cache.keys';
+import { invalidateCache } from '../../../shared/cache/serverCacheInvalidation';
 import { purgeReferenceKv } from '../../../shared/cache/edgePurge';
 import { REFERENCE_DATA_REDIS_TTL_SECONDS } from '../../../shared/cache/referenceDataTtl';
 
@@ -28,7 +28,7 @@ const invalidateCategoriesCache = async (): Promise<void> => {
 
   // Ad list responses embed category labels, and the homepage embeds ads.
   // Clearing only the category tree left those independent caches stale.
-  await bumpAdsCacheVersionAndHome();
+  await invalidateCache('ads');
   // Workers-KV copy of GET /categories at the edge (see workers/cf-api-proxy).
   purgeReferenceKv();
 };
