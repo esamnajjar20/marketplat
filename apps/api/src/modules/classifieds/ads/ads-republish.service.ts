@@ -14,7 +14,7 @@ import { reportBackgroundFailure } from '../../../shared/jobs/backgroundTask';
  *  - Subject to same maxPerUser active-ads cap as createAd
  *  - New ad gets new id, views=0, isFeatured/isPinned=false, risk re-scored
  */
-import { AdStatus, Prisma } from '@prisma/client';
+import { AdStatus } from '@prisma/client';
 import { prisma } from '../../../config/prisma';
 import { adsRepository } from './ads.repository';
 import { sellersService } from '../../identity/sellers/sellers.service';

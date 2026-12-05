@@ -2,7 +2,6 @@ import { maybeScheduleEmailFallback } from '../email/emailFallbackScheduler';
 import { logger } from '../observability/logger';
 import { unreadNotificationsCache } from '../cache/unreadNotificationsCache';
 import {
-  publishNotificationEvent,
   publishNotificationEventsToMany,
   type LiveStreamEvent,
 } from '../realtime/notificationStream';

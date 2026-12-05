@@ -12,8 +12,6 @@ export const adjustProductStockSchema = z.object({
   }),
 });
 
-export type AdjustProductStockInput = z.infer<typeof adjustProductStockSchema>['body'];
-
 export const stockHistoryQuerySchema = z.object({
   query: z.object({
     page: z.coerce.number().int().min(1).max(1000).optional(),
@@ -22,4 +20,3 @@ export const stockHistoryQuerySchema = z.object({
   }),
 });
 
-export type StockHistoryQuery = z.infer<typeof stockHistoryQuerySchema>['query'];

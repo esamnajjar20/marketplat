@@ -29,7 +29,6 @@ import { productCategoriesRepository } from '../product-categories/product-categ
 import { storeFollowersRepository } from '../stores/store-followers.repository';
 import { notificationEvents } from '../../engagement/notifications/notifications.service';
 import { activityService, activityTemplates } from '../../engagement/activity';
-import { logger } from '../../../shared/observability/logger';
 import { withProductImagesLock, withStoreProductCreationLock } from '../../../shared/locks/adLock';
 import { createEntityImageOperations } from '../../../shared/media/entityImageOperations';
 import { promotionsService, EffectivePrice } from '../promotions/promotions.service';

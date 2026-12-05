@@ -16,8 +16,6 @@ import {
 } from '@prisma/client';
 import { AdListRow } from '../../classifieds/ads/ads.repository';
 import {
-  ProductWithStore,
-  productWithRelations,
   ProductWithStoreLite,
   productWithRelationsLite,
 } from '../../commerce/products/products.repository';

@@ -58,4 +58,3 @@ export const storeScopeQuerySchema = z.object({
   query: z.object({ storeId: z.string().min(1).optional() }),
 });
 
-export type StoreScopeQuery = z.infer<typeof storeScopeQuerySchema>['query'];

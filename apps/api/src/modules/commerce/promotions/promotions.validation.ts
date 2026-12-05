@@ -77,4 +77,3 @@ export const getPromotionsSchema = z.object({
   }),
 });
 
-export type GetPromotionsQuery = z.infer<typeof getPromotionsSchema>['query'];

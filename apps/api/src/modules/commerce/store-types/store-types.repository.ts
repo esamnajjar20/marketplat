@@ -1,10 +1,6 @@
 import { prisma } from '../../../config/prisma';
 import { Prisma, StoreType } from '@prisma/client';
-import {
-  CreateStoreTypeInput,
-  UpdateStoreTypeInput,
-  StoreTypeLabels,
-} from './store-types.validation';
+import { CreateStoreTypeInput, UpdateStoreTypeInput } from './store-types.validation';
 
 const DEFAULT_PRESENTATION = {
   card: {

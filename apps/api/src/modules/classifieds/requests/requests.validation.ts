@@ -90,8 +90,6 @@ export const getMyOffersSchema = z.object({
   }),
 });
 
-export type GetMyOffersQuery = z.infer<typeof getMyOffersSchema>['query'];
-
 export const submitOfferSchema = z.object({
   params: z.object({ id: z.string().min(1, 'Request ID is required') }),
   body: z.object({

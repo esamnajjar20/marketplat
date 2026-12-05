@@ -48,13 +48,6 @@ export const resetPasswordSchema = z.object({
   }),
 });
 
-// The password schema is exported by the shared contract package and reused
-// directly by the users module for change-password validation.
-
-export type ForgotPasswordInput = z.infer<typeof forgotPasswordSchema>['body'];
-export type ResetPasswordInput = z.infer<typeof resetPasswordSchema>['body'];
-
-
 /** Start a Google step-up flow for deleting an authenticated native account. */
 export const mobileGoogleDeleteStartSchema = z.object({
   body: z.object({

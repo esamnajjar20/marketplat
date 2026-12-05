@@ -49,9 +49,6 @@ export type LiveStreamEvent =
     }
   | MessagingLiveEvent;
 
-/** @deprecated alias — prefer LiveStreamEvent */
-export type NotificationLiveEvent = LiveStreamEvent;
-
 const CHANNEL = 'notifications:live';
 
 /** Distinguishes this process's own Redis echoes (PM2 cluster = several processes). */

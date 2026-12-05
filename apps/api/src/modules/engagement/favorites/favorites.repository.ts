@@ -4,7 +4,6 @@ import { Prisma, FavoriteEntityType } from '@prisma/client';
 import { GetFavoritesQuery, FAVORITE_QUERY_TYPE_MAP } from './favorites.validation';
 import {
   ProductWithStore,
-  productWithRelations,
   productWithRelationsLite,
   ProductWithStoreLite,
 } from '../../commerce/products/products.repository';

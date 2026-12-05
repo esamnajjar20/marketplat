@@ -1,5 +1,5 @@
 import { prisma } from '../../../config/prisma';
-import { Prisma, ServiceRequest, ServiceRequestStatus } from '@prisma/client';
+import { ServiceRequest, ServiceRequestStatus } from '@prisma/client';
 import {
   serviceRequestsRepository,
   ServiceRequestWithListing,

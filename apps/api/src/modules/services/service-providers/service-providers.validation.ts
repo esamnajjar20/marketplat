@@ -122,10 +122,6 @@ export const serviceProviderAnalyticsQuerySchema = z.object({
   }),
 });
 
-export type ServiceProviderAnalyticsQuery = z.infer<
-  typeof serviceProviderAnalyticsQuerySchema
->['query'];
-
 /** Owner workspace payload: analytics plus the currently visible page of own listings. */
 export const serviceProviderDashboardQuerySchema = z.object({
   query: z.object({
@@ -140,10 +136,6 @@ export const serviceProviderDashboardQuerySchema = z.object({
 export type ServiceProviderDashboardQuery = z.infer<
   typeof serviceProviderDashboardQuerySchema
 >['query'];
-
-export const serviceProviderServiceTypeIdSchema = z.object({
-  params: z.object({ serviceTypeId: z.string().min(1, 'Service type ID is required') }),
-});
 
 export const updateServiceProviderServiceTypeSchema = z.object({
   params: z.object({ serviceTypeId: z.string().min(1, 'Service type ID is required') }),

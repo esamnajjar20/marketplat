@@ -53,4 +53,3 @@ export const clientErrorSchema = z.object({
     ),
 });
 
-export type ClientErrorInput = z.infer<typeof clientErrorSchema>['body'];

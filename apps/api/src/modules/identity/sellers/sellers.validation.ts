@@ -20,8 +20,6 @@ export const adminGetSellersSchema = z.object({
   }),
 });
 
-export type AdminGetSellersQuery = z.infer<typeof adminGetSellersSchema>['query'];
-
 export const createSellerProfileSchema = z.object({
   body: z.object({
     displayName: z.string().min(2, 'Display name must be at least 2 characters').max(50).optional(),
@@ -98,8 +96,6 @@ export const verifySellerSchema = z.object({
   }),
 });
 
-export type VerifySellerInput = z.infer<typeof verifySellerSchema>['body'];
-
 // AUDIT-FIX: mirrors verifySellerSchema exactly — admin-only suspend/
 // unsuspend toggle.
 export const suspendSellerSchema = z.object({
@@ -119,8 +115,6 @@ export const suspendSellerSchema = z.object({
       }
     }),
 });
-
-export type SuspendSellerInput = z.infer<typeof suspendSellerSchema>['body'];
 
 // BULK-ADMIN (item 17): same 1-100 id-array cap as
 // admin.validation.ts's bulkIdsSchema — kept as its own local const
@@ -155,5 +149,3 @@ export const bulkSuspendSellersSchema = z.object({
     }),
 });
 
-export type BulkVerifySellersInput = z.infer<typeof bulkVerifySellersSchema>['body'];
-export type BulkSuspendSellersInput = z.infer<typeof bulkSuspendSellersSchema>['body'];

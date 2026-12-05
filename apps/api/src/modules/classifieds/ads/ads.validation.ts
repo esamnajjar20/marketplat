@@ -16,7 +16,6 @@ import { directImagePublicIdsSchema } from '../../../shared/media/directImageVal
  * never hit this bug, but shares the same schema regardless).
  */
 
-
 export const createAdSchema = z.object({
   body: z.object({
     title: z.string().min(3, 'Title must be at least 3 characters').max(200),
@@ -167,4 +166,3 @@ export const searchAdsSchema = z.object({
   }),
 });
 
-export type SearchAdsQuery = z.infer<typeof searchAdsSchema>['query'];

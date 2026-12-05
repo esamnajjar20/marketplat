@@ -4,7 +4,6 @@ import {
   SaleEntityType,
   SalePaymentStatus,
   SaleTransferMethod,
-  InstallmentStatus,
   ReturnReason,
 } from '@prisma/client';
 import { paginationQuerySchema } from '../../../shared/http/pagination';
@@ -406,4 +405,3 @@ export const costProductsQuerySchema = z.object({
     q: z.string().trim().max(100).optional(),
   }),
 });
-export type CostProductsQuery = z.infer<typeof costProductsQuerySchema>['query'];

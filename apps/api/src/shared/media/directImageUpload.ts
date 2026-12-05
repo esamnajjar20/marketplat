@@ -46,10 +46,6 @@ function assertConfigured(): void {
   }
 }
 
-export function isDirectImagePurpose(value: unknown): value is DirectImagePurpose {
-  return typeof value === 'string' && (DIRECT_IMAGE_PURPOSES as readonly string[]).includes(value);
-}
-
 export async function createDirectImageUploadIntents(
   userId: string,
   purpose: DirectImagePurpose,

@@ -19,7 +19,6 @@ const localEpochs = new Map<string, number>();
 
 const getCacheKey = (userId: string): string => `${UNREAD_COUNT_CACHE_PREFIX}${userId}`;
 const getGenerationKey = (userId: string): string => `${UNREAD_COUNT_CACHE_PREFIX}generation:${userId}`;
-export const getUnreadNotificationsCacheKey = getCacheKey;
 
 const READ_CACHE_SCRIPT = `
 local generation = redis.call('GET', KEYS[2]) or '0'

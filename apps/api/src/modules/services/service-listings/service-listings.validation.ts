@@ -166,9 +166,3 @@ export const reorderServiceListingImagesSchema = z.object({
   }),
 });
 
-export type RemoveServiceListingImageInput = z.infer<
-  typeof removeServiceListingImageSchema
->['body'];
-export type ReorderServiceListingImagesInput = z.infer<
-  typeof reorderServiceListingImagesSchema
->['body'];
