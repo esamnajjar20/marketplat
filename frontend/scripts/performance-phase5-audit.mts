@@ -6,7 +6,7 @@ const read = (path: string|URL) => readFileSync(new URL(path, import.meta.url), 
 const layout = read('../app/layout.tsx');
 const tailwind = read('../tailwind.config.ts');
 const globals = read('../app/globals.css');
-const eagerHome = read('../components/home/EagerHomeSections.tsx');
+const _eagerHome = read('../components/home/EagerHomeSections.tsx');
 const recentAds = read('../components/home/RecentAds.tsx');
 const carousel = read('../components/home/FeaturedCarousel.tsx');
 const productCard = read('../components/stores/ProductCard.tsx');
