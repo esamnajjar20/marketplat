@@ -27,15 +27,4 @@ export function isNetworkLikeFailure(parsed: ParsedError): boolean {
   return false;
 }
 
-export const ONLINE_DRAFT_TOAST = {
-  create: {
-    title: 'تعذّر الإرسال — حُفظت نسخة محلية',
-    description:
-      'ليس بسبب انقطاع الإنترنت بالضرورة. راجع من الإعدادات → المزامنة أو عدّل وأعد المحاولة.',
-  },
-  edit: {
-    title: 'تعذّر حفظ التعديل — حُفظت نسخة محلية',
-    description:
-      'يمكنك المتابعة من الإعدادات → المزامنة أو إعادة المحاولة بعد لحظات.',
-  },
-} as const;
+

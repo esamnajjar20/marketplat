@@ -34,15 +34,4 @@ export function ProfileSkeleton() {
   );
 }
 
-/** Compact header skeleton used in the protected dashboard. */
-export function DashboardHeaderSkeleton() {
-  return (
-    <div className="flex items-center gap-3">
-      <Skeleton className="h-10 w-10 rounded-full" />
-      <div aria-hidden="true" className="space-y-1">
-        <Skeleton className="h-5 w-32" />
-        <Skeleton className="h-3 w-20" />
-      </div>
-    </div>
-  );
-}
+

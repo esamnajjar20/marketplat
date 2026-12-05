@@ -47,7 +47,7 @@ export interface RecommendationQueryOptions {
  * and result inference together. Components that prefetch can reuse the same
  * options instead of rebuilding queryKey/queryFn pairs independently.
  */
-export const recommendationQueryOptions = {
+const recommendationQueryOptions = {
   ads: (params?: GetRecommendationsParams, options?: RecommendationQueryOptions) =>
     queryOptions({
       queryKey: queryKeys.recommendations.list(params, options?.scope),
@@ -130,11 +130,7 @@ export function useStoreRecommendations(params?: GetStoreRecommendationsParams, 
   return useQuery(recommendationQueryOptions.stores(params, withCallerScope(options, isAuthenticated, isAuthResolving)));
 }
 
-export function useProviderRecommendations(params?: GetProviderRecommendationsParams, options?: RecommendationQueryOptions) {
-  const isAuthenticated = useAuthStore(selectIsAuthenticated);
-  const isAuthResolving = useAuthStore(selectIsAuthResolving);
-  return useQuery(recommendationQueryOptions.providers(params, withCallerScope(options, isAuthenticated, isAuthResolving)));
-}
+
 
 export function useMixedRecommendations(params?: GetMixedRecommendationsParams, options?: RecommendationQueryOptions) {
   const isAuthenticated = useAuthStore(selectIsAuthenticated);

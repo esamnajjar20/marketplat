@@ -1,4 +1,4 @@
-import { buildFilterHref, updateFilterParams } from '../../shared/filters';
+import { buildFilterHref } from '../../shared/filters';
 
 /**
  * buildUrlWithParams — append query params to a URL that may ALREADY carry a
@@ -71,14 +71,4 @@ export function writeClientUrl(
   }
 }
 
-/** Apply filter changes to an existing URL while preserving unrelated query state. */
-export function updateUrlWithFilterPatch(
-  baseUrl: string,
-  updates: Readonly<Record<string, string | number | boolean | null | undefined>>,
-  options: { clearKeys?: readonly string[]; resetPage?: boolean } = {},
-): string {
-  const queryIndex = baseUrl.indexOf('?');
-  const path = queryIndex === -1 ? baseUrl : baseUrl.slice(0, queryIndex);
-  const current = queryIndex === -1 ? '' : baseUrl.slice(queryIndex + 1);
-  return buildFilterHref(path, updateFilterParams(current, updates, options));
-}
+

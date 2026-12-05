@@ -223,6 +223,4 @@ export function readFormDraft<T>(key: string): T | null {
   }
 }
 
-export function listFormDraftVersions<T>(key: string): FormDraftVersion<T>[] {
-  return readHistory<T>(key);
-}
+

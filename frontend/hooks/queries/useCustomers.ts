@@ -34,9 +34,7 @@ function normalize(raw: unknown): PaginatedCustomers {
   return { items: [], meta: null };
 }
 
-export function useCustomerSummary() {
-  return useQuery({ queryKey: queryKeys.customers.summary(), queryFn: ({ signal }) => customersApi.summary({ signal }).then(r => r.data.data), staleTime: CACHE_TTL.customers });
-}
+
 
 export function customerListQueryOptions(params?: CustomerListQueryParams) {
   return queryOptions<PaginatedCustomers, Error, PaginatedCustomers, ReturnType<typeof queryKeys.customers.list>>({

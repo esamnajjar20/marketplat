@@ -33,7 +33,7 @@ export const DEFAULT_SETTINGS_TAB: SettingsTab = 'profile';
 export const SETTINGS_HUB_PATH = '/settings';
 
 /** Old URLs → tab. Used by next.config redirects and by path-based resolution. */
-export const LEGACY_SETTINGS_PATH_TO_TAB: Readonly<Record<string, SettingsTab>> = {
+const LEGACY_SETTINGS_PATH_TO_TAB: Readonly<Record<string, SettingsTab>> = {
   '/settings/profile': 'profile',
   '/settings/security': 'security',
   '/settings/sessions': 'sessions',
@@ -44,10 +44,10 @@ export const LEGACY_SETTINGS_PATH_TO_TAB: Readonly<Record<string, SettingsTab>> 
 };
 
 /** Profile internal section (personal / seller / service). */
-export const PROFILE_SECTIONS = ['personal', 'seller', 'service'] as const;
+const PROFILE_SECTIONS = ['personal', 'seller', 'service'] as const;
 export type ProfileSection = (typeof PROFILE_SECTIONS)[number];
 
-export const DEFAULT_PROFILE_SECTION: ProfileSection = 'personal';
+const DEFAULT_PROFILE_SECTION: ProfileSection = 'personal';
 
 const hub = createHubTabs<SettingsTab>({
   tabs: SETTINGS_TABS,
@@ -60,11 +60,9 @@ const hub = createHubTabs<SettingsTab>({
   },
 });
 
-export function isSettingsTab(value: unknown): value is SettingsTab {
-  return hub.isTab(value);
-}
 
-export function isProfileSection(value: unknown): value is ProfileSection {
+
+function isProfileSection(value: unknown): value is ProfileSection {
   return typeof value === 'string' && (PROFILE_SECTIONS as readonly string[]).includes(value);
 }
 
@@ -92,7 +90,7 @@ export function resolveProfileSection(
  * `/settings?tab=security` (+ optional section for profile).
  * The profile tab (default) is the bare `/settings` when no section is set.
  */
-export function settingsTabHref(tab: SettingsTab, extra?: HubExtraParams): string {
+function settingsTabHref(tab: SettingsTab, extra?: HubExtraParams): string {
   return hub.tabHref(tab, extra);
 }
 

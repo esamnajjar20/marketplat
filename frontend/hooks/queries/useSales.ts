@@ -35,13 +35,7 @@ export function useSales(params?: SalesListQueryParams) {
   return useQuery(salesListQueryOptions(params));
 }
 
-export function useSalesSummary(period: 'day' | 'week' | 'month' | 'year' = 'month') {
-  return useQuery({
-    queryKey: queryKeys.sales.summary(period),
-    queryFn: ({ signal }) => salesApi.summary(period, { signal }).then((r) => r.data.data),
-    staleTime: CACHE_TTL.salesData,
-  });
-}
+
 
 export function useSalesChart(period: 'day' | 'week' | 'month' = 'day', range?: { from?: string; to?: string }) {
   return useQuery({
@@ -91,9 +85,7 @@ export function useSalesCostProducts(enabled = true, search = '') {
   });
 }
 
-export function useDebtSummary() {
-  return useQuery({ queryKey: queryKeys.sales.debtSummary(), queryFn: ({ signal }) => salesApi.debtSummary({ signal }).then(r => r.data.data), staleTime: CACHE_TTL.salesDebtSummary });
-}
+
 
 
 export function useSalesDashboard() {

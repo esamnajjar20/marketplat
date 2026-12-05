@@ -9,7 +9,6 @@
  * time because the connection can change while an idle callback is waiting.
  */
 
-import { getQueryClient } from '@/lib/queryClient';
 import { getNetworkPolicy } from '@/lib/networkPolicy';
 import { isDeviceOffline } from '@/lib/offlineError';
 
@@ -99,18 +98,4 @@ export function onIntentPrefetch(key: string, work: () => void | Promise<void>) 
   });
 }
 
-/** Warm React Query cache for a detail/list query. */
-export function prefetchQueryData<T>(
-  queryKey: readonly unknown[],
-  fetcher: () => Promise<T>,
-  staleTime = 120_000,
-) {
-  onIntentPrefetch(`qq:${JSON.stringify(queryKey)}`, async () => {
-    const client = getQueryClient();
-    await client.prefetchQuery({
-      queryKey,
-      queryFn: fetcher,
-      staleTime,
-    });
-  });
-}
+

@@ -1,16 +1,3 @@
-/**
- * إعدادات الموقع — وضع غزة.
- *
- * صندوق تقريبي لقطاع غزة مع هامش ~2–3 كم لاستيعاب خطأ GPS:
- *   lat ≈ 31.22 … 31.60
- *   lng ≈ 34.20 … 34.57
- */
-export const GAZA_BOUNDS = {
-  minLat: 31.20,
-  maxLat: 31.62,
-  minLng: 34.18,
-  maxLng: 34.60,
-} as const;
 
 /** خيارات Geolocation مُحسَّنة للدقة داخل غزة */
 export const GEO_POSITION_OPTIONS: PositionOptions = {
@@ -25,15 +12,7 @@ export const DEFAULT_NEARBY_RADIUS_KM = 7;
 /** أقصى مسافة عرض منطقية داخل/حول غزة */
 export const MAX_SANE_DISTANCE_KM = 80;
 
-export function isWithinGaza(lat: number, lng: number): boolean {
-  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return false;
-  return (
-    lat >= GAZA_BOUNDS.minLat &&
-    lat <= GAZA_BOUNDS.maxLat &&
-    lng >= GAZA_BOUNDS.minLng &&
-    lng <= GAZA_BOUNDS.maxLng
-  );
-}
+
 
 /**
  * يتحقق من صلاحية الإحداثيات للاستخدام في البحث القريب.

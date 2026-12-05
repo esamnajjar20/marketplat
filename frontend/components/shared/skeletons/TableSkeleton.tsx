@@ -46,16 +46,4 @@ export function TableSkeleton({
   );
 }
 
-/** Single row skeleton for inline loading states. */
-export function TableRowSkeleton({ columns = 5 }: { columns?: number }) {
-  return (
-    <div
-      className="grid gap-4 border-b px-4 py-3"
-      style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}
-    >
-      {Array.from({ length: columns }).map((_, i) => (
-        <Skeleton key={i} className="h-4 w-full" />
-      ))}
-    </div>
-  );
-}
+

@@ -117,11 +117,4 @@ export function AdminFilterBar({
   );
 }
 
-/** Horizontal scroll wrapper for wide admin tables on small screens. */
-export function AdminTableScroll({ children, className }: { children: React.ReactNode; className?: string }) {
-  return (
-    <div className={cn('w-full overflow-x-auto overscroll-x-contain rounded-card border border-[var(--color-border)]', className)}>
-      <div className="min-w-[640px]">{children}</div>
-    </div>
-  );
-}
+

@@ -58,7 +58,4 @@ export function arabicNormalize(
   return opts?.lowercase === false ? folded : folded.toLowerCase();
 }
 
-/** Convenience: arabicNormalize then trim. */
-export function arabicNormalizeTrimmed(input: string | null | undefined): string {
-  return arabicNormalize(input).trim();
-}
+

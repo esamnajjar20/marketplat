@@ -13,7 +13,7 @@ export const STORY_BACKGROUNDS = [
   { key: 'vivid',  label: 'حيوي',  gradient: 'from-violet-700 via-fuchsia-600 to-rose-500' },
 ] as const;
 
-export const DEFAULT_STORY_BACKGROUND = 'from-slate-900 to-slate-700';
+const DEFAULT_STORY_BACKGROUND = 'from-slate-900 to-slate-700';
 
 /** Accepts a key, or a legacy raw gradient string already stored in the DB. */
 export function resolveStoryBackground(value: string | null | undefined): string {
