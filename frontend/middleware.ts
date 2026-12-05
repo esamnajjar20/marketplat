@@ -263,7 +263,8 @@ function getCspApiOrigin(): string | null {
 
   try {
     const url = new URL(configured);
-    const isDevelopment = process.env.NODE_ENV !== 'production';
+    // NEXT_PUBLIC_E2E_API_ORIGIN is only set by the CI Playwright build (local http backend).
+    const isDevelopment = process.env.NODE_ENV !== 'production' || Boolean(process.env.NEXT_PUBLIC_E2E_API_ORIGIN);
     if (url.username || url.password) return null;
     if (url.protocol !== 'https:' && !(url.protocol === 'http:' && isDevelopment)) return null;
     return url.origin;

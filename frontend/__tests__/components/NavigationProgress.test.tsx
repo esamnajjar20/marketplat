@@ -25,7 +25,7 @@ describe('NavigationProgress', () => {
   it('does not start a page-navigation bar for query-only or hash-only changes', async () => {
     vi.useFakeTimers();
     window.history.replaceState({}, '', '/');
-    const { container } = render(<NavigationProgress />);
+    render(<NavigationProgress />);
     for (const href of ['/?q=chairs', '/#featured']) {
       const anchor = document.createElement('a');
       anchor.href = href;

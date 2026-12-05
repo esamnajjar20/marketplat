@@ -270,7 +270,13 @@ export const PRESENCE_HEARTBEAT_INTERVAL = 120_000;
 // the API client configuration below.
 export const PRODUCTION_API_ORIGIN = 'https://marketplat-api.esamnajjar6.workers.dev';
 
+// CI-only escape hatch: the Playwright job builds the production bundle but must talk
+// to its own local backend and test database, never the live API Worker. Real
+// deployments do not set this variable.
+const E2E_API_ORIGIN = process.env.NEXT_PUBLIC_E2E_API_ORIGIN?.trim().replace(/\/+$/, '');
+
 export const API_BASE_URL = (() => {
+  if (E2E_API_ORIGIN) return `${E2E_API_ORIGIN}/api/v1`;
   // Production browser/server API calls use the dedicated API Worker.
   if (process.env.NODE_ENV === 'production') {
     return `${PRODUCTION_API_ORIGIN}/api/v1`;

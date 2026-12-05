@@ -389,7 +389,7 @@ function refetchAfterGap(queryClient: ReturnType<typeof useQueryClient>) {
   void queryClient.invalidateQueries({ queryKey: queryKeys.serviceRequests.all() });
   void queryClient.invalidateQueries({ queryKey: queryKeys.appointments.all() });
   void queryClient.invalidateQueries({ queryKey: queryKeys.requests.all() });
-  void queryClient.invalidateQueries({ queryKey: ['marketplace-orders'] });
+  void queryClient.invalidateQueries({ queryKey: queryKeys.marketplaceOrders.root() });
   void queryClient.invalidateQueries({ queryKey: queryKeys.stores.memberInvites() });
 }
 
@@ -400,8 +400,8 @@ function refetchAfterGap(queryClient: ReturnType<typeof useQueryClient>) {
  * disabled app-wide). Keys are invalidated once per debounce window.
  */
 const LIVE_DATA_KEYS_BY_TYPE: Record<string, readonly (readonly unknown[])[]> = {
-  MARKETPLACE_ORDER_NEW: [['marketplace-orders'], ['marketplace-order']],
-  MARKETPLACE_ORDER_UPDATE: [['marketplace-orders'], ['marketplace-order']],
+  MARKETPLACE_ORDER_NEW: [queryKeys.marketplaceOrders.root(), queryKeys.marketplaceOrders.detailRoot()],
+  MARKETPLACE_ORDER_UPDATE: [queryKeys.marketplaceOrders.root(), queryKeys.marketplaceOrders.detailRoot()],
   NEW_REQUEST_OFFER: [['requests']],
   REQUEST_OFFER_ACCEPTED: [['requests']],
   STORE_MEMBER_INVITED: [['stores', 'member-invites']],

@@ -6,7 +6,6 @@ import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const prefetch = fs.readFileSync(path.join(root, 'lib/prefetch.ts'), 'utf8');
-const feedApi = fs.readFileSync(path.join(root, 'api/home-feed.api.ts'), 'utf8');
 const feedHook = fs.readFileSync(path.join(root, 'hooks/queries/useHomeFeed.ts'), 'utf8');
 const page = fs.readFileSync(path.join(root, 'app/(public)/page.tsx'), 'utf8');
 

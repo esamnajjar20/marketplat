@@ -167,7 +167,7 @@ export function handleSummary(data) {
   const checkFailures = metrics.frontend_page_check_failures?.values?.count || 0;
   const droppedIterations = metrics.dropped_iterations?.values?.count || 0;
 
-  const { rows, topSlow, groupCounts } = buildRouteSummary(metrics, ROUTES);
+  const { topSlow, groupCounts } = buildRouteSummary(metrics, ROUTES);
   const groupRows = Object.entries(groupCounts).sort((a, b) => b[1] - a[1]);
   const statusErrors = Object.entries(statusCodeCounters)
     .map(([status, entry]) => ({ status, count: metrics[entry.name]?.values?.count || 0 }))

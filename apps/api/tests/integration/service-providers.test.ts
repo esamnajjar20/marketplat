@@ -183,14 +183,14 @@ describe('Service Providers API', () => {
     // checked sellerProfile.suspended, so a suspended seller's provider
     // page stayed fully viewable at its direct URL. See
     // service-providers.service.ts's getPublicServiceProvider.
-    it('returns 404 for a provider whose seller is suspended', async () => {
+    it('blocks (403) a provider whose seller is suspended', async () => {
       const owner = await createTestUser();
       const sellerProfile = await createTestSellerProfile(owner.id, { suspended: true });
       const provider = await createTestServiceProvider(sellerProfile.id);
 
       const res = await request(app).get(`/api/v1/service-providers/${provider.id}`);
 
-      expect(res.status).toBe(404);
+      expect(res.status).toBe(403);
     });
   });
 

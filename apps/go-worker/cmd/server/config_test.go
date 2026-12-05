@@ -305,6 +305,7 @@ func TestLoadConfigOutboxRequirements(t *testing.T) {
 			t.Fatal("expected outbox plus push dispatch to require at least four connections")
 		}
 		t.Setenv("DB_MAX_OPEN_CONNS", "4")
+		t.Setenv("GO_WORKER_API_URL", "https://api.example.com")
 		if _, err := loadConfig(); err != nil {
 			t.Fatalf("four connections should be accepted, got %v", err)
 		}
@@ -358,6 +359,7 @@ func TestLoadConfigEmailOutboxRequirements(t *testing.T) {
 		t.Setenv("REDIS_URL", "redis://localhost:6379")
 		t.Setenv("GO_WORKER_API_URL", "http://localhost:3000")
 		t.Setenv("DB_MAX_OPEN_CONNS", "4")
+		t.Setenv("GO_WORKER_API_URL", "https://api.example.com")
 		if _, err := loadConfig(); err == nil || !strings.Contains(err.Error(), "at least 5") {
 			t.Fatalf("expected email plus outbox and push pool validation, got %v", err)
 		}
@@ -433,6 +435,7 @@ func TestLoadConfigWebhookRequiresValidURLAndSecret(t *testing.T) {
 		t.Setenv("REDIS_URL", "redis://localhost:6379")
 		t.Setenv("GO_WORKER_API_URL", "http://localhost:3000")
 		t.Setenv("DB_MAX_OPEN_CONNS", "4")
+		t.Setenv("GO_WORKER_API_URL", "https://api.example.com")
 		if _, err := loadConfig(); err == nil || !strings.Contains(err.Error(), "at least 5") {
 			t.Fatalf("expected all-worker connection pool validation, got %v", err)
 		}
@@ -520,6 +523,7 @@ func TestLoadConfigNotificationQueuePoolCapacity(t *testing.T) {
 		setMinimalWorkerEnv(t)
 		t.Setenv("GO_WORKER_NOTIFICATION_QUEUE_ENABLED", "true")
 		t.Setenv("DB_MAX_OPEN_CONNS", "4")
+		t.Setenv("GO_WORKER_API_URL", "https://api.example.com")
 		if _, err := loadConfig(); err != nil {
 			t.Fatalf("four connections should satisfy the notification queue: %v", err)
 		}
@@ -548,6 +552,7 @@ func TestLoadConfigNativeEmailFallbackRequirements(t *testing.T) {
 		t.Setenv("RESEND_API_KEY", "test-resend-key")
 		t.Setenv("SMTP_FROM_EMAIL", "noreply@example.com")
 		t.Setenv("GO_WORKER_API_URL", "https://api.example.com")
+		t.Setenv("DB_MAX_OPEN_CONNS", "6")
 		cfg, err := loadConfig()
 		if err != nil || cfg.NativeEmailFallbackEnabled || !strings.Contains(cfg.NativeEmailFallbackDisabledReason, "REDIS_PRESENCE_URL") {
 			t.Fatalf("expected missing presence Redis to disable native fallback only, cfg=%+v err=%v", cfg, err)
@@ -573,6 +578,7 @@ func TestLoadConfigNativeEmailFallbackRequirements(t *testing.T) {
 		t.Setenv("RESEND_API_KEY", "test-resend-key")
 		t.Setenv("SMTP_FROM_EMAIL", "noreply@example.com")
 		t.Setenv("GO_WORKER_API_URL", "https://api.example.com")
+		t.Setenv("DB_MAX_OPEN_CONNS", "6")
 		t.Setenv("REDIS_PRESENCE_URL", "rediss://presence.example.com:6380")
 		t.Setenv("FRONTEND_URL", "https://market.example")
 		t.Setenv("NOTIFICATION_EMAIL_FALLBACK_GAP_MINUTES", "75")

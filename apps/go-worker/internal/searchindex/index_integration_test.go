@@ -81,7 +81,7 @@ func TestSearchProjectionMigrationsAndRefreshAgainstPostgres(t *testing.T) {
 		t.Helper()
 		if _, err := db.ExecContext(ctx, `
 			INSERT INTO "analytics_events" ("id", "event", "sessionId", "metadata", "createdAt")
-			VALUES ($1, 'SEARCH', $2, jsonb_build_object('q', $3), NOW() - INTERVAL '2 minutes')
+			VALUES ($1, 'SEARCH', $2, jsonb_build_object('q', $3::text), NOW() - INTERVAL '2 minutes')
 		`, id, session, query); err != nil {
 			t.Fatalf("insert search event %s: %v", id, err)
 		}
