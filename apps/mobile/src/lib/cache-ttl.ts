@@ -12,5 +12,5 @@ import { MOBILE_CACHE_POLICY } from '../cachePolicy.generated.ts';
 export const HOME_PUBLIC_LIST_TTL_MS = MOBILE_CACHE_POLICY.mobile.home.publicListsStaleTimeMs;
 /** Home: public stores carousel — shared mobile policy. */
 export const HOME_PUBLIC_STORES_TTL_MS = MOBILE_CACHE_POLICY.mobile.home.publicStoresStaleTimeMs;
-/** Public category tree held in module memory (reference policy — 5 min). */
+/** Public category tree held in module memory (reference policy — 15 min). */
 export const CATEGORY_MEMORY_TTL_MS = MOBILE_CACHE_POLICY.reference.client.staleTimeMs;
