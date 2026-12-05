@@ -39,7 +39,7 @@ import { ROUTES } from '@/lib/constants';
 import { FilterChipGroup } from '@/components/shared/filters/FilterChipGroup';
 
 import { formatServicePrice } from '@/lib/formatters';
-import { DOMAIN_STATUS_LABELS } from '@marketplat/contracts';
+import { DOMAIN_STATUS_LABELS } from '@marketplat/contracts/labels';
 import { getThumbnailUrl, PLACEHOLDER_SVG } from '@/lib/cloudinary';
 import type { ServiceListingStatus } from '@/types/service.types';
 

@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { LOADING_TIMING } from '@marketplat/contracts';
+import { LOADING_TIMING } from '@marketplat/contracts/loading';
 
 export interface DelayedLoadingOptions {
   /** لا تُظهر المؤشر إلا إذا استمر التحميل أكثر من هذه المدة (ms). يمنع الوميض في الطلبات السريعة. */

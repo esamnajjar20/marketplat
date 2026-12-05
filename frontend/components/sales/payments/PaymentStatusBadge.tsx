@@ -1,6 +1,6 @@
 import type { SalePaymentStatus } from '@/types/sale.types';
 import { StatusBadge } from '@/components/shared/ui/StatusBadge';
-import { DOMAIN_STATUS_LABELS } from '@marketplat/contracts';
+import { DOMAIN_STATUS_LABELS } from '@marketplat/contracts/labels';
 
 const labels: Record<SalePaymentStatus, string> = DOMAIN_STATUS_LABELS.salePayment;
 

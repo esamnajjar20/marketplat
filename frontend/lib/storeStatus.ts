@@ -1,4 +1,4 @@
-import { DOMAIN_STATUS_LABELS } from '@marketplat/contracts';
+import { DOMAIN_STATUS_LABELS } from '@marketplat/contracts/labels';
 import type { StoreStatus } from '@/types/store.types';
 import type { StoreMemberStatus } from '@/types/store-member.types';
 

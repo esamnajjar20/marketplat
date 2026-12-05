@@ -1,4 +1,4 @@
-import { calendarDayDifference } from '@marketplat/contracts';
+import { calendarDayDifference } from '@marketplat/contracts/formatters';
 /**
  * مصدر واحد لأيقونات/تسميات/روابط/فئات الإشعارات —
  * تستهلكه NotificationBell و NotificationsPage.

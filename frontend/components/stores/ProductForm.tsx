@@ -41,7 +41,8 @@ import { toast } from 'sonner';
 import { ProductFormPreview } from '@/components/stores/ProductFormPreview';
 import type { Product, ProductAvailability, UpdateProductPayload, ProductFormValues } from '@/types/product.types';
 import { getStoreTypeLabels, type StoreAttributes, type StoreTypeField } from '@/types/store.types';
-import { productComposerFieldsSchema, DOMAIN_STATUS_LABELS } from '@marketplat/contracts';
+import { DOMAIN_STATUS_LABELS } from '@marketplat/contracts/labels';
+import { productComposerFieldsSchema } from '@marketplat/contracts';
 
 interface Props {
   mode: 'create' | 'edit';

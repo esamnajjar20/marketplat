@@ -19,7 +19,7 @@ import {
 } from '@/components/shared/ui/Select';
 import { useAuthStore, selectIsAuthenticated } from '@/store/auth.store';
 import { ROUTES } from '@/lib/constants';
-import { DOMAIN_STATUS_LABELS } from '@marketplat/contracts';
+import { DOMAIN_STATUS_LABELS } from '@marketplat/contracts/labels';
 import { toast } from 'sonner';
 import type { ReportReason } from '@/types/admin.types';
 import type { CreateReportPayload } from '@/api/reports.api';
