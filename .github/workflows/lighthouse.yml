@@ -64,24 +64,29 @@ jobs:
         run: |
           npx --yes @lhci/cli@0.14.0 collect --url=http://127.0.0.1:3000/ --numberOfRuns=3
           npx --yes @lhci/cli@0.14.0 assert --config=.lighthouserc.json
-      - name: Client module diagnostics (TEMPORARY)
+      - name: Source-map bundle diagnostics (TEMPORARY)
         if: always()
         working-directory: frontend
         run: |
+          cp next.config.ts /tmp/next.config.ts.bak
+          sed -i '0,/experimental: {/s//productionBrowserSourceMaps: true,\n  experimental: {/' next.config.ts
+          grep -n "productionBrowserSourceMaps" next.config.ts
+          npm run build > /tmp/sm-build.log 2>&1 || tail -20 /tmp/sm-build.log
           node -e '
-          const fs=require("fs"),zlib=require("zlib");
-          const files=["app/(public)/page_client-reference-manifest.js","app/layout_client-reference-manifest.js","app/(public)/layout_client-reference-manifest.js"];
-          for(const f of files){
-            const p=".next/server/"+f; if(!fs.existsSync(p)){console.log("MISSING",f);continue;}
-            const src=fs.readFileSync(p,"utf8");
-            const m=src.match(/=\s*(\{[\s\S]*\})\s*;?\s*$/);
-            let j; try{ j=JSON.parse(m[1]); }catch(e){ const i=src.indexOf("{"); try{ j=JSON.parse(src.slice(i,src.lastIndexOf("}")+1)); }catch(e2){ console.log("PARSEFAIL",f,String(e2).slice(0,100)); continue; } }
-            const cm=j.clientModules||{};
-            const sizes={};
-            const mods=Object.keys(cm).map(k=>{ const e=cm[k]; const ch=(e.chunks||[]).filter((c,i)=>i%2===1||/\.js/.test(c)).filter(c=>/\.js/.test(c)); return k.split("?")[0].replace(/^.*\/frontend\//,"")+" -> "+[...new Set(ch.map(c=>c.replace("static/chunks/","").slice(0,22)))].join("|"); });
-            console.log("MODULES",f,mods.length);
-            for(const x of [...new Set(mods)].slice(0,400)) console.log("MOD",x);
-          }'
+          const m=JSON.parse(require("fs").readFileSync(".next/app-build-manifest.json"));
+          const f=new Set();
+          for(const k of ["/layout","/(public)/layout","/(public)/page"]) (m.pages[k]||[]).forEach(x=>{if(x.endsWith(".js")) f.add(".next/"+x)});
+          require("fs").writeFileSync("/tmp/initial-files.txt",[...f].join("\n"));
+          console.log("initial files",f.size);'
+          npx --yes source-map-explorer@2.5.3 $(cat /tmp/initial-files.txt | tr '\n' ' ') --json /tmp/sme.json --no-border-checks || true
+          node -e '
+          const j=JSON.parse(require("fs").readFileSync("/tmp/sme.json","utf8"));
+          const agg={};
+          for(const r of j.results){ for(const [k,v] of Object.entries(r.files)){ if(k==="[unmapped]"||k==="[no source map]") {agg[k]=(agg[k]||0)+v.size;continue;} let n=k.replace(/^webpack:\/\/_N_E\//,"").replace(/^\.\//,""); const nm=n.match(/node_modules\/((?:@[^/]+\/)?[^/]+)/); n=nm?"pkg:"+nm[1]:n.split("/").slice(0,3).join("/"); agg[n]=(agg[n]||0)+v.size; } }
+          const rows=Object.entries(agg).sort((a,b)=>b[1]-a[1]).slice(0,60);
+          for(const [k,v] of rows) console.log("SME",Math.round(v/1024)+"KB",k);
+          ' || true
+          cp /tmp/next.config.ts.bak next.config.ts
       - name: Upload PR Lighthouse report
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
