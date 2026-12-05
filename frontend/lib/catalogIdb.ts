@@ -85,7 +85,7 @@ export async function idbPutCatalog(record: CatalogBlobRecord): Promise<void> {
   });
 }
 
-export async function idbGetCatalog(id: string): Promise<CatalogBlobRecord | null> {
+async function idbGetCatalog(id: string): Promise<CatalogBlobRecord | null> {
   const db = await openDb();
   scheduleClose();
   return new Promise((resolve, reject) => {

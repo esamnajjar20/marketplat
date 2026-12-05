@@ -73,7 +73,7 @@ function isKind(v: unknown): v is SharedKind {
   return v === 'ad' || v === 'product' || v === 'service' || v === 'store';
 }
 
-export function encodeSharedPayload(input: SharedPayload): string {
+function encodeSharedPayload(input: SharedPayload): string {
   const payload = {
     v: VERSION,
     k: input.kind,
@@ -121,14 +121,13 @@ export function decodeSharedPayload(encoded: string): SharedPayload | null {
   }
 }
 
-/** @deprecated use decodeSharedPayload */
-export const decodeSharedAd = decodeSharedPayload;
+
 
 /** The route the receiving device will open. Must be in CORE_ROUTES
  *  (see offlineRouteShells.ts) so it warms offline for every user. */
-export const SHARED_PATH = '/shared';
+const SHARED_PATH = '/shared';
 
-export function buildSharedUrl(origin: string, encoded: string): string {
+function buildSharedUrl(origin: string, encoded: string): string {
   return `${origin}${SHARED_PATH}#d=${encoded}`;
 }
 

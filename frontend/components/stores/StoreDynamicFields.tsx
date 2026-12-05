@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef } from 'react';
-import { Check, Circle, Info } from 'lucide-react';
+import { Info } from 'lucide-react';
 
 import { FormField } from '@/components/shared/forms/FormField';
 import { Input } from '@/components/shared/ui/Input';
@@ -189,30 +189,4 @@ export function StoreDynamicFieldGrid({
   );
 }
 
-export function StoreDynamicFieldChips({
-  fields,
-  attributes,
-}: {
-  fields: StoreTypeField[];
-  attributes?: StoreAttributes | null;
-}) {
-  if (!attributes) return null;
-  const visible = fields
-    .filter((field) => field.isActive !== false && field.showOnCard)
-    .filter((field) => attributes[field.key] !== undefined)
-    .sort((a, b) => a.sortOrder - b.sortOrder)
-    .slice(0, 3);
 
-  if (!visible.length) return null;
-
-  return (
-    <div dir="rtl" className="flex flex-wrap gap-1.5 text-start">
-      {visible.map((field) => (
-        <span key={field.id} className="inline-flex max-w-full items-start gap-1 rounded-full border border-border/70 bg-muted/45 px-2.5 py-1 text-2xs-tight leading-5 text-muted-foreground">
-          {field.type === 'BOOLEAN' ? (attributes[field.key] === true ? <Check className="h-3 w-3" /> : <Circle className="h-3 w-3" />) : null}
-          <span className="min-w-0 break-words">{field.cardLabelAr || field.labelAr}: {formatStoreFieldValue(field, attributes[field.key])}</span>
-        </span>
-      ))}
-    </div>
-  );
-}

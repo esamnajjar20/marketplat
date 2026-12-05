@@ -337,7 +337,7 @@ export const selectAccessToken     = (s: AuthStore) => s.accessToken;
 export const selectHasAccessToken   = (s: AuthStore) => Boolean(s.accessToken);
 // CROSS-ORIGIN-CSRF-FIX: used by lib/csrf.ts's getCsrfToken() — see that
 // file and this store's csrfToken field for the full reasoning.
-export const selectCsrfToken       = (s: AuthStore) => s.csrfToken;
+
 // Gap #20 (admin permission tiers): "ADMIN-tier" now means ADMIN or
 // SUPER_ADMIN — SUPER_ADMIN must be able to do everything ADMIN can
 // (mirrors the backend's requireAdmin, which is rank-based: ADMIN or
@@ -380,6 +380,6 @@ export const selectIsAuthResolving = (s: AuthStore) => s.isAuthResolving;
 export const selectSetAuth    = (s: AuthStore) => s.setAuth;
 export const selectSetUser    = (s: AuthStore) => s.setUser;
 export const selectLastKnownRoles = (s: AuthStore) => s.lastKnownRoles;
-export const selectSetLastKnownRoles = (s: AuthStore) => s.setLastKnownRoles;
+
 export const selectPatchUser  = (s: AuthStore) => s.patchUser;
 export const selectLogout     = (s: AuthStore) => s.logout;

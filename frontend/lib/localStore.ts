@@ -8,7 +8,7 @@ import { safeStorageGet, safeStorageRemove, safeStorageSet, serializeStorageValu
 const PREFIX = 'marketplat:';
 const META_KEY = `${PREFIX}__meta`;
 
-export const LOCAL_SCHEMA_VERSION = 2;
+const LOCAL_SCHEMA_VERSION = 2;
 
 interface Meta {
   schemaVersion: number;
@@ -48,7 +48,7 @@ function writeMeta(meta: Meta) {
  */
 let schemaEnsured = false;
 
-export function ensureLocalSchema(): void {
+function ensureLocalSchema(): void {
   if (typeof window === 'undefined') return;
   if (schemaEnsured) return;
   const meta = readMeta();

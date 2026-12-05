@@ -2,7 +2,7 @@ import { Children, type ReactNode } from 'react';
 import { cn } from '@/lib/utils';
 
 /** Default responsive grid used from `sm` and up. */
-export const CARD_RAIL_GRID = 'sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4';
+const CARD_RAIL_GRID = 'sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4';
 
 interface CardRailProps {
   children: ReactNode;

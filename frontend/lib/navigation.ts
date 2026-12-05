@@ -84,7 +84,7 @@ export const ACTIVITY_GROUP = {
  * - Desktop sidebar: includes "سوق الطلبات" (no separate browse section).
  * - Mobile: use requestsGroupFor(false) so browse section is not repeated.
  */
-export const REQUESTS_GROUP = {
+const REQUESTS_GROUP = {
   label: 'طلباتي',
   href: ROUTES.myOpenRequests,
   icon: ClipboardList,
@@ -129,7 +129,7 @@ export const STORE_GROUP = {
   ],
 } as const;
 
-export const SETTINGS_GROUP = {
+const SETTINGS_GROUP = {
   label: 'الإعدادات',
   href: ROUTES.settings.profile,
   icon: Settings,

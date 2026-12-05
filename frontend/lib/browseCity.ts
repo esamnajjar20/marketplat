@@ -14,7 +14,7 @@
 import { safeStorageGet, safeStorageSet } from '@/lib/browserStorage';
 
 
-export const BROWSE_CITY_STORAGE_KEY = 'home:browseCity';
+const BROWSE_CITY_STORAGE_KEY = 'home:browseCity';
 export const BROWSE_ALL_CITIES = '__ALL__';
 
 const bus =

@@ -8,7 +8,7 @@ import { isNativePlatform } from '@/lib/capacitor/platform';
 import { NATIVE_FCM_TOKEN_STORAGE_KEY } from '@/lib/capacitor/nativePush';
 import { secureGet } from '@/lib/runtime/secureStorage';
 
-export async function fingerprintOf(secret: string): Promise<string | null> {
+async function fingerprintOf(secret: string): Promise<string | null> {
   try {
     const subtle = globalThis.crypto?.subtle;
     if (!subtle) return null;

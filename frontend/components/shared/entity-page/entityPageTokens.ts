@@ -54,11 +54,9 @@ export const ENTITY_STAT_LABEL = 'text-[11px] text-muted-foreground sm:text-xs';
 export const ENTITY_ACTIONS_PRIMARY =
   'flex flex-wrap gap-2';
 
-export const ENTITY_ACTION_PRIMARY_BTN =
-  'h-11 min-h-11 flex-1 gap-2 rounded-xl text-sm font-bold sm:flex-[1.3]';
 
-export const ENTITY_ACTION_OUTLINE =
-  'inline-flex h-11 min-h-11 flex-1 items-center justify-center gap-2 rounded-xl border-[1.5px] border-primary/25 bg-card text-sm font-bold text-primary transition hover:bg-primary-soft active:scale-[0.98]';
+
+
 
 /** Secondary tools row (whatsapp, offline, catalog, report…) */
 export const ENTITY_ACTIONS_SECONDARY =
@@ -72,24 +70,15 @@ export const ENTITY_META =
 export const ENTITY_OWNER_PANEL =
   'space-y-3 rounded-2xl border border-primary/15 bg-primary/[0.035] p-3 sm:p-4';
 
-/**
- * Sticky tab bar shared by store storefront + profile tabs.
- * Clears public header; horizontal scroll on mobile.
- */
-export const ENTITY_TABLIST_STICKY =
-  'sticky top-[var(--protected-header-offset,3.5rem)] z-20 -mx-1 flex gap-1 overflow-x-auto overscroll-x-contain border-b border-border bg-background/95 px-1 scrollbar-thin backdrop-blur supports-[backdrop-filter]:bg-background/90 sm:mx-0';
 
-export const ENTITY_TABLIST =
-  'flex gap-1 overflow-x-auto overscroll-x-contain border-b border-border px-1 scrollbar-thin';
 
-export const ENTITY_TAB_BTN =
-  'h-12 shrink-0 whitespace-nowrap border-b-[3px] px-3.5 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1';
 
-export const ENTITY_TAB_ACTIVE =
-  'border-primary font-extrabold text-primary';
 
-export const ENTITY_TAB_IDLE =
-  'border-transparent font-semibold text-muted-foreground hover:text-foreground';
+
+
+
+
+
 
 /** Content panel under tabs */
 export const ENTITY_TAB_PANEL = 'min-h-[12rem] pt-4 sm:pt-5';

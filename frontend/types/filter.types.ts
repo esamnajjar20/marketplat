@@ -88,35 +88,7 @@ export interface QuickFilterPreset {
   types?: SearchType[];
 }
 
-export const QUICK_FILTER_PRESETS: QuickFilterPreset[] = [
-  // GPS intentionally omitted — city-only location filtering
-  {
-    id: 'under-100',
-    label: 'أقل من 100 ₪',
-    apply: { maxPrice: 100 },
-  },
-  {
-    id: 'under-50',
-    label: 'أقل من 50 ₪',
-    apply: { maxPrice: 50 },
-  },
-  {
-    id: 'new',
-    label: 'جديد',
-    apply: { condition: 'NEW' },
-    types: ['ads', 'all'],
-  },
-  {
-    id: 'newest',
-    label: 'الأحدث',
-    apply: { sort: 'newest' },
-  },
-  {
-    id: 'top-rated',
-    label: 'أعلى تقييم',
-    apply: { sort: 'rating' },
-  },
-];
+
 
 /** Price range presets inside the filter sheet. */
 export const PRICE_PRESETS: { label: string; min?: number; max?: number }[] = [
@@ -128,5 +100,5 @@ export const PRICE_PRESETS: { label: string; min?: number; max?: number }[] = [
   { label: 'أكثر من 500', min: 500 },
 ];
 
-export const DEFAULT_RADIUS_KM = 10;
-export const MAX_RADIUS_KM = 100;
+
+

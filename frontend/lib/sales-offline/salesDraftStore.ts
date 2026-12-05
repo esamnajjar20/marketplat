@@ -59,7 +59,7 @@ async function readAll(): Promise<SalesOfflineDraft[]> {
   });
 }
 
-export async function saveSalesDraft(draft: SalesOfflineDraft): Promise<void> {
+async function saveSalesDraft(draft: SalesOfflineDraft): Promise<void> {
   await transaction('readwrite', store => store.put(draft));
 }
 

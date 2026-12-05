@@ -19,9 +19,7 @@ import { isPushOptedOut } from '@/lib/runtime/pushPreference';
 /** Shared with PushNotificationToggle + authCleanup — FCM device token. */
 export const NATIVE_FCM_TOKEN_STORAGE_KEY = 'push:native-fcm-token';
 
-export async function isNativePushSupported(): Promise<boolean> {
-  return isNativePlatform();
-}
+
 
 /**
  * Non-prompting permission check for the settings toggle's initial render.

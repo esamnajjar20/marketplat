@@ -19,15 +19,7 @@ export type ProgressiveRadiusKm = (typeof PROGRESSIVE_RADIUS_KM)[number];
 
 export const MIN_RESULTS_ACCEPT = 1;
 
-export function pickProgressiveRadiusIndex(
-  counts: number[],
-  minAccept: number = MIN_RESULTS_ACCEPT,
-): number | null {
-  for (let i = 0; i < counts.length; i++) {
-    if ((counts[i] ?? 0) >= minAccept) return i;
-  }
-  return null;
-}
+
 
 export function formatRadiusLabel(km: number): string {
   if (km >= 40) return 'نطاق واسع';
