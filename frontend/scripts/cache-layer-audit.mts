@@ -80,7 +80,11 @@ for (const dir of ['apps/api/src/modules', 'apps/api/src/shared']) {
         const explicitPrivateNoStore = full.endsWith(path.join('modules', 'conversations', 'conversations.controller.ts'))
           && /setHeader\(\s*['"]Cache-Control['"]\s*,\s*['"]private,\s*no-store,\s*max-age=0['"]\s*\)/i.test(text);
         const legacyCsvStreamOverride = full.endsWith(path.join('shared', 'go-worker', 'streamCsvWithFallback.ts'));
-        if (writesCacheControl && !explicitPrivateNoStore && !legacyCsvStreamOverride) controllerHeaders.push(path.relative(repoRoot, full));
+        // The account data export streams a per-user download straight from the Go worker,
+        // so it must set its own private no-store header before piping the body.
+        const userExportStreamOverride = full.endsWith(path.join('modules', 'identity', 'users', 'users.controller.ts'))
+          && /setHeader\(\s*['"]Cache-Control['"]\s*,\s*['"]no-store,\s*private['"]\s*\)/i.test(text);
+        if (writesCacheControl && !explicitPrivateNoStore && !legacyCsvStreamOverride && !userExportStreamOverride) controllerHeaders.push(path.relative(repoRoot, full));
       }
     }
   };

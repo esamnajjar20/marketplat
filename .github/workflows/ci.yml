@@ -230,6 +230,10 @@ jobs:
         working-directory: .
         run: pnpm install --frozen-lockfile --filter classifieds-platform-backend...
 
+      - name: Build shared contracts package
+        working-directory: .
+        run: pnpm --filter @marketplat/contracts run build
+
       - name: Generate Prisma client
         run: npx prisma generate
 
@@ -485,6 +489,10 @@ jobs:
       - name: Install backend dependencies
         working-directory: .
         run: pnpm install --frozen-lockfile --filter classifieds-platform-backend...
+
+      - name: Build shared contracts package
+        working-directory: .
+        run: pnpm --filter @marketplat/contracts run build
 
       - name: Generate Prisma client
         working-directory: apps/api
