@@ -110,7 +110,7 @@ export const GENERATED_CACHE_POLICY = {
       "staleWhileRevalidateSec": 600
     },
     "client": {
-      "staleTimeMs": 300000,
+      "staleTimeMs": 900000,
       "gcTimeMs": 86400000
     },
     "offline": {
