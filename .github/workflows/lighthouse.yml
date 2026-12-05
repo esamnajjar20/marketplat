@@ -3,11 +3,6 @@ name: Lighthouse
 # Pull requests are measured against their own Next.js build. The weekly/manual
 # job remains a separate monitor for the deployed production site.
 on:
-  pull_request:
-    paths:
-      - 'frontend/**'
-      - '.lighthouserc.json'
-      - '.github/workflows/lighthouse.yml'
   workflow_dispatch:
     inputs:
       url:

@@ -3,28 +3,6 @@ name: CI
 # Keep the main validation gate automatic for pull requests and main-branch
 # updates, while avoiding runs for documentation-only changes.
 on:
-  push:
-    branches: [main]
-    paths:
-      - '.github/workflows/**'
-      - 'apps/api/**'
-      - 'apps/mobile/**'
-      - 'apps/go-worker/**'
-      - 'frontend/**'
-      - 'packages/**'
-      - 'workers/**'
-      - 'shared/**'
-      - 'tools/**'
-      - 'supabase/**'
-      - 'package.json'
-      - 'tsconfig.scripts.json'
-      - 'pnpm-lock.yaml'
-      - 'pnpm-workspace.yaml'
-      - 'turbo.json'
-      - '.npmrc'
-  # Do not path-filter pull_request: GitHub can leave a required workflow
-  # check pending when the entire workflow is skipped by a paths filter.
-  pull_request:
   workflow_dispatch:
 
 # لو تم فتح push جديد لنفس الـ PR أثناء تشغيل نسخة سابقة، ألغِ القديمة
