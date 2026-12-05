@@ -1,5 +1,4 @@
 import fs from 'node:fs';
-import assert from 'node:assert/strict';
 
 
 const read = (path: string|URL) => fs.readFileSync(new URL(path, import.meta.url), 'utf8');

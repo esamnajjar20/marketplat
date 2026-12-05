@@ -43,7 +43,6 @@ function input(overrides: Record<string, unknown> = {}) {
   };
 }
 
-const db = () => mock;
 const rawDb = async () => (await mock).getRawDb('marketplat-private-v2.db')!;
 
 // ── Enqueue ────────────────────────────────────────────────────────
