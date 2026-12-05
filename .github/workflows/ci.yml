@@ -606,11 +606,13 @@ jobs:
       - name: Build frontend
         working-directory: frontend
         run: npm run build
+        env:
+          NEXT_PUBLIC_E2E_API_ORIGIN: http://localhost:5000
 
       - name: Start frontend
         working-directory: frontend
         run: |
-          NODE_ENV=production npm start > /tmp/frontend.log 2>&1 &
+          npm start > /tmp/frontend.log 2>&1 &
           echo "FRONTEND_PID=$!" >> "$GITHUB_ENV"
 
       - name: Verify frontend process started
