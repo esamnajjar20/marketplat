@@ -24,14 +24,14 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y postgresql-client-17
 
-      - name: Dump Neon database
+      - name: Dump production database
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           DIRECT_URL: ${{ secrets.DIRECT_URL }}
         run: |
           set -euo pipefail
-          # Prefer the direct connection when configured (e.g. Neon), but
-          # preserve URL query parameters such as sslmode and application_name.
+          # Prefer the direct connection when configured, but preserve URL
+          # query parameters such as sslmode and application_name.
           CONNECTION_URL="${DIRECT_URL:-${DATABASE_URL:-}}"
           if [ -z "$CONNECTION_URL" ]; then
             echo "::error::Neither DIRECT_URL nor DATABASE_URL secret is configured"
@@ -58,18 +58,53 @@ jobs:
           printf '{"file":"%s","sizeBytes":%s,"createdAt":"%s","format":"plain-sql-gzip"}\n' \
             "$(basename "$FILE")" "$SIZE" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > backup/manifest.json
           echo "FILE=$FILE" >> "$GITHUB_ENV"
+          echo "STAMP=$STAMP" >> "$GITHUB_ENV"
 
-      - name: Upload backup artifact
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        with:
-          name: neon-backup-${{ github.run_id }}
-          path: |
-            backup/*.sql.gz
-            backup/SHA256SUMS
-            backup/manifest.json
-          retention-days: 30
-          compression-level: 0
-          if-no-files-found: error
+      - name: Upload backup to private object storage
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.BACKUP_S3_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.BACKUP_S3_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: ${{ vars.BACKUP_S3_REGION || 'auto' }}
+          BACKUP_S3_ENDPOINT: ${{ secrets.BACKUP_S3_ENDPOINT }}
+          BACKUP_S3_BUCKET: ${{ secrets.BACKUP_S3_BUCKET }}
+        run: |
+          set -euo pipefail
+          if [ -z "${BACKUP_S3_ENDPOINT:-}" ] || [ -z "${BACKUP_S3_BUCKET:-}" ] || \
+             [ -z "${AWS_ACCESS_KEY_ID:-}" ] || [ -z "${AWS_SECRET_ACCESS_KEY:-}" ]; then
+            echo "::error::Backup storage is not configured. Set BACKUP_S3_ENDPOINT, BACKUP_S3_BUCKET, BACKUP_S3_ACCESS_KEY_ID and BACKUP_S3_SECRET_ACCESS_KEY."
+            exit 1
+          fi
+          PREFIX="backups/${STAMP}"
+          aws s3 cp "$FILE" "s3://${BACKUP_S3_BUCKET}/${PREFIX}/$(basename "$FILE")" \
+            --endpoint-url "$BACKUP_S3_ENDPOINT" --no-progress
+          aws s3 cp backup/SHA256SUMS "s3://${BACKUP_S3_BUCKET}/${PREFIX}/SHA256SUMS" \
+            --endpoint-url "$BACKUP_S3_ENDPOINT" --no-progress
+          aws s3 cp backup/manifest.json "s3://${BACKUP_S3_BUCKET}/${PREFIX}/manifest.json" \
+            --endpoint-url "$BACKUP_S3_ENDPOINT" --no-progress
+          echo "Uploaded to s3://${BACKUP_S3_BUCKET}/${PREFIX}/"
+
+      - name: Verify uploaded backup integrity
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.BACKUP_S3_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.BACKUP_S3_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: ${{ vars.BACKUP_S3_REGION || 'auto' }}
+          BACKUP_S3_ENDPOINT: ${{ secrets.BACKUP_S3_ENDPOINT }}
+          BACKUP_S3_BUCKET: ${{ secrets.BACKUP_S3_BUCKET }}
+        run: |
+          set -euo pipefail
+          TMP="$(mktemp -d)"
+          aws s3 cp "s3://${BACKUP_S3_BUCKET}/backups/${STAMP}/$(basename "$FILE")" "$TMP/dump.sql.gz" \
+            --endpoint-url "$BACKUP_S3_ENDPOINT" --no-progress
+          aws s3 cp "s3://${BACKUP_S3_BUCKET}/backups/${STAMP}/SHA256SUMS" "$TMP/SHA256SUMS" \
+            --endpoint-url "$BACKUP_S3_ENDPOINT" --no-progress
+          REMOTE_SUM="$(awk '{print $1}' "$TMP/SHA256SUMS")"
+          LOCAL_SUM="$(sha256sum "$TMP/dump.sql.gz" | awk '{print $1}')"
+          if [ "$REMOTE_SUM" != "$LOCAL_SUM" ]; then
+            echo "::error::Uploaded backup checksum mismatch"
+            exit 1
+          fi
+          gzip -t "$TMP/dump.sql.gz"
+          echo "Remote backup verified (sha256 $LOCAL_SUM)"
 
       - name: Restore into an isolated PostgreSQL instance and verify schema
         env:
@@ -79,3 +114,25 @@ jobs:
           chmod +x apps/api/scripts/verify-backup-restore.sh
           apps/api/scripts/verify-backup-restore.sh "$FILE"
 
+      - name: Prune backups older than 30 days
+        if: always()
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.BACKUP_S3_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.BACKUP_S3_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: ${{ vars.BACKUP_S3_REGION || 'auto' }}
+          BACKUP_S3_ENDPOINT: ${{ secrets.BACKUP_S3_ENDPOINT }}
+          BACKUP_S3_BUCKET: ${{ secrets.BACKUP_S3_BUCKET }}
+        run: |
+          set -euo pipefail
+          # Storage-side lifecycle rules are the primary retention control;
+          # this is a belt-and-braces cleanup of stale daily backups.
+          [ -n "${BACKUP_S3_ENDPOINT:-}" ] && [ -n "${BACKUP_S3_BUCKET:-}" ] || exit 0
+          CUTOFF="$(date -u -d '30 days ago' +%Y-%m-%dT%H:%M:%SZ)"
+          aws s3api list-objects-v2 --bucket "$BACKUP_S3_BUCKET" --prefix backups/ \
+            --endpoint-url "$BACKUP_S3_ENDPOINT" --output json |
+          jq -r --arg cutoff "$CUTOFF" '.Contents[]? | select(.LastModified < $cutoff) | .Key' |
+          while read -r key; do
+            [ -n "$key" ] || continue
+            echo "Deleting old backup object: $key"
+            aws s3 rm "s3://${BACKUP_S3_BUCKET}/${key}" --endpoint-url "$BACKUP_S3_ENDPOINT"
+          done
