@@ -64,45 +64,6 @@ jobs:
         run: |
           npx --yes @lhci/cli@0.14.0 collect --url=http://127.0.0.1:3000/ --numberOfRuns=3
           npx --yes @lhci/cli@0.14.0 assert --config=.lighthouserc.json
-      - name: Trace diagnostics (TEMPORARY, LCP element and long tasks)
-        if: always()
-        run: |
-          npx --yes lighthouse@12.8.2 http://127.0.0.1:3000/ -G --output-path=/tmp/lhgather --chrome-flags="--headless=new --no-sandbox" --quiet || true
-          node -e '
-          const fs=require("fs");
-          const dir=fs.existsSync("/tmp/lhgather")?"/tmp/lhgather":"latest-run";
-          const art=JSON.parse(fs.readFileSync(dir+"/artifacts.json"));
-          const te=(art.TraceElements||[]).filter(x=>/largest|lcp/i.test(x.traceEventType||""));
-          console.log("LCP TRACE ELEMENTS:",JSON.stringify(te).slice(0,2500));
-          console.log("CONSOLE ERRORS:",JSON.stringify((art.ConsoleMessages||[]).filter(m=>m.level==="error"||/hydrat|418|#418/i.test(m.text)).map(m=>String(m.text).slice(0,300)).slice(0,10)));
-          const tr=JSON.parse(fs.readFileSync(dir+"/defaultPass.trace.json"));
-          const ev=tr.traceEvents||tr;
-          const nav=ev.find(e=>e.name==="navigationStart");
-          const c=ev.filter(e=>e.name==="largestContentfulPaint::Candidate").map(e=>({t:Math.round((e.ts-nav.ts)/1000),d:e.args&&e.args.data}));
-          console.log("LCP CANDIDATES:",JSON.stringify(c).slice(0,2500));
-          const tasks=ev.filter(e=>e.name==="RunTask"&&e.dur>50000).map(e=>({t:Math.round((e.ts-nav.ts)/1000),ms:Math.round(e.dur/1000)}));
-          console.log("TASKS>50ms:",JSON.stringify(tasks).slice(0,1500));
-          const fn=ev.filter(e=>e.name==="FunctionCall"&&e.dur>40000).map(e=>({t:Math.round((e.ts-nav.ts)/1000),ms:Math.round(e.dur/1000),u:(e.args.data.url||"").slice(-50),fn:e.args.data.functionName}));
-          console.log("FUNCS>40ms:",JSON.stringify(fn).slice(0,2000));
-          ' || ls -la /tmp/lhgather latest-run 2>&1 | head
-      - name: Bundle diagnostics (TEMPORARY)
-        if: always()
-        working-directory: frontend
-        run: |
-          node -e '
-          const fs=require("fs"),zlib=require("zlib"),path=require("path");
-          const m=JSON.parse(fs.readFileSync(".next/app-build-manifest.json"));
-          const key=Object.keys(m.pages).filter(k=>/^\/(\(public\)\/)?page$/.test(k)||k==="/page"||k==="/(public)/page");
-          console.log("PAGE KEYS",JSON.stringify(Object.keys(m.pages).filter(k=>/page$/.test(k)&&k.split("/").length<=3)));
-          const files=new Set();
-          for(const k of Object.keys(m.pages)) if(k==="/layout"||k==="/(public)/layout"||k==="/(public)/page"||k==="/page") m.pages[k].forEach(f=>files.add(f));
-          const libs=["framer-motion","socket.io","date-fns","leaflet","maplibre","dexie","idb","axios","zod","sonner","lucide","@sentry","recharts","firebase","@capacitor","workbox","i18next","react-hook-form","@radix-ui","embla","swiper","web-vitals","@tanstack/query-persist","next-themes","zustand","immer","libphonenumber","qrcode","hls","emoji","lodash"];
-          const rows=[];
-          for(const f of files){ if(!f.endsWith(".js")) continue; const b=fs.readFileSync(".next/"+f); rows.push([zlib.gzipSync(b).length,f,libs.filter(l=>b.includes(l)).join(",")]); }
-          rows.sort((a,b)=>b[0]-a[0]);
-          for(const r of rows.slice(0,25)) console.log("CHUNK",r[0],r[1],r[2]);
-          console.log("TOTAL gz",rows.reduce((a,r)=>a+r[0],0),"files",rows.length);
-          '
       - name: Upload PR Lighthouse report
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
