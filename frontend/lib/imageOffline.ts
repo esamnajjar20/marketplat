@@ -147,7 +147,7 @@ export async function compressImageForPublish(file: File): Promise<File> {
   try {
     const bitmap = await createImageBitmap(file);
     try {
-      let scale = Math.min(1, budget.maxDimension / Math.max(bitmap.width, bitmap.height));
+      const scale = Math.min(1, budget.maxDimension / Math.max(bitmap.width, bitmap.height));
       let width = Math.max(1, Math.round(bitmap.width * scale));
       let height = Math.max(1, Math.round(bitmap.height * scale));
       let best: Blob | null = null;

@@ -89,11 +89,9 @@ const top = Number(args.top ?? 30);
 const pad = (s: string, n: number) => String(s).padEnd(n);
 console.log(`\nShared JS (gzip): ${sharedKB.toFixed(1)} KB  (budget ${SHARED_BUDGET_KB} KB)`);
 console.log(`\n${pad('Route', 46)}${pad('First Load', 14)}${pad('Route-own', 12)}Budget`);
-let violations = 0;
 for (const r of rows.slice(0, top)) {
   const budget = ROUTE_BUDGETS_KB[r.route] ?? DEFAULT_ROUTE_BUDGET_KB;
   const over = r.total > budget;
-  if (over) violations += 1;
   console.log(`${pad(r.route, 46)}${pad(r.total.toFixed(1) + ' KB', 14)}${pad(r.own.toFixed(1) + ' KB', 12)}${budget} KB${over ? '  ⚠ OVER' : ''}`);
 }
 const overAll = rows.filter((r) => r.total > (ROUTE_BUDGETS_KB[r.route] ?? DEFAULT_ROUTE_BUDGET_KB)).length;

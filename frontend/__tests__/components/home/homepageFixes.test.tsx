@@ -3,7 +3,7 @@
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render } from '@testing-library/react';
-import { Car, Home, Smartphone, Tag, Wrench } from 'lucide-react';
+import { Car, Home, Smartphone, Wrench } from 'lucide-react';
 import { greeting } from '@/components/home/WelcomeBar';
 import {
   slideIndexFromScroll,

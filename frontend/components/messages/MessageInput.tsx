@@ -71,9 +71,9 @@ export function MessageInput({ conversationId, disabled, replyToMessage = null, 
   const isOnline = useOnlineStatus();
   const queryClient = useQueryClient();
   const currentUser = useAuthStore(selectUser);
-  const quickRepliesKey = ['quick-replies', currentUser?.id ?? 'anonymous'];
+  const quickRepliesKey = queryKeys.quickReplies.list(currentUser?.id);
   const quickRepliesQuery = useQuery<QuickReply[]>({
-    queryKey: quickRepliesKey,
+    queryKey: queryKeys.quickReplies.list(currentUser?.id),
     queryFn: async () => (await quickRepliesApi.list()) ?? [],
     enabled: Boolean(currentUser?.id),
     staleTime: CACHE_TTL.quickReplies,

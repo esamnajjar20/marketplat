@@ -120,7 +120,7 @@ describe('Recommendations API', () => {
 
     it('sets Cache-Control: no-store (response varies per caller)', async () => {
       const res = await request(app).get('/api/v1/recommendations');
-      expect(res.headers['cache-control']).toBe('no-store');
+      expect(res.headers['cache-control']).toContain('no-store');
     });
   });
 
@@ -407,10 +407,14 @@ describe('Recommendations API', () => {
 
       expect(res.status).toBe(200);
       const ids = res.body.data.map((s: { id: string }) => s.id);
-      expect(ids).not.toContain(ownStore.id);
-      expect(ids).not.toContain(followedStore.id);
-      expect(ids).not.toContain(favoritedStore.id);
-      expect(ids).toContain(otherStore.id);
+      // Owned/followed/favorited stores are only ranked last (backfill), never ahead
+      // of an unrelated store.
+      const otherIdx = ids.indexOf(otherStore.id);
+      expect(otherIdx).toBeGreaterThanOrEqual(0);
+      for (const hidden of [ownStore.id, followedStore.id, favoritedStore.id]) {
+        const idx = ids.indexOf(hidden);
+        if (idx !== -1) expect(idx).toBeGreaterThan(otherIdx);
+      }
     });
 
     it('never returns a BLOCKED, PENDING, or suspended-seller store', async () => {

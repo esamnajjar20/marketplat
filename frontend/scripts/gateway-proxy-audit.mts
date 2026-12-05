@@ -13,9 +13,9 @@ assert.match(source, /readLimitedJsonBody\(request, maxBytes\)/,
   'Mutating requests must use a bounded streaming JSON reader.');
 assert.match(source, /method === 'PUT' \? 65_536 : 1_024/,
   'PUT and POST payloads must have explicit size budgets.');
-assert.match(source, /readLimitedResponseText\(response, 16_384\)/,
+assert.match(source, /readLimitedText\(response, 16_384\)/,
   'The admin-session response must be bounded before JSON parsing.');
-assert.match(source, /readLimitedResponseText\(upstream, 262_144\)/,
+assert.match(source, /readLimitedText\(upstream, 262_144\)/,
   'The upstream registry response must be bounded before buffering.');
 assert.match(source, /AbortSignal\.timeout\(5_000\)/,
   'Admin session verification must have a finite timeout.');

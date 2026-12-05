@@ -30,7 +30,7 @@ check('route-commit messages, not RSC requests or prefetches, capture visited HT
 check('all active RSC requests bypass shared shell lookup and use the network-only handler', /async function handlePageRequest\(event, request, url\) \{\s*\/\/ RSC responses[\s\S]{0,140}if \(isRscShellRequest\(request\)\) return networkOnlyRscRequest/.test(sw));
 check('public document navigations use network-first freshness while retaining offline fallback', /return networkFirstPage\(event, request\);/.test(sw) && !/return staleWhileRevalidatePage\(event, request, cacheKey\);/.test(sw));
 check('HTML cache writes remove Vary and distinguish new visits from recovery',
-  /await stripVaryAndClone\(response\),\s*recovering \? 'visit-recovery' : 'visit'/.test(sw));
+  /recovering \? 'visit-recovery' : 'visit',\s*\{\s*stripVary: true/.test(sw));
 check('activation migrates legacy cached HTML with Vary without deleting user caches', /async function normalizeExistingHtmlCache\(cacheName\)/.test(sw) && /normalizeExistingHtmlCache\(STATIC_CACHE\)/.test(sw) && /normalizeExistingHtmlCache\(PERSONAL_SHELL_CACHE\)/.test(sw));
 check('initial assets are marked and prioritized with their visited page', /putTimestamped\(staticCache, item\.assetUrl, item\.asset, 'visit-asset'\)/.test(sw) && /source === 'visit-asset' \? 160000/.test(sw));
 check('HTML is committed only after all initial assets pass MIME/status verification', /isUsableStaticAssetResponse\(assetUrl, asset\)/.test(sw) && /await htmlCache\.delete\(cacheKey\)/.test(sw) && /isUsableStaticAssetResponse\(url, res\)/.test(routes));
@@ -40,7 +40,7 @@ check('RSC payloads do not consume the priority reserved for HTML route shells',
 check('offline RSC warming rejects HTML/login fallbacks instead of poisoning the RSC shell key', /function isUsableOfflineRscResponse\(response: Response\): boolean[\s\S]{0,300}contentType === 'text\/x-component'/.test(routes) && (routes.match(/if \(isUsableOfflineRscResponse\(rscRes\)\)/g) || []).length >= 2);
 check('trim prioritizes visited and recovered HTML above warm-only shells',
   /contentType\.includes\('text\/html'\) && \(source === 'visit' \|\| source === 'visit-recovery'\)[\s\S]{0,120}\? 100000/.test(sw));
-check('asset verifier accepts single/double quotes and requires every asset response to be usable', sw.includes("html.matchAll(/(?:src|href)=[\"']") && /if \(!isUsableStaticAssetResponse\(url, hit\)\) return false;/.test(sw));
+check('asset verifier accepts single/double quotes and requires every asset response to be usable', sw.includes("html.matchAll(/(?:src|href)=[\"']") && /if \(!isUsableStaticAssetResponse\(chunkUrls\[i\], hits\[i\]\)\) return false;/.test(sw));
 check('asset verifier accepts contentful static HTML but rejects empty shells', sw.includes('if (chunkUrls.length === 0) return /<body') && sw.includes('test(html);'));
 check('public and protected hub navigations normalize tab query to one shell', /if \(HUB_PATHS\.has\(url\.pathname\)\) url\.search = ''/.test(sw) && /const cacheKey = hubDocumentKey\(request, url\)/.test(sw));
 check('personal shells remain in a dedicated logout-cleared cache', /PERSONAL_SHELL_CACHE/.test(sw) && /caches\.delete\(PERSONAL_SHELL_CACHE\)/.test(sw));

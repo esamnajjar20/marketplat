@@ -23,6 +23,8 @@ const eslintConfig = [
   // Without this, ESLint 9 walks .next/** (Next.js build output) and
   // produces hundreds of thousands of false errors on minified JS.
   globalIgnores([
+    // Route handlers under dot-directories are not matched by tsconfig include globs.
+    'app/.well-known/**',
     'node_modules/**',
     '.next/**',
     'out/**',

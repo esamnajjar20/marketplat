@@ -34,7 +34,7 @@ test.describe('login form validation and recovery links', () => {
     await page.locator('#password').fill('password');
     await page.locator('#email').locator('xpath=ancestor::form').locator('button[type="submit"]').click();
 
-    await expect(page.getByText('بريد إلكتروني غير صالح', { exact: true })).toBeVisible();
+    await expect(page.getByText('صيغة البريد غير صحيحة', { exact: true })).toBeVisible();
     expect(loginRequests).toBe(0);
   });
 
@@ -65,7 +65,7 @@ test.describe('login form validation and recovery links', () => {
 
   test('registration link preserves a safe internal return destination', async ({ page }) => {
     await page.goto('/login?from=%2Ffavorites');
-    const registrationLink = page.locator('a[href^="/register"]').filter({ hasText: 'إنشاء حساب' }).first();
+    const registrationLink = page.locator('main a[href^="/register"]').filter({ hasText: 'إنشاء حساب' }).first();
     await expect(registrationLink).toBeVisible({ timeout: 15_000 });
     const href = await registrationLink.getAttribute('href');
     expect(href).toBeTruthy();
@@ -76,15 +76,8 @@ test.describe('login form validation and recovery links', () => {
 
   test('login fields expose programmatic labels', async ({ page }) => {
     await page.goto('/login');
-    const labelStatus = await page.evaluate(() => {
-      const email = document.querySelector<HTMLInputElement>('#email');
-      const password = document.querySelector<HTMLInputElement>('#password');
-      return {
-        email: Boolean(email && email.labels?.length),
-        password: Boolean(password && password.labels?.length),
-      };
-    });
-    expect(labelStatus).toEqual({ email: true, password: true });
+    await expect(page.getByRole('textbox', { name: /البريد الإلكتروني/ })).toBeVisible();
+    await expect(page.getByRole('textbox', { name: /كلمة المرور/ })).toBeVisible();
   });
 });
 
@@ -114,7 +107,7 @@ test.describe('registration and password recovery validation', () => {
     await page.locator('#email').fill('test@example.com');
     await page.locator('#password').fill('short');
     await page.locator('#password').blur();
-    await expect(page.getByText('كلمة المرور 8 أحرف على الأقل', { exact: true })).toBeVisible();
+    await expect(page.getByText('كلمة المرور يجب أن تكون بين 8 و100 حرف.', { exact: true })).toBeVisible();
   });
 
   test('registration reports mismatched confirmation passwords', async ({ page }) => {
@@ -132,7 +125,7 @@ test.describe('registration and password recovery validation', () => {
     await page.goto('/register');
     await page.locator('#phone').fill('12+34567890');
     await page.locator('#phone').blur();
-    await expect(page.getByText('رقم هاتف غير صالح', { exact: true })).toBeVisible();
+    await expect(page.getByText('رقم الهاتف غير صالح', { exact: true })).toBeVisible();
   });
 
   test('recovery submit is disabled while email is empty', async ({ page }) => {
