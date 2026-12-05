@@ -21,6 +21,7 @@ import { useAuthStore } from '@/store/auth.store';
 import { formatTimestamp } from '@/lib/formatters';
 import { adminRouteFetch } from '@/lib/adminRouteFetch';
 import { AdminHyperdrivePanel } from '@/components/admin/AdminHyperdrivePanel';
+import { AdminGatewayHealthHistory } from '@/components/admin/AdminGatewayHealthHistory';
 
 type GatewayServer = {
   id: string;
@@ -1045,6 +1046,7 @@ export function AdminInfrastructureGateway() {
         </fieldset>
 
         <AdminHyperdrivePanel />
+        <AdminGatewayHealthHistory />
       </div>
     </AdminPageShell>
   );

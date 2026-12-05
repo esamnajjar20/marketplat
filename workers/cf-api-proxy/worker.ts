@@ -3409,6 +3409,124 @@ async function pruneGatewayHealthHistory(db: any, now = Math.floor(Date.now() / 
   return Number(result?.meta?.changes ?? result?.changes ?? 0);
 }
 
+const GATEWAY_HEALTH_REPORT_MAX_ROWS = 20000;
+const GATEWAY_HEALTH_REPORT_WINDOWS = { '24h': 86400, '7d': 604800 } as const;
+
+interface GatewayHealthHistoryRow {
+  server_id: string;
+  server_url: string;
+  recorded_at: number;
+  healthy: number | null;
+  duration_ms: number | null;
+  failures: number;
+  quarantined: number;
+  error_rate: number;
+}
+
+function percentile(sorted: number[], p: number): number | null {
+  if (!sorted.length) return null;
+  const rank = Math.ceil((p / 100) * sorted.length) - 1;
+  return sorted[Math.min(sorted.length - 1, Math.max(0, rank))] ?? null;
+}
+
+function round1(value: number): number {
+  return Math.round(value * 10) / 10;
+}
+
+/**
+ * Pure summary of stored 15-minute health snapshots for one time window.
+ * Each row is one snapshot per server, not one request, so:
+ * - uptimePct is the share of snapshots that were healthy (unknown ones are excluded);
+ * - p50/p95 are percentiles over the snapshot probe durations (a coarse view,
+ *   not a per-request latency histogram);
+ * - errorRatePct is the mean of the stored EWMA failure ratio.
+ */
+export function summarizeGatewayHealthHistory(rows: GatewayHealthHistoryRow[], windowSec: number, nowSec: number, intervalSec = GATEWAY_HEALTH_HISTORY_INTERVAL_SEC) {
+  const since = nowSec - windowSec;
+  const byServer = new Map<string, GatewayHealthHistoryRow[]>();
+  for (const row of rows) {
+    if (row.recorded_at < since || row.recorded_at > nowSec + intervalSec) continue;
+    const list = byServer.get(row.server_id);
+    if (list) list.push(row); else byServer.set(row.server_id, [row]);
+  }
+  const expected = Math.max(1, Math.floor(windowSec / intervalSec));
+  const out = [];
+  for (const [serverId, list] of byServer) {
+    list.sort((a, b) => a.recorded_at - b.recorded_at);
+    const known = list.filter((row) => row.healthy === 0 || row.healthy === 1);
+    const healthyCount = known.filter((row) => row.healthy === 1).length;
+    const durations = list
+      .map((row) => row.duration_ms)
+      .filter((value): value is number => typeof value === 'number' && Number.isFinite(value) && value >= 0)
+      .sort((a, b) => a - b);
+    const errorRates = list
+      .map((row) => row.error_rate)
+      .filter((value): value is number => typeof value === 'number' && Number.isFinite(value));
+    const last = list[list.length - 1];
+    if (!last) continue;
+    const p50 = percentile(durations, 50);
+    const p95 = percentile(durations, 95);
+    out.push({
+      serverId,
+      serverUrl: last.server_url,
+      samples: list.length,
+      coveragePct: round1(Math.min(100, (list.length / expected) * 100)),
+      uptimePct: known.length ? round1((healthyCount / known.length) * 100) : null,
+      p50Ms: p50 === null ? null : Math.round(p50),
+      p95Ms: p95 === null ? null : Math.round(p95),
+      errorRatePct: errorRates.length ? round1((errorRates.reduce((a, b) => a + b, 0) / errorRates.length) * 100) : null,
+      maxFailures: list.reduce((max, row) => Math.max(max, Number(row.failures) || 0), 0),
+      quarantinedSamples: list.filter((row) => row.quarantined === 1).length,
+      lastRecordedAt: last.recorded_at,
+      lastHealthy: last.healthy === 1 ? true : last.healthy === 0 ? false : null,
+    });
+  }
+  return out.sort((a, b) => a.serverId.localeCompare(b.serverId));
+}
+
+/** Read-only, admin-token protected report over gateway_health_history (D1). */
+async function handleGatewayHealthHistory(request: Request, env: Env): Promise<Response> {
+  const headers = { 'content-type': 'application/json', 'cache-control': 'no-store' };
+  const secret = env && env.GATEWAY_ADMIN_TOKEN;
+  if (!secret) return new Response(JSON.stringify({ ok: false, error: 'GATEWAY_ADMIN_NOT_CONFIGURED' }), { status: 503, headers });
+  if (!timingSafeEqual(request.headers.get('x-gateway-admin-token'), secret)) {
+    return new Response(JSON.stringify({ ok: false, error: 'FORBIDDEN' }), { status: 403, headers });
+  }
+  if (request.method !== 'GET') {
+    return new Response('Method Not Allowed', { status: 405, headers: { allow: 'GET', 'cache-control': 'no-store' } });
+  }
+  const db = env && env.DB;
+  if (!db) return new Response(JSON.stringify({ ok: false, error: 'GATEWAY_HEALTH_HISTORY_NOT_CONFIGURED' }), { status: 503, headers });
+
+  const nowSec = Math.floor(Date.now() / 1000);
+  const since = nowSec - GATEWAY_HEALTH_REPORT_WINDOWS['7d'];
+  let rows: GatewayHealthHistoryRow[] = [];
+  try {
+    const result = await db.prepare(
+      `SELECT server_id, server_url, recorded_at, healthy, duration_ms, failures, quarantined, error_rate
+       FROM gateway_health_history WHERE recorded_at >= ? ORDER BY recorded_at ASC LIMIT ?`
+    ).bind(since, GATEWAY_HEALTH_REPORT_MAX_ROWS).all();
+    rows = Array.isArray(result?.results) ? result.results as GatewayHealthHistoryRow[] : [];
+  } catch (error) {
+    // The table is created lazily by the first export; before that, report empty history.
+    if (!/no such table/i.test(errorMessage(error))) {
+      console.error('[gateway] health history read failed', errorMessage(error));
+      return new Response(JSON.stringify({ ok: false, error: 'GATEWAY_HEALTH_HISTORY_READ_FAILED' }), { status: 502, headers });
+    }
+  }
+  return new Response(JSON.stringify({
+    ok: true,
+    generatedAt: new Date(nowSec * 1000).toISOString(),
+    intervalSec: GATEWAY_HEALTH_HISTORY_INTERVAL_SEC,
+    retentionSec: GATEWAY_HEALTH_HISTORY_RETENTION_SEC,
+    truncated: rows.length >= GATEWAY_HEALTH_REPORT_MAX_ROWS,
+    windows: {
+      '24h': summarizeGatewayHealthHistory(rows, GATEWAY_HEALTH_REPORT_WINDOWS['24h'], nowSec),
+      '7d': summarizeGatewayHealthHistory(rows, GATEWAY_HEALTH_REPORT_WINDOWS['7d'], nowSec),
+    },
+  }), { status: 200, headers });
+}
+
 const PREWARM_PATHS = [
   '/api/v1/home/static',
   '/api/v1/categories',
@@ -3488,6 +3606,10 @@ export default {
 
     if (url.pathname === '/__gateway/registry') {
       return handleGatewayAdmin(request, env);
+    }
+
+    if (url.pathname === '/__gateway/health-history') {
+      return handleGatewayHealthHistory(request, env);
     }
 
     // Backend invalidation endpoint. JSON {tags:[...]} purges native Workers

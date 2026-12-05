@@ -12,6 +12,7 @@ const generatedPolicy = fs.readFileSync(new URL('./dist/src/cachePolicy.generate
 const source = fs.readFileSync(new URL('./dist/worker.js', import.meta.url), 'utf8')
   .replace(/^import \{ GENERATED_CACHE_POLICY \} from '[^']+';\r?\n/m, () => `${generatedPolicy}\n`)
   .replace('export class GatewayHealthCoordinator', 'class GatewayHealthCoordinator')
+  .replace('export function summarizeGatewayHealthHistory', 'function summarizeGatewayHealthHistory')
   .replace('export default {', 'globalThis.__worker = {');
 
 const ORIGIN = 'https://marketplat-nz19.onrender.com';
@@ -83,7 +84,7 @@ function harness({ upstream, kv, cacheFailure = false, nativeCacheUnavailable = 
       return upstream(String(url), headers, upstreamLog.length, init);
     },
   };
-  vm.runInNewContext(`${source}\nglobalThis.__internals = { isUpstreamCacheable, isNegativeEligible, makeCacheKey, edgeTagsFor, canonicalize, kvEnabled, kvTtlPolicy, searchCacheAllowed, isValidIpAddress, getRenderOrigin, validateGatewayRegistry, validateBackendOrigin, validateGatewayPath, normalizeGatewayRequestTarget, weightedPriorityOrder, backendCandidates, goAdaptiveWeightMap, loadGatewayRegistry, recordBackendResult, fetchBackend, GatewayHealthCoordinator, exportGatewayHealthHistory, pruneGatewayHealthHistory, D1FeatureFlagStore };`, context);
+  vm.runInNewContext(`${source}\nglobalThis.__internals = { isUpstreamCacheable, isNegativeEligible, makeCacheKey, edgeTagsFor, canonicalize, kvEnabled, kvTtlPolicy, searchCacheAllowed, isValidIpAddress, getRenderOrigin, validateGatewayRegistry, validateBackendOrigin, validateGatewayPath, normalizeGatewayRequestTarget, weightedPriorityOrder, backendCandidates, goAdaptiveWeightMap, loadGatewayRegistry, recordBackendResult, fetchBackend, GatewayHealthCoordinator, exportGatewayHealthHistory, pruneGatewayHealthHistory, summarizeGatewayHealthHistory, D1FeatureFlagStore };`, context);
   const pending: Promise<any>[] = [];
   const ctx = {
     waitUntil: (p: any) => pending.push(Promise.resolve(p).catch(() => {})),
@@ -2178,4 +2179,99 @@ assert.ok(!wrangler.includes('0 */6 * * *\"'), 'the six-hour warm cron must stay
 assert.ok(wrangler.includes('[[analytics_engine_datasets]]'), 'Workers Analytics Engine binding must be enabled in production config');
 assert.ok(wrangler.includes('binding = \"CACHE_METRICS\"') && wrangler.includes('dataset = \"marketplat_cache\"'), 'cache metrics dataset must be configured');
 
-console.log('PASS API Worker cache/gateway: policy, SWR, negative cache, tagged D1/KV tier, filtered-query cache, scheduled warm/cleanup, feature-flag rollout control plane, batched D1 health history, analytics binding, single-flight, dynamic routing, failover');
+/* ───────────── admin health-history report (summaries + auth) ───────────── */
+{
+  const now = 1_800_000;
+  const snap = (overrides = {}) => ({
+    server_id: 'origin-a', server_url: 'https://origin-a.example', recorded_at: now - 900,
+    healthy: 1, status: 200, duration_ms: 100, failures: 0, quarantined: 0,
+    error_rate: 0.1, ...overrides,
+  });
+  const { internals } = harness({ upstream: async () => json({}) });
+  const day = internals.summarizeGatewayHealthHistory([
+    snap({ duration_ms: 100, healthy: 1, recorded_at: now - 900 }),
+    snap({ duration_ms: 300, healthy: 0, error_rate: 0.5, recorded_at: now - 1800 }),
+    snap({ healthy: null, duration_ms: null, error_rate: null, recorded_at: now - 2700 }),
+    snap({ server_id: 'outside', server_url: 'https://outside.example', recorded_at: now - 90000 }),
+  ], 86400, now);
+  assert.equal(day.length, 1, 'out-of-window rows are dropped');
+  assert.equal(day[0].serverId, 'origin-a');
+  assert.equal(day[0].samples, 3);
+  assert.equal(day[0].uptimePct, 50, 'unknown-health snapshots are excluded from uptime %');
+  assert.equal(day[0].p50Ms, 100);
+  assert.equal(day[0].p95Ms, 300);
+  assert.equal(day[0].errorRatePct, 30, 'mean of stored error ratios, ignoring nulls');
+  assert.equal(day[0].lastHealthy, true);
+  assert.ok(day[0].coveragePct > 0 && day[0].coveragePct <= 100);
+  const week = internals.summarizeGatewayHealthHistory([
+    snap({ server_id: 'origin-b', server_url: 'https://origin-b.example', recorded_at: now - 90000 }),
+  ], 604800, now);
+  assert.equal(week.length, 1);
+  assert.equal(week[0].serverId, 'origin-b', 'the 7d window keeps older rows');
+  assert.equal(internals.summarizeGatewayHealthHistory([], 86400, now).length, 0);
+}
+
+{
+  // The endpoint is protected exactly like /__gateway/registry.
+  const nowSec = Math.floor(Date.now() / 1000);
+  const dbRows = [
+    { server_id: 'origin-a', server_url: 'https://origin-a.example', recorded_at: nowSec - 900, healthy: 1, duration_ms: 120, failures: 0, quarantined: 0, error_rate: 0.05 },
+    { server_id: 'origin-a', server_url: 'https://origin-a.example', recorded_at: nowSec - 1800, healthy: 0, duration_ms: 480, failures: 2, quarantined: 1, error_rate: 0.4 },
+  ];
+  const db = {
+    prepare(sql) {
+      let values = [];
+      return {
+        bind(...args) { values = args; return this; },
+        async all() { return { results: dbRows }; },
+      };
+    },
+  };
+  const envOverrides = { DB: db, GATEWAY_ADMIN_TOKEN: 'admin-secret' };
+  const h = harness({ upstream: async () => json({}), envOverrides });
+  assert.equal((await h.call('/__gateway/health-history')).status, 403, 'missing token is rejected');
+  assert.equal((await h.call('/__gateway/health-history', { headers: { 'x-gateway-admin-token': 'wrong' } })).status, 403);
+  assert.equal((await h.call('/__gateway/health-history', { method: 'POST', headers: { 'x-gateway-admin-token': 'admin-secret' } })).status, 405);
+  const ok = await h.call('/__gateway/health-history', { headers: { 'x-gateway-admin-token': 'admin-secret' } });
+  assert.equal(ok.status, 200);
+  assert.equal(ok.headers.get('cache-control'), 'no-store');
+  const body = await ok.json();
+  assert.equal(body.ok, true);
+  assert.equal(body.intervalSec, 900);
+  assert.equal(body.retentionSec, 2592000);
+  assert.equal(body.truncated, false);
+  assert.equal(body.windows['24h'][0].serverId, 'origin-a');
+  assert.equal(body.windows['24h'][0].uptimePct, 50);
+  assert.equal(body.windows['24h'][0].p95Ms, 480);
+  assert.equal(body.windows['24h'][0].quarantinedSamples, 1);
+  assert.equal(body.windows['7d'][0].serverId, 'origin-a', 'fresh rows appear in the 7d window too');
+  assert.equal(body.windows['7d'][0].samples, 2);
+  assert.ok(body.windows['7d'][0].coveragePct < body.windows['24h'][0].coveragePct, 'coverage % is window-relative');
+
+  // Without the admin token configured, the endpoint stays closed.
+  const unconfigured = harness({ upstream: async () => json({}), envOverrides: { DB: db } });
+  assert.equal((await unconfigured.call('/__gateway/health-history')).status, 503);
+
+  // Without a D1 binding, the endpoint reports that cleanly.
+  const noDb = harness({ upstream: async () => json({}), envOverrides: { GATEWAY_ADMIN_TOKEN: 'admin-secret' } });
+  const noDbResponse = await noDb.call('/__gateway/health-history', { headers: { 'x-gateway-admin-token': 'admin-secret' } });
+  assert.equal(noDbResponse.status, 503);
+  assert.equal((await noDbResponse.json()).error, 'GATEWAY_HEALTH_HISTORY_NOT_CONFIGURED');
+
+  // Before the first snapshot export creates the table, history is simply empty.
+  const noTableDb = {
+    prepare(sql) {
+      return {
+        bind() { return this; },
+        async all() { throw new Error('no such table: gateway_health_history'); },
+      };
+    },
+  };
+  const fresh = harness({ upstream: async () => json({}), envOverrides: { DB: noTableDb, GATEWAY_ADMIN_TOKEN: 'admin-secret' } });
+  const freshResponse = await fresh.call('/__gateway/health-history', { headers: { 'x-gateway-admin-token': 'admin-secret' } });
+  assert.equal(freshResponse.status, 200, 'a missing table reads as empty history, not an error');
+  const freshBody = await freshResponse.json();
+  assert.deepEqual(freshBody.windows['24h'], []);
+}
+
+console.log('PASS API Worker cache/gateway: policy, SWR, negative cache, tagged D1/KV tier, filtered-query cache, scheduled warm/cleanup, feature-flag rollout control plane, batched D1 health history, analytics binding, single-flight, dynamic routing, failover, admin health-history report');
