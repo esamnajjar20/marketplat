@@ -480,7 +480,8 @@ export const MOBILE_CACHE_POLICY = {
     "purgeAware": {
       "adsListSharedMaxAgeSec": 600,
       "adsDetailSharedMaxAgeSec": 3600,
-      "staticDetailSharedMaxAgeSec": 600
+      "staticDetailSharedMaxAgeSec": 600,
+      "publicListSharedMaxAgeSec": 600
     }
   }
 } as const;

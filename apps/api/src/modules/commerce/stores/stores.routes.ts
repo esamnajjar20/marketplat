@@ -26,7 +26,7 @@ import {
 export const storesRouter = Router();
 
 // Public directory
-storesRouter.get('/', CACHE.SHORT, storesController.getStores);
+storesRouter.get('/', CACHE.PUBLIC_LIST, storesController.getStores);
 
 // Registered before /:id so "me"/"followed" are never swallowed as an
 // :id param — same convention as service-listings.routes.ts's /me.
