@@ -165,5 +165,5 @@ check('network-first document accepts Request.url without a nonstandard _url ali
 check('document route returns HTML for a normal navigation', (pageResponse.headers.get('content-type') || '').includes('text/html'));
 await Promise.allSettled(waits);
 
-check('service worker cache version is v97 after service-worker performance update', sandbox.self.__cacheVersion === 'v97');
+check('service worker cache version is v98 after service-worker performance update', sandbox.self.__cacheVersion === 'v98');
 console.log(`[sw-native-url] ${passed}/${passed} runtime checks passed`);

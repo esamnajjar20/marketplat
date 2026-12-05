@@ -1144,6 +1144,56 @@ describe('sw.js — service worker logic', () => {
     });
   });
 
+  describe('public entity detail SWR fast path', () => {
+    it('serves a fresh cached detail snapshot immediately and revalidates in the background', async () => {
+      const request = makeFakeRequest({ url: 'https://example.com/api/v1/products/product-42' });
+      const apiCache = await ctx.fakeCaches.open(ctx.sandbox.self.__API_CACHE);
+      await apiCache.put(request, new Response(JSON.stringify({ id: 'product-42', title: 'Cached product' }), {
+        status: 200,
+        headers: {
+          'Content-Type': 'application/json',
+          'Cache-Control': 'public, max-age=60',
+          'X-SW-Cached-At': String(Date.now()),
+          'X-SW-Json-Validated': '1',
+        },
+      }));
+      ctx.setFetch(async () => new Response(JSON.stringify({ id: 'product-42', title: 'Live product' }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=60' },
+      }));
+
+      const event = makeEvent();
+      const response = await ctx.sandbox.networkFirstApi(event, request, new URL(request.url));
+      expect(await response.json()).toEqual({ id: 'product-42', title: 'Cached product' });
+
+      await Promise.all(event._waits);
+      const updated = await apiCache.match(request);
+      expect(updated).toBeDefined();
+      expect(await updated.json()).toEqual({ id: 'product-42', title: 'Live product' });
+    });
+
+    it('waits for the network when the cached detail snapshot is older than its max-age', async () => {
+      const request = makeFakeRequest({ url: 'https://example.com/api/v1/products/product-42' });
+      const apiCache = await ctx.fakeCaches.open(ctx.sandbox.self.__API_CACHE);
+      await apiCache.put(request, new Response(JSON.stringify({ id: 'product-42', title: 'Stale product' }), {
+        status: 200,
+        headers: {
+          'Content-Type': 'application/json',
+          'Cache-Control': 'public, max-age=30',
+          'X-SW-Cached-At': String(Date.now() - 60_000),
+          'X-SW-Json-Validated': '1',
+        },
+      }));
+      ctx.setFetch(async () => new Response(JSON.stringify({ id: 'product-42', title: 'Live product' }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=60' },
+      }));
+
+      const response = await ctx.sandbox.networkFirstApi(makeEvent(), request, new URL(request.url));
+      expect(await response.json()).toEqual({ id: 'product-42', title: 'Live product' });
+    });
+  });
+
   describe('canonical public document cache keys', () => {
     it('removes tracking parameters while preserving content-defining query parameters', () => {
       const canonical = ctx.sandbox.canonicalDocumentUrl(new URL(
