@@ -16,7 +16,7 @@ export interface SalesOfflineDraft {
   status: SalesDraftStatus;
   createdAt: number;
   updatedAt: number;
-  lastError?: { status?: number; message?: string };
+  lastError?: { status?: number; message?: string; code?: string; existingSaleId?: string };
 }
 
 function openDb(): Promise<IDBDatabase> {

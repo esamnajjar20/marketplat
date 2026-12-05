@@ -114,6 +114,10 @@ export async function resolveSalesConflict(operationId: string, action: 'retry' 
     await deleteSalesDraft(operationId, userId);
     return;
   }
+  // The server already holds a sale under this operation id with a different
+  // payload. Resending the same payload can only fail again, so keep the
+  // draft as a conflict for the user to review or discard.
+  if (draft.lastError?.code === SALE_OPERATION_CONFLICT_CODE) return;
   await updateSalesDraft(operationId, userId, { status: 'pending', lastError: undefined });
   await syncSalesDraft({ ...draft, status: 'pending', lastError: undefined });
 }
@@ -132,7 +136,25 @@ function isConflictError(error: unknown): boolean {
   return status === 409 || status === 412;
 }
 
-function errorDetails(error: unknown): { status?: number; message?: string } {
-  const e = error as { statusCode?: number; response?: { status?: number }; message?: string } | null;
-  return { status: e?.statusCode ?? e?.response?.status, message: e?.message };
+export const SALE_OPERATION_CONFLICT_CODE = 'SALE_OPERATION_CONFLICT';
+
+export const SALE_ALREADY_RECORDED_MESSAGE =
+  'هذا البيع سُجّل مسبقًا في حسابك بنفس معرّف العملية لكن ببيانات مختلفة. لم يُنشأ بيع ثانٍ. افتح البيع المسجّل وراجعه، ثم احذف هذه المسودة أو أدخل بيعًا جديدًا إن كان مختلفًا فعلًا.';
+
+function errorDetails(error: unknown): NonNullable<SalesOfflineDraft['lastError']> {
+  const e = error as {
+    statusCode?: number;
+    code?: string;
+    meta?: { existingSaleId?: unknown } | null;
+    response?: { status?: number; data?: { code?: string; meta?: { existingSaleId?: unknown } | null } };
+    message?: string;
+  } | null;
+  const code = e?.code ?? e?.response?.data?.code;
+  const meta = e?.meta ?? e?.response?.data?.meta;
+  const existingSaleId = typeof meta?.existingSaleId === 'string' ? meta.existingSaleId : undefined;
+  const status = e?.statusCode ?? e?.response?.status;
+  if (code === SALE_OPERATION_CONFLICT_CODE) {
+    return { status, code, existingSaleId, message: SALE_ALREADY_RECORDED_MESSAGE };
+  }
+  return { status, message: e?.message };
 }
