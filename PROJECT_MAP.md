@@ -68,6 +68,6 @@ Express يستدعي `/internal/jobs/*` على Go عبر `apps/api/src/shared/go
 
 ## ملفات ضخمة لا تقرأها (مُستبعدة في `.claude/settings.json`)
 package-lock.json (ثلاثة)، `frontend/docs/prefetch-review-manifest.json`،
-`frontend/docs/HTTP_REQUEST_CALLSITE_INVENTORY.csv`، `frontend/lib/vendor/jsQR.js`،
+`frontend/docs/HTTP_REQUEST_CALLSITE_INVENTORY.csv`،
 `frontend/public/sw.js`، `apps/api/load-tests/catalog/route-inventory.js`، `docs/archive/`.
 استخدم Grep بدل القراءة الكاملة. `pnpm-lock.yaml` و`prisma/schema.prisma` كبيران: اقرأ بالمقاطع.
