@@ -8,7 +8,7 @@ import { NotFoundError } from '../../../shared/errors/NotFoundError';
 import { isPrismaError } from '../../../shared/db/prismaErrors';
 import { serviceTypesRepository } from './service-types.repository';
 import { invalidateServiceCategoriesCache } from '../service-categories/service-categories.service';
-import { hidePublicEntities } from '../../../shared/cache/publicListCache';
+import { invalidateCache } from '../../../shared/cache/serverCacheInvalidation';
 import {
   CreateServiceTypeFieldInput,
   CreateServiceTypeInput,
@@ -108,7 +108,7 @@ async function invalidate(): Promise<void> {
   // service type's name/icon. Invalidate both dependent caches after the
   // write; hard generation invalidation also invalidates the homepage,
   // whose service rail is assembled from the cached service-list endpoint.
-  await Promise.all([invalidateServiceCategoriesCache(), hidePublicEntities('service-listings')]);
+  await Promise.all([invalidateServiceCategoriesCache(), invalidateCache('service-listings')]);
 }
 
 export async function validateServiceTypeAttributes(

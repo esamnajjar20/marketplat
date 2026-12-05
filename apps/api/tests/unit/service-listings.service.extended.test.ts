@@ -29,6 +29,7 @@ jest.mock('../../src/modules/engagement/saved-searches', () => ({
   savedSearchEvents: { onServiceListingCreated: jest.fn().mockResolvedValue(undefined) },
 }));
 jest.mock('../../src/shared/cache/publicListCache', () => ({
+  ALL_PUBLIC_LIST_NAMESPACES: ['stores', 'products', 'service-listings', 'service-providers'] as const,
   cachedPublicList: jest.fn((_ns: string, _query: unknown, fetcher: () => Promise<unknown>) =>
     fetcher()
   ),

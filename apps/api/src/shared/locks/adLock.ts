@@ -39,7 +39,7 @@ const RELEASE_SCRIPT = `
 // Exported (previously module-private) so sellerLock.ts can reuse the
 // same SET-NX/Lua-release primitive for the seller-profile-creation
 // keyspace instead of re-implementing it — same pattern already used
-// for bumpAdsCacheVersion (ads.service.ts) to avoid "duplicate logic
+// for the ads cache-version bump (ads.service.ts) to avoid "duplicate logic
 // that could silently diverge" between modules.
 export const LOCK_NOT_ACQUIRED: unique symbol = Symbol('LOCK_NOT_ACQUIRED');
 

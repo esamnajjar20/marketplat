@@ -53,6 +53,7 @@ jest.mock('../../src/modules/commerce/store-types/store-type-fields.service', ()
   },
 }));
 jest.mock('../../src/shared/cache/publicListCache', () => ({
+  ALL_PUBLIC_LIST_NAMESPACES: ['stores', 'products', 'service-listings', 'service-providers'] as const,
   cachedPublicList: jest.fn((_ns: string, _query: unknown, fetcher: () => Promise<unknown>) =>
     fetcher()
   ),

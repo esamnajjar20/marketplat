@@ -43,11 +43,8 @@ import { auditLog, AuditEvent } from '../../../shared/audit/auditLog';
 import { activityService, activityTemplates } from '../../engagement/activity';
 import { PaginationMeta, buildPaginationMeta } from '../../../shared/http/pagination';
 import { PaginatedResult } from '../../../shared/types/pagination.types';
-import {
-  cachedPublicList,
-  bumpPublicListCache,
-  hidePublicEntities,
-} from '../../../shared/cache/publicListCache';
+import { cachedPublicList } from '../../../shared/cache/publicListCache';
+import { invalidateCache } from '../../../shared/cache/serverCacheInvalidation';
 import { isOpenAt } from '../../../shared/utils/marketTime';
 import { isPrismaError } from '../../../shared/db/prismaErrors';
 import { storeTypesRepository } from '../store-types/store-types.repository';
@@ -310,7 +307,7 @@ export const storesService = {
     const access = await requireStoreAccess(userId, storeId, 'manageStoreSettings');
     const store = access.store;
     const updated = await storesRepository.update(store.id, input);
-    await bumpPublicListCache('stores');
+    await invalidateCache('stores', { strength: 'soft' });
     activityService.record({ userId, ...activityTemplates.storeUpdated(updated.id, updated.name) });
     return toManagedStoreSettingsView(updated);
   },
@@ -334,7 +331,7 @@ export const storesService = {
 
     // From this point on the new asset is committed and must never be deleted
     // because an ancillary cache invalidation or old-asset cleanup failed.
-    await bumpPublicListCache('stores').catch(error =>
+    await invalidateCache('stores', { strength: 'soft' }).catch(error =>
       reportBackgroundFailure('stores.uploadManagedLogo.cache-invalidation', error)
     );
     if (store.logoUrl) {
@@ -367,7 +364,7 @@ export const storesService = {
 
     // The replacement is committed; failures in cache/old-asset cleanup are
     // observable but must not roll back the user-visible success or delete it.
-    await bumpPublicListCache('stores').catch(error =>
+    await invalidateCache('stores', { strength: 'soft' }).catch(error =>
       reportBackgroundFailure('stores.uploadManagedCover.cache-invalidation', error)
     );
     if (store.coverImageUrl) {
@@ -416,7 +413,7 @@ export const storesService = {
         ? { attributes: input.attributes as Prisma.InputJsonValue }
         : {}),
     });
-    await bumpPublicListCache('stores');
+    await invalidateCache('stores', { strength: 'soft' });
 
     // Gap #10: fire-and-forget, see createStore's own comment above.
     activityService.record({ userId, ...activityTemplates.storeUpdated(updated.id, updated.name) });
@@ -437,7 +434,7 @@ export const storesService = {
 
     try {
       const updated = await storesRepository.update(store.id, { logoUrl: url });
-      await bumpPublicListCache('stores');
+      await invalidateCache('stores', { strength: 'soft' });
       if (store.logoUrl) {
         const oldPublicId = extractCloudinaryPublicId(store.logoUrl);
         if (oldPublicId) await deleteCloudinaryAsset(oldPublicId, 'image');
@@ -455,7 +452,7 @@ export const storesService = {
 
     try {
       const updated = await storesRepository.update(store.id, { coverImageUrl: url });
-      await bumpPublicListCache('stores');
+      await invalidateCache('stores', { strength: 'soft' });
       if (store.coverImageUrl) {
         const oldPublicId = extractCloudinaryPublicId(store.coverImageUrl);
         if (oldPublicId) await deleteCloudinaryAsset(oldPublicId, 'image');
@@ -557,7 +554,7 @@ export const storesService = {
     const updated = await storesRepository.updateStatus(id, input.status);
     // A store leaving ACTIVE (BLOCKED) must vanish from lists + homepage now;
     // approving (→ ACTIVE) is covered by the same bump.
-    await hidePublicEntities('stores');
+    await invalidateCache('stores');
 
     // AUDIT-FIX (issue #10 follow-up): this admin action wrote no audit
     // trail at all — same gap sellersService.setVerification/setSuspension
@@ -636,7 +633,7 @@ export const storesService = {
     }
 
     const updated = await storesRepository.updateStoreType(id, storeType.id);
-    await bumpPublicListCache('stores');
+    await invalidateCache('stores', { strength: 'soft' });
 
     void auditLog({
       event: AuditEvent.ADMIN_STORE_TYPE_CHANGED,
@@ -676,7 +673,7 @@ export const storesService = {
     const store = await storesRepository.findById(id);
     if (!store) throw new NotFoundError('Store not found', 'STORE_NOT_FOUND');
     const updated = await storesRepository.updatePlan(id, input.plan);
-    await bumpPublicListCache('stores');
+    await invalidateCache('stores', { strength: 'soft' });
 
     void auditLog({
       event: AuditEvent.ADMIN_STORE_PLAN_CHANGED,

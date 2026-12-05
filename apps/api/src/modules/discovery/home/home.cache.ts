@@ -23,7 +23,7 @@ import { sleep } from '../../../shared/utils/sleep';
  *
  * - Only complete (non-degraded) payloads are cached, so a partial failure
  *   heals on the next request instead of being pinned.
- * - invalidateHomeCache() (home.cache.keys.ts) bumps the generation, so an
+ * - the home invalidation helper (home.cache.keys.ts) bumps the generation, so an
  *   urgent takedown takes the synchronous path and is never served stale, and
  *   an in-flight refresh that started before it can never resurrect the data.
  */

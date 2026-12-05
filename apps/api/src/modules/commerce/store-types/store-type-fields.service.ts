@@ -6,7 +6,7 @@ import { logger } from '../../../shared/observability/logger';
 import { BadRequestError } from '../../../shared/errors/BadRequestError';
 import { NotFoundError } from '../../../shared/errors/NotFoundError';
 import { isPrismaError } from '../../../shared/db/prismaErrors';
-import { bumpPublicListCache } from '../../../shared/cache/publicListCache';
+import { invalidateCache } from '../../../shared/cache/serverCacheInvalidation';
 import { storeTypesRepository } from './store-types.repository';
 import { storeTypeFieldsRepository } from './store-type-fields.repository';
 import type { StoreFieldScope } from '@marketplat/contracts';
@@ -98,7 +98,7 @@ export const storeTypeFieldsService = {
     try {
       const created = await storeTypeFieldsRepository.create(storeTypeId, input);
       await invalidate(storeTypeId);
-      await bumpPublicListCache('stores');
+      await invalidateCache('stores', { strength: 'soft' });
       return created;
     } catch (error) {
       if (isPrismaError(error, 'P2002'))
@@ -199,7 +199,7 @@ export const storeTypeFieldsService = {
 
     const updated = await storeTypeFieldsRepository.update(fieldId, input);
     await invalidate(storeTypeId);
-    await bumpPublicListCache('stores');
+    await invalidateCache('stores', { strength: 'soft' });
     return updated;
   },
 

@@ -17,7 +17,7 @@ describe('service-type dependent cache invalidation', () => {
   });
 
   it('hard-invalidates cached service listings and the homepage after service-type mutations', () => {
-    expect(serviceTypesSource).toContain("hidePublicEntities('service-listings')");
+    expect(serviceTypesSource).toContain("invalidateCache('service-listings')");
     expect(serviceTypesSource).toContain('whose service rail is assembled from the cached service-list endpoint');
   });
 });

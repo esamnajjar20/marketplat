@@ -23,10 +23,8 @@ import { listHardTtlSec } from '../../../shared/cache/warmedListQueries';
 import {
   ADS_GEN_HARD_KEY,
   ADS_GEN_SOFT_KEY,
-  bumpAdsCacheVersion,
-  bumpAdsCacheHard,
-  bumpAdsCacheVersionAndHome,
 } from './ads.cache.keys';
+import { invalidateCache } from '../../../shared/cache/serverCacheInvalidation';
 import { logger } from '../../../shared/observability/logger';
 import { env } from '../../../config/env';
 import { AdStatus } from '@prisma/client';
@@ -86,10 +84,6 @@ const ADS_LIST_SOFT_JITTER_MS = ADS_LIST_POLICY.softJitterMs;
 // other keys keep the policy value. Generation invalidation still purges on write.
 const ADS_LIST_HARD_TTL_SECONDS = ADS_LIST_POLICY.hardTtlSec;
 const ADS_LIST_LOCK_TTL_MS = ADS_LIST_POLICY.lockTtlMs;
-
-// Invalidation helpers live in ads.cache.keys.ts (import-cycle-free); re-exported
-// so existing importers of ads.service keep working.
-export { bumpAdsCacheVersion, bumpAdsCacheHard, bumpAdsCacheVersionAndHome };
 
 function buildAdsListCacheKey(query: GetAdsQuery): string {
   // Stable key regardless of object key insertion order.
@@ -426,7 +420,7 @@ export const adsService = {
         // FIX AUDIT-V4-06: invalidate cached listings — a newly created
         // active ad must appear in /ads results immediately, not after
         // up to 30s of TTL expiry. (Edge purge: its city's lists + home/search.)
-        await bumpAdsCacheVersion({ adId: ad.id, city: ad.city ?? null, kind: 'create' });
+        await invalidateCache('ads', { strength: 'soft', edge: { adId: ad.id, city: ad.city ?? null, kind: 'create' } });
 
         // Saved-search alerts are now delivered by the transactional outbox worker.
 
@@ -723,12 +717,15 @@ export const adsService = {
       prevCity: ad.city ?? null,
     };
     if (input.status && input.status !== AdStatus.ACTIVE) {
-      await bumpAdsCacheVersionAndHome({ ...edgeCtx, kind: 'hide' });
+      await invalidateCache('ads', { edge: { ...edgeCtx, kind: 'hide' } });
     } else {
-      await bumpAdsCacheVersion({
-        ...edgeCtx,
-        // a restored ad (non-ACTIVE -> ACTIVE) reappears on home/search like a new one
-        kind: input.status === AdStatus.ACTIVE && ad.status !== AdStatus.ACTIVE ? 'create' : 'edit',
+      await invalidateCache('ads', {
+        strength: 'soft',
+        edge: {
+          ...edgeCtx,
+          // a restored ad (non-ACTIVE -> ACTIVE) reappears on home/search like a new one
+          kind: input.status === AdStatus.ACTIVE && ad.status !== AdStatus.ACTIVE ? 'create' : 'edit',
+        },
       });
     }
 
@@ -869,7 +866,7 @@ export const adsService = {
         // FIX AUDIT-V4-06: cached listing payloads include `images` —
         // without this, a newly added photo wouldn't show up in /ads
         // results for up to 30s.
-        await bumpAdsCacheVersion({ adId, city: freshAd.city ?? null });
+        await invalidateCache('ads', { strength: 'soft', edge: { adId, city: freshAd.city ?? null } });
         return updated;
       } catch (error) {
         if (!directUploads) await cleanupUploadedImages(uploads.map(upload => upload.publicId));
@@ -957,7 +954,7 @@ export const adsService = {
       const updated = await adsRepository.removeImage(adId, imageUrl);
       // FIX AUDIT-V4-06: same reasoning as addImages — keep cached
       // listing payloads from showing a just-removed image.
-      await bumpAdsCacheVersion({ adId, city: freshAd.city ?? null });
+      await invalidateCache('ads', { strength: 'soft', edge: { adId, city: freshAd.city ?? null } });
       return updated;
     });
   },
@@ -1018,7 +1015,7 @@ export const adsService = {
       // FIX AUDIT-V4-06 pattern: keep cached listing payloads (which
       // include `images`) from showing the pre-reorder order for up to
       // 30s.
-      await bumpAdsCacheVersion({ adId, city: freshAd.city ?? null });
+      await invalidateCache('ads', { strength: 'soft', edge: { adId, city: freshAd.city ?? null } });
       return updated;
     });
   },
@@ -1040,7 +1037,7 @@ export const adsService = {
     // FIX AUDIT-V4-06: a deleted ad must stop appearing in /ads results
     // immediately, not after up to 30s of cache TTL. Also clears the
     // homepage cache, which embeds ads (FIX HOME-CACHE-INVALIDATE-01).
-    await bumpAdsCacheVersionAndHome({ adId, city: ad.city ?? null, kind: 'hide' });
+    await invalidateCache('ads', { edge: { adId, city: ad.city ?? null, kind: 'hide' } });
 
     // Gap #10: fire-and-forget, see createAd's own comment above for
     // the contract this relies on. Logged for `userId` (the acting

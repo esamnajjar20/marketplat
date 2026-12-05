@@ -26,7 +26,7 @@ import type { GetRecommendationsQuery } from './recommendations.validation';
  *    cached value always corresponds to its key.
  *  - Hard invalidation rides on the homepage invalidation: every
  *    takedown path (delete / block / suspend / status away from ACTIVE)
- *    already calls invalidateHomeCache(), so a hidden entity leaves the
+ *    already invalidates the homepage, so a hidden entity leaves the
  *    rails immediately instead of lingering for the TTL.
  *  - Free-text `city` longer than RECS_MAX_CACHEABLE_CITY is near-unique
  *    per caller, so it is served from the DB (still singleflighted)
