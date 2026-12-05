@@ -1,8 +1,5 @@
 import { reportBackgroundFailure } from '../../../shared/jobs/backgroundTask';
-import {
-  bumpAdsCacheVersion,
-  bumpAdsCacheVersionAndHome,
-} from '../../classifieds/ads/ads.cache.keys';
+import { invalidateCache } from '../../../shared/cache/serverCacheInvalidation';
 import { reportsRepository, ReportWithDetails } from './reports.repository';
 import { adsService } from '../../classifieds/ads/ads.service'; // A-01: use service facade, not repository
 import { usersService } from '../../identity/users'; // FEAT-REPORT-USER-STORE: target-exists check for USER reports
@@ -106,7 +103,7 @@ const submitReport = async (
         autoHidden = await reportsRepository.autoHideAdIfStillActive(targetId);
         // The ad just left public discovery: purge Redis lists/home and the edge
         // (previously nothing invalidated, so it stayed listed until a hard TTL).
-        if (autoHidden) await bumpAdsCacheVersionAndHome({ adId: targetId, kind: 'hide' });
+        if (autoHidden) await invalidateCache('ads', { edge: { adId: targetId, kind: 'hide' } });
       }
     }
 

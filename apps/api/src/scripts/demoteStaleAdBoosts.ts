@@ -6,7 +6,7 @@
 import { prisma } from '../config/prisma';
 import { logger } from '../shared/observability/logger';
 import { env } from '../config/env';
-import { bumpAdsCacheVersion } from '../modules/classifieds/ads/ads.cache.keys';
+import { invalidateCache } from '../shared/cache/serverCacheInvalidation';
 import { flushEdgePurge } from '../shared/cache/edgePurge';
 import { closeRedisServiceClients } from '../config/redis';
 import {
@@ -50,7 +50,7 @@ async function refreshAdsCaches(): Promise<void> {
   try {
     // Boost flags affect ad list ordering. The cache generation must move
     // before the edge purge, just as it did in the original Express script.
-    await bumpAdsCacheVersion();
+    await invalidateCache('ads', { strength: 'soft' });
     await flushEdgePurge();
   } catch (error) {
     // The database transition is already committed; never rerun it merely

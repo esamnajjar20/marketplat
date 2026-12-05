@@ -36,11 +36,8 @@ import { createEntityImageOperations } from '../../../shared/media/entityImageOp
 import { logger } from '../../../shared/observability/logger';
 import { MAX_IMAGES_PER_ENTITY } from '../../../config/limits';
 import { consumeDirectImageUploadIntents } from '../../../shared/media/directImageUpload';
-import {
-  cachedPublicList,
-  bumpPublicListCache,
-  hidePublicEntities,
-} from '../../../shared/cache/publicListCache';
+import { cachedPublicList } from '../../../shared/cache/publicListCache';
+import { invalidateCache } from '../../../shared/cache/serverCacheInvalidation';
 import { ConflictError } from '../../../shared/errors/ConflictError';
 
 const MAX_LISTING_IMAGES = MAX_IMAGES_PER_ENTITY; // same cap as ads.images — see config/limits.ts
@@ -577,9 +574,9 @@ export const serviceListingsService = {
       });
     }
     if (input.status && input.status !== 'ACTIVE') {
-      await hidePublicEntities('service-listings');
+      await invalidateCache('service-listings');
     } else {
-      await bumpPublicListCache('service-listings');
+      await invalidateCache('service-listings', { strength: 'soft' });
     }
 
     // Gap #10: fire-and-forget, see createServiceListing's own comment.
@@ -631,7 +628,7 @@ export const serviceListingsService = {
       }
       await tx.serviceListing.update({ where: { id }, data: { status: 'DELETED' } });
     });
-    await hidePublicEntities('service-listings');
+    await invalidateCache('service-listings');
 
     // Gap #10: fire-and-forget, see createServiceListing's own comment.
     activityService.record({

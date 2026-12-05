@@ -34,8 +34,8 @@ import { sellersService } from '../sellers/sellers.service';
 import { storesService } from '../../commerce/stores/stores.service';
 import { serviceProvidersService } from '../../services/service-providers/service-providers.service';
 import { favoritesService } from '../../engagement/favorites/favorites.service';
-import { bumpAdsCacheVersionAndHome } from '../../classifieds/ads/ads.cache.keys';
-import { ALL_PUBLIC_LIST_NAMESPACES, hidePublicEntities } from '../../../shared/cache/publicListCache';
+import { ALL_PUBLIC_LIST_NAMESPACES } from '../../../shared/cache/publicListCache';
+import { invalidateCache } from '../../../shared/cache/serverCacheInvalidation';
 
 export const usersService = {
   /** PATCH /users/me/presence — heartbeat. No DB write, no response
@@ -436,8 +436,7 @@ export const usersService = {
     // owned by this account (stores/products/services/providers as well as ads).
     await Promise.all([
       userCache.invalidate(userId),
-      bumpAdsCacheVersionAndHome(),
-      hidePublicEntities(...ALL_PUBLIC_LIST_NAMESPACES),
+      invalidateCache(['ads', ...ALL_PUBLIC_LIST_NAMESPACES]),
     ]);
 
     // Media cleanup is now durably enqueued in the same transaction as

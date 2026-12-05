@@ -6,7 +6,7 @@
 import { prisma as sharedPrisma } from '../config/prisma';
 import { closeRedisServiceClients } from '../config/redis';
 import { logger } from '../shared/observability/logger';
-import { bumpAdsCacheVersionAndHome } from '../modules/classifieds/ads/ads.cache.keys';
+import { invalidateCache } from '../shared/cache/serverCacheInvalidation';
 import { flushEdgePurge } from '../shared/cache/edgePurge';
 import {
   executeWithGoFallback,
@@ -63,7 +63,7 @@ function isAdExpiryResult(value: unknown): value is AdExpiryResult {
 
 async function refreshAdsCaches(): Promise<void> {
   try {
-    await bumpAdsCacheVersionAndHome({ kind: 'hide' });
+    await invalidateCache('ads', { edge: { kind: 'hide' } });
     await flushEdgePurge();
   } catch (error) {
     // The DB state is committed; never rerun it just because a cache edge failed.

@@ -23,6 +23,7 @@ jest.mock('../../src/config/prisma', () => ({
   prisma: { $transaction: jest.fn(), user: { findUnique: jest.fn() } },
 }));
 jest.mock('../../src/shared/cache/publicListCache', () => ({
+  ALL_PUBLIC_LIST_NAMESPACES: ['stores', 'products', 'service-listings', 'service-providers'] as const,
   cachedPublicList: jest.fn((_ns: string, _query: unknown, fetcher: () => Promise<unknown>) =>
     fetcher()
   ),

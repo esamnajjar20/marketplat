@@ -34,11 +34,8 @@ import {
   PaginationMeta,
   buildPaginationMeta,
 } from '../../../shared/http/pagination';
-import {
-  cachedPublicList,
-  bumpPublicListCache,
-  hidePublicEntities,
-} from '../../../shared/cache/publicListCache';
+import { cachedPublicList } from '../../../shared/cache/publicListCache';
+import { invalidateCache } from '../../../shared/cache/serverCacheInvalidation';
 import { serviceTypesRepository } from '../service-types/service-types.repository';
 import { validateServiceProviderAttributes } from '../service-types/service-types.service';
 import { PaginatedResult } from '../../../shared/types/pagination.types';
@@ -247,7 +244,7 @@ export const serviceProvidersService = {
     // The public directory is cached independently from the provider write.
     // Soft-bump after commit so a newly created, available provider can appear
     // without waiting for the ordinary cache TTL.
-    await bumpPublicListCache('service-providers');
+    await invalidateCache('service-providers', { strength: 'soft' });
     return created;
   },
 
@@ -327,9 +324,9 @@ export const serviceProvidersService = {
     // transition as a hard hide, not a soft edit, so a cached page cannot keep
     // advertising the provider while a stale refresh is pending.
     if (updated.availabilityStatus === 'UNAVAILABLE') {
-      await hidePublicEntities('service-providers');
+      await invalidateCache('service-providers');
     } else {
-      await bumpPublicListCache('service-providers');
+      await invalidateCache('service-providers', { strength: 'soft' });
     }
     return updated;
   },
@@ -355,7 +352,7 @@ export const serviceProvidersService = {
 
     try {
       const updated = await serviceProvidersRepository.update(details.id, { logoUrl: url });
-      await bumpPublicListCache('service-providers');
+      await invalidateCache('service-providers', { strength: 'soft' });
       if (details.logoUrl) {
         const oldPublicId = extractCloudinaryPublicId(details.logoUrl);
         if (oldPublicId) await deleteCloudinaryAsset(oldPublicId, 'image');

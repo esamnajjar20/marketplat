@@ -13,13 +13,11 @@ import { tokenStore } from '../../../shared/auth/tokenStore';
 import { auditLog } from '../../../shared/audit/auditLog';
 import { canManageRole } from '../../../shared/auth/roleHierarchy';
 import { adminStatsCache } from '../../../shared/cache/adminStatsCache';
-// BUGFIX (found during a post-implementation code audit): see
-// ads.service.ts's own comment on bumpAdsCacheVersion for why this is
-// needed here — setAdFeatured/setAdPinned/forceDeleteAd below all
-// mutate Ad rows the GET /ads list cache is built from, but previously
-// never invalidated it.
-import { bumpAdsCacheVersion, bumpAdsCacheVersionAndHome } from '../../classifieds/ads/ads.service';
-import { ALL_PUBLIC_LIST_NAMESPACES, hidePublicEntities } from '../../../shared/cache/publicListCache';
+// BUGFIX (found during a post-implementation code audit):
+// setAdFeatured/setAdPinned/forceDeleteAd below all mutate Ad rows the
+// GET /ads list cache is built from, but previously never invalidated it.
+import { ALL_PUBLIC_LIST_NAMESPACES } from '../../../shared/cache/publicListCache';
+import { invalidateCache } from '../../../shared/cache/serverCacheInvalidation';
 import { logger } from '../../../shared/observability/logger';
 import { getGoWorkerBaseUrl, getGoWorkerToken } from '../../../shared/go-worker/goWorkerConfig';
 
@@ -337,7 +335,7 @@ export const adminService = {
     try {
       const ad = await prisma.ad.update({ where: { id: adId }, data: { isFeatured } });
       // fire the audit log first. If
-      // bumpAdsCacheVersion threw (Redis blip, quota), the previous
+      // the ads cache-version bump threw (Redis blip, quota), the previous
       // ordering skipped the audit row entirely — but the DB write had
       // already succeeded, so there is no trail of the change at all.
       // Audit is the durable record; cache invalidation is
@@ -355,7 +353,7 @@ export const adminService = {
       // isFeatured value from cache for up to its 30s TTL — a featured
       // ad wouldn't actually appear "featured" to browsing users right
       // away, and vice versa when un-featuring.
-      await bumpAdsCacheVersion({ adId, city: ad.city ?? null });
+      await invalidateCache('ads', { strength: 'soft', edge: { adId, city: ad.city ?? null } });
       return ad;
     } catch (e: any) {
       if (e?.code === 'P2025') throw new NotFoundError('Ad not found', 'AD_NOT_FOUND');
@@ -380,7 +378,7 @@ export const adminService = {
         reportBackgroundFailure('apps/api/src/modules/platform/admin/admin.service.ts', error)
       );
       // BUGFIX: same reasoning as setAdFeatured above.
-      await bumpAdsCacheVersion({ adId, city: ad.city ?? null });
+      await invalidateCache('ads', { strength: 'soft', edge: { adId, city: ad.city ?? null } });
       return ad;
     } catch (e: any) {
       if (e?.code === 'P2025') throw new NotFoundError('Ad not found', 'AD_NOT_FOUND');
@@ -422,10 +420,8 @@ export const adminService = {
       // users for up to 30 more seconds" matters most.
       // also clear the homepage cache — an
       // urgent takedown must not linger on /home until its entry expires.
-      await bumpAdsCacheVersionAndHome({
-        adId,
-        city: deletedAd.city ?? null,
-        kind: 'hide',
+      await invalidateCache('ads', {
+        edge: { adId, city: deletedAd.city ?? null, kind: 'hide' },
       });
     } catch (e: any) {
       if (e?.code === 'P2025') throw new NotFoundError('Ad not found', 'AD_NOT_FOUND');
@@ -575,8 +571,7 @@ export const adminService = {
         // Hard-invalidate all affected list namespaces and the ads/home/edge
         // caches on both transitions so deactivation hides immediately and
         // reactivation can restore eligible content without waiting for TTL.
-        bumpAdsCacheVersionAndHome(),
-        hidePublicEntities(...ALL_PUBLIC_LIST_NAMESPACES),
+        invalidateCache(['ads', ...ALL_PUBLIC_LIST_NAMESPACES]),
       ];
       if (!isActive) invalidations.push(tokenStore.deleteAllRefreshTokens(userId));
       await Promise.all(invalidations);
@@ -845,7 +840,7 @@ export const adminService = {
       where: { id: productId },
       data: { status },
     });
-    await hidePublicEntities('products');
+    await invalidateCache('products');
     auditLog({
       event: AuditEventType.ADMIN_AD_DELETED, // closest existing event; details carry product
       userId: adminUserId,
@@ -910,7 +905,7 @@ export const adminService = {
       where: { id: listingId },
       data: { status },
     });
-    await hidePublicEntities('service-listings');
+    await invalidateCache('service-listings');
     auditLog({
       event: AuditEventType.ADMIN_AD_DELETED,
       userId: adminUserId,

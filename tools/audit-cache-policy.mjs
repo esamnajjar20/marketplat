@@ -148,26 +148,15 @@ for (const file of POLICY_ONLY_TTL_FILES) {
 const GATEWAY_FILE = 'apps/api/src/shared/cache/serverCacheInvalidation.ts';
 assert.ok(read(GATEWAY_FILE).includes('export async function invalidateCache'), 'server invalidation gateway is missing');
 const LEGACY_DIRECT_INVALIDATION_FILES = new Set([
+  // Permanent homes of the primitives themselves (the gateway imports these);
+  // they cannot call the gateway without an import cycle.
   'apps/api/src/modules/classifieds/ads/ads.cache.keys.ts',
-  'apps/api/src/modules/classifieds/ads/ads.service.ts',
-  'apps/api/src/modules/commerce/products/products.service.ts',
-  'apps/api/src/modules/commerce/store-types/store-type-fields.service.ts',
-  'apps/api/src/modules/commerce/stores/stores.service.ts',
   'apps/api/src/modules/discovery/home/home.cache.keys.ts',
-  'apps/api/src/modules/discovery/home/home.cache.ts',
-  'apps/api/src/modules/discovery/recommendations/recommendations.cache.ts',
-  'apps/api/src/modules/identity/sellers/sellers.service.ts',
-  'apps/api/src/modules/identity/users/users.service.ts',
-  'apps/api/src/modules/platform/admin/admin.service.ts',
-  'apps/api/src/modules/services/service-listings/service-listings.service.ts',
-  'apps/api/src/modules/services/service-providers/service-providers.service.ts',
-  'apps/api/src/modules/services/service-types/service-types.service.ts',
-  'apps/api/src/modules/trust/fraud/fraud.service.ts',
-  'apps/api/src/modules/trust/reports/reports.service.ts',
-  'apps/api/src/scripts/demoteStaleAdBoosts.ts',
-  'apps/api/src/scripts/expireAds.ts',
   'apps/api/src/shared/cache/publicListCache.ts',
-  'apps/api/src/shared/locks/adLock.ts',
+  // bumpAdsCacheHard() + hidePublicEntities(...ALL) has no 1:1 gateway mapping
+  // (the gateway's hard ads path also invalidates the homepage, which this
+  // call site deliberately leaves to hidePublicEntities alone).
+  'apps/api/src/modules/identity/sellers/sellers.service.ts',
 ]);
 const DIRECT_PRIMITIVE = /\b(?:bumpPublicListCache|hidePublicEntities|bumpAdsCacheVersionAndHome|bumpAdsCacheVersion|bumpAdsCacheHard|invalidateHomeCache)\b/;
 const walkTs = dir => fs.readdirSync(dir, { withFileTypes: true }).flatMap(entry => {

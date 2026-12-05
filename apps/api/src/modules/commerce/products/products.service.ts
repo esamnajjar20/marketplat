@@ -37,11 +37,8 @@ import { fraudService } from '../../trust/fraud';
 import { followsService } from '../../engagement/follows/follows.service';
 import { MAX_IMAGES_PER_ENTITY } from '../../../config/limits';
 import { consumeDirectImageUploadIntents } from '../../../shared/media/directImageUpload';
-import {
-  cachedPublicList,
-  bumpPublicListCache,
-  hidePublicEntities,
-} from '../../../shared/cache/publicListCache';
+import { cachedPublicList } from '../../../shared/cache/publicListCache';
+import { invalidateCache } from '../../../shared/cache/serverCacheInvalidation';
 import { requestJsonWithGoFallback } from '../../../shared/go-worker/requestJsonWithFallback';
 import { availabilityForStock } from '../../../shared/utils/stockAvailability';
 
@@ -594,9 +591,9 @@ export const productsService = {
     // Edits (incl. stock/availability): soft invalidation (stale once, then
     // refreshed). A status change away from ACTIVE must hide the product now.
     if (patch.status && patch.status !== 'ACTIVE') {
-      await hidePublicEntities('products');
+      await invalidateCache('products');
     } else {
-      await bumpPublicListCache('products');
+      await invalidateCache('products', { strength: 'soft' });
     }
 
     // Gap #10: fire-and-forget, see createProduct's own comment above.
@@ -666,7 +663,7 @@ export const productsService = {
       reason
     );
 
-    await bumpPublicListCache('products');
+    await invalidateCache('products', { strength: 'soft' });
     activityService.record({
       userId,
       ...activityTemplates.productUpdated(updated.id, updated.name),
@@ -754,7 +751,7 @@ export const productsService = {
     }
 
     await productsRepository.softDelete(id, store.id);
-    await hidePublicEntities('products');
+    await invalidateCache('products');
 
     await Promise.all(
       product.images.map(imageUrl => {
