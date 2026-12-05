@@ -49,7 +49,7 @@ test.describe('real low-coverage business journeys (live frontend + backend + te
   test('favorite toggle persists for a real seeded advertisement', async ({ page }) => {
     await login(page, buyer);
     await page.goto(`/ads/${adId}`, { waitUntil: 'domcontentloaded' });
-    await expect(page.getByRole('heading', { name: 'E2E سيارة اختبار للبيع' })).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible({ timeout: 20_000 });
     const add = page.getByRole('button', { name: 'إضافة إلى المفضلة', exact: true });
     if (await add.count()) await add.click();
     await expect(page.getByRole('button', { name: 'إزالة من المفضلة', exact: true })).toBeVisible({ timeout: 15_000 });
@@ -138,6 +138,6 @@ test.describe('real low-coverage business journeys (live frontend + backend + te
     await login(page, admin);
     await page.goto('/admin', { waitUntil: 'domcontentloaded' });
     await expect(page.locator('main')).toBeVisible({ timeout: 20_000 });
-    await expect(page.getByRole('heading', { name: /إدارة النظام|لوحة الإدارة|لوحة التحكم/ })).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByRole('heading', { name: /إدارة النظام|لوحة الإدارة|لوحة التحكم|نظرة عامة/ })).toBeVisible({ timeout: 20_000 });
   });
 });

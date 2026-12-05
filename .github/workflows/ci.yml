@@ -387,7 +387,9 @@ jobs:
       # test بالفعل يعادل "vitest run" في package.json (يعمل مرة واحدة
       # ويخرج، بلا watch-mode)، فـ "-- --run" زائد عن الحاجة ويُحذف.
       - name: Unit tests
-        run: npm run test
+        env:
+          NODE_OPTIONS: --max-old-space-size=4096
+        run: npm run test -- --maxWorkers=2
 
       - name: Generate coverage report
         run: npm run test:coverage
