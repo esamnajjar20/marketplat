@@ -76,7 +76,7 @@ jobs:
             const a=r.audits;
             console.log("==",f,"perf",r.categories.performance.score,"LCP",Math.round(a["largest-contentful-paint"].numericValue),"FCP",Math.round(a["first-contentful-paint"].numericValue),"TBT",Math.round(a["total-blocking-time"].numericValue));
             const el=a["largest-contentful-paint-element"];
-            if(el&&el.details&&el.details.items) console.log("LCP element:",JSON.stringify(el.details.items.slice(0,2)).slice(0,1500));
+            for(const k of ["largest-contentful-paint-element","lcp-breakdown-insight","lcp-discovery-insight","lcp-lazy-loaded","prioritize-lcp-image"]){ if(a[k]) console.log("AUDIT",k,JSON.stringify(a[k].details||a[k].displayValue).slice(0,1800)); }
             const ph=a["lcp-breakdown-insight"]||a["largest-contentful-paint-element"];
             const lt=a["long-tasks"];
             if(lt&&lt.details) console.log("long tasks:",JSON.stringify(lt.details.items.slice(0,8)));
