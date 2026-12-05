@@ -27,7 +27,9 @@ const checks = [
   ['the unused IBM Plex Sans Arabic Tailwind alias falls back to Cairo',
     /'sans-arabic':\s*\['var\(--font-cairo\)',\s*'sans-serif'\]/.test(tailwind) && !globals.includes('--font-ibm-plex-sans-arabic')],
   ['home loading skeleton reuses the real carousel aspect-ratio token',
-    eagerHome.includes('CAROUSEL_ASPECT') && eagerHome.includes('`${CAROUSEL_ASPECT} w-full rounded-2xl`')],
+    // PERF-LCP-02: the pending skeleton moved into FeaturedCarousel when
+    // EagerHomeSections stopped gating the static hero on the feed query.
+    carousel.includes('CAROUSEL_ASPECT') && /CAROUSEL_ASPECT,\s*'w-full rounded-2xl'/.test(carousel)],
   ['below-the-fold recent-ad rail does not mark thumbnails as priority',
     !/priority=\{/.test(recentAds) && recentAds.includes('density="compact"')],
   ['only the first featured-carousel slide receives image priority',

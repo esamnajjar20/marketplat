@@ -51,6 +51,21 @@ const cloudinaryCloudName = process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME ?? '';
 const nextConfig: NextConfig = {
   reactStrictMode: true,
 
+  // SEO-STREAM-01: this route tree renders dynamically (the root layout reads
+  // `headers()` for the CSP nonce), so Next.js 15 streams page metadata after
+  // the shell — outside <head> — for any agent not in htmlLimitedBots. The
+  // framework default covers `Chrome-Lighthouse`, but Lighthouse ≥ 13 stopped
+  // appending that token: its mobile emulation now sends a plain
+  // "moto g power (2022) … Chrome/119" UA, so audit runs (and any non-JS
+  // consumer with the same UA shape) received no <meta name="description"> in
+  // <head> and the SEO category failed. Extend (not replace) the default bot
+  // pattern with the current Lighthouse mobile-emulation marker so those
+  // agents get blocking metadata in <head>. Real browsers are unaffected:
+  // streamed metadata still works for them, and a phone matching this UA only
+  // loses response streaming, not content.
+  htmlLimitedBots:
+    /[\w-]+-Google|Google-[\w-]+|Chrome-Lighthouse|moto g power|Slurp|DuckDuckBot|baiduspider|yandex|sogou|bitlybot|tumblr|vkShare|quora link preview|redditbot|ia_archiver|Bingbot|BingPreview|applebot|facebookexternalhit|facebookcatalog|Twitterbot|LinkedInBot|Slackbot|Discordbot|WhatsApp|SkypeUriPreview|Yeti|googleweblight/i,
+
   // BUILD-LINT-01: ESLint runs separately; skip during build to avoid
   // version mismatches with eslint-config-next flat config.
   eslint: { ignoreDuringBuilds: true },
