@@ -610,7 +610,7 @@ jobs:
       - name: Start frontend
         working-directory: frontend
         run: |
-          npm start > /tmp/frontend.log 2>&1 &
+          NODE_ENV=production npm start > /tmp/frontend.log 2>&1 &
           echo "FRONTEND_PID=$!" >> "$GITHUB_ENV"
 
       - name: Verify frontend process started
