@@ -3,6 +3,7 @@ import { evalScript, hasBufferedWork } from '../../../shared/redis/evalScript';
 import { reportBackgroundFailure } from '../../../shared/jobs/backgroundTask';
 import { bufferRedis as redis } from '../../../config/redis';
 import { prisma } from '../../../config/prisma';
+import { env } from '../../../config/env';
 import { logger } from '../../../shared/observability/logger';
 import crypto from 'crypto';
 import type { CreateActivityInput } from './activity.repository';
@@ -302,6 +303,10 @@ export const activityBuffer = {
   },
 
   startFlushTimer: (): void => {
+    if (!env.buffers.flushTimersEnabled) {
+      logger.info('Activity buffer flush timer disabled (EXPRESS_BUFFER_FLUSH_ENABLED=false); the Go worker owns flushing');
+      return;
+    }
     if (flushTimer) return;
     flushTimer = setInterval(() => {
       // BANDWIDTH-01: an empty queue needs no lease, no Go-worker call and no Lua script.

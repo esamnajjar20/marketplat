@@ -3,6 +3,7 @@ import { evalScript, hasBufferedWork } from '../../../shared/redis/evalScript';
 import { reportBackgroundFailure } from '../../../shared/jobs/backgroundTask';
 import { bufferRedis as redis } from '../../../config/redis';
 import { prisma } from '../../../config/prisma';
+import { env } from '../../../config/env';
 import { logger } from '../../../shared/observability/logger';
 import { AnalyticsEventType, Prisma } from '@prisma/client';
 import crypto from 'crypto';
@@ -290,6 +291,10 @@ export const analyticsBuffer = {
   },
 
   startFlushTimer: (): void => {
+    if (!env.buffers.flushTimersEnabled) {
+      logger.info('Analytics buffer flush timer disabled (EXPRESS_BUFFER_FLUSH_ENABLED=false); the Go worker owns flushing');
+      return;
+    }
     if (flushTimer) return;
     flushTimer = setInterval(() => {
       // BANDWIDTH-01: an empty queue needs no lease, no Go-worker call and no Lua script.

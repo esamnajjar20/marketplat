@@ -399,6 +399,10 @@ export const viewsBuffer = {
   },
 
   startFlushTimer: (): void => {
+    if (!env.buffers.flushTimersEnabled) {
+      logger.info('Views buffer flush timer disabled (EXPRESS_BUFFER_FLUSH_ENABLED=false); the Go worker owns flushing');
+      return;
+    }
     if (flushTimer) return;
     flushTimer = setInterval(() => {
       // BANDWIDTH-02: an idle buffer needs no lease, no Go-worker call and no SCAN.

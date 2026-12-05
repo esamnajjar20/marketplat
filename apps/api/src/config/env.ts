@@ -193,6 +193,12 @@ const envSchema = z.object({
   // SMTP path (which still works on Render's paid tiers and in dev).
   RESEND_API_KEY: z.string().optional(),
   EMAIL_OUTBOX_ENABLED: z.string().transform(v => v === 'true').prefault('false'),
+  // When false, Express does not start the views/activity/analytics buffer
+  // flush timers; the Go worker's internal flush loop
+  // (GO_WORKER_INTERNAL_FLUSH_ENABLED) owns those flushes under the same
+  // shared advisory locks, so exactly one flusher runs per buffer. Default
+  // true keeps standalone and pre-cutover deployments unchanged.
+  EXPRESS_BUFFER_FLUSH_ENABLED: z.string().transform(v => v === 'true').prefault('true'),
   EMAIL_OUTBOX_ENCRYPTION_KEY: z.string().optional(),
   // Gmail REST API over HTTPS (port 443).
   // No domain required, accepts any recipient. Refresh token is
@@ -1043,6 +1049,9 @@ export const env = {
   analytics: {
     queryTimeoutMs: parseInt(_env.ANALYTICS_QUERY_TIMEOUT_MS, 10),
     retentionDays: parseInt(_env.ANALYTICS_RETENTION_DAYS, 10),
+  },
+  buffers: {
+    flushTimersEnabled: _env.EXPRESS_BUFFER_FLUSH_ENABLED,
   },
   userSimulator: {
     runnerUrl: (_env.USER_SIMULATOR_RUNNER_URL || '').trim().replace(/\/$/, ''),
