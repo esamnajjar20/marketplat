@@ -248,14 +248,6 @@ jobs:
             exit 1
           fi
 
-      # Prisma applies each migration file as one implicit transaction when it
-      # holds several statements, and PostgreSQL rejects CREATE/DROP INDEX
-      # CONCURRENTLY inside a transaction. The CI database is empty and
-      # throwaway, so build those indexes normally. The committed migration
-      # files used for real deployments are not changed.
-      - name: Make index migrations transaction-safe (CI database only)
-        run: sed -i -E 's/(CREATE|DROP)( UNIQUE)? INDEX CONCURRENTLY/\1\2 INDEX/I' prisma/migrations/*/migration.sql
-
       - name: Run migrations against test database
         run: npx prisma migrate deploy
 
@@ -513,15 +505,6 @@ jobs:
             echo "::error::prisma/migrations is empty or missing — commit your migrations, do not rely on 'prisma migrate dev' in CI"
             exit 1
           fi
-
-      # Prisma applies each migration file as one implicit transaction when it
-      # holds several statements, and PostgreSQL rejects CREATE/DROP INDEX
-      # CONCURRENTLY inside a transaction. The CI database is empty and
-      # throwaway, so build those indexes normally. The committed migration
-      # files used for real deployments are not changed.
-      - name: Make index migrations transaction-safe (CI database only)
-        working-directory: apps/api
-        run: sed -i -E 's/(CREATE|DROP)( UNIQUE)? INDEX CONCURRENTLY/\1\2 INDEX/I' prisma/migrations/*/migration.sql
 
       - name: Run migrations
         working-directory: apps/api
