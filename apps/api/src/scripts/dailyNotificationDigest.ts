@@ -165,7 +165,7 @@ async function processDigestBatch(
         ${now}
       FROM selected AS s
       INNER JOIN parts AS p ON p."userId" = s."userId"
-      RETURNING "userId"
+      RETURNING "id", "userId"
     ),
     updated AS (
       UPDATE "notifications" AS n
