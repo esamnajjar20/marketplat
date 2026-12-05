@@ -61,7 +61,7 @@ describe('chat message outbox sync', () => {
     unsubscribe();
 
     expect(mocks.listDueChatMessages).toHaveBeenCalledWith('owner-1');
-    expect(mocks.sendMessage).toHaveBeenCalledWith('conv-1', 'مرحبا', 'access-token', 'csrf', 'op-1', undefined);
+    expect(mocks.sendMessage).toHaveBeenCalledWith('conv-1', 'مرحبا', 'access-token', 'csrf', 'op-1', undefined, undefined);
     expect(mocks.acknowledgeChatMessage).toHaveBeenCalledWith('op-1', 'owner-1');
     expect(mocks.deferChatMessage).not.toHaveBeenCalled();
     expect(result.sent).toEqual([{ operationId: 'op-1', message: MESSAGE }]);

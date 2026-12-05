@@ -3,7 +3,7 @@
 /** Cross-platform design-system contracts: semantic colors, radii, Field usage, and touch targets. */
 import assert from 'node:assert/strict';
 import { readdir, readFile } from 'node:fs/promises';
-import { dirname, extname, join, resolve, relative } from 'node:path';
+import { dirname, extname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const here = dirname(fileURLToPath(import.meta.url));

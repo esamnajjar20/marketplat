@@ -5,7 +5,6 @@ import { decideOutboxHeadAction } from '../src/storage/outbox-sync-policy.ts';
 
 
 
-const policy = new URL('../src/storage/outbox-sync-policy.ts', import.meta.url);
 const sync = await readFile(new URL('../src/storage/outbox-sync.ts', import.meta.url), 'utf8');
 const outbox = await readFile(new URL('../src/storage/mutation-outbox.ts', import.meta.url), 'utf8');
 const sales = await readFile(new URL('../../api/src/modules/commerce/sales/sales.service.ts', import.meta.url), 'utf8');

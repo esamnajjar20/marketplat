@@ -4,7 +4,7 @@ import { formatDate, formatMoney, formatNumber } from '../formatters';
 describe('formatDate market timezone', () => {
   it('formats appointment instants in Asia/Gaza, regardless of device timezone', () => {
     const instant = '2026-11-03T22:00:00.000Z';
-    expect(formatDate(instant, 'date')).toContain('04');
+    expect(formatDate(instant, 'date')).toMatch(/(^|\s)0?4(\s|$)/);
     expect(formatDate(instant, 'time')).toContain('12:00');
     expect(formatDate(instant, 'dateTime')).toContain('12:00');
     // Platform default is date-only; callers needing time must request it.
