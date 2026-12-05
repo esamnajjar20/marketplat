@@ -42,11 +42,10 @@ describe('authRepository', () => {
     });
 
     it('fails closed when legacy case variants create an ambiguous identity', async () => {
-      (prisma.user.findMany as jest.Mock).mockResolvedValue([
-        { id: 'user-1' }, { id: 'user-2' },
-      ]);
-      await expect(authRepository.findByEmail('user@example.com'))
-        .rejects.toMatchObject({ code: 'EMAIL_IDENTITY_AMBIGUOUS' });
+      (prisma.user.findMany as jest.Mock).mockResolvedValue([{ id: 'user-1' }, { id: 'user-2' }]);
+      await expect(authRepository.findByEmail('user@example.com')).rejects.toMatchObject({
+        code: 'EMAIL_IDENTITY_AMBIGUOUS',
+      });
     });
   });
 

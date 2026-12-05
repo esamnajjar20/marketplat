@@ -1,4 +1,8 @@
-import { reportBackgroundFailure, runBackgroundTask, isTransientBackgroundError } from '../../src/shared/jobs/backgroundTask';
+import {
+  reportBackgroundFailure,
+  runBackgroundTask,
+  isTransientBackgroundError,
+} from '../../src/shared/jobs/backgroundTask';
 import { logger } from '../../src/shared/observability/logger';
 import { recordFailedTask } from '../../src/shared/jobs/failedBackgroundTasks';
 
@@ -13,10 +17,16 @@ describe('backgroundTask', () => {
   beforeEach(() => jest.clearAllMocks());
 
   it('reports a background failure without throwing', () => {
-    expect(() => reportBackgroundFailure('notifications.send', new Error('push failed'), { userId: 'u1' })).not.toThrow();
+    expect(() =>
+      reportBackgroundFailure('notifications.send', new Error('push failed'), { userId: 'u1' })
+    ).not.toThrow();
     expect(logger.warn).toHaveBeenCalledWith(
       'Background task failed',
-      expect.objectContaining({ context: 'notifications.send', message: 'push failed', userId: 'u1' }),
+      expect.objectContaining({
+        context: 'notifications.send',
+        message: 'push failed',
+        userId: 'u1',
+      })
     );
   });
 
@@ -24,16 +34,19 @@ describe('backgroundTask', () => {
     reportBackgroundFailure('cache.refresh', 'boom');
     expect(logger.warn).toHaveBeenCalledWith(
       'Background task failed',
-      expect.objectContaining({ context: 'cache.refresh', message: 'boom' }),
+      expect.objectContaining({ context: 'cache.refresh', message: 'boom' })
     );
   });
 
   it('retries transient failures and eventually succeeds', async () => {
-    const task = jest.fn()
+    const task = jest
+      .fn()
       .mockRejectedValueOnce(Object.assign(new Error('redis down'), { code: 'ECONNRESET' }))
       .mockResolvedValueOnce('ok');
 
-    await expect(runBackgroundTask('redis.write', task, { retries: 2, backoffMs: 1 })).resolves.toBe('ok');
+    await expect(
+      runBackgroundTask('redis.write', task, { retries: 2, backoffMs: 1 })
+    ).resolves.toBe('ok');
     expect(task).toHaveBeenCalledTimes(2);
     expect(recordFailedTask).not.toHaveBeenCalled();
   });
@@ -42,23 +55,31 @@ describe('backgroundTask', () => {
     const error = Object.assign(new Error('validation'), { status: 400 });
     const task = jest.fn().mockRejectedValue(error);
 
-    await expect(runBackgroundTask('audit.write', task, {
-      taskType: 'AUDIT_LOG_WRITE',
-      payload: { event: 'LOGIN' },
-      retries: 3,
-    })).resolves.toBeUndefined();
+    await expect(
+      runBackgroundTask('audit.write', task, {
+        taskType: 'AUDIT_LOG_WRITE',
+        payload: { event: 'LOGIN' },
+        retries: 3,
+      })
+    ).resolves.toBeUndefined();
 
     expect(task).toHaveBeenCalledTimes(1);
     expect(recordFailedTask).toHaveBeenCalledWith(
       'AUDIT_LOG_WRITE',
       expect.objectContaining({ context: 'audit.write', event: 'LOGIN' }),
-      error,
+      error
     );
   });
 
   it('classifies common infrastructure failures as transient', () => {
-    expect(isTransientBackgroundError(Object.assign(new Error('db'), { code: 'P1001' }))).toBe(true);
-    expect(isTransientBackgroundError(Object.assign(new Error('rate'), { status: 429 }))).toBe(true);
-    expect(isTransientBackgroundError(Object.assign(new Error('bad input'), { status: 400 }))).toBe(false);
+    expect(isTransientBackgroundError(Object.assign(new Error('db'), { code: 'P1001' }))).toBe(
+      true
+    );
+    expect(isTransientBackgroundError(Object.assign(new Error('rate'), { status: 429 }))).toBe(
+      true
+    );
+    expect(isTransientBackgroundError(Object.assign(new Error('bad input'), { status: 400 }))).toBe(
+      false
+    );
   });
 });

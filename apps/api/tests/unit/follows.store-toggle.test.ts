@@ -38,8 +38,8 @@ describe('followsService.toggle for stores', () => {
       status: 'ACTIVE',
       sellerProfile: { userId: 'owner-1', suspended: false, user: { isActive: true } },
     });
-    (prisma.$transaction as jest.Mock).mockImplementation(async (callback: (tx: typeof transactionClient) => unknown) =>
-      callback(transactionClient),
+    (prisma.$transaction as jest.Mock).mockImplementation(
+      async (callback: (tx: typeof transactionClient) => unknown) => callback(transactionClient)
     );
   });
 
@@ -63,15 +63,13 @@ describe('followsService.toggle for stores', () => {
     });
   });
 
-
-
   it('treats a concurrent create collision as already followed', async () => {
     transactionClient.follow.findUnique.mockResolvedValue(null);
     transactionClient.follow.create.mockRejectedValue(
       new Prisma.PrismaClientKnownRequestError('Unique constraint failed', {
         code: 'P2002',
         clientVersion: '5.22.0',
-      }),
+      })
     );
 
     const result = await followsService.toggle('viewer-1', {
@@ -88,7 +86,7 @@ describe('followsService.toggle for stores', () => {
       new Prisma.PrismaClientKnownRequestError('Record to delete does not exist', {
         code: 'P2025',
         clientVersion: '5.22.0',
-      }),
+      })
     );
 
     const result = await followsService.toggle('viewer-1', {

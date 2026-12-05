@@ -85,12 +85,14 @@ export const analyticsService = {
         ): value is { accepted: number; queued: number; stored: number; backlog: number } => {
           if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
           const result = value as Record<string, unknown>;
-          return ['accepted', 'queued', 'stored', 'backlog'].every(
-            key =>
-              typeof result[key] === 'number' &&
-              Number.isSafeInteger(result[key]) &&
-              (result[key] as number) >= 0
-          ) && (result.queued as number) + (result.stored as number) === result.accepted;
+          return (
+            ['accepted', 'queued', 'stored', 'backlog'].every(
+              key =>
+                typeof result[key] === 'number' &&
+                Number.isSafeInteger(result[key]) &&
+                (result[key] as number) >= 0
+            ) && (result.queued as number) + (result.stored as number) === result.accepted
+          );
         },
         runExpressFallback: async () => {
           await analyticsRepository.createMany(events, userId);

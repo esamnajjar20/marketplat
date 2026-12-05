@@ -54,7 +54,9 @@ describe('homeFeedService.getHomeFeed', () => {
 
     const feed = await homeFeedService.getHomeFeed({}, undefined, null);
 
-    expect((recommendationsService.getMixedRecommendations as jest.Mock).mock.calls[0][0].limit).toBe(24);
+    expect(
+      (recommendationsService.getMixedRecommendations as jest.Mock).mock.calls[0][0].limit
+    ).toBe(24);
     expect(feed.rails.forYou.ads).toHaveLength(12);
     expect(feed.rails.forYou.ads[0]).toEqual({ id: 'ad-0' });
     expect(feed.rails.ads.items).toHaveLength(24);
@@ -71,7 +73,7 @@ describe('homeFeedService.getHomeFeed', () => {
     expect(homeFeedShortRailTotal.inc).toHaveBeenCalledWith({ rail: 'ads', personalized: 'true' });
     expect(logger.warn).toHaveBeenCalledWith(
       '[home/feed] short recommendation rail',
-      expect.objectContaining({ short: ['ads'], counts: { ads: 2, products: 10, services: 10 } }),
+      expect.objectContaining({ short: ['ads'], counts: { ads: 2, products: 10, services: 10 } })
     );
   });
 

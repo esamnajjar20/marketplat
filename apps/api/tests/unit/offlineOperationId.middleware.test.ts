@@ -22,7 +22,7 @@ describe('offlineOperationIdMiddleware', () => {
     'a',
     'x'.repeat(128),
     'op_1728830000_ab12cd34:retry.2',
-  ])('accepts a valid generated token: %s', (id) => {
+  ])('accepts a valid generated token: %s', id => {
     const next = invoke(id);
     expect(next).toHaveBeenCalledWith();
   });
@@ -37,7 +37,7 @@ describe('offlineOperationIdMiddleware', () => {
     'عربي',
     'x'.repeat(129),
     ['op-one', 'op-two'],
-  ])('rejects malformed operation IDs', (id) => {
+  ])('rejects malformed operation IDs', id => {
     const next = invoke(id as string | string[]);
     expect(next).toHaveBeenCalledTimes(1);
     const error = next.mock.calls[0][0];

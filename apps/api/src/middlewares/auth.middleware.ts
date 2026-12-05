@@ -75,10 +75,7 @@ export const authenticate = async (
       logger.error('Redis unavailable during session authentication', { error });
       // The session ledger lives only in Redis. Failing open here would
       // defeat logout-all/revoke-session precisely during an outage.
-      throw new UnauthorizedError(
-        'Authentication service unavailable',
-        'AUTH_SERVICE_UNAVAILABLE'
-      );
+      throw new UnauthorizedError('Authentication service unavailable', 'AUTH_SERVICE_UNAVAILABLE');
     }
 
     if (blacklistResult !== null) {

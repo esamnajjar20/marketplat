@@ -58,10 +58,13 @@ describe('POST /api/v1/analytics/events — PRODUCT_VIEW / SERVICE_VIEW', () => 
     const rows = await prisma.analyticsEvent.findMany({ where: { sessionId } });
     expect(rows).toHaveLength(1);
     expect(rows[0].event).toBe('SERVICE_VIEW');
-    expect(rows[0].metadata).toMatchObject({ serviceListingId: 'listing-456', categoryId: 'cat-xyz' });
+    expect(rows[0].metadata).toMatchObject({
+      serviceListingId: 'listing-456',
+      categoryId: 'cat-xyz',
+    });
   });
 
-  it('attributes a PRODUCT_VIEW event to the caller\'s userId when a valid Bearer token is present', async () => {
+  it("attributes a PRODUCT_VIEW event to the caller's userId when a valid Bearer token is present", async () => {
     const user = await createTestUser();
     const sessionId = `session-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 

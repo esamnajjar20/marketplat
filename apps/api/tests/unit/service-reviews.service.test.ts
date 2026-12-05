@@ -93,7 +93,10 @@ describe('ServiceReviewsService', () => {
     it('translates a P2002 race-condition error into ConflictError', async () => {
       (serviceRequestsRepository.findById as jest.Mock).mockResolvedValue(mockCompletedRequest);
       (serviceReviewsRepository.findByRequestId as jest.Mock).mockResolvedValue(null);
-      jest.spyOn(prisma, '$transaction').mockImplementation().mockRejectedValue({ code: 'P2002' } as any);
+      jest
+        .spyOn(prisma, '$transaction')
+        .mockImplementation()
+        .mockRejectedValue({ code: 'P2002' } as any);
 
       await expect(
         serviceReviewsService.createReview('customer-1', {
@@ -122,9 +125,9 @@ describe('ServiceReviewsService', () => {
     it('throws NotFoundError when the seller profile does not exist', async () => {
       (prisma.sellerProfile.findUnique as jest.Mock).mockResolvedValue(null);
 
-      await expect(
-        serviceReviewsService.getReviewsForSeller('missing-seller', {})
-      ).rejects.toThrow(NotFoundError);
+      await expect(serviceReviewsService.getReviewsForSeller('missing-seller', {})).rejects.toThrow(
+        NotFoundError
+      );
     });
 
     it('blocks public review reads when the seller is suspended', async () => {
@@ -174,4 +177,3 @@ describe('ServiceReviewsService', () => {
     });
   });
 });
-

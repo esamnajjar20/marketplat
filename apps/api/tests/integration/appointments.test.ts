@@ -34,9 +34,7 @@ describe('Appointments API', () => {
       const seller = await createTestSellerProfile(user.id);
       const provider = await createTestServiceProvider(seller.id);
 
-      const res = await request(app).get(
-        `/api/v1/appointments/availability/${provider.id}`,
-      );
+      const res = await request(app).get(`/api/v1/appointments/availability/${provider.id}`);
 
       // 200 with slots/empty structure, or 400 if query params required —
       // either way must not be 401.
@@ -46,7 +44,7 @@ describe('Appointments API', () => {
 
     it('returns 404 for unknown provider', async () => {
       const res = await request(app).get(
-        '/api/v1/appointments/availability/00000000-0000-0000-0000-000000000000',
+        '/api/v1/appointments/availability/00000000-0000-0000-0000-000000000000'
       );
       expect([404, 400]).toContain(res.status);
     });

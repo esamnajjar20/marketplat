@@ -28,7 +28,7 @@ describe('auditLogsRepository', () => {
     expect(prisma.auditLog.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
         where: expect.objectContaining({ event: 'USER_BAN', userId: 'admin-1' }),
-      }),
+      })
     );
   });
 
@@ -43,7 +43,7 @@ describe('auditLogsRepository', () => {
         where: expect.objectContaining({
           createdAt: expect.objectContaining({ gte: from, lte: to }),
         }),
-      }),
+      })
     );
   });
 });

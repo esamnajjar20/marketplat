@@ -20,13 +20,13 @@ describe('collectionsController', () => {
     await collectionsController.createCollection(
       mockRequest({ body: { name: 'مجموعة' } }),
       res,
-      mockNext(),
+      mockNext()
     );
     expect(res.status).toHaveBeenCalledWith(201);
     expect(collectionsService.createCollection).toHaveBeenCalledWith(
       userId,
       expect.objectContaining({ name: 'مجموعة' }),
-      undefined, // optional storeId scope
+      undefined // optional storeId scope
     );
   });
 
@@ -43,7 +43,7 @@ describe('collectionsController', () => {
     await collectionsController.getCollectionById(
       mockRequest({ params: { id: 'c1' } }),
       res,
-      mockNext(),
+      mockNext()
     );
     expect(collectionsService.getCollectionById).toHaveBeenCalledWith(userId, 'c1');
   });
@@ -54,7 +54,7 @@ describe('collectionsController', () => {
     await collectionsController.updateCollection(
       mockRequest({ params: { id: 'c1' }, body: { name: 'جديد' } }),
       res,
-      mockNext(),
+      mockNext()
     );
     expect(res.status).toHaveBeenCalledWith(200);
   });
@@ -65,7 +65,7 @@ describe('collectionsController', () => {
     await collectionsController.deleteCollection(
       mockRequest({ params: { id: 'c1' } }),
       res,
-      mockNext(),
+      mockNext()
     );
     expect(collectionsService.deleteCollection).toHaveBeenCalledWith(userId, 'c1');
     expect(res.status).toHaveBeenCalledWith(200);
@@ -77,12 +77,12 @@ describe('collectionsController', () => {
     await collectionsController.reorderCollections(
       mockRequest({ body: { orderedIds: ['c1', 'c2'] } }),
       res,
-      mockNext(),
+      mockNext()
     );
     expect(collectionsService.reorderCollections).toHaveBeenCalledWith(
       userId,
       expect.objectContaining({ orderedIds: ['c1', 'c2'] }),
-      undefined, // optional storeId scope
+      undefined // optional storeId scope
     );
   });
 
@@ -92,7 +92,7 @@ describe('collectionsController', () => {
     await collectionsController.getPublicCollections(
       mockRequest({ params: { storeId: 'store-1' } }),
       res,
-      mockNext(),
+      mockNext()
     );
     expect(collectionsService.getPublicCollections).toHaveBeenCalledWith('store-1');
     expect(res.status).toHaveBeenCalledWith(200);

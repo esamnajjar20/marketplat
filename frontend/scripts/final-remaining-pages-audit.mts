@@ -77,7 +77,6 @@ check(/const SearchResults = dynamic\([\s\S]*?loading:/.test(searchResultsImport
 check(/limit:\s*pageSize/.test(searchResults) && /queryKeys\.search\.infinite/.test(searchResults), 'Search client keeps the hydrated page size and canonical key');
 const requestsPage = read('app/(public)/requests/page.tsx');
 const requestsShell = read('components/requests/RequestsPageShell.tsx');
-const requestsClient = read('components/requests/RequestsPageClient.tsx');
 check(/fetchServerApi<RequestListItem\[]>/.test(requestsPage) && /queryKeys\.requests\.open/.test(requestsPage), 'Open requests first page is server-prefetched with the canonical query key');
 check(!/ssr:\s*false/.test(requestsShell) && /searchParams: Promise/.test(requestsPage) && /params=\{params\}/.test(requestsShell), 'Open requests parse URL state on the server and pass normalized parameters to the client island');
 const storiesPage = read('app/(protected)/stories/page.tsx');

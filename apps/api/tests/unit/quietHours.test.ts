@@ -1,4 +1,7 @@
-import { evaluateQuietHours, resolveQuietTimeZone } from '../../src/shared/notifications/quietHours';
+import {
+  evaluateQuietHours,
+  resolveQuietTimeZone,
+} from '../../src/shared/notifications/quietHours';
 
 const P = {
   quietHoursEnabled: true,
@@ -44,18 +47,26 @@ describe('evaluateQuietHours', () => {
   it('urgent bypasses unless quietHoursAllowUrgent is false', () => {
     expect(evaluateQuietHours(P, true, at('2026-10-02T23:00:00Z')).blocked).toBe(false);
     expect(
-      evaluateQuietHours({ ...P, quietHoursAllowUrgent: false }, true, at('2026-10-02T23:00:00Z')).blocked,
+      evaluateQuietHours({ ...P, quietHoursAllowUrgent: false }, true, at('2026-10-02T23:00:00Z'))
+        .blocked
     ).toBe(true);
   });
 
   it('start === end means no window', () => {
-    expect(evaluateQuietHours({ ...P, quietHoursEnd: '22:00' }, false, at('2026-10-02T23:00:00Z')).blocked).toBe(false);
+    expect(
+      evaluateQuietHours({ ...P, quietHoursEnd: '22:00' }, false, at('2026-10-02T23:00:00Z'))
+        .blocked
+    ).toBe(false);
   });
 
   it('evaluates in the user zone', () => {
     // 20:30Z is 23:30 in Asia/Gaza (UTC+3 in October 2026) → inside 22:00–08:00
     expect(
-      evaluateQuietHours({ ...P, quietHoursTimeZone: 'Asia/Gaza' }, false, at('2026-10-02T20:30:00Z')).blocked,
+      evaluateQuietHours(
+        { ...P, quietHoursTimeZone: 'Asia/Gaza' },
+        false,
+        at('2026-10-02T20:30:00Z')
+      ).blocked
     ).toBe(true);
   });
 });

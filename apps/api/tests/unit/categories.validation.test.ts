@@ -38,7 +38,9 @@ describe('categories.validation', () => {
     });
 
     it('rejects a slug with uppercase letters', () => {
-      expect(() => createCategorySchema.parse({ body: { ...valid, slug: 'Electronics' } })).toThrow();
+      expect(() =>
+        createCategorySchema.parse({ body: { ...valid, slug: 'Electronics' } })
+      ).toThrow();
     });
 
     it('rejects a slug with spaces', () => {
@@ -70,7 +72,10 @@ describe('categories.validation', () => {
     });
 
     it('accepts a partial update of a single field', () => {
-      const result = updateCategorySchema.parse({ params: validParams, body: { name: 'New Name' } });
+      const result = updateCategorySchema.parse({
+        params: validParams,
+        body: { name: 'New Name' },
+      });
       expect(result.body).toEqual({ name: 'New Name' });
     });
 

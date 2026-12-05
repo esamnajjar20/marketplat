@@ -68,7 +68,11 @@ async function notifyOnce(userId: string, alert: Alert): Promise<boolean> {
     return { sent: true, notificationId: notification.id };
   });
   if (result.notificationId) {
-    await notificationDispatcher.publishDurable(prisma, [result.notificationId], 'sales-automation');
+    await notificationDispatcher.publishDurable(
+      prisma,
+      [result.notificationId],
+      'sales-automation'
+    );
   }
   return result.sent;
 }

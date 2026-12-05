@@ -37,7 +37,9 @@ const snapshot = (value: unknown): Prisma.InputJsonValue | typeof Prisma.JsonNul
     ? Prisma.JsonNull
     : (JSON.parse(
         JSON.stringify(value, (_key, v) =>
-          v !== null && typeof v === 'object' && typeof (v as { toFixed?: unknown }).toFixed === 'function'
+          v !== null &&
+          typeof v === 'object' &&
+          typeof (v as { toFixed?: unknown }).toFixed === 'function'
             ? Number(v)
             : v
         )

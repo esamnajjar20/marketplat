@@ -72,9 +72,14 @@ export async function withDistributedLease<T>(
       // fresh full TTL after completion. A task that outlives the window can
       // release immediately; the next timer tick will attempt the next run.
       const remainingMs = Math.max(0, ttlMs - (Date.now() - leaseStartedAt));
-      await evalScript(redis, RETAIN_UNTIL_DEADLINE_SCRIPT, 1, key, token, String(remainingMs)).catch(
-        () => undefined
-      );
+      await evalScript(
+        redis,
+        RETAIN_UNTIL_DEADLINE_SCRIPT,
+        1,
+        key,
+        token,
+        String(remainingMs)
+      ).catch(() => undefined);
     } else {
       await evalScript(redis, RELEASE_SCRIPT, 1, key, token).catch(() => undefined);
     }

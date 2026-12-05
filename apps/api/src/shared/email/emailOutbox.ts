@@ -66,7 +66,11 @@ export async function enqueueEmailOutbox(message: EmailOutboxMessage): Promise<b
   const nonce = randomBytes(12);
   const cipher = createCipheriv('aes-256-gcm', key, nonce);
   cipher.setAAD(Buffer.from(idempotencyKey, 'utf8'));
-  const ciphertext = Buffer.concat([cipher.update(serialized), cipher.final(), cipher.getAuthTag()]);
+  const ciphertext = Buffer.concat([
+    cipher.update(serialized),
+    cipher.final(),
+    cipher.getAuthTag(),
+  ]);
   const encryptedPayload = Buffer.concat([nonce, ciphertext]);
 
   try {

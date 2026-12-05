@@ -61,7 +61,11 @@ export const appointmentsController = {
     try {
       const user = requireUser(req);
       const { params, body } = setDepositPaidSchema.parse({ params: req.params, body: req.body });
-      const appointment = await appointmentsService.setDepositPaid(user.userId, params.id, body.paid);
+      const appointment = await appointmentsService.setDepositPaid(
+        user.userId,
+        params.id,
+        body.paid
+      );
       res.status(200).json(successResponse('Deposit status updated', appointment));
     } catch (error) {
       next(error);

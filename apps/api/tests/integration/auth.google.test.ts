@@ -28,15 +28,13 @@ async function performGoogleOAuthCallback(app: Express) {
   // its next request; this parse is only to read the value back out
   // for the `state` query param the callback route requires to match it.
   const setCookieHeader = (startRes.headers['set-cookie'] as unknown as string[]) ?? [];
-  const stateCookieHeader = setCookieHeader.find((c) => c.startsWith('oauth_state='));
+  const stateCookieHeader = setCookieHeader.find(c => c.startsWith('oauth_state='));
   const state = stateCookieHeader?.split(';')[0]?.split('=')[1];
   if (!state) {
     throw new Error('GET /auth/google did not set the oauth_state cookie');
   }
 
-  return agent
-    .get(`/api/v1/auth/google/callback?state=${state}`)
-    .redirects(0);
+  return agent.get(`/api/v1/auth/google/callback?state=${state}`).redirects(0);
 }
 
 /**
@@ -61,7 +59,7 @@ async function performGoogleOAuthCallback(app: Express) {
  *      network round-trip to Google is out of scope for CI (no way to
  *      complete an actual OAuth consent screen headlessly) — instead,
  *      passport-google-oauth20's Strategy.prototype.authenticate is
- *      stubbed to synchronously call its own success() with a 
+ *      stubbed to synchronously call its own success() with a
  *      profile, which is exactly the shape Passport would hand back
  *      after a real, successful Google round-trip. Everything
  *      downstream of that point (authController.googleCallback,
@@ -80,7 +78,11 @@ describe('GET /api/v1/auth/google — not configured (default test env)', () => 
     // Guard: if a real developer's local .env.test happens to define
     // these (unlikely, but would silently invalidate this specific
     // assertion), skip rather than false-fail.
-    if (process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET && process.env.GOOGLE_CALLBACK_URL) {
+    if (
+      process.env.GOOGLE_CLIENT_ID &&
+      process.env.GOOGLE_CLIENT_SECRET &&
+      process.env.GOOGLE_CALLBACK_URL
+    ) {
       return;
     }
 
@@ -93,7 +95,11 @@ describe('GET /api/v1/auth/google — not configured (default test env)', () => 
   });
 
   it('returns 503 for the callback route too', async () => {
-    if (process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET && process.env.GOOGLE_CALLBACK_URL) {
+    if (
+      process.env.GOOGLE_CLIENT_ID &&
+      process.env.GOOGLE_CLIENT_SECRET &&
+      process.env.GOOGLE_CALLBACK_URL
+    ) {
       return;
     }
 
@@ -171,17 +177,22 @@ describe('GET /api/v1/auth/google/callback — configured, full session flow', (
       class StubStrategy extends actual.Strategy {
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         authenticate(this: any) {
-          this._verify('stub-access-token', 'stub-refresh-token', profile, (err: unknown, user: unknown) => {
-            if (err) {
-              this.error(err);
-              return;
+          this._verify(
+            'stub-access-token',
+            'stub-refresh-token',
+            profile,
+            (err: unknown, user: unknown) => {
+              if (err) {
+                this.error(err);
+                return;
+              }
+              if (!user) {
+                this.fail('no user');
+                return;
+              }
+              this.success(user);
             }
-            if (!user) {
-              this.fail('no user');
-              return;
-            }
-            this.success(user);
-          });
+          );
         }
       }
       return { ...actual, Strategy: StubStrategy };
@@ -208,10 +219,10 @@ describe('GET /api/v1/auth/google/callback — configured, full session flow', (
     expect(res.headers.location).toBe(`${base}complete-profile`);
 
     const setCookieHeader = res.headers['set-cookie'] as unknown as string[];
-    const refreshCookie = setCookieHeader.find((c) => c.startsWith('refreshToken='));
+    const refreshCookie = setCookieHeader.find(c => c.startsWith('refreshToken='));
     expect(refreshCookie).toBeDefined();
     expect(refreshCookie).toContain('HttpOnly');
-    const csrfCookie = setCookieHeader.find((c) => c.startsWith('csrfToken='));
+    const csrfCookie = setCookieHeader.find(c => c.startsWith('csrfToken='));
     expect(csrfCookie).toBeDefined();
 
     // Confirm the created user really exists with the right shape by
@@ -291,6 +302,6 @@ describe('GET /api/v1/auth/google/callback — configured, full session flow', (
     expect(res.headers.location).toContain('/api/v1/auth/google/failure');
 
     const setCookieHeader = (res.headers['set-cookie'] as unknown as string[]) ?? [];
-    expect(setCookieHeader.find((c) => c.startsWith('refreshToken='))).toBeUndefined();
+    expect(setCookieHeader.find(c => c.startsWith('refreshToken='))).toBeUndefined();
   });
 });

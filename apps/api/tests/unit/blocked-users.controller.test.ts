@@ -125,7 +125,14 @@ describe('blockedUsersController', () => {
       const next = mockNext();
       (blockedUsersService.getMyBlockedUsers as jest.Mock).mockResolvedValue({
         items: [mockBlock],
-        meta: { total: 1, page: 1, limit: 20, totalPages: 1, hasNextPage: false, hasPrevPage: false },
+        meta: {
+          total: 1,
+          page: 1,
+          limit: 20,
+          totalPages: 1,
+          hasNextPage: false,
+          hasPrevPage: false,
+        },
       });
 
       await blockedUsersController.getMyBlockedUsers(req, res, next);

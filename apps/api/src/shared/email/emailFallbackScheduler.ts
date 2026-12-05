@@ -19,7 +19,8 @@ export function maybeScheduleEmailFallback(userId: string, type: string): void {
   if (process.env.GO_WORKER_NOTIFICATION_QUEUE_ENABLED === 'true') {
     void scheduleGoEmailFallback(userId).catch(async err => {
       logger.warn('Go Email fallback scheduling failed; trying BullMQ fallback', {
-        userId, err: err instanceof Error ? err.message : String(err),
+        userId,
+        err: err instanceof Error ? err.message : String(err),
       });
       if (env.notificationQueue?.enabled !== true) return;
       try {
@@ -37,5 +38,10 @@ export function maybeScheduleEmailFallback(userId: string, type: string): void {
   if (env.notificationQueue?.enabled !== true) return;
   void import('../queue/notificationQueue')
     .then(q => q.scheduleEmailFallback(userId))
-    .catch(err => logger.warn('Email fallback scheduling failed', { userId, err: err instanceof Error ? err.message : String(err) }));
+    .catch(err =>
+      logger.warn('Email fallback scheduling failed', {
+        userId,
+        err: err instanceof Error ? err.message : String(err),
+      })
+    );
 }

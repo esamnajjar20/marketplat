@@ -102,20 +102,26 @@ describe('appointmentsRepository', () => {
       (prisma.appointment.updateMany as jest.Mock).mockResolvedValue({ count: 1 });
       (prisma.appointment.findUniqueOrThrow as jest.Mock).mockResolvedValue(updated);
 
-      await expect(appointmentsRepository.updateStatus('appt-1', 'COMPLETED')).resolves.toEqual(updated);
+      await expect(appointmentsRepository.updateStatus('appt-1', 'COMPLETED')).resolves.toEqual(
+        updated
+      );
 
       expect(prisma.appointment.updateMany).toHaveBeenCalledWith({
         where: { id: 'appt-1', status: 'SCHEDULED' },
         data: { status: 'COMPLETED' },
       });
-      expect(prisma.appointment.findUniqueOrThrow).toHaveBeenCalledWith({ where: { id: 'appt-1' } });
+      expect(prisma.appointment.findUniqueOrThrow).toHaveBeenCalledWith({
+        where: { id: 'appt-1' },
+      });
       expect(prisma.appointment.update).not.toHaveBeenCalled();
     });
 
     it('rejects a stale concurrent transition when the appointment is no longer SCHEDULED', async () => {
       (prisma.appointment.updateMany as jest.Mock).mockResolvedValue({ count: 0 });
 
-      await expect(appointmentsRepository.updateStatus('appt-1', 'CANCELLED')).rejects.toMatchObject({
+      await expect(
+        appointmentsRepository.updateStatus('appt-1', 'CANCELLED')
+      ).rejects.toMatchObject({
         code: 'APPOINTMENT_NOT_SCHEDULED',
       });
       expect(prisma.appointment.findUniqueOrThrow).not.toHaveBeenCalled();

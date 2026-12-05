@@ -1,4 +1,7 @@
-import { serviceListingsRepository, listingPublicDetailWithRelations } from '../../src/modules/services/service-listings/service-listings.repository';
+import {
+  serviceListingsRepository,
+  listingPublicDetailWithRelations,
+} from '../../src/modules/services/service-listings/service-listings.repository';
 import { prisma } from '../../src/config/prisma';
 
 jest.mock('../../src/config/prisma', () => ({
@@ -218,7 +221,10 @@ describe('serviceListingsRepository', () => {
         categoryId: 'cat-1',
         providerId: 'provider-1',
         serviceLocation: 'REMOTE',
-        provider: { serviceAreaCities: { has: 'Amman' }, sellerProfile: { suspended: false, user: { isActive: true } } },
+        provider: {
+          serviceAreaCities: { has: 'Amman' },
+          sellerProfile: { suspended: false, user: { isActive: true } },
+        },
         price: { gte: 50, lte: 200 },
         id: { in: ['listing-1'] },
       });

@@ -15,17 +15,17 @@ describe('providerScheduleLock / withProviderScheduleLock', () => {
     await expect(
       withProviderScheduleLock('p-1', async () => {
         throw new Error('overlap');
-      }),
+      })
     ).rejects.toThrow('overlap');
     await expect(withProviderScheduleLock('p-1', async () => 'ok')).resolves.toBe('ok');
   });
 
   it('rejects concurrent same providerId with ConflictError', async () => {
     let release!: () => void;
-    const started = new Promise<void>((resolve) => {
+    const started = new Promise<void>(resolve => {
       void withProviderScheduleLock('p-2', async () => {
         resolve();
-        await new Promise<void>((r) => {
+        await new Promise<void>(r => {
           release = r;
         });
         return 'first';
@@ -33,17 +33,17 @@ describe('providerScheduleLock / withProviderScheduleLock', () => {
     });
     await started;
     await expect(withProviderScheduleLock('p-2', async () => 'second')).rejects.toBeInstanceOf(
-      ConflictError,
+      ConflictError
     );
     release();
   });
 
   it('allows concurrent different providerIds', async () => {
     let release!: () => void;
-    const started = new Promise<void>((resolve) => {
+    const started = new Promise<void>(resolve => {
       void withProviderScheduleLock('p-3', async () => {
         resolve();
-        await new Promise<void>((r) => {
+        await new Promise<void>(r => {
           release = r;
         });
         return 'first';

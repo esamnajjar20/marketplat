@@ -1,4 +1,8 @@
-import { register, backgroundTaskFailuresTotal, backgroundTaskFailurePersistenceTotal } from '../../src/shared/observability/metrics';
+import {
+  register,
+  backgroundTaskFailuresTotal,
+  backgroundTaskFailurePersistenceTotal,
+} from '../../src/shared/observability/metrics';
 
 describe('background observability metrics', () => {
   beforeEach(() => register.resetMetrics());

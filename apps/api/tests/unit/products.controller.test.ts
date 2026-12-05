@@ -55,7 +55,15 @@ describe('productsController', () => {
 
       await productsController.createProduct(req, res, next);
 
-      expect(productsService.createProduct).toHaveBeenCalledWith('user-1', expect.anything(), [], null, undefined, undefined, []);
+      expect(productsService.createProduct).toHaveBeenCalledWith(
+        'user-1',
+        expect.anything(),
+        [],
+        null,
+        undefined,
+        undefined,
+        []
+      );
     });
 
     it('calls next(error) when unauthenticated', async () => {
@@ -116,14 +124,23 @@ describe('productsController', () => {
       const next = mockNext();
       (productsService.getMyProducts as jest.Mock).mockResolvedValue({
         items: [mockProduct],
-        meta: { total: 1, page: 1, limit: 20, totalPages: 1, hasNextPage: false, hasPrevPage: false },
+        meta: {
+          total: 1,
+          page: 1,
+          limit: 20,
+          totalPages: 1,
+          hasNextPage: false,
+          hasPrevPage: false,
+        },
       });
 
       await productsController.getMyProducts(req, res, next);
 
       expect(res.status).toHaveBeenCalledWith(200);
       expect(res.json).toHaveBeenCalledWith(
-        expect.objectContaining({ meta: expect.objectContaining({ pagination: expect.anything() }) })
+        expect.objectContaining({
+          meta: expect.objectContaining({ pagination: expect.anything() }),
+        })
       );
     });
 
@@ -159,7 +176,14 @@ describe('productsController', () => {
       const next = mockNext();
       (productsService.getMyProducts as jest.Mock).mockResolvedValue({
         items: [],
-        meta: { total: 0, page: 1, limit: 20, totalPages: 0, hasNextPage: false, hasPrevPage: false },
+        meta: {
+          total: 0,
+          page: 1,
+          limit: 20,
+          totalPages: 0,
+          hasNextPage: false,
+          hasPrevPage: false,
+        },
       });
 
       await productsController.getMyProducts(req, res, next);
@@ -183,7 +207,14 @@ describe('productsController', () => {
       const next = mockNext();
       (productsService.getProducts as jest.Mock).mockResolvedValue({
         items: [mockProduct],
-        meta: { total: 1, page: 1, limit: 20, totalPages: 1, hasNextPage: false, hasPrevPage: false },
+        meta: {
+          total: 1,
+          page: 1,
+          limit: 20,
+          totalPages: 1,
+          hasNextPage: false,
+          hasPrevPage: false,
+        },
       });
 
       await productsController.getProducts(req, res, next);

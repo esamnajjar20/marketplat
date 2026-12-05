@@ -22,13 +22,13 @@ jest.mock('../../src/shared/observability/logger', () => ({
 }));
 jest.mock('../../src/shared/auth/jwt');
 jest.mock('../../src/shared/go-worker/requestJsonWithFallback', () => ({
-  requestJsonWithGoFallback: jest.fn(async (options: { runExpressFallback: () => Promise<unknown> }) =>
-    options.runExpressFallback(),
+  requestJsonWithGoFallback: jest.fn(
+    async (options: { runExpressFallback: () => Promise<unknown> }) => options.runExpressFallback()
   ),
 }));
 jest.mock('../../src/shared/go-worker/requestJsonWithIdempotentFallback', () => ({
-  requestJsonWithGoIdempotentFallback: jest.fn(async (options: { runExpressFallback: () => Promise<unknown> }) =>
-    options.runExpressFallback(),
+  requestJsonWithGoIdempotentFallback: jest.fn(
+    async (options: { runExpressFallback: () => Promise<unknown> }) => options.runExpressFallback()
   ),
 }));
 
@@ -42,12 +42,12 @@ describe('analyticsService', () => {
     it('records events anonymously when no Authorization header is present', async () => {
       await analyticsService.trackEvents(
         { events: [{ event: 'SEARCH' as AnalyticsEventType, sessionId: 'sess-1', metadata: {} }] },
-        undefined,
+        undefined
       );
 
       expect(analyticsRepository.createMany).toHaveBeenCalledWith(
         expect.arrayContaining([expect.objectContaining({ eventId: expect.any(String) })]),
-        null,
+        null
       );
       expect(jwtUtils.verifyAccessToken).not.toHaveBeenCalled();
     });
@@ -55,10 +55,11 @@ describe('analyticsService', () => {
     it('records events anonymously when the header is not Bearer', async () => {
       await analyticsService.trackEvents(
         { events: [{ event: 'AD_VIEW' as AnalyticsEventType, sessionId: 'sess-1' }] },
-        'Basic xyz',
+        'Basic xyz'
       );
       expect(analyticsRepository.createMany).toHaveBeenCalledWith(
-        expect.arrayContaining([expect.objectContaining({ eventId: expect.any(String) })]), null
+        expect.arrayContaining([expect.objectContaining({ eventId: expect.any(String) })]),
+        null
       );
     });
 
@@ -67,12 +68,13 @@ describe('analyticsService', () => {
 
       await analyticsService.trackEvents(
         { events: [{ event: 'SEARCH' as AnalyticsEventType, sessionId: 'sess-1' }] },
-        'Bearer valid-token',
+        'Bearer valid-token'
       );
 
       expect(jwtUtils.verifyAccessToken).toHaveBeenCalledWith('valid-token');
       expect(analyticsRepository.createMany).toHaveBeenCalledWith(
-        expect.arrayContaining([expect.objectContaining({ eventId: expect.any(String) })]), 'user-1'
+        expect.arrayContaining([expect.objectContaining({ eventId: expect.any(String) })]),
+        'user-1'
       );
     });
 
@@ -84,12 +86,13 @@ describe('analyticsService', () => {
 
       await analyticsService.trackEvents(
         { events: [{ event: 'SEARCH' as AnalyticsEventType, sessionId: 'sess-1' }] },
-        'Bearer expired',
+        'Bearer expired'
       );
 
       expect(logger.debug).toHaveBeenCalled();
       expect(analyticsRepository.createMany).toHaveBeenCalledWith(
-        expect.arrayContaining([expect.objectContaining({ eventId: expect.any(String) })]), null
+        expect.arrayContaining([expect.objectContaining({ eventId: expect.any(String) })]),
+        null
       );
     });
 
@@ -100,31 +103,37 @@ describe('analyticsService', () => {
 
       await analyticsService.trackEvents(
         { events: [{ event: 'SEARCH' as AnalyticsEventType, sessionId: 'sess-1' }] },
-        'Bearer bad',
+        'Bearer bad'
       );
 
       expect(logger.warn).toHaveBeenCalled();
       expect(analyticsRepository.createMany).toHaveBeenCalledWith(
-        expect.arrayContaining([expect.objectContaining({ eventId: expect.any(String) })]), null
+        expect.arrayContaining([expect.objectContaining({ eventId: expect.any(String) })]),
+        null
       );
     });
 
     it('routes event batches through Go and keeps the same event IDs for the Express fallback', async () => {
       await analyticsService.trackEvents(
         { events: [{ event: 'SEARCH' as AnalyticsEventType, sessionId: 'sess-1' }] },
-        undefined,
+        undefined
       );
 
-      expect(requestJsonWithGoIdempotentFallback).toHaveBeenCalledWith(expect.objectContaining({
-        path: '/internal/analytics/events',
-        timeoutMs: 1_500,
-        idempotencyKey: expect.stringMatching(/^[a-f0-9]{64}$/),
-        body: expect.objectContaining({
-          events: expect.arrayContaining([expect.objectContaining({ eventId: expect.any(String) })]),
-        }),
-      }));
+      expect(requestJsonWithGoIdempotentFallback).toHaveBeenCalledWith(
+        expect.objectContaining({
+          path: '/internal/analytics/events',
+          timeoutMs: 1_500,
+          idempotencyKey: expect.stringMatching(/^[a-f0-9]{64}$/),
+          body: expect.objectContaining({
+            events: expect.arrayContaining([
+              expect.objectContaining({ eventId: expect.any(String) }),
+            ]),
+          }),
+        })
+      );
       const savedEvents = (analyticsRepository.createMany as jest.Mock).mock.calls[0][0];
-      const forwarded = (requestJsonWithGoIdempotentFallback as jest.Mock).mock.calls[0][0].body.events;
+      const forwarded = (requestJsonWithGoIdempotentFallback as jest.Mock).mock.calls[0][0].body
+        .events;
       expect(savedEvents[0].eventId).toBe(forwarded[0].eventId);
     });
 
@@ -134,13 +143,13 @@ describe('analyticsService', () => {
       await expect(
         analyticsService.trackEvents(
           { events: [{ event: 'SEARCH' as AnalyticsEventType, sessionId: 'sess-1' }] },
-          undefined,
-        ),
+          undefined
+        )
       ).resolves.toBeUndefined();
 
       expect(logger.error).toHaveBeenCalledWith(
         'Failed to enqueue or write analytics events',
-        expect.objectContaining({ err: expect.any(Error) }),
+        expect.objectContaining({ err: expect.any(Error) })
       );
     });
   });
@@ -218,11 +227,13 @@ describe('analyticsService', () => {
       const to = new Date('2026-10-31T00:00:00.000Z');
       await analyticsService.getSummary({ from, to, bucket: 'week' } as any);
 
-      expect(requestJsonWithGoFallback).toHaveBeenCalledWith(expect.objectContaining({
-        path: '/internal/analytics/summary',
-        timeoutMs: 7_000,
-        body: { from: from.toISOString(), to: to.toISOString(), bucket: 'week' },
-      }));
+      expect(requestJsonWithGoFallback).toHaveBeenCalledWith(
+        expect.objectContaining({
+          path: '/internal/analytics/summary',
+          timeoutMs: 7_000,
+          body: { from: from.toISOString(), to: to.toISOString(), bucket: 'week' },
+        })
+      );
     });
 
     it('respects explicit from/to/bucket query', async () => {

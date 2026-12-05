@@ -10,18 +10,24 @@ describe('Users API — extended coverage', () => {
       const user = await createTestUser();
       await createTestAd(user.id, { title: 'Public Profile Ad' });
 
-      const res = await request(app).get(`/api/v1/users/${user.id}/ads`).query({ page: '1', limit: '20' });
+      const res = await request(app)
+        .get(`/api/v1/users/${user.id}/ads`)
+        .query({ page: '1', limit: '20' });
 
       expect(res.status).toBe(200);
       expect(res.body.meta.pagination).toBeDefined();
-      expect(res.body.data.every((a: { user: { id: string } }) => a.user.id === user.id)).toBe(true);
+      expect(res.body.data.every((a: { user: { id: string } }) => a.user.id === user.id)).toBe(
+        true
+      );
     });
 
     it('returns 404 for deactivated user', async () => {
       const user = await createTestUser();
       await prisma.user.update({ where: { id: user.id }, data: { isActive: false } });
 
-      const res = await request(app).get(`/api/v1/users/${user.id}/ads`).query({ page: '1', limit: '20' });
+      const res = await request(app)
+        .get(`/api/v1/users/${user.id}/ads`)
+        .query({ page: '1', limit: '20' });
       expect(res.status).toBe(404);
     });
   });
@@ -229,11 +235,11 @@ describe('Users API — extended coverage', () => {
           request(app)
             .post('/api/v1/users/me/password')
             .set('Authorization', `Bearer ${accessToken}`)
-            .send({ currentPassword: 'wrongPassword', newPassword: 'newPassword456' }),
-        ),
+            .send({ currentPassword: 'wrongPassword', newPassword: 'newPassword456' })
+        )
       );
 
-      const rateLimited = attempts.filter((r) => r.status === 429);
+      const rateLimited = attempts.filter(r => r.status === 429);
       expect(rateLimited.length).toBeGreaterThan(0);
     });
   });

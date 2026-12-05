@@ -107,14 +107,23 @@ describe('serviceListingsController', () => {
       const next = mockNext();
       (serviceListingsService.getMyServiceListings as jest.Mock).mockResolvedValue({
         items: [mockListing],
-        meta: { total: 1, page: 1, limit: 20, totalPages: 1, hasNextPage: false, hasPrevPage: false },
+        meta: {
+          total: 1,
+          page: 1,
+          limit: 20,
+          totalPages: 1,
+          hasNextPage: false,
+          hasPrevPage: false,
+        },
       });
 
       await serviceListingsController.getMyServiceListings(req, res, next);
 
       expect(res.status).toHaveBeenCalledWith(200);
       expect(res.json).toHaveBeenCalledWith(
-        expect.objectContaining({ meta: expect.objectContaining({ pagination: expect.anything() }) })
+        expect.objectContaining({
+          meta: expect.objectContaining({ pagination: expect.anything() }),
+        })
       );
     });
 
@@ -150,7 +159,14 @@ describe('serviceListingsController', () => {
       const next = mockNext();
       (serviceListingsService.getMyServiceListings as jest.Mock).mockResolvedValue({
         items: [],
-        meta: { total: 0, page: 1, limit: 20, totalPages: 0, hasNextPage: false, hasPrevPage: false },
+        meta: {
+          total: 0,
+          page: 1,
+          limit: 20,
+          totalPages: 0,
+          hasNextPage: false,
+          hasPrevPage: false,
+        },
       });
 
       await serviceListingsController.getMyServiceListings(req, res, next);
@@ -169,7 +185,14 @@ describe('serviceListingsController', () => {
       const next = mockNext();
       (serviceListingsService.getServiceListings as jest.Mock).mockResolvedValue({
         items: [mockListing],
-        meta: { total: 1, page: 1, limit: 20, totalPages: 1, hasNextPage: false, hasPrevPage: false },
+        meta: {
+          total: 1,
+          page: 1,
+          limit: 20,
+          totalPages: 1,
+          hasNextPage: false,
+          hasPrevPage: false,
+        },
       });
 
       await serviceListingsController.getServiceListings(req, res, next);
@@ -272,7 +295,10 @@ describe('serviceListingsController', () => {
       await serviceListingsController.deleteServiceListing(req, res, next);
 
       expect(res.status).toHaveBeenCalledWith(200);
-      expect(serviceListingsService.deleteServiceListing).toHaveBeenCalledWith('user-1', 'listing-1');
+      expect(serviceListingsService.deleteServiceListing).toHaveBeenCalledWith(
+        'user-1',
+        'listing-1'
+      );
     });
 
     it('calls next(error) when unauthenticated', async () => {

@@ -67,14 +67,19 @@ describe('storeReviewsRepository', () => {
         skip: 0,
         take: 20,
       });
-      expect(prisma.storeReview.count).toHaveBeenCalledWith({ where: { sellerProfileId, rater: PUBLIC_RATER_FILTER } });
+      expect(prisma.storeReview.count).toHaveBeenCalledWith({
+        where: { sellerProfileId, rater: PUBLIC_RATER_FILTER },
+      });
     });
 
     it('applies custom page/limit', async () => {
       (prisma.storeReview.findMany as jest.Mock).mockResolvedValue([]);
       (prisma.storeReview.count as jest.Mock).mockResolvedValue(0);
 
-      await storeReviewsRepository.findManyBySellerProfileId(sellerProfileId, { page: 2, limit: 5 });
+      await storeReviewsRepository.findManyBySellerProfileId(sellerProfileId, {
+        page: 2,
+        limit: 5,
+      });
 
       expect(prisma.storeReview.findMany).toHaveBeenCalledWith(
         expect.objectContaining({ skip: 5, take: 5 })

@@ -93,7 +93,12 @@ describe('database query telemetry', () => {
     app.use(metricsMiddleware);
     app.post('/bulk-update', (_req, res) => {
       for (let index = 0; index < 7; index += 1) {
-        recordPrismaQuery('Ad', 'update', { where: { id: `private-ad-${index}` }, data: { status: 'ACTIVE' } }, 3);
+        recordPrismaQuery(
+          'Ad',
+          'update',
+          { where: { id: `private-ad-${index}` }, data: { status: 'ACTIVE' } },
+          3
+        );
       }
       res.status(200).end();
     });
@@ -118,7 +123,12 @@ describe('database query telemetry', () => {
     app.use(metricsMiddleware);
     app.get('/raw-report', (_req, res) => {
       for (let index = 0; index < 7; index += 1) {
-        recordPrismaQuery('$raw', '$queryRaw', [Object.assign(Object.create({ constructor: { name: 'Sql' } }), {})], 2);
+        recordPrismaQuery(
+          '$raw',
+          '$queryRaw',
+          [Object.assign(Object.create({ constructor: { name: 'Sql' } }), {})],
+          2
+        );
       }
       res.status(200).json({ ok: true });
     });

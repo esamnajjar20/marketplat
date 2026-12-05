@@ -20,7 +20,12 @@ const MAX_BATCHES = 25;
 
 const requestInclude = {
   request: {
-    select: { id: true, customerId: true, review: { select: { id: true } }, listing: { select: { title: true } } },
+    select: {
+      id: true,
+      customerId: true,
+      review: { select: { id: true } },
+      listing: { select: { title: true } },
+    },
   },
 } as const;
 
@@ -97,7 +102,10 @@ async function sendReviewRequests(now: Date): Promise<number> {
         );
         sent += 1;
       } catch (err) {
-        logger.error('[appointmentReminders] review request failed', { err, appointmentId: appt.id });
+        logger.error('[appointmentReminders] review request failed', {
+          err,
+          appointmentId: appt.id,
+        });
       }
     }
     if (due.length < BATCH_SIZE) break;

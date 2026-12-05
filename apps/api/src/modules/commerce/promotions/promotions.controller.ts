@@ -32,9 +32,11 @@ export const promotionsController = {
       const user = requireUser(req);
       const { query } = getPromotionsSchema.parse({ query: req.query });
       const result = await promotionsService.getStorePromotions(user.userId, query.storeId, query);
-      res.status(200).json(
-        successResponse('Promotions fetched', result.items, { pagination: result.pagination })
-      );
+      res
+        .status(200)
+        .json(
+          successResponse('Promotions fetched', result.items, { pagination: result.pagination })
+        );
     } catch (error) {
       next(error);
     }

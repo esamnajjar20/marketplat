@@ -1,4 +1,7 @@
-import { storesRepository, storeDirectorySelect } from '../../src/modules/commerce/stores/stores.repository';
+import {
+  storesRepository,
+  storeDirectorySelect,
+} from '../../src/modules/commerce/stores/stores.repository';
 import { prisma } from '../../src/config/prisma';
 
 jest.mock('../../src/config/prisma', () => ({
@@ -59,7 +62,15 @@ const createData = {
   coverImageUrl: 'https://example.com/cover.png',
   latitude: 31.5,
   longitude: 34.4,
-  workingHours: { sun: { open: '09:00', close: '18:00' }, mon: null, tue: null, wed: null, thu: null, fri: null, sat: null },
+  workingHours: {
+    sun: { open: '09:00', close: '18:00' },
+    mon: null,
+    tue: null,
+    wed: null,
+    thu: null,
+    fri: null,
+    sat: null,
+  },
 };
 
 describe('storesRepository', () => {
@@ -275,7 +286,9 @@ describe('storesRepository', () => {
 
       expect(prisma.storeDetails.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: expect.objectContaining({ sellerProfile: { suspended: false, user: { isActive: true } } }),
+          where: expect.objectContaining({
+            sellerProfile: { suspended: false, user: { isActive: true } },
+          }),
         })
       );
     });
@@ -288,7 +301,11 @@ describe('storesRepository', () => {
 
       expect(prisma.storeDetails.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: { status: 'ACTIVE', sellerProfile: { suspended: false, user: { isActive: true } }, city: 'غزة' },
+          where: {
+            status: 'ACTIVE',
+            sellerProfile: { suspended: false, user: { isActive: true } },
+            city: 'غزة',
+          },
         })
       );
     });
@@ -324,7 +341,7 @@ describe('storesRepository', () => {
             sellerProfile: { suspended: false, user: { isActive: true } },
             storeType: { slug: 'restaurant' },
           },
-        }),
+        })
       );
       expect(prisma.storeDetails.count).toHaveBeenCalledWith({
         where: {
@@ -378,7 +395,11 @@ describe('storesRepository', () => {
       await storesRepository.findFeatured({ limit: 6 });
 
       expect(prisma.storeDetails.findMany).toHaveBeenCalledWith({
-        where: { status: 'ACTIVE', plan: 'FEATURED', sellerProfile: { suspended: false, user: { isActive: true } } },
+        where: {
+          status: 'ACTIVE',
+          plan: 'FEATURED',
+          sellerProfile: { suspended: false, user: { isActive: true } },
+        },
         select: storeDirectorySelect,
         orderBy: { createdAt: 'desc' },
         take: 6,

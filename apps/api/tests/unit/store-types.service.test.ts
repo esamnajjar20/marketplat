@@ -35,7 +35,16 @@ describe('storeTypesService', () => {
   });
 
   it('returns cached active store types without querying the database', async () => {
-    const cached = [{ id: type.id, slug: type.slug, nameAr: type.nameAr, icon: type.icon, labels, hasActiveStores: false }];
+    const cached = [
+      {
+        id: type.id,
+        slug: type.slug,
+        nameAr: type.nameAr,
+        icon: type.icon,
+        labels,
+        hasActiveStores: false,
+      },
+    ];
     (redis.get as jest.Mock).mockResolvedValue(JSON.stringify(cached));
 
     await expect(storeTypesService.getActive()).resolves.toEqual(cached);

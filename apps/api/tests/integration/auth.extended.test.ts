@@ -64,7 +64,9 @@ describe('Auth API — extended coverage', () => {
         .get('/api/v1/auth/sessions')
         .set('Authorization', `Bearer ${accessToken}`);
 
-      const currentSessionId = sessionsRes.body.data.find((s: { isCurrent: boolean }) => s.isCurrent)?.sessionId;
+      const currentSessionId = sessionsRes.body.data.find(
+        (s: { isCurrent: boolean }) => s.isCurrent
+      )?.sessionId;
 
       const res = await request(app)
         .delete(`/api/v1/auth/sessions/${currentSessionId}`)

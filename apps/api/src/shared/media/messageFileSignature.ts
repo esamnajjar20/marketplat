@@ -3,17 +3,23 @@ export function isAllowedChatAudioContent(buffer: Buffer, claimedMime: string): 
   if (!Buffer.isBuffer(buffer) || buffer.length < 4) return false;
   switch (claimedMime.toLowerCase()) {
     case 'audio/webm':
-      return buffer.length >= 4 && buffer.subarray(0, 4).equals(Buffer.from([0x1a, 0x45, 0xdf, 0xa3]));
+      return (
+        buffer.length >= 4 && buffer.subarray(0, 4).equals(Buffer.from([0x1a, 0x45, 0xdf, 0xa3]))
+      );
     case 'audio/ogg':
       return buffer.subarray(0, 4).toString('ascii') === 'OggS';
     case 'audio/mp4':
       return buffer.length >= 12 && buffer.subarray(4, 8).toString('ascii') === 'ftyp';
     case 'audio/mpeg':
-      return buffer.subarray(0, 3).toString('ascii') === 'ID3' ||
-        (buffer[0] === 0xff && (buffer[1] & 0xe0) === 0xe0);
+      return (
+        buffer.subarray(0, 3).toString('ascii') === 'ID3' ||
+        (buffer[0] === 0xff && (buffer[1] & 0xe0) === 0xe0)
+      );
     case 'audio/wav':
-      return buffer.subarray(0, 4).toString('ascii') === 'RIFF' &&
-        buffer.subarray(8, 12).toString('ascii') === 'WAVE';
+      return (
+        buffer.subarray(0, 4).toString('ascii') === 'RIFF' &&
+        buffer.subarray(8, 12).toString('ascii') === 'WAVE'
+      );
     default:
       return false;
   }
@@ -30,7 +36,10 @@ function isUtf8Text(buffer: Buffer): boolean {
 }
 
 function startsWith(buffer: Buffer, signature: number[]): boolean {
-  return buffer.length >= signature.length && buffer.subarray(0, signature.length).equals(Buffer.from(signature));
+  return (
+    buffer.length >= signature.length &&
+    buffer.subarray(0, signature.length).equals(Buffer.from(signature))
+  );
 }
 
 /**
@@ -41,7 +50,8 @@ function startsWith(buffer: Buffer, signature: number[]): boolean {
 export function isAllowedChatFileContent(buffer: Buffer, claimedMime: string): boolean {
   if (!Buffer.isBuffer(buffer) || buffer.length === 0) return false;
   const mime = claimedMime.toLowerCase().split(';', 1)[0].trim();
-  const isZip = startsWith(buffer, [0x50, 0x4b, 0x03, 0x04]) ||
+  const isZip =
+    startsWith(buffer, [0x50, 0x4b, 0x03, 0x04]) ||
     startsWith(buffer, [0x50, 0x4b, 0x05, 0x06]) ||
     startsWith(buffer, [0x50, 0x4b, 0x07, 0x08]);
   const isOle = startsWith(buffer, [0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]);
@@ -68,7 +78,12 @@ export function isAllowedChatFileContent(buffer: Buffer, claimedMime: string): b
       return isUtf8Text(buffer);
     case 'application/json':
       if (!isUtf8Text(buffer)) return false;
-      try { JSON.parse(buffer.toString('utf8')); return true; } catch { return false; }
+      try {
+        JSON.parse(buffer.toString('utf8'));
+        return true;
+      } catch {
+        return false;
+      }
     default:
       return false;
   }

@@ -8,7 +8,10 @@ describe('presence', () => {
     it('pipelines a TTL-bound presence key and a longer last-seen key with ISO timestamps', async () => {
       const pipeline = {
         setex: jest.fn().mockReturnThis(),
-        exec: jest.fn().mockResolvedValue([[null, 'OK'], [null, 'OK']]),
+        exec: jest.fn().mockResolvedValue([
+          [null, 'OK'],
+          [null, 'OK'],
+        ]),
       };
       jest.spyOn(redis, 'pipeline').mockReturnValue(pipeline as never);
 

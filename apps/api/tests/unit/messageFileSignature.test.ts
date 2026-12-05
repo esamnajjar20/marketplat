@@ -1,4 +1,7 @@
-import { isAllowedChatAudioContent, isAllowedChatFileContent } from '../../src/shared/media/messageFileSignature';
+import {
+  isAllowedChatAudioContent,
+  isAllowedChatFileContent,
+} from '../../src/shared/media/messageFileSignature';
 
 describe('chat upload content signatures', () => {
   it('accepts supported audio signatures only for their declared MIME type', () => {
@@ -25,11 +28,17 @@ describe('chat upload content signatures', () => {
     expect(isAllowedChatFileContent(Buffer.from('ok', 'utf8'), 'text/plain')).toBe(true);
     expect(isAllowedChatFileContent(Buffer.from('{}', 'utf8'), 'application/json')).toBe(true);
     expect(isAllowedChatFileContent(text, 'application/pdf')).toBe(false);
-    expect(isAllowedChatFileContent(Buffer.from([0xff, 0xfe, 0x00, 0x00]), 'text/plain')).toBe(false);
+    expect(isAllowedChatFileContent(Buffer.from([0xff, 0xfe, 0x00, 0x00]), 'text/plain')).toBe(
+      false
+    );
   });
 
   it('parses JSON uploads and rejects malformed JSON', () => {
-    expect(isAllowedChatFileContent(Buffer.from('{"ok":true}', 'utf8'), 'application/json')).toBe(true);
-    expect(isAllowedChatFileContent(Buffer.from('{not-json}', 'utf8'), 'application/json')).toBe(false);
+    expect(isAllowedChatFileContent(Buffer.from('{"ok":true}', 'utf8'), 'application/json')).toBe(
+      true
+    );
+    expect(isAllowedChatFileContent(Buffer.from('{not-json}', 'utf8'), 'application/json')).toBe(
+      false
+    );
   });
 });

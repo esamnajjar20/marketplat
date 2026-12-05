@@ -13,7 +13,9 @@ import { hidePublicEntities } from '../../src/shared/cache/publicListCache';
 import { viewsBuffer } from '../../src/shared/buffers/viewsBuffer';
 
 jest.mock('../../src/modules/services/service-listings/service-listings.repository');
-jest.mock('../../src/shared/buffers/viewsBuffer', () => ({ viewsBuffer: { increment: jest.fn().mockResolvedValue(true) } }));
+jest.mock('../../src/shared/buffers/viewsBuffer', () => ({
+  viewsBuffer: { increment: jest.fn().mockResolvedValue(true) },
+}));
 jest.mock('../../src/modules/services/service-providers/service-providers.repository');
 jest.mock('../../src/modules/services/service-categories/service-categories.repository');
 jest.mock('../../src/modules/services/service-types/service-types.repository');
@@ -117,7 +119,11 @@ describe('serviceListingsService — additional coverage', () => {
       (serviceCategoriesRepository.findById as jest.Mock).mockResolvedValue(null);
 
       await expect(
-        serviceListingsService.createServiceListing('user-1', { categoryId: 'missing' } as any, oneFile)
+        serviceListingsService.createServiceListing(
+          'user-1',
+          { categoryId: 'missing' } as any,
+          oneFile
+        )
       ).rejects.toThrow('Invalid or inactive service category.');
     });
 
@@ -128,7 +134,11 @@ describe('serviceListingsService — additional coverage', () => {
       });
 
       await expect(
-        serviceListingsService.createServiceListing('user-1', { categoryId: 'cat-1' } as any, oneFile)
+        serviceListingsService.createServiceListing(
+          'user-1',
+          { categoryId: 'cat-1' } as any,
+          oneFile
+        )
       ).rejects.toThrow('Invalid or inactive service category.');
     });
 
@@ -149,7 +159,9 @@ describe('serviceListingsService — additional coverage', () => {
       createOutboxEvent = jest.fn().mockResolvedValue({});
       const tx = {
         serviceProviderServiceType: { upsert: jest.fn().mockResolvedValue({}) },
-        $queryRaw: jest.fn().mockResolvedValue([{ snapshotAt: new Date('2026-12-02T00:00:00.000Z') }]),
+        $queryRaw: jest
+          .fn()
+          .mockResolvedValue([{ snapshotAt: new Date('2026-12-02T00:00:00.000Z') }]),
         outboxEvent: { create: createOutboxEvent },
       };
       jest.spyOn(prisma, '$transaction').mockImplementation(async (cb: any) => cb(tx) as any);
@@ -162,13 +174,15 @@ describe('serviceListingsService — additional coverage', () => {
       );
 
       expect(result).toEqual(mockListing);
-      expect(createOutboxEvent).toHaveBeenCalledWith(expect.objectContaining({
-        data: expect.objectContaining({
-          eventType: 'SAVED_SEARCH_MATCH_SCAN',
-          aggregateType: 'SERVICE_LISTING',
-          aggregateId: mockListing.id,
-        }),
-      }));
+      expect(createOutboxEvent).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            eventType: 'SAVED_SEARCH_MATCH_SCAN',
+            aggregateType: 'SERVICE_LISTING',
+            aggregateId: mockListing.id,
+          }),
+        })
+      );
       expect(uploadImage).toHaveBeenCalledTimes(10);
     });
 
@@ -176,7 +190,10 @@ describe('serviceListingsService — additional coverage', () => {
       (serviceCategoriesRepository.findById as jest.Mock).mockResolvedValue(mockCategory);
       const files = [{ buffer: Buffer.from('x') }] as any;
       (uploadImage as jest.Mock).mockResolvedValue({ url: 'http://img', publicId: 'pub-1' });
-      jest.spyOn(prisma, '$transaction').mockImplementation().mockRejectedValue(new Error('DB write failed') as any);
+      jest
+        .spyOn(prisma, '$transaction')
+        .mockImplementation()
+        .mockRejectedValue(new Error('DB write failed') as any);
       (deleteMedia as jest.Mock).mockResolvedValue(undefined);
 
       await expect(
@@ -191,7 +208,10 @@ describe('serviceListingsService — additional coverage', () => {
       (serviceCategoriesRepository.findById as jest.Mock).mockResolvedValue(mockCategory);
       const files = [{ buffer: Buffer.from('x') }] as any;
       (uploadImage as jest.Mock).mockResolvedValue({ url: 'http://img', publicId: 'pub-1' });
-      jest.spyOn(prisma, '$transaction').mockImplementation().mockRejectedValue(new Error('DB write failed') as any);
+      jest
+        .spyOn(prisma, '$transaction')
+        .mockImplementation()
+        .mockRejectedValue(new Error('DB write failed') as any);
       (deleteMedia as jest.Mock).mockRejectedValue(new Error('cloudinary also down'));
 
       await expect(
@@ -201,11 +221,7 @@ describe('serviceListingsService — additional coverage', () => {
 
     it('rejects creation with no images because public listings require a service image', async () => {
       await expect(
-        serviceListingsService.createServiceListing(
-          'user-1',
-          { categoryId: 'cat-1' } as any,
-          []
-        )
+        serviceListingsService.createServiceListing('user-1', { categoryId: 'cat-1' } as any, [])
       ).rejects.toThrow('At least one service image is required.');
       expect(uploadImage).not.toHaveBeenCalled();
       expect(serviceListingsRepository.create).not.toHaveBeenCalled();
@@ -266,7 +282,10 @@ describe('serviceListingsService — additional coverage', () => {
     });
 
     it('returns an empty result set with correct pagination meta', async () => {
-      (serviceListingsRepository.findMany as jest.Mock).mockResolvedValue({ listings: [], total: 0 });
+      (serviceListingsRepository.findMany as jest.Mock).mockResolvedValue({
+        listings: [],
+        total: 0,
+      });
 
       const result = await serviceListingsService.getServiceListings({ page: 5, limit: 10 } as any);
 
@@ -385,7 +404,9 @@ describe('serviceListingsService — additional coverage', () => {
     const mockDeleteTx = (openRequests = 0) => {
       const tx = {
         serviceRequest: { count: jest.fn().mockResolvedValue(openRequests) },
-        serviceListing: { update: jest.fn().mockResolvedValue({ ...mockListing, status: 'DELETED' }) },
+        serviceListing: {
+          update: jest.fn().mockResolvedValue({ ...mockListing, status: 'DELETED' }),
+        },
       };
       jest.spyOn(prisma, '$transaction').mockImplementation(async (cb: any) => cb(tx) as any);
       return tx;

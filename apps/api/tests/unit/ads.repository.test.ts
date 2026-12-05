@@ -1,4 +1,7 @@
-import { adsRepository, adPublicDetailWithRelations } from '../../src/modules/classifieds/ads/ads.repository';
+import {
+  adsRepository,
+  adPublicDetailWithRelations,
+} from '../../src/modules/classifieds/ads/ads.repository';
 import { prisma } from '../../src/config/prisma';
 import { AdStatus } from '@prisma/client';
 
@@ -28,7 +31,12 @@ describe('adsRepository', () => {
 
   describe('create', () => {
     it('creates an ad with userId, images, and sellerProfileId merged in', async () => {
-      const data = { title: 'Bike', description: 'A nice bike, barely used', city: 'Gaza', isNegotiable: false } as any;
+      const data = {
+        title: 'Bike',
+        description: 'A nice bike, barely used',
+        city: 'Gaza',
+        isNegotiable: false,
+      } as any;
       (prisma.ad.create as jest.Mock).mockResolvedValue({ id: adId });
 
       await adsRepository.create(userId, data, ['https://example.com/1.jpg'], 'seller-profile-1');
@@ -63,7 +71,10 @@ describe('adsRepository', () => {
       await adsRepository.findMany({});
 
       expect(prisma.ad.findMany).toHaveBeenCalledWith({
-        where: expect.objectContaining({ status: AdStatus.ACTIVE, sellerProfile: { suspended: false, user: { isActive: true } } }),
+        where: expect.objectContaining({
+          status: AdStatus.ACTIVE,
+          sellerProfile: { suspended: false, user: { isActive: true } },
+        }),
         select: expect.any(Object),
         orderBy: [{ isPinned: 'desc' }, { isFeatured: 'desc' }, { createdAt: 'desc' }],
         skip: 0,
@@ -116,7 +127,11 @@ describe('adsRepository', () => {
 
       expect(prisma.ad.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: expect.objectContaining({ status: AdStatus.ACTIVE, price: { gte: 10 }, sellerProfile: { suspended: false, user: { isActive: true } } }),
+          where: expect.objectContaining({
+            status: AdStatus.ACTIVE,
+            price: { gte: 10 },
+            sellerProfile: { suspended: false, user: { isActive: true } },
+          }),
         })
       );
     });
@@ -140,7 +155,9 @@ describe('adsRepository', () => {
 
       await adsRepository.findMany({ page: 3, limit: 10 });
 
-      expect(prisma.ad.findMany).toHaveBeenCalledWith(expect.objectContaining({ skip: 20, take: 10 }));
+      expect(prisma.ad.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({ skip: 20, take: 10 })
+      );
     });
 
     it('applies isFeatured filter when provided (FIX FEAT-06)', async () => {
@@ -151,7 +168,11 @@ describe('adsRepository', () => {
 
       expect(prisma.ad.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: expect.objectContaining({ status: AdStatus.ACTIVE, isFeatured: true, sellerProfile: { suspended: false, user: { isActive: true } } }),
+          where: expect.objectContaining({
+            status: AdStatus.ACTIVE,
+            isFeatured: true,
+            sellerProfile: { suspended: false, user: { isActive: true } },
+          }),
         })
       );
     });
@@ -198,7 +219,9 @@ describe('adsRepository', () => {
     });
 
     it('returns an empty result without calling findMany when no rows match the search', async () => {
-      (prisma.$queryRaw as jest.Mock).mockResolvedValueOnce([]).mockResolvedValueOnce([{ count: 0n }]);
+      (prisma.$queryRaw as jest.Mock)
+        .mockResolvedValueOnce([])
+        .mockResolvedValueOnce([{ count: 0n }]);
 
       const result = await adsRepository.findMany({ search: 'nonexistent' });
 
@@ -227,7 +250,9 @@ describe('adsRepository', () => {
     });
 
     it('takes the search branch (raw SQL) even when other filters are also present', async () => {
-      (prisma.$queryRaw as jest.Mock).mockResolvedValueOnce([]).mockResolvedValueOnce([{ count: 0n }]);
+      (prisma.$queryRaw as jest.Mock)
+        .mockResolvedValueOnce([])
+        .mockResolvedValueOnce([{ count: 0n }]);
 
       await adsRepository.findMany({ search: 'bicycle', city: 'Gaza', minPrice: 5, maxPrice: 50 });
 
@@ -248,24 +273,31 @@ describe('adsRepository', () => {
     // client singleton is), so Prisma.sql/Prisma.join run unmocked.
     it('wraps the tsvector column expression and the search term itself in arabic_normalize(), matching ads_search_idx', async () => {
       let capturedSql = '';
-      (prisma.$queryRaw as jest.Mock).mockImplementationOnce((strings: TemplateStringsArray, ...values: unknown[]) => {
-        // whereSql is the one Prisma.Sql value here that actually
-        // carries the tsvector/tsquery expression — sortColumn (also a
-        // Prisma.Sql, via Prisma.raw) never contains 'arabic_normalize',
-        // so matching on that substring unambiguously picks out whereSql
-        // regardless of the two values' call order.
-        const whereSql = values.find(
-          (v): v is { sql: string } =>
-            typeof v === 'object' && v !== null && 'sql' in v && (v as { sql: string }).sql.includes('arabic_normalize')
-        );
-        capturedSql = whereSql?.sql ?? '';
-        return Promise.resolve([]);
-      });
+      (prisma.$queryRaw as jest.Mock).mockImplementationOnce(
+        (strings: TemplateStringsArray, ...values: unknown[]) => {
+          // whereSql is the one Prisma.Sql value here that actually
+          // carries the tsvector/tsquery expression — sortColumn (also a
+          // Prisma.Sql, via Prisma.raw) never contains 'arabic_normalize',
+          // so matching on that substring unambiguously picks out whereSql
+          // regardless of the two values' call order.
+          const whereSql = values.find(
+            (v): v is { sql: string } =>
+              typeof v === 'object' &&
+              v !== null &&
+              'sql' in v &&
+              (v as { sql: string }).sql.includes('arabic_normalize')
+          );
+          capturedSql = whereSql?.sql ?? '';
+          return Promise.resolve([]);
+        }
+      );
       (prisma.$queryRaw as jest.Mock).mockResolvedValueOnce([{ count: 0n }]);
 
       await adsRepository.findMany({ search: 'أحمد' });
 
-      const columnWraps = (capturedSql.match(/to_tsvector\('simple', arabic_normalize\(coalesce\(/g) ?? []).length;
+      const columnWraps = (
+        capturedSql.match(/to_tsvector\('simple', arabic_normalize\(coalesce\(/g) ?? []
+      ).length;
       expect(columnWraps).toBe(2); // title + description
 
       expect(capturedSql).toContain("to_tsquery('simple', arabic_normalize(");
@@ -279,14 +311,19 @@ describe('adsRepository', () => {
     // excludes them the same way.
     it('excludes ads from suspended sellers (and legacy ads with no seller profile)', async () => {
       let capturedSql = '';
-      (prisma.$queryRaw as jest.Mock).mockImplementationOnce((strings: TemplateStringsArray, ...values: unknown[]) => {
-        const whereSql = values.find(
-          (v): v is { sql: string } =>
-            typeof v === 'object' && v !== null && 'sql' in v && (v as { sql: string }).sql.includes('seller_profiles')
-        );
-        capturedSql = whereSql?.sql ?? '';
-        return Promise.resolve([]);
-      });
+      (prisma.$queryRaw as jest.Mock).mockImplementationOnce(
+        (strings: TemplateStringsArray, ...values: unknown[]) => {
+          const whereSql = values.find(
+            (v): v is { sql: string } =>
+              typeof v === 'object' &&
+              v !== null &&
+              'sql' in v &&
+              (v as { sql: string }).sql.includes('seller_profiles')
+          );
+          capturedSql = whereSql?.sql ?? '';
+          return Promise.resolve([]);
+        }
+      );
       (prisma.$queryRaw as jest.Mock).mockResolvedValueOnce([{ count: 0n }]);
 
       await adsRepository.findMany({ search: 'bicycle' });
@@ -301,7 +338,10 @@ describe('adsRepository', () => {
     it('queries by id with full relations included', async () => {
       (prisma.ad.findUnique as jest.Mock).mockResolvedValue(null);
       await adsRepository.findById(adId);
-      expect(prisma.ad.findUnique).toHaveBeenCalledWith({ where: { id: adId }, include: expect.any(Object) });
+      expect(prisma.ad.findUnique).toHaveBeenCalledWith({
+        where: { id: adId },
+        include: expect.any(Object),
+      });
     });
   });
 
@@ -359,7 +399,9 @@ describe('adsRepository', () => {
 
       await adsRepository.findManyByUserId(userId, { page: 2, limit: 5 });
 
-      expect(prisma.ad.findMany).toHaveBeenCalledWith(expect.objectContaining({ skip: 5, take: 5 }));
+      expect(prisma.ad.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({ skip: 5, take: 5 })
+      );
     });
   });
 
@@ -377,9 +419,19 @@ describe('adsRepository', () => {
 
     it('defaults to zeros when there is no row or views are null', async () => {
       row([]);
-      expect(await adsRepository.getStatsByUserId(userId)).toEqual({ activeAds: 0, soldAds: 0, totalAds: 0, totalViews: 0 });
+      expect(await adsRepository.getStatsByUserId(userId)).toEqual({
+        activeAds: 0,
+        soldAds: 0,
+        totalAds: 0,
+        totalViews: 0,
+      });
       row([{ activeAds: BigInt(0), soldAds: BigInt(1), totalViews: null }]);
-      expect(await adsRepository.getStatsByUserId(userId)).toEqual({ activeAds: 0, soldAds: 1, totalAds: 0, totalViews: 0 });
+      expect(await adsRepository.getStatsByUserId(userId)).toEqual({
+        activeAds: 0,
+        soldAds: 1,
+        totalAds: 0,
+        totalViews: 0,
+      });
     });
 
     it('casts enum literals and excludes DELETED ads, scoped to the user', async () => {
@@ -387,9 +439,9 @@ describe('adsRepository', () => {
       await adsRepository.getStatsByUserId(userId);
       const call = (prisma.$queryRaw as jest.Mock).mock.calls[0];
       const sql = (call[0] as TemplateStringsArray).join('?');
-      expect(sql).toContain("'ACTIVE'::\"AdStatus\"");
-      expect(sql).toContain("'SOLD'::\"AdStatus\"");
-      expect(sql).toContain("<> 'DELETED'::\"AdStatus\"");
+      expect(sql).toContain('\'ACTIVE\'::"AdStatus"');
+      expect(sql).toContain('\'SOLD\'::"AdStatus"');
+      expect(sql).toContain('<> \'DELETED\'::"AdStatus"');
       expect(call.slice(1)).toEqual([userId]);
     });
   });
@@ -408,7 +460,12 @@ describe('adsRepository', () => {
             {
               OR: [
                 { storeId: null },
-                { store: { status: 'ACTIVE', sellerProfile: { suspended: false, user: { isActive: true } } } },
+                {
+                  store: {
+                    status: 'ACTIVE',
+                    sellerProfile: { suspended: false, user: { isActive: true } },
+                  },
+                },
               ],
             },
           ],
@@ -430,7 +487,9 @@ describe('adsRepository', () => {
       await adsRepository.findRelated(adId, 'cat-1', 'Gaza');
       expect(prisma.ad.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: expect.objectContaining({ sellerProfile: { suspended: false, user: { isActive: true } } }),
+          where: expect.objectContaining({
+            sellerProfile: { suspended: false, user: { isActive: true } },
+          }),
         })
       );
     });
@@ -487,7 +546,11 @@ describe('adsRepository', () => {
 
       await adsRepository.addImages(adId, ['https://example.com/new.jpg'], 5);
 
-      expect(prisma.$executeRawUnsafe).toHaveBeenCalledWith(expect.stringContaining('LIMIT 5'), adId, 'https://example.com/new.jpg');
+      expect(prisma.$executeRawUnsafe).toHaveBeenCalledWith(
+        expect.stringContaining('LIMIT 5'),
+        adId,
+        'https://example.com/new.jpg'
+      );
     });
   });
 

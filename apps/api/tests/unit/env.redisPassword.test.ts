@@ -59,7 +59,7 @@ describe('config/env — REDIS_PASSWORD production requirement', () => {
     // misconfigured re-import does not kill the rest of the suite.
     // Outside test runners it still process.exit(1).
     await expect(import('../../src/config/env')).rejects.toThrow(
-      /Invalid environment variables.*REDIS_PASSWORD/,
+      /Invalid environment variables.*REDIS_PASSWORD/
     );
   });
 
@@ -78,7 +78,7 @@ describe('config/env — REDIS_PASSWORD production requirement', () => {
     jest.resetModules();
 
     await expect(import('../../src/config/env')).rejects.toThrow(
-      /Invalid environment variables.*REDIS_PASSWORD/,
+      /Invalid environment variables.*REDIS_PASSWORD/
     );
   });
 
@@ -90,7 +90,7 @@ describe('config/env — REDIS_PASSWORD production requirement', () => {
     jest.resetModules();
 
     await expect(import('../../src/config/env')).rejects.toThrow(
-      /Invalid environment variables.*JWT_SECRET/,
+      /Invalid environment variables.*JWT_SECRET/
     );
   });
 
@@ -102,7 +102,7 @@ describe('config/env — REDIS_PASSWORD production requirement', () => {
     jest.resetModules();
 
     await expect(import('../../src/config/env')).rejects.toThrow(
-      /Invalid environment variables.*JWT_REFRESH_SECRET/,
+      /Invalid environment variables.*JWT_REFRESH_SECRET/
     );
   });
 
@@ -178,7 +178,7 @@ describe('config/env — CLOUDINARY_* production requirement', () => {
     jest.resetModules();
 
     await expect(import('../../src/config/env')).rejects.toThrow(
-      /Invalid environment variables.*CLOUDINARY_CLOUD_NAME/,
+      /Invalid environment variables.*CLOUDINARY_CLOUD_NAME/
     );
   });
 
@@ -190,7 +190,7 @@ describe('config/env — CLOUDINARY_* production requirement', () => {
     jest.resetModules();
 
     await expect(import('../../src/config/env')).rejects.toThrow(
-      /Invalid environment variables.*CLOUDINARY_CLOUD_NAME/,
+      /Invalid environment variables.*CLOUDINARY_CLOUD_NAME/
     );
   });
 
@@ -214,7 +214,7 @@ describe('config/env — CLOUDINARY_* production requirement', () => {
     jest.resetModules();
 
     await expect(import('../../src/config/env')).rejects.toThrow(
-      /Invalid environment variables.*CLOUDINARY_CLOUD_NAME/,
+      /Invalid environment variables.*CLOUDINARY_CLOUD_NAME/
     );
   });
 

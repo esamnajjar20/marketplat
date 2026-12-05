@@ -258,7 +258,13 @@ export const userCache = {
           const genBefore = currentGen(userId);
           const user = await prisma.user.findUnique({
             where: { id: userId },
-            select: { id: true, role: true, isActive: true, emailVerified: true, needsProfileCompletion: true },
+            select: {
+              id: true,
+              role: true,
+              isActive: true,
+              emailVerified: true,
+              needsProfileCompletion: true,
+            },
           });
           if (!user) return null;
 

@@ -79,7 +79,10 @@ describe('service-reviews.validation', () => {
   describe('getServiceReviewsSchema', () => {
     it('accepts a valid sellerProfileId with no query params', () => {
       expect(() =>
-        getServiceReviewsSchema.parse({ params: { sellerProfileId: 'seller-profile-1' }, query: {} })
+        getServiceReviewsSchema.parse({
+          params: { sellerProfileId: 'seller-profile-1' },
+          query: {},
+        })
       ).not.toThrow();
     });
 

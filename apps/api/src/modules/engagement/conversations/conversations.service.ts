@@ -36,7 +36,9 @@ const assertParty = (conversation: Conversation, userId: string): void => {
   }
 };
 
-type UserConversation = NonNullable<Awaited<ReturnType<typeof conversationsRepository.findByIdForUser>>>;
+type UserConversation = NonNullable<
+  Awaited<ReturnType<typeof conversationsRepository.findByIdForUser>>
+>;
 
 /** Resolve a conversation through the caller's per-user inbox state. A soft-deleted
  * conversation is not an active resource until that user explicitly starts it again
@@ -107,9 +109,17 @@ const redactIfDeleted = (message: Message): Message =>
  * concurrent delete or an idempotent replay of a message sent earlier. */
 const redactMessageForResponse = (message: Message): MessageWithReply => {
   const safeMessage = redactIfDeleted(message);
-  const reply = (message as Message & {
-    replyToMessage?: { id: string; senderId: string; body: string; deletedAt: Date | null; createdAt: Date } | null;
-  }).replyToMessage;
+  const reply = (
+    message as Message & {
+      replyToMessage?: {
+        id: string;
+        senderId: string;
+        body: string;
+        deletedAt: Date | null;
+        createdAt: Date;
+      } | null;
+    }
+  ).replyToMessage;
   if (!reply) return safeMessage;
   return {
     ...safeMessage,
@@ -248,7 +258,9 @@ export const conversationsService = {
       };
     }
 
-    const conversation = await conversationsRepository.findOrCreate(buyerId, sellerId, { listingContext });
+    const conversation = await conversationsRepository.findOrCreate(buyerId, sellerId, {
+      listingContext,
+    });
     return reopenConversationForUser(conversation, buyerId);
   },
 
@@ -497,11 +509,18 @@ export const conversationsService = {
               const existing = await messagesRepository.findBySenderAndOperationId(userId, opId);
               if (existing) {
                 if (existing.conversationId !== conversationId) {
-                  throw new ConflictError('Offline operation id already used', 'OFFLINE_OP_ID_CONFLICT');
+                  throw new ConflictError(
+                    'Offline operation id already used',
+                    'OFFLINE_OP_ID_CONFLICT'
+                  );
                 }
                 // PostgreSQL is authoritative if Redis contains an old id.
                 if (existing.id !== existingVal) {
-                  try { await cacheRedis.set(cacheKey, existing.id, 'EX', MSG_OP_TTL_SEC); } catch { /* best effort */ }
+                  try {
+                    await cacheRedis.set(cacheKey, existing.id, 'EX', MSG_OP_TTL_SEC);
+                  } catch {
+                    /* best effort */
+                  }
                 }
                 return redactMessageForResponse(existing);
               }
@@ -533,10 +552,17 @@ export const conversationsService = {
               const existing = await messagesRepository.findBySenderAndOperationId(userId, opId);
               if (existing) {
                 if (existing.conversationId !== conversationId) {
-                  throw new ConflictError('Offline operation id already used', 'OFFLINE_OP_ID_CONFLICT');
+                  throw new ConflictError(
+                    'Offline operation id already used',
+                    'OFFLINE_OP_ID_CONFLICT'
+                  );
                 }
                 if (existing.id !== finalVal) {
-                  try { await cacheRedis.set(cacheKey, existing.id, 'EX', MSG_OP_TTL_SEC); } catch { /* best effort */ }
+                  try {
+                    await cacheRedis.set(cacheKey, existing.id, 'EX', MSG_OP_TTL_SEC);
+                  } catch {
+                    /* best effort */
+                  }
                 }
                 return redactMessageForResponse(existing);
               }
@@ -580,7 +606,11 @@ export const conversationsService = {
     let replyToMessageId = input.replyToMessageId?.trim() || null;
     if (replyToMessageId && replyToMessageId.length > 128) {
       if (claimedOpKey) {
-        try { await cacheRedis.del(claimedOpKey); } catch { /* best effort */ }
+        try {
+          await cacheRedis.del(claimedOpKey);
+        } catch {
+          /* best effort */
+        }
       }
       throw new BadRequestError('Reply target is not valid.', 'INVALID_REPLY_TARGET');
     }
@@ -588,7 +618,10 @@ export const conversationsService = {
       try {
         const source = await messagesRepository.findById(replyToMessageId);
         if (!source || source.conversationId !== conversationId) {
-          throw new BadRequestError('Reply target is not available in this conversation.', 'INVALID_REPLY_TARGET');
+          throw new BadRequestError(
+            'Reply target is not available in this conversation.',
+            'INVALID_REPLY_TARGET'
+          );
         }
         // The quoted message was deleted after the person chose to reply (for
         // example while an offline-queued reply waited to sync). Retrying can
@@ -599,7 +632,11 @@ export const conversationsService = {
         // A failed lookup must release the Redis claim too; otherwise this
         // operation id could remain stuck in `pending` for the full TTL.
         if (claimedOpKey) {
-          try { await cacheRedis.del(claimedOpKey); } catch { /* best effort */ }
+          try {
+            await cacheRedis.del(claimedOpKey);
+          } catch {
+            /* best effort */
+          }
         }
         throw error;
       }
@@ -617,7 +654,7 @@ export const conversationsService = {
         audioUrl,
         file,
         opId,
-        replyToMessageId,
+        replyToMessageId
       );
     } catch (err) {
       // The composite unique index is the final race-proof boundary. If two
@@ -691,13 +728,40 @@ export const conversationsService = {
       readAt: message.readAt ? message.readAt.toISOString() : null,
       deletedAt: message.deletedAt ? message.deletedAt.toISOString() : null,
       createdAt: message.createdAt.toISOString(),
-      replyToMessage: (message as Message & { replyToMessage?: { id: string; senderId: string; body: string; deletedAt: Date | null; createdAt: Date } | null }).replyToMessage
+      replyToMessage: (
+        message as Message & {
+          replyToMessage?: {
+            id: string;
+            senderId: string;
+            body: string;
+            deletedAt: Date | null;
+            createdAt: Date;
+          } | null;
+        }
+      ).replyToMessage
         ? (() => {
-            const reply = (message as Message & { replyToMessage: { id: string; senderId: string; body: string; deletedAt: Date | null; createdAt: Date } | null }).replyToMessage!;
-            return { id: reply.id, senderId: reply.senderId, body: reply.deletedAt ? '' : reply.body, deletedAt: reply.deletedAt?.toISOString() ?? null, createdAt: reply.createdAt.toISOString() };
+            const reply = (
+              message as Message & {
+                replyToMessage: {
+                  id: string;
+                  senderId: string;
+                  body: string;
+                  deletedAt: Date | null;
+                  createdAt: Date;
+                } | null;
+              }
+            ).replyToMessage!;
+            return {
+              id: reply.id,
+              senderId: reply.senderId,
+              body: reply.deletedAt ? '' : reply.body,
+              deletedAt: reply.deletedAt?.toISOString() ?? null,
+              createdAt: reply.createdAt.toISOString(),
+            };
           })()
         : null,
-      replyToMessageId: (message as Message & { replyToMessageId?: string | null }).replyToMessageId ?? null,
+      replyToMessageId:
+        (message as Message & { replyToMessageId?: string | null }).replyToMessageId ?? null,
     };
     void publishNotificationEvent(recipient.id, {
       type: 'message:new',
@@ -923,7 +987,7 @@ export const conversationsService = {
     conversationId: string,
     messageId: string,
     emoji: string,
-    active: boolean,
+    active: boolean
   ): Promise<{ emoji: string; count: number; reactedByMe: boolean }> => {
     const conversation = await requireActiveConversation(conversationId, userId);
     const message = await messagesRepository.findById(messageId);
@@ -939,14 +1003,19 @@ export const conversationsService = {
       messageId,
       emoji,
       count,
-      reactedByMe: reactions.some(reaction => reaction.emoji === emoji && reaction.userId === recipientId),
+      reactedByMe: reactions.some(
+        reaction => reaction.emoji === emoji && reaction.userId === recipientId
+      ),
     });
     void Promise.all([
       publishNotificationEvent(conversation.buyerId, eventFor(conversation.buyerId)),
       publishNotificationEvent(conversation.sellerId, eventFor(conversation.sellerId)),
-    ]).catch(error => reportBackgroundFailure(
-      'apps/api/src/modules/engagement/conversations/conversations.service.ts', error,
-    ));
+    ]).catch(error =>
+      reportBackgroundFailure(
+        'apps/api/src/modules/engagement/conversations/conversations.service.ts',
+        error
+      )
+    );
     // Return the caller's own view so clients can update immediately without
     // depending on the realtime stream being connected.
     const { emoji: reactedEmoji, count: reactionCount, reactedByMe } = eventFor(userId);
@@ -1018,25 +1087,37 @@ export const conversationsService = {
         const raw = message as Message & {
           pin?: unknown;
           stars?: unknown[];
-          replyToMessage?: { id: string; senderId: string; body: string; deletedAt: Date | null; createdAt: Date } | null;
+          replyToMessage?: {
+            id: string;
+            senderId: string;
+            body: string;
+            deletedAt: Date | null;
+            createdAt: Date;
+          } | null;
           reactions?: Array<{ userId: string; emoji: string }>;
         };
         const grouped = new Map<string, { emoji: string; count: number; reactedByMe: boolean }>();
         for (const reaction of raw.reactions ?? []) {
-          const current = grouped.get(reaction.emoji) ?? { emoji: reaction.emoji, count: 0, reactedByMe: false };
+          const current = grouped.get(reaction.emoji) ?? {
+            emoji: reaction.emoji,
+            count: 0,
+            reactedByMe: false,
+          };
           current.count += 1;
           if (reaction.userId === userId) current.reactedByMe = true;
           grouped.set(reaction.emoji, current);
         }
         return {
           ...redactIfDeleted(message),
-          replyToMessage: raw.replyToMessage ? {
-            id: raw.replyToMessage.id,
-            senderId: raw.replyToMessage.senderId,
-            body: raw.replyToMessage.deletedAt ? '' : raw.replyToMessage.body,
-            deletedAt: raw.replyToMessage.deletedAt?.toISOString() ?? null,
-            createdAt: raw.replyToMessage.createdAt.toISOString(),
-          } : null,
+          replyToMessage: raw.replyToMessage
+            ? {
+                id: raw.replyToMessage.id,
+                senderId: raw.replyToMessage.senderId,
+                body: raw.replyToMessage.deletedAt ? '' : raw.replyToMessage.body,
+                deletedAt: raw.replyToMessage.deletedAt?.toISOString() ?? null,
+                createdAt: raw.replyToMessage.createdAt.toISOString(),
+              }
+            : null,
           reactions: message.deletedAt ? [] : [...grouped.values()],
           isPinned: Boolean(raw.pin),
           isStarredByMe: Array.isArray(raw.stars) && raw.stars.length > 0,

@@ -211,7 +211,8 @@ const reconcileInstallmentsAfterPaymentChange = async (
         data: {
           paidAmount: nextPaid,
           status: installmentStatusFor(Number(installment.amount), nextPaid, installment.dueDate),
-          paidAt: nextPaid >= Number(installment.amount) ? (installment.paidAt ?? new Date()) : null,
+          paidAt:
+            nextPaid >= Number(installment.amount) ? (installment.paidAt ?? new Date()) : null,
         },
       });
     }
@@ -688,19 +689,21 @@ export const salesService = {
     // totals, returns and margins keep summing to the sale total.
     let appliedCoupon: { id: string; code: string; discount: number } | null = null;
     if (input.couponCode) {
-      if (!pos)
-        throw new BadRequestError('Coupons apply to POS carts only.', 'COUPON_POS_ONLY');
+      if (!pos) throw new BadRequestError('Coupons apply to POS carts only.', 'COUPON_POS_ONLY');
       const resolved = await couponsService.resolve(pos.storeId, input.couponCode, pos.total);
       applyCartDiscount(pos, resolved.discount);
-      appliedCoupon = { id: resolved.coupon.id, code: resolved.coupon.code, discount: resolved.discount };
+      appliedCoupon = {
+        id: resolved.coupon.id,
+        code: resolved.coupon.code,
+        discount: resolved.discount,
+      };
     }
     // Loyalty redemption: POS carts only, applied after the coupon. The balance itself
     // is verified under the customer row lock inside the transaction.
     let redeemedPoints = 0;
     let loyaltyDiscount = 0;
     if (input.redeemPoints) {
-      if (!pos)
-        throw new BadRequestError('Points apply to POS carts only.', 'LOYALTY_POS_ONLY');
+      if (!pos) throw new BadRequestError('Points apply to POS carts only.', 'LOYALTY_POS_ONLY');
       loyaltyDiscount = loyaltyPointsValue(input.redeemPoints);
       if (loyaltyDiscount > pos.total)
         throw new BadRequestError('Points exceed the cart total.', 'LOYALTY_EXCEEDS_TOTAL');
@@ -723,7 +726,10 @@ export const salesService = {
         const customer = await resolveCustomer(tx, userId, input);
         if (redeemedPoints) {
           if (!customer)
-            throw new BadRequestError('Redeeming points needs a customer.', 'LOYALTY_CUSTOMER_REQUIRED');
+            throw new BadRequestError(
+              'Redeeming points needs a customer.',
+              'LOYALTY_CUSTOMER_REQUIRED'
+            );
           const locked = await tx.$queryRaw<Array<{ loyaltyPoints: number }>>(
             Prisma.sql`SELECT "loyaltyPoints" FROM "sales_customers" WHERE "id" = ${customer.id} FOR UPDATE`
           );
@@ -765,9 +771,7 @@ export const salesService = {
                 couponDiscount: appliedCoupon.discount,
               }
             : {}),
-          ...(redeemedPoints
-            ? { loyaltyPointsRedeemed: redeemedPoints, loyaltyDiscount }
-            : {}),
+          ...(redeemedPoints ? { loyaltyPointsRedeemed: redeemedPoints, loyaltyDiscount } : {}),
           ...(entity.storeId ? { store: { connect: { id: entity.storeId } } } : {}),
           ...(customer ? { customer: { connect: { id: customer.id } } } : {}),
           ...(input.serviceRequestId
@@ -1040,7 +1044,8 @@ export const salesService = {
             'SALE_EDIT_HAS_RETURNS'
           );
         if (
-          roundMoney(Number(item.unitPrice) * item.quantity) !== roundMoney(Number(item.lineTotal)) ||
+          roundMoney(Number(item.unitPrice) * item.quantity) !==
+            roundMoney(Number(item.lineTotal)) ||
           roundMoney(Number(item.lineTotal)) !== totalPrice
         )
           throw new BadRequestError(
@@ -1077,7 +1082,10 @@ export const salesService = {
           if (product.stockQuantity !== null) {
             const next = product.stockQuantity - delta;
             if (next < 0)
-              throw new BadRequestError('Insufficient stock for this product.', 'INSUFFICIENT_STOCK');
+              throw new BadRequestError(
+                'Insufficient stock for this product.',
+                'INSUFFICIENT_STOCK'
+              );
             await tx.stockMovement.create({
               data: {
                 productId: product.id,
@@ -1553,7 +1561,12 @@ export const salesService = {
       throw error;
     }
   },
-  removeReturn: async (userId: string, saleId: string, returnId: string, input: RemoveReturnInput) => {
+  removeReturn: async (
+    userId: string,
+    saleId: string,
+    returnId: string,
+    input: RemoveReturnInput
+  ) => {
     await salesService.getById(userId, saleId); // authorization before entering the transaction
     return prisma.$transaction(async tx => {
       const sale = await lockSaleForUpdate(tx, saleId);
@@ -1628,7 +1641,11 @@ export const salesService = {
     });
   },
 
-  scheduleInstallments: async (userId: string, saleId: string, input: ScheduleInstallmentsInput) => {
+  scheduleInstallments: async (
+    userId: string,
+    saleId: string,
+    input: ScheduleInstallmentsInput
+  ) => {
     await salesService.getById(userId, saleId); // authorization before entering the transaction
     return prisma.$transaction(async tx => {
       const sale = await lockSaleForUpdate(tx, saleId);

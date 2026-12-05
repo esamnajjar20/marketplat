@@ -90,7 +90,10 @@ export const bulkPriceSchema = z.object({
       productIds: z.array(z.string().min(1)).min(1).max(250),
       mode: z.enum(['PERCENT', 'AMOUNT']),
       // Signed: +10 raises, -10 lowers (percent or currency units).
-      value: z.number().finite().refine(v => v !== 0, { message: 'value must not be 0' }),
+      value: z
+        .number()
+        .finite()
+        .refine(v => v !== 0, { message: 'value must not be 0' }),
       dryRun: z.boolean().default(false),
     })
     .refine(v => v.mode !== 'PERCENT' || (v.value > -90 && v.value <= 500), {
@@ -145,7 +148,8 @@ export async function bulkUpdatePrices(userId: string, input: BulkPriceInput) {
       { productIds: preview.filter(row => !row.valid).map(row => row.id) }
     );
   }
-  if (input.dryRun) return { storeId: store.id, dryRun: true, updated: 0, failed: 0, items: preview, failures: [] };
+  if (input.dryRun)
+    return { storeId: store.id, dryRun: true, updated: 0, failed: 0, items: preview, failures: [] };
 
   const failures: Array<{ productId: string; message: string }> = [];
   let updated = 0;
@@ -165,5 +169,12 @@ export async function bulkUpdatePrices(userId: string, input: BulkPriceInput) {
       });
     }
   }
-  return { storeId: store.id, dryRun: false, updated, failed: failures.length, items: preview, failures };
+  return {
+    storeId: store.id,
+    dryRun: false,
+    updated,
+    failed: failures.length,
+    items: preview,
+    failures,
+  };
 }

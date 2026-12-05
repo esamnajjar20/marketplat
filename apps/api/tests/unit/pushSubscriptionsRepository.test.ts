@@ -59,7 +59,12 @@ describe('pushSubscriptionsRepository', () => {
       (prisma.pushSubscription.findFirst as jest.Mock).mockResolvedValue(row);
       await expect(pushSubscriptionsRepository.upsert(input)).resolves.toEqual(row);
       expect(prisma.pushSubscription.findFirst).toHaveBeenCalledWith({
-        where: { endpoint: input.endpoint, userId: input.userId, p256dh: input.p256dh, auth: input.auth },
+        where: {
+          endpoint: input.endpoint,
+          userId: input.userId,
+          p256dh: input.p256dh,
+          auth: input.auth,
+        },
       });
     });
 
@@ -100,7 +105,10 @@ describe('pushSubscriptionsRepository', () => {
     it('deletes by a list of endpoints, not scoped to a single user', async () => {
       (prisma.pushSubscription.deleteMany as jest.Mock).mockResolvedValue({ count: 2 });
 
-      const result = await pushSubscriptionsRepository.deleteByEndpoints(['https://a', 'https://b']);
+      const result = await pushSubscriptionsRepository.deleteByEndpoints([
+        'https://a',
+        'https://b',
+      ]);
 
       expect(prisma.pushSubscription.deleteMany).toHaveBeenCalledWith({
         where: { endpoint: { in: ['https://a', 'https://b'] } },

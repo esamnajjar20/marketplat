@@ -565,7 +565,13 @@ export const productsRepository = {
       // Products don't carry their own city — they inherit the store's,
       // same relation-filter approach service-listings.repository.ts
       // uses for provider.serviceAreaCities.
-      ...(city && { store: { status: 'ACTIVE', sellerProfile: { suspended: false, user: { isActive: true } }, city } }),
+      ...(city && {
+        store: {
+          status: 'ACTIVE',
+          sellerProfile: { suspended: false, user: { isActive: true } },
+          city,
+        },
+      }),
       ...((minPrice !== undefined || maxPrice !== undefined) && {
         price: {
           ...(minPrice !== undefined && { gte: minPrice }),

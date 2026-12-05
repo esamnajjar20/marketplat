@@ -1,4 +1,7 @@
-import { authenticate, optionalAuthenticateWithUserLookup } from '../../src/middlewares/auth.middleware';
+import {
+  authenticate,
+  optionalAuthenticateWithUserLookup,
+} from '../../src/middlewares/auth.middleware';
 import * as jwtUtils from '../../src/shared/auth/jwt';
 import { redis } from '../../src/config/redis';
 import { userCache } from '../../src/shared/cache/userCache';
@@ -37,10 +40,15 @@ describe('authenticate middleware', () => {
     jest.clearAllMocks();
     next = jest.fn();
     jest.spyOn(jwtUtils, 'verifyAccessToken').mockReturnValue({
-      userId: 'u1', sessionId: 's1', jti: 'j1',
+      userId: 'u1',
+      sessionId: 's1',
+      jti: 'j1',
     } as jwtUtils.JwtPayload);
     jest.spyOn(userCache, 'getOrFetch').mockResolvedValue({
-      id: 'u1', role: 'USER', isActive: true, needsProfileCompletion: false,
+      id: 'u1',
+      role: 'USER',
+      isActive: true,
+      needsProfileCompletion: false,
     });
     jest.spyOn(userCache, 'invalidate').mockResolvedValue(undefined);
     jest.spyOn(userCache, 'peek').mockReturnValue(null);
@@ -74,7 +82,10 @@ describe('authenticate middleware', () => {
 
   it('rejects a deactivated user', async () => {
     jest.spyOn(userCache, 'getOrFetch').mockResolvedValue({
-      id: 'u1', role: 'USER', isActive: false, needsProfileCompletion: false,
+      id: 'u1',
+      role: 'USER',
+      isActive: false,
+      needsProfileCompletion: false,
     });
     const req = { headers: { authorization: 'Bearer valid-token' } } as Request;
     await authenticate(req, res, next);
@@ -89,11 +100,20 @@ describe('authenticate middleware', () => {
   });
 
   it('attaches the role and profile state on success', async () => {
-    mockPipeline({ user: {
-      id: 'u1', role: 'ADMIN', isActive: true,
-      emailVerified: true, needsProfileCompletion: false,
-    } });
-    const req = { headers: { authorization: 'Bearer valid-token' }, method: 'GET', path: '/private' } as Request;
+    mockPipeline({
+      user: {
+        id: 'u1',
+        role: 'ADMIN',
+        isActive: true,
+        emailVerified: true,
+        needsProfileCompletion: false,
+      },
+    });
+    const req = {
+      headers: { authorization: 'Bearer valid-token' },
+      method: 'GET',
+      path: '/private',
+    } as Request;
     await authenticate(req, res, next);
     expect(req.user?.role).toBe('ADMIN');
     expect(req.user?.needsProfileCompletion).toBe(false);
@@ -102,11 +122,16 @@ describe('authenticate middleware', () => {
 
   it('blocks an incomplete profile from marketplace routes', async () => {
     jest.spyOn(userCache, 'getOrFetch').mockResolvedValue({
-      id: 'u1', role: 'USER', isActive: true, needsProfileCompletion: true,
+      id: 'u1',
+      role: 'USER',
+      isActive: true,
+      needsProfileCompletion: true,
     });
     const req = {
       headers: { authorization: 'Bearer valid-token' },
-      baseUrl: '/api/v1/ads', path: '/', method: 'POST',
+      baseUrl: '/api/v1/ads',
+      path: '/',
+      method: 'POST',
     } as Request;
     await authenticate(req, res, next);
     expect(next).toHaveBeenCalledWith(expect.any(ForbiddenError));
@@ -115,11 +140,16 @@ describe('authenticate middleware', () => {
 
   it('allows an incomplete account to update its own profile', async () => {
     jest.spyOn(userCache, 'getOrFetch').mockResolvedValue({
-      id: 'u1', role: 'USER', isActive: true, needsProfileCompletion: true,
+      id: 'u1',
+      role: 'USER',
+      isActive: true,
+      needsProfileCompletion: true,
     });
     const req = {
       headers: { authorization: 'Bearer valid-token' },
-      baseUrl: '/api/v1/users', path: '/me', method: 'PATCH',
+      baseUrl: '/api/v1/users',
+      path: '/me',
+      method: 'PATCH',
     } as Request;
     await authenticate(req, res, next);
     expect(next).toHaveBeenCalledWith();
@@ -127,7 +157,11 @@ describe('authenticate middleware', () => {
 
   it('refreshes a legacy cached user projection before applying onboarding rules', async () => {
     mockPipeline({ user: { id: 'u1', role: 'USER', isActive: true } });
-    const req = { headers: { authorization: 'Bearer valid-token' }, method: 'GET', path: '/private' } as Request;
+    const req = {
+      headers: { authorization: 'Bearer valid-token' },
+      method: 'GET',
+      path: '/private',
+    } as Request;
     await authenticate(req, res, next);
     expect(userCache.invalidate).toHaveBeenCalledWith('u1');
     expect(userCache.getOrFetch).toHaveBeenCalledWith('u1');
@@ -152,13 +186,20 @@ describe('authenticate middleware', () => {
     });
 
     it('resolves a valid bearer token with an active session', async () => {
-      mockPipeline({ user: {
-        id: 'u1', role: 'USER', isActive: true,
-        emailVerified: true, needsProfileCompletion: false,
-      } });
+      mockPipeline({
+        user: {
+          id: 'u1',
+          role: 'USER',
+          isActive: true,
+          emailVerified: true,
+          needsProfileCompletion: false,
+        },
+      });
       const req = {
         headers: { authorization: 'Bearer valid-token' },
-        method: 'GET', path: '/public', baseUrl: '/api/v1/public',
+        method: 'GET',
+        path: '/public',
+        baseUrl: '/api/v1/public',
       } as Request;
       await optionalAuthenticateWithUserLookup(req, res, next);
       expect(req.user?.userId).toBe('u1');
@@ -167,7 +208,9 @@ describe('authenticate middleware', () => {
 
     it('degrades invalid credentials to an anonymous public request', async () => {
       const req = { headers: { authorization: 'Bearer bad-token' } } as Request;
-      jest.spyOn(jwtUtils, 'verifyAccessToken').mockImplementation(() => { throw new Error('bad token'); });
+      jest.spyOn(jwtUtils, 'verifyAccessToken').mockImplementation(() => {
+        throw new Error('bad token');
+      });
       await optionalAuthenticateWithUserLookup(req, res, next);
       expect(req.user).toBeUndefined();
       expect(next).toHaveBeenCalledTimes(1);

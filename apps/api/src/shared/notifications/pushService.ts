@@ -114,16 +114,22 @@ async function loadQuietHoursDecision(
 
 /** switch. Optional chaining: older test mocks of `env` have no such key. */
 const queueEnabled = (): boolean => env.notificationQueue?.enabled === true;
-const goNotificationQueueEnabled = (): boolean => process.env.GO_WORKER_NOTIFICATION_QUEUE_ENABLED === 'true';
+const goNotificationQueueEnabled = (): boolean =>
+  process.env.GO_WORKER_NOTIFICATION_QUEUE_ENABLED === 'true';
 
-async function viaGoNotificationQueue(userId: string, payload: PushPayload, delayMs = 0): Promise<boolean> {
+async function viaGoNotificationQueue(
+  userId: string,
+  payload: PushPayload,
+  delayMs = 0
+): Promise<boolean> {
   try {
     const queue = await import('./goNotificationQueue');
     await queue.enqueueGoPush(userId, payload, delayMs);
     return true;
   } catch (error) {
     logger.warn('Go PostgreSQL notification queue unavailable; using existing fallback', {
-      userId, error: error instanceof Error ? error.message : String(error),
+      userId,
+      error: error instanceof Error ? error.message : String(error),
     });
     return false;
   }
@@ -360,25 +366,27 @@ export const pushService = {
       const DEVICE_SEND_CONCURRENCY = 3;
       for (let offset = 0; offset < subscriptions.length; offset += DEVICE_SEND_CONCURRENCY) {
         const batch = subscriptions.slice(offset, offset + DEVICE_SEND_CONCURRENCY);
-        await Promise.all(batch.map(async sub => {
-          const result = await sendWithRetry(
-            {
-              endpoint: sub.endpoint,
-              keys: { p256dh: sub.p256dh, auth: sub.auth },
-            },
-            body,
-            options
-          );
+        await Promise.all(
+          batch.map(async sub => {
+            const result = await sendWithRetry(
+              {
+                endpoint: sub.endpoint,
+                keys: { p256dh: sub.p256dh, auth: sub.auth },
+              },
+              body,
+              options
+            );
 
-          stats[result] += 1;
+            stats[result] += 1;
 
-          if (result === 'gone') {
-            // Expected/routine, not an error worth alerting on — every
-            // uninstall or cleared-site-data event produces exactly
-            // this. Pruned below rather than logged at error level.
-            staleEndpoints.push(sub.endpoint);
-          }
-        }));
+            if (result === 'gone') {
+              // Expected/routine, not an error worth alerting on — every
+              // uninstall or cleared-site-data event produces exactly
+              // this. Pruned below rather than logged at error level.
+              staleEndpoints.push(sub.endpoint);
+            }
+          })
+        );
       }
 
       // PUSH-STATS-01: first observability for delivery. Only logged when

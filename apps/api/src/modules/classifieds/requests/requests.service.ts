@@ -173,10 +173,16 @@ export const requestsService = {
     }
 
     if ((directImagePublicIds?.length ?? 0) !== (directUploads?.length ?? 0)) {
-      throw new BadRequestError('Direct image intent metadata is incomplete.', 'DIRECT_UPLOAD_INVALID');
+      throw new BadRequestError(
+        'Direct image intent metadata is incomplete.',
+        'DIRECT_UPLOAD_INVALID'
+      );
     }
     if (directUploads?.length && input.attachedImages?.length) {
-      throw new BadRequestError('Use attachedImages or directImagePublicIds, not both.', 'MIXED_IMAGE_UPLOAD_MODES');
+      throw new BadRequestError(
+        'Use attachedImages or directImagePublicIds, not both.',
+        'MIXED_IMAGE_UPLOAD_MODES'
+      );
     }
     const attachedImages = directUploads?.map(upload => upload.url) ?? input.attachedImages;
 
@@ -185,20 +191,24 @@ export const requestsService = {
         if (directImagePublicIds?.length) {
           await consumeDirectImageUploadIntents(tx, customerId, 'requests', directImagePublicIds);
         }
-        return requestsRepository.create(customerId, {
-        type: input.type,
-        categoryId: input.categoryId,
-        serviceTypeId,
-        title: input.title,
-        description: input.description,
-        city: input.city,
-        attachedImages,
-        budgetMin: input.budgetMin,
-        budgetMax: input.budgetMax,
-        attributes: input.attributes as Prisma.InputJsonValue | undefined,
-        expiresAt: resolveExpiresAt(input.expiresInDays),
-        offlineOperationId: offlineOperationId ?? null,
-        }, tx);
+        return requestsRepository.create(
+          customerId,
+          {
+            type: input.type,
+            categoryId: input.categoryId,
+            serviceTypeId,
+            title: input.title,
+            description: input.description,
+            city: input.city,
+            attachedImages,
+            budgetMin: input.budgetMin,
+            budgetMax: input.budgetMax,
+            attributes: input.attributes as Prisma.InputJsonValue | undefined,
+            expiresAt: resolveExpiresAt(input.expiresInDays),
+            offlineOperationId: offlineOperationId ?? null,
+          },
+          tx
+        );
       });
     } catch (err: unknown) {
       // P2002 race: concurrent replay of the same offline op id

@@ -23,14 +23,19 @@ describe('usersController', () => {
       const res = mockResponse();
       const next = mockNext();
       // Controller now uses getMeWithCacheStatus and exposes X-Cache.
-      (usersService.getMeWithCacheStatus as jest.Mock).mockResolvedValue({ value: mockUser, status: 'hit' });
+      (usersService.getMeWithCacheStatus as jest.Mock).mockResolvedValue({
+        value: mockUser,
+        status: 'hit',
+      });
 
       await usersController.getMe(req, res, next);
 
       expect(usersService.getMeWithCacheStatus).toHaveBeenCalledWith('user-1');
       expect(res.setHeader).toHaveBeenCalledWith('X-Cache', 'HIT');
       expect(res.status).toHaveBeenCalledWith(200);
-      expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ success: true, data: mockUser }));
+      expect(res.json).toHaveBeenCalledWith(
+        expect.objectContaining({ success: true, data: mockUser })
+      );
     });
 
     it('calls next(error) when unauthenticated', async () => {
@@ -59,7 +64,9 @@ describe('usersController', () => {
 
       expect(usersService.getProfileInteractionState).toHaveBeenCalledWith('user-1', 'profile-2');
       expect(res.status).toHaveBeenCalledWith(200);
-      expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ success: true, data: state }));
+      expect(res.json).toHaveBeenCalledWith(
+        expect.objectContaining({ success: true, data: state })
+      );
       expect(next).not.toHaveBeenCalled();
     });
 
@@ -85,7 +92,9 @@ describe('usersController', () => {
       await usersController.getUserById(req, res, next);
 
       expect(res.status).toHaveBeenCalledWith(200);
-      expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ success: true, data: mockUser }));
+      expect(res.json).toHaveBeenCalledWith(
+        expect.objectContaining({ success: true, data: mockUser })
+      );
     });
 
     it('calls next(error) when the id param is missing', async () => {
@@ -103,7 +112,9 @@ describe('usersController', () => {
       const req = mockRequest({ params: { id: 'missing' } });
       const res = mockResponse();
       const next = mockNext();
-      (usersService.getUserById as jest.Mock).mockRejectedValue(new NotFoundError('User not found'));
+      (usersService.getUserById as jest.Mock).mockRejectedValue(
+        new NotFoundError('User not found')
+      );
 
       await usersController.getUserById(req, res, next);
 
@@ -117,7 +128,14 @@ describe('usersController', () => {
       const res = mockResponse();
       const next = mockNext();
       const items = [{ id: 'ad-1' }];
-      const meta = { total: 1, page: 1, limit: 20, totalPages: 1, hasNextPage: false, hasPrevPage: false };
+      const meta = {
+        total: 1,
+        page: 1,
+        limit: 20,
+        totalPages: 1,
+        hasNextPage: false,
+        hasPrevPage: false,
+      };
       (usersService.getUserAds as jest.Mock).mockResolvedValue({ items, meta });
 
       await usersController.getUserAds(req, res, next);
@@ -162,7 +180,9 @@ describe('usersController', () => {
       await usersController.updateMe(req, res, next);
 
       expect(res.status).toHaveBeenCalledWith(200);
-      expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ success: true, data: updated }));
+      expect(res.json).toHaveBeenCalledWith(
+        expect.objectContaining({ success: true, data: updated })
+      );
     });
 
     it('calls next(error) on invalid phone format', async () => {
@@ -218,7 +238,9 @@ describe('usersController', () => {
       const req = mockRequest({ body: { currentPassword: 'current-password' } });
       const res = mockResponse();
       const next = mockNext();
-      (requireUser as jest.Mock).mockImplementation(() => { throw new UnauthorizedError(); });
+      (requireUser as jest.Mock).mockImplementation(() => {
+        throw new UnauthorizedError();
+      });
 
       await usersController.deleteMeWithReauth(req, res, next);
 
@@ -250,7 +272,9 @@ describe('usersController', () => {
       await usersController.updateNotificationPreferences(req, res, next);
 
       expect(res.status).toHaveBeenCalledWith(200);
-      expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ success: true, data: mockUser }));
+      expect(res.json).toHaveBeenCalledWith(
+        expect.objectContaining({ success: true, data: mockUser })
+      );
     });
 
     it('calls next(error) when no preference keys are provided (empty body)', async () => {
@@ -329,7 +353,9 @@ describe('usersController', () => {
     });
 
     it('calls next(error) when the service throws BadRequestError (wrong current password)', async () => {
-      const req = mockRequest({ body: { currentPassword: 'wrong', newPassword: 'newPassword123' } });
+      const req = mockRequest({
+        body: { currentPassword: 'wrong', newPassword: 'newPassword123' },
+      });
       const res = mockResponse();
       const next = mockNext();
       (usersService.changePassword as jest.Mock).mockRejectedValue(
@@ -356,7 +382,9 @@ describe('usersController', () => {
       await usersController.uploadAvatar(req, res, next);
 
       expect(res.status).toHaveBeenCalledWith(200);
-      expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ success: true, data: updated }));
+      expect(res.json).toHaveBeenCalledWith(
+        expect.objectContaining({ success: true, data: updated })
+      );
       expect(usersService.uploadAvatar).toHaveBeenCalledWith('user-1', mockFile);
     });
 
@@ -390,7 +418,9 @@ describe('usersController', () => {
       (req as any).file = mockFile;
       const res = mockResponse();
       const next = mockNext();
-      (usersService.uploadAvatar as jest.Mock).mockRejectedValue(new NotFoundError('User not found'));
+      (usersService.uploadAvatar as jest.Mock).mockRejectedValue(
+        new NotFoundError('User not found')
+      );
 
       await usersController.uploadAvatar(req, res, next);
 
@@ -438,7 +468,9 @@ describe('usersController', () => {
 
       expect(usersService.getPresence).toHaveBeenCalledWith('user-1', ['user-1', 'user-2']);
       expect(res.status).toHaveBeenCalledWith(200);
-      expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ success: true, data: mockMap }));
+      expect(res.json).toHaveBeenCalledWith(
+        expect.objectContaining({ success: true, data: mockMap })
+      );
     });
 
     it('calls next(error) when ids is missing', async () => {

@@ -32,10 +32,12 @@ const inRange = (value: unknown, min: number, max: number): value is number =>
 
 /** Lenient: turns whatever is stored into a valid object, field by field. */
 export function normalizeHyperdriveProbeSettings(raw: unknown): HyperdriveProbeSettings {
-  const record = raw && typeof raw === 'object' && !Array.isArray(raw) ? (raw as Record<string, unknown>) : {};
+  const record =
+    raw && typeof raw === 'object' && !Array.isArray(raw) ? (raw as Record<string, unknown>) : {};
   const { maxSamples, cooldownSeconds } = HYPERDRIVE_PROBE_LIMITS;
   return {
-    enabled: typeof record.enabled === 'boolean' ? record.enabled : HYPERDRIVE_PROBE_DEFAULTS.enabled,
+    enabled:
+      typeof record.enabled === 'boolean' ? record.enabled : HYPERDRIVE_PROBE_DEFAULTS.enabled,
     maxSamples: inRange(record.maxSamples, maxSamples.min, maxSamples.max)
       ? record.maxSamples
       : HYPERDRIVE_PROBE_DEFAULTS.maxSamples,
@@ -46,8 +48,7 @@ export function normalizeHyperdriveProbeSettings(raw: unknown): HyperdriveProbeS
 }
 
 export type HyperdriveProbePatchResult =
-  | { ok: true; value: Partial<HyperdriveProbeSettings> }
-  | { ok: false; message: string };
+  { ok: true; value: Partial<HyperdriveProbeSettings> } | { ok: false; message: string };
 
 /** Strict: unknown keys, wrong types, out-of-range values and empty bodies are rejected. */
 export function parseHyperdriveProbeSettingsPatch(body: unknown): HyperdriveProbePatchResult {
@@ -58,16 +59,18 @@ export function parseHyperdriveProbeSettingsPatch(body: unknown): HyperdriveProb
   const keys = Object.keys(input);
   if (keys.length === 0) return { ok: false, message: 'at least one field is required' };
   const allowed = ['enabled', 'maxSamples', 'cooldownSeconds'];
-  if (keys.some((key) => !allowed.includes(key))) return { ok: false, message: 'unknown field' };
+  if (keys.some(key => !allowed.includes(key))) return { ok: false, message: 'unknown field' };
 
   const value: Partial<HyperdriveProbeSettings> = {};
   if ('enabled' in input) {
-    if (typeof input.enabled !== 'boolean') return { ok: false, message: 'enabled must be a boolean' };
+    if (typeof input.enabled !== 'boolean')
+      return { ok: false, message: 'enabled must be a boolean' };
     value.enabled = input.enabled;
   }
   if ('maxSamples' in input) {
     const { min, max } = HYPERDRIVE_PROBE_LIMITS.maxSamples;
-    if (!inRange(input.maxSamples, min, max)) return { ok: false, message: `maxSamples must be an integer ${min}-${max}` };
+    if (!inRange(input.maxSamples, min, max))
+      return { ok: false, message: `maxSamples must be an integer ${min}-${max}` };
     value.maxSamples = input.maxSamples;
   }
   if ('cooldownSeconds' in input) {

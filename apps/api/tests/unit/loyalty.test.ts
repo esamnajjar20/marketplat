@@ -14,7 +14,10 @@ describe('computeLoyaltyPoints', () => {
   });
 });
 
-import { LOYALTY_POINT_VALUE, loyaltyPointsValue } from '../../src/modules/commerce/customers/loyalty';
+import {
+  LOYALTY_POINT_VALUE,
+  loyaltyPointsValue,
+} from '../../src/modules/commerce/customers/loyalty';
 
 describe('redemption', () => {
   it('subtracts redeemed points from the balance', () => {

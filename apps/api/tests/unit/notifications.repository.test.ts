@@ -68,7 +68,7 @@ describe('notificationsRepository', () => {
   describe('SSE payload carries deep-link data', () => {
     it('create publishes notification.data (plain objects only)', async () => {
       const { publishNotificationEventsToMany } = jest.requireMock(
-        '../../src/shared/realtime/notificationStream',
+        '../../src/shared/realtime/notificationStream'
       );
       (prisma.notification.create as jest.Mock).mockResolvedValue({
         id: 'n1',
@@ -87,17 +87,20 @@ describe('notificationsRepository', () => {
         data: { conversationId: 'conv-1' },
       });
 
-      expect(publishNotificationEventsToMany).toHaveBeenCalledWith([
-        {
-          userId,
-          event: expect.objectContaining({
-            action: 'created',
-            notificationId: 'n1',
-            notificationType: 'NEW_MESSAGE',
-            data: { conversationId: 'conv-1' },
-          }),
-        },
-      ], { strict: false });
+      expect(publishNotificationEventsToMany).toHaveBeenCalledWith(
+        [
+          {
+            userId,
+            event: expect.objectContaining({
+              action: 'created',
+              notificationId: 'n1',
+              notificationType: 'NEW_MESSAGE',
+              data: { conversationId: 'conv-1' },
+            }),
+          },
+        ],
+        { strict: false }
+      );
     });
   });
 
@@ -123,18 +126,21 @@ describe('notificationsRepository', () => {
       expect(result).toEqual({ count: 2, createdUserIds: ['u1', 'u2'] });
 
       const { publishNotificationEventsToMany } = jest.requireMock(
-        '../../src/shared/realtime/notificationStream',
+        '../../src/shared/realtime/notificationStream'
       );
-      expect(publishNotificationEventsToMany).toHaveBeenCalledWith([
-        {
-          userId: 'u1',
-          event: expect.objectContaining({ notificationId: 'n1' }),
-        },
-        {
-          userId: 'u2',
-          event: expect.objectContaining({ notificationId: 'n2' }),
-        },
-      ], { strict: false });
+      expect(publishNotificationEventsToMany).toHaveBeenCalledWith(
+        [
+          {
+            userId: 'u1',
+            event: expect.objectContaining({ notificationId: 'n1' }),
+          },
+          {
+            userId: 'u2',
+            event: expect.objectContaining({ notificationId: 'n2' }),
+          },
+        ],
+        { strict: false }
+      );
     });
   });
 
@@ -153,11 +159,15 @@ describe('notificationsRepository', () => {
         $executeRaw: jest.fn().mockResolvedValue(0),
         notification: {
           findFirst: jest.fn().mockResolvedValue(existing),
-          update: jest.fn().mockResolvedValue({ ...existing, data: { conversationId: 'conv-1', count: 5 } }),
+          update: jest
+            .fn()
+            .mockResolvedValue({ ...existing, data: { conversationId: 'conv-1', count: 5 } }),
           create: jest.fn(),
         },
       };
-      (prisma.$transaction as jest.Mock).mockImplementation(async (callback: (client: typeof tx) => Promise<unknown>) => callback(tx));
+      (prisma.$transaction as jest.Mock).mockImplementation(
+        async (callback: (client: typeof tx) => Promise<unknown>) => callback(tx)
+      );
 
       const result = await notificationsRepository.createOrRefreshNewMessage({
         userId,
@@ -168,12 +178,14 @@ describe('notificationsRepository', () => {
 
       expect(tx.$executeRaw).toHaveBeenCalledTimes(1);
       expect(tx.$executeRaw.mock.invocationCallOrder[0]).toBeLessThan(
-        tx.notification.findFirst.mock.invocationCallOrder[0],
+        tx.notification.findFirst.mock.invocationCallOrder[0]
       );
-      expect(tx.notification.update).toHaveBeenCalledWith(expect.objectContaining({
-        where: { id: 'notif-existing' },
-        data: expect.objectContaining({ data: { conversationId: 'conv-1', count: 5 } }),
-      }));
+      expect(tx.notification.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: 'notif-existing' },
+          data: expect.objectContaining({ data: { conversationId: 'conv-1', count: 5 } }),
+        })
+      );
       expect(tx.notification.create).not.toHaveBeenCalled();
       expect(result.id).toBe('notif-existing');
     });
@@ -242,15 +254,16 @@ describe('notificationsRepository', () => {
 
     it('recounts when invalidation changes the generation during the database count', async () => {
       const getCache = jest.spyOn(unreadNotificationsCache, 'get').mockResolvedValue(null);
-      const getGeneration = jest.spyOn(unreadNotificationsCache, 'getGeneration')
+      const getGeneration = jest
+        .spyOn(unreadNotificationsCache, 'getGeneration')
         .mockResolvedValueOnce('7')
         .mockResolvedValueOnce('8')
         .mockResolvedValueOnce('8');
-      const getLocalGeneration = jest.spyOn(unreadNotificationsCache, 'getLocalGeneration').mockReturnValue(0);
+      const getLocalGeneration = jest
+        .spyOn(unreadNotificationsCache, 'getLocalGeneration')
+        .mockReturnValue(0);
       const setCache = jest.spyOn(unreadNotificationsCache, 'set').mockResolvedValue(true);
-      (prisma.notification.count as jest.Mock)
-        .mockResolvedValueOnce(9)
-        .mockResolvedValueOnce(8);
+      (prisma.notification.count as jest.Mock).mockResolvedValueOnce(9).mockResolvedValueOnce(8);
 
       try {
         await expect(notificationsRepository.countUnreadForUser(userId)).resolves.toBe(8);
@@ -292,7 +305,7 @@ describe('notificationsRepository', () => {
       await notificationsRepository.markRead('notif-1', userId);
 
       const { publishNotificationEventsToMany } = jest.requireMock(
-        '../../src/shared/realtime/notificationStream',
+        '../../src/shared/realtime/notificationStream'
       );
       expect(publishNotificationEventsToMany).toHaveBeenCalledWith([
         { userId, event: { type: 'notification', action: 'read', notificationId: 'notif-1' } },
@@ -307,7 +320,7 @@ describe('notificationsRepository', () => {
       await notificationsRepository.markUnread('notif-1', userId);
 
       const { publishNotificationEventsToMany } = jest.requireMock(
-        '../../src/shared/realtime/notificationStream',
+        '../../src/shared/realtime/notificationStream'
       );
       expect(publishNotificationEventsToMany).toHaveBeenCalledWith([
         { userId, event: { type: 'notification', action: 'updated', notificationId: 'notif-1' } },
@@ -327,7 +340,7 @@ describe('notificationsRepository', () => {
       });
       expect(result).toEqual({ count: 3 });
       const { publishNotificationEventsToMany } = jest.requireMock(
-        '../../src/shared/realtime/notificationStream',
+        '../../src/shared/realtime/notificationStream'
       );
       expect(publishNotificationEventsToMany).toHaveBeenCalledWith([
         { userId, event: { type: 'notification', action: 'read' } },
@@ -342,7 +355,7 @@ describe('notificationsRepository', () => {
       await notificationsRepository.deleteForUser('notif-1', userId);
 
       const { publishNotificationEventsToMany } = jest.requireMock(
-        '../../src/shared/realtime/notificationStream',
+        '../../src/shared/realtime/notificationStream'
       );
       expect(publishNotificationEventsToMany).toHaveBeenCalledWith([
         { userId, event: { type: 'notification', action: 'deleted', notificationId: 'notif-1' } },
@@ -355,7 +368,7 @@ describe('notificationsRepository', () => {
       await notificationsRepository.deleteAllReadForUser(userId);
 
       const { publishNotificationEventsToMany } = jest.requireMock(
-        '../../src/shared/realtime/notificationStream',
+        '../../src/shared/realtime/notificationStream'
       );
       expect(publishNotificationEventsToMany).toHaveBeenCalledWith([
         { userId, event: { type: 'notification', action: 'deleted' } },

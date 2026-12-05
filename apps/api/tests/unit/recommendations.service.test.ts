@@ -133,12 +133,7 @@ describe('recommendationsService', () => {
         6,
         null
       );
-      expect(result.map(item => item.id)).toEqual([
-        'co-1',
-        'co-2',
-        'category-1',
-        'trend-1',
-      ]);
+      expect(result.map(item => item.id)).toEqual(['co-1', 'co-2', 'category-1', 'trend-1']);
     });
   });
 
@@ -179,13 +174,19 @@ describe('recommendationsService', () => {
 
     it('last-resort backfill brings back owned/favorited ads when the rail would be nearly empty', async () => {
       (recommendationsRepository.getAdCategoryInterest as jest.Mock).mockResolvedValue([]);
-      (recommendationsRepository.excludedAdIds as jest.Mock).mockResolvedValue(['owned-1', 'owned-2']);
+      (recommendationsRepository.excludedAdIds as jest.Mock).mockResolvedValue([
+        'owned-1',
+        'owned-2',
+      ]);
       // 1st call (owned/favorited excluded) finds a single ad, 2nd (backfill) the rest.
       (recommendationsRepository.findTrending as jest.Mock)
         .mockResolvedValueOnce([mockAd('other-1')])
         .mockResolvedValueOnce([mockAd('owned-1'), mockAd('owned-2')]);
 
-      const result = await recommendationsService.getRecommendations({ limit: 8 }, 'Bearer good-token');
+      const result = await recommendationsService.getRecommendations(
+        { limit: 8 },
+        'Bearer good-token'
+      );
 
       expect(result.map(a => a.id)).toEqual(['other-1', 'owned-1', 'owned-2']);
       const lastCall = (recommendationsRepository.findTrending as jest.Mock).mock.calls.at(-1)!;
@@ -244,7 +245,7 @@ describe('recommendationsService', () => {
       expect(result).toHaveLength(1);
     });
 
-    it('weights by the reference product\'s category when excludeProductId is given', async () => {
+    it("weights by the reference product's category when excludeProductId is given", async () => {
       (productsService.findProductForReference as jest.Mock).mockResolvedValue({
         id: 'product-1',
         categoryId: 'cat-1',
@@ -304,12 +305,7 @@ describe('recommendationsService', () => {
         null,
         []
       );
-      expect(result.map(item => item.id)).toEqual([
-        'co-1',
-        'co-2',
-        'category-1',
-        'trend-1',
-      ]);
+      expect(result.map(item => item.id)).toEqual(['co-1', 'co-2', 'category-1', 'trend-1']);
     });
 
     it('gathers favorited + created + viewed signals for a logged-in user', async () => {
@@ -329,9 +325,8 @@ describe('recommendationsService', () => {
         'user-1'
       );
 
-      const [weightsArg] = (
-        productRecommendationsRepository.findByWeightedCategories as jest.Mock
-      ).mock.calls[0];
+      const [weightsArg] = (productRecommendationsRepository.findByWeightedCategories as jest.Mock)
+        .mock.calls[0];
       const weightMap = Object.fromEntries(
         weightsArg.map((w: { categoryId: string; weight: number }) => [w.categoryId, w.weight])
       );
@@ -389,19 +384,26 @@ describe('recommendationsService', () => {
 
       const result = await recommendationsService.getServiceListingRecommendations({}, undefined);
 
-      expect(serviceListingRecommendationsRepository.findByWeightedCategories).not.toHaveBeenCalled();
-      expect(serviceListingRecommendationsRepository.findTrending).toHaveBeenCalledWith([], 8, null, undefined);
+      expect(
+        serviceListingRecommendationsRepository.findByWeightedCategories
+      ).not.toHaveBeenCalled();
+      expect(serviceListingRecommendationsRepository.findTrending).toHaveBeenCalledWith(
+        [],
+        8,
+        null,
+        undefined
+      );
       expect(result).toHaveLength(1);
     });
 
-    it('weights by the reference listing\'s category when excludeServiceListingId is given', async () => {
+    it("weights by the reference listing's category when excludeServiceListingId is given", async () => {
       (serviceListingsService.findServiceListingForReference as jest.Mock).mockResolvedValue({
         id: 'listing-1',
         categoryId: 'cat-1',
       });
-      (serviceListingRecommendationsRepository.findByWeightedCategories as jest.Mock).mockResolvedValue([
-        mockListing('l-2'),
-      ]);
+      (
+        serviceListingRecommendationsRepository.findByWeightedCategories as jest.Mock
+      ).mockResolvedValue([mockListing('l-2')]);
       (serviceListingRecommendationsRepository.findTrending as jest.Mock).mockResolvedValue([]);
 
       const result = await recommendationsService.getServiceListingRecommendations(
@@ -409,7 +411,9 @@ describe('recommendationsService', () => {
         undefined
       );
 
-      expect(serviceListingsService.findServiceListingForReference).toHaveBeenCalledWith('listing-1');
+      expect(serviceListingsService.findServiceListingForReference).toHaveBeenCalledWith(
+        'listing-1'
+      );
       expect(serviceListingRecommendationsRepository.findByWeightedCategories).toHaveBeenCalledWith(
         [{ categoryId: 'cat-1', weight: 6 }],
         ['listing-1'],
@@ -429,9 +433,9 @@ describe('recommendationsService', () => {
         mockListing('co-1'),
         mockListing('co-2'),
       ]);
-      (serviceListingRecommendationsRepository.findByWeightedCategories as jest.Mock).mockResolvedValue([
-        mockListing('category-1'),
-      ]);
+      (
+        serviceListingRecommendationsRepository.findByWeightedCategories as jest.Mock
+      ).mockResolvedValue([mockListing('category-1')]);
       (serviceListingRecommendationsRepository.findTrending as jest.Mock).mockResolvedValue([
         mockListing('trend-1'),
       ]);
@@ -454,19 +458,14 @@ describe('recommendationsService', () => {
         null,
         'type-1'
       );
-      expect(result.map(item => item.id)).toEqual([
-        'co-1',
-        'co-2',
-        'category-1',
-        'trend-1',
-      ]);
+      expect(result.map(item => item.id)).toEqual(['co-1', 'co-2', 'category-1', 'trend-1']);
     });
 
     it('a personalization failure falls through to trending rather than throwing', async () => {
       jest.spyOn(jwtUtils, 'verifyAccessToken').mockReturnValue({ userId: 'user-1' } as any);
-      (serviceListingRecommendationsRepository.getServiceCategoryInterest as jest.Mock).mockRejectedValue(
-        new Error('db down')
-      );
+      (
+        serviceListingRecommendationsRepository.getServiceCategoryInterest as jest.Mock
+      ).mockRejectedValue(new Error('db down'));
       (serviceListingRecommendationsRepository.excludedIds as jest.Mock).mockResolvedValue([]);
       (serviceListingRecommendationsRepository.findTrending as jest.Mock).mockResolvedValue([
         mockListing('t-1'),
@@ -477,21 +476,25 @@ describe('recommendationsService', () => {
         'Bearer good-token'
       );
 
-      expect(serviceListingRecommendationsRepository.findByWeightedCategories).not.toHaveBeenCalled();
+      expect(
+        serviceListingRecommendationsRepository.findByWeightedCategories
+      ).not.toHaveBeenCalled();
       expect(result.map(l => l.id)).toEqual(['t-1']);
     });
 
     // PR4A (recommendation view signals)
     it('gathers favorited + created + viewed signals for a logged-in user', async () => {
       jest.spyOn(jwtUtils, 'verifyAccessToken').mockReturnValue({ userId: 'user-1' } as any);
-      (serviceListingRecommendationsRepository.getServiceCategoryInterest as jest.Mock).mockResolvedValue([
+      (
+        serviceListingRecommendationsRepository.getServiceCategoryInterest as jest.Mock
+      ).mockResolvedValue([
         { categoryId: 'cat-1', score: 6 },
         { categoryId: 'cat-2', score: 1 },
       ]);
       (serviceListingRecommendationsRepository.excludedIds as jest.Mock).mockResolvedValue([]);
-      (serviceListingRecommendationsRepository.findByWeightedCategories as jest.Mock).mockResolvedValue(
-        [mockListing('l-1')]
-      );
+      (
+        serviceListingRecommendationsRepository.findByWeightedCategories as jest.Mock
+      ).mockResolvedValue([mockListing('l-1')]);
 
       await recommendationsService.getServiceListingRecommendations({}, 'Bearer good-token');
 
@@ -513,7 +516,9 @@ describe('recommendationsService', () => {
   // PR4B (Store Recommendations)
   describe('getStoreRecommendations', () => {
     it('anonymous caller: gathers no signals, excludes nothing but passes lat/lng/limit through', async () => {
-      (storeRecommendationsRepository.findRanked as jest.Mock).mockResolvedValue([mockStore('s-1')]);
+      (storeRecommendationsRepository.findRanked as jest.Mock).mockResolvedValue([
+        mockStore('s-1'),
+      ]);
 
       const result = await recommendationsService.getStoreRecommendations(
         { lat: 31.5, lng: 34.4 },
@@ -556,7 +561,10 @@ describe('recommendationsService', () => {
     it('excludeStoreId is excluded even for an anonymous caller', async () => {
       (storeRecommendationsRepository.findRanked as jest.Mock).mockResolvedValue([]);
 
-      await recommendationsService.getStoreRecommendations({ excludeStoreId: 'ref-store' }, undefined);
+      await recommendationsService.getStoreRecommendations(
+        { excludeStoreId: 'ref-store' },
+        undefined
+      );
 
       expect(storeRecommendationsRepository.findRanked).toHaveBeenCalledWith({
         excludeIds: ['ref-store'],
@@ -587,7 +595,9 @@ describe('recommendationsService', () => {
           'store-both',
         ]);
         (storeRecommendationsRepository.ownStoreId as jest.Mock).mockResolvedValue('store-own');
-        (storeRecommendationsRepository.findRanked as jest.Mock).mockResolvedValue([mockStore('p-1')]);
+        (storeRecommendationsRepository.findRanked as jest.Mock).mockResolvedValue([
+          mockStore('p-1'),
+        ]);
 
         await recommendationsService.getStoreRecommendations({}, 'Bearer good-token');
 
@@ -617,9 +627,14 @@ describe('recommendationsService', () => {
         );
         (storeRecommendationsRepository.favoritedStoreIds as jest.Mock).mockResolvedValue([]);
         (storeRecommendationsRepository.ownStoreId as jest.Mock).mockResolvedValue(null);
-        (storeRecommendationsRepository.findRanked as jest.Mock).mockResolvedValue([mockStore('t-1')]);
+        (storeRecommendationsRepository.findRanked as jest.Mock).mockResolvedValue([
+          mockStore('t-1'),
+        ]);
 
-        const result = await recommendationsService.getStoreRecommendations({}, 'Bearer good-token');
+        const result = await recommendationsService.getStoreRecommendations(
+          {},
+          'Bearer good-token'
+        );
 
         const [callArg] = (storeRecommendationsRepository.findRanked as jest.Mock).mock.calls[0];
         expect(callArg.excludeIds).toEqual([]);
@@ -674,7 +689,9 @@ describe('recommendationsService', () => {
   describe('getMixedRecommendations (RECS-MIXED-01)', () => {
     const stubAllTrending = () => {
       (recommendationsRepository.findTrending as jest.Mock).mockResolvedValue([mockAd('a-1')]);
-      (productRecommendationsRepository.findTrending as jest.Mock).mockResolvedValue([mockProduct('p-1')]);
+      (productRecommendationsRepository.findTrending as jest.Mock).mockResolvedValue([
+        mockProduct('p-1'),
+      ]);
       (serviceListingRecommendationsRepository.findTrending as jest.Mock).mockResolvedValue([
         mockListing('s-1'),
       ]);
@@ -682,7 +699,11 @@ describe('recommendationsService', () => {
 
     it('returns all three rails from one call (guest)', async () => {
       stubAllTrending();
-      const result = await recommendationsService.getMixedRecommendations({ limit: 3 }, undefined, null);
+      const result = await recommendationsService.getMixedRecommendations(
+        { limit: 3 },
+        undefined,
+        null
+      );
       expect(result.ads).toHaveLength(1);
       expect(result.products).toHaveLength(1);
       expect(result.services).toHaveLength(1);
@@ -690,8 +711,14 @@ describe('recommendationsService', () => {
 
     it('isolates a failing rail: it becomes null, the others still return', async () => {
       stubAllTrending();
-      (productRecommendationsRepository.findTrending as jest.Mock).mockRejectedValue(new Error('db'));
-      const result = await recommendationsService.getMixedRecommendations({ limit: 3 }, undefined, null);
+      (productRecommendationsRepository.findTrending as jest.Mock).mockRejectedValue(
+        new Error('db')
+      );
+      const result = await recommendationsService.getMixedRecommendations(
+        { limit: 3 },
+        undefined,
+        null
+      );
       expect(result.products).toBeNull();
       expect(result.ads).toHaveLength(1);
       expect(result.services).toHaveLength(1);
@@ -702,7 +729,7 @@ describe('recommendationsService', () => {
       await recommendationsService.getMixedRecommendations(
         { limit: 3, excludeAdId: 'ad-x', excludeProductId: 'prod-x' },
         undefined,
-        null,
+        null
       );
       expect(adsService.findAdForReference).not.toHaveBeenCalled();
       expect(productsService.findProductForReference).not.toHaveBeenCalled();

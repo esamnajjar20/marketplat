@@ -6,8 +6,12 @@ jest.mock('../../src/modules/classifieds/ads/ads.cache.keys', () => ({
 }));
 jest.mock('../../src/shared/cache/publicListCache', () => ({
   ALL_PUBLIC_LIST_NAMESPACES: ['stores', 'products', 'service-listings', 'service-providers'],
-  bumpPublicListCache: jest.fn(async (...ns: string[]) => void order.push(`list:soft:${ns.join('+')}`)),
-  hidePublicEntities: jest.fn(async (...ns: string[]) => void order.push(`list:hard:${ns.join('+')}`)),
+  bumpPublicListCache: jest.fn(
+    async (...ns: string[]) => void order.push(`list:soft:${ns.join('+')}`)
+  ),
+  hidePublicEntities: jest.fn(
+    async (...ns: string[]) => void order.push(`list:hard:${ns.join('+')}`)
+  ),
 }));
 jest.mock('../../src/modules/discovery/home/home.cache.keys', () => ({
   invalidateHomeCache: jest.fn(async () => void order.push('home')),

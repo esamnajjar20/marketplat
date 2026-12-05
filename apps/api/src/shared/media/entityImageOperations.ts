@@ -43,7 +43,12 @@ interface ImageOwningEntity {
 
 interface ImageOwningRepository<TEntity extends ImageOwningEntity> {
   findById: (id: string) => Promise<TEntity | null>;
-  addImages: (id: string, newImages: string[], maxImages?: number, tx?: Prisma.TransactionClient) => Promise<TEntity>;
+  addImages: (
+    id: string,
+    newImages: string[],
+    maxImages?: number,
+    tx?: Prisma.TransactionClient
+  ) => Promise<TEntity>;
   removeImage: (id: string, imageUrl: string) => Promise<TEntity>;
   reorderImages: (id: string, orderedImages: string[]) => Promise<TEntity>;
 }
@@ -105,10 +110,23 @@ export function createEntityImageOperations<TEntity extends ImageOwningEntity>(
   };
 
   return {
-    addImages: async (entityId, ownerCheck, files, directUploads, directImagePublicIds, intentOwnerId, intentPurpose) => {
-      if (directUploads && files.length) throw new BadRequestError('Use one image upload mode at a time.', 'MIXED_IMAGE_UPLOAD_MODES');
+    addImages: async (
+      entityId,
+      ownerCheck,
+      files,
+      directUploads,
+      directImagePublicIds,
+      intentOwnerId,
+      intentPurpose
+    ) => {
+      if (directUploads && files.length)
+        throw new BadRequestError(
+          'Use one image upload mode at a time.',
+          'MIXED_IMAGE_UPLOAD_MODES'
+        );
       const incomingImageCount = directUploads?.length ?? files.length;
-      if (incomingImageCount < 1) throw new BadRequestError('At least one image is required.', 'IMAGE_REQUIRED');
+      if (incomingImageCount < 1)
+        throw new BadRequestError('At least one image is required.', 'IMAGE_REQUIRED');
       const entity = await findActiveOrThrow(entityId);
       if (!ownerCheck(entity)) {
         throw new ForbiddenError(`You do not own this ${entityLabel}.`, notOwnedCode);
@@ -135,16 +153,28 @@ export function createEntityImageOperations<TEntity extends ImageOwningEntity>(
 
         // The shared helper bounds simultaneous Cloudinary streams and waits
         // for all attempts before cleaning successful siblings on failure.
-        const uploads = directUploads ?? await uploadImageBatch(files, uploadFolder);
+        const uploads = directUploads ?? (await uploadImageBatch(files, uploadFolder));
 
         try {
           const imageUrls = uploads.map(upload => upload.url);
           if (directImagePublicIds?.length) {
-            if (!intentOwnerId || !intentPurpose || directImagePublicIds.length !== uploads.length) {
-              throw new BadRequestError('Direct image intent metadata is incomplete.', 'DIRECT_UPLOAD_INVALID');
+            if (
+              !intentOwnerId ||
+              !intentPurpose ||
+              directImagePublicIds.length !== uploads.length
+            ) {
+              throw new BadRequestError(
+                'Direct image intent metadata is incomplete.',
+                'DIRECT_UPLOAD_INVALID'
+              );
             }
             return await prisma.$transaction(async tx => {
-              await consumeDirectImageUploadIntents(tx, intentOwnerId, intentPurpose, directImagePublicIds);
+              await consumeDirectImageUploadIntents(
+                tx,
+                intentOwnerId,
+                intentPurpose,
+                directImagePublicIds
+              );
               return repository.addImages(entityId, imageUrls, maxImages, tx);
             });
           }

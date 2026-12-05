@@ -41,7 +41,10 @@ describe('userProfileCache', () => {
     await invalidateCachedUserProfile('u1');
 
     const buildAfter = jest.fn().mockResolvedValue({ id: 'u1', name: 'after' });
-    await expect(getCachedUserProfile('u1', buildAfter)).resolves.toEqual({ id: 'u1', name: 'after' });
+    await expect(getCachedUserProfile('u1', buildAfter)).resolves.toEqual({
+      id: 'u1',
+      name: 'after',
+    });
     expect(buildAfter).toHaveBeenCalledTimes(1);
   });
 });

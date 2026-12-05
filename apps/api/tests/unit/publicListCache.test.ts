@@ -12,7 +12,9 @@ jest.mock('../../src/config/redis', () => require('../helpers/fakeRedis.helper')
 jest.mock('../../src/shared/observability/logger', () => ({
   logger: { error: jest.fn(), warn: jest.fn(), info: jest.fn(), debug: jest.fn() },
 }));
-jest.mock('../../src/modules/discovery/home/home.cache.keys', () => ({ invalidateHomeCache: jest.fn() }));
+jest.mock('../../src/modules/discovery/home/home.cache.keys', () => ({
+  invalidateHomeCache: jest.fn(),
+}));
 
 const fake = redisModule as unknown as { __store: Map<string, unknown> };
 
@@ -24,10 +26,14 @@ describe('publicListCache (FIX PUBLIC-LIST-CACHE-01)', () => {
 
   it('builds a stable key regardless of property order, and separates namespaces', () => {
     expect(publicListCacheKey('products', { page: 1, city: 'غزة' })).toBe(
-      publicListCacheKey('products', { city: 'غزة', page: 1 }),
+      publicListCacheKey('products', { city: 'غزة', page: 1 })
     );
-    expect(publicListCacheKey('products', { page: 1 })).not.toBe(publicListCacheKey('stores', { page: 1 }));
-    expect(publicListCacheKey('products', { page: 1 })).not.toBe(publicListCacheKey('products', { page: 2 }));
+    expect(publicListCacheKey('products', { page: 1 })).not.toBe(
+      publicListCacheKey('stores', { page: 1 })
+    );
+    expect(publicListCacheKey('products', { page: 1 })).not.toBe(
+      publicListCacheKey('products', { page: 2 })
+    );
   });
 
   it('bounds key length for very large queries', () => {

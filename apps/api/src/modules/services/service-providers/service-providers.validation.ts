@@ -1,6 +1,16 @@
 import { z } from 'zod';
-import { serviceBusinessTypeSchema, serviceAvailabilitySchema, serviceListingStatusSchema } from '@marketplat/contracts';
-import { contactPhoneSchema, latitudeNumberSchema, longitudeNumberSchema, latitudeSchema, longitudeSchema } from '@marketplat/contracts';
+import {
+  serviceBusinessTypeSchema,
+  serviceAvailabilitySchema,
+  serviceListingStatusSchema,
+} from '@marketplat/contracts';
+import {
+  contactPhoneSchema,
+  latitudeNumberSchema,
+  longitudeNumberSchema,
+  latitudeSchema,
+  longitudeSchema,
+} from '@marketplat/contracts';
 
 // UNIFY-PAYMENTS: no local storePaymentMethodSchema here anymore — a
 // service provider's payment methods are now just its parent seller's

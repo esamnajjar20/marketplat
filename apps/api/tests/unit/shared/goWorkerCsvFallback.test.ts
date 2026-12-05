@@ -90,7 +90,10 @@ describe('streamCsvWithGoFallback', () => {
     expect(outcome).toBe('go');
     expect(Buffer.concat(chunks).toString('utf8')).toBe('id,email\n1,a@example.com');
     expect(fallback).not.toHaveBeenCalled();
-    expect(output.setHeader).toHaveBeenCalledWith('Content-Disposition', 'attachment; filename="users.csv"');
+    expect(output.setHeader).toHaveBeenCalledWith(
+      'Content-Disposition',
+      'attachment; filename="users.csv"'
+    );
   });
 
   it('falls back when Go rejects the export before streaming begins', async () => {
@@ -151,13 +154,15 @@ describe('streamCsvWithGoFallback', () => {
       throw new Error('second database page failed');
     }
 
-    await expect(streamCsvWithGoFallback({
-      jobName: 'seller-sales-csv',
-      path: '/internal/exports/sales.csv',
-      filename: 'sales-report.csv',
-      response: output.response,
-      runExpressFallback: async () => fallbackRows(),
-    })).rejects.toThrow('second database page failed');
+    await expect(
+      streamCsvWithGoFallback({
+        jobName: 'seller-sales-csv',
+        path: '/internal/exports/sales.csv',
+        filename: 'sales-report.csv',
+        response: output.response,
+        runExpressFallback: async () => fallbackRows(),
+      })
+    ).rejects.toThrow('second database page failed');
 
     expect(output.setHeader).not.toHaveBeenCalled();
     expect(output.send).not.toHaveBeenCalled();
@@ -193,5 +198,4 @@ describe('streamCsvWithGoFallback', () => {
 
     expect(fallback).not.toHaveBeenCalled();
   });
-
 });

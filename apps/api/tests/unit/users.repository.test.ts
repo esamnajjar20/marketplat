@@ -68,7 +68,7 @@ describe('usersRepository', () => {
             sellerProfile: expect.any(Object),
             _count: expect.any(Object),
           }),
-        }),
+        })
       );
     });
 
@@ -121,7 +121,9 @@ describe('usersRepository', () => {
       (prisma.$executeRaw as jest.Mock).mockResolvedValue(undefined);
       (prisma.user.findUnique as jest.Mock).mockResolvedValue({ id: userId });
 
-      const result = await usersRepository.updateNotificationPreferences(userId, { promotions: true });
+      const result = await usersRepository.updateNotificationPreferences(userId, {
+        promotions: true,
+      });
 
       expect(prisma.$executeRaw).toHaveBeenCalled();
       expect(prisma.user.findUnique).toHaveBeenCalledWith({
@@ -140,5 +142,4 @@ describe('usersRepository', () => {
       ).rejects.toThrow('User disappeared during notification preferences update');
     });
   });
-
 });

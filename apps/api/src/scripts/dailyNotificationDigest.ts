@@ -229,12 +229,19 @@ async function runExpressFallback(): Promise<'completed' | 'busy'> {
     const batchIds = createdIds as string[];
     notificationIds.push(...batchIds);
     const affectedIds: unknown = JSON.parse(batch.value.affectedUserIdsJson);
-    if (!Array.isArray(affectedIds) || affectedIds.some(userId => typeof userId !== 'string' || userId.length === 0)) {
+    if (
+      !Array.isArray(affectedIds) ||
+      affectedIds.some(userId => typeof userId !== 'string' || userId.length === 0)
+    ) {
       throw new Error('Notification digest fallback returned invalid affected user IDs');
     }
     // The transaction has committed at this point. Publish both the new digest
     // and the read transition of all source notifications that it absorbed.
-    await notificationDispatcher.publishDurable(prisma, batchIds, 'notification-digest Express fallback');
+    await notificationDispatcher.publishDurable(
+      prisma,
+      batchIds,
+      'notification-digest Express fallback'
+    );
     await notificationDispatcher.publishStateChanges({
       userIds: affectedIds as string[],
       action: 'read',

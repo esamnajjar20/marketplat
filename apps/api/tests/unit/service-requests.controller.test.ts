@@ -135,8 +135,18 @@ describe('serviceRequestsController', () => {
       const res = mockResponse();
       const next = mockNext();
       const items = [mockServiceRequest];
-      const meta = { total: 1, page: 1, limit: 20, totalPages: 1, hasNextPage: false, hasPrevPage: false };
-      (serviceRequestsService.getMyRequestsAsCustomer as jest.Mock).mockResolvedValue({ items, meta });
+      const meta = {
+        total: 1,
+        page: 1,
+        limit: 20,
+        totalPages: 1,
+        hasNextPage: false,
+        hasPrevPage: false,
+      };
+      (serviceRequestsService.getMyRequestsAsCustomer as jest.Mock).mockResolvedValue({
+        items,
+        meta,
+      });
 
       await serviceRequestsController.getMyRequestsAsCustomer(req, res, next);
 
@@ -177,8 +187,18 @@ describe('serviceRequestsController', () => {
       const res = mockResponse();
       const next = mockNext();
       const items = [mockServiceRequest];
-      const meta = { total: 1, page: 1, limit: 20, totalPages: 1, hasNextPage: false, hasPrevPage: false };
-      (serviceRequestsService.getMyRequestsAsProvider as jest.Mock).mockResolvedValue({ items, meta });
+      const meta = {
+        total: 1,
+        page: 1,
+        limit: 20,
+        totalPages: 1,
+        hasNextPage: false,
+        hasPrevPage: false,
+      };
+      (serviceRequestsService.getMyRequestsAsProvider as jest.Mock).mockResolvedValue({
+        items,
+        meta,
+      });
 
       await serviceRequestsController.getMyRequestsAsProvider(req, res, next);
 
@@ -213,7 +233,9 @@ describe('serviceRequestsController', () => {
       await serviceRequestsController.respondToRequest(req, res, next);
 
       expect(res.status).toHaveBeenCalledWith(200);
-      expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ success: true, data: updated }));
+      expect(res.json).toHaveBeenCalledWith(
+        expect.objectContaining({ success: true, data: updated })
+      );
       expect(serviceRequestsService.respondToRequest).toHaveBeenCalledWith(
         'user-1',
         'request-1',

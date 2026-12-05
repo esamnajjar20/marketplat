@@ -57,7 +57,10 @@ describe('storiesService block-aware visibility', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     (followsService.getFollowedTargetIds as jest.Mock).mockResolvedValue(['author-1']);
-    (storiesRepository.listActiveAuthorIdsForFeed as jest.Mock).mockResolvedValue(['viewer-1', 'author-1']);
+    (storiesRepository.listActiveAuthorIdsForFeed as jest.Mock).mockResolvedValue([
+      'viewer-1',
+      'author-1',
+    ]);
     (storiesRepository.listActiveForUsers as jest.Mock).mockResolvedValue([]);
     (prisma.userBlock.findMany as jest.Mock).mockResolvedValue([]);
     (prisma.storyView.findMany as jest.Mock).mockResolvedValue([]);
@@ -74,11 +77,9 @@ describe('storiesService block-aware visibility', () => {
 
     const result = await storiesService.userStories('viewer-1', 'author-1');
 
-    expect(result.map((item) => item.id)).toEqual(['public-1']);
+    expect(result.map(item => item.id)).toEqual(['public-1']);
     expect(followsService.status).not.toHaveBeenCalled();
   });
-
-
 
   it('does not load blocked authors from the stories feed even when an old follow remains', async () => {
     (storiesRepository.listActiveAuthorIdsForFeed as jest.Mock).mockResolvedValue(['viewer-1']);
@@ -92,7 +93,10 @@ describe('storiesService block-aware visibility', () => {
   });
 
   it('resolves follow eligibility and either-way blocks inside the bounded SQL query', () => {
-    const repository = readFileSync(join(__dirname, '../../src/modules/engagement/stories/stories.repository.ts'), 'utf8');
+    const repository = readFileSync(
+      join(__dirname, '../../src/modules/engagement/stories/stories.repository.ts'),
+      'utf8'
+    );
     expect(repository).toContain('FROM "follows" AS follow');
     expect(repository).toContain('INNER JOIN "stories" AS story');
     expect(repository).toContain('FROM "user_blocks" AS block');
@@ -102,7 +106,10 @@ describe('storiesService block-aware visibility', () => {
   });
 
   it('caps a stories feed at 50 authors and 20 stories per author', async () => {
-    (storiesRepository.listActiveAuthorIdsForFeed as jest.Mock).mockResolvedValue(['viewer-1', 'author-1']);
+    (storiesRepository.listActiveAuthorIdsForFeed as jest.Mock).mockResolvedValue([
+      'viewer-1',
+      'author-1',
+    ]);
     (storiesRepository.listActiveForUsers as jest.Mock).mockResolvedValue([]);
 
     await storiesService.feed('viewer-1');
@@ -113,7 +120,7 @@ describe('storiesService block-aware visibility', () => {
 
   it('rejects direct access to a follower-only story after a block even when a follow row remains', async () => {
     (storiesRepository.findActiveById as jest.Mock).mockResolvedValue(
-      story('followers-1', StoryVisibility.FOLLOWERS),
+      story('followers-1', StoryVisibility.FOLLOWERS)
     );
     (blockedUsersService.isBlockedEitherDirection as jest.Mock).mockResolvedValue(true);
 
@@ -121,7 +128,6 @@ describe('storiesService block-aware visibility', () => {
     expect(followsService.status).not.toHaveBeenCalled();
     expect(storiesRepository.createView).not.toHaveBeenCalled();
   });
-
 
   it('checks the active-story limit inside a serializable transaction and cleans up an upload when full', async () => {
     const file = { buffer: Buffer.from('image') } as Express.Multer.File;
@@ -131,13 +137,20 @@ describe('storiesService block-aware visibility', () => {
         create: jest.fn(),
       },
     };
-    (uploadImage as jest.Mock).mockResolvedValue({ url: 'https://media.example/story.jpg', publicId: 'stories/story-1' });
-    (prisma.$transaction as jest.Mock).mockImplementation(async (callback: (client: typeof tx) => unknown, options: unknown) => {
-      expect(options).toEqual({ isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
-      return callback(tx);
+    (uploadImage as jest.Mock).mockResolvedValue({
+      url: 'https://media.example/story.jpg',
+      publicId: 'stories/story-1',
     });
+    (prisma.$transaction as jest.Mock).mockImplementation(
+      async (callback: (client: typeof tx) => unknown, options: unknown) => {
+        expect(options).toEqual({ isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+        return callback(tx);
+      }
+    );
 
-    await expect(storiesService.create('author-1', { visibility: StoryVisibility.PUBLIC }, file)).rejects.toThrow(BadRequestError);
+    await expect(
+      storiesService.create('author-1', { visibility: StoryVisibility.PUBLIC }, file)
+    ).rejects.toThrow(BadRequestError);
 
     expect(tx.story.count).toHaveBeenCalledWith({
       where: { userId: 'author-1', expiresAt: { gt: expect.any(Date) } },
@@ -148,7 +161,7 @@ describe('storiesService block-aware visibility', () => {
 
   it('continues to allow a public story despite a block, per visibility policy', async () => {
     (storiesRepository.findActiveById as jest.Mock).mockResolvedValue(
-      story('public-1', StoryVisibility.PUBLIC),
+      story('public-1', StoryVisibility.PUBLIC)
     );
     (storiesRepository.createView as jest.Mock).mockResolvedValue({ id: 'view-1' });
 

@@ -18,7 +18,8 @@ const L1 = new Map<string, { count: number; exp: number; epoch: number }>();
 const localEpochs = new Map<string, number>();
 
 const getCacheKey = (userId: string): string => `${UNREAD_COUNT_CACHE_PREFIX}${userId}`;
-const getGenerationKey = (userId: string): string => `${UNREAD_COUNT_CACHE_PREFIX}generation:${userId}`;
+const getGenerationKey = (userId: string): string =>
+  `${UNREAD_COUNT_CACHE_PREFIX}generation:${userId}`;
 export const getUnreadNotificationsCacheKey = getCacheKey;
 
 const READ_CACHE_SCRIPT = `
@@ -89,7 +90,9 @@ export function initUnreadNotificationsCacheInvalidationSubscriber(): void {
   subscriberReady = (async () => {
     try {
       subscriber = redis.duplicate();
-      subscriber.on('error', err => logger.warn('unreadNotificationsCache invalidation subscriber error', { err }));
+      subscriber.on('error', err =>
+        logger.warn('unreadNotificationsCache invalidation subscriber error', { err })
+      );
       if (subscriber.status === 'wait') await subscriber.connect();
       subscriber.on('message', (channel, message) => {
         if (channel !== INVALIDATION_CHANNEL || !message) return;
@@ -109,7 +112,10 @@ export function initUnreadNotificationsCacheInvalidationSubscriber(): void {
       await subscriber.subscribe(INVALIDATION_CHANNEL);
       logger.info('unreadNotificationsCache invalidation subscriber ready');
     } catch (err) {
-      logger.warn('unreadNotificationsCache invalidation subscriber unavailable — L1 entries remain locally scoped', { err });
+      logger.warn(
+        'unreadNotificationsCache invalidation subscriber unavailable — L1 entries remain locally scoped',
+        { err }
+      );
       subscriber = null;
       subscriberReady = null;
     }
@@ -129,7 +135,11 @@ export function stopUnreadNotificationsCacheInvalidationSubscriber(): void {
   subscriber = null;
   subscriberReady = null;
   if (current) {
-    try { void current.quit(); } catch { /* ignore */ }
+    try {
+      void current.quit();
+    } catch {
+      /* ignore */
+    }
   }
 }
 
@@ -156,7 +166,12 @@ export const unreadNotificationsCache = {
     }
     const epochAtRead = localEpoch(userId);
     try {
-      const result = await redis.eval(READ_CACHE_SCRIPT, 2, getCacheKey(userId), getGenerationKey(userId)) as [string, string | null | false];
+      const result = (await redis.eval(
+        READ_CACHE_SCRIPT,
+        2,
+        getCacheKey(userId),
+        getGenerationKey(userId)
+      )) as [string, string | null | false];
       // An invalidation can arrive while the Redis script is in flight.
       // Never return (or seed L1 with) a value from the pre-invalidation epoch.
       if (epochAtRead !== localEpoch(userId)) {
@@ -188,11 +203,12 @@ export const unreadNotificationsCache = {
     userId: string,
     count: number,
     expectedGeneration?: string | null,
-    expectedLocalGeneration?: number,
+    expectedLocalGeneration?: number
   ): Promise<boolean> => {
-    const generation = expectedGeneration === undefined
-      ? await unreadNotificationsCache.getGeneration(userId)
-      : expectedGeneration;
+    const generation =
+      expectedGeneration === undefined
+        ? await unreadNotificationsCache.getGeneration(userId)
+        : expectedGeneration;
     if (generation === null || !Number.isFinite(count) || count < 0) return false;
     // Preserve the epoch captured before the database COUNT. Capturing a new
     // epoch here would let a delayed pre-invalidation COUNT seed L1 after the
@@ -207,7 +223,7 @@ export const unreadNotificationsCache = {
         getGenerationKey(userId),
         generation,
         ttlWithJitter(BASE_TTL, JITTER),
-        `${generation}:${Math.trunc(count)}`,
+        `${generation}:${Math.trunc(count)}`
       );
       const stored = Number(result) === 1;
       if (stored) l1Set(userId, Math.trunc(count), epochAtWrite);
@@ -231,7 +247,7 @@ export const unreadNotificationsCache = {
         2,
         getCacheKey(userId),
         getGenerationKey(userId),
-        GENERATION_TTL_SECONDS,
+        GENERATION_TTL_SECONDS
       );
     } catch (err) {
       failure = err;
@@ -239,7 +255,9 @@ export const unreadNotificationsCache = {
     try {
       const subscribers = await redis.publish(INVALIDATION_CHANNEL, JSON.stringify({ userId }));
       if (options.strict && subscribers < 1) {
-        failure ??= new Error('unread notification cache invalidation reached no Redis subscribers');
+        failure ??= new Error(
+          'unread notification cache invalidation reached no Redis subscribers'
+        );
       }
     } catch (err) {
       failure ??= err;

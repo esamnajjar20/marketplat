@@ -6,11 +6,13 @@ import {
 
 describe('sanitizeClientErrorContext', () => {
   it('redacts credentials at every nested object level', () => {
-    expect(sanitizeClientErrorContext({
-      route: '/checkout',
-      authorization: 'Bearer secret',
-      nested: { refreshToken: 'refresh-secret', count: 2 },
-    })).toEqual({
+    expect(
+      sanitizeClientErrorContext({
+        route: '/checkout',
+        authorization: 'Bearer secret',
+        nested: { refreshToken: 'refresh-secret', count: 2 },
+      })
+    ).toEqual({
       route: '/checkout',
       authorization: '[redacted]',
       nested: { refreshToken: '[redacted]', count: 2 },
@@ -33,12 +35,14 @@ describe('sanitizeClientErrorContext', () => {
 
 describe('client error diagnostic sanitization', () => {
   it('removes URL query/hash and embedded URL credentials', () => {
-    expect(sanitizeClientUrl('https://user:pass@example.test/path?token=secret#fragment'))
-      .toBe('https://example.test/path');
+    expect(sanitizeClientUrl('https://user:pass@example.test/path?token=secret#fragment')).toBe(
+      'https://example.test/path'
+    );
   });
 
   it('redacts bearer tokens and sensitive query parameters in message/stack text', () => {
-    expect(sanitizeDiagnosticText('Bearer abc.def token=secret&password=pw', 200))
-      .toBe('Bearer [redacted] token=[redacted]&password=[redacted]');
+    expect(sanitizeDiagnosticText('Bearer abc.def token=secret&password=pw', 200)).toBe(
+      'Bearer [redacted] token=[redacted]&password=[redacted]'
+    );
   });
 });

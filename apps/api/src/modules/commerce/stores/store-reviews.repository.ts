@@ -4,10 +4,7 @@ import { getPaginationParams } from '../../../shared/http/pagination';
 
 const PUBLIC_RATER_FILTER: Prisma.UserWhereInput = {
   isActive: true,
-  OR: [
-    { sellerProfile: { is: null } },
-    { sellerProfile: { is: { suspended: false } } },
-  ],
+  OR: [{ sellerProfile: { is: null } }, { sellerProfile: { is: { suspended: false } } }],
 };
 
 export type StoreReviewWithRater = Prisma.StoreReviewGetPayload<{

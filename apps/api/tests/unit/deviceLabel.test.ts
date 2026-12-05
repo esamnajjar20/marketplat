@@ -18,10 +18,7 @@ describe('labelFromUserAgent', () => {
       'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36 Edg/126.0.0.0',
       'Edge · Windows',
     ],
-    [
-      'Mozilla/5.0 (X11; Linux x86_64; rv:127.0) Gecko/20100101 Firefox/127.0',
-      'Firefox · Linux',
-    ],
+    ['Mozilla/5.0 (X11; Linux x86_64; rv:127.0) Gecko/20100101 Firefox/127.0', 'Firefox · Linux'],
   ])('%s → %s', (ua, expected) => {
     expect(labelFromUserAgent(ua)).toBe(expected);
   });

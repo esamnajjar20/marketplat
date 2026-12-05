@@ -47,10 +47,20 @@ function parseMobileOAuthFlow(raw: string | null): MobileOAuthFlowData | null {
   if (MOBILE_PKCE_CHALLENGE.test(raw)) return { challenge: raw }; // legacy sign-in flow
   try {
     const value = JSON.parse(raw) as Partial<MobileOAuthFlowData>;
-    if (!value || typeof value.challenge !== 'string' || !MOBILE_PKCE_CHALLENGE.test(value.challenge)) return null;
+    if (
+      !value ||
+      typeof value.challenge !== 'string' ||
+      !MOBILE_PKCE_CHALLENGE.test(value.challenge)
+    )
+      return null;
     if (value.purpose === 'delete') {
       if (typeof value.userId !== 'string' || typeof value.sessionId !== 'string') return null;
-      return { challenge: value.challenge, purpose: 'delete', userId: value.userId, sessionId: value.sessionId };
+      return {
+        challenge: value.challenge,
+        purpose: 'delete',
+        userId: value.userId,
+        sessionId: value.sessionId,
+      };
     }
     return value.purpose === undefined ? { challenge: value.challenge } : null;
   } catch {
@@ -128,8 +138,17 @@ authRouter.post('/login', authRateLimit, authController.login);
 
 /** Native OAuth exchange: one-time ticket + PKCE verifier; no Google token is exposed to the app. */
 authRouter.post('/mobile/google/exchange', authRateLimit, authController.mobileGoogleExchange);
-authRouter.post('/mobile/google/delete/start', authRateLimit, authenticate, authController.mobileGoogleDeleteStart);
-authRouter.post('/mobile/google/delete/exchange', authRateLimit, authController.mobileGoogleDeleteExchange);
+authRouter.post(
+  '/mobile/google/delete/start',
+  authRateLimit,
+  authenticate,
+  authController.mobileGoogleDeleteStart
+);
+authRouter.post(
+  '/mobile/google/delete/exchange',
+  authRateLimit,
+  authController.mobileGoogleDeleteExchange
+);
 
 /**
  * @swagger
@@ -279,7 +298,13 @@ authRouter.get(
           }
           const flow = parseMobileOAuthFlow(await redis.get(mobileOAuthFlowKey(requestedFlowId)));
           if (!flow || flow.purpose !== 'delete' || !flow.userId || !flow.sessionId) {
-            sendApiError(req, res, 400, ErrorCode.BAD_REQUEST, 'Native Google deletion flow is invalid or expired');
+            sendApiError(
+              req,
+              res,
+              400,
+              ErrorCode.BAD_REQUEST,
+              'Native Google deletion flow is invalid or expired'
+            );
             return;
           }
           setMobileOAuthFlowCookie(res, requestedFlowId);
@@ -307,7 +332,12 @@ authRouter.get(
         clearOAuthPurpose(res);
       } else {
         clearMobileOAuthFlowCookie(res);
-        if (purpose === 'verify' || purpose === 'reset' || purpose === 'link' || purpose === 'delete') {
+        if (
+          purpose === 'verify' ||
+          purpose === 'reset' ||
+          purpose === 'link' ||
+          purpose === 'delete'
+        ) {
           setOAuthPurpose(res, purpose);
         } else {
           // A stale purpose cookie from an abandoned browser flow must not

@@ -60,7 +60,9 @@ describe('healthCache', () => {
 
   it('serves a cached result on the second call within the 30s window — no second DB/Redis hit', async () => {
     const { redis } = await import('../../src/config/redis');
-    const queryRawSpy = jest.spyOn(prisma, '$queryRaw').mockResolvedValue([{ '?column?': 1 }] as any);
+    const queryRawSpy = jest
+      .spyOn(prisma, '$queryRaw')
+      .mockResolvedValue([{ '?column?': 1 }] as any);
     const pingSpy = jest.spyOn(redis, 'ping').mockResolvedValue('PONG');
 
     const { getCachedReadiness } = await import('../../src/shared/observability/healthCache');
@@ -75,7 +77,9 @@ describe('healthCache', () => {
 
   it('re-checks after the 30s cache window has elapsed', async () => {
     const { redis } = await import('../../src/config/redis');
-    const queryRawSpy = jest.spyOn(prisma, '$queryRaw').mockResolvedValue([{ '?column?': 1 }] as any);
+    const queryRawSpy = jest
+      .spyOn(prisma, '$queryRaw')
+      .mockResolvedValue([{ '?column?': 1 }] as any);
     const pingSpy = jest.spyOn(redis, 'ping').mockResolvedValue('PONG');
 
     const { getCachedReadiness } = await import('../../src/shared/observability/healthCache');
@@ -98,7 +102,7 @@ describe('healthCache', () => {
   it('deduplicates concurrent calls into a single underlying check (promise dedup)', async () => {
     const { redis } = await import('../../src/config/redis');
     let resolveQuery: (value: unknown) => void;
-    const pending = new Promise((resolve) => {
+    const pending = new Promise(resolve => {
       resolveQuery = resolve;
     });
     const queryRawSpy = jest.spyOn(prisma, '$queryRaw').mockReturnValue(pending as any);
@@ -156,9 +160,8 @@ describe('healthCache', () => {
     // re-check; resetModules() + a fresh import already gives us a
     // clean module instance for this assertion.
     jest.resetModules();
-    const { getCachedReadiness: freshGetCachedReadiness } = await import(
-      '../../src/shared/observability/healthCache'
-    );
+    const { getCachedReadiness: freshGetCachedReadiness } =
+      await import('../../src/shared/observability/healthCache');
     const recovered = await freshGetCachedReadiness();
     expect(recovered.db).toBe('ok');
     expect(recovered.redis).toBe('ok');

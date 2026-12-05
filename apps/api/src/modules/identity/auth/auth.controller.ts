@@ -280,7 +280,15 @@ export const authController = {
     // default sign-in flow keeps using loginRedirect.
     const purpose = getOAuthPurpose(req);
     clearOAuthPurpose(res);
-    const mobileOAuth = res.locals.mobileOAuth as { flowId: string; challenge: string; purpose?: 'delete'; userId?: string; sessionId?: string } | undefined;
+    const mobileOAuth = res.locals.mobileOAuth as
+      | {
+          flowId: string;
+          challenge: string;
+          purpose?: 'delete';
+          userId?: string;
+          sessionId?: string;
+        }
+      | undefined;
 
     const cleanupMobileOAuth = async (): Promise<void> => {
       clearMobileOAuthFlowCookie(res);
@@ -342,7 +350,9 @@ export const authController = {
         if (stored !== 'OK') throw new Error('Unable to create native account deletion receipt');
         await usersService.deleteMe(userId);
         await cleanupMobileOAuth();
-        res.redirect(`marketplat://oauth/callback?ticket=${encodeURIComponent(ticket)}&action=deleted`);
+        res.redirect(
+          `marketplat://oauth/callback?ticket=${encodeURIComponent(ticket)}&action=deleted`
+        );
         return;
       }
 
@@ -463,7 +473,11 @@ export const authController = {
     }
   },
   /** Create a short-lived native Google step-up flow bound to this live session. */
-  mobileGoogleDeleteStart: async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+  mobileGoogleDeleteStart: async (
+    req: Request,
+    res: Response,
+    next: NextFunction
+  ): Promise<void> => {
     try {
       const user = requireUser(req);
       const { body } = mobileGoogleDeleteStartSchema.parse({ body: req.body });
@@ -489,7 +503,11 @@ export const authController = {
   },
 
   /** Consume the one-time PKCE receipt for a completed native account deletion. */
-  mobileGoogleDeleteExchange: async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+  mobileGoogleDeleteExchange: async (
+    req: Request,
+    res: Response,
+    next: NextFunction
+  ): Promise<void> => {
     try {
       const { body } = mobileGoogleExchangeSchema.parse({ body: req.body });
       const challenge = crypto

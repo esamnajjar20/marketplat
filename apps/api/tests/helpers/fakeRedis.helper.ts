@@ -8,7 +8,10 @@
  */
 type Entry = { value: string; expiresAt: number | null };
 
-export function fakeRedisModule(): { redis: Record<string, jest.Mock>; __store: Map<string, Entry> } {
+export function fakeRedisModule(): {
+  redis: Record<string, jest.Mock>;
+  __store: Map<string, Entry>;
+} {
   const store = new Map<string, Entry>();
   const live = (key: string): Entry | null => {
     const entry = store.get(key);
@@ -42,7 +45,8 @@ export function fakeRedisModule(): { redis: Record<string, jest.Mock>; __store: 
     }),
     eval: jest.fn(async (script: string, numKeys: number, ...args: unknown[]) => {
       if (script.includes('SWR_WRITE_IF_GENERATION_CURRENT')) {
-        const [hardGenKey, softGenKey, valueKey, hardToken, softToken, serialized, ttl] = args.map(String);
+        const [hardGenKey, softGenKey, valueKey, hardToken, softToken, serialized, ttl] =
+          args.map(String);
         if (live(hardGenKey)?.value !== hardToken) return 0;
         if (softToken !== '' && live(softGenKey)?.value !== softToken) return 0;
         store.set(valueKey, { value: serialized, expiresAt: Date.now() + Number(ttl) * 1000 });

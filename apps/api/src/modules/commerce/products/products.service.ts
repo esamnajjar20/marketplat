@@ -4,11 +4,7 @@ import { prisma } from '../../../config/prisma';
 import { FollowTargetType } from '@prisma/client';
 import { Product } from '@prisma/client';
 import { getPaginationParams } from '../../../shared/http/pagination';
-import {
-  productsRepository,
-  ProductWithStore,
-  StockSummary,
-} from './products.repository';
+import { productsRepository, ProductWithStore, StockSummary } from './products.repository';
 import { CreateProductInput, UpdateProductInput, GetProductsQuery } from './products.validation';
 import { NotFoundError } from '../../../shared/errors/NotFoundError';
 import { ForbiddenError } from '../../../shared/errors/ForbiddenError';
@@ -162,8 +158,13 @@ export const productsService = {
 
     // AUDIT-FIX (#3): require at least one image (Cloudinary path is live;
     // same rule as createAd).
-    if (directUploads && files.length) throw new BadRequestError('Use one image upload mode at a time.', 'MIXED_IMAGE_UPLOAD_MODES');
-    if ((directImagePublicIds?.length ?? 0) !== (directUploads?.length ?? 0)) throw new BadRequestError('Direct image intent metadata is incomplete.', 'DIRECT_UPLOAD_INVALID');
+    if (directUploads && files.length)
+      throw new BadRequestError('Use one image upload mode at a time.', 'MIXED_IMAGE_UPLOAD_MODES');
+    if ((directImagePublicIds?.length ?? 0) !== (directUploads?.length ?? 0))
+      throw new BadRequestError(
+        'Direct image intent metadata is incomplete.',
+        'DIRECT_UPLOAD_INVALID'
+      );
     const incomingImageCount = directUploads?.length ?? files.length;
     if (incomingImageCount < 1) {
       throw new BadRequestError(
@@ -209,7 +210,7 @@ export const productsService = {
       throw new BadRequestError(`You can upload at most ${MAX_PRODUCT_IMAGES} images.`);
     }
 
-    const uploads = directUploads ?? await uploadImageBatch(files, 'products');
+    const uploads = directUploads ?? (await uploadImageBatch(files, 'products'));
     const cleanupUploads = !directUploads;
 
     let product: Product;
@@ -277,7 +278,9 @@ export const productsService = {
             SELECT clock_timestamp() AS "snapshotAt"
           `;
           if (!databaseClock[0]?.snapshotAt) {
-            throw new Error('Unable to capture the database snapshot time for saved-search matching');
+            throw new Error(
+              'Unable to capture the database snapshot time for saved-search matching'
+            );
           }
           await tx.outboxEvent.create({
             data: {
@@ -783,7 +786,11 @@ export const productsService = {
     directUploads?: UploadResult[],
     directImagePublicIds?: string[]
   ): Promise<Product> => {
-    if ((directImagePublicIds?.length ?? 0) !== (directUploads?.length ?? 0)) throw new BadRequestError('Direct image intent metadata is incomplete.', 'DIRECT_UPLOAD_INVALID');
+    if ((directImagePublicIds?.length ?? 0) !== (directUploads?.length ?? 0))
+      throw new BadRequestError(
+        'Direct image intent metadata is incomplete.',
+        'DIRECT_UPLOAD_INVALID'
+      );
     const target = await productsRepository.findById(productId);
     if (!target) throw new NotFoundError('Product not found', 'PRODUCT_NOT_FOUND');
     const store = await requireStoreAccessForProducts(userId, 'manageProducts', target.storeId);

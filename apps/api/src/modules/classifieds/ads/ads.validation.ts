@@ -1,5 +1,10 @@
 import { z } from 'zod';
-import { latitudeSchema, longitudeSchema, parseFormBoolean, positiveMoneySchema } from '@marketplat/contracts';
+import {
+  latitudeSchema,
+  longitudeSchema,
+  parseFormBoolean,
+  positiveMoneySchema,
+} from '@marketplat/contracts';
 import { AdStatus, AdCondition } from '@prisma/client';
 import { optionalQueryNumber } from '../../../shared/http/queryHelpers';
 import { directImagePublicIdsSchema } from '../../../shared/media/directImageValidation';
@@ -16,14 +21,12 @@ import { directImagePublicIdsSchema } from '../../../shared/media/directImageVal
  * never hit this bug, but shares the same schema regardless).
  */
 
-
 export const createAdSchema = z.object({
   body: z.object({
     title: z.string().min(3, 'Title must be at least 3 characters').max(200),
     description: z.string().min(10, 'Description must be at least 10 characters').max(5000),
     // D-03: Prisma Decimal(10,2) — use string coercion to avoid IEEE 754 float precision loss
-    price: positiveMoneySchema
-      .optional(),
+    price: positiveMoneySchema.optional(),
     city: z.string().min(2).max(100),
     categoryId: z.string().optional(),
     condition: z.nativeEnum(AdCondition).optional(),

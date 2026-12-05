@@ -9,8 +9,18 @@ import { mockRequest, mockResponse, mockNext } from '../helpers/httpMocks.helper
 jest.mock('../../src/modules/engagement/conversations/conversations.service');
 jest.mock('../../src/shared/auth/requireUser');
 
-const mockConversation = { id: 'conv-1', adId: 'ad-1', buyerId: 'buyer-1', sellerId: 'seller-1' } as any;
-const mockMessage = { id: 'msg-1', conversationId: 'conv-1', senderId: 'buyer-1', body: 'Hi' } as any;
+const mockConversation = {
+  id: 'conv-1',
+  adId: 'ad-1',
+  buyerId: 'buyer-1',
+  sellerId: 'seller-1',
+} as any;
+const mockMessage = {
+  id: 'msg-1',
+  conversationId: 'conv-1',
+  senderId: 'buyer-1',
+  body: 'Hi',
+} as any;
 
 describe('conversationsController', () => {
   beforeEach(() => {
@@ -81,7 +91,11 @@ describe('conversationsController', () => {
 
       await conversationsController.startConversation(req, res, next);
 
-      expect(conversationsService.startFromUser).toHaveBeenCalledWith('buyer-1', 'seller-1', undefined);
+      expect(conversationsService.startFromUser).toHaveBeenCalledWith(
+        'buyer-1',
+        'seller-1',
+        undefined
+      );
       expect(conversationsService.startFromAd).not.toHaveBeenCalled();
       expect(res.status).toHaveBeenCalledWith(201);
       expect(res.json).toHaveBeenCalledWith(
@@ -109,7 +123,14 @@ describe('conversationsController', () => {
       const next = mockNext();
       (conversationsService.getMyConversations as jest.Mock).mockResolvedValue({
         items: [mockConversation],
-        meta: { total: 1, page: 1, limit: 20, totalPages: 1, hasNextPage: false, hasPrevPage: false },
+        meta: {
+          total: 1,
+          page: 1,
+          limit: 20,
+          totalPages: 1,
+          hasNextPage: false,
+          hasPrevPage: false,
+        },
       });
 
       await conversationsController.getMyConversations(req, res, next);
@@ -196,7 +217,14 @@ describe('conversationsController', () => {
       const next = mockNext();
       (conversationsService.getMessages as jest.Mock).mockResolvedValue({
         items: [mockMessage],
-        meta: { total: 1, page: 1, limit: 30, totalPages: 1, hasNextPage: false, hasPrevPage: false },
+        meta: {
+          total: 1,
+          page: 1,
+          limit: 30,
+          totalPages: 1,
+          hasNextPage: false,
+          hasPrevPage: false,
+        },
       });
 
       await conversationsController.getMessages(req, res, next);
@@ -231,7 +259,12 @@ describe('conversationsController', () => {
       await conversationsController.sendMessage(req, res, next);
 
       expect(res.status).toHaveBeenCalledWith(201);
-      expect(conversationsService.sendMessage).toHaveBeenCalledWith('buyer-1', 'conv-1', { body: 'Hi', imageUrl: undefined }, null);
+      expect(conversationsService.sendMessage).toHaveBeenCalledWith(
+        'buyer-1',
+        'conv-1',
+        { body: 'Hi', imageUrl: undefined },
+        null
+      );
     });
 
     it('calls next(error) when the message body is empty', async () => {

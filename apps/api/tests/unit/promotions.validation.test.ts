@@ -31,7 +31,11 @@ describe('promotions.validation', () => {
     it('rejects endsAt before startsAt', () => {
       expect(() =>
         createPromotionSchema.parse({
-          body: { ...valid, startsAt: '2026-08-30T00:00:00.000Z', endsAt: '2026-08-20T00:00:00.000Z' },
+          body: {
+            ...valid,
+            startsAt: '2026-08-30T00:00:00.000Z',
+            endsAt: '2026-08-20T00:00:00.000Z',
+          },
         })
       ).toThrow(/endsAt must be after startsAt/);
     });
@@ -87,9 +91,7 @@ describe('promotions.validation', () => {
     });
 
     it('rejects a non-integer maxUses', () => {
-      expect(() =>
-        createPromotionSchema.parse({ body: { ...valid, maxUses: 1.5 } })
-      ).toThrow();
+      expect(() => createPromotionSchema.parse({ body: { ...valid, maxUses: 1.5 } })).toThrow();
     });
   });
 

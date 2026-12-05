@@ -56,12 +56,16 @@ describe('service-listings.validation', () => {
     });
 
     it('accepts a price with exactly 2 decimal places', () => {
-      const result = createServiceListingSchema.parse({ body: { ...valid, pricingType: 'FIXED', price: 19.99 } });
+      const result = createServiceListingSchema.parse({
+        body: { ...valid, pricingType: 'FIXED', price: 19.99 },
+      });
       expect(result.body.price).toBe(19.99);
     });
 
     it('coerces a string price into a number', () => {
-      const result = createServiceListingSchema.parse({ body: { ...valid, pricingType: 'FIXED', price: '25.50' } });
+      const result = createServiceListingSchema.parse({
+        body: { ...valid, pricingType: 'FIXED', price: '25.50' },
+      });
       expect(result.body.price).toBe(25.5);
     });
 
@@ -102,24 +106,30 @@ describe('service-listings.validation', () => {
     });
 
     it('does not allow owners to set DELETED through PATCH', () => {
-      expect(() => updateServiceListingSchema.parse({
-        params: { id: 'listing-1' },
-        body: { status: 'DELETED' },
-      })).toThrow();
+      expect(() =>
+        updateServiceListingSchema.parse({
+          params: { id: 'listing-1' },
+          body: { status: 'DELETED' },
+        })
+      ).toThrow();
     });
 
     it('requires a price when changing to FIXED', () => {
-      expect(() => updateServiceListingSchema.parse({
-        params: { id: 'listing-1' },
-        body: { pricingType: 'FIXED' },
-      })).toThrow(/required/);
+      expect(() =>
+        updateServiceListingSchema.parse({
+          params: { id: 'listing-1' },
+          body: { pricingType: 'FIXED' },
+        })
+      ).toThrow(/required/);
     });
 
     it('rejects a fixed price when changing to NEGOTIABLE', () => {
-      expect(() => updateServiceListingSchema.parse({
-        params: { id: 'listing-1' },
-        body: { pricingType: 'NEGOTIABLE', price: 10 },
-      })).toThrow(/should not include/);
+      expect(() =>
+        updateServiceListingSchema.parse({
+          params: { id: 'listing-1' },
+          body: { pricingType: 'NEGOTIABLE', price: 10 },
+        })
+      ).toThrow(/should not include/);
     });
 
     it('rejects an invalid status enum value', () => {

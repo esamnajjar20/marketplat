@@ -140,13 +140,17 @@ describe('AdsService', () => {
       });
 
       const files = [{ buffer: Buffer.from('fake') }] as Express.Multer.File[];
-      const result = await adsService.createAd(userId, {
-        title: 'Test',
-        description: 'Description long enough',
-        price: 100,
-        city: 'الرياض',
-        isNegotiable: false,
-      }, files);
+      const result = await adsService.createAd(
+        userId,
+        {
+          title: 'Test',
+          description: 'Description long enough',
+          price: 100,
+          city: 'الرياض',
+          isNegotiable: false,
+        },
+        files
+      );
 
       // BUGFIX (found while re-verifying this suite): createAd's real
       // implementation inserts via `prisma.$transaction(tx => tx.ad.create(...))`
@@ -311,7 +315,11 @@ describe('AdsService', () => {
   describe('getAds (Redis cache-aside — FIX AUDIT-V4-06)', () => {
     // The shared Redis test double intentionally persists values across tests.
     // Give each case its own cache key while keeping repeated calls within a case identical.
-    const makeQuery = () => ({ page: 1, limit: 20, search: `q${Math.random().toString(36).slice(2, 10)}` });
+    const makeQuery = () => ({
+      page: 1,
+      limit: 20,
+      search: `q${Math.random().toString(36).slice(2, 10)}`,
+    });
 
     it('calls the repository and caches the result on a cold cache', async () => {
       const query = makeQuery();
@@ -384,7 +392,15 @@ describe('AdsService', () => {
         suspended: false,
       });
       const fakeTx = {
-        ad: { create: jest.fn(async ({ data }: any) => ({ id: 'ad-swr-1', ...data, user: null, category: null, store: null })) },
+        ad: {
+          create: jest.fn(async ({ data }: any) => ({
+            id: 'ad-swr-1',
+            ...data,
+            user: null,
+            category: null,
+            store: null,
+          })),
+        },
         outboxEvent: { create: jest.fn(async () => ({})) },
         $queryRaw: jest.fn(async () => [{ snapshotAt: new Date() }]),
       };
@@ -393,10 +409,17 @@ describe('AdsService', () => {
       );
       (adsRepository.findMany as jest.Mock).mockResolvedValue({ ads: [mockAd], total: 1 });
       (adsRepository.countActiveByUserId as jest.Mock).mockResolvedValue(0);
-      (uploadImage as jest.Mock).mockResolvedValue({ url: 'https://example.com/x.jpg', publicId: 'x' });
+      (uploadImage as jest.Mock).mockResolvedValue({
+        url: 'https://example.com/x.jpg',
+        publicId: 'x',
+      });
 
       await adsService.getAds(query); // populates cache, 1 repository call
-      await adsService.createAd(realUserId, { title: 'New', description: 'desc', city: 'غزة' } as any, []);
+      await adsService.createAd(
+        realUserId,
+        { title: 'New', description: 'desc', city: 'غزة' } as any,
+        []
+      );
       await adsService.getAds(query); // served stale immediately (no synchronous DB hit)…
       expect(adsRepository.findMany).toHaveBeenCalledTimes(1);
 
@@ -440,7 +463,7 @@ describe('AdsService', () => {
 
       expect(adsRepository.findManyByUserId).toHaveBeenCalledWith(
         'user-1',
-        expect.objectContaining({ statusFilter: 'SOLD' }),
+        expect.objectContaining({ statusFilter: 'SOLD' })
       );
     });
 
@@ -451,7 +474,7 @@ describe('AdsService', () => {
 
       expect(adsRepository.findManyByUserId).toHaveBeenCalledWith(
         'user-1',
-        expect.objectContaining({ statusFilter: undefined }),
+        expect.objectContaining({ statusFilter: undefined })
       );
     });
 
@@ -470,14 +493,20 @@ describe('AdsService', () => {
   describe('getAdById', () => {
     it('increments views when viewerIp provided', async () => {
       (adsRepository.findPublicDetailById as jest.Mock).mockResolvedValue({
-        ...mockAd, user: { id: 'user-1', isActive: true }, sellerProfile: null, store: null,
+        ...mockAd,
+        user: { id: 'user-1', isActive: true },
+        sellerProfile: null,
+        store: null,
       });
       await adsService.getAdById('ad-1', '127.0.0.1');
       expect(viewsBuffer.increment).toHaveBeenCalledWith('AD', 'ad-1', '127.0.0.1');
     });
 
     it('throws for deleted ad', async () => {
-      (adsRepository.findPublicDetailById as jest.Mock).mockResolvedValue({ ...mockAd, status: 'DELETED' } as any);
+      (adsRepository.findPublicDetailById as jest.Mock).mockResolvedValue({
+        ...mockAd,
+        status: 'DELETED',
+      } as any);
       await expect(adsService.getAdById('ad-1')).rejects.toThrow(NotFoundError);
     });
   });
@@ -538,15 +567,17 @@ describe('AdsService', () => {
       });
 
       await expect(
-        adsService.addImages('ad-1', 'user-1', ROLES.USER, [{ buffer: Buffer.from('x') }] as Express.Multer.File[])
+        adsService.addImages('ad-1', 'user-1', ROLES.USER, [
+          { buffer: Buffer.from('x') },
+        ] as Express.Multer.File[])
       ).rejects.toThrow(/maximum of 10 images/);
     });
 
     it('throws forbidden for non-owner non-admin', async () => {
       (adsRepository.findById as jest.Mock).mockResolvedValue(mockAd);
-      await expect(
-        adsService.addImages('ad-1', 'other-user', ROLES.USER, [])
-      ).rejects.toThrow(ForbiddenError);
+      await expect(adsService.addImages('ad-1', 'other-user', ROLES.USER, [])).rejects.toThrow(
+        ForbiddenError
+      );
     });
   });
 
@@ -609,7 +640,13 @@ describe('AdsService', () => {
     });
 
     it('removes image and calls cloudinary delete', async () => {
-      const adWithTwoImages = { ...mockAd, images: [...mockAd.images, 'https://res.cloudinary.com/demo/image/upload/v1/ads/photo2.jpg'] };
+      const adWithTwoImages = {
+        ...mockAd,
+        images: [
+          ...mockAd.images,
+          'https://res.cloudinary.com/demo/image/upload/v1/ads/photo2.jpg',
+        ],
+      };
       (adsRepository.findById as jest.Mock).mockResolvedValue(adWithTwoImages);
       (deleteImage as jest.Mock).mockResolvedValue(undefined);
       (adsRepository.removeImage as jest.Mock).mockResolvedValue(mockAd);
@@ -619,7 +656,13 @@ describe('AdsService', () => {
     });
 
     it('continues when cloudinary delete fails', async () => {
-      const adWithTwoImages = { ...mockAd, images: [...mockAd.images, 'https://res.cloudinary.com/demo/image/upload/v1/ads/photo2.jpg'] };
+      const adWithTwoImages = {
+        ...mockAd,
+        images: [
+          ...mockAd.images,
+          'https://res.cloudinary.com/demo/image/upload/v1/ads/photo2.jpg',
+        ],
+      };
       (adsRepository.findById as jest.Mock).mockResolvedValue(adWithTwoImages);
       // deleteCloudinaryAsset catches a deleteMedia rejection and defers to
       // the durable cleanup queue; the ad update must proceed either way.

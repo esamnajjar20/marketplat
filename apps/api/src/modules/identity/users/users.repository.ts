@@ -95,7 +95,12 @@ const publicUserSelect = Prisma.validator<Prisma.UserSelect>()({
           sellerProfile: { suspended: false, user: { isActive: true } },
           OR: [
             { storeId: null },
-            { store: { status: 'ACTIVE', sellerProfile: { suspended: false, user: { isActive: true } } } },
+            {
+              store: {
+                status: 'ACTIVE',
+                sellerProfile: { suspended: false, user: { isActive: true } },
+              },
+            },
           ],
         },
       },

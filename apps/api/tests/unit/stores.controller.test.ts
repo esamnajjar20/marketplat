@@ -110,7 +110,9 @@ describe('storesController', () => {
       const req = mockRequest({ user: authUser } as any);
       const res = mockResponse();
       const next = mockNext();
-      (storesService.getMyStore as jest.Mock).mockRejectedValue(new NotFoundError('Store not found'));
+      (storesService.getMyStore as jest.Mock).mockRejectedValue(
+        new NotFoundError('Store not found')
+      );
 
       await storesController.getMyStore(req, res, next);
 
@@ -188,7 +190,11 @@ describe('storesController', () => {
 
   describe('getPublicStorePageData', () => {
     it('returns the aggregated payload and forwards an optional viewer id', async () => {
-      const pageData = { store: mockStore, badges: [], viewer: { isFollowing: true, isFavorited: false } };
+      const pageData = {
+        store: mockStore,
+        badges: [],
+        viewer: { isFollowing: true, isFavorited: false },
+      };
       const req = mockRequest({ params: { id: 'store-1' }, user: authUser } as any);
       const res = mockResponse();
       const next = mockNext();
@@ -198,7 +204,9 @@ describe('storesController', () => {
 
       expect(storesService.getPublicStorePageData).toHaveBeenCalledWith('store-1', 'user-1', false);
       expect(res.status).toHaveBeenCalledWith(200);
-      expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ success: true, data: pageData }));
+      expect(res.json).toHaveBeenCalledWith(
+        expect.objectContaining({ success: true, data: pageData })
+      );
       expect(next).not.toHaveBeenCalled();
     });
 
@@ -206,11 +214,19 @@ describe('storesController', () => {
       const req = mockRequest({ params: { id: 'store-1' } });
       const res = mockResponse();
       const next = mockNext();
-      (storesService.getPublicStorePageData as jest.Mock).mockResolvedValue({ store: mockStore, badges: [], viewer: null });
+      (storesService.getPublicStorePageData as jest.Mock).mockResolvedValue({
+        store: mockStore,
+        badges: [],
+        viewer: null,
+      });
 
       await storesController.getPublicStorePageData(req, res, next);
 
-      expect(storesService.getPublicStorePageData).toHaveBeenCalledWith('store-1', undefined, false);
+      expect(storesService.getPublicStorePageData).toHaveBeenCalledWith(
+        'store-1',
+        undefined,
+        false
+      );
       expect(res.status).toHaveBeenCalledWith(200);
     });
 
@@ -218,7 +234,11 @@ describe('storesController', () => {
       const req = mockRequest({ params: { id: 'store-1' }, query: { trackView: 'true' } } as any);
       const res = mockResponse();
       const next = mockNext();
-      (storesService.getPublicStorePageData as jest.Mock).mockResolvedValue({ store: mockStore, badges: [], viewer: null });
+      (storesService.getPublicStorePageData as jest.Mock).mockResolvedValue({
+        store: mockStore,
+        badges: [],
+        viewer: null,
+      });
 
       await storesController.getPublicStorePageData(req, res, next);
 
@@ -234,7 +254,14 @@ describe('storesController', () => {
       const res = mockResponse();
       const next = mockNext();
       const stores = [mockStore];
-      const meta = { total: 1, page: 1, limit: 20, totalPages: 1, hasNextPage: false, hasPrevPage: false };
+      const meta = {
+        total: 1,
+        page: 1,
+        limit: 20,
+        totalPages: 1,
+        hasNextPage: false,
+        hasPrevPage: false,
+      };
       (storesService.getStores as jest.Mock).mockResolvedValue({ stores, meta });
 
       await storesController.getStores(req, res, next);
@@ -259,7 +286,11 @@ describe('storesController', () => {
 
   describe('updateStoreStatus', () => {
     it('returns 200 with the updated store on success', async () => {
-      const req = mockRequest({ params: { id: 'store-1' }, body: { status: 'ACTIVE' }, user: authUser } as any);
+      const req = mockRequest({
+        params: { id: 'store-1' },
+        body: { status: 'ACTIVE' },
+        user: authUser,
+      } as any);
       const res = mockResponse();
       const next = mockNext();
       const updated = { ...mockStore, status: 'ACTIVE' };
@@ -318,7 +349,14 @@ describe('storesController', () => {
       const res = mockResponse();
       const next = mockNext();
       const items = [{ id: 'follow-1' }];
-      const meta = { total: 1, page: 1, limit: 20, totalPages: 1, hasNextPage: false, hasPrevPage: false };
+      const meta = {
+        total: 1,
+        page: 1,
+        limit: 20,
+        totalPages: 1,
+        hasNextPage: false,
+        hasPrevPage: false,
+      };
       (storesService.getMyFollowedStores as jest.Mock).mockResolvedValue({ items, meta });
 
       await storesController.getMyFollowedStores(req, res, next);
@@ -346,7 +384,16 @@ describe('storesController', () => {
       const req = mockRequest({ user: authUser } as any);
       const res = mockResponse();
       const next = mockNext();
-      const analytics = { views: 10, followers: 2, newFollowers7d: 0, newFollowers30d: 1, activeProducts: 3, activePromotions: 0, promotionUses: 0, topProducts: [] };
+      const analytics = {
+        views: 10,
+        followers: 2,
+        newFollowers7d: 0,
+        newFollowers30d: 1,
+        activeProducts: 3,
+        activePromotions: 0,
+        promotionUses: 0,
+        topProducts: [],
+      };
       (storesService.getMyStoreAnalytics as jest.Mock).mockResolvedValue(analytics);
 
       await storesController.getMyStoreAnalytics(req, res, next);
@@ -450,7 +497,14 @@ describe('storesController', () => {
       const res = mockResponse();
       const next = mockNext();
       const items = [{ id: 'rev-1' }];
-      const meta = { total: 1, page: 1, limit: 20, totalPages: 1, hasNextPage: false, hasPrevPage: false };
+      const meta = {
+        total: 1,
+        page: 1,
+        limit: 20,
+        totalPages: 1,
+        hasNextPage: false,
+        hasPrevPage: false,
+      };
       (storesService.getStoreReviews as jest.Mock).mockResolvedValue({ items, meta });
 
       await storesController.getStoreReviews(req, res, next);
@@ -465,7 +519,9 @@ describe('storesController', () => {
       const req = mockRequest({ params: { id: 'store-1' }, query: {} });
       const res = mockResponse();
       const next = mockNext();
-      (storesService.getStoreReviews as jest.Mock).mockRejectedValue(new NotFoundError('Store not found'));
+      (storesService.getStoreReviews as jest.Mock).mockRejectedValue(
+        new NotFoundError('Store not found')
+      );
 
       await storesController.getStoreReviews(req, res, next);
 
@@ -510,5 +566,4 @@ describe('storesController', () => {
       expect(next).toHaveBeenCalledWith(expect.any(NotFoundError));
     });
   });
-
 });

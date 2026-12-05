@@ -2,8 +2,13 @@ import { adsService } from '../../src/modules/classifieds/ads/ads.service';
 import { adsRepository } from '../../src/modules/classifieds/ads/ads.repository';
 
 jest.mock('../../src/modules/classifieds/ads/ads.repository');
-jest.mock('../../src/config/cloudinary', () => ({ uploadImage: jest.fn(), deleteImage: jest.fn() }));
-jest.mock('../../src/shared/buffers/viewsBuffer', () => ({ viewsBuffer: { increment: jest.fn() } }));
+jest.mock('../../src/config/cloudinary', () => ({
+  uploadImage: jest.fn(),
+  deleteImage: jest.fn(),
+}));
+jest.mock('../../src/shared/buffers/viewsBuffer', () => ({
+  viewsBuffer: { increment: jest.fn() },
+}));
 
 describe('adsService pagination', () => {
   beforeEach(() => jest.clearAllMocks());

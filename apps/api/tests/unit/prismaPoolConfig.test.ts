@@ -17,7 +17,6 @@ describe('buildPrismaDatabaseUrl', () => {
     expect(result.searchParams.get('application_name')).toBe('marketplat-api-read');
   });
 
-
   it('rejects unsafe PostgreSQL application names', () => {
     expect(() =>
       buildPrismaDatabaseUrl('postgresql://user:pass@localhost/db', 1, 15, 'bad name')
@@ -32,7 +31,11 @@ describe('buildPrismaDatabaseUrl', () => {
   });
 
   it('rejects unsafe pool limits', () => {
-    expect(() => buildPrismaDatabaseUrl('postgresql://user:pass@localhost/db', 0, 15)).toThrow(/DB_CONNECTION_LIMIT/);
-    expect(() => buildPrismaDatabaseUrl('postgresql://user:pass@localhost/db', 1, 0)).toThrow(/DB_POOL_TIMEOUT_SECONDS/);
+    expect(() => buildPrismaDatabaseUrl('postgresql://user:pass@localhost/db', 0, 15)).toThrow(
+      /DB_CONNECTION_LIMIT/
+    );
+    expect(() => buildPrismaDatabaseUrl('postgresql://user:pass@localhost/db', 1, 0)).toThrow(
+      /DB_POOL_TIMEOUT_SECONDS/
+    );
   });
 });

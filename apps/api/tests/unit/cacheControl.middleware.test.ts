@@ -71,7 +71,6 @@ describe('cacheControl middleware', () => {
     expect(res.vary).toHaveBeenNthCalledWith(2, 'Cookie');
   });
 
-
   it('defaults unclassified API responses to private no-store', () => {
     const req = {} as Request;
     const res = { setHeader: jest.fn(), vary: jest.fn() } as unknown as Response;
@@ -99,7 +98,6 @@ describe('cacheControl middleware', () => {
     expect(res.vary).toHaveBeenNthCalledWith(2, 'Cookie');
   });
 
-
   it.each([
     ['refreshToken', 'opaque-refresh-token'],
     ['app_has_session', '1'],
@@ -116,10 +114,7 @@ describe('cacheControl middleware', () => {
     const req = {} as Request;
     const res = { setHeader: jest.fn(), vary: jest.fn() } as unknown as Response;
     CACHE.PRIVATE_REVALIDATE(req, res, next);
-    expect(res.setHeader).toHaveBeenCalledWith(
-      'Cache-Control',
-      'private, no-cache, no-transform'
-    );
+    expect(res.setHeader).toHaveBeenCalledWith('Cache-Control', 'private, no-cache, no-transform');
     expect(res.vary).toHaveBeenNthCalledWith(1, 'Authorization');
     expect(res.vary).toHaveBeenNthCalledWith(2, 'Cookie');
   });

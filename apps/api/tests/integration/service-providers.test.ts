@@ -31,9 +31,11 @@ describe('Service Providers API', () => {
       expect(res.body.data.map((p: any) => p.id)).toContain(provider.id);
       const row = res.body.data.find((p: any) => p.id === provider.id);
       expect(row.sellerProfile.userId).toBe(owner.id);
-      expect(row.sellerProfile).toEqual(expect.objectContaining({
-        verified: expect.any(Boolean),
-      }));
+      expect(row.sellerProfile).toEqual(
+        expect.objectContaining({
+          verified: expect.any(Boolean),
+        })
+      );
       // Directory payloads expose only the public identity needed by cards.
       expect(row).not.toHaveProperty('contactPhone');
       expect(row).not.toHaveProperty('latitude');
@@ -54,16 +56,12 @@ describe('Service Providers API', () => {
         serviceAreaCities: ['a-completely-different-city'],
       });
 
-      const res = await request(app)
-        .get('/api/v1/service-providers')
-        .query({ city: uniqueCity });
+      const res = await request(app).get('/api/v1/service-providers').query({ city: uniqueCity });
 
       expect(res.status).toBe(200);
       const ids = res.body.data.map((p: any) => p.id);
       expect(ids).toContain(provider.id);
-      expect(
-        res.body.data.every((p: any) => p.serviceAreaCities.includes(uniqueCity))
-      ).toBe(true);
+      expect(res.body.data.every((p: any) => p.serviceAreaCities.includes(uniqueCity))).toBe(true);
     });
 
     it('returns an empty array (not an error) for a city with no matching providers', async () => {
@@ -99,23 +97,17 @@ describe('Service Providers API', () => {
         availabilityStatus: 'UNAVAILABLE',
       });
 
-      const res = await request(app)
-        .get('/api/v1/service-providers')
-        .query({ city: uniqueCity });
+      const res = await request(app).get('/api/v1/service-providers').query({ city: uniqueCity });
 
       expect(res.body.data.map((p: any) => p.id)).not.toContain(provider.id);
     });
 
     it('paginates results', async () => {
-      const res = await request(app)
-        .get('/api/v1/service-providers')
-        .query({ page: 1, limit: 1 });
+      const res = await request(app).get('/api/v1/service-providers').query({ page: 1, limit: 1 });
 
       expect(res.status).toBe(200);
       expect(res.body.data.length).toBeLessThanOrEqual(1);
-      expect(res.body.meta.pagination).toEqual(
-        expect.objectContaining({ page: 1, limit: 1 })
-      );
+      expect(res.body.meta.pagination).toEqual(expect.objectContaining({ page: 1, limit: 1 }));
     });
 
     it('returns 400 for an invalid page value', async () => {

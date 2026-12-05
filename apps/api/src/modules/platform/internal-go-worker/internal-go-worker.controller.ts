@@ -119,23 +119,44 @@ export const internalGoWorkerController = {
   async replayFailedTask(req: Request, res: Response): Promise<void> {
     const taskId = typeof req.body?.taskId === 'string' ? req.body.taskId.trim() : '';
     const taskType = typeof req.body?.taskType === 'string' ? req.body.taskType : '';
-    const payload = req.body?.payload && typeof req.body.payload === 'object' && !Array.isArray(req.body.payload)
-      ? req.body.payload as Record<string, unknown>
-      : null;
+    const payload =
+      req.body?.payload && typeof req.body.payload === 'object' && !Array.isArray(req.body.payload)
+        ? (req.body.payload as Record<string, unknown>)
+        : null;
     const adId = typeof payload?.adId === 'string' ? payload.adId.trim() : '';
     const title = typeof payload?.title === 'string' ? payload.title.trim() : '';
-    if (!taskId || taskId.length > 128 || !payload || !adId || adId.length > 128 || !title || title.length > 256) {
+    if (
+      !taskId ||
+      taskId.length > 128 ||
+      !payload ||
+      !adId ||
+      adId.length > 128 ||
+      !title ||
+      title.length > 256
+    ) {
       res.status(400).json({ error: 'invalid failed-task replay payload' });
       return;
     }
     const recipients = favoritesRepository.findUserIdsByAdId(adId);
     if (taskType === 'FAVORITED_AD_PRICE_CHANGED') {
-      const result = await notificationEvents.onFavoritedAdPriceChanged(recipients, adId, title, undefined, taskId);
+      const result = await notificationEvents.onFavoritedAdPriceChanged(
+        recipients,
+        adId,
+        title,
+        undefined,
+        taskId
+      );
       res.status(200).json({ taskId, status: 'replayed', notificationsCreated: result.count });
       return;
     }
     if (taskType === 'FAVORITED_AD_SOLD') {
-      const result = await notificationEvents.onFavoritedAdSold(recipients, adId, title, undefined, taskId);
+      const result = await notificationEvents.onFavoritedAdSold(
+        recipients,
+        adId,
+        title,
+        undefined,
+        taskId
+      );
       res.status(200).json({ taskId, status: 'replayed', notificationsCreated: result.count });
       return;
     }
@@ -162,7 +183,11 @@ export const internalGoWorkerController = {
       res.status(200).json({ orderId, status: 'skipped', reason: 'not_found' });
       return;
     }
-    if (order.status !== 'PENDING' || order.paymentStatus !== 'UNPAID' || order.paymentMethod === 'CASH_ON_DELIVERY') {
+    if (
+      order.status !== 'PENDING' ||
+      order.paymentStatus !== 'UNPAID' ||
+      order.paymentMethod === 'CASH_ON_DELIVERY'
+    ) {
       res.status(200).json({ orderId, status: 'skipped', reason: 'no_longer_eligible' });
       return;
     }
@@ -174,7 +199,8 @@ export const internalGoWorkerController = {
       // this transaction. Re-read before deciding whether this is a retryable
       // failure or a completed no-op.
       const latest = await prisma.marketplaceOrder.findUnique({
-        where: { id: orderId }, select: { status: true },
+        where: { id: orderId },
+        select: { status: true },
       });
       if (!latest || latest.status !== 'PENDING') {
         res.status(200).json({ orderId, status: 'skipped', reason: 'concurrent_transition' });

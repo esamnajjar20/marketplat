@@ -38,7 +38,10 @@ const buildRequest = (overrides: Partial<any> = {}) => ({
   listing: {
     id: 'listing-1',
     title: 'Plumbing',
-    provider: { id: 'provider-1', sellerProfile: { id: 'seller-profile-1', userId: providerUserId } },
+    provider: {
+      id: 'provider-1',
+      sellerProfile: { id: 'seller-profile-1', userId: providerUserId },
+    },
     serviceType: { capabilities: { requestQuote: true } },
   },
   ...overrides,
@@ -48,7 +51,9 @@ describe('serviceRequestsService — additional coverage', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     (serviceTypesRepository.findById as jest.Mock).mockResolvedValue({
-      id: 'service-type-1', isActive: true, capabilities: { requestQuote: true },
+      id: 'service-type-1',
+      isActive: true,
+      capabilities: { requestQuote: true },
     });
     // Re-armed every test: restoreAllMocks/clearAllMocks in this suite can
     // drop the resolved value, and the services call .catch() on the result.
@@ -142,7 +147,10 @@ describe('serviceRequestsService — additional coverage', () => {
         total: 1,
       });
 
-      const result = await serviceRequestsService.getMyRequestsAsProvider(providerUserId, {} as any);
+      const result = await serviceRequestsService.getMyRequestsAsProvider(
+        providerUserId,
+        {} as any
+      );
 
       expect(serviceRequestsRepository.findManyByProviderId).toHaveBeenCalledWith('provider-1', {});
       expect(result.items).toEqual(requests);
@@ -217,12 +225,19 @@ describe('serviceRequestsService — additional coverage', () => {
       (serviceRequestsRepository.findById as jest.Mock).mockResolvedValue(buildRequest());
       (serviceRequestsRepository.transitionStatus as jest.Mock).mockResolvedValue({ count: 1 });
       const updated = buildRequest({ status: 'ACCEPTED' });
-      const mockTx = { serviceRequest: { findUniqueOrThrow: jest.fn().mockResolvedValue(updated) } };
+      const mockTx = {
+        serviceRequest: { findUniqueOrThrow: jest.fn().mockResolvedValue(updated) },
+      };
       (prisma.$transaction as jest.Mock).mockImplementation(async (cb: any) => cb(mockTx));
 
-      const result = await serviceRequestsService.respondToRequest(providerUserId, requestId, 'ACCEPTED', {
-        quotedPrice: 50,
-      });
+      const result = await serviceRequestsService.respondToRequest(
+        providerUserId,
+        requestId,
+        'ACCEPTED',
+        {
+          quotedPrice: 50,
+        }
+      );
 
       expect(result).toEqual(updated);
       expect(serviceRequestsRepository.transitionStatus).toHaveBeenCalledWith(
@@ -237,10 +252,16 @@ describe('serviceRequestsService — additional coverage', () => {
     it('notifies the customer when the provider accepts', async () => {
       (serviceRequestsRepository.findById as jest.Mock).mockResolvedValue(buildRequest());
       (serviceRequestsRepository.transitionStatus as jest.Mock).mockResolvedValue({ count: 1 });
-      const mockTx = { serviceRequest: { findUniqueOrThrow: jest.fn().mockResolvedValue(buildRequest({ status: 'ACCEPTED' })) } };
+      const mockTx = {
+        serviceRequest: {
+          findUniqueOrThrow: jest.fn().mockResolvedValue(buildRequest({ status: 'ACCEPTED' })),
+        },
+      };
       (prisma.$transaction as jest.Mock).mockImplementation(async (cb: any) => cb(mockTx));
 
-      await serviceRequestsService.respondToRequest(providerUserId, requestId, 'ACCEPTED', { quotedPrice: 50 });
+      await serviceRequestsService.respondToRequest(providerUserId, requestId, 'ACCEPTED', {
+        quotedPrice: 50,
+      });
 
       expect(notificationEvents.onServiceRequestStatusChanged).toHaveBeenCalledWith(
         customerId,
@@ -252,9 +273,15 @@ describe('serviceRequestsService — additional coverage', () => {
     });
 
     it('notifies the provider (not the customer) when the customer cancels', async () => {
-      (serviceRequestsRepository.findById as jest.Mock).mockResolvedValue(buildRequest({ status: 'ACCEPTED' }));
+      (serviceRequestsRepository.findById as jest.Mock).mockResolvedValue(
+        buildRequest({ status: 'ACCEPTED' })
+      );
       (serviceRequestsRepository.transitionStatus as jest.Mock).mockResolvedValue({ count: 1 });
-      const mockTx = { serviceRequest: { findUniqueOrThrow: jest.fn().mockResolvedValue(buildRequest({ status: 'CANCELLED' })) } };
+      const mockTx = {
+        serviceRequest: {
+          findUniqueOrThrow: jest.fn().mockResolvedValue(buildRequest({ status: 'CANCELLED' })),
+        },
+      };
       (prisma.$transaction as jest.Mock).mockImplementation(async (cb: any) => cb(mockTx));
 
       await serviceRequestsService.respondToRequest(customerId, requestId, 'CANCELLED');
@@ -275,7 +302,9 @@ describe('serviceRequestsService — additional coverage', () => {
       (prisma.$transaction as jest.Mock).mockImplementation(async (cb: any) => cb(mockTx));
 
       await expect(
-        serviceRequestsService.respondToRequest(providerUserId, requestId, 'ACCEPTED', { quotedPrice: 50 })
+        serviceRequestsService.respondToRequest(providerUserId, requestId, 'ACCEPTED', {
+          quotedPrice: 50,
+        })
       ).rejects.toThrow();
       expect(notificationEvents.onServiceRequestStatusChanged).not.toHaveBeenCalled();
     });
@@ -284,12 +313,18 @@ describe('serviceRequestsService — additional coverage', () => {
       (serviceRequestsRepository.findById as jest.Mock).mockResolvedValue(buildRequest());
       (serviceRequestsRepository.transitionStatus as jest.Mock).mockResolvedValue({ count: 1 });
       const updated = buildRequest({ status: 'ACCEPTED' });
-      const mockTx = { serviceRequest: { findUniqueOrThrow: jest.fn().mockResolvedValue(updated) } };
+      const mockTx = {
+        serviceRequest: { findUniqueOrThrow: jest.fn().mockResolvedValue(updated) },
+      };
       (prisma.$transaction as jest.Mock).mockImplementation(async (cb: any) => cb(mockTx));
-      (notificationEvents.onServiceRequestStatusChanged as jest.Mock).mockRejectedValue(new Error('push down'));
+      (notificationEvents.onServiceRequestStatusChanged as jest.Mock).mockRejectedValue(
+        new Error('push down')
+      );
 
       await expect(
-        serviceRequestsService.respondToRequest(providerUserId, requestId, 'ACCEPTED', { quotedPrice: 50 })
+        serviceRequestsService.respondToRequest(providerUserId, requestId, 'ACCEPTED', {
+          quotedPrice: 50,
+        })
       ).resolves.toEqual(updated);
     });
 
@@ -299,10 +334,16 @@ describe('serviceRequestsService — additional coverage', () => {
       );
       (serviceRequestsRepository.transitionStatus as jest.Mock).mockResolvedValue({ count: 1 });
       const updated = buildRequest({ status: 'CANCELLED' });
-      const mockTx = { serviceRequest: { findUniqueOrThrow: jest.fn().mockResolvedValue(updated) } };
+      const mockTx = {
+        serviceRequest: { findUniqueOrThrow: jest.fn().mockResolvedValue(updated) },
+      };
       (prisma.$transaction as jest.Mock).mockImplementation(async (cb: any) => cb(mockTx));
 
-      const result = await serviceRequestsService.respondToRequest(customerId, requestId, 'CANCELLED');
+      const result = await serviceRequestsService.respondToRequest(
+        customerId,
+        requestId,
+        'CANCELLED'
+      );
       expect(result).toEqual(updated);
     });
 
@@ -312,7 +353,9 @@ describe('serviceRequestsService — additional coverage', () => {
       );
       (serviceRequestsRepository.transitionStatus as jest.Mock).mockResolvedValue({ count: 1 });
       const updated = buildRequest({ status: 'CANCELLED' });
-      const mockTx = { serviceRequest: { findUniqueOrThrow: jest.fn().mockResolvedValue(updated) } };
+      const mockTx = {
+        serviceRequest: { findUniqueOrThrow: jest.fn().mockResolvedValue(updated) },
+      };
       (prisma.$transaction as jest.Mock).mockImplementation(async (cb: any) => cb(mockTx));
 
       const result = await serviceRequestsService.respondToRequest(
@@ -329,7 +372,9 @@ describe('serviceRequestsService — additional coverage', () => {
       );
       (serviceRequestsRepository.transitionStatus as jest.Mock).mockResolvedValue({ count: 1 });
       const updated = buildRequest({ status: 'COMPLETED', agreedPrice: 150 });
-      const mockTx = { serviceRequest: { findUniqueOrThrow: jest.fn().mockResolvedValue(updated) } };
+      const mockTx = {
+        serviceRequest: { findUniqueOrThrow: jest.fn().mockResolvedValue(updated) },
+      };
       (prisma.$transaction as jest.Mock).mockImplementation(async (cb: any) => cb(mockTx));
 
       const result = await serviceRequestsService.respondToRequest(
@@ -353,7 +398,9 @@ describe('serviceRequestsService — additional coverage', () => {
       (serviceRequestsRepository.findById as jest.Mock).mockResolvedValue(buildRequest());
       (serviceRequestsRepository.transitionStatus as jest.Mock).mockResolvedValue({ count: 1 });
       const updated = buildRequest({ status: 'ACCEPTED', quotedPrice: 99.99 });
-      const mockTx = { serviceRequest: { findUniqueOrThrow: jest.fn().mockResolvedValue(updated) } };
+      const mockTx = {
+        serviceRequest: { findUniqueOrThrow: jest.fn().mockResolvedValue(updated) },
+      };
       (prisma.$transaction as jest.Mock).mockImplementation(async (cb: any) => cb(mockTx));
 
       await serviceRequestsService.respondToRequest(providerUserId, requestId, 'ACCEPTED', {
@@ -391,7 +438,9 @@ describe('serviceRequestsService — additional coverage', () => {
       (serviceRequestsRepository.findById as jest.Mock).mockResolvedValue(buildRequest({ status }));
       (serviceRequestsRepository.transitionStatus as jest.Mock).mockResolvedValue({ count: 1 });
       const mockTx = {
-        serviceRequest: { findUniqueOrThrow: jest.fn().mockResolvedValue(buildRequest({ status: final })) },
+        serviceRequest: {
+          findUniqueOrThrow: jest.fn().mockResolvedValue(buildRequest({ status: final })),
+        },
       };
       (prisma.$transaction as jest.Mock).mockImplementation(async (cb: any) => cb(mockTx));
       return mockTx;
@@ -401,7 +450,11 @@ describe('serviceRequestsService — additional coverage', () => {
       const tx = arrange('PENDING', 'CANCELLED');
       await serviceRequestsService.respondToRequest(customerId, requestId, 'CANCELLED');
       expect(serviceRequestsRepository.transitionStatus).toHaveBeenCalledWith(
-        tx, requestId, 'PENDING', 'CANCELLED', expect.objectContaining({ cancelledBy: 'CUSTOMER' })
+        tx,
+        requestId,
+        'PENDING',
+        'CANCELLED',
+        expect.objectContaining({ cancelledBy: 'CUSTOMER' })
       );
     });
 
@@ -409,29 +462,44 @@ describe('serviceRequestsService — additional coverage', () => {
       const tx = arrange('ACCEPTED', 'CANCELLED');
       await serviceRequestsService.respondToRequest(providerUserId, requestId, 'CANCELLED');
       expect(serviceRequestsRepository.transitionStatus).toHaveBeenCalledWith(
-        tx, requestId, 'ACCEPTED', 'CANCELLED', expect.objectContaining({ cancelledBy: 'PROVIDER' })
+        tx,
+        requestId,
+        'ACCEPTED',
+        'CANCELLED',
+        expect.objectContaining({ cancelledBy: 'PROVIDER' })
       );
     });
 
     it('closes the linked appointment on CANCELLED', async () => {
       const tx = arrange('ACCEPTED', 'CANCELLED');
       await serviceRequestsService.respondToRequest(customerId, requestId, 'CANCELLED');
-      expect(serviceRequestsRepository.syncLinkedAppointment).toHaveBeenCalledWith(tx, requestId, 'CANCELLED');
+      expect(serviceRequestsRepository.syncLinkedAppointment).toHaveBeenCalledWith(
+        tx,
+        requestId,
+        'CANCELLED'
+      );
     });
 
     it('closes the linked appointment on COMPLETED', async () => {
       const tx = arrange('IN_PROGRESS', 'COMPLETED');
-      await serviceRequestsService.respondToRequest(providerUserId, requestId, 'COMPLETED', { agreedPrice: 100 });
-      expect(serviceRequestsRepository.syncLinkedAppointment).toHaveBeenCalledWith(tx, requestId, 'COMPLETED');
+      await serviceRequestsService.respondToRequest(providerUserId, requestId, 'COMPLETED', {
+        agreedPrice: 100,
+      });
+      expect(serviceRequestsRepository.syncLinkedAppointment).toHaveBeenCalledWith(
+        tx,
+        requestId,
+        'COMPLETED'
+      );
     });
 
     it('does not touch appointments or cancelledBy on ACCEPTED', async () => {
       arrange('PENDING', 'ACCEPTED');
-      await serviceRequestsService.respondToRequest(providerUserId, requestId, 'ACCEPTED', { quotedPrice: 50 });
+      await serviceRequestsService.respondToRequest(providerUserId, requestId, 'ACCEPTED', {
+        quotedPrice: 50,
+      });
       expect(serviceRequestsRepository.syncLinkedAppointment).not.toHaveBeenCalled();
       const extra = (serviceRequestsRepository.transitionStatus as jest.Mock).mock.calls[0][4];
       expect(extra).not.toHaveProperty('cancelledBy');
     });
   });
-
 });

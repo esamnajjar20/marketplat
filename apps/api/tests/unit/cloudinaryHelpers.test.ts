@@ -1,6 +1,8 @@
 jest.mock('../../src/config/env', () => ({
   env: {
-    rateLimit: { disabled: true }, cloudinary: { cloudName: 'demo' } },
+    rateLimit: { disabled: true },
+    cloudinary: { cloudName: 'demo' },
+  },
 }));
 
 jest.mock('../../src/config/cloudinary', () => ({
@@ -24,7 +26,8 @@ import { prisma } from '../../src/config/prisma';
 
 describe('extractCloudinaryPublicId', () => {
   it('extracts the public ID from a standard Cloudinary URL', () => {
-    const url = 'https://res.cloudinary.com/demo/image/upload/v1234567890/classifieds/ads/abc123.webp';
+    const url =
+      'https://res.cloudinary.com/demo/image/upload/v1234567890/classifieds/ads/abc123.webp';
     expect(extractCloudinaryPublicId(url)).toBe('classifieds/ads/abc123');
   });
 
@@ -39,12 +42,14 @@ describe('extractCloudinaryPublicId', () => {
   });
 
   it('ignores delivery transformations before the Cloudinary version marker', () => {
-    const url = 'https://res.cloudinary.com/demo/image/upload/c_limit,w_1200,h_800/q_auto:good/f_webp/v1700000000/classifieds/ads/photo.webp';
+    const url =
+      'https://res.cloudinary.com/demo/image/upload/c_limit,w_1200,h_800/q_auto:good/f_webp/v1700000000/classifieds/ads/photo.webp';
     expect(extractCloudinaryPublicId(url)).toBe('classifieds/ads/photo');
   });
 
   it('preserves raw extensions after transformation and version segments', () => {
-    const url = 'https://res.cloudinary.com/demo/raw/upload/fl_attachment/v1700000000/classifieds/chat-files/report.pdf';
+    const url =
+      'https://res.cloudinary.com/demo/raw/upload/fl_attachment/v1700000000/classifieds/chat-files/report.pdf';
     expect(extractCloudinaryPublicId(url, { preserveExtension: true })).toBe(
       'classifieds/chat-files/report.pdf'
     );
@@ -137,7 +142,6 @@ describe('cleanupUploadedImages', () => {
   });
 });
 
-
 describe('deleteCloudinaryAsset', () => {
   beforeEach(() => {
     jest.clearAllMocks();
@@ -159,7 +163,6 @@ describe('deleteCloudinaryAsset', () => {
     expect(prisma.$executeRaw).not.toHaveBeenCalled();
   });
 });
-
 
 describe('queueCloudinaryAssetCleanup', () => {
   beforeEach(() => jest.clearAllMocks());

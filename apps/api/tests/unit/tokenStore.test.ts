@@ -57,10 +57,12 @@ describe('tokenStore utilities', () => {
     it('validateRefreshToken returns true only for the matching token', async () => {
       await tokenStore.saveRefreshToken(userId, 'session-a', 'token-a', metadata);
 
-      await expect(tokenStore.validateRefreshToken(userId, 'session-a', 'token-a'))
-        .resolves.toBe(true);
-      await expect(tokenStore.validateRefreshToken(userId, 'session-a', 'wrong-token'))
-        .resolves.toBe(false);
+      await expect(tokenStore.validateRefreshToken(userId, 'session-a', 'token-a')).resolves.toBe(
+        true
+      );
+      await expect(
+        tokenStore.validateRefreshToken(userId, 'session-a', 'wrong-token')
+      ).resolves.toBe(false);
     });
 
     it('deleteRefreshToken removes exactly the targeted session, leaving others intact', async () => {
@@ -71,8 +73,9 @@ describe('tokenStore utilities', () => {
 
       const sessions = await tokenStore.getAllSessions(userId);
       expect(sessions.map(s => s.sessionId)).toEqual(['session-b']);
-      await expect(tokenStore.validateRefreshToken(userId, 'session-a', 'token-a'))
-        .resolves.toBe(false);
+      await expect(tokenStore.validateRefreshToken(userId, 'session-a', 'token-a')).resolves.toBe(
+        false
+      );
     });
 
     it('updates lastSeen for live sessions and never recreates revoked metadata', async () => {
@@ -81,12 +84,19 @@ describe('tokenStore utilities', () => {
       const liveMetadata = await tokenStore.getSessionMetadata(userId, 'session-last-seen-live');
       expect(liveMetadata?.lastSeen).not.toBe(metadata.lastSeen);
 
-      await tokenStore.saveRefreshToken(userId, 'session-last-seen-revoked', 'refresh-revoked', metadata);
+      await tokenStore.saveRefreshToken(
+        userId,
+        'session-last-seen-revoked',
+        'refresh-revoked',
+        metadata
+      );
       await tokenStore.deleteRefreshToken(userId, 'session-last-seen-revoked');
       await tokenStore.updateSessionLastSeen(userId, 'session-last-seen-revoked');
 
       expect(await tokenStore.isSessionActive(userId, 'session-last-seen-revoked')).toBe(false);
-      expect(await redis.exists(getSessionMetadataKey(userId, 'session-last-seen-revoked'))).toBe(0);
+      expect(await redis.exists(getSessionMetadataKey(userId, 'session-last-seen-revoked'))).toBe(
+        0
+      );
     });
 
     it('makes access-session validity false immediately after revocation', async () => {
@@ -123,27 +133,32 @@ describe('tokenStore utilities', () => {
 
       const sessions = await tokenStore.getAllSessions(userId);
       expect(sessions).toEqual([]);
-      await expect(tokenStore.validateRefreshToken(userId, 'session-a', 'token-a'))
-        .resolves.toBe(false);
-      await expect(tokenStore.validateRefreshToken(userId, 'session-b', 'token-b'))
-        .resolves.toBe(false);
-      await expect(tokenStore.validateRefreshToken(userId, 'session-c', 'token-c'))
-        .resolves.toBe(false);
+      await expect(tokenStore.validateRefreshToken(userId, 'session-a', 'token-a')).resolves.toBe(
+        false
+      );
+      await expect(tokenStore.validateRefreshToken(userId, 'session-b', 'token-b')).resolves.toBe(
+        false
+      );
+      await expect(tokenStore.validateRefreshToken(userId, 'session-c', 'token-c')).resolves.toBe(
+        false
+      );
     });
 
-    it('does not affect another user\'s sessions', async () => {
+    it("does not affect another user's sessions", async () => {
       await tokenStore.saveRefreshToken(userId, 'session-a', 'token-a', metadata);
       await tokenStore.saveRefreshToken('other-user', 'session-x', 'token-x', metadata);
 
       await tokenStore.deleteAllRefreshTokens(userId);
 
-      await expect(tokenStore.validateRefreshToken('other-user', 'session-x', 'token-x'))
-        .resolves.toBe(true);
+      await expect(
+        tokenStore.validateRefreshToken('other-user', 'session-x', 'token-x')
+      ).resolves.toBe(true);
     });
 
     it('is a no-op (does not throw) when the user has no sessions', async () => {
-      await expect(tokenStore.deleteAllRefreshTokens('user-with-no-sessions'))
-        .resolves.toBeUndefined();
+      await expect(
+        tokenStore.deleteAllRefreshTokens('user-with-no-sessions')
+      ).resolves.toBeUndefined();
     });
   });
 
@@ -182,7 +197,7 @@ describe('tokenStore utilities', () => {
       // that could make "oldest" ambiguous on a very fast test runner.
       for (let i = 0; i < MAX_SESSIONS_PER_USER; i++) {
         await tokenStore.saveRefreshToken(userId, `session-${i}`, `token-${i}`, metadata);
-        await new Promise((resolve) => setTimeout(resolve, 2));
+        await new Promise(resolve => setTimeout(resolve, 2));
       }
 
       let sessions = await tokenStore.getAllSessions(userId);
@@ -195,13 +210,14 @@ describe('tokenStore utilities', () => {
 
       sessions = await tokenStore.getAllSessions(userId);
       expect(sessions).toHaveLength(MAX_SESSIONS_PER_USER);
-      expect(sessions.map((s) => s.sessionId)).not.toContain('session-0');
-      expect(sessions.map((s) => s.sessionId)).toContain('session-overflow');
+      expect(sessions.map(s => s.sessionId)).not.toContain('session-0');
+      expect(sessions.map(s => s.sessionId)).toContain('session-overflow');
 
       // The evicted session's actual refresh token must also be gone —
       // not just absent from the listing, but genuinely unusable.
-      await expect(tokenStore.validateRefreshToken(userId, 'session-0', 'token-0'))
-        .resolves.toBe(false);
+      await expect(tokenStore.validateRefreshToken(userId, 'session-0', 'token-0')).resolves.toBe(
+        false
+      );
     });
 
     it('does not evict anything while still under the cap', async () => {
@@ -212,7 +228,7 @@ describe('tokenStore utilities', () => {
       const sessions = await tokenStore.getAllSessions(userId);
       expect(sessions).toHaveLength(MAX_SESSIONS_PER_USER - 1);
       // The first session created is still present — nothing evicted yet.
-      expect(sessions.map((s) => s.sessionId)).toContain('session-0');
+      expect(sessions.map(s => s.sessionId)).toContain('session-0');
     });
   });
 });
@@ -236,10 +252,7 @@ describe('blacklistAccessToken — cross-worker invalidation', () => {
     const token = 'bl-publish-test-token';
     const { redis } = await import('../../src/config/redis');
     await tokenStore.blacklistAccessToken(token, 300);
-    expect(redis.publish).toHaveBeenCalledWith(
-      'blacklist:invalidate',
-      getBlacklistKey(token),
-    );
+    expect(redis.publish).toHaveBeenCalledWith('blacklist:invalidate', getBlacklistKey(token));
   });
 
   it('is a complete no-op when ttlSeconds <= 0', async () => {

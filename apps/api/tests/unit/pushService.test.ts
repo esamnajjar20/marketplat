@@ -43,7 +43,13 @@ jest.mock('../../src/shared/notifications/pushSubscriptionsRepository', () => ({
   },
 }));
 
-const payload = { title: 'رسالة جديدة', body: 'شخص ما راسلك', url: '/messages/conv-1', tag: 'conversation-conv-1', bypassQuietHours: true };
+const payload = {
+  title: 'رسالة جديدة',
+  body: 'شخص ما راسلك',
+  url: '/messages/conv-1',
+  tag: 'conversation-conv-1',
+  bypassQuietHours: true,
+};
 
 // Prisma is pulled in transitively (emailOutbox/pushSubscriptions repos) and these suites
 // swap config/env for a minimal mock, so stub the client instead of constructing it.
@@ -149,24 +155,36 @@ describe('pushService', () => {
       expect(mockSendNotification).toHaveBeenCalledTimes(2);
       expect(mockSendNotification).toHaveBeenCalledWith(
         { endpoint: 'https://push/1', keys: { p256dh: 'p1', auth: 'a1' } },
-        JSON.stringify({ title: payload.title, body: payload.body, url: payload.url, tag: payload.tag }),
+        JSON.stringify({
+          title: payload.title,
+          body: payload.body,
+          url: payload.url,
+          tag: payload.tag,
+        }),
         expect.objectContaining({ TTL: expect.any(Number) })
       );
       expect(mockSendNotification).toHaveBeenCalledWith(
         { endpoint: 'https://push/2', keys: { p256dh: 'p2', auth: 'a2' } },
-        JSON.stringify({ title: payload.title, body: payload.body, url: payload.url, tag: payload.tag }),
+        JSON.stringify({
+          title: payload.title,
+          body: payload.body,
+          url: payload.url,
+          tag: payload.tag,
+        }),
         expect.objectContaining({ TTL: expect.any(Number) })
       );
     });
 
     it('limits inline device fan-out to three concurrent sends', async () => {
-      mockFindManyByUserId.mockResolvedValue(Array.from({ length: 8 }, (_, index) => ({
-        id: `sub-${index + 1}`,
-        userId: 'user-1',
-        endpoint: `https://push/${index + 1}`,
-        p256dh: `p${index + 1}`,
-        auth: `a${index + 1}`,
-      })));
+      mockFindManyByUserId.mockResolvedValue(
+        Array.from({ length: 8 }, (_, index) => ({
+          id: `sub-${index + 1}`,
+          userId: 'user-1',
+          endpoint: `https://push/${index + 1}`,
+          p256dh: `p${index + 1}`,
+          auth: `a${index + 1}`,
+        }))
+      );
       let active = 0;
       let maxActive = 0;
       mockSendNotification.mockImplementation(async () => {
@@ -255,7 +273,10 @@ describe('pushService', () => {
       expect(mockDeleteByEndpoints).toHaveBeenCalledWith(['https://push/1']);
       // 410 is expected/routine — must not be logged as a warning like
       // an unexpected failure would be.
-      expect(logger.warn).not.toHaveBeenCalledWith('Push send failed after retry', expect.anything());
+      expect(logger.warn).not.toHaveBeenCalledWith(
+        'Push send failed after retry',
+        expect.anything()
+      );
     });
 
     it('prunes the subscription row when the push service returns 404 Not Found', async () => {

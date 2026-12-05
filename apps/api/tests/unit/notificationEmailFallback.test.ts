@@ -8,7 +8,14 @@ describe('email fallback rules', () => {
   it('only direct/transactional types are eligible', () => {
     expect(isEmailFallbackType('NEW_MESSAGE')).toBe(true);
     expect(isEmailFallbackType('SERVICE_REQUEST_NEW')).toBe(true);
-    for (const t of ['PROMOTION', 'FAV_AD_PRICE_CHANGED', 'SAVED_SEARCH_MATCH', 'STORE_NEW_PRODUCT', 5, undefined]) {
+    for (const t of [
+      'PROMOTION',
+      'FAV_AD_PRICE_CHANGED',
+      'SAVED_SEARCH_MATCH',
+      'STORE_NEW_PRODUCT',
+      5,
+      undefined,
+    ]) {
       expect(isEmailFallbackType(t)).toBe(false);
     }
   });

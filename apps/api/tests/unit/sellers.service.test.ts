@@ -25,7 +25,9 @@ describe('SellersService', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     (blockedUsersService.isBlockedEitherDirection as jest.Mock).mockResolvedValue(false);
-    prismaUserFindUnique = jest.spyOn(prisma.user, 'findUnique').mockResolvedValue({ isActive: true } as any);
+    prismaUserFindUnique = jest
+      .spyOn(prisma.user, 'findUnique')
+      .mockResolvedValue({ isActive: true } as any);
   });
   afterEach(() => jest.restoreAllMocks());
 
@@ -57,7 +59,10 @@ describe('SellersService', () => {
 
     it('translates a duplicate-rating P2002 into ConflictError', async () => {
       (sellersRepository.findById as jest.Mock).mockResolvedValue(mockProfile);
-      jest.spyOn(prisma, '$transaction').mockImplementation().mockRejectedValue({ code: 'P2002' } as any);
+      jest
+        .spyOn(prisma, '$transaction')
+        .mockImplementation()
+        .mockRejectedValue({ code: 'P2002' } as any);
 
       await expect(
         sellersService.createRating('seller-profile-1', 'other-user', {
@@ -155,15 +160,13 @@ describe('SellersService', () => {
   });
 
   // SEC-FIX: getSellerRatings previously checked only that the profile
-  // exists, never `suspended` — same gap 
+  // exists, never `suspended` — same gap
   // closed on getPublicSellerProfile.
   describe('getSellerRatings', () => {
     it('throws NotFoundError when the seller profile does not exist', async () => {
       (sellersRepository.findById as jest.Mock).mockResolvedValue(null);
 
-      await expect(
-        sellersService.getSellerRatings('missing', {})
-      ).rejects.toThrow(NotFoundError);
+      await expect(sellersService.getSellerRatings('missing', {})).rejects.toThrow(NotFoundError);
     });
 
     it('throws ForbiddenError when the seller is suspended', async () => {
@@ -172,9 +175,9 @@ describe('SellersService', () => {
         suspended: true,
       });
 
-      await expect(
-        sellersService.getSellerRatings('seller-profile-1', {})
-      ).rejects.toThrow(ForbiddenError);
+      await expect(sellersService.getSellerRatings('seller-profile-1', {})).rejects.toThrow(
+        ForbiddenError
+      );
     });
 
     it('fetches ratings scoped by sellerProfileId and builds pagination meta', async () => {

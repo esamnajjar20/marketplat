@@ -1,5 +1,9 @@
 import { z } from 'zod';
-import { optionalQueryBooleanSchema, positiveMoneySchema, nonNegativeMoneySchema } from '@marketplat/contracts';
+import {
+  optionalQueryBooleanSchema,
+  positiveMoneySchema,
+  nonNegativeMoneySchema,
+} from '@marketplat/contracts';
 import { ProductAvailability, ProductStatus } from '@prisma/client';
 import { optionalQueryNumber } from '../../../shared/http/queryHelpers';
 import { directImagePublicIdsSchema } from '../../../shared/media/directImageValidation';

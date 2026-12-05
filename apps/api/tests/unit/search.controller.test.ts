@@ -6,7 +6,14 @@ jest.mock('../../src/modules/discovery/search/search.service');
 
 const mockResult = {
   results: [{ id: 'ad-1', type: 'ad', title: 'iPhone 13' }],
-  pagination: { total: 1, page: 1, limit: 20, totalPages: 1, hasNextPage: false, hasPrevPage: false },
+  pagination: {
+    total: 1,
+    page: 1,
+    limit: 20,
+    totalPages: 1,
+    hasNextPage: false,
+    hasPrevPage: false,
+  },
 } as any;
 
 describe('searchController', () => {

@@ -15,7 +15,7 @@ describe('storeLock / withStoreCreationLock', () => {
     await expect(
       withStoreCreationLock('sp-1', async () => {
         throw new Error('tx failed');
-      }),
+      })
     ).rejects.toThrow('tx failed');
 
     await expect(withStoreCreationLock('sp-1', async () => 'ok')).resolves.toBe('ok');
@@ -23,10 +23,10 @@ describe('storeLock / withStoreCreationLock', () => {
 
   it('rejects a concurrent call for the same sellerProfileId with ConflictError', async () => {
     let release!: () => void;
-    const started = new Promise<void>((resolve) => {
+    const started = new Promise<void>(resolve => {
       void withStoreCreationLock('sp-2', async () => {
         resolve();
-        await new Promise<void>((r) => {
+        await new Promise<void>(r => {
           release = r;
         });
         return 'first';
@@ -34,17 +34,17 @@ describe('storeLock / withStoreCreationLock', () => {
     });
     await started;
     await expect(withStoreCreationLock('sp-2', async () => 'second')).rejects.toBeInstanceOf(
-      ConflictError,
+      ConflictError
     );
     release();
   });
 
   it('does not block a concurrent call for a different sellerProfileId', async () => {
     let release!: () => void;
-    const started = new Promise<void>((resolve) => {
+    const started = new Promise<void>(resolve => {
       void withStoreCreationLock('sp-3', async () => {
         resolve();
-        await new Promise<void>((r) => {
+        await new Promise<void>(r => {
           release = r;
         });
         return 'first';

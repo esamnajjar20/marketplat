@@ -12,9 +12,9 @@ type Payload = { ok: true; count: number };
 const isPayload = (value: unknown): value is Payload =>
   Boolean(
     value &&
-      typeof value === 'object' &&
-      (value as { ok?: unknown }).ok === true &&
-      Number.isSafeInteger((value as { count?: unknown }).count)
+    typeof value === 'object' &&
+    (value as { ok?: unknown }).ok === true &&
+    Number.isSafeInteger((value as { count?: unknown }).count)
   );
 
 describe('requestJsonWithGoFallback', () => {
@@ -72,9 +72,9 @@ describe('requestJsonWithGoFallback', () => {
   it('uses Express when Go returns an invalid successful payload', async () => {
     process.env.GO_WORKER_URL = 'https://worker.example';
     process.env.GO_WORKER_TOKEN = 'secret';
-    jest.spyOn(globalThis, 'fetch').mockResolvedValue(
-      new Response('{"ok":true,"count":"3"}', { status: 200 })
-    );
+    jest
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValue(new Response('{"ok":true,"count":"3"}', { status: 200 }));
     const fallback = jest.fn().mockResolvedValue({ ok: true, count: 7 });
 
     const result = await requestJsonWithGoFallback<Payload>({

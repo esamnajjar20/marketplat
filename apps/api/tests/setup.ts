@@ -53,10 +53,12 @@ jest.mock('../src/config/redis', () => {
     return added;
   });
   const scard = jest.fn(async (key: string) => sets.get(key)?.size ?? 0);
-  const hscan = jest.fn(async (key: string, _cursor = '0', _countToken?: string, _count?: string) => {
-    const values = [...(hashes.get(key) ?? new Map<string, string>()).entries()].flat();
-    return ['0', values] as [string, string[]];
-  });
+  const hscan = jest.fn(
+    async (key: string, _cursor = '0', _countToken?: string, _count?: string) => {
+      const values = [...(hashes.get(key) ?? new Map<string, string>()).entries()].flat();
+      return ['0', values] as [string, string[]];
+    }
+  );
   const hdel = jest.fn(async (key: string, field: string) => {
     const hash = hashes.get(key);
     if (!hash?.has(field)) return 0;
@@ -85,7 +87,7 @@ jest.mock('../src/config/redis', () => {
     }
     return count;
   });
-  const exists = jest.fn(async (key: string) => store.has(key) ? 1 : 0);
+  const exists = jest.fn(async (key: string) => (store.has(key) ? 1 : 0));
   const incr = jest.fn(async (key: string) => {
     const next = Number.parseInt(store.get(key) ?? '0', 10) + 1;
     store.set(key, String(next));
@@ -97,7 +99,9 @@ jest.mock('../src/config/redis', () => {
     zsets.set(key, zset);
     return 1;
   });
-  const zrem = jest.fn(async (key: string, member: string) => zsets.get(key)?.delete(member) ? 1 : 0);
+  const zrem = jest.fn(async (key: string, member: string) =>
+    zsets.get(key)?.delete(member) ? 1 : 0
+  );
   const zrange = jest.fn(async (key: string) =>
     [...(zsets.get(key) ?? new Map<string, number>()).entries()]
       .sort((a, b) => a[1] - b[1])
@@ -125,7 +129,7 @@ jest.mock('../src/config/redis', () => {
     exists,
     ttl: jest.fn(async () => 604800),
     expire: jest.fn(async () => 1),
-    mget: jest.fn(async (...keys: string[]) => keys.map((key) => store.get(key) ?? null)),
+    mget: jest.fn(async (...keys: string[]) => keys.map(key => store.get(key) ?? null)),
     rpush,
     lpop,
     lpush,
@@ -396,18 +400,51 @@ jest.mock('../src/config/redis', () => {
     pipeline: jest.fn(() => {
       const queued: Array<() => Promise<unknown>> = [];
       const pipeline: Record<string, any> = {
-        get: jest.fn((key: string) => { queued.push(() => get(key)); return pipeline; }),
-        exists: jest.fn((key: string) => { queued.push(() => exists(key)); return pipeline; }),
-        sadd: jest.fn((key: string, ...members: string[]) => { queued.push(() => sadd(key, ...members)); return pipeline; }),
-        scard: jest.fn((key: string) => { queued.push(() => scard(key)); return pipeline; }),
-        setex: jest.fn((key: string, ttl: number, value: string) => { queued.push(() => setex(key, ttl, value)); return pipeline; }),
-        del: jest.fn((...keys: string[]) => { queued.push(() => del(...keys)); return pipeline; }),
-        expire: jest.fn(() => { queued.push(async () => 1); return pipeline; }),
-        zadd: jest.fn((key: string, score: number | string, member: string) => { queued.push(() => zadd(key, score, member)); return pipeline; }),
-        zrem: jest.fn((key: string, member: string) => { queued.push(() => zrem(key, member)); return pipeline; }),
-        incr: jest.fn((key: string) => { queued.push(() => incr(key)); return pipeline; }),
-        rpush: jest.fn((key: string, value: string) => { queued.push(() => rpush(key, value)); return pipeline; }),
-        exec: jest.fn(async () => Promise.all(queued.map(async (op) => [null, await op()]))),
+        get: jest.fn((key: string) => {
+          queued.push(() => get(key));
+          return pipeline;
+        }),
+        exists: jest.fn((key: string) => {
+          queued.push(() => exists(key));
+          return pipeline;
+        }),
+        sadd: jest.fn((key: string, ...members: string[]) => {
+          queued.push(() => sadd(key, ...members));
+          return pipeline;
+        }),
+        scard: jest.fn((key: string) => {
+          queued.push(() => scard(key));
+          return pipeline;
+        }),
+        setex: jest.fn((key: string, ttl: number, value: string) => {
+          queued.push(() => setex(key, ttl, value));
+          return pipeline;
+        }),
+        del: jest.fn((...keys: string[]) => {
+          queued.push(() => del(...keys));
+          return pipeline;
+        }),
+        expire: jest.fn(() => {
+          queued.push(async () => 1);
+          return pipeline;
+        }),
+        zadd: jest.fn((key: string, score: number | string, member: string) => {
+          queued.push(() => zadd(key, score, member));
+          return pipeline;
+        }),
+        zrem: jest.fn((key: string, member: string) => {
+          queued.push(() => zrem(key, member));
+          return pipeline;
+        }),
+        incr: jest.fn((key: string) => {
+          queued.push(() => incr(key));
+          return pipeline;
+        }),
+        rpush: jest.fn((key: string, value: string) => {
+          queued.push(() => rpush(key, value));
+          return pipeline;
+        }),
+        exec: jest.fn(async () => Promise.all(queued.map(async op => [null, await op()]))),
       };
       return pipeline;
     }),
@@ -463,14 +500,63 @@ jest.mock('../src/config/redis', () => {
   };
 
   const inspectRedisLogicalServices = jest.fn(async () => [
-    { key: 'core', label: 'Redis الأساسي', dedicated: false, sharedWith: null, ok: true, latencyMs: 1 },
+    {
+      key: 'core',
+      label: 'Redis الأساسي',
+      dedicated: false,
+      sharedWith: null,
+      ok: true,
+      latencyMs: 1,
+    },
     { key: 'cache', label: 'الكاش', dedicated: false, sharedWith: 'core', ok: true, latencyMs: 1 },
-    { key: 'sessions', label: 'الجلسات والرموز', dedicated: false, sharedWith: 'core', ok: true, latencyMs: 1 },
-    { key: 'rateLimit', label: 'تحديد المعدل', dedicated: false, sharedWith: 'core', ok: true, latencyMs: 1 },
-    { key: 'pubSub', label: 'Pub/Sub والإشعارات', dedicated: false, sharedWith: 'core', ok: true, latencyMs: 1 },
-    { key: 'queue', label: 'الطوابير', dedicated: false, sharedWith: 'core', ok: true, latencyMs: 1 },
-    { key: 'presence', label: 'الحضور', dedicated: false, sharedWith: 'core', ok: true, latencyMs: 1 },
-    { key: 'buffer', label: 'مخازن Go / Activity / Views', dedicated: false, sharedWith: 'core', ok: true, latencyMs: 1 },
+    {
+      key: 'sessions',
+      label: 'الجلسات والرموز',
+      dedicated: false,
+      sharedWith: 'core',
+      ok: true,
+      latencyMs: 1,
+    },
+    {
+      key: 'rateLimit',
+      label: 'تحديد المعدل',
+      dedicated: false,
+      sharedWith: 'core',
+      ok: true,
+      latencyMs: 1,
+    },
+    {
+      key: 'pubSub',
+      label: 'Pub/Sub والإشعارات',
+      dedicated: false,
+      sharedWith: 'core',
+      ok: true,
+      latencyMs: 1,
+    },
+    {
+      key: 'queue',
+      label: 'الطوابير',
+      dedicated: false,
+      sharedWith: 'core',
+      ok: true,
+      latencyMs: 1,
+    },
+    {
+      key: 'presence',
+      label: 'الحضور',
+      dedicated: false,
+      sharedWith: 'core',
+      ok: true,
+      latencyMs: 1,
+    },
+    {
+      key: 'buffer',
+      label: 'مخازن Go / Activity / Views',
+      dedicated: false,
+      sharedWith: 'core',
+      ok: true,
+      latencyMs: 1,
+    },
   ]);
   return {
     redis,
@@ -489,8 +575,12 @@ jest.mock('../src/config/redis', () => {
 });
 
 const skipDb = process.env.SKIP_DB === '1';
-beforeAll(async () => { if (!skipDb) await prisma.$connect(); });
-afterAll(async () => { if (!skipDb) await prisma.$disconnect(); });
+beforeAll(async () => {
+  if (!skipDb) await prisma.$connect();
+});
+afterAll(async () => {
+  if (!skipDb) await prisma.$disconnect();
+});
 afterEach(async () => {
   const { redis } = await import('../src/config/redis');
   (redis as any)?.__clear?.();
@@ -503,11 +593,16 @@ afterEach(async () => {
   try {
     const { clearUserCacheL1ForTests } = await import('../src/shared/cache/userCache');
     clearUserCacheL1ForTests();
-  } catch { /* module may not be loaded */ }
+  } catch {
+    /* module may not be loaded */
+  }
   try {
-    const { clearUnreadNotificationsCacheL1ForTests } = await import('../src/shared/cache/unreadNotificationsCache');
+    const { clearUnreadNotificationsCacheL1ForTests } =
+      await import('../src/shared/cache/unreadNotificationsCache');
     clearUnreadNotificationsCacheL1ForTests();
-  } catch { /* module may not be loaded */ }
+  } catch {
+    /* module may not be loaded */
+  }
   if (skipDb) return;
 
   // audit_logs is intentionally append-only at the DB level (see
@@ -538,7 +633,7 @@ afterEach(async () => {
   // the two options weighed in chat before this change for why altering
   // the trigger itself (rather than this session-local bypass) was
   // rejected.
-  await prisma.$transaction(async (tx) => {
+  await prisma.$transaction(async tx => {
     await tx.$executeRawUnsafe(`SET LOCAL session_replication_role = 'replica'`);
     await tx.passwordResetToken.deleteMany();
     await tx.report.deleteMany();

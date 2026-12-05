@@ -60,7 +60,7 @@ describe('collectionsService', () => {
           storeId: 'store-1',
           name: 'Summer Picks',
           slug: expect.any(String),
-        }),
+        })
       );
       expect(result.id).toBe('new');
     });
@@ -70,7 +70,7 @@ describe('collectionsService', () => {
       (collectionsRepository.isUniqueConstraintError as jest.Mock).mockReturnValue(true);
 
       await expect(
-        collectionsService.createCollection(userId, { name: 'Dup' } as any),
+        collectionsService.createCollection(userId, { name: 'Dup' } as any)
       ).rejects.toThrow(ConflictError);
     });
 
@@ -80,7 +80,7 @@ describe('collectionsService', () => {
       (collectionsRepository.isUniqueConstraintError as jest.Mock).mockReturnValue(false);
 
       await expect(
-        collectionsService.createCollection(userId, { name: 'X' } as any),
+        collectionsService.createCollection(userId, { name: 'X' } as any)
       ).rejects.toThrow(err);
     });
   });
@@ -98,7 +98,7 @@ describe('collectionsService', () => {
     it('getCollectionById throws NotFound when missing', async () => {
       (collectionsRepository.findById as jest.Mock).mockResolvedValue(null);
       await expect(collectionsService.getCollectionById(userId, 'missing')).rejects.toThrow(
-        NotFoundError,
+        NotFoundError
       );
     });
 
@@ -108,7 +108,7 @@ describe('collectionsService', () => {
         storeId: 'other-store',
       });
       await expect(collectionsService.getCollectionById(userId, 'col-1')).rejects.toThrow(
-        ForbiddenError,
+        ForbiddenError
       );
     });
   });
@@ -125,7 +125,7 @@ describe('collectionsService', () => {
 
       expect(collectionsRepository.update).toHaveBeenCalledWith(
         'col-1',
-        expect.objectContaining({ name: 'Winter', slug: expect.any(String) }),
+        expect.objectContaining({ name: 'Winter', slug: expect.any(String) })
       );
     });
 
@@ -140,7 +140,7 @@ describe('collectionsService', () => {
 
       expect(collectionsRepository.update).toHaveBeenCalledWith(
         'col-1',
-        expect.objectContaining({ slug: undefined }),
+        expect.objectContaining({ slug: undefined })
       );
     });
   });
@@ -163,7 +163,7 @@ describe('collectionsService', () => {
       ]);
 
       await expect(
-        collectionsService.reorderCollections(userId, { orderedIds: ['col-1'] } as any),
+        collectionsService.reorderCollections(userId, { orderedIds: ['col-1'] } as any)
       ).rejects.toThrow(BadRequestError);
     });
 
@@ -190,7 +190,7 @@ describe('collectionsService', () => {
     it('throws NotFound when product is missing or DELETED', async () => {
       (productsRepository.findById as jest.Mock).mockResolvedValue(null);
       await expect(collectionsService.addProduct(userId, 'col-1', 'p1')).rejects.toThrow(
-        NotFoundError,
+        NotFoundError
       );
 
       (productsRepository.findById as jest.Mock).mockResolvedValue({
@@ -199,7 +199,7 @@ describe('collectionsService', () => {
         status: 'DELETED',
       });
       await expect(collectionsService.addProduct(userId, 'col-1', 'p1')).rejects.toThrow(
-        NotFoundError,
+        NotFoundError
       );
     });
 
@@ -210,7 +210,7 @@ describe('collectionsService', () => {
         status: 'ACTIVE',
       });
       await expect(collectionsService.addProduct(userId, 'col-1', 'p1')).rejects.toThrow(
-        ForbiddenError,
+        ForbiddenError
       );
     });
 
@@ -256,8 +256,14 @@ describe('collectionsService', () => {
         { product: pausedProduct },
       ]);
 
-      await expect(collectionsService.getManageCollectionProducts(userId, 'col-1')).resolves.toEqual([pausedProduct]);
-      expect(requireStoreAccessForProducts).toHaveBeenCalledWith(userId, 'manageCollections', 'store-1');
+      await expect(
+        collectionsService.getManageCollectionProducts(userId, 'col-1')
+      ).resolves.toEqual([pausedProduct]);
+      expect(requireStoreAccessForProducts).toHaveBeenCalledWith(
+        userId,
+        'manageCollections',
+        'store-1'
+      );
       expect(collectionsRepository.findAllProducts).toHaveBeenCalledWith('col-1');
     });
   });
@@ -280,7 +286,7 @@ describe('collectionsService', () => {
 
       (storesRepository.findById as jest.Mock).mockResolvedValue({ ...store, status: 'SUSPENDED' });
       await expect(collectionsService.getPublicCollections('store-1')).rejects.toThrow(
-        NotFoundError,
+        NotFoundError
       );
     });
 
@@ -290,7 +296,7 @@ describe('collectionsService', () => {
         isActive: false,
       });
       await expect(collectionsService.getPublicCollectionProducts('col-1')).rejects.toThrow(
-        NotFoundError,
+        NotFoundError
       );
     });
 

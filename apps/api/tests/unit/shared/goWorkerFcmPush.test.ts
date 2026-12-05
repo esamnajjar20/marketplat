@@ -1,4 +1,7 @@
-import { sendFcmTargetViaGo, isGoWorkerFcmPushEnabled } from '../../../src/shared/go-worker/fcmPush';
+import {
+  sendFcmTargetViaGo,
+  isGoWorkerFcmPushEnabled,
+} from '../../../src/shared/go-worker/fcmPush';
 
 describe('Go FCM target transport', () => {
   const originalEnabled = process.env.GO_WORKER_FCM_PUSH_ENABLED;

@@ -6,8 +6,16 @@ import { getHomepageSchema, HOME_CITIES } from '../../src/modules/discovery/home
  * cities test) makes drift fail in CI on whichever side changes alone.
  */
 const EXPECTED_CITIES = [
-  'غزة', 'خان يونس', 'رفح', 'دير البلح', 'بيت لاهيا',
-  'بيت حانون', 'جباليا', 'النصيرات', 'المغازي', 'البريج',
+  'غزة',
+  'خان يونس',
+  'رفح',
+  'دير البلح',
+  'بيت لاهيا',
+  'بيت حانون',
+  'جباليا',
+  'النصيرات',
+  'المغازي',
+  'البريج',
 ];
 
 describe('home.validation', () => {

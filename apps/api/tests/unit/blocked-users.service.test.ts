@@ -50,7 +50,9 @@ describe('blockedUsersService', () => {
 
     it('removes the block and returns "unblocked" when one already exists', async () => {
       (usersRepository.findById as jest.Mock).mockResolvedValue(mockTargetUser);
-      (blockedUsersRepository.findByBlockerAndBlocked as jest.Mock).mockResolvedValue({ id: 'b-1' });
+      (blockedUsersRepository.findByBlockerAndBlocked as jest.Mock).mockResolvedValue({
+        id: 'b-1',
+      });
       (blockedUsersRepository.delete as jest.Mock).mockResolvedValue(undefined);
 
       const result = await blockedUsersService.toggleBlock(blockerId, blockedId);
@@ -70,7 +72,9 @@ describe('blockedUsersService', () => {
 
     it('swallows a P2025 not-found race on delete and still returns "unblocked"', async () => {
       (usersRepository.findById as jest.Mock).mockResolvedValue(mockTargetUser);
-      (blockedUsersRepository.findByBlockerAndBlocked as jest.Mock).mockResolvedValue({ id: 'b-1' });
+      (blockedUsersRepository.findByBlockerAndBlocked as jest.Mock).mockResolvedValue({
+        id: 'b-1',
+      });
       (blockedUsersRepository.delete as jest.Mock).mockRejectedValue(prismaKnownError('P2025'));
 
       const result = await blockedUsersService.toggleBlock(blockerId, blockedId);
@@ -82,7 +86,9 @@ describe('blockedUsersService', () => {
       (blockedUsersRepository.findByBlockerAndBlocked as jest.Mock).mockResolvedValue(null);
       (blockedUsersRepository.create as jest.Mock).mockRejectedValue(new Error('db down'));
 
-      await expect(blockedUsersService.toggleBlock(blockerId, blockedId)).rejects.toThrow('db down');
+      await expect(blockedUsersService.toggleBlock(blockerId, blockedId)).rejects.toThrow(
+        'db down'
+      );
     });
   });
 
@@ -115,7 +121,9 @@ describe('blockedUsersService', () => {
 
   describe('isBlockedBy', () => {
     it('checks only the caller-to-target block direction', async () => {
-      (blockedUsersRepository.findByBlockerAndBlocked as jest.Mock).mockResolvedValue({ id: 'b-1' });
+      (blockedUsersRepository.findByBlockerAndBlocked as jest.Mock).mockResolvedValue({
+        id: 'b-1',
+      });
 
       await expect(blockedUsersService.isBlockedBy(blockerId, blockedId)).resolves.toBe(true);
 
@@ -139,10 +147,10 @@ describe('blockedUsersService', () => {
         blockedUsersService.getBlockedIdsByBlocker(blockerId, [blockedId, 'user-3'])
       ).resolves.toEqual([blockedId]);
 
-      expect(blockedUsersRepository.findBlockedIdsByBlocker).toHaveBeenCalledWith(
-        blockerId,
-        [blockedId, 'user-3']
-      );
+      expect(blockedUsersRepository.findBlockedIdsByBlocker).toHaveBeenCalledWith(blockerId, [
+        blockedId,
+        'user-3',
+      ]);
     });
   });
 });

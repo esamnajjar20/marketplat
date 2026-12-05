@@ -40,7 +40,9 @@ function estimateInstanceCount(): number {
         return parsedTotal;
       }
     }
-    logger.warn('DB_POOL_INSTANCES must be an integer between 1 and 500; estimating this API service with the PM2 fallback');
+    logger.warn(
+      'DB_POOL_INSTANCES must be an integer between 1 and 500; estimating this API service with the PM2 fallback'
+    );
   }
   const raw = process.env.PM2_INSTANCES?.trim();
   if (raw && /^\d+$/.test(raw)) {
@@ -51,7 +53,6 @@ function estimateInstanceCount(): number {
   // Keep this in sync with ecosystem.config.js, which defaults to 2.
   return 2;
 }
-
 
 /**
  * Connections used by non-Prisma clients that share this PostgreSQL server.
@@ -68,7 +69,9 @@ function estimateOtherConnections(): number {
   }
   const parsed = Number.parseInt(raw, 10);
   if (!Number.isSafeInteger(parsed) || parsed > 500) {
-    logger.warn('DB_OTHER_CONNECTIONS is outside the supported range 0-500; using the safe default of 2');
+    logger.warn(
+      'DB_OTHER_CONNECTIONS is outside the supported range 0-500; using the safe default of 2'
+    );
     return 2;
   }
   return parsed;
@@ -76,7 +79,9 @@ function estimateOtherConnections(): number {
 
 export function checkConnectionCapacity(databaseUrl: string, maxConnections: number): void {
   if (!Number.isSafeInteger(maxConnections) || maxConnections < 1) {
-    logger.warn('PostgreSQL max_connections could not be determined; skipping connection capacity check');
+    logger.warn(
+      'PostgreSQL max_connections could not be determined; skipping connection capacity check'
+    );
     return;
   }
   const connectionLimit = extractConnectionLimit(databaseUrl);
@@ -108,7 +113,15 @@ export function checkConnectionCapacity(databaseUrl: string, maxConnections: num
         `to the aggregate Go Worker/cron/other non-Prisma pool maximums. ` +
         `Set PM2_INSTANCES explicitly when the platform allocation differs from the ` +
         `host CPU count, and configure connection_limit to match the service's pool budget.`,
-      { instances, connectionLimit, estimatedNodeTotal, estimatedOtherConnections, estimatedTotal, threshold, maxConnections }
+      {
+        instances,
+        connectionLimit,
+        estimatedNodeTotal,
+        estimatedOtherConnections,
+        estimatedTotal,
+        threshold,
+        maxConnections,
+      }
     );
   } else {
     logger.info(

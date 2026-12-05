@@ -16,9 +16,13 @@ describe('uploadImageBatch', () => {
   });
 
   const makeFiles = (count: number): Express.Multer.File[] =>
-    Array.from({ length: count }, (_, index) => ({
-      buffer: Buffer.from(`file-${index}`),
-    }) as Express.Multer.File);
+    Array.from(
+      { length: count },
+      (_, index) =>
+        ({
+          buffer: Buffer.from(`file-${index}`),
+        }) as Express.Multer.File
+    );
 
   it('preserves input order and bounds parallel Cloudinary uploads to three', async () => {
     let active = 0;
@@ -32,9 +36,8 @@ describe('uploadImageBatch', () => {
       return { url: `https://cdn.example/${folder}/${name}`, publicId: name };
     });
 
-    const { uploadImageBatch, MAX_PARALLEL_IMAGE_UPLOADS_PER_REQUEST } = await import(
-      '../../src/shared/media/uploadImageBatch'
-    );
+    const { uploadImageBatch, MAX_PARALLEL_IMAGE_UPLOADS_PER_REQUEST } =
+      await import('../../src/shared/media/uploadImageBatch');
     const result = await uploadImageBatch(makeFiles(10), 'ads');
 
     expect(MAX_PARALLEL_IMAGE_UPLOADS_PER_REQUEST).toBe(3);

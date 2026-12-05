@@ -9,17 +9,13 @@ describe('unified API error contract', () => {
   it('keeps every backend error code unique and machine-readable', () => {
     const values = Object.values(ErrorCode);
     expect(values.length).toBe(new Set(values).size);
-    expect(values.every((value) => /^[A-Z][A-Z0-9_]+$/.test(value))).toBe(true);
+    expect(values.every(value => /^[A-Z][A-Z0-9_]+$/.test(value))).toBe(true);
   });
 
   it('builds the complete response envelope from one helper', () => {
-    const body = buildApiErrorBody(
-      makeRequest(),
-      409,
-      ErrorCode.CONFLICT,
-      'Conflict',
-      { resource: 'store' },
-    );
+    const body = buildApiErrorBody(makeRequest(), 409, ErrorCode.CONFLICT, 'Conflict', {
+      resource: 'store',
+    });
 
     expect(body).toEqual({
       success: false,

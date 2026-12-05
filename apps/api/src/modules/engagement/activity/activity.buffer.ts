@@ -56,7 +56,6 @@ const BUFFER_TTL_SECONDS = 24 * 60 * 60;
 // (or this one on next boot) once the DB recovers.
 const MAX_DRAIN_ITERATIONS = 100;
 
-
 // Atomically stages a list batch in Redis before trimming the source list.
 // If the process dies after HSET but before LTRIM, duplicate source entries
 // can occur, but their idempotency keys make replay harmless. The reverse

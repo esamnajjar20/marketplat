@@ -92,17 +92,24 @@ async function runExpressFallback(): Promise<'completed' | 'busy'> {
     deleted += batch.value.length;
     if (batch.value.length > 0) {
       batches += 1;
-      await Promise.all(Array.from(new Set(batch.value)).map(userId =>
-        notificationDispatcher.publishStateChange({
-          userId, action: 'deleted', label: 'notification-retention',
-        })
-      ));
+      await Promise.all(
+        Array.from(new Set(batch.value)).map(userId =>
+          notificationDispatcher.publishStateChange({
+            userId,
+            action: 'deleted',
+            label: 'notification-retention',
+          })
+        )
+      );
     }
     if (batch.value.length < BATCH_SIZE) break;
   }
 
   logger.info('[notification-retention] Express fallback completed', {
-    deleted, batches, cutoff: cutoff.toISOString(), retentionDays: RETENTION_DAYS,
+    deleted,
+    batches,
+    cutoff: cutoff.toISOString(),
+    retentionDays: RETENTION_DAYS,
   });
   return 'completed';
 }
@@ -114,9 +121,15 @@ async function main(): Promise<void> {
     body: { retentionDays: RETENTION_DAYS },
     validateResult: isNotificationRetentionResult,
     onGoSuccess: async result => {
-      await Promise.all(result.affectedUserIds.map(userId =>
-        notificationDispatcher.publishStateChange({ userId, action: 'deleted', label: 'notification-retention Go worker' })
-      ));
+      await Promise.all(
+        result.affectedUserIds.map(userId =>
+          notificationDispatcher.publishStateChange({
+            userId,
+            action: 'deleted',
+            label: 'notification-retention Go worker',
+          })
+        )
+      );
     },
     runExpressFallback,
   });

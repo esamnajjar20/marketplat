@@ -26,7 +26,13 @@ export const requestsController = {
         (req.headers['x-offline-op-id'] as string | undefined) ||
         (req.headers['X-Offline-Op-Id'] as string | undefined) ||
         null;
-      const row = await requestsService.create(user.userId, body, offlineOpId, directUploads, directImagePublicIds);
+      const row = await requestsService.create(
+        user.userId,
+        body,
+        offlineOpId,
+        directUploads,
+        directImagePublicIds
+      );
       res.status(201).json(successResponse('Request created', row));
     } catch (error) {
       next(error);

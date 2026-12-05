@@ -34,7 +34,9 @@ describe('badgesService', () => {
       suspended: false,
       user: { isActive: true },
     });
-    (serviceProvidersRepository.findPublicOwnerState as jest.Mock).mockResolvedValue({ isActive: true });
+    (serviceProvidersRepository.findPublicOwnerState as jest.Mock).mockResolvedValue({
+      isActive: true,
+    });
   });
 
   describe('getStoreBadges', () => {
@@ -78,7 +80,7 @@ describe('badgesService', () => {
       });
 
       const badges = await badgesService.getStoreBadges('store-1');
-      expect(badges.map((b) => b.type)).toContain('VERIFIED');
+      expect(badges.map(b => b.type)).toContain('VERIFIED');
     });
   });
 
@@ -98,12 +100,12 @@ describe('badgesService', () => {
         new Map([
           ['sp-a', { avg: null, count: 0 }],
           ['sp-b', { avg: null, count: 0 }],
-        ]),
+        ])
       );
 
       const map = await badgesService.getBadgesForStores(stores);
       expect(map.get('s1')).toEqual([]);
-      expect(map.get('s2')?.map((b) => b.type)).toContain('VERIFIED');
+      expect(map.get('s2')?.map(b => b.type)).toContain('VERIFIED');
       expect(storeReviewsRepository.getRatingSummaries).toHaveBeenCalledWith(['sp-a', 'sp-b']);
     });
   });
@@ -131,7 +133,9 @@ describe('badgesService', () => {
         completedRequestsCount: 0,
         sellerProfile: { suspended: false, verified: false, userId: 'u1' },
       });
-      (serviceProvidersRepository.findPublicOwnerState as jest.Mock).mockResolvedValue({ isActive: false });
+      (serviceProvidersRepository.findPublicOwnerState as jest.Mock).mockResolvedValue({
+        isActive: false,
+      });
       await expect(badgesService.getProviderBadges('p1')).rejects.toThrow(ForbiddenError);
     });
 
@@ -152,7 +156,7 @@ describe('badgesService', () => {
       });
 
       const badges = await badgesService.getProviderBadges('p1');
-      expect(badges.map((b) => b.type)).toContain('VERIFIED');
+      expect(badges.map(b => b.type)).toContain('VERIFIED');
     });
   });
 });

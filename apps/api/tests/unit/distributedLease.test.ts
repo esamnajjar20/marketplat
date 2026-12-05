@@ -18,13 +18,7 @@ describe('withDistributedLease', () => {
 
     expect(result).toEqual({ acquired: true, value: 'done' });
     expect(task).toHaveBeenCalledTimes(1);
-    expect(redis.set).toHaveBeenCalledWith(
-      'lease:test',
-      expect.any(String),
-      'PX',
-      15_000,
-      'NX'
-    );
+    expect(redis.set).toHaveBeenCalledWith('lease:test', expect.any(String), 'PX', 15_000, 'NX');
     expect(redis.eval).toHaveBeenCalledWith(
       expect.stringContaining("redis.call('DEL'"),
       1,
@@ -45,13 +39,7 @@ describe('withDistributedLease', () => {
 
     expect(result).toEqual({ acquired: true, value: 'done' });
     expect(task).toHaveBeenCalledTimes(1);
-    expect(redis.set).toHaveBeenCalledWith(
-      'lease:test',
-      expect.any(String),
-      'PX',
-      15_000,
-      'NX'
-    );
+    expect(redis.set).toHaveBeenCalledWith('lease:test', expect.any(String), 'PX', 15_000, 'NX');
     // Reapply only the remaining TTL; do not delete the lease on completion.
     expect(redis.eval).toHaveBeenCalledWith(
       expect.stringContaining("redis.call('PEXPIRE'"),
@@ -65,12 +53,10 @@ describe('withDistributedLease', () => {
     // and must not call Go or fall back to an Express flush.
     redis.set.mockResolvedValueOnce(null);
     const duplicateTask = jest.fn();
-    const duplicate = await withDistributedLease(
-      redis,
-      'lease:test',
-      duplicateTask,
-      { ttlMs: 15_000, retainLeaseUntilExpiry: true }
-    );
+    const duplicate = await withDistributedLease(redis, 'lease:test', duplicateTask, {
+      ttlMs: 15_000,
+      retainLeaseUntilExpiry: true,
+    });
     expect(duplicate).toEqual({ acquired: false });
     expect(duplicateTask).not.toHaveBeenCalled();
   });

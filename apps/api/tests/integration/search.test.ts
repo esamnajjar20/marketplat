@@ -17,22 +17,22 @@ describe('Search API', () => {
       expect(res.status).toBe(200);
       expect(res.body.data).toBeDefined();
       expect(Array.isArray(res.body.data.results ?? res.body.data.items ?? res.body.data)).toBe(
-        true,
+        true
       );
     });
 
     it('returns a seeded ad when q matches its title', async () => {
       const seller = await createTestUser();
       const unique = `لابتوب-بحث-${Date.now()}`;
-      await createTestAd(seller.id, { title: unique, description: 'وصف طويل بما يكفي للاختبار هنا' });
+      await createTestAd(seller.id, {
+        title: unique,
+        description: 'وصف طويل بما يكفي للاختبار هنا',
+      });
 
-      const res = await request(app)
-        .get('/api/v1/search')
-        .query({ q: unique, type: 'ads' });
+      const res = await request(app).get('/api/v1/search').query({ q: unique, type: 'ads' });
 
       expect(res.status).toBe(200);
-      const results =
-        res.body.data?.results ?? res.body.data?.items ?? res.body.data ?? [];
+      const results = res.body.data?.results ?? res.body.data?.items ?? res.body.data ?? [];
       expect(Array.isArray(results)).toBe(true);
       const titles = results.map((r: { title?: string }) => r.title);
       expect(titles.some((t: string) => t?.includes(unique))).toBe(true);

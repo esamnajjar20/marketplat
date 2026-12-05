@@ -31,11 +31,13 @@ describe('adLock / withAdImagesLock', () => {
 
   it('rejects a concurrent call for the same adId while the lock is held', async () => {
     let releaseFirst: () => void;
-    const firstCallStarted = new Promise<void>((resolveStarted) => {
+    const firstCallStarted = new Promise<void>(resolveStarted => {
       void withAdImagesLock('ad-2', async () => {
         resolveStarted();
         // Hold the lock open until the test explicitly releases it.
-        await new Promise<void>((resolve) => { releaseFirst = resolve; });
+        await new Promise<void>(resolve => {
+          releaseFirst = resolve;
+        });
         return 'first';
       });
     });
@@ -45,18 +47,21 @@ describe('adLock / withAdImagesLock', () => {
     // this is the actual behavior the lock exists to
     // guarantee — a second concurrent request for the same ad must be
     // rejected, not silently allowed to race the first.
-    await expect(withAdImagesLock('ad-2', async () => 'second'))
-      .rejects.toBeInstanceOf(AdImagesLockedError);
+    await expect(withAdImagesLock('ad-2', async () => 'second')).rejects.toBeInstanceOf(
+      AdImagesLockedError
+    );
 
     releaseFirst!();
   });
 
   it('does not block a concurrent call for a different adId', async () => {
     let releaseFirst: () => void;
-    const firstCallStarted = new Promise<void>((resolveStarted) => {
+    const firstCallStarted = new Promise<void>(resolveStarted => {
       void withAdImagesLock('ad-3', async () => {
         resolveStarted();
-        await new Promise<void>((resolve) => { releaseFirst = resolve; });
+        await new Promise<void>(resolve => {
+          releaseFirst = resolve;
+        });
         return 'first';
       });
     });
@@ -73,7 +78,9 @@ describe('adLock / withAdImagesLock', () => {
 
   it('still releases the lock when the wrapped function throws', async () => {
     await expect(
-      withAdImagesLock('ad-5', async () => { throw new Error('upload failed'); }),
+      withAdImagesLock('ad-5', async () => {
+        throw new Error('upload failed');
+      })
     ).rejects.toThrow('upload failed');
 
     // The lock must have been released in the `finally` block despite
@@ -85,16 +92,19 @@ describe('adLock / withAdImagesLock', () => {
 
   it('AdImagesLockedError carries a 409 status code', async () => {
     let releaseFirst: () => void;
-    const firstCallStarted = new Promise<void>((resolveStarted) => {
+    const firstCallStarted = new Promise<void>(resolveStarted => {
       void withAdImagesLock('ad-6', async () => {
         resolveStarted();
-        await new Promise<void>((resolve) => { releaseFirst = resolve; });
+        await new Promise<void>(resolve => {
+          releaseFirst = resolve;
+        });
       });
     });
     await firstCallStarted;
 
-    await expect(withAdImagesLock('ad-6', async () => 'should not run'))
-      .rejects.toMatchObject({ statusCode: 409 });
+    await expect(withAdImagesLock('ad-6', async () => 'should not run')).rejects.toMatchObject({
+      statusCode: 409,
+    });
 
     releaseFirst!();
   });
@@ -109,8 +119,9 @@ describe('adLock / withAdImagesLock', () => {
 
     // A real caller now tries to acquire — must be rejected since the
     // key is genuinely held (by the "other caller" in this scenario).
-    await expect(withAdImagesLock('ad-7', async () => 'should not run'))
-      .rejects.toBeInstanceOf(AdImagesLockedError);
+    await expect(withAdImagesLock('ad-7', async () => 'should not run')).rejects.toBeInstanceOf(
+      AdImagesLockedError
+    );
   });
 });
 
@@ -136,28 +147,33 @@ describe('adLock / withUserAdCreationLock', () => {
 
   it('rejects a concurrent call for the same userId while the lock is held', async () => {
     let releaseFirst: () => void;
-    const firstCallStarted = new Promise<void>((resolveStarted) => {
+    const firstCallStarted = new Promise<void>(resolveStarted => {
       void withUserAdCreationLock('user-2', async () => {
         resolveStarted();
-        await new Promise<void>((resolve) => { releaseFirst = resolve; });
+        await new Promise<void>(resolve => {
+          releaseFirst = resolve;
+        });
         return 'first';
       });
     });
 
     await firstCallStarted;
 
-    await expect(withUserAdCreationLock('user-2', async () => 'second'))
-      .rejects.toBeInstanceOf(AdCreationLockedError);
+    await expect(withUserAdCreationLock('user-2', async () => 'second')).rejects.toBeInstanceOf(
+      AdCreationLockedError
+    );
 
     releaseFirst!();
   });
 
   it('does not block a concurrent call for a different userId', async () => {
     let releaseFirst: () => void;
-    const firstCallStarted = new Promise<void>((resolveStarted) => {
+    const firstCallStarted = new Promise<void>(resolveStarted => {
       void withUserAdCreationLock('user-3', async () => {
         resolveStarted();
-        await new Promise<void>((resolve) => { releaseFirst = resolve; });
+        await new Promise<void>(resolve => {
+          releaseFirst = resolve;
+        });
         return 'first';
       });
     });
@@ -175,10 +191,12 @@ describe('adLock / withUserAdCreationLock', () => {
     // when the raw identifier string happens to collide — proves the
     // shared primitive's prefixing keeps them from colliding.
     let releaseFirst: () => void;
-    const firstCallStarted = new Promise<void>((resolveStarted) => {
+    const firstCallStarted = new Promise<void>(resolveStarted => {
       void withUserAdCreationLock('shared-id', async () => {
         resolveStarted();
-        await new Promise<void>((resolve) => { releaseFirst = resolve; });
+        await new Promise<void>(resolve => {
+          releaseFirst = resolve;
+        });
         return 'creation-lock-holder';
       });
     });
@@ -193,7 +211,9 @@ describe('adLock / withUserAdCreationLock', () => {
 
   it('still releases the lock when the wrapped function throws', async () => {
     await expect(
-      withUserAdCreationLock('user-5', async () => { throw new Error('cap check failed'); }),
+      withUserAdCreationLock('user-5', async () => {
+        throw new Error('cap check failed');
+      })
     ).rejects.toThrow('cap check failed');
 
     const result = await withUserAdCreationLock('user-5', async () => 'recovered');
@@ -202,16 +222,19 @@ describe('adLock / withUserAdCreationLock', () => {
 
   it('AdCreationLockedError carries a 409 status code', async () => {
     let releaseFirst: () => void;
-    const firstCallStarted = new Promise<void>((resolveStarted) => {
+    const firstCallStarted = new Promise<void>(resolveStarted => {
       void withUserAdCreationLock('user-6', async () => {
         resolveStarted();
-        await new Promise<void>((resolve) => { releaseFirst = resolve; });
+        await new Promise<void>(resolve => {
+          releaseFirst = resolve;
+        });
       });
     });
     await firstCallStarted;
 
-    await expect(withUserAdCreationLock('user-6', async () => 'should not run'))
-      .rejects.toMatchObject({ statusCode: 409 });
+    await expect(
+      withUserAdCreationLock('user-6', async () => 'should not run')
+    ).rejects.toMatchObject({ statusCode: 409 });
 
     releaseFirst!();
   });

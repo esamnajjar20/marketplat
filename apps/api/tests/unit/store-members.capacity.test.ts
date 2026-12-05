@@ -48,7 +48,9 @@ const createTransaction = () => {
       findUniqueOrThrow: jest.fn(),
     },
   };
-  (prisma.$transaction as jest.Mock).mockImplementation(async (callback: (value: typeof tx) => unknown) => callback(tx));
+  (prisma.$transaction as jest.Mock).mockImplementation(
+    async (callback: (value: typeof tx) => unknown) => callback(tx)
+  );
   return tx;
 };
 
@@ -75,7 +77,7 @@ describe('store member plan-seat capacity', () => {
       storeMembersService.invite(actorId, storeId, {
         email: 'invitee@example.com',
         role: 'EDITOR',
-      }),
+      })
     ).rejects.toMatchObject({ code: 'STORE_MEMBER_LIMIT' });
 
     expect(tx.storeMember.count).toHaveBeenCalledWith({
@@ -100,7 +102,9 @@ describe('store member plan-seat capacity', () => {
     tx.storeMember.updateMany.mockResolvedValue({ count: 1 });
     tx.storeMember.findUniqueOrThrow.mockResolvedValue({ id: 'invite-1', status: 'ACTIVE' });
 
-    await expect(storeMembersService.acceptInvite(invitedUserId, 'invite-1')).resolves.toMatchObject({
+    await expect(
+      storeMembersService.acceptInvite(invitedUserId, 'invite-1')
+    ).resolves.toMatchObject({
       id: 'invite-1',
       status: 'ACTIVE',
     });
@@ -124,9 +128,11 @@ describe('store member plan-seat capacity', () => {
     });
     tx.storeMember.count.mockResolvedValue(6);
 
-    await expect(storeMembersService.acceptInvite(invitedUserId, 'invite-1')).rejects.toMatchObject({
-      code: 'STORE_MEMBER_LIMIT',
-    });
+    await expect(storeMembersService.acceptInvite(invitedUserId, 'invite-1')).rejects.toMatchObject(
+      {
+        code: 'STORE_MEMBER_LIMIT',
+      }
+    );
     expect(tx.storeMember.updateMany).not.toHaveBeenCalled();
   });
 });

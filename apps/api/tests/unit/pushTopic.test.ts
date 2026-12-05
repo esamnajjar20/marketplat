@@ -4,7 +4,9 @@
  */
 jest.mock('../../src/config/env', () => ({
   env: {
-    rateLimit: { disabled: true }, webPush: { isConfigured: false, publicKey: '', privateKey: '', subject: '' } },
+    rateLimit: { disabled: true },
+    webPush: { isConfigured: false, publicKey: '', privateKey: '', subject: '' },
+  },
 }));
 jest.mock('../../src/shared/observability/logger', () => ({
   logger: { error: jest.fn(), info: jest.fn(), warn: jest.fn() },

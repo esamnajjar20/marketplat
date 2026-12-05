@@ -1,9 +1,6 @@
 import express, { Request, Response, NextFunction } from 'express';
 import request from 'supertest';
-import {
-  CACHE,
-  privateApiCacheDefault,
-} from '../../src/middlewares/cacheControl.middleware';
+import { CACHE, privateApiCacheDefault } from '../../src/middlewares/cacheControl.middleware';
 
 describe('private conditional GET / ETag isolation', () => {
   const app = express();
@@ -40,9 +37,7 @@ describe('private conditional GET / ETag isolation', () => {
   });
 
   it('returns 304 for the same private representation after revalidation', async () => {
-    const first = await request(app)
-      .get('/api/v1/users/me')
-      .set('Authorization', 'Bearer user-a');
+    const first = await request(app).get('/api/v1/users/me').set('Authorization', 'Bearer user-a');
 
     expect(first.status).toBe(200);
     expect(first.headers['cache-control']).toBe('private, no-cache, no-transform');
@@ -62,9 +57,7 @@ describe('private conditional GET / ETag isolation', () => {
   });
 
   it("does not return user A's representation to user B with A's validator", async () => {
-    const first = await request(app)
-      .get('/api/v1/users/me')
-      .set('Authorization', 'Bearer user-a');
+    const first = await request(app).get('/api/v1/users/me').set('Authorization', 'Bearer user-a');
 
     const otherUser = await request(app)
       .get('/api/v1/users/me')

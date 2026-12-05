@@ -86,7 +86,11 @@ describe('notifications.validation', () => {
     it('rejects userIds over the 10,000 cap', () => {
       expect(() =>
         broadcastNotificationSchema.parse({
-          body: { userIds: Array.from({ length: 10_001 }, (_, i) => `u${i}`), title: 'عرض', body: 'نص' },
+          body: {
+            userIds: Array.from({ length: 10_001 }, (_, i) => `u${i}`),
+            title: 'عرض',
+            body: 'نص',
+          },
         })
       ).toThrow();
     });
@@ -180,7 +184,6 @@ describe('notifications.validation', () => {
         deletePushSubscriptionSchema.parse({ body: { endpoint: 'not-a-url' } })
       ).toThrow();
     });
-
   });
 
   describe('registerFcmTokenSchema', () => {

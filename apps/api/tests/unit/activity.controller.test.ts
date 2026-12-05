@@ -15,26 +15,59 @@ describe('activityController', () => {
   });
 
   it('getDashboardOverview batches recent activity and attention counters in parallel', async () => {
-    (activityService.getMyActivity as jest.Mock).mockResolvedValue({ items: [{ id: 'a1' }], meta: { total: 1 } });
-    (sellersService.getMyAttention as jest.Mock).mockResolvedValue({ adsMissingImages: 2, productsOutOfStock: 0, productsMissingImages: 0, pendingServiceRequests: 0, hasStore: false, isProvider: false });
+    (activityService.getMyActivity as jest.Mock).mockResolvedValue({
+      items: [{ id: 'a1' }],
+      meta: { total: 1 },
+    });
+    (sellersService.getMyAttention as jest.Mock).mockResolvedValue({
+      adsMissingImages: 2,
+      productsOutOfStock: 0,
+      productsMissingImages: 0,
+      pendingServiceRequests: 0,
+      hasStore: false,
+      isProvider: false,
+    });
     const res = mockResponse();
     await activityController.getDashboardOverview(mockRequest(), res, mockNext());
     expect(activityService.getMyActivity).toHaveBeenCalledWith('user-1', { limit: 8 });
     expect(sellersService.getMyAttention).toHaveBeenCalledWith('user-1');
     expect(res.status).toHaveBeenCalledWith(200);
-    expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ success: true, data: expect.objectContaining({ activity: expect.any(Object), attention: expect.any(Object), failures: { activity: false, attention: false } }) }));
+    expect(res.json).toHaveBeenCalledWith(
+      expect.objectContaining({
+        success: true,
+        data: expect.objectContaining({
+          activity: expect.any(Object),
+          attention: expect.any(Object),
+          failures: { activity: false, attention: false },
+        }),
+      })
+    );
   });
 
   it('keeps dashboard panels independent when one data source fails', async () => {
-    (activityService.getMyActivity as jest.Mock).mockRejectedValue(new Error('activity unavailable'));
-    (sellersService.getMyAttention as jest.Mock).mockResolvedValue({ adsMissingImages: 0, productsOutOfStock: 0, productsMissingImages: 0, pendingServiceRequests: 0, hasStore: false, isProvider: false });
+    (activityService.getMyActivity as jest.Mock).mockRejectedValue(
+      new Error('activity unavailable')
+    );
+    (sellersService.getMyAttention as jest.Mock).mockResolvedValue({
+      adsMissingImages: 0,
+      productsOutOfStock: 0,
+      productsMissingImages: 0,
+      pendingServiceRequests: 0,
+      hasStore: false,
+      isProvider: false,
+    });
     const res = mockResponse();
     await activityController.getDashboardOverview(mockRequest(), res, mockNext());
     expect(res.status).toHaveBeenCalledWith(200);
-    expect(res.json).toHaveBeenCalledWith(expect.objectContaining({
-      success: true,
-      data: expect.objectContaining({ activity: null, failures: { activity: true, attention: false } }),
-    }));
+    expect(res.json).toHaveBeenCalledWith(
+      expect.objectContaining({
+        success: true,
+        data: expect.objectContaining({
+          activity: null,
+          failures: { activity: true, attention: false },
+        }),
+      })
+    );
   });
 
   it('getMyActivity returns 200 with items and pagination meta', async () => {
@@ -51,7 +84,7 @@ describe('activityController', () => {
       expect.objectContaining({
         success: true,
         data: [{ id: 'a1' }],
-      }),
+      })
     );
   });
 

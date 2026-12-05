@@ -50,9 +50,11 @@ describe('viewsBuffer', () => {
   });
 
   it('starts flush timer once', async () => {
-    const transaction = jest.spyOn(prisma as any, '$transaction').mockImplementation(async (callback: any) =>
-      callback({ $queryRaw: jest.fn().mockResolvedValue([{ locked: true }]) })
-    );
+    const transaction = jest
+      .spyOn(prisma as any, '$transaction')
+      .mockImplementation(async (callback: any) =>
+        callback({ $queryRaw: jest.fn().mockResolvedValue([{ locked: true }]) })
+      );
     viewsBuffer.startFlushTimer();
     viewsBuffer.startFlushTimer();
     await viewsBuffer.stopFlushTimer();
@@ -61,13 +63,17 @@ describe('viewsBuffer', () => {
 
   it('stages a view batch before deleting counters and commits it with a durable receipt', async () => {
     const evalMock = jest.spyOn(redis as any, 'eval');
-    const scan = jest.spyOn(redis as any, 'scan').mockResolvedValue(['0', ['views_buffer:AD:ad-1']] as [string, string[]]);
-    const transaction = jest.spyOn(prisma as any, '$transaction').mockImplementation(async (callback: any) =>
-      callback({
-        $queryRaw: jest.fn().mockResolvedValue([{ id: 'api-batch-1' }]),
-        $executeRaw: jest.fn().mockResolvedValue(1),
-      })
-    );
+    const scan = jest
+      .spyOn(redis as any, 'scan')
+      .mockResolvedValue(['0', ['views_buffer:AD:ad-1']] as [string, string[]]);
+    const transaction = jest
+      .spyOn(prisma as any, '$transaction')
+      .mockImplementation(async (callback: any) =>
+        callback({
+          $queryRaw: jest.fn().mockResolvedValue([{ id: 'api-batch-1' }]),
+          $executeRaw: jest.fn().mockResolvedValue(1),
+        })
+      );
     const hdel = jest.spyOn(redis as any, 'hdel');
     await (redis as any).set('views_buffer:AD:ad-1', '3');
 
@@ -87,7 +93,9 @@ describe('viewsBuffer', () => {
   });
 
   it('keeps staged inflight data when the database transaction fails', async () => {
-    jest.spyOn(redis as any, 'scan').mockResolvedValue(['0', ['views_buffer:AD:ad-fail']] as [string, string[]]);
+    jest
+      .spyOn(redis as any, 'scan')
+      .mockResolvedValue(['0', ['views_buffer:AD:ad-fail']] as [string, string[]]);
     jest.spyOn(prisma as any, '$transaction').mockRejectedValue(new Error('database unavailable'));
     const hdel = jest.spyOn(redis as any, 'hdel');
     await (redis as any).set('views_buffer:AD:ad-fail', '5');
@@ -107,7 +115,9 @@ describe('viewsBuffer', () => {
     let resolveScan!: (value: [string, string[]]) => void;
     jest.spyOn(redis as any, 'hscan').mockResolvedValue(['0', []] as [string, string[]]);
     const scan = jest.spyOn(redis as any, 'scan').mockReturnValue(
-      new Promise<[string, string[]]>(resolve => { resolveScan = resolve; })
+      new Promise<[string, string[]]>(resolve => {
+        resolveScan = resolve;
+      })
     );
     const first = viewsBuffer.flush();
     const second = viewsBuffer.flush();

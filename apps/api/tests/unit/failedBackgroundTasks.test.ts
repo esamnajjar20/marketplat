@@ -38,9 +38,7 @@ describe('recordFailedTask', () => {
 
   it('logs and swallows persistence failures', async () => {
     (prisma.failedBackgroundTask.create as jest.Mock).mockRejectedValue(new Error('db'));
-    await expect(
-      recordFailedTask('X', {}, new Error('orig')),
-    ).resolves.toBeUndefined();
+    await expect(recordFailedTask('X', {}, new Error('orig'))).resolves.toBeUndefined();
     expect(logger.error).toHaveBeenCalled();
   });
 });

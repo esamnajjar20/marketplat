@@ -83,10 +83,7 @@ export async function createDirectImageUploadIntents(
       timestamp,
       transformation: IMAGE_TRANSFORMATION,
     };
-    const signature = cloudinary.utils.api_sign_request(
-      signedParameters,
-      env.cloudinary.apiSecret
-    );
+    const signature = cloudinary.utils.api_sign_request(signedParameters, env.cloudinary.apiSecret);
 
     return {
       publicId,
@@ -150,7 +147,10 @@ export async function consumeDirectImageUploadIntents(
     throw new BadRequestError('Invalid direct image intent batch.', 'DIRECT_UPLOAD_INVALID');
   }
   if (new Set(publicIds).size !== publicIds.length) {
-    throw new BadRequestError('Duplicate uploaded image references are not allowed.', 'DUPLICATE_IMAGE');
+    throw new BadRequestError(
+      'Duplicate uploaded image references are not allowed.',
+      'DUPLICATE_IMAGE'
+    );
   }
 
   const now = new Date();
@@ -212,7 +212,10 @@ export async function resolveDirectImageUploads(
     );
   }
   if (new Set(publicIds).size !== publicIds.length) {
-    throw new BadRequestError('Duplicate uploaded image references are not allowed.', 'DUPLICATE_IMAGE');
+    throw new BadRequestError(
+      'Duplicate uploaded image references are not allowed.',
+      'DUPLICATE_IMAGE'
+    );
   }
 
   const token = ownerToken(userId);
@@ -248,7 +251,10 @@ export async function resolveDirectImageUploads(
         publicId.length > 180 ||
         !new RegExp(`^classifieds/${purpose}/mp_${token}_[a-f0-9]{32}$`).test(publicId)
       ) {
-        throw new ForbiddenError('Uploaded image does not belong to this account.', 'DIRECT_UPLOAD_OWNER_MISMATCH');
+        throw new ForbiddenError(
+          'Uploaded image does not belong to this account.',
+          'DIRECT_UPLOAD_OWNER_MISMATCH'
+        );
       }
 
       const resource = await cloudinary.api.resource(publicId, {
@@ -261,7 +267,10 @@ export async function resolveDirectImageUploads(
         resource.resource_type !== 'image' ||
         expectedTags.some(tag => !tags.includes(tag))
       ) {
-        throw new ForbiddenError('Uploaded image authorization is invalid.', 'DIRECT_UPLOAD_INVALID_ASSET');
+        throw new ForbiddenError(
+          'Uploaded image authorization is invalid.',
+          'DIRECT_UPLOAD_INVALID_ASSET'
+        );
       }
 
       const format = String(resource.format ?? '').toLowerCase();
@@ -272,12 +281,20 @@ export async function resolveDirectImageUploads(
       const expectedHost = `https://res.cloudinary.com/${env.cloudinary.cloudName}/image/upload/`;
       if (
         !ALLOWED_FORMATS.has(format) ||
-        !Number.isFinite(bytes) || bytes < 1 || bytes > MAX_IMAGE_SIZE_BYTES ||
-        !Number.isFinite(width) || !Number.isFinite(height) || width < 1 || height < 1 ||
+        !Number.isFinite(bytes) ||
+        bytes < 1 ||
+        bytes > MAX_IMAGE_SIZE_BYTES ||
+        !Number.isFinite(width) ||
+        !Number.isFinite(height) ||
+        width < 1 ||
+        height < 1 ||
         width * height > MAX_IMAGE_PIXELS ||
         !secureUrl.startsWith(expectedHost)
       ) {
-        throw new BadRequestError('Uploaded image failed server-side media validation.', 'INVALID_DIRECT_IMAGE');
+        throw new BadRequestError(
+          'Uploaded image failed server-side media validation.',
+          'INVALID_DIRECT_IMAGE'
+        );
       }
 
       return { url: secureUrl, publicId };

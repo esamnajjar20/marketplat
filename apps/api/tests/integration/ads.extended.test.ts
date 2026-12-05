@@ -22,10 +22,8 @@ jest.mock('../../src/config/cloudinary', () => ({
 }));
 
 const TEST_IMAGE_BUFFER = Buffer.from([
-  0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a,
-  0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44, 0x52,
-  0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01,
-  0x08, 0x02, 0x00, 0x00, 0x00, 0x90, 0x77, 0x53,
+  0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44, 0x52,
+  0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01, 0x08, 0x02, 0x00, 0x00, 0x00, 0x90, 0x77, 0x53,
   0xde,
 ]);
 
@@ -35,9 +33,7 @@ describe('Ads API — extended coverage', () => {
       const user = await createTestUser();
       await createTestAd(user.id, { title: 'UniqueSearchableItem XYZ' });
 
-      const res = await request(app)
-        .get('/api/v1/ads/search')
-        .query({ q: 'UniqueSearchableItem' });
+      const res = await request(app).get('/api/v1/ads/search').query({ q: 'UniqueSearchableItem' });
 
       expect(res.status).toBe(200);
       expect(res.body.success).toBe(true);
@@ -125,7 +121,9 @@ describe('Ads API — extended coverage', () => {
       await createTestAd(user.id, { price: 500, title: 'Cheap Item' });
       await createTestAd(user.id, { price: 2000, title: 'Expensive Item' });
 
-      const res = await request(app).get('/api/v1/ads').query({ sortBy: 'price', sortOrder: 'asc' });
+      const res = await request(app)
+        .get('/api/v1/ads')
+        .query({ sortBy: 'price', sortOrder: 'asc' });
 
       expect(res.status).toBe(200);
       if (res.body.data.length >= 2) {
@@ -141,7 +139,9 @@ describe('Ads API — extended coverage', () => {
       const res = await request(app).get('/api/v1/ads').query({ categoryId: category.id });
 
       expect(res.status).toBe(200);
-      expect(res.body.data.every((a: { categoryId: string | null }) => a.categoryId === category.id)).toBe(true);
+      expect(
+        res.body.data.every((a: { categoryId: string | null }) => a.categoryId === category.id)
+      ).toBe(true);
     });
 
     /**
@@ -156,7 +156,9 @@ describe('Ads API — extended coverage', () => {
       await createTestAd(user.id, { title: 'Low Views Item', views: 5 });
       await createTestAd(user.id, { title: 'High Views Item', views: 500 });
 
-      const res = await request(app).get('/api/v1/ads').query({ sortBy: 'views', sortOrder: 'desc' });
+      const res = await request(app)
+        .get('/api/v1/ads')
+        .query({ sortBy: 'views', sortOrder: 'desc' });
 
       expect(res.status).toBe(200);
       if (res.body.data.length >= 2) {

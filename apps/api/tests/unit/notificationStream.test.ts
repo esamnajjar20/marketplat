@@ -54,11 +54,15 @@ describe('notificationStream backpressure', () => {
       expect(response.write).toHaveBeenCalledTimes(1); // connected frame fills the socket buffer.
 
       for (let index = 0; index < 101; index += 1) {
-        await publishNotificationEvent('user-slow', {
-          type: 'notification',
-          action: 'created',
-          notificationId: `notification-${index}`,
-        }, { buffer: false });
+        await publishNotificationEvent(
+          'user-slow',
+          {
+            type: 'notification',
+            action: 'created',
+            notificationId: `notification-${index}`,
+          },
+          { buffer: false }
+        );
       }
 
       // No queued frames are written until Node reports that the socket drained.
@@ -75,7 +79,6 @@ describe('notificationStream backpressure', () => {
     }
   });
 });
-
 
 describe('notificationStream per-user connection cap', () => {
   function fakeResponse() {
@@ -97,7 +100,7 @@ describe('notificationStream per-user connection cap', () => {
 
   it('closes the oldest stream once a user exceeds the cap and keeps the newest', () => {
     const responses = Array.from({ length: 21 }, () => fakeResponse());
-    const cleanups = responses.map((response) =>
+    const cleanups = responses.map(response =>
       addNotificationStreamClient('user-many-tabs', response as unknown as Response)
     );
     try {

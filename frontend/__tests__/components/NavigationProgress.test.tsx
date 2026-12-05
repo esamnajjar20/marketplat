@@ -18,7 +18,7 @@ afterEach(() => {
 
 describe('NavigationProgress', () => {
   it('does not flash a progress bar before navigation starts', () => {
-    const { container } = render(<NavigationProgress />);
+    render(<NavigationProgress />);
     expect(container.firstChild).toBeNull();
   });
 

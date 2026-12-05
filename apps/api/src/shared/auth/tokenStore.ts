@@ -280,7 +280,6 @@ const UPDATE_SESSION_LAST_SEEN_SCRIPT = `
   return 1
 `;
 
-
 export interface SessionMetadata {
   userAgent: string;
   ip: string;
@@ -419,13 +418,15 @@ export const tokenStore = {
     const throttleKey = `last_seen_throttle:${userId}:${sessionId}`;
 
     try {
-      const updated = Number(await (redis as any).eval(
-        UPDATE_SESSION_LAST_SEEN_SCRIPT,
-        2,
-        key,
-        throttleKey,
-        new Date().toISOString()
-      ));
+      const updated = Number(
+        await (redis as any).eval(
+          UPDATE_SESSION_LAST_SEEN_SCRIPT,
+          2,
+          key,
+          throttleKey,
+          new Date().toISOString()
+        )
+      );
       // 0 means the session is revoked/expired; 1 means metadata updated;
       // 2 means it is still live but the Redis throttle is active. Cache both
       // live outcomes locally, but never cache a missing/revoked session.

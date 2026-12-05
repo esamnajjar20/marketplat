@@ -35,7 +35,10 @@ import { storesService } from '../../commerce/stores/stores.service';
 import { serviceProvidersService } from '../../services/service-providers/service-providers.service';
 import { favoritesService } from '../../engagement/favorites/favorites.service';
 import { bumpAdsCacheVersionAndHome } from '../../classifieds/ads/ads.cache.keys';
-import { ALL_PUBLIC_LIST_NAMESPACES, hidePublicEntities } from '../../../shared/cache/publicListCache';
+import {
+  ALL_PUBLIC_LIST_NAMESPACES,
+  hidePublicEntities,
+} from '../../../shared/cache/publicListCache';
 
 export const usersService = {
   /** PATCH /users/me/presence — heartbeat. No DB write, no response
@@ -322,7 +325,20 @@ export const usersService = {
     // failure must never block the deletion itself (the DB state is
     // the source of truth, the images are recoverable from the audit
     // trail if a cleanup is ever needed later).
-    const [adImages, products, serviceListings, serviceRequests, requests, stores, collections, stories, offlineImageOperations, directUploadIntents, sellerProfile, serviceProvider] = await Promise.all([
+    const [
+      adImages,
+      products,
+      serviceListings,
+      serviceRequests,
+      requests,
+      stores,
+      collections,
+      stories,
+      offlineImageOperations,
+      directUploadIntents,
+      sellerProfile,
+      serviceProvider,
+    ] = await Promise.all([
       prisma.ad.findMany({ where: { userId }, select: { images: true } }),
       prisma.product.findMany({
         where: { store: { sellerProfile: { userId } } },
@@ -332,13 +348,19 @@ export const usersService = {
         where: { provider: { sellerProfile: { userId } } },
         select: { images: true },
       }),
-      prisma.serviceRequest.findMany({ where: { customerId: userId }, select: { attachedImages: true } }),
+      prisma.serviceRequest.findMany({
+        where: { customerId: userId },
+        select: { attachedImages: true },
+      }),
       prisma.request.findMany({ where: { customerId: userId }, select: { attachedImages: true } }),
       prisma.storeDetails.findMany({
         where: { sellerProfile: { userId } },
         select: { logoUrl: true, coverImageUrl: true },
       }),
-      prisma.storeCollection.findMany({ where: { store: { sellerProfile: { userId } } }, select: { imageUrl: true } }),
+      prisma.storeCollection.findMany({
+        where: { store: { sellerProfile: { userId } } },
+        select: { imageUrl: true },
+      }),
       prisma.story.findMany({ where: { userId }, select: { mediaUrl: true, mediaPublicId: true } }),
       prisma.adImageOfflineOperation.findMany({ where: { userId }, select: { imageUrls: true } }),
       prisma.directUploadIntent.findMany({ where: { userId }, select: { publicId: true } }),
@@ -360,14 +382,17 @@ export const usersService = {
     for (const ad of adImages) for (const url of ad.images ?? []) addMediaUrl(url);
     for (const product of products) for (const url of product.images ?? []) addMediaUrl(url);
     for (const listing of serviceListings) for (const url of listing.images ?? []) addMediaUrl(url);
-    for (const request of serviceRequests) for (const url of request.attachedImages ?? []) addMediaUrl(url);
-    for (const request of requests) for (const url of request.attachedImages ?? []) addMediaUrl(url);
+    for (const request of serviceRequests)
+      for (const url of request.attachedImages ?? []) addMediaUrl(url);
+    for (const request of requests)
+      for (const url of request.attachedImages ?? []) addMediaUrl(url);
     for (const collection of collections) addMediaUrl(collection.imageUrl);
     for (const story of stories) {
       addMediaUrl(story.mediaUrl);
       if (story.mediaPublicId) mediaPublicIds.add(story.mediaPublicId);
     }
-    for (const operation of offlineImageOperations) for (const url of operation.imageUrls ?? []) addMediaUrl(url);
+    for (const operation of offlineImageOperations)
+      for (const url of operation.imageUrls ?? []) addMediaUrl(url);
     for (const intent of directUploadIntents) {
       if (intent.publicId) mediaPublicIds.add(intent.publicId);
     }

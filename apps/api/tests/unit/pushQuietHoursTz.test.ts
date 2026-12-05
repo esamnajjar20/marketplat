@@ -4,7 +4,9 @@
  */
 jest.mock('../../src/config/env', () => ({
   env: {
-    rateLimit: { disabled: true }, webPush: { isConfigured: false, publicKey: '', privateKey: '', subject: '' } },
+    rateLimit: { disabled: true },
+    webPush: { isConfigured: false, publicKey: '', privateKey: '', subject: '' },
+  },
 }));
 jest.mock('../../src/shared/observability/logger', () => ({
   logger: { error: jest.fn(), info: jest.fn(), warn: jest.fn() },
@@ -27,9 +29,9 @@ describe('resolveQuietTimeZone', () => {
 
   it.each([undefined, null, '', 'Not/AZone', 42, 'x'.repeat(100)])(
     'falls back to Asia/Gaza for %p',
-    (bad) => {
+    bad => {
       expect(resolveQuietTimeZone(bad)).toBe('Asia/Gaza');
-    },
+    }
   );
 });
 

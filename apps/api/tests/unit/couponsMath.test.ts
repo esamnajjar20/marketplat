@@ -32,8 +32,12 @@ describe('coupons-math', () => {
 
   it('computes percentage and fixed discounts, capped at the subtotal', () => {
     expect(computeCouponDiscount(base, 250)).toBe(25);
-    expect(computeCouponDiscount({ discountType: 'FIXED_AMOUNT', discountValue: 30 }, 100)).toBe(30);
-    expect(computeCouponDiscount({ discountType: 'FIXED_AMOUNT', discountValue: 300 }, 100)).toBe(100);
+    expect(computeCouponDiscount({ discountType: 'FIXED_AMOUNT', discountValue: 30 }, 100)).toBe(
+      30
+    );
+    expect(computeCouponDiscount({ discountType: 'FIXED_AMOUNT', discountValue: 300 }, 100)).toBe(
+      100
+    );
   });
 
   it('allocates the discount so line shares sum exactly to it', () => {
@@ -50,11 +54,21 @@ describe('coupons-math', () => {
 
   it('rejects unusable coupons with specific codes', () => {
     const now = new Date('2026-12-02T10:00:00Z');
-    expect(codeOf(() => assertCouponUsable({ ...base, isActive: false }, 100, now))).toBe('COUPON_INACTIVE');
-    expect(codeOf(() => assertCouponUsable({ ...base, startsAt: new Date('2026-12-03') }, 100, now))).toBe('COUPON_NOT_STARTED');
-    expect(codeOf(() => assertCouponUsable({ ...base, endsAt: new Date('2026-12-01') }, 100, now))).toBe('COUPON_EXPIRED');
-    expect(codeOf(() => assertCouponUsable({ ...base, maxUses: 5, usageCount: 5 }, 100, now))).toBe('COUPON_EXHAUSTED');
-    expect(codeOf(() => assertCouponUsable({ ...base, minPurchase: 200 }, 100, now))).toBe('COUPON_MIN_PURCHASE');
+    expect(codeOf(() => assertCouponUsable({ ...base, isActive: false }, 100, now))).toBe(
+      'COUPON_INACTIVE'
+    );
+    expect(
+      codeOf(() => assertCouponUsable({ ...base, startsAt: new Date('2026-12-03') }, 100, now))
+    ).toBe('COUPON_NOT_STARTED');
+    expect(
+      codeOf(() => assertCouponUsable({ ...base, endsAt: new Date('2026-12-01') }, 100, now))
+    ).toBe('COUPON_EXPIRED');
+    expect(codeOf(() => assertCouponUsable({ ...base, maxUses: 5, usageCount: 5 }, 100, now))).toBe(
+      'COUPON_EXHAUSTED'
+    );
+    expect(codeOf(() => assertCouponUsable({ ...base, minPurchase: 200 }, 100, now))).toBe(
+      'COUPON_MIN_PURCHASE'
+    );
     expect(codeOf(() => assertCouponUsable(base, 100, now))).toBeUndefined();
   });
 });

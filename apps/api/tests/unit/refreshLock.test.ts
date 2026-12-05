@@ -53,7 +53,12 @@ describe('refreshLock', () => {
     it('returns TOKEN_MISMATCH when the supplied old token does not match what is stored (replay/theft detection)', async () => {
       await redis.setex(`refresh:${userId}:${sessionId}`, 604800, hashToken('real-token'));
 
-      const result = await atomicRefreshRotate(userId, sessionId, 'attacker-guessed-token', 'new-token');
+      const result = await atomicRefreshRotate(
+        userId,
+        sessionId,
+        'attacker-guessed-token',
+        'new-token'
+      );
       expect(result).toBe(RotateResult.TOKEN_MISMATCH);
 
       // Crucially, a mismatched rotation attempt must NOT overwrite the

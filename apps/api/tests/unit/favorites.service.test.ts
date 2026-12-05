@@ -59,7 +59,9 @@ describe('FavoritesService', () => {
 
     it('throws when ad not found', async () => {
       (adsService.findAdForReference as jest.Mock).mockResolvedValue(null);
-      await expect(favoritesService.toggleFavorite('user-1', 'missing')).rejects.toThrow(NotFoundError);
+      await expect(favoritesService.toggleFavorite('user-1', 'missing')).rejects.toThrow(
+        NotFoundError
+      );
     });
   });
 
@@ -90,7 +92,9 @@ describe('FavoritesService', () => {
     });
 
     it('adds a SERVICE_LISTING favorite, resolving via serviceListingsService', async () => {
-      (serviceListingsService.findServiceListingForReference as jest.Mock).mockResolvedValue(mockListing);
+      (serviceListingsService.findServiceListingForReference as jest.Mock).mockResolvedValue(
+        mockListing
+      );
       (favoritesRepository.findByUserAndEntity as jest.Mock).mockResolvedValue(null);
       (favoritesRepository.create as jest.Mock).mockResolvedValue(undefined);
 
@@ -101,8 +105,14 @@ describe('FavoritesService', () => {
       );
 
       expect(result.action).toBe('added');
-      expect(serviceListingsService.findServiceListingForReference).toHaveBeenCalledWith('listing-1');
-      expect(favoritesRepository.create).toHaveBeenCalledWith('user-1', 'SERVICE_LISTING', 'listing-1');
+      expect(serviceListingsService.findServiceListingForReference).toHaveBeenCalledWith(
+        'listing-1'
+      );
+      expect(favoritesRepository.create).toHaveBeenCalledWith(
+        'user-1',
+        'SERVICE_LISTING',
+        'listing-1'
+      );
     });
 
     it('removes an existing PRODUCT favorite', async () => {
@@ -133,8 +143,18 @@ describe('FavoritesService', () => {
         .mockResolvedValueOnce({ id: 'fav-1' });
       (favoritesRepository.create as jest.Mock).mockResolvedValue(undefined);
 
-      const first = await favoritesService.setFavoriteEntityState('user-1', 'PRODUCT', 'product-1', true);
-      const retry = await favoritesService.setFavoriteEntityState('user-1', 'PRODUCT', 'product-1', true);
+      const first = await favoritesService.setFavoriteEntityState(
+        'user-1',
+        'PRODUCT',
+        'product-1',
+        true
+      );
+      const retry = await favoritesService.setFavoriteEntityState(
+        'user-1',
+        'PRODUCT',
+        'product-1',
+        true
+      );
 
       expect(first).toEqual({ action: 'added', isFavorited: true });
       expect(retry).toEqual({ action: 'added', isFavorited: true });
@@ -143,14 +163,26 @@ describe('FavoritesService', () => {
     });
 
     it('sets a SERVICE_LISTING favorite to false idempotently', async () => {
-      (serviceListingsService.findServiceListingForReference as jest.Mock).mockResolvedValue(mockListing);
+      (serviceListingsService.findServiceListingForReference as jest.Mock).mockResolvedValue(
+        mockListing
+      );
       (favoritesRepository.findByUserAndEntity as jest.Mock)
         .mockResolvedValueOnce({ id: 'fav-1' })
         .mockResolvedValueOnce(null);
       (favoritesRepository.delete as jest.Mock).mockResolvedValue(undefined);
 
-      const first = await favoritesService.setFavoriteEntityState('user-1', 'SERVICE_LISTING', 'listing-1', false);
-      const retry = await favoritesService.setFavoriteEntityState('user-1', 'SERVICE_LISTING', 'listing-1', false);
+      const first = await favoritesService.setFavoriteEntityState(
+        'user-1',
+        'SERVICE_LISTING',
+        'listing-1',
+        false
+      );
+      const retry = await favoritesService.setFavoriteEntityState(
+        'user-1',
+        'SERVICE_LISTING',
+        'listing-1',
+        false
+      );
 
       expect(first).toEqual({ action: 'removed', isFavorited: false });
       expect(retry).toEqual({ action: 'removed', isFavorited: false });
@@ -160,7 +192,9 @@ describe('FavoritesService', () => {
 
     it('rejects a desired-state write when the target entity does not exist', async () => {
       (storesService.findStoreForReference as jest.Mock).mockResolvedValue(null);
-      await expect(favoritesService.setFavoriteEntityState('user-1', 'STORE', 'missing', true)).rejects.toThrow(NotFoundError);
+      await expect(
+        favoritesService.setFavoriteEntityState('user-1', 'STORE', 'missing', true)
+      ).rejects.toThrow(NotFoundError);
     });
   });
 

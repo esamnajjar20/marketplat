@@ -323,7 +323,10 @@ export const serviceListingsRepository = {
       // ads.repository.ts's city filter, via a relation filter instead
       // of a direct column.
       ...(city && {
-        provider: { serviceAreaCities: { has: city }, sellerProfile: { suspended: false, user: { isActive: true } } },
+        provider: {
+          serviceAreaCities: { has: city },
+          sellerProfile: { suspended: false, user: { isActive: true } },
+        },
       }),
       ...((minPrice !== undefined || maxPrice !== undefined) && {
         price: {

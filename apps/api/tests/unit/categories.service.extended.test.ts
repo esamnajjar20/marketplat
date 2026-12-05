@@ -97,7 +97,10 @@ describe('CategoriesService — additional coverage', () => {
 
     it('invalidates the cache after a successful update', async () => {
       (categoriesRepository.findById as jest.Mock).mockResolvedValue(mockCategory);
-      (categoriesRepository.update as jest.Mock).mockResolvedValue({ ...mockCategory, name: 'New' });
+      (categoriesRepository.update as jest.Mock).mockResolvedValue({
+        ...mockCategory,
+        name: 'New',
+      });
 
       await categoriesService.updateCategory('cat-1', { name: 'New' });
 

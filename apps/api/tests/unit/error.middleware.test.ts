@@ -9,7 +9,11 @@ jest.mock('../../src/shared/observability/logger', () => ({
   logger: { error: jest.fn(), info: jest.fn(), warn: jest.fn() },
 }));
 
-const mockReq = (requestId = 'req-123'): Partial<Request> => ({ requestId, path: '/test', method: 'GET' });
+const mockReq = (requestId = 'req-123'): Partial<Request> => ({
+  requestId,
+  path: '/test',
+  method: 'GET',
+});
 const mockRes = (): Partial<Response> => {
   const res: Partial<Response> = {};
   res.status = jest.fn().mockReturnValue(res);
@@ -21,7 +25,6 @@ const mockNext: NextFunction = jest.fn();
 describe('errorMiddleware', () => {
   beforeEach(() => jest.clearAllMocks());
 
-
   it.each([
     { status: 408, message: 'Request timed out.' },
     { status: 413, message: 'Request payload is too large.' },
@@ -31,14 +34,18 @@ describe('errorMiddleware', () => {
     const raw = Object.assign(new Error('internal parser details must not leak'), { status });
     errorMiddleware(raw, mockReq('req-client-error') as Request, res as Response, mockNext);
     expect(res.status).toHaveBeenCalledWith(status);
-    expect(res.json).toHaveBeenCalledWith(expect.objectContaining({
-      success: false,
-      statusCode: status,
-      code: 'BAD_REQUEST',
-      requestId: 'req-client-error',
-      message,
-    }));
-    expect(res.json).not.toHaveBeenCalledWith(expect.objectContaining({ message: 'internal parser details must not leak' }));
+    expect(res.json).toHaveBeenCalledWith(
+      expect.objectContaining({
+        success: false,
+        statusCode: status,
+        code: 'BAD_REQUEST',
+        requestId: 'req-client-error',
+        message,
+      })
+    );
+    expect(res.json).not.toHaveBeenCalledWith(
+      expect.objectContaining({ message: 'internal parser details must not leak' })
+    );
   });
 
   it('handles ZodError with field errors', () => {
@@ -54,13 +61,22 @@ describe('errorMiddleware', () => {
 
     expect(res.status).toHaveBeenCalledWith(400);
     expect(res.json).toHaveBeenCalledWith(
-      expect.objectContaining({ success: false, message: 'Validation failed', errors: expect.any(Object) })
+      expect.objectContaining({
+        success: false,
+        message: 'Validation failed',
+        errors: expect.any(Object),
+      })
     );
   });
 
   it('handles AppError with correct status', () => {
     const res = mockRes();
-    errorMiddleware(new BadRequestError('Bad input'), mockReq() as Request, res as Response, mockNext);
+    errorMiddleware(
+      new BadRequestError('Bad input'),
+      mockReq() as Request,
+      res as Response,
+      mockNext
+    );
 
     expect(res.status).toHaveBeenCalledWith(400);
     expect(res.json).toHaveBeenCalledWith(
@@ -81,10 +97,12 @@ describe('errorMiddleware', () => {
     const res = mockRes();
     const { logger } = require('../../src/shared/observability/logger');
     errorMiddleware(
-      new ServiceUnavailableError('Image upload is temporarily unavailable, please try again shortly'),
+      new ServiceUnavailableError(
+        'Image upload is temporarily unavailable, please try again shortly'
+      ),
       mockReq() as Request,
       res as Response,
-      mockNext,
+      mockNext
     );
 
     expect(res.status).toHaveBeenCalledWith(503);
@@ -101,7 +119,12 @@ describe('errorMiddleware', () => {
   it('logs 5xx AppError', () => {
     const res = mockRes();
     const { logger } = require('../../src/shared/observability/logger');
-    errorMiddleware(new AppError('Server issue', 500), mockReq() as Request, res as Response, mockNext);
+    errorMiddleware(
+      new AppError('Server issue', 500),
+      mockReq() as Request,
+      res as Response,
+      mockNext
+    );
     expect(logger.error).toHaveBeenCalled();
     expect(res.status).toHaveBeenCalledWith(500);
     expect(res.json).toHaveBeenCalledWith(
@@ -124,14 +147,14 @@ describe('errorMiddleware', () => {
     const { logger } = require('../../src/shared/observability/logger');
     const transactionError = Object.assign(
       new Error('Transaction already closed: internal transaction details'),
-      { code: 'P2028' },
+      { code: 'P2028' }
     );
 
     errorMiddleware(
       transactionError,
       { ...mockReq('req-p2028'), path: '/api/v1/sales', method: 'POST' } as Request,
       res as Response,
-      mockNext,
+      mockNext
     );
 
     expect(logger.error).toHaveBeenCalledWith(
@@ -142,19 +165,23 @@ describe('errorMiddleware', () => {
         requestId: 'req-p2028',
         path: '/api/v1/sales',
         method: 'POST',
-      }),
+      })
     );
     expect(res.status).toHaveBeenCalledWith(503);
-    expect(res.json).toHaveBeenCalledWith(expect.objectContaining({
-      success: false,
-      statusCode: 503,
-      code: 'SERVICE_UNAVAILABLE',
-      requestId: 'req-p2028',
-      message: 'Service temporarily unavailable, please try again shortly',
-    }));
-    expect(res.json).not.toHaveBeenCalledWith(expect.objectContaining({
-      message: 'Transaction already closed: internal transaction details',
-    }));
+    expect(res.json).toHaveBeenCalledWith(
+      expect.objectContaining({
+        success: false,
+        statusCode: 503,
+        code: 'SERVICE_UNAVAILABLE',
+        requestId: 'req-p2028',
+        message: 'Service temporarily unavailable, please try again shortly',
+      })
+    );
+    expect(res.json).not.toHaveBeenCalledWith(
+      expect.objectContaining({
+        message: 'Transaction already closed: internal transaction details',
+      })
+    );
   });
 
   it('handles unknown errors as 500', () => {
@@ -174,12 +201,16 @@ describe('error response contract hardening', () => {
     const err = Object.assign(new Error('database credentials leaked'), { status: 400 });
     errorMiddleware(err, mockReq('req-safe') as unknown as Request, res as Response, mockNext);
     expect(res.status).toHaveBeenCalledWith(400);
-    expect(res.json).toHaveBeenCalledWith(expect.objectContaining({
-      code: 'VALIDATION_ERROR',
-      requestId: 'req-safe',
-      message: 'Request could not be processed.',
-    }));
-    expect(res.json).not.toHaveBeenCalledWith(expect.objectContaining({ message: 'database credentials leaked' }));
+    expect(res.json).toHaveBeenCalledWith(
+      expect.objectContaining({
+        code: 'VALIDATION_ERROR',
+        requestId: 'req-safe',
+        message: 'Request could not be processed.',
+      })
+    );
+    expect(res.json).not.toHaveBeenCalledWith(
+      expect.objectContaining({ message: 'database credentials leaked' })
+    );
   });
 
   it('preserves structured AppError metadata while keeping 5xx client-safe', () => {
@@ -188,13 +219,15 @@ describe('error response contract hardening', () => {
       new AppError('internal details', 500, 'INTERNAL_ERROR', { operation: 'create-product' }),
       mockReq('req-meta') as unknown as Request,
       res as Response,
-      mockNext,
+      mockNext
     );
-    expect(res.json).toHaveBeenCalledWith(expect.objectContaining({
-      code: 'INTERNAL_ERROR',
-      requestId: 'req-meta',
-      meta: { operation: 'create-product' },
-      message: 'Internal server error',
-    }));
+    expect(res.json).toHaveBeenCalledWith(
+      expect.objectContaining({
+        code: 'INTERNAL_ERROR',
+        requestId: 'req-meta',
+        meta: { operation: 'create-product' },
+        message: 'Internal server error',
+      })
+    );
   });
 });

@@ -1,4 +1,7 @@
-import { storesService, requireOwnStoreForProducts } from '../../src/modules/commerce/stores/stores.service';
+import {
+  storesService,
+  requireOwnStoreForProducts,
+} from '../../src/modules/commerce/stores/stores.service';
 import { storesRepository } from '../../src/modules/commerce/stores/stores.repository';
 import { storeFollowersRepository } from '../../src/modules/commerce/stores/store-followers.repository';
 import { followsRepository } from '../../src/modules/engagement/follows/follows.repository';
@@ -32,7 +35,9 @@ const prismaKnownError = (code: string): Prisma.PrismaClientKnownRequestError =>
   });
 
 jest.mock('../../src/modules/commerce/stores/stores.repository');
-jest.mock('../../src/shared/buffers/viewsBuffer', () => ({ viewsBuffer: { increment: jest.fn().mockResolvedValue(true) } }));
+jest.mock('../../src/shared/buffers/viewsBuffer', () => ({
+  viewsBuffer: { increment: jest.fn().mockResolvedValue(true) },
+}));
 jest.mock('../../src/modules/commerce/stores/store-followers.repository');
 jest.mock('../../src/modules/engagement/follows/follows.repository');
 jest.mock('../../src/modules/commerce/stores/store-reviews.repository');
@@ -199,7 +204,7 @@ describe('storesService', () => {
       });
 
       await expect(
-        storesService.createStore(userId, { ...createInput, storeTypeId: 'st_pharmacy' }),
+        storesService.createStore(userId, { ...createInput, storeTypeId: 'st_pharmacy' })
       ).rejects.toThrow(BadRequestError);
       expect(prisma.$transaction).not.toHaveBeenCalled();
     });
@@ -218,7 +223,9 @@ describe('storesService', () => {
       const dbError = new Error('connection lost');
       (prisma.$transaction as jest.Mock).mockRejectedValue(dbError);
 
-      await expect(storesService.createStore(userId, createInput)).rejects.toThrow('connection lost');
+      await expect(storesService.createStore(userId, createInput)).rejects.toThrow(
+        'connection lost'
+      );
     });
   });
 
@@ -228,7 +235,7 @@ describe('storesService', () => {
       (storesRepository.findBySellerProfileId as jest.Mock).mockResolvedValue(mockStore);
 
       await expect(
-        storesService.updateMyStore(userId, { storeTypeId: 'st_pharmacy' } as any),
+        storesService.updateMyStore(userId, { storeTypeId: 'st_pharmacy' } as any)
       ).rejects.toThrow(BadRequestError);
       expect(storesRepository.update).not.toHaveBeenCalled();
     });
@@ -254,7 +261,7 @@ describe('storesService', () => {
 
       expect(storesRepository.update).toHaveBeenCalledWith(
         storeId,
-        expect.objectContaining({ storeTypeId: 'st_pharmacy' }),
+        expect.objectContaining({ storeTypeId: 'st_pharmacy' })
       );
     });
 
@@ -275,7 +282,7 @@ describe('storesService', () => {
       const result = await storesService.updateStoreType(
         storeId,
         { storeTypeId: 'st_pharmacy' },
-        'admin-1',
+        'admin-1'
       );
 
       expect(result.storeTypeId).toBe('st_pharmacy');
@@ -373,14 +380,22 @@ describe('storesService', () => {
     // must reject non-ACTIVE stores itself instead of trusting the
     // repository query, same as findMany/toggleFollow/createReview do.
     it('throws NotFoundError for a PENDING store', async () => {
-      const pendingStore = { ...mockStore, status: 'PENDING', _count: { followers: 0, products: 0 } };
+      const pendingStore = {
+        ...mockStore,
+        status: 'PENDING',
+        _count: { followers: 0, products: 0 },
+      };
       (storesRepository.findPublicById as jest.Mock).mockResolvedValue(pendingStore);
 
       await expect(storesService.getPublicStore(storeId)).rejects.toThrow(NotFoundError);
     });
 
     it('throws NotFoundError for a BLOCKED store', async () => {
-      const blockedStore = { ...mockStore, status: 'BLOCKED', _count: { followers: 0, products: 0 } };
+      const blockedStore = {
+        ...mockStore,
+        status: 'BLOCKED',
+        _count: { followers: 0, products: 0 },
+      };
       (storesRepository.findPublicById as jest.Mock).mockResolvedValue(blockedStore);
 
       await expect(storesService.getPublicStore(storeId)).rejects.toThrow(NotFoundError);
@@ -416,7 +431,7 @@ describe('storesService', () => {
         viewer: null,
       });
       expect(badgesService.getStoreBadgesForRecord).toHaveBeenCalledWith(
-        expect.objectContaining({ id: storeId }),
+        expect.objectContaining({ id: storeId })
       );
       expect(followsRepository.find).not.toHaveBeenCalled();
       expect(favoritesRepository.findByUserAndEntity).not.toHaveBeenCalled();
@@ -451,7 +466,7 @@ describe('storesService', () => {
       expect(favoritesRepository.findByUserAndEntity).toHaveBeenCalledWith(
         userId,
         FavoriteEntityType.STORE,
-        storeId,
+        storeId
       );
     });
   });
@@ -510,7 +525,11 @@ describe('storesService', () => {
       const blocked = { ...mockStore, status: 'BLOCKED' };
       (storesRepository.updateStatus as jest.Mock).mockResolvedValue(blocked);
 
-      const result = await storesService.updateStoreStatus(storeId, { status: 'BLOCKED' }, 'admin-1');
+      const result = await storesService.updateStoreStatus(
+        storeId,
+        { status: 'BLOCKED' },
+        'admin-1'
+      );
 
       expect(storesRepository.updateStatus).toHaveBeenCalledWith(storeId, 'BLOCKED');
       expect(result).toEqual(blocked);
@@ -525,7 +544,10 @@ describe('storesService', () => {
     });
 
     it('throws NotFoundError when the store is not ACTIVE', async () => {
-      (storesRepository.findById as jest.Mock).mockResolvedValue({ ...mockStore, status: 'PENDING' });
+      (storesRepository.findById as jest.Mock).mockResolvedValue({
+        ...mockStore,
+        status: 'PENDING',
+      });
 
       await expect(storesService.toggleFollow(userId, storeId)).rejects.toThrow('Store not found');
     });
@@ -646,7 +668,10 @@ describe('storesService', () => {
     });
 
     it('throws NotFoundError when the store is not ACTIVE', async () => {
-      (storesRepository.findById as jest.Mock).mockResolvedValue({ ...mockStore, status: 'PENDING' });
+      (storesRepository.findById as jest.Mock).mockResolvedValue({
+        ...mockStore,
+        status: 'PENDING',
+      });
 
       await expect(storesService.createReview(raterId, storeId, reviewInput)).rejects.toThrow(
         'Store not found'
@@ -664,7 +689,10 @@ describe('storesService', () => {
 
     it('throws ForbiddenError when the rater owns the store', async () => {
       (storesRepository.findById as jest.Mock).mockResolvedValue(mockStore);
-      (sellersRepository.findById as jest.Mock).mockResolvedValue({ id: sellerProfileId, userId: raterId });
+      (sellersRepository.findById as jest.Mock).mockResolvedValue({
+        id: sellerProfileId,
+        userId: raterId,
+      });
 
       await expect(storesService.createReview(raterId, storeId, reviewInput)).rejects.toThrow(
         'You cannot review your own store.'
@@ -875,9 +903,17 @@ describe('storesService', () => {
         orders: {
           totalCount: 3,
           byStatus: {
-            PENDING: 2, CONFIRMED: 0, PROCESSING: 0, SHIPPED: 0, DELIVERED: 1, CANCELLED: 0,
+            PENDING: 2,
+            CONFIRMED: 0,
+            PROCESSING: 0,
+            SHIPPED: 0,
+            DELIVERED: 1,
+            CANCELLED: 0,
           },
-          nonCancelledValueByCurrency: [{ currency: 'ILS', total: 10 }, { currency: 'USD', total: 20 }],
+          nonCancelledValueByCurrency: [
+            { currency: 'ILS', total: 10 },
+            { currency: 'USD', total: 20 },
+          ],
           deliveredValueByCurrency: [{ currency: 'USD', total: 20 }],
         },
         topProducts: [
@@ -892,7 +928,10 @@ describe('storesService', () => {
       );
       expect(prisma.marketplaceOrder.groupBy).toHaveBeenNthCalledWith(
         2,
-        expect.objectContaining({ by: ['currency', 'status'], where: { storeId, sellerId: userId } })
+        expect.objectContaining({
+          by: ['currency', 'status'],
+          where: { storeId, sellerId: userId },
+        })
       );
       // Checkout orders must not be folded into the separate SaleRecord ledger.
       expect(result).not.toHaveProperty('revenue');

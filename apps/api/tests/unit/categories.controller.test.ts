@@ -6,7 +6,12 @@ import { mockRequest, mockResponse, mockNext } from '../helpers/httpMocks.helper
 
 jest.mock('../../src/modules/classifieds/categories/categories.service');
 
-const mockCategory = { id: 'cat-1', name: 'Electronics', nameAr: 'إلكترونيات', slug: 'electronics' } as any;
+const mockCategory = {
+  id: 'cat-1',
+  name: 'Electronics',
+  nameAr: 'إلكترونيات',
+  slug: 'electronics',
+} as any;
 
 const validCreateBody = { name: 'Electronics', nameAr: 'إلكترونيات', slug: 'electronics' };
 
@@ -159,7 +164,9 @@ describe('categoriesController', () => {
       await categoriesController.updateCategory(req, res, next);
 
       expect(res.status).toHaveBeenCalledWith(200);
-      expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ success: true, data: updated }));
+      expect(res.json).toHaveBeenCalledWith(
+        expect.objectContaining({ success: true, data: updated })
+      );
     });
 
     it('calls next(error) on validation failure (invalid slug format)', async () => {

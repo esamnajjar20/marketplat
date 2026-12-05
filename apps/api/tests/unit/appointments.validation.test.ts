@@ -115,7 +115,10 @@ describe('appointments.validation', () => {
 
     it('rejects an invalid status value', () => {
       expect(() =>
-        updateAppointmentStatusSchema.parse({ params: { id: 'appt-1' }, body: { status: 'SCHEDULED' } })
+        updateAppointmentStatusSchema.parse({
+          params: { id: 'appt-1' },
+          body: { status: 'SCHEDULED' },
+        })
       ).toThrow();
     });
 
@@ -148,7 +151,10 @@ describe('appointments.validation', () => {
 
     it('rejects a malformed date string', () => {
       expect(() =>
-        availabilitySchema.parse({ params: { providerId: 'provider-1' }, query: { date: '08/03/2026' } })
+        availabilitySchema.parse({
+          params: { providerId: 'provider-1' },
+          query: { date: '08/03/2026' },
+        })
       ).toThrow(/date must be YYYY-MM-DD/);
     });
 

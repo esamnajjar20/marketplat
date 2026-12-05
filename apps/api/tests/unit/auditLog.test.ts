@@ -39,7 +39,7 @@ describe('auditLog', () => {
         ip: '203.0.113.5',
         userAgent: 'jest-test-agent',
         timestamp: expect.any(String),
-      }),
+      })
     );
   });
 
@@ -54,7 +54,7 @@ describe('auditLog', () => {
     });
 
     // Fire-and-forget: give the unawaited .catch() chain a microtask tick.
-    await new Promise((resolve) => setImmediate(resolve));
+    await new Promise(resolve => setImmediate(resolve));
 
     expect(createSpy).toHaveBeenCalledWith({
       data: expect.objectContaining({
@@ -71,11 +71,11 @@ describe('auditLog', () => {
     const errorSpy = jest.spyOn(logger, 'error').mockImplementation(() => logger);
 
     await expect(
-      auditLog({ event: AuditEvent.LOGIN_FAILED, ip: '203.0.113.5' }),
+      auditLog({ event: AuditEvent.LOGIN_FAILED, ip: '203.0.113.5' })
     ).resolves.toBeUndefined();
 
     // Allow the unawaited .catch() handler to actually run.
-    await new Promise((resolve) => setImmediate(resolve));
+    await new Promise(resolve => setImmediate(resolve));
 
     // Persistence is now via runBackgroundTask (retries + failed-task
     // breadcrumb) rather than a direct logger.error in this module.
@@ -88,7 +88,7 @@ describe('auditLog', () => {
     jest.spyOn(logger, 'info').mockImplementation(() => logger);
 
     await auditLog({ event: AuditEvent.LOGOUT });
-    await new Promise((resolve) => setImmediate(resolve));
+    await new Promise(resolve => setImmediate(resolve));
 
     expect(createSpy).toHaveBeenCalledWith({
       data: {
@@ -112,7 +112,7 @@ describe('auditLog', () => {
         userId: 'user-3',
         details: { password: 'hunter2', reason: 'reset' },
       });
-      await new Promise((resolve) => setImmediate(resolve));
+      await new Promise(resolve => setImmediate(resolve));
 
       expect(createSpy).toHaveBeenCalledWith({
         data: expect.objectContaining({
@@ -134,7 +134,7 @@ describe('auditLog', () => {
         '[AUDIT] LOGIN_SUCCESS',
         expect.objectContaining({
           details: { apiKey: '[REDACTED]', note: 'ok' },
-        }),
+        })
       );
     });
 
@@ -146,7 +146,7 @@ describe('auditLog', () => {
         event: AuditEvent.ROLE_CHANGED,
         details: { targetUserId: 'user-4', newRole: 'ADMIN' },
       });
-      await new Promise((resolve) => setImmediate(resolve));
+      await new Promise(resolve => setImmediate(resolve));
 
       expect(createSpy).toHaveBeenCalledWith({
         data: expect.objectContaining({

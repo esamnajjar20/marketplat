@@ -111,7 +111,10 @@ describe('CategoriesService', () => {
   describe('updateCategory', () => {
     it('throws when slug conflict', async () => {
       (categoriesRepository.findById as jest.Mock).mockResolvedValue(mockCategory);
-      (categoriesRepository.findBySlug as jest.Mock).mockResolvedValue({ ...mockCategory, id: 'other' });
+      (categoriesRepository.findBySlug as jest.Mock).mockResolvedValue({
+        ...mockCategory,
+        id: 'other',
+      });
 
       await expect(
         categoriesService.updateCategory('cat-1', { slug: 'taken-slug' })
@@ -120,7 +123,10 @@ describe('CategoriesService', () => {
 
     it('updates successfully', async () => {
       (categoriesRepository.findById as jest.Mock).mockResolvedValue(mockCategory);
-      (categoriesRepository.update as jest.Mock).mockResolvedValue({ ...mockCategory, name: 'Updated' });
+      (categoriesRepository.update as jest.Mock).mockResolvedValue({
+        ...mockCategory,
+        name: 'Updated',
+      });
 
       const result = await categoriesService.updateCategory('cat-1', { name: 'Updated' });
       expect(result.name).toBe('Updated');
@@ -128,7 +134,10 @@ describe('CategoriesService', () => {
 
     it('throws when name conflict', async () => {
       (categoriesRepository.findById as jest.Mock).mockResolvedValue(mockCategory);
-      (categoriesRepository.findByName as jest.Mock).mockResolvedValue({ ...mockCategory, id: 'other' });
+      (categoriesRepository.findByName as jest.Mock).mockResolvedValue({
+        ...mockCategory,
+        id: 'other',
+      });
 
       await expect(categoriesService.updateCategory('cat-1', { name: 'Taken' })).rejects.toThrow(
         'Category name already in use'
@@ -137,7 +146,10 @@ describe('CategoriesService', () => {
 
     it('throws when Arabic name conflict', async () => {
       (categoriesRepository.findById as jest.Mock).mockResolvedValue(mockCategory);
-      (categoriesRepository.findByNameAr as jest.Mock).mockResolvedValue({ ...mockCategory, id: 'other' });
+      (categoriesRepository.findByNameAr as jest.Mock).mockResolvedValue({
+        ...mockCategory,
+        id: 'other',
+      });
 
       await expect(categoriesService.updateCategory('cat-1', { nameAr: 'مأخوذ' })).rejects.toThrow(
         'Arabic name already in use'

@@ -30,7 +30,9 @@ describe('adminController', () => {
       await adminController.getStats(req, res, next);
 
       expect(res.status).toHaveBeenCalledWith(200);
-      expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ success: true, data: stats }));
+      expect(res.json).toHaveBeenCalledWith(
+        expect.objectContaining({ success: true, data: stats })
+      );
     });
 
     it('calls next(error) when the service throws', async () => {
@@ -51,7 +53,14 @@ describe('adminController', () => {
       const res = mockResponse();
       const next = mockNext();
       const items = [mockAd];
-      const meta = { total: 1, page: 1, limit: 20, totalPages: 1, hasNextPage: false, hasPrevPage: false };
+      const meta = {
+        total: 1,
+        page: 1,
+        limit: 20,
+        totalPages: 1,
+        hasNextPage: false,
+        hasPrevPage: false,
+      };
       (adminService.getAllAds as jest.Mock).mockResolvedValue({ items, meta });
 
       await adminController.getAllAds(req, res, next);
@@ -138,7 +147,9 @@ describe('adminController', () => {
       const req = mockRequest({ params: { id: 'missing' }, body: { isFeatured: true } });
       const res = mockResponse();
       const next = mockNext();
-      (adminService.setAdFeatured as jest.Mock).mockRejectedValue(new NotFoundError('Ad not found'));
+      (adminService.setAdFeatured as jest.Mock).mockRejectedValue(
+        new NotFoundError('Ad not found')
+      );
 
       await adminController.setAdFeatured(req, res, next);
 
@@ -212,7 +223,9 @@ describe('adminController', () => {
       const req = mockRequest({ params: { id: 'missing' } });
       const res = mockResponse();
       const next = mockNext();
-      (adminService.forceDeleteAd as jest.Mock).mockRejectedValue(new NotFoundError('Ad not found'));
+      (adminService.forceDeleteAd as jest.Mock).mockRejectedValue(
+        new NotFoundError('Ad not found')
+      );
 
       await adminController.deleteAd(req, res, next);
 
@@ -226,7 +239,14 @@ describe('adminController', () => {
       const res = mockResponse();
       const next = mockNext();
       const items = [mockUser];
-      const meta = { total: 1, page: 1, limit: 20, totalPages: 1, hasNextPage: false, hasPrevPage: false };
+      const meta = {
+        total: 1,
+        page: 1,
+        limit: 20,
+        totalPages: 1,
+        hasNextPage: false,
+        hasPrevPage: false,
+      };
       (adminService.getAllUsers as jest.Mock).mockResolvedValue({ items, meta });
 
       await adminController.getAllUsers(req, res, next);
@@ -254,23 +274,36 @@ describe('adminController', () => {
       const req = mockRequest({ params: { id: 'user-1' }, body: { isActive: true } });
       const res = mockResponse();
       const next = mockNext();
-      (adminService.toggleUserActive as jest.Mock).mockResolvedValue({ ...mockUser, isActive: true });
+      (adminService.toggleUserActive as jest.Mock).mockResolvedValue({
+        ...mockUser,
+        isActive: true,
+      });
 
       await adminController.toggleUserActive(req, res, next);
 
       expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ message: 'User activated' }));
-      expect(adminService.toggleUserActive).toHaveBeenCalledWith('user-1', true, adminUserId, 'ADMIN');
+      expect(adminService.toggleUserActive).toHaveBeenCalledWith(
+        'user-1',
+        true,
+        adminUserId,
+        'ADMIN'
+      );
     });
 
     it('returns 200 with a "deactivated" message when isActive is false', async () => {
       const req = mockRequest({ params: { id: 'user-1' }, body: { isActive: false } });
       const res = mockResponse();
       const next = mockNext();
-      (adminService.toggleUserActive as jest.Mock).mockResolvedValue({ ...mockUser, isActive: false });
+      (adminService.toggleUserActive as jest.Mock).mockResolvedValue({
+        ...mockUser,
+        isActive: false,
+      });
 
       await adminController.toggleUserActive(req, res, next);
 
-      expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ message: 'User deactivated' }));
+      expect(res.json).toHaveBeenCalledWith(
+        expect.objectContaining({ message: 'User deactivated' })
+      );
     });
 
     it('calls next(error) when the service throws ForbiddenError (self-deactivation / last-admin guard)', async () => {
@@ -309,14 +342,16 @@ describe('adminController', () => {
       await adminController.changeRole(req, res, next);
 
       expect(res.status).toHaveBeenCalledWith(200);
-      expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ success: true, data: updated }));
+      expect(res.json).toHaveBeenCalledWith(
+        expect.objectContaining({ success: true, data: updated })
+      );
       expect(adminService.changeRole).toHaveBeenCalledWith(
         'user-1',
         'ADMIN',
         adminUserId,
         'ADMIN',
         'unknown',
-        'unknown',
+        'unknown'
       );
     });
 
@@ -375,7 +410,7 @@ describe('adminController', () => {
         'super-1',
         'SUPER_ADMIN',
         'unknown',
-        'unknown',
+        'unknown'
       );
     });
 
@@ -398,7 +433,7 @@ describe('adminController', () => {
         adminUserId,
         'ADMIN',
         '203.0.113.5',
-        'TestAgent/1.0',
+        'TestAgent/1.0'
       );
     });
 
@@ -412,7 +447,12 @@ describe('adminController', () => {
 
       expect(res.status).toHaveBeenCalledWith(200);
       expect(adminService.changeRole).not.toHaveBeenCalledWith(
-        expect.anything(), 'SUPERADMIN', expect.anything(), expect.anything(), expect.anything(), expect.anything(),
+        expect.anything(),
+        'SUPERADMIN',
+        expect.anything(),
+        expect.anything(),
+        expect.anything(),
+        expect.anything()
       );
     });
 

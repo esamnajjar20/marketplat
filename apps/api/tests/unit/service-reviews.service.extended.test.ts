@@ -12,7 +12,10 @@ const sellerProfileId = 'seller-profile-1';
 describe('serviceReviewsService — additional coverage', () => {
   beforeEach(() => {
     jest.clearAllMocks();
-    (sellersRepository.findById as jest.Mock).mockResolvedValue({ id: sellerProfileId, suspended: false });
+    (sellersRepository.findById as jest.Mock).mockResolvedValue({
+      id: sellerProfileId,
+      suspended: false,
+    });
     jest.spyOn(prisma.sellerProfile, 'findUnique').mockResolvedValue({
       suspended: false,
       user: { isActive: true },
@@ -42,12 +45,18 @@ describe('serviceReviewsService — additional coverage', () => {
         total: 0,
       });
 
-      await serviceReviewsService.getReviewsForSeller(sellerProfileId, { page: 2, limit: 10 } as any);
-
-      expect(serviceReviewsRepository.findManyBySellerProfileId).toHaveBeenCalledWith(sellerProfileId, {
+      await serviceReviewsService.getReviewsForSeller(sellerProfileId, {
         page: 2,
         limit: 10,
-      });
+      } as any);
+
+      expect(serviceReviewsRepository.findManyBySellerProfileId).toHaveBeenCalledWith(
+        sellerProfileId,
+        {
+          page: 2,
+          limit: 10,
+        }
+      );
     });
 
     it('computes multi-page totalPages/hasNextPage correctly', async () => {

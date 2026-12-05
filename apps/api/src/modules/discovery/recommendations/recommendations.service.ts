@@ -26,7 +26,8 @@ const DETAIL_COVIEW_SHARE = 0.3;
 
 // Co-view is a useful item-to-item signal, but it must not crowd out the
 // existing per-user category, city, followed-store, and trending signals.
-const detailCoViewLimit = (limit: number): number => Math.max(1, Math.floor(limit * DETAIL_COVIEW_SHARE));
+const detailCoViewLimit = (limit: number): number =>
+  Math.max(1, Math.floor(limit * DETAIL_COVIEW_SHARE));
 
 // Same fire-and-forget-safe posture as analytics.service.ts's own
 // resolveOptionalUserId (this endpoint is public — see

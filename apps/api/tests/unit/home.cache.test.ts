@@ -12,7 +12,10 @@ import {
   HOME_KEEPWARM_MAX_AGE_MS,
   cancelPendingHomeRewarm,
 } from '../../src/modules/discovery/home/home.cache';
-import { HOME_GEN_KEY, invalidateHomeCache } from '../../src/modules/discovery/home/home.cache.keys';
+import {
+  HOME_GEN_KEY,
+  invalidateHomeCache,
+} from '../../src/modules/discovery/home/home.cache.keys';
 import { homeService } from '../../src/modules/discovery/home/home.service';
 import { HOME_CITIES } from '../../src/modules/discovery/home/home.validation';
 import { resetCacheGuard, CACHE_COMMAND_TIMEOUT_MS } from '../../src/shared/resilience/cacheGuard';
@@ -85,7 +88,7 @@ describe('getCachedHomepage', () => {
     // soft TTL = base + 0..jitter seconds.
     expect(envelope.softExpiresAt).toBeGreaterThanOrEqual(before + HOME_CACHE_TTL_SECONDS * 1000);
     expect(envelope.softExpiresAt).toBeLessThanOrEqual(
-      Date.now() + (HOME_CACHE_TTL_SECONDS + HOME_CACHE_TTL_JITTER_SECONDS) * 1000,
+      Date.now() + (HOME_CACHE_TTL_SECONDS + HOME_CACHE_TTL_JITTER_SECONDS) * 1000
     );
     // Writes go through swrCache (Lua SET EX or redis.set). Assert the
     // hard-TTL envelope was stored; the exact redis command shape is
@@ -152,7 +155,7 @@ describe('getCachedHomepage', () => {
         expect.any(String),
         'PX',
         HOME_REFRESH_LOCK_TTL_MS,
-        'NX',
+        'NX'
       );
     });
 
@@ -175,7 +178,12 @@ describe('getCachedHomepage', () => {
     it('starts only one refresh for concurrent stale reads in a process', async () => {
       await seedStale();
       let release!: (v: unknown) => void;
-      getHomepage.mockImplementation(() => new Promise(resolve => { release = resolve; }));
+      getHomepage.mockImplementation(
+        () =>
+          new Promise(resolve => {
+            release = resolve;
+          })
+      );
       await Promise.all([getCachedHomepage({}), getCachedHomepage({}), getCachedHomepage({})]);
       await flush();
       release(fresh);
@@ -201,7 +209,12 @@ describe('getCachedHomepage', () => {
       fake.__store.get('home:v4:general')!.value = JSON.stringify(envelope);
 
       let release!: (v: unknown) => void;
-      getHomepage.mockImplementationOnce(() => new Promise(resolve => { release = resolve; }));
+      getHomepage.mockImplementationOnce(
+        () =>
+          new Promise(resolve => {
+            release = resolve;
+          })
+      );
       await getCachedHomepage({}); // stale served; background refresh (old data) now in flight
       await flush();
 
@@ -233,7 +246,7 @@ describe('getCachedHomepage', () => {
         getHomepage.mockResolvedValue(fresh);
         await invalidateHomeCache();
         await jest.advanceTimersByTimeAsync(
-          HOME_REWARM_DELAY_MS + (HOME_CITIES.length + 2) * HOME_REWARM_CITY_PAUSE_MS,
+          HOME_REWARM_DELAY_MS + (HOME_CITIES.length + 2) * HOME_REWARM_CITY_PAUSE_MS
         );
         expect(getHomepage).toHaveBeenCalledTimes(1 + HOME_CITIES.length);
         for (const city of HOME_CITIES) {
@@ -250,13 +263,13 @@ describe('getCachedHomepage', () => {
         getHomepage.mockResolvedValue(fresh);
         await invalidateHomeCache();
         await jest.advanceTimersByTimeAsync(
-          HOME_REWARM_DELAY_MS + (HOME_CITIES.length + 2) * HOME_REWARM_CITY_PAUSE_MS,
+          HOME_REWARM_DELAY_MS + (HOME_CITIES.length + 2) * HOME_REWARM_CITY_PAUSE_MS
         );
         getHomepage.mockClear();
 
         await invalidateHomeCache();
         await jest.advanceTimersByTimeAsync(
-          HOME_REWARM_DELAY_MS + (HOME_CITIES.length + 2) * HOME_REWARM_CITY_PAUSE_MS,
+          HOME_REWARM_DELAY_MS + (HOME_CITIES.length + 2) * HOME_REWARM_CITY_PAUSE_MS
         );
         expect(getHomepage).toHaveBeenCalledTimes(1);
       } finally {
@@ -269,7 +282,7 @@ describe('getCachedHomepage', () => {
       try {
         // Real assemblies take time, so a city loop is long enough to be superseded.
         getHomepage.mockImplementation(
-          () => new Promise(resolve => setTimeout(() => resolve(fresh), 300)),
+          () => new Promise(resolve => setTimeout(() => resolve(fresh), 300))
         );
         await invalidateHomeCache();
         await jest.advanceTimersByTimeAsync(2_500); // run 1: general done, city loop in progress
@@ -305,7 +318,9 @@ describe('getCachedHomepage', () => {
       envelope.softExpiresAt = Date.now() - 1_000;
       entry.value = JSON.stringify(envelope);
 
-      await expect(ensureHomepageFresh({ city: 'رفح' }, { maxAgeMs: HOME_KEEPWARM_MAX_AGE_MS })).resolves.toBe('fresh');
+      await expect(
+        ensureHomepageFresh({ city: 'رفح' }, { maxAgeMs: HOME_KEEPWARM_MAX_AGE_MS })
+      ).resolves.toBe('fresh');
       expect(getHomepage).toHaveBeenCalledTimes(1);
       await expect(ensureHomepageFresh({ city: 'رفح' })).resolves.toBe('refreshed');
       expect(getHomepage).toHaveBeenCalledTimes(2);
@@ -313,7 +328,9 @@ describe('getCachedHomepage', () => {
 
     it('keep-warm max age leaves room before the hard TTL for a full keep-warm interval', () => {
       const KEEP_WARM_INTERVAL_MS = cachePolicy('server').warmup.keepWarmIntervalMs; // cacheWarmup.ts
-      expect(HOME_KEEPWARM_MAX_AGE_MS + KEEP_WARM_INTERVAL_MS).toBeLessThan(HOME_CACHE_HARD_TTL_SECONDS * 1000);
+      expect(HOME_KEEPWARM_MAX_AGE_MS + KEEP_WARM_INTERVAL_MS).toBeLessThan(
+        HOME_CACHE_HARD_TTL_SECONDS * 1000
+      );
     });
   });
 
@@ -349,7 +366,12 @@ describe('getCachedHomepage', () => {
 
   it('shares one in-flight assembly between concurrent misses', async () => {
     let release!: (v: unknown) => void;
-    getHomepage.mockImplementation(() => new Promise(resolve => { release = resolve; }));
+    getHomepage.mockImplementation(
+      () =>
+        new Promise(resolve => {
+          release = resolve;
+        })
+    );
     const a = getCachedHomepage({ city: 'خان يونس' });
     const b = getCachedHomepage({ city: 'خان يونس' });
     await flush();

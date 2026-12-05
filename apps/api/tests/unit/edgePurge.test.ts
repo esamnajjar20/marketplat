@@ -36,11 +36,43 @@ const loadEdge = (edgePurge: Record<string, unknown>): EdgeModule => {
   return mod;
 };
 
-const ENABLED = { enabled: true, zoneId: 'zone123', apiToken: 'tok', workerPurgeUrl: '', workerPurgeToken: '' };
-const DISABLED = { enabled: false, zoneId: '', apiToken: '', workerPurgeUrl: '', workerPurgeToken: '' };
-const WORKER_CACHE_ENABLED = { enabled: true, zoneId: '', apiToken: '', workerPurgeUrl: 'https://api.example.com/__purge__', workerPurgeToken: 's'.repeat(32) };
-const BOTH_ENABLED = { enabled: true, zoneId: 'zone123', apiToken: 'tok', workerPurgeUrl: 'https://api.example.com/__purge__', workerPurgeToken: 's'.repeat(32) };
-const NEXT_CACHE_ENABLED = { enabled: true, zoneId: '', apiToken: '', workerPurgeUrl: '', workerPurgeToken: '', nextRevalidationUrl: 'https://marketplat.example/api/internal/cache/revalidate', nextRevalidationSecret: 'a'.repeat(40) };
+const ENABLED = {
+  enabled: true,
+  zoneId: 'zone123',
+  apiToken: 'tok',
+  workerPurgeUrl: '',
+  workerPurgeToken: '',
+};
+const DISABLED = {
+  enabled: false,
+  zoneId: '',
+  apiToken: '',
+  workerPurgeUrl: '',
+  workerPurgeToken: '',
+};
+const WORKER_CACHE_ENABLED = {
+  enabled: true,
+  zoneId: '',
+  apiToken: '',
+  workerPurgeUrl: 'https://api.example.com/__purge__',
+  workerPurgeToken: 's'.repeat(32),
+};
+const BOTH_ENABLED = {
+  enabled: true,
+  zoneId: 'zone123',
+  apiToken: 'tok',
+  workerPurgeUrl: 'https://api.example.com/__purge__',
+  workerPurgeToken: 's'.repeat(32),
+};
+const NEXT_CACHE_ENABLED = {
+  enabled: true,
+  zoneId: '',
+  apiToken: '',
+  workerPurgeUrl: '',
+  workerPurgeToken: '',
+  nextRevalidationUrl: 'https://marketplat.example/api/internal/cache/revalidate',
+  nextRevalidationSecret: 'a'.repeat(40),
+};
 
 describe('edge tag vocabulary (parity with the Worker)', () => {
   const edge = loadEdge(DISABLED);
@@ -104,9 +136,18 @@ describe('worker purge credential validation', () => {
 
 describe('durable purge outbox routing', () => {
   it('processes EDGE_CACHE_PURGE in Express and keeps it off the Go allowlist until implemented there', () => {
-    const workerSource = readFileSync(join(__dirname, '../../src/shared/outbox/outbox.worker.ts'), 'utf8');
-    const goAllowlist = readFileSync(join(__dirname, '../../../go-worker/internal/outboxworker/worker.go'), 'utf8');
-    const goStatus = readFileSync(join(__dirname, '../../../go-worker/cmd/server/outbox_handlers.go'), 'utf8');
+    const workerSource = readFileSync(
+      join(__dirname, '../../src/shared/outbox/outbox.worker.ts'),
+      'utf8'
+    );
+    const goAllowlist = readFileSync(
+      join(__dirname, '../../../go-worker/internal/outboxworker/worker.go'),
+      'utf8'
+    );
+    const goStatus = readFileSync(
+      join(__dirname, '../../../go-worker/cmd/server/outbox_handlers.go'),
+      'utf8'
+    );
     expect(workerSource).toContain("event.eventType === 'EDGE_CACHE_PURGE'");
     expect(workerSource).toContain('await processEdgeCachePurgeEvent(event, workerId)');
     expect(goAllowlist).toContain('EventTypes is deliberately allowlisted');
@@ -118,7 +159,10 @@ describe('durable purge outbox routing', () => {
     // The intent logic lives in bootstrap/publicCacheInvalidation.middleware.ts,
     // which app.ts mounts on /api/v1 before the router.
     const appSource = readFileSync(join(__dirname, '../../src/app.ts'), 'utf8');
-    const mwSource = readFileSync(join(__dirname, '../../src/bootstrap/publicCacheInvalidation.middleware.ts'), 'utf8');
+    const mwSource = readFileSync(
+      join(__dirname, '../../src/bootstrap/publicCacheInvalidation.middleware.ts'),
+      'utf8'
+    );
     const mountAt = appSource.indexOf("app.use('/api/v1', publicCacheInvalidation)");
     const routerAt = appSource.indexOf("app.use('/api/v1', router)");
     expect(mountAt).toBeGreaterThan(-1);
@@ -134,7 +178,9 @@ describe('purgeEdgeTags transport', () => {
   let fetchMock: jest.Mock;
 
   beforeEach(() => {
-    fetchMock = jest.fn().mockResolvedValue({ ok: true, status: 200, json: async () => ({ success: true }) });
+    fetchMock = jest
+      .fn()
+      .mockResolvedValue({ ok: true, status: 200, json: async () => ({ success: true }) });
     global.fetch = fetchMock as unknown as typeof fetch;
   });
   afterEach(() => {
@@ -157,16 +203,20 @@ describe('purgeEdgeTags transport', () => {
     expect(createArgs.data.availableAt.getTime()).toBeGreaterThanOrEqual(before + 120_000);
 
     await edge.activateEdgePurgeIntent(eventId!, true);
-    expect(outboxMock.outboxEvent.updateMany).toHaveBeenCalledWith(expect.objectContaining({
-      where: { id: eventId, eventType: 'EDGE_CACHE_PURGE', processedAt: null },
-      data: expect.objectContaining({ availableAt: expect.any(Date) }),
-    }));
+    expect(outboxMock.outboxEvent.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: eventId, eventType: 'EDGE_CACHE_PURGE', processedAt: null },
+        data: expect.objectContaining({ availableAt: expect.any(Date) }),
+      })
+    );
 
     await edge.activateEdgePurgeIntent(eventId!, false);
-    expect(outboxMock.outboxEvent.updateMany).toHaveBeenLastCalledWith(expect.objectContaining({
-      where: { id: eventId, eventType: 'EDGE_CACHE_PURGE', processedAt: null },
-      data: expect.objectContaining({ processedAt: expect.any(Date) }),
-    }));
+    expect(outboxMock.outboxEvent.updateMany).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        where: { id: eventId, eventType: 'EDGE_CACHE_PURGE', processedAt: null },
+        data: expect.objectContaining({ processedAt: expect.any(Date) }),
+      })
+    );
   });
 
   it('does not create write-ahead events when no purge destination is configured', async () => {
@@ -181,10 +231,14 @@ describe('purgeEdgeTags transport', () => {
     fetchMock.mockResolvedValue({ ok: true, status: 200, json: async () => ({ ok: true }) });
     await edge.deliverEdgePurgeTags(['route:ads', 'route:search']);
     expect(fetchMock).toHaveBeenCalledTimes(1);
-    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({ tags: ['route:ads', 'route:search'] });
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({
+      tags: ['route:ads', 'route:search'],
+    });
 
     fetchMock.mockResolvedValue({ ok: false, status: 503, json: async () => ({ ok: false }) });
-    await expect(edge.deliverEdgePurgeTags(['route:ads'])).rejects.toThrow('Durable edge cache purge failed');
+    await expect(edge.deliverEdgePurgeTags(['route:ads'])).rejects.toThrow(
+      'Durable edge cache purge failed'
+    );
   });
 
   it('does nothing (no outbound call) when purging is not configured', async () => {
@@ -214,7 +268,11 @@ describe('purgeEdgeTags transport', () => {
   });
 
   it('purges the native Workers Cache by tags through the authenticated Worker endpoint', async () => {
-    fetchMock.mockResolvedValue({ ok: true, status: 200, json: async () => ({ ok: true, purgedTags: 2 }) });
+    fetchMock.mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({ ok: true, purgedTags: 2 }),
+    });
     const edge = loadEdge(WORKER_CACHE_ENABLED);
     edge.purgeEdgeTags(['ad:1', 'route:ads']);
     await edge.flushEdgePurge();
@@ -254,7 +312,11 @@ describe('purgeEdgeTags transport', () => {
 
   it('purges both native Worker Cache and zone cache when both targets are configured', async () => {
     fetchMock
-      .mockResolvedValueOnce({ ok: true, status: 200, json: async () => ({ ok: true, purgedTags: 1 }) })
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: async () => ({ ok: true, purgedTags: 1 }),
+      })
       .mockResolvedValueOnce({ ok: true, status: 200, json: async () => ({ success: true }) });
     const edge = loadEdge(BOTH_ENABLED);
     edge.purgeEdgeTags(['route:ads']);
@@ -283,7 +345,13 @@ describe('purgeEdgeTags transport', () => {
   it('does not treat HTTP 200 with malformed or missing success payload as a completed purge', async () => {
     fetchMock
       .mockResolvedValueOnce({ ok: true, status: 200, json: async () => ({ message: 'accepted' }) })
-      .mockResolvedValueOnce({ ok: true, status: 200, json: async () => { throw new Error('invalid JSON'); } })
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: async () => {
+          throw new Error('invalid JSON');
+        },
+      })
       .mockResolvedValueOnce({ ok: true, status: 200, json: async () => ({ success: false }) })
       .mockResolvedValueOnce({ ok: true, status: 200, json: async () => ({ success: true }) });
     const edge = loadEdge(ENABLED);
@@ -296,10 +364,26 @@ describe('purgeEdgeTags transport', () => {
 
   it('retains tags when Cloudflare returns HTTP 200 with success:false, then retries on next flush', async () => {
     fetchMock
-      .mockResolvedValueOnce({ ok: true, status: 200, json: async () => ({ success: false, errors: [{ code: 10000 }] }) })
-      .mockResolvedValueOnce({ ok: true, status: 200, json: async () => ({ success: false, errors: [{ code: 10000 }] }) })
-      .mockResolvedValueOnce({ ok: true, status: 200, json: async () => ({ success: false, errors: [{ code: 10000 }] }) })
-      .mockResolvedValueOnce({ ok: true, status: 200, json: async () => ({ success: true, errors: [] }) });
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: async () => ({ success: false, errors: [{ code: 10000 }] }),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: async () => ({ success: false, errors: [{ code: 10000 }] }),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: async () => ({ success: false, errors: [{ code: 10000 }] }),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: async () => ({ success: true, errors: [] }),
+      });
     const edge = loadEdge(ENABLED);
     edge.purgeEdgeTags(['route:ads']);
     await edge.flushEdgePurge();
@@ -399,14 +483,20 @@ describe('purge-aware edge TTL (only safe once purging works)', () => {
     const CACHE = loadCache(DISABLED);
     expect(header(CACHE.ADS_LIST)).toBe(header(CACHE.LIVE));
     expect(header(CACHE.ADS_DETAIL)).toBe(header(CACHE.LIVE));
-    expect(header(CACHE.STATIC_DETAIL)).toMatch(/max-age=120, s-maxage=180, stale-while-revalidate=600$/);
+    expect(header(CACHE.STATIC_DETAIL)).toMatch(
+      /max-age=120, s-maxage=180, stale-while-revalidate=600$/
+    );
   });
 
   it('ADS_* presets lengthen ONLY s-maxage when purging is on; other routes are untouched', () => {
     const CACHE = loadCache(WORKER_CACHE_ENABLED);
-    expect(header(CACHE.ADS_DETAIL)).toMatch(/max-age=30, s-maxage=3600, stale-while-revalidate=120$/);
+    expect(header(CACHE.ADS_DETAIL)).toMatch(
+      /max-age=30, s-maxage=3600, stale-while-revalidate=120$/
+    );
     expect(header(CACHE.ADS_LIST)).toMatch(/max-age=30, s-maxage=600, stale-while-revalidate=120$/);
-    expect(header(CACHE.STATIC_DETAIL)).toMatch(/max-age=120, s-maxage=600, stale-while-revalidate=600$/);
+    expect(header(CACHE.STATIC_DETAIL)).toMatch(
+      /max-age=120, s-maxage=600, stale-while-revalidate=600$/
+    );
     expect(header(CACHE.LIVE)).not.toMatch(/s-maxage=(600|3600)/);
     expect(header(CACHE.MEDIUM)).not.toMatch(/s-maxage=3600/);
   });

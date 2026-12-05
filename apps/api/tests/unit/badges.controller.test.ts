@@ -20,7 +20,7 @@ describe('badgesController', () => {
       expect(badgesService.getStoreBadges).toHaveBeenCalledWith('store-1');
       expect(res.status).toHaveBeenCalledWith(200);
       expect(res.json).toHaveBeenCalledWith(
-        expect.objectContaining({ success: true, data: badges }),
+        expect.objectContaining({ success: true, data: badges })
       );
       expect(next).not.toHaveBeenCalled();
     });
@@ -31,7 +31,7 @@ describe('badgesController', () => {
       await badgesController.getStoreBadges(
         mockRequest({ params: { storeId: 's1' } }),
         mockResponse(),
-        next,
+        next
       );
       expect(next).toHaveBeenCalledWith(expect.any(Error));
     });
@@ -44,7 +44,7 @@ describe('badgesController', () => {
       await badgesController.getProviderBadges(
         mockRequest({ params: { providerId: 'p1' } }),
         res,
-        mockNext(),
+        mockNext()
       );
       expect(badgesService.getProviderBadges).toHaveBeenCalledWith('p1');
       expect(res.status).toHaveBeenCalledWith(200);

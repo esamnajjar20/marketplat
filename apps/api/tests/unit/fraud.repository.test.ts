@@ -34,17 +34,13 @@ describe('fraudRepository', () => {
   });
 
   it('getCategoryMedianPrice returns null when sample is thin', async () => {
-    (prisma.$queryRaw as jest.Mock).mockResolvedValue([
-      { median: 100, sample_size: 2n },
-    ]);
+    (prisma.$queryRaw as jest.Mock).mockResolvedValue([{ median: 100, sample_size: 2n }]);
     const median = await fraudRepository.getCategoryMedianPrice('cat-1');
     expect(median).toBeNull();
   });
 
   it('getCategoryMedianPrice returns median when sample is large enough', async () => {
-    (prisma.$queryRaw as jest.Mock).mockResolvedValue([
-      { median: 250, sample_size: 10n },
-    ]);
+    (prisma.$queryRaw as jest.Mock).mockResolvedValue([{ median: 250, sample_size: 10n }]);
     const median = await fraudRepository.getCategoryMedianPrice('cat-1', 'ad-x');
     expect(median).toBe(250);
   });

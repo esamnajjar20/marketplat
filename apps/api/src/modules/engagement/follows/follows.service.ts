@@ -137,13 +137,10 @@ const hydrateFollowItems = async (
     userIds.size
       ? prisma.user.findMany({
           where: {
-          id: { in: Array.from(userIds) },
-          isActive: true,
-          OR: [
-            { sellerProfile: { is: null } },
-            { sellerProfile: { is: { suspended: false } } },
-          ],
-        },
+            id: { in: Array.from(userIds) },
+            isActive: true,
+            OR: [{ sellerProfile: { is: null } }, { sellerProfile: { is: { suspended: false } } }],
+          },
           select: { id: true, name: true, avatarUrl: true, city: true },
         })
       : [],

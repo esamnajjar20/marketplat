@@ -30,13 +30,13 @@ describe('promotionsController', () => {
         },
       }),
       res,
-      mockNext(),
+      mockNext()
     );
     expect(res.status).toHaveBeenCalledWith(201);
     expect(promotionsService.createPromotion).toHaveBeenCalledWith(
       userId,
       expect.objectContaining({ productId: 'prod-1' }),
-      undefined, // optional storeId scope
+      undefined // optional storeId scope
     );
   });
 
@@ -70,7 +70,7 @@ describe('promotionsController', () => {
     await promotionsController.getPromotionById(
       mockRequest({ params: { id: 'p1' } }),
       res,
-      mockNext(),
+      mockNext()
     );
     expect(promotionsService.getPromotionById).toHaveBeenCalledWith(userId, 'p1');
     expect(res.status).toHaveBeenCalledWith(200);
@@ -82,7 +82,7 @@ describe('promotionsController', () => {
     await promotionsController.updatePromotion(
       mockRequest({ params: { id: 'p1' }, body: { title: 'جديد' } }),
       res,
-      mockNext(),
+      mockNext()
     );
     expect(res.status).toHaveBeenCalledWith(200);
   });
@@ -93,7 +93,7 @@ describe('promotionsController', () => {
     await promotionsController.cancelPromotion(
       mockRequest({ params: { id: 'p1' } }),
       res,
-      mockNext(),
+      mockNext()
     );
     expect(promotionsService.cancelPromotion).toHaveBeenCalledWith(userId, 'p1');
     expect(res.status).toHaveBeenCalledWith(200);

@@ -43,7 +43,9 @@ describe('ServiceRequestsService', () => {
     jest.clearAllMocks();
     jest.spyOn(prisma.user, 'findUnique').mockResolvedValue({ isActive: true } as any);
     (serviceTypesRepository.findById as jest.Mock).mockResolvedValue({
-      id: 'service-type-1', isActive: true, capabilities: { requestQuote: true },
+      id: 'service-type-1',
+      isActive: true,
+      capabilities: { requestQuote: true },
     });
     // Re-armed every test: restoreAllMocks/clearAllMocks in this suite can
     // drop the resolved value, and the services call .catch() on the result.
@@ -149,10 +151,15 @@ describe('ServiceRequestsService', () => {
       (serviceProvidersRepository.findPublicById as jest.Mock).mockResolvedValue(mockProvider);
       jest.spyOn(prisma, '$transaction').mockImplementation(async (cb: any) => cb({}) as any);
       (serviceRequestsRepository.create as jest.Mock).mockResolvedValue({ id: 'req-1' });
-      (notificationEvents.onServiceRequestCreated as jest.Mock).mockRejectedValue(new Error('push down'));
+      (notificationEvents.onServiceRequestCreated as jest.Mock).mockRejectedValue(
+        new Error('push down')
+      );
 
       await expect(
-        serviceRequestsService.createRequest('customer-user-2', { listingId: 'listing-1', details: 'test' } as any)
+        serviceRequestsService.createRequest('customer-user-2', {
+          listingId: 'listing-1',
+          details: 'test',
+        } as any)
       ).resolves.toEqual({ id: 'req-1' });
     });
 
@@ -198,7 +205,10 @@ describe('ServiceRequestsService', () => {
       });
 
       await expect(
-        serviceRequestsService.createRequest('customer-user-2', { listingId: 'listing-1', details: 'again' } as any)
+        serviceRequestsService.createRequest('customer-user-2', {
+          listingId: 'listing-1',
+          details: 'again',
+        } as any)
       ).rejects.toThrow(ConflictError);
 
       expect(serviceRequestsRepository.create).not.toHaveBeenCalled();
@@ -209,7 +219,10 @@ describe('ServiceRequestsService', () => {
       jest.spyOn(prisma, '$transaction').mockImplementation(async (cb: any) => cb({}) as any);
       (serviceRequestsRepository.create as jest.Mock).mockResolvedValue({ id: 'req-2' });
 
-      await serviceRequestsService.createRequest('customer-user-3', { listingId: 'listing-1', details: 'x' } as any);
+      await serviceRequestsService.createRequest('customer-user-3', {
+        listingId: 'listing-1',
+        details: 'x',
+      } as any);
 
       expect(serviceRequestsRepository.findOpenByCustomerAndListing).toHaveBeenCalledWith(
         'customer-user-3',

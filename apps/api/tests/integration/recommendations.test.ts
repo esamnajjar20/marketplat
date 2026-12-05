@@ -32,12 +32,13 @@ describe('Recommendations API', () => {
       // a last-resort backfill when the catalog is too small. Seed enough eligible
       // alternatives here to test the normal exclusion behavior without invoking
       // that documented fallback.
-      const eligibleOwners = await Promise.all(
-        Array.from({ length: 10 }, () => createTestUser())
-      );
+      const eligibleOwners = await Promise.all(Array.from({ length: 10 }, () => createTestUser()));
       await Promise.all(
         eligibleOwners.map((owner, index) =>
-          createTestAd(owner.id, { categoryId: category.id, title: `Eligible alternative ${index}` })
+          createTestAd(owner.id, {
+            categoryId: category.id,
+            title: `Eligible alternative ${index}`,
+          })
         )
       );
 
@@ -71,7 +72,9 @@ describe('Recommendations API', () => {
       });
 
       const anotherSeller = await createTestUser();
-      const favoritedSeed = await createTestAd(anotherSeller.id, { categoryId: interestCategory.id });
+      const favoritedSeed = await createTestAd(anotherSeller.id, {
+        categoryId: interestCategory.id,
+      });
       await request(app)
         .post(`/api/v1/favorites/${favoritedSeed.id}`)
         .set('Authorization', `Bearer ${user.accessToken}`);
@@ -85,7 +88,7 @@ describe('Recommendations API', () => {
       expect(ids).toContain(interestAd.id);
     });
 
-    it('excludeAdId mode ranks by that ad\'s own category and excludes it', async () => {
+    it("excludeAdId mode ranks by that ad's own category and excludes it", async () => {
       const category = await createTestCategory();
       const seller = await createTestUser();
       const referenceAd = await createTestAd(seller.id, { categoryId: category.id });
@@ -177,7 +180,9 @@ describe('Recommendations API', () => {
       const sellerProfile = await createTestSellerProfile(owner.id);
       const store = await createTestStore(sellerProfile.id);
       const category = await createTestProductCategory();
-      const referenceProduct = await createTestProduct(store.id, category.id, { name: 'Reference Product' });
+      const referenceProduct = await createTestProduct(store.id, category.id, {
+        name: 'Reference Product',
+      });
       const sibling = await createTestProduct(store.id, category.id, { name: 'Sibling Product' });
 
       const res = await request(app)
@@ -197,10 +202,13 @@ describe('Recommendations API', () => {
       const category = await createTestProductCategory();
       await Promise.all(
         Array.from({ length: 5 }).map((_, i) =>
-          createTestProduct(store.id, category.id, { name: `Product ${i}` }))
+          createTestProduct(store.id, category.id, { name: `Product ${i}` })
+        )
       );
 
-      const res = await request(app).get('/api/v1/recommendations').query({ type: 'product', limit: 2 });
+      const res = await request(app)
+        .get('/api/v1/recommendations')
+        .query({ type: 'product', limit: 2 });
 
       expect(res.status).toBe(200);
       expect(res.body.data.length).toBeLessThanOrEqual(2);
@@ -238,12 +246,13 @@ describe('Recommendations API', () => {
         data: {
           providerId,
           categoryId,
-          serviceTypeId: (
-            await prisma.serviceCategory.findUnique({
-              where: { id: categoryId },
-              select: { serviceTypeId: true },
-            })
-          )?.serviceTypeId ?? 'st_general',
+          serviceTypeId:
+            (
+              await prisma.serviceCategory.findUnique({
+                where: { id: categoryId },
+                select: { serviceTypeId: true },
+              })
+            )?.serviceTypeId ?? 'st_general',
           title: overrides?.title ?? 'Test Service Listing',
           description: 'A perfectly fine service listing description here',
           images: [],
@@ -273,7 +282,9 @@ describe('Recommendations API', () => {
       const referenceListing = await createTestServiceListing(provider.id, category.id, {
         title: 'Reference Listing',
       });
-      const sibling = await createTestServiceListing(provider.id, category.id, { title: 'Sibling Listing' });
+      const sibling = await createTestServiceListing(provider.id, category.id, {
+        title: 'Sibling Listing',
+      });
 
       const res = await request(app)
         .get('/api/v1/recommendations')
@@ -292,10 +303,13 @@ describe('Recommendations API', () => {
       const category = await createTestServiceCategory();
       await Promise.all(
         Array.from({ length: 5 }).map((_, i) =>
-          createTestServiceListing(provider.id, category.id, { title: `Listing ${i}` }))
+          createTestServiceListing(provider.id, category.id, { title: `Listing ${i}` })
+        )
       );
 
-      const res = await request(app).get('/api/v1/recommendations').query({ type: 'service', limit: 2 });
+      const res = await request(app)
+        .get('/api/v1/recommendations')
+        .query({ type: 'service', limit: 2 });
 
       expect(res.status).toBe(200);
       expect(res.body.data.length).toBeLessThanOrEqual(2);
@@ -353,7 +367,7 @@ describe('Recommendations API', () => {
         return;
       }
       // NOT IN with joined placeholders — Prisma does not bind JS arrays
-      // as Postgres arrays inside $executeRaw tagged 
+      // as Postgres arrays inside $executeRaw tagged
       await prisma.$executeRaw`
         UPDATE "store_details"
         SET "updatedAt" = ${FIXED_TIME}
@@ -367,21 +381,25 @@ describe('Recommendations API', () => {
       const sellerProfile = await createTestSellerProfile(owner.id);
       await createTestStore(sellerProfile.id, { name: 'Anon Trending Store' });
 
-      const res = await request(app).get('/api/v1/recommendations').query({ type: 'store', limit: 24 });
+      const res = await request(app)
+        .get('/api/v1/recommendations')
+        .query({ type: 'store', limit: 24 });
 
       expect(res.status).toBe(200);
       expect(Array.isArray(res.body.data)).toBe(true);
       expect(res.body.data.length).toBeGreaterThan(0);
     });
 
-    it('excludes the caller\'s own store, a store they follow, and a store they favorited', async () => {
+    it("excludes the caller's own store, a store they follow, and a store they favorited", async () => {
       const user = await createTestUser();
       const ownSellerProfile = await createTestSellerProfile(user.id);
       const ownStore = await createTestStore(ownSellerProfile.id, { name: 'My Own Store' });
 
       const followedOwner = await createTestUser();
       const followedSellerProfile = await createTestSellerProfile(followedOwner.id);
-      const followedStore = await createTestStore(followedSellerProfile.id, { name: 'Followed Store' });
+      const followedStore = await createTestStore(followedSellerProfile.id, {
+        name: 'Followed Store',
+      });
 
       const favoritedOwner = await createTestUser();
       const favoritedSellerProfile = await createTestSellerProfile(favoritedOwner.id);
@@ -436,7 +454,9 @@ describe('Recommendations API', () => {
         name: 'Suspended Seller Store',
       });
 
-      const res = await request(app).get('/api/v1/recommendations').query({ type: 'store', limit: 24 });
+      const res = await request(app)
+        .get('/api/v1/recommendations')
+        .query({ type: 'store', limit: 24 });
 
       expect(res.status).toBe(200);
       const ids = res.body.data.map((s: { id: string }) => s.id);
@@ -464,7 +484,9 @@ describe('Recommendations API', () => {
       await freezeUpdatedAt(staleStore.id);
       await createTestProduct(freshStore.id, category.id);
 
-      const res = await request(app).get('/api/v1/recommendations').query({ type: 'store', limit: 24 });
+      const res = await request(app)
+        .get('/api/v1/recommendations')
+        .query({ type: 'store', limit: 24 });
 
       expect(res.status).toBe(200);
       const ids = res.body.data.map((s: { id: string }) => s.id);
@@ -503,7 +525,7 @@ describe('Recommendations API', () => {
         .get('/api/v1/recommendations')
         .query({ type: 'store', limit: 24, lat: 31.5, lng: 34.46 });
 
-            expect(res.status).toBe(200);
+      expect(res.status).toBe(200);
       const ids = res.body.data.map((s: { id: string }) => s.id);
       const nearIndex = ids.indexOf(nearStore.id);
       const farIndex = ids.indexOf(farStore.id);
@@ -536,7 +558,9 @@ describe('Recommendations API', () => {
       await freezeUpdatedAt(featuredStore.id);
       await freezeUpdatedAt(freeStore.id);
 
-      const res = await request(app).get('/api/v1/recommendations').query({ type: 'store', limit: 24 });
+      const res = await request(app)
+        .get('/api/v1/recommendations')
+        .query({ type: 'store', limit: 24 });
 
       expect(res.status).toBe(200);
       const ids = res.body.data.map((s: { id: string }) => s.id);
@@ -557,7 +581,9 @@ describe('Recommendations API', () => {
       await createTestProduct(store.id, category.id);
       await createTestProduct(store.id, category.id);
 
-      const res = await request(app).get('/api/v1/recommendations').query({ type: 'store', limit: 24 });
+      const res = await request(app)
+        .get('/api/v1/recommendations')
+        .query({ type: 'store', limit: 24 });
 
       expect(res.status).toBe(200);
       const ids = res.body.data.map((s: { id: string }) => s.id);
@@ -629,14 +655,24 @@ describe('Recommendations API', () => {
     it('does not let a far store with a small freshness edge outrank a close store', async () => {
       const nearOwner = await createTestUser();
       const nearSellerProfile = await createTestSellerProfile(nearOwner.id);
-      const nearStore = await createTestStore(nearSellerProfile.id, { name: 'Close Slightly Older Store' });
+      const nearStore = await createTestStore(nearSellerProfile.id, {
+        name: 'Close Slightly Older Store',
+      });
 
       const farOwner = await createTestUser();
       const farSellerProfile = await createTestSellerProfile(farOwner.id);
-      const farStore = await createTestStore(farSellerProfile.id, { name: 'Far Slightly Newer Store' });
+      const farStore = await createTestStore(farSellerProfile.id, {
+        name: 'Far Slightly Newer Store',
+      });
 
-      await prisma.storeDetails.update({ where: { id: nearStore.id }, data: { latitude: NEAR_LAT, longitude: NEAR_LNG } });
-      await prisma.storeDetails.update({ where: { id: farStore.id }, data: { latitude: FAR_LAT, longitude: FAR_LNG } });
+      await prisma.storeDetails.update({
+        where: { id: nearStore.id },
+        data: { latitude: NEAR_LAT, longitude: NEAR_LNG },
+      });
+      await prisma.storeDetails.update({
+        where: { id: farStore.id },
+        data: { latitude: FAR_LAT, longitude: FAR_LNG },
+      });
       await demoteOtherStores([nearStore.id, farStore.id]);
       // near: 10 days old. far: 1 day old — a real but small freshness
       // edge in the far store's favor, nowhere near enough to offset
@@ -660,14 +696,22 @@ describe('Recommendations API', () => {
     it('lets a close-but-slightly-older store beat a far-but-fresher store', async () => {
       const nearOwner = await createTestUser();
       const nearSellerProfile = await createTestSellerProfile(nearOwner.id);
-      const nearStore = await createTestStore(nearSellerProfile.id, { name: 'Close Older Store 2' });
+      const nearStore = await createTestStore(nearSellerProfile.id, {
+        name: 'Close Older Store 2',
+      });
 
       const farOwner = await createTestUser();
       const farSellerProfile = await createTestSellerProfile(farOwner.id);
       const farStore = await createTestStore(farSellerProfile.id, { name: 'Far Fresh Store 2' });
 
-      await prisma.storeDetails.update({ where: { id: nearStore.id }, data: { latitude: NEAR_LAT, longitude: NEAR_LNG } });
-      await prisma.storeDetails.update({ where: { id: farStore.id }, data: { latitude: FAR_LAT, longitude: FAR_LNG } });
+      await prisma.storeDetails.update({
+        where: { id: nearStore.id },
+        data: { latitude: NEAR_LAT, longitude: NEAR_LNG },
+      });
+      await prisma.storeDetails.update({
+        where: { id: farStore.id },
+        data: { latitude: FAR_LAT, longitude: FAR_LNG },
+      });
       await demoteOtherStores([nearStore.id, farStore.id]);
       // near: 20 days old. far: brand new (0 days) — a bigger
       // freshness gap than the previous test, still not enough to
@@ -694,13 +738,20 @@ describe('Recommendations API', () => {
     it('does not let FEATURED flip the ranking against a large freshness/distance gap', async () => {
       const nearOwner = await createTestUser();
       const nearSellerProfile = await createTestSellerProfile(nearOwner.id);
-      const nearFreshFreeStore = await createTestStore(nearSellerProfile.id, { name: 'Near Fresh FREE Store' });
+      const nearFreshFreeStore = await createTestStore(nearSellerProfile.id, {
+        name: 'Near Fresh FREE Store',
+      });
 
       const farOwner = await createTestUser();
       const farSellerProfile = await createTestSellerProfile(farOwner.id);
-      const farStaleFeaturedStore = await createTestStore(farSellerProfile.id, { name: 'Far Stale FEATURED Store' });
+      const farStaleFeaturedStore = await createTestStore(farSellerProfile.id, {
+        name: 'Far Stale FEATURED Store',
+      });
 
-      await prisma.storeDetails.update({ where: { id: nearFreshFreeStore.id }, data: { latitude: NEAR_LAT, longitude: NEAR_LNG } });
+      await prisma.storeDetails.update({
+        where: { id: nearFreshFreeStore.id },
+        data: { latitude: NEAR_LAT, longitude: NEAR_LNG },
+      });
       await prisma.storeDetails.update({
         where: { id: farStaleFeaturedStore.id },
         data: { latitude: FAR_LAT, longitude: FAR_LNG, plan: 'FEATURED' },
@@ -729,7 +780,9 @@ describe('Recommendations API', () => {
     it('still ranks and returns a coordinate-less store even when the caller supplies lat/lng', async () => {
       const noCoordsOwner = await createTestUser();
       const noCoordsSellerProfile = await createTestSellerProfile(noCoordsOwner.id);
-      const noCoordsStore = await createTestStore(noCoordsSellerProfile.id, { name: 'No-Coordinates Store' });
+      const noCoordsStore = await createTestStore(noCoordsSellerProfile.id, {
+        name: 'No-Coordinates Store',
+      });
 
       await demoteOtherStores([noCoordsStore.id]);
       await setStoreTimestamps(noCoordsStore.id, daysAgo(1), daysAgo(1));
@@ -765,7 +818,9 @@ describe('Recommendations API', () => {
       await setStoreTimestamps(storeA.id, sameInstant, sameInstant);
       await setStoreTimestamps(storeB.id, sameInstant, sameInstant);
 
-      const res = await request(app).get('/api/v1/recommendations').query({ type: 'store', limit: 24 });
+      const res = await request(app)
+        .get('/api/v1/recommendations')
+        .query({ type: 'store', limit: 24 });
 
       expect(res.status).toBe(200);
       const ids = res.body.data.map((s: { id: string }) => s.id);
@@ -797,16 +852,22 @@ describe('Recommendations API', () => {
       it('respects limit = 1', async () => {
         const owners = await Promise.all(Array.from({ length: 3 }).map(() => createTestUser()));
         const sellerProfiles = await Promise.all(owners.map(o => createTestSellerProfile(o.id)));
-        await Promise.all(sellerProfiles.map((sp, i) => createTestStore(sp.id, { name: `Limit1 Store ${i}` })));
+        await Promise.all(
+          sellerProfiles.map((sp, i) => createTestStore(sp.id, { name: `Limit1 Store ${i}` }))
+        );
 
-        const res = await request(app).get('/api/v1/recommendations').query({ type: 'store', limit: 1 });
+        const res = await request(app)
+          .get('/api/v1/recommendations')
+          .query({ type: 'store', limit: 1 });
 
         expect(res.status).toBe(200);
         expect(res.body.data.length).toBeLessThanOrEqual(1);
       });
 
       it('respects the maximum allowed limit (24)', async () => {
-        const res = await request(app).get('/api/v1/recommendations').query({ type: 'store', limit: 24 });
+        const res = await request(app)
+          .get('/api/v1/recommendations')
+          .query({ type: 'store', limit: 24 });
 
         expect(res.status).toBe(200);
         expect(res.body.data.length).toBeLessThanOrEqual(24);
@@ -833,7 +894,9 @@ describe('Recommendations API', () => {
       const owner = await createTestUser();
       const brandNewAd = await createTestAd(owner.id, { title: 'Brand New Zero-View Ad' });
 
-      const res = await request(app).get('/api/v1/recommendations').query({ excludeAdId: brandNewAd.id, limit: 24 });
+      const res = await request(app)
+        .get('/api/v1/recommendations')
+        .query({ excludeAdId: brandNewAd.id, limit: 24 });
 
       // excludeAdId mode ranks by that ad's own category, which is a
       // different code path (findByCategoryWeights) than findTrending

@@ -584,9 +584,7 @@ export const adminController = {
   broadcastNotification: async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
       const { body } = broadcastNotificationSchema.parse({ body: req.body });
-      const userIds = body.allUsers
-        ? adminService.iterateActiveUserIdBatches()
-        : body.userIds;
+      const userIds = body.allUsers ? adminService.iterateActiveUserIdBatches() : body.userIds;
       const count = await notificationsService.broadcastPromotion(userIds, body.title, body.body);
       res.status(200).json(successResponse('Broadcast sent', { recipientCount: count }));
     } catch (error) {

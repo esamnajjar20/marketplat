@@ -1,17 +1,20 @@
 import {
-  signAccessToken, signRefreshToken,
-  verifyAccessToken, verifyRefreshToken,
-  signTokenPair, rotateTokenPair,
+  signAccessToken,
+  signRefreshToken,
+  verifyAccessToken,
+  verifyRefreshToken,
+  signTokenPair,
+  rotateTokenPair,
   getTokenRemainingTTL,
 } from '../../src/shared/auth/jwt';
 import { env } from '../../src/config/env';
 
-const userId    = 'user-123';
+const userId = 'user-123';
 const sessionId = 'session-456';
 
 describe('JWT Utils', () => {
   it('should sign and verify access token', () => {
-    const token   = signAccessToken(userId, sessionId);
+    const token = signAccessToken(userId, sessionId);
     const decoded = verifyAccessToken(token);
     expect(decoded.userId).toBe(userId);
     expect(decoded.sessionId).toBe(sessionId);
@@ -22,7 +25,7 @@ describe('JWT Utils', () => {
   });
 
   it('should sign and verify refresh token', () => {
-    const token   = signRefreshToken(userId, sessionId);
+    const token = signRefreshToken(userId, sessionId);
     const decoded = verifyRefreshToken(token);
     expect(decoded.userId).toBe(userId);
     expect(decoded.sessionId).toBe(sessionId);

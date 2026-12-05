@@ -5,7 +5,10 @@ const worker = readFileSync(join(__dirname, '../../src/shared/outbox/outbox.work
 
 describe('push dispatch retention and health window', () => {
   it('prunes only completed push dispatches, bounded and skip-locked', () => {
-    const fn = worker.slice(worker.indexOf('async function pruneProcessedPushDispatches'), worker.indexOf('async function reportOutboxHealth'));
+    const fn = worker.slice(
+      worker.indexOf('async function pruneProcessedPushDispatches'),
+      worker.indexOf('async function reportOutboxHealth')
+    );
     expect(fn).toContain('"processedAt" IS NOT NULL');
     expect(fn).toContain('LIMIT ${OUTBOX_RETENTION_BATCH_SIZE}');
     expect(fn).toContain('FOR UPDATE SKIP LOCKED');

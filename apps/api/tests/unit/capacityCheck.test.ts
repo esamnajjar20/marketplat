@@ -62,7 +62,7 @@ describe('checkConnectionCapacity', () => {
         connectionLimit: 20,
         estimatedNodeTotal: 200,
         estimatedTotal: 202,
-      }),
+      })
     );
   });
 
@@ -75,7 +75,6 @@ describe('checkConnectionCapacity', () => {
 
     expect(warnSpy).not.toHaveBeenCalled();
   });
-
 
   it('uses DB_POOL_INSTANCES to account for Node processes across separate API services', () => {
     delete process.env.PM2_INSTANCES;

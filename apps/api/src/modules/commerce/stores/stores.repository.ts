@@ -214,7 +214,11 @@ export const storesRepository = {
   // pending or seller-suspended store as a public target.
   findActiveByIdWithSeller: (id: string): Promise<StoreWithSeller | null> =>
     prisma.storeDetails.findFirst({
-      where: { id, status: 'ACTIVE', sellerProfile: { suspended: false, user: { isActive: true } } },
+      where: {
+        id,
+        status: 'ACTIVE',
+        sellerProfile: { suspended: false, user: { isActive: true } },
+      },
       include: storeWithSeller,
     }),
 

@@ -35,10 +35,24 @@ async function main(): Promise<void> {
     lockId: LOCK_ID,
     validateResult: isResult,
     runExpressFallback: tx => runSalesNotificationExpressFallback(tx, 'debt-reminder'),
-    onGoSuccess: result => notificationDispatcher.publishDurable(prisma, result.notificationIds, 'sales-debt-reminder Go worker'),
+    onGoSuccess: result =>
+      notificationDispatcher.publishDurable(
+        prisma,
+        result.notificationIds,
+        'sales-debt-reminder Go worker'
+      ),
     onExpressFallbackSuccess: result => {
-      if (result && typeof result === 'object' && 'notificationIds' in result && Array.isArray(result.notificationIds)) {
-        return notificationDispatcher.publishDurable(prisma, result.notificationIds as string[], 'sales-debt-reminder Express fallback');
+      if (
+        result &&
+        typeof result === 'object' &&
+        'notificationIds' in result &&
+        Array.isArray(result.notificationIds)
+      ) {
+        return notificationDispatcher.publishDurable(
+          prisma,
+          result.notificationIds as string[],
+          'sales-debt-reminder Express fallback'
+        );
       }
     },
   });

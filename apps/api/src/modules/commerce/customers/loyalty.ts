@@ -12,4 +12,5 @@ export const computeEarnedPoints = (totalSpent: number, totalDue: number) =>
 export const computeLoyaltyPoints = (totalSpent: number, totalDue: number, redeemed = 0) =>
   Math.max(computeEarnedPoints(totalSpent, totalDue) - redeemed, 0);
 
-export const loyaltyPointsValue = (points: number) => Math.round(points * LOYALTY_POINT_VALUE * 100) / 100;
+export const loyaltyPointsValue = (points: number) =>
+  Math.round(points * LOYALTY_POINT_VALUE * 100) / 100;

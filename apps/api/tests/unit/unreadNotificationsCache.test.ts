@@ -1,4 +1,7 @@
-import { unreadNotificationsCache, clearUnreadNotificationsCacheL1ForTests } from '../../src/shared/cache/unreadNotificationsCache';
+import {
+  unreadNotificationsCache,
+  clearUnreadNotificationsCacheL1ForTests,
+} from '../../src/shared/cache/unreadNotificationsCache';
 import { cacheRedis as redis } from '../../src/config/redis';
 
 jest.mock('../../src/config/redis', () => ({
@@ -26,8 +29,12 @@ describe('unreadNotificationsCache', () => {
 
   it('returns null on a Redis cache miss', async () => {
     expect(await unreadNotificationsCache.get('u1')).toBeNull();
-    expect(redis.eval).toHaveBeenCalledWith(expect.stringContaining('local generation'), 2,
-      'unread_notifications_count:u1', 'unread_notifications_count:generation:u1');
+    expect(redis.eval).toHaveBeenCalledWith(
+      expect.stringContaining('local generation'),
+      2,
+      'unread_notifications_count:u1',
+      'unread_notifications_count:generation:u1'
+    );
   });
 
   it('parses a finite non-negative cached count', async () => {
@@ -38,7 +45,7 @@ describe('unreadNotificationsCache', () => {
     expect(redis.eval).toHaveBeenCalledTimes(1);
   });
 
-  it.each(['abc', '-1', 'Infinity'])('rejects an invalid count %s', async (value) => {
+  it.each(['abc', '-1', 'Infinity'])('rejects an invalid count %s', async value => {
     (redis.eval as jest.Mock).mockResolvedValueOnce(['0', value]);
     expect(await unreadNotificationsCache.get('u1')).toBeNull();
   });
@@ -54,7 +61,9 @@ describe('unreadNotificationsCache', () => {
       // The invalidate script also contains "local generation = redis.call", so match it first.
       if (script.includes("redis.call('INCR'")) return Promise.resolve(9);
       if (script.includes('local generation = redis.call')) {
-        return new Promise<[string, string | false]>((resolve) => { finishRead = resolve; });
+        return new Promise<[string, string | false]>(resolve => {
+          finishRead = resolve;
+        });
       }
       return Promise.resolve(0);
     });
@@ -75,7 +84,7 @@ describe('unreadNotificationsCache', () => {
       'unread_notifications_count:generation:u1',
       '4',
       expect.any(Number),
-      '4:3',
+      '4:3'
     );
   });
 
@@ -90,10 +99,13 @@ describe('unreadNotificationsCache', () => {
     let finishWrite!: (value: number) => void;
     (redis.eval as jest.Mock).mockImplementation((script: string) => {
       if (script.includes('if generation ~= ARGV[1]')) {
-        return new Promise<number>((resolve) => { finishWrite = resolve; });
+        return new Promise<number>(resolve => {
+          finishWrite = resolve;
+        });
       }
       if (script.includes("redis.call('INCR'")) return Promise.resolve(6);
-      if (script.includes("local generation = redis.call('GET'")) return Promise.resolve(['6', false]);
+      if (script.includes("local generation = redis.call('GET'"))
+        return Promise.resolve(['6', false]);
       return Promise.resolve(0);
     });
 
@@ -124,11 +136,11 @@ describe('unreadNotificationsCache', () => {
       2,
       'unread_notifications_count:u1',
       'unread_notifications_count:generation:u1',
-      expect.any(Number),
+      expect.any(Number)
     );
     expect(redis.publish).toHaveBeenCalledWith(
       'unread_notifications_count:invalidate',
-      JSON.stringify({ userId: 'u1' }),
+      JSON.stringify({ userId: 'u1' })
     );
   });
 

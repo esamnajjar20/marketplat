@@ -15,7 +15,9 @@ jest.mock('../../../src/shared/observability/logger', () => ({
 
 type TestResult = { completed: true };
 const isTestResult = (value: unknown): value is TestResult =>
-  Boolean(value && typeof value === 'object' && (value as { completed?: unknown }).completed === true);
+  Boolean(
+    value && typeof value === 'object' && (value as { completed?: unknown }).completed === true
+  );
 
 describe('Go worker fallback coordinator', () => {
   const originalUrl = process.env.GO_WORKER_URL;
@@ -78,7 +80,9 @@ describe('Go worker fallback coordinator', () => {
     process.env.GO_WORKER_TOKEN = 'test-token-must-not-leak';
 
     const cause = Object.assign(
-      new Error('connect ECONNREFUSED https://worker.example/private-path?token=test-token-must-not-leak'),
+      new Error(
+        'connect ECONNREFUSED https://worker.example/private-path?token=test-token-must-not-leak'
+      ),
       { code: 'ECONNREFUSED', syscall: 'connect' }
     );
     const fetchError = new TypeError('fetch failed') as TypeError & { cause?: unknown };
@@ -174,7 +178,9 @@ describe('runAdvisoryLockedBatch', () => {
       $queryRaw: jest.fn().mockResolvedValue([{ locked: false }]),
     } as unknown as Prisma.TransactionClient;
     const prisma = {
-      $transaction: jest.fn(async (callback: (innerTx: Prisma.TransactionClient) => Promise<unknown>) => callback(tx)),
+      $transaction: jest.fn(
+        async (callback: (innerTx: Prisma.TransactionClient) => Promise<unknown>) => callback(tx)
+      ),
     } as unknown as PrismaClient;
 
     const result = await runAdvisoryLockedBatch(prisma, 731904281n, operation);
@@ -189,7 +195,9 @@ describe('runAdvisoryLockedBatch', () => {
       $queryRaw: jest.fn().mockResolvedValue([{ locked: true }]),
     } as unknown as Prisma.TransactionClient;
     const prisma = {
-      $transaction: jest.fn(async (callback: (innerTx: Prisma.TransactionClient) => Promise<unknown>) => callback(tx)),
+      $transaction: jest.fn(
+        async (callback: (innerTx: Prisma.TransactionClient) => Promise<unknown>) => callback(tx)
+      ),
     } as unknown as PrismaClient;
 
     const result = await runAdvisoryLockedBatch(prisma, 731904281n, operation);

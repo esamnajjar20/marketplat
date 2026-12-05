@@ -28,7 +28,10 @@ function fakeRedis(): ReplayRedis & { rows: Array<[string, string[]]> } {
           const a = ops[0] as Array<string | number>;
           rows.push([id, ['e', String(a[5])]]);
           while (rows.length > Number(a[2])) rows.shift();
-          return [[null, id], [null, 1]] as Array<[Error | null, unknown]>;
+          return [
+            [null, id],
+            [null, 1],
+          ] as Array<[Error | null, unknown]>;
         },
       };
       return p;
@@ -60,7 +63,7 @@ describe('replay buffer', () => {
     await appendReplayEvent(c, 'u', { n: 0 }, opts);
     await appendReplayEvent(c, 'u', { n: 1 }, opts);
     const r = await readReplayEvents(c, 'u', '1000-0', opts, 1500);
-    expect(r.events.map((e) => (e.event as { n: number }).n)).toEqual([1]);
+    expect(r.events.map(e => (e.event as { n: number }).n)).toEqual([1]);
     expect(r.gap).toBe(false);
   });
 
@@ -70,7 +73,7 @@ describe('replay buffer', () => {
     expect((await readReplayEvents(c, 'u', '1000-0', opts, 1500)).gap).toBe(true);
     const ok = await readReplayEvents(c, 'u', '1002-0', opts, 1500);
     expect(ok.gap).toBe(false);
-    expect(ok.events.map((e) => (e.event as { n: number }).n)).toEqual([3, 4]);
+    expect(ok.events.map(e => (e.event as { n: number }).n)).toEqual([3, 4]);
   });
 
   it('reports a gap when the resume point is older than the TTL', async () => {
@@ -83,7 +86,10 @@ describe('replay buffer', () => {
   it('is inert when disabled and treats an unusable id as a fresh connection', async () => {
     const c = fakeRedis();
     expect(await appendReplayEvent(c, 'u', {}, { maxEvents: 0, ttlSeconds: 1 })).toBeNull();
-    expect(await readReplayEvents(c, 'u', 'garbage', opts, 1500)).toEqual({ events: [], gap: false });
+    expect(await readReplayEvents(c, 'u', 'garbage', opts, 1500)).toEqual({
+      events: [],
+      gap: false,
+    });
   });
 
   it('returns null (live-only) when the pipeline reports an error', async () => {

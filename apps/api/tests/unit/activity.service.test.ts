@@ -1,5 +1,8 @@
 import { UserActivityType } from '@prisma/client';
-import { activityService, __testables__ } from '../../src/modules/engagement/activity/activity.service';
+import {
+  activityService,
+  __testables__,
+} from '../../src/modules/engagement/activity/activity.service';
 import { activityRepository } from '../../src/modules/engagement/activity/activity.repository';
 import { activityBuffer } from '../../src/modules/engagement/activity/activity.buffer';
 import { logger } from '../../src/shared/observability/logger';
@@ -51,7 +54,7 @@ describe('activityService', () => {
       expect(() => activityService.record(input)).not.toThrow();
 
       // Let the microtask queue flush so the internal .catch() runs.
-      await new Promise((resolve) => setImmediate(resolve));
+      await new Promise(resolve => setImmediate(resolve));
 
       expect(logger.error).toHaveBeenCalledWith(
         'Failed to write user activity',
@@ -66,7 +69,7 @@ describe('activityService', () => {
       // as every real caller (ads.service.ts etc.) does.
       activityService.record(input);
 
-      await new Promise((resolve) => setImmediate(resolve));
+      await new Promise(resolve => setImmediate(resolve));
 
       expect(logger.error).toHaveBeenCalledTimes(1);
     });
@@ -143,9 +146,7 @@ describe('activityService', () => {
 
       const result = await activityService.getMyActivity('user-1', {});
 
-      expect(result.meta).toEqual(
-        expect.objectContaining({ page: 1, limit: 20 })
-      );
+      expect(result.meta).toEqual(expect.objectContaining({ page: 1, limit: 20 }));
     });
   });
 
@@ -158,10 +159,7 @@ describe('activityService', () => {
 
     it('groups favorites under STORES, not a dedicated tab', () => {
       expect(GROUP_TYPES.STORES).toEqual(
-        expect.arrayContaining([
-          UserActivityType.FAVORITE_ADDED,
-          UserActivityType.FAVORITE_REMOVED,
-        ])
+        expect.arrayContaining([UserActivityType.FAVORITE_ADDED, UserActivityType.FAVORITE_REMOVED])
       );
     });
 
