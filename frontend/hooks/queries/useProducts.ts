@@ -156,7 +156,7 @@ export function useMyProducts(params?: ProductsQuery, options?: { enabled?: bool
 /** GET /products/me with cursor-like page progression for large owner lists. */
 export function useInfiniteMyProducts(params: Omit<ProductsQuery, 'page'>, options?: { enabled?: boolean }) {
   return useInfiniteQuery<MyProductsPage>({
-    queryKey: ['products', 'me', 'infinite', params],
+    queryKey: queryKeys.products.mineInfinite(params),
     initialPageParam: 1,
     queryFn: ({ pageParam, signal }) => productsApi.getMine({ ...params, page: Number(pageParam) }, { signal }).then((r) => r.data.data as MyProductsPage),
     getNextPageParam: (lastPage) => lastPage.meta.hasNextPage ? (lastPage.meta.page ?? 1) + 1 : undefined,

@@ -17,12 +17,12 @@ describe('Users API — extended coverage', () => {
       expect(res.body.data.every((a: { user: { id: string } }) => a.user.id === user.id)).toBe(true);
     });
 
-    it('returns 404 for deactivated user', async () => {
+    it('blocks (403) a deactivated user', async () => {
       const user = await createTestUser();
       await prisma.user.update({ where: { id: user.id }, data: { isActive: false } });
 
       const res = await request(app).get(`/api/v1/users/${user.id}/ads`).query({ page: '1', limit: '20' });
-      expect(res.status).toBe(404);
+      expect(res.status).toBe(403);
     });
   });
 

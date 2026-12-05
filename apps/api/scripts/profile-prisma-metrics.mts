@@ -114,7 +114,7 @@ const routes = new Map();
 const slowQueries = new Map();
 const repeatedShapes = new Map();
 const routeKey = (labels: { method: any; route: any; }): { method: any; route: any; } => `${labels.method || 'OTHER'} ${labels.route || 'unmatched'}`;
-const getRoute = (labels: any): {} => {
+const getRoute = (labels: any): Record<string, unknown> => {
   const key = routeKey(labels);
   if (!routes.has(key)) {
     routes.set(key, {

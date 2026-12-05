@@ -15,7 +15,6 @@ const homepage = read('hooks/queries/useHomeFeed.ts');
 const storefront = read('components/stores/StoreStorefront.tsx');
 const batchRouter = read('../apps/api/src/shared/http/readBatchRouter.ts');
 const apiRoutes = read('../apps/api/src/routes/index.ts');
-const apiApp = read('../apps/api/src/app.ts');
 const apiCors = read('../apps/api/src/bootstrap/cors.ts');
 const packageJson = JSON.parse(read('package.json'));
 
