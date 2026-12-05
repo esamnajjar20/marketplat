@@ -1,4 +1,7 @@
+import { installLegacyZodMessages } from '../src/shared/validation/zodLegacyCompat';
 import { prisma } from '../src/config/prisma';
+
+installLegacyZodMessages();
 
 jest.mock('../src/config/redis', () => {
   const store = new Map<string, string>();
