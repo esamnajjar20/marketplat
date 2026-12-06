@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { hrefFor } from '@/lib/notificationMeta';
+import { hrefFor, iconFor, labelFor, groupNotificationsByDay } from '@/lib/notificationMeta';
+import { Bell } from 'lucide-react';
 import { ROUTES } from '@/lib/constants';
 import type { Notification } from '@/types/notification.types';
 import { NOTIFICATION_CATEGORY_TYPES, NOTIFICATION_TYPE_META, NOTIFICATION_TYPES, resolveNotificationTarget } from '@marketplat/contracts';
@@ -77,5 +78,55 @@ describe('hrefFor — moderation report (admin queue)', () => {
 
   it('keeps MODERATION_DECISION on the user\'s own reports page', () => {
     expect(hrefFor({ type: 'MODERATION_DECISION', data: { reportId: 'r1' } })).toBe(ROUTES.myReports);
+  });
+});
+
+describe('hrefFor — messages, favorites and sales receipts', () => {
+  it('routes NEW_MESSAGE with a conversationId to the conversation', () => {
+    expect(hrefFor({ type: 'NEW_MESSAGE', data: { conversationId: 'c1' } })).toBe(ROUTES.conversationDetail('c1'));
+  });
+
+  it('routes NEW_MESSAGE without a conversationId to the inbox', () => {
+    expect(hrefFor({ type: 'NEW_MESSAGE', data: null })).toBe(ROUTES.messages);
+  });
+
+  it('routes a favorited-ad change to the ad, falling back to favorites', () => {
+    expect(hrefFor({ type: 'FAV_AD_PRICE_CHANGED', data: { adId: 'a1' } })).toBe(ROUTES.adDetail('a1'));
+    expect(hrefFor({ type: 'FAV_AD_PRICE_CHANGED', data: {} })).toBe(ROUTES.favorites);
+  });
+
+  it('routes a sales notification with a saleId to the receipt page, URI-encoded', () => {
+    expect(hrefFor({ type: 'SALES_NEW_SALE', data: { saleId: 's 1' } })).toBe(
+      `/account/sales/${encodeURIComponent('s 1')}/receipt`,
+    );
+  });
+
+  it('falls back to the notifications page for unknown future types', () => {
+    expect(hrefFor({ type: 'SOME_FUTURE_TYPE', data: null })).toBe(ROUTES.notifications);
+  });
+});
+
+describe('iconFor / labelFor fallbacks', () => {
+  it('falls back to Bell and a generic label for unknown types', () => {
+    expect(iconFor('WHATEVER_NEXT')).toBe(Bell);
+    expect(labelFor('WHATEVER_NEXT')).toBe('إشعار');
+  });
+});
+
+describe('groupNotificationsByDay', () => {
+  const make = (createdAt: string): Notification => ({ createdAt }) as Notification;
+
+  it('buckets into اليوم / أمس in first-seen order', () => {
+    const now = new Date();
+    const today = now.toISOString();
+    const yesterday = new Date(now.getTime() - 24 * 60 * 60 * 1000).toISOString();
+    const groups = groupNotificationsByDay([make(today), make(yesterday), make(today)]);
+    expect(groups.map((g) => g.label)).toEqual(['اليوم', 'أمس']);
+    expect(groups[0].items).toHaveLength(2);
+    expect(groups[1].items).toHaveLength(1);
+  });
+
+  it('returns an empty array for no notifications', () => {
+    expect(groupNotificationsByDay([])).toEqual([]);
   });
 });
