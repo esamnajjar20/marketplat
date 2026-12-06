@@ -5,4 +5,4 @@ export {
   PASSWORD_WEAK_MESSAGE,
   PASSWORD_LENGTH_MESSAGE,
   getPasswordPolicyError,
-} from '../packages/contracts';
+} from '../packages/contracts/src/validation/password-policy';

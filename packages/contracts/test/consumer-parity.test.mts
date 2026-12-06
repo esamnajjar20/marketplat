@@ -45,19 +45,25 @@ test('the shared API envelope contract retains Express error fields', async () =
 });
 
 test('web and mobile pagination types expose the shared navigation metadata', async () => {
-  const [web, mobile] = await Promise.all([
+  const [web, mobile, shared] = await Promise.all([
     read('frontend/types/api.types.ts'),
     read('apps/mobile/src/lib/pagination.ts'),
+    read('packages/contracts/src/pagination.ts'),
   ]);
+  // Web and mobile both delegate to the canonical shared PaginationMeta instead
+  // of redeclaring the navigation fields locally.
+  for (const consumer of [web, mobile]) {
+    assert.match(consumer, /from '@marketplat\/contracts'/);
+    assert.match(consumer, /PaginationMeta/);
+  }
   for (const field of ['hasNextPage', 'hasPrevPage', 'nextCursor']) {
-    assert.match(web, new RegExp(`${field}\\??:`));
-    assert.match(mobile, new RegExp(`${field}\\??:`));
+    assert.match(shared, new RegExp(`${field}\\??:`));
   }
 });
 
 test('password rules and request form rules have one shared source', async () => {
   const [sharedAuth, apiAuth, mobile, webPassword, webRequest, apiRequest] = await Promise.all([
-    read('packages/contracts/src/validation/auth.ts'),
+    read('packages/contracts/src/validation/password-policy.ts'),
     read('apps/api/src/modules/identity/auth/auth.validation.ts'),
     read('apps/mobile/src/lib/validation.ts'),
     read('shared/password-policy.ts'),
@@ -69,7 +75,7 @@ test('password rules and request form rules have one shared source', async () =>
   assert.match(apiAuth, /passwordSchema, registerBodySchema/);
   assert.doesNotMatch(apiAuth, /COMMON_WEAK_PASSWORDS/);
   assert.match(mobile, /from '@marketplat\/contracts'/);
-  assert.match(webPassword, /from '\.\.\/packages\/contracts'/);
+  assert.match(webPassword, /from '\.\.\/packages\/contracts\/src\/validation\/password-policy'/);
   assert.match(webRequest, /from '@marketplat\/contracts'/);
   assert.match(apiRequest, /requestFieldsSchema/);
 });

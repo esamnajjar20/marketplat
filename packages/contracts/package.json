@@ -54,6 +54,12 @@
       "require": "./dist/messaging.js",
       "import": "./dist/messaging.js",
       "default": "./dist/messaging.js"
+    },
+    "./validation/password-policy": {
+      "types": "./dist/validation/password-policy.d.ts",
+      "require": "./dist/validation/password-policy.js",
+      "import": "./dist/validation/password-policy.js",
+      "default": "./dist/validation/password-policy.js"
     }
   },
   "scripts": {
