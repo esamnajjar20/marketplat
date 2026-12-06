@@ -49,8 +49,12 @@ export const authApi = {
    * request body. There is no longer any refreshToken value in frontend
    * JS at all to pass here.
    */
-  refresh: (config?: AxiosRequestConfig) =>
-    apiClient.post<ApiResponse<RefreshResponseData>>('/auth/refresh', undefined, config),
+  refresh: (config?: AxiosRequestConfig, opts?: { bootstrap?: boolean }) =>
+    apiClient.post<ApiResponse<RefreshResponseData>>(
+      opts?.bootstrap ? '/auth/refresh?bootstrap=1' : '/auth/refresh',
+      undefined,
+      config,
+    ),
 
   getSessions: (config?: AxiosRequestConfig) =>
     (config ? apiClient.get<ApiResponse<SessionInfo[]>>('/auth/sessions', config) : apiClient.get<ApiResponse<SessionInfo[]>>('/auth/sessions')),

@@ -15,6 +15,7 @@ import {
 import { successResponse } from '../../../shared/types/api-response.types';
 import { requireUser } from '../../../shared/auth/requireUser';
 import { getBearerToken } from '../../../middlewares/auth.middleware';
+import { verifyAccessToken } from '../../../shared/auth/jwt';
 import { BadRequestError } from '../../../shared/errors/BadRequestError';
 import { UnauthorizedError } from '../../../shared/errors/UnauthorizedError';
 import { AppError } from '../../../shared/errors/AppError';
@@ -136,7 +137,25 @@ export const authController = {
       }
 
       const tokens = await authService.refresh(refreshToken);
-      respondWithSession(res, 200, 'Token refreshed', { tokens });
+
+      // BOOTSTRAP-CHAIN-01: with ?bootstrap=1 the refresh response also
+      // carries the /users/me/bootstrap payload. On a cold page load the
+      // frontend has no persisted access token, so refresh -> bootstrap
+      // is inherently serial; inlining bootstrap here saves one full
+      // round trip on every page load. Soft: a bootstrap failure must
+      // never fail the refresh itself (the client falls back to the
+      // standalone /users/me/bootstrap call).
+      let bootstrap: unknown = null;
+      if (req.query.bootstrap === '1') {
+        try {
+          const payload = verifyAccessToken(tokens.accessToken);
+          bootstrap = await usersService.getBootstrap(payload.userId);
+        } catch {
+          bootstrap = null;
+        }
+      }
+
+      respondWithSession(res, 200, 'Token refreshed', bootstrap ? { tokens, bootstrap } : { tokens });
     } catch (error) {
       // Clear the session only when the refresh credential is actually
       // rejected. Infrastructure failures (for example Redis/DB outages)
