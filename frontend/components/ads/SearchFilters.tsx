@@ -37,7 +37,7 @@ export function SearchFilters({ categorySlug, showPanelTitle = true }: Props = {
   const activeCategoryId = sp.get('categoryId') ?? activeCategory?.id ?? '';
   const includeRootCategories = Boolean(categorySlug) || pathname !== ROUTES.ads;
   const hasSelectableActiveCategory = includeRootCategories || !activeCategoryId ||
-    Boolean(categories?.some((category) => category.children?.some((child) => child.id === activeCategoryId)));
+    Boolean(categories?.some((category) => category.children?.some((child) => child.id === activeCategoryId) || (category.id === activeCategoryId && !category.children?.length)));
 
   const [minPrice, setMinPrice] = useState(sp.get('minPrice') ?? '');
   const [maxPrice, setMaxPrice] = useState(sp.get('maxPrice') ?? '');
@@ -96,7 +96,7 @@ export function SearchFilters({ categorySlug, showPanelTitle = true }: Props = {
             {categories?.map((category) => (
               <SelectGroup key={category.id}>
                 <SelectLabel>{category.nameAr}</SelectLabel>
-                {includeRootCategories ? <SelectItem value={category.id}>{category.nameAr}</SelectItem> : null}
+                {includeRootCategories || !category.children?.length ? <SelectItem value={category.id}>{category.nameAr}</SelectItem> : null}
                 {category.children?.map((child) => (
                   <SelectItem key={child.id} value={child.id}>— {child.nameAr}</SelectItem>
                 ))}
