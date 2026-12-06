@@ -2,19 +2,34 @@ import dynamic from 'next/dynamic';
 import { Suspense } from 'react';
 import IntentPrefetchLink from '@/components/navigation/IntentPrefetchLink';
 import { ArrowRight } from 'lucide-react';
-import { LoadingSpinner } from '@/components/shared/feedback/LoadingSpinner';
 import { ROUTES } from '@/lib/constants';
 import type { Metadata } from 'next';
 import { buildMetadata } from '@/lib/seo';
+import { Skeleton } from '@/components/shared/ui/Skeleton';
 
 export const metadata: Metadata = buildMetadata({ title: 'نشر طلب', noIndex: true });
+
+/** Shared form-shaped loading state for the chunk fallback and the Suspense fallback. */
+function RequestFormSkeleton() {
+  return (
+    <div className="mx-auto w-full max-w-3xl space-y-4 p-4" role="status" aria-label="جارٍ تحميل النموذج">
+      <Skeleton className="h-10 w-full rounded-xl" />
+      <Skeleton className="h-24 w-full rounded-xl" />
+      <div className="grid grid-cols-2 gap-3">
+        <Skeleton className="h-10 rounded-xl" />
+        <Skeleton className="h-10 rounded-xl" />
+      </div>
+      <Skeleton className="h-11 w-36 rounded-xl" />
+    </div>
+  );
+}
 
 const CreateRequestForm = dynamic(
   () =>
     import('@/components/requests/CreateRequestForm').then(
       (module) => module.CreateRequestForm,
     ),
-  { loading: () => <LoadingSpinner /> },
+  { loading: () => <RequestFormSkeleton /> },
 );
 
 /**
@@ -50,13 +65,7 @@ export default function NewRequestPage() {
           أربع خطوات بسيطة: اختر النوع، اكتب التفاصيل، حدّد الميزانية، ثم راجع وانشر.
         </p>
       </div>
-      <Suspense
-        fallback={
-          <div className="flex justify-center py-12">
-            <LoadingSpinner />
-          </div>
-        }
-      >
+      <Suspense fallback={<RequestFormSkeleton />}>
         <CreateRequestForm />
       </Suspense>
     </div>
