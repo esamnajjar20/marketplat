@@ -28,3 +28,9 @@ Pre-existing: none of the lint warnings or failures were introduced by this bran
 | `npx vitest run EmptyState pwa Install Update ChatWindow messages Footer Breadcrumb SharedPayload sellers ProductDetail` | 19 files, 176 tests passed |
 | `npx eslint` on touched pwa/EmptyState/ChatWindow files and the new tests | 0 errors |
 | Live check of any change | not done (not deployed) |
+
+## Run 3
+
+- tsc: clean. ESLint on touched files: 0 errors. Vitest: `__tests__/ui-ux` 80 passing; stores/categories/sellers/store suites passing after the StorePage fix.
+- Not run, by instruction: production build, Playwright, CI.
+- Live checks: contrast probe on 16 routes in light and dark; focus-ring probe on 6 routes. Fixes are code-only until deployed.

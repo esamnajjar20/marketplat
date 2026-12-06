@@ -15,3 +15,9 @@
 - `docs/ui-ux/*`: audit, plan, test report, this changelog, and one "before" screenshot.
 
 No API, auth, authorization, data or business-logic changes. No dependency changes.
+
+## Run 3 (same PR, Draft)
+
+- `sellers/[id]`, `stores/[id]`, `categories/[slug]` pages load through `fetchServerApi` (the working server route). Test: StorePage updated.
+- Small targets fixed: EmptySearchAlternatives, PromotedLoadMore, my-services checkbox (h-6 w-6), saved-payments back link.
+- Contrast: `--cat-product` and `--cat-service` darkened in light mode; new `--cat-foreground` token (white in light, dark in dark mode) used by the product/service badges; `--success` adjusted in both modes so success text on `success-soft` passes 4.5:1; message preview text in `ConversationRow` no longer uses 80% opacity. Test: `__tests__/ui-ux/badgeContrast.test.ts` (computes ratios from the CSS tokens).

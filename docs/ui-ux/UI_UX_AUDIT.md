@@ -48,3 +48,14 @@ Severity follows the brief (P0-P3). "Fixed" means changed in this PR and checked
 ## Not audited (be explicit)
 
 Keyboard-only traversal, focus-ring contrast, color contrast ratios, screen reader output, dialogs/drawers/image viewer behavior, form submission and validation flows, filters/sorting/pagination behavior, admin sub-pages, dark mode, English/LTR mode, low-end device and slow network behavior, and pixel-level visual review of all pages except one. These remain open work, listed in the plan.
+
+## Run 3 findings
+
+Browser-verified (signed in as admin, 390px, light and dark, 16 routes; computed-style contrast probe):
+- F-10 SSR title fallbacks: `/categories/electronics` title was "الفئات | سوق غزة" and `/stores/<id>` was "متجر | سوق غزة". These are the generateMetadata catch fallbacks, so server-side axios calls fail on the deployed Worker. Fixed in code (not yet live-verified, needs a deploy).
+- F-11 Contrast (AA): white text on the product/service badges 3.70 and 3.73 (light), 2.04 and 2.58 (dark); success text on success-soft 4.25 to 4.43 (both modes); messages preview text 3.73. Fixed in tokens, covered by tests. Not re-measured live after the fix (needs a deploy).
+- Keyboard: on 6 routes (/, /ads, /search, /login, /messages, /settings) every focusable element (first 60) showed a focus ring when focused by script; a skip link exists. Real Tab-order was not exercised.
+- Resolved, not defects: F-08 (two product h1s sit in `lg:hidden` and `hidden lg:block`, only one is visible). F-09 (`/sellers/[id]` and `/service-providers/[id]` are legacy URLs keyed by profile ids, not user ids; the real bug was the failing SSR fetch). F-06 remainder fixed (see changelog).
+- False positives ignored: separator spans with `text-border` and icon spans (decorative), the login primary button 3.41 reading (a transition frame; settled colour is 253,251,247 on 57,127,86, about 5:1).
+
+Still not audited: dialogs, drawers and the image viewer, form and filter flows, admin sub-pages, LTR/English mode, screen-reader pass, design-system duplication (T-10).
