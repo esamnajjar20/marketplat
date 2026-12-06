@@ -97,6 +97,10 @@ const mockRemoveImageMutateAsync = vi.fn();
 const mockReorderImagesMutate = vi.fn();
 const mockReorderImagesMutateAsync = vi.fn();
 
+// PERF: AdForm imports its zod schema lazily so the shared contracts chunk
+// (~93 KB brotli) leaves the /ads/create first-load path. handleSubmit must
+// wait for the schema before validating so no submit can slip past
+// validation while the chunk is still loading.
 const existingAd: Ad = {
   id: 'ad-1',
   title: 'إعلان قديم للتعديل',
@@ -145,6 +149,39 @@ describe('AdForm', () => {
       mutate: mockReorderImagesMutate,
       mutateAsync: mockReorderImagesMutateAsync.mockResolvedValue(undefined),
       isPending: false,
+    });
+  });
+
+  // PERF: the schema loads lazily after hydration (same pattern as
+  // RegisterForm). These two tests pin the contract: an early submit waits
+  // for the chunk instead of bypassing validation, and validation errors
+  // still surface once it has arrived.
+  describe('lazy schema loading', () => {
+    it('defers an early submit until the schema chunk arrives, then submits', async () => {
+      render(<AdForm mode="edit" ad={existingAd} />);
+      const form = screen.getByRole('button', { name: 'حفظ التعديلات' }).closest('form')!;
+      // fireEvent.submit skips the typing flow, so the lazy import may still
+      // be pending — handleSubmit must wait for it rather than skip validation.
+      fireEvent.submit(form);
+      await waitFor(() => {
+        expect(mockUpdateMutate).toHaveBeenCalled();
+      });
+    });
+
+    it('still validates with the lazily loaded schema and blocks bad submits', async () => {
+      const user = setupUser();
+      // Edit mode: no draft autosave (create-mode drafts would leak into
+      // later tests through the shared 'ad:create' draft key).
+      render(<AdForm mode="edit" ad={existingAd} />);
+      const title = screen.getByLabelText(/عنوان الإعلان/);
+      await user.clear(title);
+      await user.type(title, 'أبج');
+      const form = title.closest('form')!;
+      fireEvent.submit(form);
+      await waitFor(() => {
+        expect(screen.getByText('العنوان قصير جداً (5 أحرف على الأقل)')).toBeInTheDocument();
+      });
+      expect(mockUpdateMutate).not.toHaveBeenCalled();
     });
   });
 
@@ -208,7 +245,9 @@ describe('AdForm', () => {
       await user.type(screen.getByLabelText(/عنوان الإعلان/), 'قصير');
       submitForm(container);
 
-      expect(screen.getByText('العنوان قصير جداً (5 أحرف على الأقل)')).toBeInTheDocument();
+      // The schema loads lazily, so a fast submit can surface the error a
+      // tick later (handleSubmit waits for the chunk, then validates).
+      expect(await screen.findByText('العنوان قصير جداً (5 أحرف على الأقل)')).toBeInTheDocument();
       expect(mockCreateMutate).not.toHaveBeenCalled();
     });
 
