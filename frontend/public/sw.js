@@ -3818,12 +3818,40 @@ async function cacheVisitedPageFromClient(rawUrl) {
   return cacheVisitedDocumentShell(target, cache, undefined, cacheName);
 }
 
+// A new frontend build was detected by the page (build-id.json changed). Cached
+// HTML document shells still point at the previous build's chunks and are served
+// cache-first, so the old UI keeps showing. Drop ONLY the HTML shells; static
+// chunks, images and API data stay, so pages visited before still work offline
+// after their next online visit re-saves the shell.
+async function dropCachedHtmlShells() {
+  let dropped = 0;
+  for (const cacheName of [STATIC_CACHE, PERSONAL_SHELL_CACHE]) {
+    const cache = await caches.open(cacheName);
+    const keys = await cache.keys();
+    for (const key of keys) {
+      const keyUrl = new URL(key.url);
+      if (keyUrl.pathname.startsWith('/_next/')) continue;
+      const cached = await cache.match(key);
+      const contentType = (cached && cached.headers.get('content-type') || '').toLowerCase();
+      if (!contentType.includes('text/html')) continue;
+      if (await cache.delete(key)) dropped += 1;
+    }
+  }
+  lastShellRefreshAt.clear();
+  return dropped;
+}
+
 // أوامر من الصفحة: تحديث، مسح كاش، طابور.
 self.addEventListener('message', (event) => {
   const type = event.data && event.data.type;
 
   if (type === 'RETRY_PENDING_SHELLS') {
     event.waitUntil(retryPendingShells());
+    return;
+  }
+
+  if (type === 'BUILD_CHANGED_DROP_SHELLS') {
+    event.waitUntil(dropCachedHtmlShells().catch(() => 0));
     return;
   }
 

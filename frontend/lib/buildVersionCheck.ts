@@ -37,6 +37,13 @@ export async function checkBuildVersion(): Promise<void> {
       window.dispatchEvent(new CustomEvent('marketplat:build-version-changed', {
         detail: { previousBuildId: cached, buildId },
       }));
+      // Cached HTML shells point at the old build's chunks; ask the SW to drop
+      // them (only them) so the next navigation loads the new build.
+      try {
+        navigator.serviceWorker?.controller?.postMessage({ type: 'BUILD_CHANGED_DROP_SHELLS' });
+      } catch {
+        // Best-effort: a missing/unreachable worker just keeps the old shells.
+      }
     }
   } catch {
     // Version discovery is best-effort and must never affect page rendering.
