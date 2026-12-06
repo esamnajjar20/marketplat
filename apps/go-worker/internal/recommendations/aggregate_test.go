@@ -92,7 +92,7 @@ func TestRankTrendingTiers(t *testing.T) {
 	plain := trendingCandidate("plain", 1000, 1, false, false, "")
 	featured := trendingCandidate("featured", 0, 30, false, true, "")
 	pinned := trendingCandidate("pinned", 0, 30, true, false, "")
-	got := RankTrending([][]TrendingCandidate{{plain, featured, pinned}}, 10, "")
+	got := RankTrending([][]TrendingCandidate{{plain, featured, pinned}}, 10, "", true)
 	if got[0].ID != "pinned" || got[1].ID != "featured" || got[2].ID != "plain" {
 		t.Errorf("tier order = %v, want pinned, featured, plain", ids(got))
 	}
@@ -102,7 +102,7 @@ func TestRankTrendingDedupFirstOccurrenceWins(t *testing.T) {
 	a1 := trendingCandidate("a", 100, 1, false, false, "")
 	a2 := trendingCandidate("a", 1, 20, false, false, "")
 	b := trendingCandidate("b", 50, 2, false, false, "")
-	got := RankTrending([][]TrendingCandidate{{a1}, {a2, b}}, 10, "")
+	got := RankTrending([][]TrendingCandidate{{a1}, {a2, b}}, 10, "", true)
 	if len(got) != 2 {
 		t.Fatalf("dedup should leave 2 items, got %d", len(got))
 	}
@@ -116,12 +116,12 @@ func TestRankTrendingCityBoost(t *testing.T) {
 	local := trendingCandidate("local", 10, 5, false, false, "Gaza")
 	other := trendingCandidate("other", 11, 5, false, false, "Rafah")
 	// Nearly identical composite scores; the +0.1 city boost must flip them.
-	got := RankTrending([][]TrendingCandidate{{other, local}}, 10, "Gaza")
+	got := RankTrending([][]TrendingCandidate{{other, local}}, 10, "Gaza", true)
 	if got[0].ID != "local" {
 		t.Errorf("city boost should rank the local ad first, got %v", ids(got))
 	}
 	// Without a city filter, the higher-scoring "other" wins.
-	got = RankTrending([][]TrendingCandidate{{other, local}}, 10, "")
+	got = RankTrending([][]TrendingCandidate{{other, local}}, 10, "", true)
 	if got[0].ID != "other" {
 		t.Errorf("without city the stronger composite should win, got %v", ids(got))
 	}
@@ -134,7 +134,7 @@ func TestRankTrendingLimitAndDeterminism(t *testing.T) {
 		{ID: "a", Views: 0, CreatedAt: same},
 		{ID: "b", Views: 0, CreatedAt: same},
 	}
-	got := RankTrending([][]TrendingCandidate{pool}, 2, "")
+	got := RankTrending([][]TrendingCandidate{pool}, 2, "", true)
 	if len(got) != 2 {
 		t.Fatalf("limit 2 should return 2, got %d", len(got))
 	}

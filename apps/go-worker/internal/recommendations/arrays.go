@@ -23,6 +23,24 @@ func stringArray(values []string) string {
 	return b.String()
 }
 
+// pgTextArrayContains reports whether a Postgres text[] literal (as
+// scanned into a Go string, e.g. {Gaza,Rafah}) contains value. Elements
+// are plain city names without quoting; a quoted element is unquoted
+// first. Used for serviceAreaCities membership checks in Go code.
+func pgTextArrayContains(literal, value string) bool {
+	trimmed := strings.TrimPrefix(strings.TrimSuffix(literal, "}"), "{")
+	if trimmed == "" {
+		return false
+	}
+	for _, el := range strings.Split(trimmed, ",") {
+		el = strings.Trim(el, `"`)
+		if el == value {
+			return true
+		}
+	}
+	return false
+}
+
 // float64Array renders a Postgres float8[] literal the same way.
 func float64Array(values []float64) string {
 	parts := make([]string, len(values))

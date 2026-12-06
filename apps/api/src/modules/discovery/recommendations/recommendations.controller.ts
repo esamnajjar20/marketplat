@@ -72,15 +72,24 @@ export const recommendationsController = {
 
       res.status(200).json(successResponse('Recommendations fetched', items));
 
-      // Item 12 shadow: AFTER the response is sent, compare the served AD
-      // rail against the Go aggregator. Default rail only (no `type`),
+      // Item 12 shadow: AFTER the response is sent, compare the served
+      // rail against the Go aggregator. Single-entity rails only (mixed
+      // and store/provider types land with later item-12/13 PRs),
       // fire-and-forget — see recommendationsShadow.ts.
-      if (!query.type && isRecommendationsShadowEnabled() && Array.isArray(items)) {
+      const shadowType =
+        !query.type || query.type === 'product' || query.type === 'service'
+          ? (query.type ?? '')
+          : null;
+      if (shadowType !== null && isRecommendationsShadowEnabled() && Array.isArray(items)) {
         void runRecommendationsShadow({
           request: {
-            limit: query.limit ?? 8,
+            type: shadowType,
+            limit: query.limit ?? 8, // mirrors recommendations.service.ts DEFAULT_LIMIT
             city: query.city,
             excludeAdId: query.excludeAdId,
+            excludeProductId: query.excludeProductId,
+            excludeServiceListingId: query.excludeServiceListingId,
+            serviceTypeId: query.serviceTypeId,
             userId,
           },
           servedIds: (items as { id?: unknown }[])

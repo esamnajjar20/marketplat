@@ -53,14 +53,18 @@ export function compareRailIds(expressIds: string[], goIds: string[]): ShadowCom
 }
 
 interface ShadowRequest {
+  type?: string;
   limit: number;
   city?: string | null;
   excludeAdId?: string;
+  excludeProductId?: string;
+  excludeServiceListingId?: string;
+  serviceTypeId?: string;
   userId?: string | null;
 }
 
 interface GoAggregateResponse {
-  adIds?: unknown;
+  ids?: unknown;
   durationMs?: unknown;
   stageMs?: unknown;
   signalCount?: unknown;
@@ -97,10 +101,14 @@ export async function runRecommendationsShadow(input: {
         Accept: 'application/json',
       },
       body: JSON.stringify({
+        type: input.request.type ?? '',
         limit: input.request.limit,
         city: input.request.city ?? '',
-        excludeAdId: input.request.excludeAdId ?? '',
         userId: input.request.userId ?? '',
+        excludeAdId: input.request.excludeAdId ?? '',
+        excludeProductId: input.request.excludeProductId ?? '',
+        excludeServiceListingId: input.request.excludeServiceListingId ?? '',
+        serviceTypeId: input.request.serviceTypeId ?? '',
       }),
       signal: AbortSignal.timeout(8_000),
     });
@@ -109,8 +117,8 @@ export async function runRecommendationsShadow(input: {
       return;
     }
     const body = (await response.json()) as GoAggregateResponse;
-    const goIds = Array.isArray(body.adIds)
-      ? body.adIds.filter((id): id is string => typeof id === 'string')
+    const goIds = Array.isArray(body.ids)
+      ? body.ids.filter((id): id is string => typeof id === 'string')
       : null;
     if (!goIds) {
       logger.warn('[recommendations-shadow] Go aggregate returned an invalid payload');
@@ -118,6 +126,7 @@ export async function runRecommendationsShadow(input: {
     }
     const comparison = compareRailIds(input.servedIds, goIds);
     logger.info('[recommendations-shadow] comparison', {
+      type: input.request.type || 'ad',
       ...comparison,
       cacheStatus: input.cacheStatus,
       shadowRoundTripMs: Date.now() - started,
