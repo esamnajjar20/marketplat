@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import IntentPrefetchLink from '@/components/navigation/IntentPrefetchLink';
 import { usePathname } from 'next/navigation';
 import { Home, Compass, MessageCircle, Menu, Plus } from 'lucide-react';
@@ -94,6 +94,17 @@ export function BottomNav() {
   const mobileNavOpen = useUIStore(selectIsMobileNavOpen);
   const [exploreOpen, setExploreOpen] = useState(false);
   const [createOpen, setCreateOpen] = useState(false);
+  // The sheets are controlled without a Radix Trigger, so Radix cannot return
+  // focus to the button that opened them. Remember it and restore on close.
+  const sheetTrigger = useRef<HTMLElement | null>(null);
+  const openSheet = (set: (v: boolean) => void) => (e: React.MouseEvent<HTMLElement>) => {
+    sheetTrigger.current = e.currentTarget;
+    set(true);
+  };
+  const changeSheet = (set: (v: boolean) => void) => (open: boolean) => {
+    set(open);
+    if (!open) requestAnimationFrame(() => sheetTrigger.current?.focus());
+  };
   const { hidden: scrollNavHidden } = useScrollDirection({
     threshold: 12,
     topOffset: 72,
@@ -164,7 +175,7 @@ export function BottomNav() {
         <div className="relative -mt-[22px]">
           <button
             type="button"
-            onClick={() => setCreateOpen(true)}
+            onClick={openSheet(setCreateOpen)}
             aria-expanded={createOpen}
             aria-haspopup="dialog"
             aria-label={draftsCount > 0 ? `أضف — ${draftsCount} مسودة معلّقة` : 'أضف'}
@@ -192,7 +203,7 @@ export function BottomNav() {
 
       <button
         type="button"
-        onClick={() => setExploreOpen(true)}
+        onClick={openSheet(setExploreOpen)}
         aria-expanded={exploreOpen}
         aria-current={isExploreActive ? 'page' : undefined}
         aria-haspopup="dialog"
@@ -273,8 +284,8 @@ export function BottomNav() {
         </div>
       )}
 
-      <LazyExploreSheet open={exploreOpen} onOpenChange={setExploreOpen} />
-      <LazyCreateSheet open={createOpen} onOpenChange={setCreateOpen} />
+      <LazyExploreSheet open={exploreOpen} onOpenChange={changeSheet(setExploreOpen)} />
+      <LazyCreateSheet open={createOpen} onOpenChange={changeSheet(setCreateOpen)} />
     </nav>
   );
 }

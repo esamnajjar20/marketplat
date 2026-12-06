@@ -19,7 +19,7 @@
  * describe block below is replaced with coverage of the sheet instead.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import { setupUser } from '@/test-support/user-event';
 import { BottomNav } from '@/components/layout/BottomNav';
 import { useAuthStore } from '@/store/auth.store';
@@ -135,6 +135,30 @@ describe('BottomNav', () => {
       expect(await screen.findByRole('link', { name: /خدمة جديدة/ })).toHaveAttribute('href', '/my-services/new');
       // Open Requests marketplace — unified request/need create entry.
       expect(await screen.findByRole('link', { name: /طلب \/ احتياج|طلب/ })).toHaveAttribute('href', '/requests/new');
+    });
+  });
+
+  describe('focus return after closing a sheet', () => {
+    it('returns focus to "أضف" after Escape closes CreateSheet', async () => {
+      const user = setupUser();
+      useAuthStore.setState({
+        lastKnownRoles: { isSeller: true, isProvider: true, hasActiveStore: true },
+      } as never);
+      render(<BottomNav />);
+      const btn = screen.getByRole('button', { name: 'أضف' });
+      await user.click(btn);
+      await screen.findByRole('link', { name: /إعلان جديد/ });
+      await user.keyboard('{Escape}');
+      await waitFor(() => expect(btn).toHaveFocus());
+    });
+
+    it('returns focus to "استكشاف" after Escape closes ExploreSheet', async () => {
+      const user = setupUser();
+      render(<BottomNav />);
+      const btn = screen.getByRole('button', { name: /استكشاف/ });
+      await user.click(btn);
+      await user.keyboard('{Escape}');
+      await waitFor(() => expect(btn).toHaveFocus());
     });
   });
 
