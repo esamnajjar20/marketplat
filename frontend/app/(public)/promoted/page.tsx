@@ -77,7 +77,7 @@ export default async function PromotedPage() {
         </div>
       </div>
 
-      <main className="container mx-auto max-w-7xl space-y-5 px-3 py-5 sm:px-4 sm:py-8">
+      <div className="container mx-auto max-w-7xl space-y-5 px-3 py-5 sm:px-4 sm:py-8">
         {meta && items.length > 0 ? (
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
             {items.map((product) => (
@@ -88,7 +88,7 @@ export default async function PromotedPage() {
         <HydrationBoundary state={dehydrate(queryClient)}>
           <PromotedLoadMore hasServerSeed={Boolean(meta)} />
         </HydrationBoundary>
-      </main>
+      </div>
     </div>
   );
 }
