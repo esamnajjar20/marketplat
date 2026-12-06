@@ -15,6 +15,7 @@ import { buildPaginationMeta } from '../../../shared/http/pagination';
 import { PaginatedResult } from '../../../shared/types/pagination.types';
 import { ActivityEntityType, FavoriteEntityType } from '@prisma/client';
 import { isPrismaError } from '../../../shared/db/prismaErrors';
+import { bootstrapCache } from '../../../shared/cache/bootstrapCache';
 
 // FEAT-FAVORITE-POLYMORPHIC PR1: the WIRE response of GET /favorites
 // (no ?type= param) is one of the 3 endpoints the compat-layer plan
@@ -158,6 +159,8 @@ const performToggle = async (
       // rather than surfacing a 500 for a benign race.
       if (!isPrismaError(err, 'P2025')) throw err;
     }
+    // BOOTSTRAP-CACHE-01: favorites page-1 is part of /users/me/bootstrap.
+    void bootstrapCache.invalidate(userId);
     // Gap #10: fire-and-forget, see activityService.record()'s own
     // doc comment.
     activityService.record({
@@ -176,6 +179,8 @@ const performToggle = async (
     // of a 500.
     if (!isPrismaError(err, 'P2002')) throw err;
   }
+  // BOOTSTRAP-CACHE-01: favorites page-1 is part of /users/me/bootstrap.
+  void bootstrapCache.invalidate(userId);
   activityService.record({
     userId,
     ...activityTemplates.favoriteAdded(activityEntityType, entityId, entity.title),

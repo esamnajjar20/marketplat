@@ -6,6 +6,7 @@ import { NotFoundError } from '../../../shared/errors/NotFoundError';
 import { ForbiddenError } from '../../../shared/errors/ForbiddenError';
 import { BadRequestError } from '../../../shared/errors/BadRequestError';
 import { userCache } from '../../../shared/cache/userCache';
+import { bootstrapCache } from '../../../shared/cache/bootstrapCache';
 import {
   getCachedUserProfile,
   getCachedUserProfileWithStatus,
@@ -118,6 +119,24 @@ export const usersService = {
    * single downstream outage cannot blank the whole shell.
    */
   getBootstrap: async (userId: string) => {
+    // BOOTSTRAP-CACHE-01: serve the assembled payload from the short
+    // Redis cache when present (see bootstrapCache.ts for the TTL +
+    // invalidation model). The fan-out below costs ~15-20 uncached
+    // Prisma queries and runs on every page load.
+    const cached = await bootstrapCache.get<Awaited<ReturnType<typeof compute>>>(userId);
+    if (cached) return cached;
+
+    return computeAndCache();
+
+    async function computeAndCache() {
+      const payload = await compute();
+      // Fire-and-forget: a cache write failure must never delay or fail
+      // the response (bootstrapCache.set already logs + swallows).
+      void bootstrapCache.set(userId, payload);
+      return payload;
+    }
+
+    async function compute() {
     const me = await usersService.getMe(userId);
 
     const soft = async <T>(fn: () => Promise<T>): Promise<T | null> => {
@@ -162,6 +181,7 @@ export const usersService = {
       store,
       serviceProvider,
     };
+    }
   },
 
   // UNIFIED-PROFILE: a suspended seller's ratings/verification history
