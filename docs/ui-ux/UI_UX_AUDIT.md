@@ -1,0 +1,50 @@
+# MarketPlat UI/UX Audit (2026-12-06)
+
+Scope and honesty note: this audit combines (a) live DOM measurements in a real signed-in browser session (admin account) on https://marketplat.esamnajjar6.workers.dev and (b) reading the source in `frontend/`. Anything not listed under "Verified live" was not browser-verified. Visual (pixel) review was done for ONE page only (`/saved-searches` at 390px). The rest of the live pass is automated DOM measurement, not a designer's visual review. Production build and Playwright were skipped by the owner's instruction.
+
+Baseline: `main` at f6f91de (includes #161-#172). Framework: Next.js (App Router) on Cloudflare via OpenNext, Tailwind, Radix UI, TanStack Query, RTL Arabic default (`<html lang="ar" dir="rtl">`, confirmed live).
+
+## Route inventory
+
+73 `page.tsx` files under `frontend/app` Groups: public 32 (including `/`), auth 5, protected 32 (including dynamic edit/detail routes), admin 2, offline/update 2.
+
+| Coverage | Count |
+|---|---|
+| Page routes in source | 73 |
+| Distinct URLs opened live (static + one sample id per dynamic route, plus a 404 URL) | 66 |
+| Dynamic routes NOT opened live (need specific data or are destructive/edit flows) | my-ads/[id]/edit, my-services/[id]/edit, my-store/products/[id]/edit, my-store/collections/[id], orders/[id], account/sales/[id]/receipt, service-requests/[id], requests/[id], store/[slug]/stats, reset-password (token), several admin sub-sections |
+| Auth pages (/login /register /forgot-password) | `/login` opened signed-out once; the other three redirect to /dashboard when signed in, so only source-reviewed |
+
+Viewports measured (page-level horizontal overflow, headings, landmarks, tap targets, unnamed controls): 390px on all 66 URLs; 320px on 64 of 66; 360, 375, 414, 480, 768, 1024, 1280, 1440, 1920 on 12 key routes (/, /ads, ad detail, /products, product detail, /search, /login, /dashboard, /settings, /messages, /my-store, /notifications).
+
+## Verified live
+
+- No page-level horizontal scroll at any tested width/route (0 hits across ~270 route-viewport samples).
+- `<html lang="ar" dir="rtl">` on every sampled page; skip link present; one `<main>` on layout-level pages.
+- Unknown route renders the branded 404 page (status 200 by owner decision C, with noindex).
+- Auth pages redirect signed-in users to /dashboard.
+
+## Findings
+
+Severity follows the brief (P0-P3). "Fixed" means changed in this PR and checked with tsc/eslint/vitest only; live verification needs a deploy, which was not done.
+
+| ID | Sev | Routes | Finding | Evidence | Files | Status |
+|---|---|---|---|---|---|---|
+| F-01 | P1 | /profile/[id]/followers, /profile/[id]/following | Page always shows "تعذّر تحميل المتابعين" even for an existing user with 0 followers. SSR used the browser axios client, which cannot reach the API worker from the Worker (see `serverApiAdapter.ts` header), and the catch swallowed it. API itself returns 200. | Live: anonymous curl of the page HTML contains the error text; API `GET /follows/users/<id>/followers` returns 200 `data: []`. | `app/(public)/profile/[id]/followers/page.tsx`, `.../following/page.tsx` | Fixed (uses `fetchServerApi`) |
+| F-02 | P2 | /following, /stories, /promoted, /profile/[id]/followers, /profile/[id]/following | Nested `<main>` (layout already renders `<main id="main-content">`). Screen readers see two main landmarks. | Live: `main=2` on all five. | the five page files | Fixed (`<div>`) |
+| F-03 | P2 | /saved-searches, /activity (timeline tab) | Page title and description rendered twice (shell header plus in-content header). | Live screenshot at 390px (`assets-before-saved-searches-390.png`), DOM shows two visible h1. | `components/profile/SavedSearchesList.tsx`, `components/profile/ActivityTabsHub.tsx` | Fixed (removed in-content duplicate) |
+| F-04 | P2 | /notifications, /settings | Two `h1` per page (shell header plus an in-content one). | Live DOM: h1=2. | `components/notifications/NotificationsPage.tsx`, `components/settings/SettingsTabsHub.tsx` | Fixed (in-content ones are `h2`). Visual repeat of the word "الإشعارات" in the summary card remains (P3). |
+| F-05 | P1 | all pages, mobile | Three floating layers stack on small screens: "update available" banner at top, install prompt above the bottom nav, plus the admin DevTools button. On 390px they cover roughly a quarter of the viewport and overlap content/header. (DevTools is admin-only and intentional.) | Live screenshot 390x844 on /saved-searches. | `components/pwa/*` | Open |
+| F-06 | P2 | breadcrumbs (ad/service/product detail), footer links (Privacy/Terms), "view all" links on /search, /promoted, saved-payments back link | Interactive targets smaller than 24x24 CSS px (WCAG 2.2 SC 2.5.8). | Live measurement, `small` count 4-7 per page; /my-services has 21 (checkboxes and links). | footer/breadcrumb components, `app/(protected)/my-services` | Open |
+| F-07 | P2 | /sellers/[id] (error state), /shared (empty state), /messages/[id] | No `h1` on the page. | Live: h1=0. | page/client components | Open |
+| F-08 | P3 | /products/[id] | Two `h1` elements with the same product name in the DOM (lines 122 and 166 of `ProductDetail.tsx`), probably a mobile and a desktop variant. Not checked whether one is hidden with `display:none` (hidden ones are ignored by screen readers). | Source plus live DOM count. | `components/stores/ProductDetail.tsx` | Open, unverified |
+| F-09 | P3 | /sellers/[user id], /service-providers/[user id] | A user profile id opened under these routes shows an error / 404. Probably the routes expect a different id type (store/provider id), so this may be correct. | Live. | n/a | Needs owner confirmation |
+
+### Checked and NOT defects (false positives from the automated pass)
+
+- Links/buttons reported as "no accessible name" on /notifications, /my-services and the home page: the content is inside `content-visibility` containers, so `innerText` was empty. Source shows visible text (for example "تعليم كمقروء"). Not a defect.
+- `select` elements reported as unlabeled on /complete-profile, /settings, /my-services/new, /my-store/products/new: these are the hidden form-bridge `select` elements Radix renders. The visible triggers have `FormField` labels with matching `htmlFor`/`id` (checked in `ProfileSettingsForm.tsx`).
+
+## Not audited (be explicit)
+
+Keyboard-only traversal, focus-ring contrast, color contrast ratios, screen reader output, dialogs/drawers/image viewer behavior, form submission and validation flows, filters/sorting/pagination behavior, admin sub-pages, dark mode, English/LTR mode, low-end device and slow network behavior, and pixel-level visual review of all pages except one. These remain open work, listed in the plan.
