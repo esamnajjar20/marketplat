@@ -12,7 +12,7 @@
  */
 import { apiClient } from './client';
 import { buildFilterParams, type FilterPatch } from '../../shared/filters';
-import type { AxiosRequestConfig } from 'axios';
+import type { ApiRequestConfig } from '@/api/client';
 import { unwrapPaginated } from '@/lib/apiPagination';
 import { OFFLINE_OP_ID_HEADER } from '@/lib/offlineOperationId';
 import type {
@@ -28,7 +28,7 @@ import { uploadImagesDirect } from './direct-upload';
 
 export const adsApi = {
   /** GET /ads — paginated + filtered list */
-  getAll: (params?: AdSearchParams, config?: AxiosRequestConfig) =>
+  getAll: (params?: AdSearchParams, config?: ApiRequestConfig) =>
     apiClient
       .get<ApiResponse<AdListItem[]>>('/ads', { ...config, params: params ? buildFilterParams({ ...params } as FilterPatch, { profile: 'adsBrowse' }) : undefined })
       .then((r) => unwrapPaginated<AdListItem>(r)),
@@ -38,13 +38,13 @@ export const adsApi = {
    * FIX API-02: uses 'q' as the required search term (backend searchAdsSchema).
    * Spread AdSearchQuery so sortBy/sortOrder/city/etc are also sent.
    */
-  searchAds: (params: AdSearchQuery, config?: AxiosRequestConfig) =>
+  searchAds: (params: AdSearchQuery, config?: ApiRequestConfig) =>
     apiClient
       .get<ApiResponse<AdListItem[]>>('/ads/search', { ...config, params: buildFilterParams({ ...params } as FilterPatch, { profile: 'adsBrowse' }) })
       .then((r) => unwrapPaginated<AdListItem>(r)),
 
   /** GET /ads/:id — full detail */
-  getById: (id: string, config?: AxiosRequestConfig) =>
+  getById: (id: string, config?: ApiRequestConfig) =>
     (config ? apiClient.get<ApiResponse<Ad>>(`/ads/${id}`, config) : apiClient.get<ApiResponse<Ad>>(`/ads/${id}`)),
 
   /**
@@ -58,14 +58,14 @@ export const adsApi = {
    * bare array, silently falling through to `[]` every time — the
    * "related ads" section was empty on every single ad detail page.
    */
-  getRelated: (id: string, config?: AxiosRequestConfig) =>
+  getRelated: (id: string, config?: ApiRequestConfig) =>
     (config ? apiClient.get<ApiResponse<AdListItem[]>>(`/ads/${id}/related`, config) : apiClient.get<ApiResponse<AdListItem[]>>(`/ads/${id}/related`)),
 
   /**
    * GET /ads/me — current user's ads.
    * FIX C-06: was '/ads/my' — correct endpoint is '/ads/me'.
    */
-  getMyAds: (params?: Pick<AdSearchParams, 'page' | 'limit' | 'status'>, config?: AxiosRequestConfig) =>
+  getMyAds: (params?: Pick<AdSearchParams, 'page' | 'limit' | 'status'>, config?: ApiRequestConfig) =>
     apiClient
       .get<ApiResponse<AdListItem[]>>('/ads/me', { ...config, params: params ? buildFilterParams({ ...params } as FilterPatch, { profile: 'myAds' }) : undefined })
       .then((r) => unwrapPaginated<AdListItem>(r)),
@@ -75,7 +75,7 @@ export const adsApi = {
    * (active/sold ads, total views, favorites count). Not paginated —
    * bare object response, no unwrapPaginated needed.
    */
-  getMyStats: (config?: AxiosRequestConfig) =>
+  getMyStats: (config?: ApiRequestConfig) =>
     apiClient.get<ApiResponse<{
       activeAds: number;
       soldAds: number;

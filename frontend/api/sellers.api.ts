@@ -5,7 +5,7 @@
  */
 import { apiClient } from './client';
 import { buildFilterParams, type FilterPatch } from '../../shared/filters';
-import type { AxiosRequestConfig } from 'axios';
+import type { ApiRequestConfig } from '@/api/client';
 import { unwrapPaginated } from '@/lib/apiPagination';
 import type { ApiResponse } from '@/types/api.types';
 import type {
@@ -24,7 +24,7 @@ export const sellersApi = {
     apiClient.post<ApiResponse<SellerProfile>>('/sellers/me/profile', payload),
 
   /** GET /sellers/me/profile — the caller's own seller profile. 404 if none yet. */
-  getMyProfile: (config?: AxiosRequestConfig) =>
+  getMyProfile: (config?: ApiRequestConfig) =>
     (config ? apiClient.get<ApiResponse<SellerProfile>>('/sellers/me/profile', config) : apiClient.get<ApiResponse<SellerProfile>>('/sellers/me/profile')),
 
   /** PATCH /sellers/me/profile — update displayName / bio / avatarUrl. */
@@ -32,7 +32,7 @@ export const sellersApi = {
     apiClient.patch<ApiResponse<SellerProfile>>('/sellers/me/profile', payload),
 
   /** GET /sellers/me/attention — lightweight dashboard task counters. */
-  getMyAttention: (config?: AxiosRequestConfig) =>
+  getMyAttention: (config?: ApiRequestConfig) =>
     (config ? apiClient.get<ApiResponse<SellerAttention>>('/sellers/me/attention', config) : apiClient.get<ApiResponse<SellerAttention>>('/sellers/me/attention')),
 
   /** POST /sellers/me/profile/verification-request — moves the
@@ -42,7 +42,7 @@ export const sellersApi = {
     apiClient.post<ApiResponse<SellerProfile>>('/sellers/me/profile/verification-request'),
 
   /** GET /sellers/:id — public seller page, no authentication required. */
-  getById: (id: string, config?: AxiosRequestConfig) =>
+  getById: (id: string, config?: ApiRequestConfig) =>
     (config ? apiClient.get<ApiResponse<SellerProfileWithAds>>(`/sellers/${id}`, config) : apiClient.get<ApiResponse<SellerProfileWithAds>>(`/sellers/${id}`)),
 
   /** POST /sellers/:id/ratings — rate a seller (requires login). */
@@ -50,7 +50,7 @@ export const sellersApi = {
     apiClient.post<ApiResponse<null>>(`/sellers/${sellerProfileId}/ratings`, payload),
 
   /** GET /sellers/:id/ratings — paginated, public. Same unwrapPaginated shape as serviceReviewsApi.getForSeller/storeReviewsApi's own. */
-  getRatings: (sellerProfileId: string, params?: { page?: number; limit?: number }, config?: AxiosRequestConfig) =>
+  getRatings: (sellerProfileId: string, params?: { page?: number; limit?: number }, config?: ApiRequestConfig) =>
     apiClient
       .get<ApiResponse<SellerRating[]>>(`/sellers/${sellerProfileId}/ratings`, { ...config, params: params ? buildFilterParams({ ...params } as FilterPatch, { profile: 'sellerRatings' }) : undefined })
       .then((r) => unwrapPaginated<SellerRating>(r)),

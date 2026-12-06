@@ -11,7 +11,7 @@
 import { apiClient } from './client';
 import { buildFilterParams, type FilterPatch } from '../../shared/filters';
 import type { ApiResponse, PaginationMeta } from '@/types/api.types';
-import type { AxiosRequestConfig } from 'axios';
+import type { ApiRequestConfig } from '@/api/client';
 import { unwrapPaginated } from '@/lib/apiPagination';
 import type {
   ServiceProviderDetails,
@@ -48,7 +48,7 @@ export const serviceProvidersApi = {
    * paginated. Same unwrapPaginated convention as storesApi.getAll/
    * productsApi.getAll. city optional — omitted means general/unfiltered.
    */
-  getAll: (params?: ServiceProvidersQuery, config?: AxiosRequestConfig) =>
+  getAll: (params?: ServiceProvidersQuery, config?: ApiRequestConfig) =>
     apiClient
       .get<ApiResponse<PublicServiceProviderSummary[]>>('/service-providers', { ...config, params: params ? buildFilterParams({ ...params } as FilterPatch, { profile: 'serviceProviders' }) : undefined })
       .then((r) => unwrapPaginated<PublicServiceProviderSummary>(r)),
@@ -58,7 +58,7 @@ export const serviceProvidersApi = {
     apiClient.post<ApiResponse<ServiceProviderDetails>>('/service-providers/me', payload),
 
   /** GET /service-providers/me — the caller's own provider profile. 404 if none yet. */
-  getMyProvider: (config?: AxiosRequestConfig) =>
+  getMyProvider: (config?: ApiRequestConfig) =>
     apiClient.get<ApiResponse<ServiceProviderDetails>>('/service-providers/me', config),
 
   /** PATCH /service-providers/me — partial update, including availabilityStatus. */
@@ -66,7 +66,7 @@ export const serviceProvidersApi = {
     apiClient.patch<ApiResponse<ServiceProviderDetails>>('/service-providers/me', payload),
 
   /** GET /service-providers/me/service-types — provider-specific dynamic fields by service type. */
-  getMyServiceTypeProfiles: (config?: AxiosRequestConfig) =>
+  getMyServiceTypeProfiles: (config?: ApiRequestConfig) =>
     apiClient.get<ApiResponse<ServiceProviderServiceTypeProfile[]>>('/service-providers/me/service-types', config),
 
   /** PATCH /service-providers/me/service-types/:serviceTypeId — update provider attributes for one service type. */
@@ -77,14 +77,14 @@ export const serviceProvidersApi = {
    * GET /service-providers/me/dashboard — combines the owner analytics and
    * visible own-listings page. Provider identity comes from auth bootstrap.
    */
-  getMyDashboard: (params: ServiceProviderDashboardParams, config?: AxiosRequestConfig) =>
+  getMyDashboard: (params: ServiceProviderDashboardParams, config?: ApiRequestConfig) =>
     apiClient.get<ApiResponse<ServiceProviderDashboardData>>('/service-providers/me/dashboard', {
       ...config,
       params: buildFilterParams({ ...params } as FilterPatch, { profile: 'providerDashboard' }),
     }),
 
   /** GET /service-providers/me/analytics — owner-only dashboard. */
-  getMyAnalytics: (period: '7d' | '30d' | 'all' = 'all', config?: AxiosRequestConfig) =>
+  getMyAnalytics: (period: '7d' | '30d' | 'all' = 'all', config?: ApiRequestConfig) =>
     apiClient.get<ApiResponse<ServiceProviderAnalytics>>('/service-providers/me/analytics', {
       ...config,
       params: buildFilterParams({ period }, { profile: 'providerAnalytics' }),
@@ -99,11 +99,11 @@ export const serviceProvidersApi = {
   },
 
   /** GET /service-providers/:id — public provider page, no auth required. */
-  getById: (id: string, config?: AxiosRequestConfig) =>
+  getById: (id: string, config?: ApiRequestConfig) =>
     apiClient.get<ApiResponse<ServiceProviderPublic>>(`/service-providers/${id}`, config),
 
   /** GET /service-providers/nearby — Haversine search around a lat/lng pin. */
-  getNearby: (params: NearbyServiceProvidersParams, config?: AxiosRequestConfig) =>
+  getNearby: (params: NearbyServiceProvidersParams, config?: ApiRequestConfig) =>
     apiClient
       .get<ApiResponse<NearbyServiceProviderRow[]>>('/service-providers/nearby', { ...config, params: buildFilterParams({ ...params } as FilterPatch, { profile: 'serviceProvidersNearby' }) })
       .then((r) => unwrapPaginated<NearbyServiceProviderRow>(r)),

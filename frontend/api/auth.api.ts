@@ -11,7 +11,7 @@
  * about the current state of both sides.
  */
 import { apiClient } from './client';
-import type { AxiosRequestConfig } from 'axios';
+import type { ApiRequestConfig } from '@/api/client';
 import type {
   LoginPayload,
   RegisterPayload,
@@ -39,7 +39,7 @@ export const authApi = {
    * Backend returns { tokens, csrfToken } only — no user.
    * Response: { success, message, data: { tokens: { accessToken }, csrfToken } }
    *
-   * accepts an optional AxiosRequestConfig so callers (e.g.
+   * accepts an optional ApiRequestConfig so callers (e.g.
    * AuthHydrationProvider) can pass an AbortSignal that actually cancels
    * the request, instead of a dead timeout that never aborted anything.
    *
@@ -49,14 +49,14 @@ export const authApi = {
    * request body. There is no longer any refreshToken value in frontend
    * JS at all to pass here.
    */
-  refresh: (config?: AxiosRequestConfig, opts?: { bootstrap?: boolean }) =>
+  refresh: (config?: ApiRequestConfig, opts?: { bootstrap?: boolean }) =>
     apiClient.post<ApiResponse<RefreshResponseData>>(
       opts?.bootstrap ? '/auth/refresh?bootstrap=1' : '/auth/refresh',
       undefined,
       config,
     ),
 
-  getSessions: (config?: AxiosRequestConfig) =>
+  getSessions: (config?: ApiRequestConfig) =>
     (config ? apiClient.get<ApiResponse<SessionInfo[]>>('/auth/sessions', config) : apiClient.get<ApiResponse<SessionInfo[]>>('/auth/sessions')),
 
   revokeSession: (sessionId: string) =>

@@ -1,95 +1,83 @@
 /**
  * __tests__/unit/lib/serverApiAdapter.test.ts
+ *
+ * AXIOS-FETCH-02: the adapter is now axios-free. Contract: returns a
+ * TransportResponse when the request goes through the API_WORKER service
+ * binding, or null when the caller should use the normal transport
+ * (non-production, credentialed, non-GET, no /api/v1/ marker, no CF
+ * context). Throws HttpError(ERR_NETWORK) when a Cloudflare context has
+ * no usable binding — never hops Worker→Worker over workers.dev.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { AxiosError, type InternalAxiosRequestConfig } from 'axios';
+import { HttpError } from '@/lib/httpTransport';
 
-const fallbackAdapter = vi.hoisted(() => vi.fn());
 const getCloudflareContext = vi.hoisted(() => vi.fn());
 const stripIdentityHeaders = vi.hoisted(() => vi.fn((h: Headers) => h));
 
-vi.mock('axios', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('axios')>();
-  return {
-    ...actual,
-    default: {
-      ...actual.default,
-      getAdapter: vi.fn(() => fallbackAdapter),
-      getUri: vi.fn((config: { url?: string }) => config.url ?? ''),
-    },
-  };
-});
 vi.mock('@opennextjs/cloudflare', () => ({ getCloudflareContext }));
 vi.mock('@/lib/edgeProxy', () => ({ stripIdentityHeaders }));
 
-import { serverApiAdapter } from '@/lib/serverApiAdapter';
+import { dispatchViaApiWorker } from '@/lib/serverApiAdapter';
 
-const cfg = (over: Partial<InternalAxiosRequestConfig> = {}): InternalAxiosRequestConfig =>
-  ({
-    url: 'https://marketplat-api.workers.dev/api/v1/users/9?x=1',
-    method: 'get',
-    headers: { get: () => null },
-    ...over,
-  }) as unknown as InternalAxiosRequestConfig;
+const BASE = 'https://marketplat-api.workers.dev/api/v1';
 
-describe('serverApiAdapter', () => {
+const cfg = (over: Record<string, unknown> = {}) => ({
+  url: `${BASE}/users/9?x=1`,
+  method: 'get',
+  ...over,
+});
+
+describe('dispatchViaApiWorker', () => {
   const originalEnv = process.env.NODE_ENV;
 
   beforeEach(() => {
     vi.clearAllMocks();
-    fallbackAdapter.mockResolvedValue({ data: 'fallback' });
   });
   afterEach(() => {
     process.env.NODE_ENV = originalEnv;
   });
 
-  it('uses the normal axios adapter outside production', async () => {
+  it('returns null outside production', async () => {
     process.env.NODE_ENV = 'development';
-    const config = cfg();
-    await serverApiAdapter(config);
-    expect(fallbackAdapter).toHaveBeenCalledWith(config);
+    expect(await dispatchViaApiWorker(cfg(), BASE)).toBeNull();
   });
 
-  it('keeps credentialed requests on the normal path even in production', async () => {
+  it('returns null for credentialed requests even in production', async () => {
     process.env.NODE_ENV = 'production';
     getCloudflareContext.mockReturnValue({ env: { API_WORKER: { fetch: vi.fn() } } });
-    const config = cfg({ headers: { get: (k: string) => (k === 'Authorization' ? 'Bearer x' : null) } });
-    await serverApiAdapter(config as never);
-    expect(fallbackAdapter).toHaveBeenCalled();
+    expect(
+      await dispatchViaApiWorker(cfg({ headers: { Authorization: 'Bearer x' } }), BASE),
+    ).toBeNull();
+    expect(
+      await dispatchViaApiWorker(cfg({ headers: { cookie: 'app_has_session=1' } }), BASE),
+    ).toBeNull();
   });
 
-  it('keeps non-GET methods on the normal path', async () => {
+  it('returns null for non-GET methods', async () => {
     process.env.NODE_ENV = 'production';
-    const config = cfg({ method: 'post' });
-    await serverApiAdapter(config);
-    expect(fallbackAdapter).toHaveBeenCalled();
+    expect(await dispatchViaApiWorker(cfg({ method: 'post' }), BASE)).toBeNull();
   });
 
-  it('falls back when the URL has no /api/v1/ marker', async () => {
+  it('returns null when the URL has no /api/v1/ marker', async () => {
     process.env.NODE_ENV = 'production';
-    const config = cfg({ url: 'https://example.com/health' });
-    await serverApiAdapter(config);
-    expect(fallbackAdapter).toHaveBeenCalled();
+    expect(await dispatchViaApiWorker(cfg({ url: 'https://example.com/health' }), BASE)).toBeNull();
   });
 
-  it('falls back when no Cloudflare request context exists (plain Node deploy)', async () => {
+  it('returns null when no Cloudflare request context exists (plain Node deploy)', async () => {
     process.env.NODE_ENV = 'production';
     getCloudflareContext.mockImplementation(() => {
       throw new Error('no context');
     });
-    const config = cfg();
-    await serverApiAdapter(config);
-    expect(fallbackAdapter).toHaveBeenCalled();
+    expect(await dispatchViaApiWorker(cfg(), BASE)).toBeNull();
   });
 
   it('throws ERR_NETWORK when the binding is missing inside Cloudflare (never hops to workers.dev)', async () => {
     process.env.NODE_ENV = 'production';
     getCloudflareContext.mockReturnValue({ env: {} });
-    await expect(serverApiAdapter(cfg())).rejects.toMatchObject({
-      code: AxiosError.ERR_NETWORK,
+    await expect(dispatchViaApiWorker(cfg(), BASE)).rejects.toMatchObject({
+      code: 'ERR_NETWORK',
       message: expect.stringContaining('API_WORKER'),
     });
-    expect(fallbackAdapter).not.toHaveBeenCalled();
   });
 
   it('proxies anonymous GETs through the service binding and parses JSON', async () => {
@@ -99,9 +87,9 @@ describe('serverApiAdapter', () => {
     );
     getCloudflareContext.mockReturnValue({ env: { API_WORKER: { fetch: fetchMock } } });
 
-    const res = await serverApiAdapter(cfg());
-    expect(res.data).toEqual({ id: 9 });
-    expect(res.status).toBe(200);
+    const res = await dispatchViaApiWorker(cfg(), BASE);
+    expect(res?.data).toEqual({ id: 9 });
+    expect(res?.status).toBe(200);
 
     const request = fetchMock.mock.calls[0]![0] as Request;
     expect(request.url).toBe('https://api/api/v1/users/9?x=1');
@@ -109,20 +97,20 @@ describe('serverApiAdapter', () => {
     expect(request.redirect).toBe('manual');
   });
 
-  it('keeps non-JSON bodies as raw text and honors validateStatus', async () => {
+  it('keeps non-JSON bodies as raw text', async () => {
     process.env.NODE_ENV = 'production';
     const fetchMock = vi.fn().mockResolvedValue(new Response('plain ok', { status: 200 }));
     getCloudflareContext.mockReturnValue({ env: { API_WORKER: { fetch: fetchMock } } });
-    const res = await serverApiAdapter(cfg());
-    expect(res.data).toBe('plain ok');
+    const res = await dispatchViaApiWorker(cfg(), BASE);
+    expect(res?.data).toBe('plain ok');
   });
 
-  it('rejects with AxiosError on a binding error status, including its response', async () => {
+  it('rejects with HttpError on a binding error status, including its response', async () => {
     process.env.NODE_ENV = 'production';
     const fetchMock = vi.fn().mockResolvedValue(new Response('{"e":1}', { status: 500 }));
     getCloudflareContext.mockReturnValue({ env: { API_WORKER: { fetch: fetchMock } } });
-    await expect(serverApiAdapter(cfg())).rejects.toMatchObject({
-      code: AxiosError.ERR_BAD_RESPONSE,
+    await expect(dispatchViaApiWorker(cfg(), BASE)).rejects.toMatchObject({
+      code: 'ERR_BAD_RESPONSE',
       response: expect.objectContaining({ status: 500, data: { e: 1 } }),
     });
   });
@@ -131,9 +119,11 @@ describe('serverApiAdapter', () => {
     process.env.NODE_ENV = 'production';
     const fetchMock = vi.fn().mockRejectedValue(new Error('binding down'));
     getCloudflareContext.mockReturnValue({ env: { API_WORKER: { fetch: fetchMock } } });
-    await expect(serverApiAdapter(cfg())).rejects.toMatchObject({
-      code: AxiosError.ERR_NETWORK,
+    await expect(dispatchViaApiWorker(cfg(), BASE)).rejects.toMatchObject({
+      code: 'ERR_NETWORK',
       message: expect.stringContaining('request failed'),
     });
+    const error = await dispatchViaApiWorker(cfg(), BASE).catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(HttpError);
   });
 });

@@ -24,7 +24,7 @@
  * or component needs to change — only the api/*.ts call sites that
  * fetch a paginated list.
  */
-import type { AxiosResponse } from 'axios';
+import type { ApiResponseWithConfig } from '@/api/client';
 import type { ApiResponse, PaginationMeta } from '@/types/api.types';
 
 const EMPTY_PAGINATION: PaginationMeta = {
@@ -32,8 +32,8 @@ const EMPTY_PAGINATION: PaginationMeta = {
 };
 
 export function unwrapPaginated<T>(
-  response: AxiosResponse<ApiResponse<T[]>>,
-): AxiosResponse<ApiResponse<{ items: T[]; meta: PaginationMeta }>> {
+  response: ApiResponseWithConfig<ApiResponse<T[]>>,
+): ApiResponseWithConfig<ApiResponse<{ items: T[]; meta: PaginationMeta }>> {
   // The backend always builds a full PaginationMeta via buildPaginationMeta()
   // for every real successful list response — meta.pagination missing
   // entirely only happens on a malformed/error response. Falling back to
@@ -66,7 +66,7 @@ export function unwrapPaginated<T>(
  * proceeding with `undefined`) in the one real edge case where a caller
  * misuses this on a response that legitimately can lack `data`.
  */
-export function unwrapData<T>(response: AxiosResponse<ApiResponse<T>>): T {
+export function unwrapData<T>(response: ApiResponseWithConfig<ApiResponse<T>>): T {
   if (response.data.data === undefined) {
     throw new Error(response.data.message || 'Unexpected empty response');
   }

@@ -16,7 +16,7 @@
  */
 import { apiClient } from './client';
 import { buildFilterParams, type FilterPatch } from '../../shared/filters';
-import type { AxiosRequestConfig } from 'axios';
+import type { ApiRequestConfig } from '@/api/client';
 import type { AdListItem } from '@/types/ad.types';
 import type { ProductWithStore } from '@/types/product.types';
 import type { ServiceListingWithProvider, ServiceProviderDetails } from '@/types/service.types';
@@ -86,34 +86,34 @@ export interface MixedRecommendations {
 }
 
 export const recommendationsApi = {
-  getRecommendations: (params?: GetRecommendationsParams, config?: AxiosRequestConfig) =>
+  getRecommendations: (params?: GetRecommendationsParams, config?: ApiRequestConfig) =>
     apiClient.get<ApiResponse<AdListItem[]>>('/recommendations', { ...config, params: params ? buildFilterParams({ ...params } as FilterPatch, { profile: 'recommendations' }) : undefined }),
 
-  getProductRecommendations: (params?: GetProductRecommendationsParams, config?: AxiosRequestConfig) =>
+  getProductRecommendations: (params?: GetProductRecommendationsParams, config?: ApiRequestConfig) =>
     apiClient.get<ApiResponse<ProductWithStore[]>>('/recommendations', {
       ...config,
       params: buildFilterParams({ ...params, type: 'product' } as FilterPatch, { profile: 'recommendations' }),
     }),
 
-  getServiceRecommendations: (params?: GetServiceRecommendationsParams, config?: AxiosRequestConfig) =>
+  getServiceRecommendations: (params?: GetServiceRecommendationsParams, config?: ApiRequestConfig) =>
     apiClient.get<ApiResponse<ServiceListingWithProvider[]>>('/recommendations', {
       ...config,
       params: buildFilterParams({ ...params, type: 'service' } as FilterPatch, { profile: 'recommendations' }),
     }),
 
-  getStoreRecommendations: (params?: GetStoreRecommendationsParams, config?: AxiosRequestConfig) =>
+  getStoreRecommendations: (params?: GetStoreRecommendationsParams, config?: ApiRequestConfig) =>
     apiClient.get<ApiResponse<StoreWithSeller[]>>('/recommendations', {
       ...config,
       params: buildFilterParams({ ...params, type: 'store' } as FilterPatch, { profile: 'recommendations' }),
     }),
 
-  getProviderRecommendations: (params?: GetProviderRecommendationsParams, config?: AxiosRequestConfig) =>
+  getProviderRecommendations: (params?: GetProviderRecommendationsParams, config?: ApiRequestConfig) =>
     apiClient.get<ApiResponse<ServiceProviderDetails[]>>('/recommendations', {
       ...config,
       params: buildFilterParams({ ...params, type: 'provider' } as FilterPatch, { profile: 'recommendations' }),
     }),
 
-  getMixedRecommendations: (params?: GetMixedRecommendationsParams, config?: AxiosRequestConfig) =>
+  getMixedRecommendations: (params?: GetMixedRecommendationsParams, config?: ApiRequestConfig) =>
     apiClient.get<ApiResponse<MixedRecommendations>>('/recommendations', {
       ...config,
       params: buildFilterParams({ ...params, type: 'mixed' } as FilterPatch, { profile: 'recommendations' }),

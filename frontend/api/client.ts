@@ -33,17 +33,21 @@
 import { recordRequestFailure, recordRequestTiming, recordRequestSuccess } from '@/lib/connectionQuality';
 import { getNetworkPolicy } from '@/lib/networkPolicy';
 import { computeUploadTimeoutMs, formDataFileBytes } from '@/lib/uploadTimeout';
-import axios, {
-  AxiosError,
-  CanceledError,
-  type AxiosInstance,
-  type AxiosRequestConfig,
-  type InternalAxiosRequestConfig,
-} from 'axios';
+// AXIOS-FETCH-02: the transport is now lib/httpTransport.ts (fetch) with an
+// axios-compatible facade. HttpError carries the axios markers the app
+// checks (isAxiosError, response.{status,data,headers}, __CANCEL__).
+import {
+  createHttpTransport,
+  buildUrl,
+  HttpError,
+  isTransportCancel,
+  type TransportConfig,
+  type TransportResponse,
+} from '@/lib/httpTransport';
 import { useAuthStore }  from '@/store/auth.store';
 import { parseApiError } from '@/lib/errorParser';
 import { API_BASE_URL }  from '@/lib/constants';
-import { serverApiAdapter } from '@/lib/serverApiAdapter';
+import { dispatchViaApiWorker } from '@/lib/serverApiAdapter';
 import { setCookie, deleteCookie, cookieMaxAgeFromExpiresIn, SESSION_HINT_COOKIE_MAX_AGE } from '@/lib/cookies';
 import { getCsrfToken } from '@/lib/csrf';
 import { isDefiniteSessionRejection } from '@/lib/authRestoreError';
@@ -74,7 +78,7 @@ export type BatchGetRequest = {
 
 const NETWORK_RETRY_MARKER = '_networkRetryCount';
 
-function parseForRequest(error: unknown, config?: InternalAxiosRequestConfig & { [NETWORK_RETRY_MARKER]?: number }) {
+function parseForRequest(error: unknown, config?: ApiRequestConfig) {
   const parsed = parseApiError(error);
   const retryCount = Number(config?.[NETWORK_RETRY_MARKER] ?? 0);
   return retryCount > 0 ? { ...parsed, networkRetryCount: retryCount } : parsed;
@@ -102,21 +106,88 @@ export type BatchGetResponse<T = unknown> = {
   status: number;
 };
 
-type ApiClientWithBatchGet = AxiosInstance & {
+type ApiClientWithBatchGet = ApiClientFacade & {
   batchGet<T = unknown>(requests: BatchGetRequest[]): Promise<BatchGetResponse<T>[]>;
 };
 
-export const apiClient = axios.create({
-  baseURL:         API_BASE_URL,
-  withCredentials: true,
-  headers:         { 'Content-Type': 'application/json' },
-}) as ApiClientWithBatchGet;
+/**
+ * AXIOS-FETCH-02: axios-style config carried through the pipeline. The
+ * request/response interceptor bodies below mutate and replay this object
+ * exactly as they did under axios — plain headers, no AxiosHeaders.
+ */
+export type ApiRequestConfig = Omit<TransportConfig, 'url' | 'headers'> & {
+  url?: string;
+  headers?: Record<string, string | undefined>;
+  _retry?: boolean;
+  skipServerErrorRetry?: boolean;
+  metadata?: { start: number };
+  [NETWORK_RETRY_MARKER]?: number;
+  __sessionCleanupVersion?: number;
+  __sessionUserId?: string | null;
+  __sessionAbortCleanup?: () => void;
+  /** Test seam (axios adapter parity): observe/replace the post-interceptor
+   * dispatch. Unit tests in __tests__/unit/api/client.test.ts use it to
+   * capture the prepared config (timeouts, FormData header handling). */
+  adapter?: (config: ApiRequestConfig) => Promise<TransportResponse>;
+};
 
-// FIX SSR-BINDING-01: on the server (Cloudflare Worker SSR) route public GETs
-// through the API_WORKER Service Binding; see lib/serverApiAdapter.ts.
-if (typeof window === 'undefined') {
-  apiClient.defaults.adapter = serverApiAdapter;
+export type ApiResponseWithConfig<T = any> = Omit<TransportResponse<T>, 'config'> & { config: ApiRequestConfig };
+
+type ApiClientFacade = {
+  <T = any>(config: ApiRequestConfig): Promise<ApiResponseWithConfig<T>>;
+  request<T = any>(config: ApiRequestConfig): Promise<ApiResponseWithConfig<T>>;
+  get<T = any>(url: string, config?: Partial<ApiRequestConfig>): Promise<ApiResponseWithConfig<T>>;
+  delete<T = any>(url: string, config?: Partial<ApiRequestConfig>): Promise<ApiResponseWithConfig<T>>;
+  post<T = any>(url: string, data?: unknown, config?: Partial<ApiRequestConfig>): Promise<ApiResponseWithConfig<T>>;
+  put<T = any>(url: string, data?: unknown, config?: Partial<ApiRequestConfig>): Promise<ApiResponseWithConfig<T>>;
+  patch<T = any>(url: string, data?: unknown, config?: Partial<ApiRequestConfig>): Promise<ApiResponseWithConfig<T>>;
+  getUri(config: ApiRequestConfig): string;
+};
+
+const transport = createHttpTransport(API_BASE_URL);
+
+/** FIX SSR-BINDING-01: on the server, route anonymous GETs through the
+ * API_WORKER Service Binding; everything else uses the fetch transport. */
+async function dispatchRaw(config: ApiRequestConfig): Promise<TransportResponse> {
+  if (config.adapter) return config.adapter(config);
+  if (typeof window === 'undefined') {
+    const viaBinding = await dispatchViaApiWorker(config as TransportConfig, API_BASE_URL);
+    if (viaBinding) return viaBinding;
+  }
+  return transport.request(config as TransportConfig);
 }
+
+/** The full pipeline: request interceptor -> dispatch -> response handlers.
+ * Replays (`apiClient(original)` inside the 401/refresh flow) re-enter here,
+ * re-running the request interceptor exactly as axios re-ran its request
+ * interceptors on a re-dispatched config. */
+async function dispatchWithInterceptors<T>(config: ApiRequestConfig): Promise<ApiResponseWithConfig<T>> {
+  const prepared = prepareRequest(config);
+  try {
+    const response = await dispatchRaw(prepared);
+    return handleFulfilled({ ...response, config: prepared }) as Promise<ApiResponseWithConfig<T>>;
+  } catch (error) {
+    return handleRejected(error as HttpError, prepared) as unknown as Promise<ApiResponseWithConfig<T>>;
+  }
+}
+
+export const apiClient = Object.assign(
+  <T,>(config: ApiRequestConfig) => dispatchWithInterceptors<T>(config),
+  {
+    request: <T,>(config: ApiRequestConfig) => dispatchWithInterceptors<T>(config),
+    get: <T,>(url: string, config: Partial<ApiRequestConfig> = {}) =>
+      dispatchWithInterceptors<T>({ ...config, headers: { ...(config.headers ?? {}) }, url, method: 'get' }),
+    delete: <T,>(url: string, config: Partial<ApiRequestConfig> = {}) =>
+      dispatchWithInterceptors<T>({ ...config, headers: { ...(config.headers ?? {}) }, url, method: 'delete' }),
+    post: <T,>(url: string, data?: unknown, config: Partial<ApiRequestConfig> = {}) =>
+      dispatchWithInterceptors<T>({ ...config, headers: { ...(config.headers ?? {}) }, url, method: 'post', data }),
+    put: <T,>(url: string, data?: unknown, config: Partial<ApiRequestConfig> = {}) =>
+      dispatchWithInterceptors<T>({ ...config, headers: { ...(config.headers ?? {}) }, url, method: 'put', data }),
+    patch: <T,>(url: string, data?: unknown, config: Partial<ApiRequestConfig> = {}) =>
+      dispatchWithInterceptors<T>({ ...config, headers: { ...(config.headers ?? {}) }, url, method: 'patch', data }),
+    getUri: (config: ApiRequestConfig) => buildUrl(API_BASE_URL, config.url ?? '', config.params),
+  },
+) as ApiClientWithBatchGet;
 
 const SAFE_METHODS = new Set(['get', 'head', 'options']);
 
@@ -124,13 +195,9 @@ const inflightGetRequests = new Map<string, Promise<unknown>>();
 
 // Capture the session boundary at dispatch time. Late responses from a prior
 // login/logout cycle must never be consumed by the current UI or trigger refresh.
-type SessionBoundConfig = AxiosRequestConfig & {
-  __sessionCleanupVersion?: number;
-  __sessionUserId?: string | null;
-  __sessionAbortCleanup?: () => void;
-};
+type SessionBoundConfig = ApiRequestConfig;
 
-function isStaleSessionRequest(config?: AxiosRequestConfig): boolean {
+function isStaleSessionRequest(config?: ApiRequestConfig): boolean {
   if (!config) return false;
   const bound = config as SessionBoundConfig;
   if (typeof bound.__sessionCleanupVersion === 'number' &&
@@ -140,7 +207,7 @@ function isStaleSessionRequest(config?: AxiosRequestConfig): boolean {
   return false;
 }
 
-function releaseSessionRequest(config?: AxiosRequestConfig): void {
+function releaseSessionRequest(config?: ApiRequestConfig): void {
   const bound = config as SessionBoundConfig | undefined;
   bound?.__sessionAbortCleanup?.();
   if (bound) bound.__sessionAbortCleanup = undefined;
@@ -159,13 +226,13 @@ function stableValue(value: unknown): unknown {
   return value;
 }
 
-function getDedupKey(url: string, config?: AxiosRequestConfig): string {
+function getDedupKey(url: string, config?: Partial<ApiRequestConfig>): string {
   const userId = useAuthStore.getState().user?.id ?? 'anonymous';
   return `${userId}|session:${getSessionCleanupVersion()}|${url}|${JSON.stringify(stableValue(config?.params ?? null))}|${config?.responseType ?? 'json'}`;
 }
 
 const rawGet = apiClient.get.bind(apiClient);
-apiClient.get = ((url: string, config?: AxiosRequestConfig) => {
+apiClient.get = ((url: string, config?: Partial<ApiRequestConfig>) => {
   // Do not share requests carrying an AbortSignal: one caller cancelling its
   // request must never cancel another caller's request. Blob downloads are
   // also excluded because they are usually user-initiated media actions.
@@ -186,8 +253,11 @@ apiClient.get = ((url: string, config?: AxiosRequestConfig) => {
 }) as typeof apiClient.get;
 
 // ── Request interceptor — attach access token + CSRF token ────────
-apiClient.interceptors.request.use((config: InternalAxiosRequestConfig) => {
+// AXIOS-FETCH-02: same body as the old axios request interceptor, now a
+// plain function in the dispatch pipeline (headers are a plain object).
+function prepareRequest(config: ApiRequestConfig): ApiRequestConfig {
   recordRequestStarted();
+  config.headers = { ...(config.headers ?? {}) };
   const boundConfig = config as SessionBoundConfig;
   boundConfig.__sessionCleanupVersion = getSessionCleanupVersion();
   boundConfig.__sessionUserId = useAuthStore.getState().user?.id ?? null;
@@ -242,7 +312,7 @@ apiClient.interceptors.request.use((config: InternalAxiosRequestConfig) => {
   }
 
   // PHASE-1 UX: sample RTT for connection quality indicator
-  (config as AxiosRequestConfig & { metadata?: { start: number } }).metadata = {
+  config.metadata = {
     start: typeof performance !== 'undefined' ? performance.now() : Date.now(),
   };
 
@@ -295,18 +365,11 @@ apiClient.interceptors.request.use((config: InternalAxiosRequestConfig) => {
   // every upload endpoint in one place, instead of patching each of
   // the ~10 FormData call sites individually.
   if (typeof FormData !== 'undefined' && config.data instanceof FormData) {
-    // Axios 1.x normalizes headers to AxiosHeaders; its delete method is
-    // case-insensitive and avoids a differently-cased default surviving.
-    if (typeof config.headers.delete === 'function') {
-      config.headers.delete('Content-Type');
-      // Axios can merge its method-level default (application/x-www-form-urlencoded)
-      // after deleting the instance default. A null AxiosHeaders value suppresses
-      // that fallback while still allowing the browser to add the multipart boundary.
-      config.headers.set('Content-Type', null);
-    } else {
-      delete config.headers['Content-Type'];
-      delete config.headers['content-type'];
-    }
+    // AXIOS-FETCH-02: headers are a plain object now; the fetch transport
+    // only adds application/json for non-FormData bodies, so deleting the
+    // header here is sufficient — the browser emits the multipart boundary.
+    delete config.headers['Content-Type'];
+    delete config.headers['content-type'];
   }
 
   // Wrap (rather than replace semantically) a caller's signal so session
@@ -325,7 +388,7 @@ apiClient.interceptors.request.use((config: InternalAxiosRequestConfig) => {
   config.signal = sessionController.signal;
 
   return config;
-});
+}
 
 
 // READ-BATCH: explicit opt-in only.
@@ -341,23 +404,22 @@ type BatchResponseItem = {
 
 const MAX_BATCH_GETS = 8;
 
-function makeBatchAxiosError(
+// AXIOS-FETCH-02: HttpError carrying the same {status, data, headers} shape
+// consumers read through errorParser (response.status / response.data).
+function makeBatchHttpError(
   item: BatchResponseItem,
-  config: AxiosRequestConfig,
-): AxiosError {
-  return new AxiosError(
-    item.error || `Request failed with status ${item.status}`,
-    item.status >= 500 ? AxiosError.ERR_BAD_RESPONSE : AxiosError.ERR_BAD_REQUEST,
-    config as InternalAxiosRequestConfig,
-    undefined,
-    {
+  config: ApiRequestConfig,
+): HttpError {
+  return new HttpError(item.error || `Request failed with status ${item.status}`, {
+    code: item.status >= 500 ? 'ERR_BAD_RESPONSE' : 'ERR_BAD_REQUEST',
+    config: config as TransportConfig,
+    response: {
       data: item.body,
       status: item.status,
       statusText: '',
-      headers: item.headers ?? {},
-      config: config as InternalAxiosRequestConfig,
+      headers: (item.headers ?? {}) as Record<string, string>,
     },
-  );
+  });
 }
 
 apiClient.batchGet = async function batchGet<T = unknown>(
@@ -391,11 +453,10 @@ apiClient.batchGet = async function batchGet<T = unknown>(
     requests.map(async (request, index) => {
       const item = responses[String(index)];
       if (!item) {
-        throw new AxiosError(
-          'Missing batched response',
-          AxiosError.ERR_BAD_RESPONSE,
-          { method: 'GET', url: request.url } as InternalAxiosRequestConfig,
-        );
+        throw new HttpError('Missing batched response', {
+          code: 'ERR_BAD_RESPONSE',
+          config: { method: 'GET', url: request.url },
+        });
       }
 
       // Keep 401 on the normal GET path so the existing response interceptor
@@ -408,10 +469,11 @@ apiClient.batchGet = async function batchGet<T = unknown>(
       }
 
       if (item.status < 200 || item.status >= 300) {
-        throw makeBatchAxiosError(
-          item,
-          { method: 'GET', url: request.url, params: request.params } as InternalAxiosRequestConfig,
-        );
+        throw makeBatchHttpError(item, {
+          method: 'GET',
+          url: request.url,
+          params: request.params,
+        });
       }
 
       return {
@@ -533,13 +595,18 @@ export async function refreshSessionShared(opts?: { bootstrap?: boolean }) {
   return sharedRefreshPromise;
 }
 
-apiClient.interceptors.response.use(
-  (response) => {
+// AXIOS-FETCH-02: same fulfilled/rejected bodies as the old axios response
+// interceptor, now plain functions in the dispatch pipeline.
+function newSessionCancel(message: string): HttpError {
+  return new HttpError(message, { code: 'ERR_CANCELED', cancelled: true });
+}
+
+async function handleFulfilled(response: ApiResponseWithConfig): Promise<ApiResponseWithConfig> {
     releaseSessionRequest(response.config);
     if (isStaleSessionRequest(response.config)) {
       // This response belongs to an earlier session/account. Treat it as a
       // cancellation so query/mutation consumers cannot commit stale data.
-      return Promise.reject(new CanceledError('Response belongs to a previous session'));
+      return Promise.reject(newSessionCancel('Response belongs to a previous session'));
     }
     try {
       const start = (response.config as { metadata?: { start?: number } }).metadata?.start;
@@ -596,17 +663,18 @@ apiClient.interceptors.response.use(
         .catch(() => undefined);
     }
     return response;
-  },
-  async (error: AxiosError) => {
-    const failedConfig = error.config as SessionBoundConfig | undefined;
+}
+
+async function handleRejected(error: HttpError, fallbackConfig?: ApiRequestConfig): Promise<ApiResponseWithConfig> {
+    const failedConfig = (error.config ?? fallbackConfig) as SessionBoundConfig | undefined;
     releaseSessionRequest(failedConfig);
-    if (axios.isCancel(error)) {
+    if (isTransportCancel(error)) {
       return Promise.reject(error);
     }
     if (isStaleSessionRequest(failedConfig)) {
       // In particular, don't let a late 401 from the previous account start
       // /auth/refresh or trigger the session-expired redirect.
-      return Promise.reject(new CanceledError('Request belongs to a previous session'));
+      return Promise.reject(newSessionCancel('Request belongs to a previous session'));
     }
     if ((error as { code?: string } | undefined)?.code !== 'OFFLINE_QUEUED') {
       const start = (error.config as { metadata?: { start?: number } } | undefined)?.metadata?.start;
@@ -616,7 +684,10 @@ apiClient.interceptors.response.use(
       const rawCode = (error.response?.data as { code?: unknown } | undefined)?.code;
       if (typeof rawCode === 'string') recordRequestErrorCode(rawCode);
     }
-    const original = error.config as (InternalAxiosRequestConfig & { _retry?: boolean; [NETWORK_RETRY_MARKER]?: number }) | undefined;
+    const original = error.config as ApiRequestConfig | undefined;
+    // Headers are always set by prepareRequest before dispatch; guard for
+    // replay paths that pass a hand-built config.
+    if (original) original.headers = original.headers ?? {};
 
     // Last-resort outbox path for a mutation that failed before a controlling
     // Service Worker could return its normal 202 { queued: true } response.
@@ -635,9 +706,8 @@ apiClient.interceptors.response.use(
     if (queueFallbackEligible && original) {
       const userId = useAuthStore.getState().user?.id ?? null;
       try {
-        const headerObject = typeof original.headers?.toJSON === 'function'
-          ? original.headers.toJSON()
-          : { ...(original.headers as unknown as Record<string, unknown>) };
+        // AXIOS-FETCH-02: headers are a plain object (no AxiosHeaders.toJSON).
+        const headerObject: Record<string, unknown> = { ...(original.headers ?? {}) };
         const operationHeader = String(
           headerObject['X-Offline-Op-Id'] ?? headerObject['x-offline-op-id'] ?? '',
         ) || null;
@@ -720,7 +790,7 @@ apiClient.interceptors.response.use(
       const policy = getNetworkPolicy();
       const maxRetries = getMaxAutoRetries(policy.tier, error.response?.status);
       const attempt = Number(original[NETWORK_RETRY_MARKER] ?? 0);
-      if (attempt < maxRetries && !axios.isCancel(error)) {
+      if (attempt < maxRetries && !isTransportCancel(error)) {
         original[NETWORK_RETRY_MARKER] = attempt + 1;
         recordRequestRetry();
         // COLD-START-01: tell the UI the server is waking up instead of silently waiting.
@@ -803,10 +873,10 @@ apiClient.interceptors.response.use(
     }
 
     if (isRefreshing) {
-      return new Promise<unknown>((resolve, reject) => {
+      return new Promise<ApiResponseWithConfig>((resolve, reject) => {
         refreshQueue.push({
           resolve: (token) => {
-            original.headers.Authorization = `Bearer ${token}`;
+            original.headers!.Authorization = `Bearer ${token}`;
             // BUG-FIX CSRF-01: `original` is the axios config object from
             // BEFORE the 401 — its X-CSRF-Token header was set by the
             // request interceptor using whatever `csrfToken` cookie
@@ -820,7 +890,7 @@ apiClient.interceptors.response.use(
             // resending the now-stale value — axios does not re-run
             // interceptors on a manually re-invoked config object with
             // headers already set, so this has to be done explicitly.
-            delete original.headers['X-CSRF-Token'];
+            delete original.headers!['X-CSRF-Token'];
             resolve(apiClient(original));
           },
           reject,
@@ -894,13 +964,13 @@ apiClient.interceptors.response.use(
       setCookie('app_has_session', '1', SESSION_HINT_COOKIE_MAX_AGE);
       processQueue(null, newAccess);
 
-      original.headers.Authorization = `Bearer ${newAccess}`;
+      original.headers!.Authorization = `Bearer ${newAccess}`;
       // BUG-FIX CSRF-01: same stale-header problem as the queued-request
       // path above — the refresh that just succeeded also rotated the
       // csrfToken cookie via setCsrfCookie(), so the X-CSRF-Token this
       // original request was built with is now the old value. Strip it
       // so the request interceptor re-attaches the current cookie value.
-      delete original.headers['X-CSRF-Token'];
+      delete original.headers!['X-CSRF-Token'];
       return apiClient(original);
     } catch (refreshError) {
       processQueue(refreshError, null);
@@ -970,8 +1040,8 @@ apiClient.interceptors.response.use(
 
       const liveToken = useAuthStore.getState().accessToken;
       if (liveToken && liveToken !== tokenBeforeRefresh) {
-        original.headers.Authorization = `Bearer ${liveToken}`;
-        delete original.headers['X-CSRF-Token'];
+        original.headers!.Authorization = `Bearer ${liveToken}`;
+        delete original.headers!['X-CSRF-Token'];
         return apiClient(original);
       }
 
@@ -986,8 +1056,8 @@ apiClient.interceptors.response.use(
         setCookie('app_access_token', retryAccess, cookieMaxAgeFromExpiresIn(retryExp));
         setCookie('app_has_session', '1', SESSION_HINT_COOKIE_MAX_AGE);
         processQueue(null, retryAccess);
-        original.headers.Authorization = `Bearer ${retryAccess}`;
-        delete original.headers['X-CSRF-Token'];
+        original.headers!.Authorization = `Bearer ${retryAccess}`;
+        delete original.headers!['X-CSRF-Token'];
         return apiClient(original);
       } catch (retryError) {
         // FIX AUTH-REFRESH-TRANSIENT-01: the retry's own failure must be
@@ -1042,5 +1112,4 @@ apiClient.interceptors.response.use(
     } finally {
       isRefreshing = false;
     }
-  },
-);
+}

@@ -44,7 +44,7 @@
  * and read tokens from the auth store — all wrong for a background cleanup of
  * a session the app already considers over.
  */
-import axios from 'axios';
+import { createHttpTransport } from '@/lib/httpTransport';
 import { API_BASE_URL } from '@/lib/constants';
 import { safeStorageGet, safeStorageRemove, safeStorageSet } from '@/lib/browserStorage';
 import { clearAuthCookies, deleteCookie } from '@/lib/cookies';
@@ -196,7 +196,8 @@ export function clearPendingServerLogout(): void {
 // ── completion ─────────────────────────────────────────────────────
 
 function statusOf(err: unknown): number {
-  if (axios.isAxiosError(err)) return err.response?.status ?? 0;
+  // AXIOS-FETCH-02: HttpError carries response.status; the structural read
+  // below covers it plus the API client's own statusCode-shaped errors.
   if (err && typeof err === 'object') {
     const e = err as { response?: { status?: unknown }; statusCode?: unknown };
     if (typeof e.response?.status === 'number') return e.response.status;
@@ -210,12 +211,17 @@ function sleep(ms: number): Promise<void> {
 }
 
 function rawClient() {
-  return axios.create({
-    baseURL: API_BASE_URL,
-    withCredentials: true,
-    timeout: REQUEST_TIMEOUT_MS,
-    headers: { 'Content-Type': 'application/json' },
-  });
+  // AXIOS-FETCH-02: fetch transport; credentials:'include' mirrors the old
+  // withCredentials:true, timeout enforced via AbortController.
+  const transport = createHttpTransport(API_BASE_URL);
+  return {
+    post: (url: string, data?: unknown, config?: { headers?: Record<string, string> }) =>
+      transport.request({
+        url, method: 'post', data,
+        timeout: REQUEST_TIMEOUT_MS,
+        headers: { 'Content-Type': 'application/json', ...(config?.headers ?? {}) },
+      }),
+  };
 }
 
 interface RefreshPair {

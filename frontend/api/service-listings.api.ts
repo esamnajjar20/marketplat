@@ -14,7 +14,7 @@
  */
 import { apiClient } from './client';
 import { buildFilterParams, type FilterPatch } from '../../shared/filters';
-import type { AxiosRequestConfig } from 'axios';
+import type { ApiRequestConfig } from '@/api/client';
 import { unwrapPaginated } from '@/lib/apiPagination';
 import { OFFLINE_OP_ID_HEADER } from '@/lib/offlineOperationId';
 import type { ApiResponse } from '@/types/api.types';
@@ -29,7 +29,7 @@ import type {
 
 export const serviceListingsApi = {
   /** GET /service-listings — public browse/search, paginated. */
-  getAll: (params?: ServiceListingsQuery, config?: AxiosRequestConfig) => {
+  getAll: (params?: ServiceListingsQuery, config?: ApiRequestConfig) => {
     const requestParams = params
       ? buildFilterParams({
           ...params,
@@ -44,13 +44,13 @@ export const serviceListingsApi = {
   },
 
   /** GET /service-listings/me — caller's own listings, paginated. */
-  getMine: (params?: ServiceListingsQuery, config?: AxiosRequestConfig) =>
+  getMine: (params?: ServiceListingsQuery, config?: ApiRequestConfig) =>
     apiClient
       .get<ApiResponse<ServiceListing[]>>('/service-listings/me', { ...config, params: params ? buildFilterParams({ ...params, attributeFilters: params.attributeFilters && Object.keys(params.attributeFilters).length ? JSON.stringify(params.attributeFilters) : undefined } as FilterPatch, { profile: 'myServices' }) : undefined })
       .then((r) => unwrapPaginated<ServiceListing>(r)),
 
   /** GET /service-listings/:id — public detail. */
-  getById: (id: string, config?: AxiosRequestConfig) =>
+  getById: (id: string, config?: ApiRequestConfig) =>
     (config ? apiClient.get<ApiResponse<ServiceListingWithProvider>>(`/service-listings/${id}`, config) : apiClient.get<ApiResponse<ServiceListingWithProvider>>(`/service-listings/${id}`)),
 
   /**
@@ -76,7 +76,7 @@ export const serviceListingsApi = {
   },
 
   /** PATCH /service-listings/:id — JSON only, no images (see file header). */
-  getMatches: (id: string, limit = 8, config?: AxiosRequestConfig) =>
+  getMatches: (id: string, limit = 8, config?: ApiRequestConfig) =>
     apiClient.get<ApiResponse<ServiceListingWithProvider[]>>(`/service-listings/${id}/matches`, { ...config, params: buildFilterParams({ limit }, { profile: 'serviceMatches' }) }),
 
   update: (id: string, payload: UpdateServiceListingPayload, operationId?: string) =>

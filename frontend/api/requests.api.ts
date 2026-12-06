@@ -1,6 +1,6 @@
 import { apiClient } from './client';
 import { buildFilterParams, type FilterPatch } from '../../shared/filters';
-import type { AxiosRequestConfig } from 'axios';
+import type { ApiRequestConfig } from '@/api/client';
 import { mediaApi } from './media.api';
 import type { ApiResponse } from '@/types/api.types';
 import type {
@@ -43,15 +43,15 @@ export const requestsApi = {
     q?: string;
     /** Server-side sort — newest | expiring | budget_high | fewest_offers */
     sort?: 'newest' | 'expiring' | 'budget_high' | 'fewest_offers';
-  }, config?: AxiosRequestConfig) => apiClient.get<ApiResponse<RequestListItem[]>>('/requests', { ...config, params: params ? buildFilterParams({ ...params } as FilterPatch, { profile: 'openRequests' }) : undefined }),
+  }, config?: ApiRequestConfig) => apiClient.get<ApiResponse<RequestListItem[]>>('/requests', { ...config, params: params ? buildFilterParams({ ...params } as FilterPatch, { profile: 'openRequests' }) : undefined }),
 
-  getMyRequests: (params?: { page?: number; limit?: number; status?: string }, config?: AxiosRequestConfig) =>
+  getMyRequests: (params?: { page?: number; limit?: number; status?: string }, config?: ApiRequestConfig) =>
     apiClient.get<ApiResponse<RequestListItem[]>>('/requests/me', { ...config, params: params ? buildFilterParams({ ...params } as FilterPatch, { profile: 'myOpenRequests' }) : undefined }),
 
-  getMyOffers: (params?: { page?: number; limit?: number; status?: RequestOfferStatus }, config?: AxiosRequestConfig) =>
+  getMyOffers: (params?: { page?: number; limit?: number; status?: RequestOfferStatus }, config?: ApiRequestConfig) =>
     apiClient.get<ApiResponse<RequestOfferListItem[]>>('/requests/offers/me', { ...config, params: params ? buildFilterParams({ ...params } as FilterPatch, { profile: 'myRequestOffers' }) : undefined }),
 
-  getById: (id: string, config?: AxiosRequestConfig) => (config ? apiClient.get<ApiResponse<RequestDetail>>(`/requests/${id}`, config) : apiClient.get<ApiResponse<RequestDetail>>(`/requests/${id}`)),
+  getById: (id: string, config?: ApiRequestConfig) => (config ? apiClient.get<ApiResponse<RequestDetail>>(`/requests/${id}`, config) : apiClient.get<ApiResponse<RequestDetail>>(`/requests/${id}`)),
 
   create: (body: CreateRequestBody, operationId?: string) =>
     // FIX REQ-OPID-01: X-Offline-Op-Id matches the header that sw.js's

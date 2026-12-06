@@ -9,7 +9,7 @@
  *     separate accept/reject endpoints.
  */
 import { apiClient } from './client';
-import type { AxiosRequestConfig } from 'axios';
+import type { ApiRequestConfig } from '@/api/client';
 import { buildFilterParams, type FilterPatch } from '../../shared/filters';
 import { unwrapPaginated } from '@/lib/apiPagination';
 import type { ApiResponse } from '@/types/api.types';
@@ -26,17 +26,17 @@ export const serviceRequestsApi = {
     apiClient.post<ApiResponse<ServiceRequest>>('/service-requests', payload),
 
   /** GET /service-requests/:id */
-  getById: (id: string, config?: AxiosRequestConfig) =>
+  getById: (id: string, config?: ApiRequestConfig) =>
     (config ? apiClient.get<ApiResponse<ServiceRequest>>(`/service-requests/${id}`, config) : apiClient.get<ApiResponse<ServiceRequest>>(`/service-requests/${id}`)),
 
   /** GET /service-requests/me — caller's requests as customer, paginated. */
-  getMineAsCustomer: (params?: ServiceRequestsQuery, config?: AxiosRequestConfig) =>
+  getMineAsCustomer: (params?: ServiceRequestsQuery, config?: ApiRequestConfig) =>
     apiClient
       .get<ApiResponse<ServiceRequest[]>>('/service-requests/me', { ...config, params: params ? buildFilterParams({ ...params } as FilterPatch, { profile: 'myServiceRequests' }) : undefined })
       .then((r) => unwrapPaginated<ServiceRequest>(r)),
 
   /** GET /service-requests/incoming — caller's requests as provider, paginated. */
-  getIncomingAsProvider: (params?: ServiceRequestsQuery, config?: AxiosRequestConfig) =>
+  getIncomingAsProvider: (params?: ServiceRequestsQuery, config?: ApiRequestConfig) =>
     apiClient
       .get<ApiResponse<ServiceRequest[]>>('/service-requests/incoming', { ...config, params: params ? buildFilterParams({ ...params } as FilterPatch, { profile: 'incomingServiceRequests' }) : undefined })
       .then((r) => unwrapPaginated<ServiceRequest>(r)),

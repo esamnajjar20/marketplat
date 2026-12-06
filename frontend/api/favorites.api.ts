@@ -35,7 +35,7 @@
  *   consumer (FavoritesList.tsx, AdCard.tsx, useFavorites.ts) is
  *   untouched.
  */
-import type { AxiosRequestConfig } from 'axios';
+import type { ApiRequestConfig } from '@/api/client';
 import { apiClient } from './client';
 import { buildFilterParams, type FilterPatch } from '../../shared/filters';
 import { unwrapPaginated } from '@/lib/apiPagination';
@@ -64,7 +64,7 @@ export const favoritesApi = {
   /**
    * GET /favorites — paginated list of favorited ads.
    *
-   * accepts an AxiosRequestConfig (signal, etc.) so callers
+   * accepts an ApiRequestConfig (signal, etc.) so callers
    * that need the request to be abortable can pass one through — notably
    * AuthHydrationProvider's post-login favorites prefetch, which previously
    * called this with no config at all. That left it as the one call in that
@@ -74,7 +74,7 @@ export const favoritesApi = {
    * try/finally (and therefore setAuthResolved()) open for however long
    * the request took — up to its own unrelated axios-level timeout.
    */
-  getAll: (params?: { page?: number; limit?: number; listId?: string }, config?: AxiosRequestConfig) =>
+  getAll: (params?: { page?: number; limit?: number; listId?: string }, config?: ApiRequestConfig) =>
     apiClient
       .get<ApiResponse<FavoriteRecord[]>>('/favorites', { ...config, params: params ? buildFilterParams({ ...params } as FilterPatch, { profile: 'favorites' }) : undefined })
       .then((r) => unwrapPaginated<FavoriteRecord>(r)),
@@ -92,7 +92,7 @@ export const favoritesApi = {
    * limit:100 favorites-list fetch that AdDetailSection.tsx used just to
    * derive this one boolean — and was silently wrong past 100 favorites.
    */
-  check: (adId: string, config?: AxiosRequestConfig) =>
+  check: (adId: string, config?: ApiRequestConfig) =>
     (config
       ? apiClient.get<ApiResponse<{ isFavorited: boolean }>>(`/favorites/${adId}/check`, config)
       : apiClient.get<ApiResponse<{ isFavorited: boolean }>>(`/favorites/${adId}/check`)
@@ -108,7 +108,7 @@ export const favoritesApi = {
   getAllByType: <T>(
     type: FavoriteEntityKind,
     params?: { page?: number; limit?: number; listId?: string },
-    config?: AxiosRequestConfig
+    config?: ApiRequestConfig
   ) =>
     apiClient
       .get<ApiResponse<FavoriteEntityRecord<T>[]>>('/favorites', {
@@ -133,7 +133,7 @@ export const favoritesApi = {
    * product/store/service listing favorited by the current user?
    * Generic counterpart of check() above.
    */
-  checkEntity: (type: FavoriteEntityKind, entityId: string, config?: AxiosRequestConfig) => {
+  checkEntity: (type: FavoriteEntityKind, entityId: string, config?: ApiRequestConfig) => {
     // Same convention as check() above: only forward `config` when the caller
     // actually passed one, so a plain call is exactly get(url).
     const url = `/favorites/${FAVORITE_ROUTE_SEGMENT[type]}/${entityId}/check`;
