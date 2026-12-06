@@ -82,7 +82,7 @@ function TabBody({ tab }: { tab: SettingsTab }) {
     case 'security':
       return (
         <div className="space-y-4">
-          <h1 className="text-xl font-extrabold tracking-tight">إعدادات الأمان</h1>
+          <h2 className="text-xl font-extrabold tracking-tight">إعدادات الأمان</h2>
           <SecuritySettingsForm />
           <DeleteAccountSection />
         </div>
@@ -90,7 +90,7 @@ function TabBody({ tab }: { tab: SettingsTab }) {
     case 'sessions':
       return (
         <div className="space-y-4">
-          <h1 className="text-xl font-extrabold tracking-tight">الجلسات النشطة</h1>
+          <h2 className="text-xl font-extrabold tracking-tight">الجلسات النشطة</h2>
           <ActiveSessionsList />
         </div>
       );
@@ -100,7 +100,7 @@ function TabBody({ tab }: { tab: SettingsTab }) {
       return (
         <div className="space-y-4">
           <div>
-            <h1 className="text-xl font-extrabold tracking-tight">الإشعارات</h1>
+            <h2 className="text-xl font-extrabold tracking-tight">الإشعارات</h2>
             <p className="mt-1 text-sm text-muted-foreground">
               جهازك، أنواع التنبيهات، ووقت الإرسال — كل ذلك في مكان واحد.
             </p>
@@ -111,7 +111,7 @@ function TabBody({ tab }: { tab: SettingsTab }) {
     case 'blocked-users':
       return (
         <div className="space-y-4">
-          <h1 className="text-xl font-extrabold tracking-tight">المستخدمون المحظورون</h1>
+          <h2 className="text-xl font-extrabold tracking-tight">المستخدمون المحظورون</h2>
           <BlockedUsersList />
         </div>
       );
@@ -120,7 +120,7 @@ function TabBody({ tab }: { tab: SettingsTab }) {
       return (
         <div className="space-y-4">
           <div className="flex flex-col items-start justify-between gap-3 sm:flex-row sm:items-center">
-            <h1 className="text-xl font-extrabold tracking-tight">الملف الشخصي</h1>
+            <h2 className="text-xl font-extrabold tracking-tight">الملف الشخصي</h2>
             <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
               <IntentPrefetchLink
                 href={ROUTES.offline.drafts}
