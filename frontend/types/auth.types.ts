@@ -152,4 +152,9 @@ export type RegisterResponseData = LoginResponseData;
 export interface RefreshResponseData {
   tokens:    AuthTokens;
   csrfToken: string;
+  /** BOOTSTRAP-CHAIN-01: present only when the request used
+   * ?bootstrap=1 AND the backend's inline bootstrap fetch succeeded;
+   * otherwise absent/null and the client falls back to
+   * GET /users/me/bootstrap. */
+  bootstrap?: import('@/api/users.api').UserBootstrapPayload | null;
 }

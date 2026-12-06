@@ -491,7 +491,7 @@ function processQueue(error: unknown, token: string | null) {
 
 let sharedRefreshPromise: ReturnType<typeof import('@/api/auth.api')['authApi']['refresh']> | null = null;
 
-export async function refreshSessionShared() {
+export async function refreshSessionShared(opts?: { bootstrap?: boolean }) {
   if (sharedRefreshPromise) {
     return sharedRefreshPromise;
   }
@@ -508,7 +508,7 @@ export async function refreshSessionShared() {
       throw new Error('Server-side logout pending; refusing to restore the session');
     }
     const { authApi } = await import('@/api/auth.api');
-    const res = await authApi.refresh();
+    const res = await authApi.refresh(undefined, opts);
 
     if (sessionRevoked) {
       throw new Error('Session ended during refresh');

@@ -1,5 +1,7 @@
 import { authController } from '../../src/modules/identity/auth/auth.controller';
 import { authService } from '../../src/modules/identity/auth/auth.service';
+import { usersService } from '../../src/modules/identity/users/users.service';
+import { verifyAccessToken } from '../../src/shared/auth/jwt';
 import { requireUser } from '../../src/shared/auth/requireUser';
 import { UnauthorizedError } from '../../src/shared/errors/UnauthorizedError';
 import { BadRequestError } from '../../src/shared/errors/BadRequestError';
@@ -9,6 +11,8 @@ import * as authCookies from '../../src/shared/auth/authCookies';
 import { mockRequest, mockResponse, mockNext } from '../helpers/httpMocks.helper';
 
 jest.mock('../../src/modules/identity/auth/auth.service');
+jest.mock('../../src/modules/identity/users/users.service');
+jest.mock('../../src/shared/auth/jwt');
 jest.mock('../../src/shared/auth/requireUser');
 jest.mock('../../src/shared/auth/authCookies');
 jest.mock('../../src/shared/http/getClientIp', () => ({
@@ -166,6 +170,68 @@ describe('authController', () => {
       expect(authCookies.clearRefreshTokenCookie).toHaveBeenCalledWith(res);
       expect(authCookies.clearCsrfCookie).toHaveBeenCalledWith(res);
       expect(authCookies.clearSessionHintCookie).toHaveBeenCalledWith(res);
+    });
+
+    it('BOOTSTRAP-CHAIN-01: ?bootstrap=1 inlines the bootstrap payload into the refresh response', async () => {
+      const req = mockRequest({ query: { bootstrap: '1' } });
+      const res = mockResponse();
+      const next = mockNext();
+      (authCookies.getRefreshTokenFromCookie as jest.Mock).mockReturnValue('cookie-refresh-token');
+      (authService.refresh as jest.Mock).mockResolvedValue({
+        accessToken: 'new-access',
+        refreshToken: 'new-refresh',
+      });
+      (verifyAccessToken as jest.Mock).mockReturnValue({ userId: 'user-1', sessionId: 'session-1', jti: 'jti-1' });
+      const bootstrap = { me: { id: 'user-1' }, notificationsUnread: 3 };
+      (usersService.getBootstrap as jest.Mock).mockResolvedValue(bootstrap);
+
+      await authController.refresh(req, res, next);
+
+      expect(verifyAccessToken).toHaveBeenCalledWith('new-access');
+      expect(usersService.getBootstrap).toHaveBeenCalledWith('user-1');
+      expect(res.status).toHaveBeenCalledWith(200);
+      const jsonArg = (res.json as jest.Mock).mock.calls[0][0];
+      expect(jsonArg.data.bootstrap).toEqual(bootstrap);
+      expect(next).not.toHaveBeenCalled();
+    });
+
+    it('BOOTSTRAP-CHAIN-01: a bootstrap failure never fails the refresh itself', async () => {
+      const req = mockRequest({ query: { bootstrap: '1' } });
+      const res = mockResponse();
+      const next = mockNext();
+      (authCookies.getRefreshTokenFromCookie as jest.Mock).mockReturnValue('cookie-refresh-token');
+      (authService.refresh as jest.Mock).mockResolvedValue({
+        accessToken: 'new-access',
+        refreshToken: 'new-refresh',
+      });
+      (verifyAccessToken as jest.Mock).mockReturnValue({ userId: 'user-1', sessionId: 'session-1', jti: 'jti-1' });
+      (usersService.getBootstrap as jest.Mock).mockRejectedValue(new Error('downstream outage'));
+
+      await authController.refresh(req, res, next);
+
+      expect(res.status).toHaveBeenCalledWith(200);
+      const jsonArg = (res.json as jest.Mock).mock.calls[0][0];
+      expect(jsonArg.data.bootstrap).toBeUndefined();
+      expect(jsonArg.data.tokens.accessToken).toBe('new-access');
+      expect(next).not.toHaveBeenCalled();
+    });
+
+    it('skips the bootstrap fetch entirely without ?bootstrap=1', async () => {
+      const req = mockRequest();
+      const res = mockResponse();
+      const next = mockNext();
+      (authCookies.getRefreshTokenFromCookie as jest.Mock).mockReturnValue('cookie-refresh-token');
+      (authService.refresh as jest.Mock).mockResolvedValue({
+        accessToken: 'new-access',
+        refreshToken: 'new-refresh',
+      });
+
+      await authController.refresh(req, res, next);
+
+      expect(res.status).toHaveBeenCalledWith(200);
+      expect(usersService.getBootstrap).not.toHaveBeenCalled();
+      const jsonArg = (res.json as jest.Mock).mock.calls[0][0];
+      expect(jsonArg.data.bootstrap).toBeUndefined();
     });
 
     it('preserves session cookies when the refresh service is temporarily unavailable', async () => {

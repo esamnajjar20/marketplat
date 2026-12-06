@@ -252,6 +252,50 @@ describe('AuthHydrationProvider', () => {
     expect(getBootstrap).not.toHaveBeenCalled();
   });
 
+  it('BOOTSTRAP-CHAIN-01: asks refresh for an inline bootstrap and skips the standalone call when it arrives', async () => {
+    resetStoreToHydrated();
+    refreshSessionShared.mockResolvedValue({
+      data: {
+        data: {
+          tokens: { accessToken: 'new-access', expiresIn: '15m' },
+          csrfToken: 'csrf-abc',
+          bootstrap: bootstrapPayload().data.data,
+        },
+      },
+    });
+    renderWithClient(
+      <AuthHydrationProvider>
+        <div />
+      </AuthHydrationProvider>,
+    );
+    await waitFor(() => {
+      expect(useAuthStore.getState().isAuthResolving).toBe(false);
+    });
+    expect(refreshSessionShared).toHaveBeenCalledWith({ bootstrap: true });
+    expect(getBootstrap).not.toHaveBeenCalled();
+    expect(useAuthStore.getState().isAuthenticated).toBe(true);
+    expect(useAuthStore.getState().user?.city).toBe('غزة');
+  });
+
+  it('BOOTSTRAP-CHAIN-01: falls back to /users/me/bootstrap when the refresh response has no inline payload', async () => {
+    resetStoreToHydrated();
+    refreshSessionShared.mockResolvedValue({
+      data: { data: { tokens: { accessToken: 'new-access', expiresIn: '15m' }, csrfToken: 'csrf-abc', bootstrap: null } },
+    });
+    getBootstrap.mockResolvedValue(bootstrapPayload());
+    renderWithClient(
+      <AuthHydrationProvider>
+        <div />
+      </AuthHydrationProvider>,
+    );
+    await waitFor(() => {
+      expect(useAuthStore.getState().isAuthResolving).toBe(false);
+    });
+    expect(refreshSessionShared).toHaveBeenCalledWith({ bootstrap: true });
+    expect(getBootstrap).toHaveBeenCalledTimes(1);
+    expect(useAuthStore.getState().isAuthenticated).toBe(true);
+  });
+
   it('on a valid session: refreshes, bootstraps profile, resolves isAuthResolving', async () => {
     resetStoreToHydrated();
     refreshSessionShared.mockResolvedValue({

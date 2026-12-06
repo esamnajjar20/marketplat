@@ -302,7 +302,14 @@ export function AuthHydrationProvider({ children }: AuthHydrationProviderProps) 
         // 1. Get a fresh access token. PROD-FIX-15: no refreshToken
         // argument anymore — the httpOnly cookie (if any) rides along
         // automatically via apiClient's withCredentials:true.
-        const refreshRes = await refreshSessionShared();
+        // BOOTSTRAP-CHAIN-01: ask the backend to inline the
+        // /users/me/bootstrap payload into this refresh response,
+        // saving one full serial round trip on cold page loads (the
+        // access token lives in memory only, so bootstrap can never
+        // start before refresh finishes). If the inline payload is
+        // missing (older API deploy, or the backend's soft-failure
+        // path), fall back to the standalone call below.
+        const refreshRes = await refreshSessionShared({ bootstrap: true });
         const { expiresIn } = refreshRes.data.data!.tokens;
         refreshSucceeded = true;
 
@@ -354,9 +361,12 @@ export function AuthHydrationProvider({ children }: AuthHydrationProviderProps) 
         // the outer abort semantics are preserved.
         // BOOTSTRAP-01: one /users/me/bootstrap instead of parallel
         // /me + unread×2 + notifications + seller + stats + favorites.
-        const bootstrap = await usersApi
-          .getBootstrap({ signal: controller.signal })
-          .then((r) => r.data.data);
+        let bootstrap = refreshRes.data.data!.bootstrap ?? null;
+        if (!bootstrap?.me) {
+          bootstrap = await usersApi
+            .getBootstrap({ signal: controller.signal })
+            .then((r) => r.data.data ?? null);
+        }
         if (!bootstrap?.me) throw new Error('empty /users/me/bootstrap response');
         const user = bootstrap.me;
 
