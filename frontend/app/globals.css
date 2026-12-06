@@ -568,6 +568,10 @@
     gap: var(--page-section-gap);
   }
   .page-content-stack--account { gap: var(--page-section-gap-lg); }
+  /* Auto margins on a column-flex child disable cross-axis stretch, so a
+     `mx-auto max-w-*` block shrank to its content and overflowed on phones
+     (e.g. /notifications). Keep it full width up to its own max-width. */
+  .page-content-stack > .mx-auto { width: 100%; }
   .page-content-stack--admin { gap: var(--page-section-gap); }
   .page-header-frame {
     border-bottom: 1px solid hsl(var(--border) / 0.7);
