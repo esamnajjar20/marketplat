@@ -68,10 +68,10 @@ export function AdDetailMetadata({
             <span className="text-border">|</span>
             <span className="flex items-center gap-1.5">👁 {ad.views} مشاهدة</span>
             <span className="text-border">|</span>
-            <span className="flex items-center gap-1.5 font-mono text-xs">#{ad.id.slice(-8)}</span>
+            <span dir="ltr" className="flex items-center gap-1.5 font-mono text-xs">#{ad.id.slice(-8)}</span>
           </div>
         </div>
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex flex-wrap items-center gap-2 sm:shrink-0">
           <Button
             variant={favorited ? 'default' : 'outline'}
             size="sm"
