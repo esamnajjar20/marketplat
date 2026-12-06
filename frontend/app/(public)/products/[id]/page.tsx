@@ -1,7 +1,8 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { ProductDetailSection } from '@/components/stores/ProductDetailSection';
-import { productsApi } from '@/api/products.api';
+import { fetchServerApi } from '@/lib/server/serverApiFetch';
+import type { ProductWithFullStore } from '@/types/product.types';
 import { buildMetadata } from '@/lib/seo';
 import { ROUTES } from '@/lib/constants';
 import { cache } from 'react';
@@ -18,7 +19,13 @@ interface Props {
 // SW-SEO-JSONLD-PRODUCT-01: cache() so generateMetadata and the page
 // body share one backend call. React's cache() memoises by argument
 // within a single render pass — no cross-request leak.
-const getCachedProduct = cache((id: string) => productsApi.getById(id));
+// Uses the server fetch helper (like services/ads) so a 404 surfaces as a
+// ServerApiHttpError with .statusCode. The browser axios client did not, so
+// unknown ids rendered 200 with index,follow instead of the not-found page.
+const getCachedProduct = cache(async (id: string) => {
+  const r = await fetchServerApi<ProductWithFullStore>(`/products/${encodeURIComponent(id)}`, { mode: 'no-store' });
+  return { data: { data: r.data } };
+});
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { id } = await params;
