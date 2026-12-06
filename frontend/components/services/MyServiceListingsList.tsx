@@ -337,7 +337,7 @@ export function MyServiceListingsList() {
                 {listing.status !== 'DELETED' && (
                   <input
                     type="checkbox"
-                    className="mt-1 shrink-0"
+                    className="mt-1 h-6 w-6 shrink-0"
                     checked={selected.has(listing.id)}
                     onChange={() => toggleSelect(listing.id)}
                     aria-label={`تحديد ${listing.title}`}
