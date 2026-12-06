@@ -118,7 +118,7 @@ test('assignable roles are a deliberate subset of the canonical role contract', 
 });
 
 test('domain label maps include all values required by their matching Prisma enums', async () => {
-  const [domain, prisma] = await Promise.all([read('packages/contracts/src/domain.ts'), read('apps/api/prisma/schema.prisma')]);
+  const [domain, prisma] = await Promise.all([read('packages/contracts/src/labels.ts'), read('apps/api/prisma/schema.prisma')]);
   const mappings = {
     Role: 'role', AdStatus: 'ad', AdCondition: 'adCondition', RequestType: 'requestType',
     RequestStatus: 'request', RequestOfferStatus: 'offer', ServiceRequestStatus: 'serviceRequest',
@@ -167,8 +167,8 @@ test('mobile and web share API envelopes, pagination metadata and display format
   assert.match(mobileApi, /ApiSuccessEnvelope/);
   assert.match(mobilePaging, /type PageMetaLike = PaginationMeta/);
   assert.match(apiEnvelope, /apiErrorResponseSchema/);
-  assert.match(webFormat, /from '@marketplat\/contracts'/);
-  assert.match(mobileFormat, /from '@marketplat\/contracts'/);
+  assert.match(webFormat, /from '@marketplat\/contracts(\/formatters)?'/);
+  assert.match(mobileFormat, /from '@marketplat\/contracts(\/formatters)?'/);
   assert.match(sharedFormat, /timeZone: MARKET_TIME_ZONE/);
   assert.match(sharedFormat, /maximumFractionDigits = 2/);
   assert.match(notificationMeta, /calendarDayDifference/);
@@ -303,15 +303,17 @@ test('role hierarchy is shared by the backend and web authorization affordances'
   assert.match(apiRoles, /from '@marketplat\/contracts'/);
   assert.match(apiRoles, /export \{ ROLE_RANK, isAdminTier \}/);
   assert.match(apiPolicy, /export \{ canManageRole \}/);
-  assert.match(webRow, /import \{ canManageRole, DOMAIN_STATUS_LABELS \}/);
-  assert.match(webTable, /import \{ canManageRole, DOMAIN_STATUS_LABELS \}/);
+  for (const webSource of [webRow, webTable]) {
+    assert.match(webSource, /import \{[^}]*canManageRole[^}]*\} from '@marketplat\/contracts(\/roles)?'/);
+    assert.match(webSource, /import \{[^}]*DOMAIN_STATUS_LABELS[^}]*\} from '@marketplat\/contracts(\/labels)?'/);
+  }
   assert.doesNotMatch(webTable, /function canManageRole\(/);
   assert.doesNotMatch(webRow, /function canManageRole\(/);
 });
 
 test('generic mobile statuses delegate to a shared fallback and domain-specific labels', async () => {
   const [sharedDomain, mobileLabels] = await Promise.all([
-    read('packages/contracts/src/domain.ts'), read('apps/mobile/src/lib/status-labels.ts'),
+    read('packages/contracts/src/labels.ts'), read('apps/mobile/src/lib/status-labels.ts'),
   ]);
   assert.match(sharedDomain, /export const GENERIC_STATUS_LABELS/);
   assert.match(mobileLabels, /GENERIC_STATUS_LABELS/);
