@@ -21,8 +21,35 @@ func (s *server) aggregateRecommendations(w http.ResponseWriter, r *http.Request
 		writeError(w, http.StatusUnauthorized, "unauthorized")
 		return
 	}
+	aggregator := &recommendations.Aggregator{
+		DB:            s.db,
+		CoViewEnabled: strings.TrimSpace(os.Getenv("RECOMMENDATIONS_COVIEW_ENABLED")) == "true",
+		Logger:        s.logger,
+	}
 	var request recommendations.Request
 	if !decodeStrictJSON(w, r, 16*1024, &request, "invalid recommendations aggregate request") {
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 8*time.Second)
+	defer cancel()
+	if request.Type == "store" {
+		result, err := aggregator.AggregateStores(ctx, request)
+		if err != nil {
+			s.logger.Error("store recommendations aggregate failed", "error", err)
+			writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "recommendations aggregate failed"})
+			return
+		}
+		writeJSON(w, http.StatusOK, result)
+		return
+	}
+	if request.Type == "provider" {
+		result, err := aggregator.AggregateProviders(ctx, request)
+		if err != nil {
+			s.logger.Error("provider recommendations aggregate failed", "error", err)
+			writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "recommendations aggregate failed"})
+			return
+		}
+		writeJSON(w, http.StatusOK, result)
 		return
 	}
 	entity := recommendations.EntityAd
@@ -36,13 +63,6 @@ func (s *server) aggregateRecommendations(w http.ResponseWriter, r *http.Request
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "unknown recommendations type"})
 		return
 	}
-	aggregator := &recommendations.Aggregator{
-		DB:            s.db,
-		CoViewEnabled: strings.TrimSpace(os.Getenv("RECOMMENDATIONS_COVIEW_ENABLED")) == "true",
-		Logger:        s.logger,
-	}
-	ctx, cancel := context.WithTimeout(r.Context(), 8*time.Second)
-	defer cancel()
 	result, err := aggregator.Aggregate(ctx, entity, request)
 	if err != nil {
 		s.logger.Error("recommendations aggregate failed", "error", err)

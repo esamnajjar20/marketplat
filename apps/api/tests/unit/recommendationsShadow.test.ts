@@ -90,7 +90,10 @@ describe('runRecommendationsShadow', () => {
       excludeAdId: 'ad-1',
       excludeProductId: '',
       excludeServiceListingId: '',
+      excludeStoreId: '',
       serviceTypeId: '',
+      lat: null,
+      lng: null,
     });
   });
 
