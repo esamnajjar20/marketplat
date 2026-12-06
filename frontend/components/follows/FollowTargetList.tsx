@@ -35,7 +35,14 @@ function FollowAvatar({ src, name, kind }: { src?: string | null; name: string; 
 
 function TargetRow({ type, target }: { type: FollowTargetType; target: FollowPerson | FollowStore | FollowCategory | null | undefined }) {
   const targetId = target ? (type === 'CATEGORY' ? `${(target as FollowCategory).categoryType}:${target.id}` : target.id) : '';
-  const { data: following = false, isLoading: statusLoading } = useFollowStatus(type, targetId);
+  // PERF: this row only ever renders inside MyFollowingList, whose items
+  // come from GET /follows/me — every row is followed BY DEFINITION. The
+  // per-row useFollowStatus request was an N+1 (one /follows/status call
+  // per visible row on every /following visit). Seed the same cache key
+  // with `true` and never fetch; useToggleFollow's onSuccess writes that
+  // key too, so the button still flips to "متابعة" the moment the user
+  // unfollows from here.
+  const { data: following = false, isLoading: statusLoading } = useFollowStatus(type, targetId, { enabled: false, initialData: true });
   const toggle = useToggleFollow();
   if (!target) return null;
 

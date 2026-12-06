@@ -3,7 +3,7 @@
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { renderWithProviders as render } from '@/test-support/render';
-import { screen } from '@testing-library/react';
+import { screen, act } from '@testing-library/react';
 import { setupUser } from '@/test-support/user-event';
 import { Mail } from 'lucide-react';
 
@@ -16,7 +16,7 @@ import { PublicFooter } from '@/components/layout/PublicFooter';
 import { BulkActionBar } from '@/components/shared/admin/BulkActionBar';
 import { EditPageHeader } from '@/components/shared/EditPageHeader';
 import { PageTransition } from '@/components/shared/PageTransition';
-import { PresenceHeartbeat } from '@/components/shared/PresenceHeartbeat';
+import { PresenceHeartbeat, FIRST_BEAT_DELAY_MS } from '@/components/shared/PresenceHeartbeat';
 import { TableSkeleton } from '@/components/shared/skeletons/TableSkeleton';
 import { AdDetailsSkeleton } from '@/components/shared/skeletons/AdDetailsSkeleton';
 import { ProfileSkeleton } from '@/components/shared/skeletons/ProfileSkeleton';
@@ -226,16 +226,35 @@ describe('EditPageHeader / PageTransition / skeletons', () => {
 describe('PresenceHeartbeat / WebVitals', () => {
   beforeEach(() => vi.clearAllMocks());
 
-  it('PresenceHeartbeat pings when authenticated', () => {
-    render(<PresenceHeartbeat />);
-    expect(usersApi.touchPresence).toHaveBeenCalled();
+  it('PresenceHeartbeat keeps the first beat out of first paint, then pings', () => {
+    vi.useFakeTimers();
+    try {
+      render(<PresenceHeartbeat />);
+      // PERF: no presence request during first paint — the signed-in boot
+      // waterfall (refresh → bootstrap → page data) must not compete with it.
+      expect(usersApi.touchPresence).not.toHaveBeenCalled();
+      act(() => {
+        vi.advanceTimersByTime(FIRST_BEAT_DELAY_MS);
+      });
+      expect(usersApi.touchPresence).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('PresenceHeartbeat skips the ping while no CSRF token is available', async () => {
-    const { getCsrfToken } = await import('@/lib/csrf');
-    vi.mocked(getCsrfToken).mockReturnValueOnce(null);
-    render(<PresenceHeartbeat />);
-    expect(usersApi.touchPresence).not.toHaveBeenCalled();
+    vi.useFakeTimers();
+    try {
+      const { getCsrfToken } = await import('@/lib/csrf');
+      vi.mocked(getCsrfToken).mockReturnValue(null);
+      render(<PresenceHeartbeat />);
+      act(() => {
+        vi.advanceTimersByTime(FIRST_BEAT_DELAY_MS);
+      });
+      expect(usersApi.touchPresence).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('WebVitals tracks a sample metric', async () => {
