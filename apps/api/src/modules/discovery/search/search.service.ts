@@ -6,6 +6,7 @@ import { searchRepository } from './search.repository';
 import { SearchQuery, SearchSuggestionsQuery } from './search.validation';
 import { RawSearchRow, SearchResult, UnifiedSearchResponse } from './search.types';
 import { analyzeSearchQuery } from '../../../shared/search/searchQueryIntelligence';
+import { runSearchShadow } from '../../../shared/go-worker/searchShadow';
 import { CACHE_POLICY } from '../../../shared/cache/cachePolicy';
 import { guardedCache, withCacheTimeout } from '../../../shared/resilience/cacheGuard';
 import { cacheMetrics } from '../../../shared/cache/cacheMetrics';
@@ -139,6 +140,16 @@ async function buildSearchResponse(
     results,
     pagination: buildPaginationMeta(total, page, limit),
   };
+
+  // Item 14 PR A shadow: AFTER the response is built, compare the served
+  // page against the Go search handler. Only runs on a cache build (a
+  // HIT never re-enters this function), fire-and-forget — see
+  // searchShadow.ts.
+  void runSearchShadow({
+    query,
+    served: response,
+    expressDurationMs: Date.now() - databaseStartedAt,
+  });
 
   if (cacheKey) {
     writeSearchResultsL1(cacheKey, response);
