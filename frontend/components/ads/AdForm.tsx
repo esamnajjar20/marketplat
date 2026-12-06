@@ -34,7 +34,11 @@ import { parseApiError } from '@/lib/errorParser';
 import { isNetworkLikeFailure } from '@/lib/isNetworkLikeFailure';
 import { reconcileImages } from '@/lib/reconcileImages';
 import type { Ad, AdFormValues, AdFormMode, UpdateAdPayload } from '@/types/ad.types';
-import { adComposerFieldsSchema } from '@marketplat/contracts';
+// PERF: the shared schema (and the zod runtime with it, ~93 KB brotli)
+// loads after hydration instead of at module scope — same pattern as
+// RegisterForm. handleSubmit defers briefly until it arrives so no
+// submit can bypass validation.
+type AdComposerFieldsSchema = (typeof import('@marketplat/contracts'))['adComposerFieldsSchema'];
 import { toast } from 'sonner';
 import { focusFirstInvalid } from '@/lib/focusFirstInvalid';
 
@@ -78,6 +82,27 @@ export function AdForm({ mode, ad }: Props) {
   const reorderImages = useReorderAdImages();
   const [isSavingImages, setIsSavingImages] = useState(false);
   const isSubmittingRef = useRef(false);
+  // Lazy zod: filled once the contracts chunk lands after hydration.
+  // computeErrors() treats a missing schema as "no schema errors yet"
+  // (blur validation), while handleSubmit waits for it before the real
+  // submit path so validation can never be skipped.
+  const schemaRef = useRef<AdComposerFieldsSchema | null>(null);
+  const schemaPromiseRef = useRef<Promise<AdComposerFieldsSchema> | null>(null);
+  function ensureSchema(): Promise<AdComposerFieldsSchema> {
+    if (schemaRef.current) return Promise.resolve(schemaRef.current);
+    if (!schemaPromiseRef.current) {
+      schemaPromiseRef.current = import('@marketplat/contracts').then((m) => {
+        schemaRef.current = m.adComposerFieldsSchema;
+        return m.adComposerFieldsSchema;
+      });
+    }
+    return schemaPromiseRef.current;
+  }
+  useEffect(() => {
+    void ensureSchema().catch(() => {
+      schemaPromiseRef.current = null; // allow a retry on submit
+    });
+  }, []);
   const isPending = createAd.isPending || updateAd.isPending
     || addImages.isPending || removeImage.isPending || reorderImages.isPending || isSavingImages;
 
@@ -272,16 +297,19 @@ export function AdForm({ mode, ad }: Props) {
   // below now just calls this for every field at once on submit.
   function computeErrors(): Errors {
     const e: Errors = {};
-    const result = adComposerFieldsSchema.safeParse({
-      title: values.title,
-      description: values.description,
-      city: values.city,
-    });
-    if (!result.success) {
-      for (const issue of result.error.issues) {
-        const field = issue.path[0];
-        if ((field === 'title' || field === 'description' || field === 'city') && !e[field]) {
-          e[field] = issue.message;
+    const schema = schemaRef.current;
+    if (schema) {
+      const result = schema.safeParse({
+        title: values.title,
+        description: values.description,
+        city: values.city,
+      });
+      if (!result.success) {
+        for (const issue of result.error.issues) {
+          const field = issue.path[0];
+          if ((field === 'title' || field === 'description' || field === 'city') && !e[field]) {
+            e[field] = issue.message;
+          }
         }
       }
     }
@@ -317,7 +345,19 @@ export function AdForm({ mode, ad }: Props) {
 
   function handleBlur(field: keyof Errors) {
     setTouched((t) => ({ ...t, [field]: true }));
-    setErrors(computeErrors());
+    if (schemaRef.current) {
+      setErrors(computeErrors());
+    } else {
+      // Lazy schema chunk still loading: show the error as soon as it
+      // lands instead of dropping this blur's validation.
+      void ensureSchema()
+        .then(() => {
+          if (!isSubmittingRef.current) setErrors(computeErrors());
+        })
+        .catch(() => {
+          schemaPromiseRef.current = null;
+        });
+    }
   }
 
   function set<K extends keyof AdFormValues>(key: K, val: AdFormValues[K]) {
@@ -347,6 +387,19 @@ export function AdForm({ mode, ad }: Props) {
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (isSubmittingRef.current) return;
+    // Lazy zod: never run validate() before the schema chunk arrives —
+    // defer this exact submit until it does.
+    if (!schemaRef.current) {
+      void ensureSchema()
+        .then(() => {
+          if (!isSubmittingRef.current) handleSubmit(e);
+        })
+        .catch(() => {
+          schemaPromiseRef.current = null;
+          toast.error('تعذر تحميل أدوات التحقق. أعد المحاولة.');
+        });
+      return;
+    }
     // FIX WIZARD-ENTER-BYPASS: Enter in a text field submits the form
     // regardless of the visible wizard step. Without this guard, Enter
     // on step 1/2 would call validate() and createAd.mutate() with
