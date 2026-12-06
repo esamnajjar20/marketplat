@@ -745,6 +745,55 @@ export const searchRepository = {
     return { rows, total: Number(countRows[0]?.count ?? 0) };
   },
 
+
+  /**
+   * Item 14 PR B hydration: fetch full RawSearchRows for Go-ranked IDs.
+   * Reuses the exact same branch SELECTs as search() — tsQuery null, no
+   * filters, no per-branch cap — wrapped with a primary-key id filter per
+   * branch, so row shape and visibility rules can never drift from the
+   * serving path. Ordering is NOT applied here; the caller re-sorts by
+   * Go's ranked order.
+   */
+  fetchRowsByIds: async (idsByType: {
+    ads: string[];
+    products: string[];
+    stores: string[];
+    services: string[];
+  }): Promise<RawSearchRow[]> => {
+    const noFilters: { minPrice?: number; maxPrice?: number; condition?: AdCondition } = {};
+    const parts: Prisma.Sql[] = [];
+    if (idsByType.ads.length > 0) {
+      const branch = adBranch(null, undefined, undefined, null, noFilters);
+      if (branch)
+        parts.push(
+          Prisma.sql`(SELECT * FROM (${branch}) b WHERE id IN (${Prisma.join(idsByType.ads)}))`
+        );
+    }
+    if (idsByType.products.length > 0) {
+      const branch = productBranch(null, undefined, undefined, null, noFilters);
+      if (branch)
+        parts.push(
+          Prisma.sql`(SELECT * FROM (${branch}) b WHERE id IN (${Prisma.join(idsByType.products)}))`
+        );
+    }
+    if (idsByType.stores.length > 0) {
+      const branch = storeBranch(null, undefined, undefined, null, noFilters);
+      if (branch)
+        parts.push(
+          Prisma.sql`(SELECT * FROM (${branch}) b WHERE id IN (${Prisma.join(idsByType.stores)}))`
+        );
+    }
+    if (idsByType.services.length > 0) {
+      const branch = serviceBranch(null, undefined, undefined, null, noFilters);
+      if (branch)
+        parts.push(
+          Prisma.sql`(SELECT * FROM (${branch}) b WHERE id IN (${Prisma.join(idsByType.services)}))`
+        );
+    }
+    if (parts.length === 0) return [];
+    return prisma.$queryRaw<RawSearchRow[]>`SELECT * FROM (${Prisma.join(parts, ' UNION ALL ')}) combined`;
+  },
+
   buildUrl: (type: RawSearchRow['type'], id: string): string => `${ENTITY_URL_PREFIX[type]}/${id}`,
 
   /**

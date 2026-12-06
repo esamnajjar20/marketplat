@@ -7,6 +7,7 @@ import { SearchQuery, SearchSuggestionsQuery } from './search.validation';
 import { RawSearchRow, SearchResult, UnifiedSearchResponse } from './search.types';
 import { analyzeSearchQuery } from '../../../shared/search/searchQueryIntelligence';
 import { runSearchShadow } from '../../../shared/go-worker/searchShadow';
+import { fetchGoSearch, isGoSearchEnabled } from '../../../shared/go-worker/goSearch';
 import { CACHE_POLICY } from '../../../shared/cache/cachePolicy';
 import { guardedCache, withCacheTimeout } from '../../../shared/resilience/cacheGuard';
 import { cacheMetrics } from '../../../shared/cache/cacheMetrics';
@@ -125,7 +126,42 @@ async function buildSearchResponse(
     sort === 'relevance' && query.q?.trim() ? analyzeSearchQuery(query.q).preferredTypes : [];
 
   const databaseStartedAt = Date.now();
-  const { rows, total } = await searchRepository.search(query, preferredTypes);
+  // Item 14 PR B: Go-first cutover. Go ranks the page (same handler the
+  // shadow validated), Express hydrates full rows by ID through the same
+  // UNION branches — normalizeRow and the response shape stay
+  // byte-identical. ANY Go failure falls back to the Express repository
+  // instantly. Rollback: flip the env flag off.
+  let rows: RawSearchRow[];
+  let total: number;
+  if (isGoSearchEnabled()) {
+    try {
+      const goPage = await fetchGoSearch(query);
+      const idsByType = { ads: [] as string[], products: [] as string[], stores: [] as string[], services: [] as string[] };
+      for (const row of goPage.rows) {
+        const bucket =
+          row.type === 'ad'
+            ? idsByType.ads
+            : row.type === 'product'
+              ? idsByType.products
+              : row.type === 'store'
+                ? idsByType.stores
+                : idsByType.services;
+        bucket.push(row.id);
+      }
+      const hydrated = await searchRepository.fetchRowsByIds(idsByType);
+      const byKey = new Map(hydrated.map(row => [`${row.type}:${row.id}`, row]));
+      rows = goPage.rows.flatMap(goRow => {
+        const row = byKey.get(`${goRow.type}:${goRow.id}`);
+        return row ? [row] : [];
+      });
+      total = goPage.total;
+    } catch (err) {
+      logger.warn('[search] Go engine unavailable, serving Express engine', { err });
+      ({ rows, total } = await searchRepository.search(query, preferredTypes));
+    }
+  } else {
+    ({ rows, total } = await searchRepository.search(query, preferredTypes));
+  }
   cacheMetrics.observeDuration(
     'search:results',
     cacheKey ? 'miss' : 'bypass',
