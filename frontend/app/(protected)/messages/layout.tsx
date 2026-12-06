@@ -2,7 +2,7 @@
 
 import dynamic from 'next/dynamic';
 import { Suspense, useSyncExternalStore } from 'react';
-import { LoadingSpinner } from '@/components/shared/feedback/LoadingSpinner';
+import { ConversationListSkeleton } from '@/components/messages/ConversationListSkeleton';
 import { cn } from '@/lib/utils';
 import { useParams } from 'next/navigation';
 
@@ -11,7 +11,7 @@ const ConversationList = dynamic(
     import('@/components/messages/ConversationList').then(
       (module) => module.ConversationList,
     ),
-  { loading: () => <div className="flex justify-center py-12"><LoadingSpinner /></div> },
+  { loading: () => <ConversationListSkeleton /> },
 );
 
 const DESKTOP_MESSAGES_QUERY = '(min-width: 768px)';
@@ -71,7 +71,7 @@ export default function MessagesLayout({ children }: { children: React.ReactNode
       >
         {shouldRenderConversationList && (
           <div className="md:flex md:h-full md:min-h-0 md:flex-col">
-            <Suspense fallback={<div className="flex justify-center py-12"><LoadingSpinner /></div>}>
+            <Suspense fallback={<ConversationListSkeleton />}>
               <ConversationList selectedId={selectedId} />
             </Suspense>
           </div>

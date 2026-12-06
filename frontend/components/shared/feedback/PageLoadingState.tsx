@@ -10,6 +10,7 @@ import { Skeleton } from '@/components/shared/ui/Skeleton';
 import { cn } from '@/lib/utils';
 import { LOADING_COPY } from '@/lib/loadingCopy';
 import { LOADING_TIMING } from '@marketplat/contracts/loading';
+import { ChatWindowSkeleton } from '@/components/messages/ChatWindowSkeleton';
 
 export type PageLoadingVariant =
   | 'home'
@@ -292,32 +293,7 @@ export function PageLoadingState({
       )}
 
       {/* ——— المحادثة ——— */}
-      {variant === 'chat' && (
-        <div className="mx-auto flex min-h-[70vh] max-w-2xl flex-col">
-          <div className="flex items-center gap-3 border-b border-border px-4 py-3">
-            <Skeleton className="h-5 w-5" />
-            <Skeleton className="h-10 w-10 rounded-full" />
-            <div className="flex-1 space-y-1">
-              <Skeleton className="h-4 w-28" />
-              <Skeleton className="h-3 w-16" />
-            </div>
-          </div>
-          <div className="flex flex-1 flex-col gap-3 px-4 py-4">
-            <Skeleton className="h-10 w-2/5 self-start rounded-2xl rounded-ss-sm" />
-            <Skeleton className="h-10 w-1/2 self-end rounded-2xl rounded-se-sm" />
-            <Skeleton className="h-10 w-1/3 self-start rounded-2xl rounded-ss-sm" />
-            <Skeleton className="h-16 w-3/5 self-end rounded-2xl rounded-se-sm" />
-            <Skeleton className="h-10 w-2/5 self-start rounded-2xl rounded-ss-sm" />
-            <Skeleton className="h-10 w-1/2 self-end rounded-2xl rounded-se-sm" />
-            <Skeleton className="h-14 w-3/5 self-start rounded-2xl rounded-ss-sm" />
-          </div>
-          <div className="flex items-center gap-2 border-t border-border px-3 py-3">
-            <Skeleton className="h-10 w-10 rounded-full" />
-            <Skeleton className="h-11 flex-1 rounded-full" />
-            <Skeleton className="h-10 w-10 rounded-full" />
-          </div>
-        </div>
-      )}
+      {variant === 'chat' && <ChatWindowSkeleton />}
 
       {/* ——— سجل المبيعات ——— */}
       {variant === 'sales' && (
