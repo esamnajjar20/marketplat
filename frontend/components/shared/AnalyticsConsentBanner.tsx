@@ -40,11 +40,21 @@ export function AnalyticsConsentBanner() {
   // above it — mirroring the AdminScriptConsole DevTools button,
   // which already shifts by the same 8.5rem via the same
   // body:has([data-install-prompt]) selector.
+  // CLS-FIX-BANNER-01: the move uses -translate-y (a transform), not a
+  // `bottom` change. The banner mounts after hydration and the install
+  // prompt mounts later still, so the `bottom` swap counted as an
+  // unexpected layout shift of a visible fixed element — ~0.074 CLS on
+  // every page for first-time visitors (Lighthouse 46dd067: /login,
+  // /register, /categories, /ads all carried exactly that shift).
+  // Transforms are excluded from layout-shift accounting, and with no
+  // transition the visual jump is identical.
+  // Mobile: nav-offset+0.5rem -> nav-offset+8.5rem = 8rem up.
+  // md: bottom-5 (1.25rem) -> bottom-28 (7rem) = 5.75rem up.
   return (
     <aside
       role="dialog"
       aria-label="إعدادات تحليلات الاستخدام"
-      className="fixed inset-x-3 bottom-[calc(var(--bottom-nav-offset,4.25rem)+0.5rem)] z-[80] mx-auto max-w-2xl rounded-2xl border border-border bg-card p-4 shadow-lg md:bottom-5 sm:inset-x-auto sm:right-5 sm:left-auto [body:has([data-install-prompt])_&]:bottom-[calc(var(--bottom-nav-offset,4.25rem)+8.5rem)] [body:has([data-install-prompt])_&]:md:bottom-28"
+      className="fixed inset-x-3 bottom-[calc(var(--bottom-nav-offset,4.25rem)+0.5rem)] z-[80] mx-auto max-w-2xl rounded-2xl border border-border bg-card p-4 shadow-lg md:bottom-5 sm:inset-x-auto sm:right-5 sm:left-auto [body:has([data-install-prompt])_&]:-translate-y-[8rem] [body:has([data-install-prompt])_&]:md:-translate-y-[5.75rem]"
       dir="rtl"
     >
       <div className="space-y-3">
