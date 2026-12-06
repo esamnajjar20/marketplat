@@ -78,7 +78,7 @@ export default async function FollowersPage({ params, searchParams }: Props) {
           so show the visible count when it differs from the API total (it said "1"
           above an empty list). */}
         <span className="text-sm tabular-nums text-muted-foreground">
-          {(data.meta.totalPages ?? 1) <= 1 && people.length < data.meta.total ? people.length : data.meta.total}
+          {(data.meta.totalPages ?? 1) <= 1 && people.length < (data.meta.total ?? 0) ? people.length : data.meta.total}
         </span>
       </div>
       <PublicFollowersList
