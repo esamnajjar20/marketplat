@@ -147,7 +147,41 @@ const nextConfig: NextConfig = {
   experimental: {
     // Next.js 15 uses the experimental flag for React Compiler.
     reactCompiler: { panicThreshold: 'NONE' },
-    optimizePackageImports: ['lucide-react', 'sonner', 'zod'],
+    // PERF-04: extended from ['lucide-react', 'sonner', 'zod'] with the
+    // radix primitives and react-query, the remaining heavily-imported
+    // named-export packages in this app (radix select/dialog/dropdown
+    // are used across forms and toolbars; react-query hooks in 120+
+    // files). Import rewriting lets the bundler skip re-analyzing each
+    // package's full module graph per importer, which trims both build
+    // time and the number of tiny shared chunks the browser has to
+    // request (home was at 114 requests / 427 chunks on 7fac41d).
+    optimizePackageImports: [
+      'lucide-react',
+      'sonner',
+      'zod',
+      '@radix-ui/react-avatar',
+      '@radix-ui/react-dialog',
+      '@radix-ui/react-dropdown-menu',
+      '@radix-ui/react-select',
+      '@radix-ui/react-separator',
+      '@radix-ui/react-slot',
+      '@tanstack/react-query',
+    ],
+  },
+
+  // PERF-05: merge the long tail of tiny chunks. The 7fac41d build
+  // emitted 427 chunks and the home page made 114 requests; most of the
+  // tail is <10 KB modules that each cost a round trip on Slow 4G.
+  // Raising splitChunks.minSize (20 KB) lets webpack fold those into
+  // their parent chunks. maxAsyncRequests/maxInitialRequests stay at
+  // webpack defaults so route-level code splitting is unchanged — this
+  // only affects the micro-chunk floor. Next.js owns the cacheGroups
+  // (framework/lib boundaries) and we deliberately do not touch them.
+  webpack: (config, { isServer }) => {
+    if (!isServer && config.optimization?.splitChunks) {
+      config.optimization.splitChunks.minSize = 20000;
+    }
+    return config;
   },
 
   // lucide-react is optimized through optimizePackageImports above. Avoid
