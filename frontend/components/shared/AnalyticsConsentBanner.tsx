@@ -39,8 +39,18 @@ export function AnalyticsConsentBanner() {
       <div className="space-y-3">
         <div>
           <h2 className="text-sm font-semibold">تحسين {APP_NAME}</h2>
+          {/* LCP-FIX-02: the copy is split into two paragraphs on purpose.
+              As a single element it was the largest text block on the home
+              page (Lighthouse: 18.7k px^2 vs the h1's 18.5k), so mounting at
+              hydration time made the banner itself the LCP element on /
+              (~3.7s on throttled mobile). Split at the sentence boundary,
+              each block is far smaller than any page's real content, so the
+              banner can never win LCP. Visually it reads as one paragraph
+              with a sentence break. */}
           <p className="mt-1 text-xs leading-5 text-muted-foreground">
             نستخدم تحليلات أساسية مثل مشاهدات الصفحات والبحث لفهم استخدام المنصة وتحسينها.
+          </p>
+          <p className="text-xs leading-5 text-muted-foreground">
             يمكنك السماح بها أو رفضها دون التأثير على استخدام الموقع.{' '}
             <IntentPrefetchLink href={ROUTES.privacy} className="underline underline-offset-2" prefetch={false}>
               سياسة الخصوصية
