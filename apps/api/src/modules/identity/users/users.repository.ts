@@ -143,7 +143,7 @@ const publicUserSelect = Prisma.validator<Prisma.UserSelect>()({
           city: true,
           plan: true,
           phone: true,
-          _count: { select: { followers: true, products: true } },
+          _count: { select: { followers: true, products: { where: { status: 'ACTIVE' as const } } } },
           // UNIFY-PAYMENTS-STORES: no paymentMethods here anymore —
           // read sellerProfile.paymentMethods above instead (the same
           // single source of truth serviceProviderDetails already uses).

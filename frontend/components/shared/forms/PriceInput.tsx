@@ -66,6 +66,8 @@ export function PriceInput({
             placeholder="0.00"
             className="pe-12"
             aria-label={`السعر بـ ${currency}`}
+            aria-invalid={error ? true : undefined}
+            aria-describedby={error ? `${checkboxId}-error` : undefined}
           />
         </div>
       </div>
@@ -81,7 +83,7 @@ export function PriceInput({
         السعر قابل للتفاوض
       </label>
       {error && (
-        <p className="text-xs text-destructive" role="alert">
+        <p id={`${checkboxId}-error`} className="text-xs text-destructive" role="alert">
           {error}
         </p>
       )}

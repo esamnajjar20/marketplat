@@ -67,7 +67,7 @@ export function CategoriesIndex() {
                       <Icon className="h-5 w-5" aria-hidden />
                     </span>
                     <span className="line-clamp-2 text-xs font-medium leading-tight">{item.nameAr}</span>
-                    <CategoryFollowButton categoryId={item.id} categoryType={item.type === 'ad' ? 'AD' : item.type === 'product' ? 'PRODUCT' : 'SERVICE'} />
+                    <CategoryFollowButton name={item.nameAr} categoryId={item.id} categoryType={item.type === 'ad' ? 'AD' : item.type === 'product' ? 'PRODUCT' : 'SERVICE'} />
                   </IntentPrefetchLink>
                 </li>
               );

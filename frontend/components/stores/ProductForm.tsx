@@ -616,7 +616,7 @@ export function ProductForm({ mode, product }: Props) {
         <FormField label={storeTypeLabels.categories} htmlFor="categoryId" required error={fieldError('categoryId')}>
           {hasCategories ? (
             <Select value={values.categoryId} onValueChange={(v) => set('categoryId', v)}>
-              <SelectTrigger id="categoryId"><SelectValue placeholder={`اختر ${storeTypeLabels.categories}`} /></SelectTrigger>
+              <SelectTrigger id="categoryId" aria-invalid={errors.categoryId ? true : undefined}><SelectValue placeholder={`اختر ${storeTypeLabels.categories}`} /></SelectTrigger>
               <SelectContent>
                 {availableCategories.map((cat) => (
                   <SelectItem key={cat.id} value={cat.id}>{cat.nameAr}</SelectItem>
