@@ -32,6 +32,11 @@ jest.mock('../../src/shared/auth/jwt', () => ({
 }));
 jest.mock('../../src/shared/locks/refreshLock', () => ({
   atomicRefreshRotate: jest.fn(),
+  // REFRESH-PARALLEL-01: hashToken moved outside the grace-write try/catch
+  // (the write now runs in Promise.allSettled with the bookkeeping), so an
+  // incomplete mock here no longer gets silently swallowed — it must
+  // reflect the real export.
+  hashToken: jest.fn((token: string) => `hashed-${token}`),
   RotateResult: {
     SUCCESS: 'SUCCESS',
     TOKEN_MISMATCH: 'TOKEN_MISMATCH',
