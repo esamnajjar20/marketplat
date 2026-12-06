@@ -173,6 +173,8 @@ func (s *server) routes() *http.ServeMux {
 	mux.HandleFunc("GET /internal/recommendations/index-status", s.recommendationIndexStatus)
 	// Item 12: AD rail aggregation (shadow first, then Go-first cutover).
 	mux.HandleFunc("POST /internal/recommendations/aggregate", s.aggregateRecommendations)
+	// Item 13: home-feed rails (shadow first, same cutover posture as item 12).
+	mux.HandleFunc("POST /internal/home/feed-rails", s.homeFeedRails)
 
 	// Retention and digests.
 	mux.HandleFunc("POST /internal/jobs/auth-token-retention", s.runAuthTokenRetention)

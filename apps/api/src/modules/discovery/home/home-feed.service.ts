@@ -12,6 +12,10 @@ import { storesService } from '../../commerce/stores/stores.service';
 import { serviceProvidersService } from '../../services/service-providers/service-providers.service';
 import { storeTypesService } from '../../commerce/store-types/store-types.service';
 import { homeService } from './home.service';
+import {
+  isHomeFeedShadowEnabled,
+  runHomeFeedShadow,
+} from '../../../shared/go-worker/homeFeedShadow';
 import type { GetHomepageQuery } from './home.validation';
 
 // The "مخصص لك" shelf shows the best FOR_YOU_PER_TYPE of each type. The
@@ -82,6 +86,7 @@ export const homeFeedService = {
     authHeader: string | undefined,
     userIdOverride?: string | null
   ) => {
+    const feedStarted = Date.now();
     const userId =
       userIdOverride !== undefined ? userIdOverride : resolveOptionalUserId(authHeader);
 
@@ -209,6 +214,35 @@ export const homeFeedService = {
         { ads: mixed.ads, products: mixed.products, services: mixed.services },
         { userId, city: city ?? null }
       );
+    }
+
+    // Item 13 PR A shadow: AFTER the feed payload is built, compare the
+    // served rails against the Go feed-rails handler. Only runs on a cache
+    // build (a HIT never re-enters this service), so cacheStatus is logged
+    // as "builder"; fire-and-forget — see homeFeedShadow.ts.
+    if (isHomeFeedShadowEnabled()) {
+      const pickIds = (items: ReadonlyArray<unknown>): string[] =>
+        items
+          .map(item =>
+            item && typeof item === 'object' ? (item as { id?: unknown }).id : undefined
+          )
+          .filter((id): id is string => typeof id === 'string');
+      void runHomeFeedShadow({
+        userId,
+        city: city ?? null,
+        perType: RAIL_POOL_PER_TYPE,
+        storeLimit: STORE_RAIL_LIMIT,
+        providerLimit: PROVIDER_RAIL_LIMIT,
+        served: {
+          ads: pickIds(ads),
+          products: pickIds(products),
+          services: pickIds(services),
+          stores: pickIds(storeItems),
+          providers: pickIds(providerItems),
+        },
+        cacheStatus: 'builder',
+        expressDurationMs: Date.now() - feedStarted,
+      });
     }
 
     return {
