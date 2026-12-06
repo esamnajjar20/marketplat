@@ -11,6 +11,17 @@ import { serviceListingsService } from '../../services/service-listings/service-
 import { storesService } from '../../commerce/stores/stores.service';
 import { serviceProvidersService } from '../../services/service-providers/service-providers.service';
 import { storeTypesService } from '../../commerce/store-types/store-types.service';
+import {
+  fetchGoHomeFeedRails,
+  isGoHomeFeedEnabled,
+} from '../../../shared/go-worker/goRecommendations';
+import {
+  recommendationsRepository,
+  productRecommendationsRepository,
+  serviceListingRecommendationsRepository,
+  storeRecommendationsRepository,
+  serviceProviderRecommendationsRepository,
+} from '../recommendations/recommendations.repository';
 import { homeService } from './home.service';
 import {
   isHomeFeedShadowEnabled,
@@ -114,7 +125,39 @@ export const homeFeedService = {
 
     const effectiveQuery: GetHomepageQuery = city ? { city } : {};
 
-    const [base, mixed, stores, providers, storeTypes] = await Promise.all([
+    // Item 13 PR B: Go-first cutover. Go ranks all five rails (same
+    // handler the shadow validated), Express hydrates by ID in Go's
+    // order — serialization stays byte-identical. A null/malformed Go
+    // rail throws inside settle() and lands on the full Express fan-out
+    // below. Rollback: flip the env flag off.
+    const goRails = isGoHomeFeedEnabled()
+      ? await settle('goFeedRails', async () => {
+          const ranked = await fetchGoHomeFeedRails({
+            userId,
+            city: city ?? null,
+            perType: RAIL_POOL_PER_TYPE,
+            storeLimit: STORE_RAIL_LIMIT,
+            providerLimit: PROVIDER_RAIL_LIMIT,
+          });
+          return {
+            ads: await recommendationsRepository.findByIds(ranked.ads),
+            products: await productRecommendationsRepository.findByIds(ranked.products),
+            services: await serviceListingRecommendationsRepository.findByIds(ranked.services),
+            stores: await storeRecommendationsRepository.findByIds(ranked.stores),
+            providers: await serviceProviderRecommendationsRepository.findByIds(ranked.providers),
+          };
+        })
+      : null;
+
+    const [base, mixed, stores, providers, storeTypes] = goRails
+      ? [
+          await settle('bootstrap', () => homeService.getHomepageBootstrap(effectiveQuery)),
+          { ads: goRails.ads, products: goRails.products, services: goRails.services },
+          goRails.stores,
+          goRails.providers,
+          await settle('storeTypes', () => storeTypesService.getActive()),
+        ]
+      : await Promise.all([
       settle('bootstrap', () => homeService.getHomepageBootstrap(effectiveQuery)),
       settle('recommendations', () =>
         recommendationsService.getMixedRecommendations(
@@ -138,7 +181,7 @@ export const homeFeedService = {
         )
       ),
       settle('storeTypes', () => storeTypesService.getActive()),
-    ]);
+      ]);
 
     if (!base && !mixed && !stores && !providers && !storeTypes) {
       throw new Error('Home feed: all sections failed');
