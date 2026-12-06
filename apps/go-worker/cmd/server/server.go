@@ -175,6 +175,8 @@ func (s *server) routes() *http.ServeMux {
 	mux.HandleFunc("POST /internal/recommendations/aggregate", s.aggregateRecommendations)
 	// Item 13: home-feed rails (shadow first, same cutover posture as item 12).
 	mux.HandleFunc("POST /internal/home/feed-rails", s.homeFeedRails)
+	// Item 14: unified search (shadow first, same cutover posture).
+	mux.HandleFunc("POST /internal/search/query", s.searchQuery)
 
 	// Retention and digests.
 	mux.HandleFunc("POST /internal/jobs/auth-token-retention", s.runAuthTokenRetention)
