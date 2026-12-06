@@ -74,7 +74,7 @@ function harness({ upstream, kv, cacheFailure = false, nativeCacheUnavailable = 
   const upstreamLog: { url: string; headers: any; init: {}; }[] = [];
   const nativeCachePurges: any[] = [];
   const context = {
-    URL, Request, Response, Headers, Map, Set, Date, Math, String, Number, JSON, Promise, RegExp, Object, Array, AbortSignal, TextEncoder, TextDecoder,
+    URL, Request, Response, Headers, Map, Set, Date, Math, String, Number, JSON, Promise, RegExp, Object, Array, AbortSignal, TextEncoder, TextDecoder, setTimeout, clearTimeout,
     encodeURIComponent, decodeURIComponent,
     console: { log() {}, error() {} },
     caches: { default: cache },
@@ -2360,6 +2360,24 @@ assert.ok(wrangler.includes('binding = \"CACHE_METRICS\"') && wrangler.includes(
     assert.equal(res.headers.get('cache-control'), 'private, no-store', path);
   }
   assert.equal(authed.cacheCalls.length, 0);
+}
+
+{
+  // A Durable Object call that never settles must not hang every /api request in the isolate.
+  const hangingCoordinator = {
+    idFromName: (name: any) => ({ name }),
+    get: () => ({ fetch: () => new Promise(() => {}) }),
+  };
+  const hung = harness({
+    envOverrides: { GATEWAY_HEALTH: hangingCoordinator },
+    upstream: async () => json({ ok: true }),
+  });
+  const started = Date.now();
+  const first = await hung.call('/api/v1/recommendations');
+  assert.equal(first.status, 200, 'a hanging coordinator must fail open to the upstream');
+  assert.ok(Date.now() - started < 10000, 'control-plane waits are bounded');
+  const second = await hung.call('/api/v1/recommendations');
+  assert.equal(second.status, 200);
 }
 
 console.log('PASS API Worker cache/gateway: policy, SWR, negative cache, tagged D1/KV tier, filtered-query cache, scheduled warm/cleanup, feature-flag rollout control plane, batched D1 health history, analytics binding, single-flight, dynamic routing, failover, admin health-history report');

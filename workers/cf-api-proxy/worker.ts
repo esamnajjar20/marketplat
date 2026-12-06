@@ -515,6 +515,27 @@ function validateGatewayRegistry(input: unknown, env: Env): GatewayRegistry {
   };
 }
 
+/**
+ * Bound a shared control-plane await. With no_handle_cross_request_promise_resolution a promise started by
+ * a request that is later cancelled may never settle, and module-level in-flight promises would then hang
+ * every later request in the isolate. Always race shared loads against a timer.
+ */
+const GATEWAY_CONTROL_PLANE_TIMEOUT_MS = 3000;
+function withControlPlaneTimeout<T>(promise: Promise<T>, fallback: () => T, ms = GATEWAY_CONTROL_PLANE_TIMEOUT_MS): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    let settled = false;
+    const timer = setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      try { resolve(fallback()); } catch (error) { reject(error); }
+    }, ms);
+    promise.then(
+      (value) => { if (settled) return; settled = true; clearTimeout(timer); resolve(value); },
+      (error) => { if (settled) return; settled = true; clearTimeout(timer); reject(error); },
+    );
+  });
+}
+
 function fallbackGatewayRegistry(env: Env): GatewayRegistry {
   return {
     version: 0,
@@ -571,7 +592,15 @@ async function loadGatewayRegistry(env: Env, force = false): Promise<GatewayRegi
     return gatewayRegistryInflight.promise;
   }
 
-  const promise = loadGatewayRegistryUncached(env, cacheBinding, generation, force);
+  const promise = withControlPlaneTimeout(
+    loadGatewayRegistryUncached(env, cacheBinding, generation, force),
+    () => {
+      console.error('[gateway] registry load timed out; serving cached or env-fallback registry');
+      const stale = gatewayRegistryCache && gatewayRegistryCache.binding === cacheBinding ? gatewayRegistryCache.value : null;
+      return stale || { registry: fallbackGatewayRegistry(env), source: 'env-fallback' as RegistrySource, coordinatorStatus: 'unavailable', readOnly: true } as GatewayRegistryLoad;
+    },
+    force ? 15000 : GATEWAY_CONTROL_PLANE_TIMEOUT_MS,
+  );
   const entry = { binding: cacheBinding, generation, promise };
   gatewayRegistryInflight = entry;
   const clear = () => { if (gatewayRegistryInflight === entry) gatewayRegistryInflight = null; };
@@ -1013,7 +1042,11 @@ async function loadGatewayHealthSnapshot(env: Env, force = false): Promise<Gatew
 
   if (force) return loadGatewayHealthSnapshotUncached(env, binding, now);
   if (gatewayHealthInflight && gatewayHealthInflight.binding === binding) return gatewayHealthInflight.promise;
-  const promise = loadGatewayHealthSnapshotUncached(env, binding, now);
+  const promise = withControlPlaneTimeout(loadGatewayHealthSnapshotUncached(env, binding, now), () => {
+    markGatewayCoordinatorFailure();
+    console.error('[gateway] central health read timed out; using isolate-local state');
+    return localGatewayHealthSnapshot();
+  });
   const entry = { binding: binding as unknown, promise };
   gatewayHealthInflight = entry;
   const clear = () => { if (gatewayHealthInflight === entry) gatewayHealthInflight = null; };
