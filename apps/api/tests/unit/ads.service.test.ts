@@ -118,6 +118,11 @@ describe('AdsService', () => {
             };
           }),
         },
+        category: {
+          findUnique: jest.fn(async ({ where }: any) =>
+            where.id === 'nonexistent-category-id' ? null : { id: where.id }
+          ),
+        },
         outboxEvent: { create: jest.fn(async () => ({})) },
         $queryRaw: jest.fn(async () => [{ snapshotAt: new Date() }]),
       };
@@ -384,6 +389,7 @@ describe('AdsService', () => {
         suspended: false,
       });
       const fakeTx = {
+        category: { findUnique: jest.fn(async ({ where }: any) => ({ id: where.id })) },
         ad: { create: jest.fn(async ({ data }: any) => ({ id: 'ad-swr-1', ...data, user: null, category: null, store: null })) },
         outboxEvent: { create: jest.fn(async () => ({})) },
         $queryRaw: jest.fn(async () => [{ snapshotAt: new Date() }]),
