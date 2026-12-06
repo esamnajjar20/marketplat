@@ -85,6 +85,7 @@ export function SearchFilters({ showPanelTitle = true }: { showPanelTitle?: bool
                 key={preset.label}
                 type="button"
                 size="sm"
+                aria-pressed={isActive}
                 variant={isActive ? 'secondary' : 'outline'}
                 className="rounded-full text-xs"
                 onClick={() => {

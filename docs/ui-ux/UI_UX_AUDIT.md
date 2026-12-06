@@ -58,4 +58,17 @@ Browser-verified (signed in as admin, 390px, light and dark, 16 routes; computed
 - Resolved, not defects: F-08 (two product h1s sit in `lg:hidden` and `hidden lg:block`, only one is visible). F-09 (`/sellers/[id]` and `/service-providers/[id]` are legacy URLs keyed by profile ids, not user ids; the real bug was the failing SSR fetch). F-06 remainder fixed (see changelog).
 - False positives ignored: separator spans with `text-border` and icon spans (decorative), the login primary button 3.41 reading (a transition frame; settled colour is 253,251,247 on 57,127,86, about 5:1).
 
-Still not audited: dialogs, drawers and the image viewer, form and filter flows, admin sub-pages, LTR/English mode, screen-reader pass, design-system duplication (T-10).
+
+
+## Run 4 findings
+
+Scope note: the site is Arabic-only. LTR/English was dropped from the audit (user, Dec 6). RTL/Arabic is covered by every check below.
+
+Browser-verified (admin session, desktop viewport 1270px):
+- Admin: all 22 `?tab=` sub-pages load with one h1, one main, no page-level horizontal scroll, no broken images, no unnamed controls. Findings: (a) row checkboxes 16x16 on ads, users, sellers tables (fixed: shared Checkbox now 24x24); (b) the "مميز" badge used the light warning colour on cream, ratio 2.44 (fixed: `text-warning-strong`, `dark:text-warning`); (c) audit-logs user search input had no accessible name (fixed, aria-label). monitoring and infrastructure report a few elements wider than the viewport inside tab strips and forms; the page itself does not scroll sideways, so likely intentional scrollers (not investigated further). Infrastructure has two small bare inputs (checkbox and range), not fixed.
+- Dialogs and menus: the "أضف" sheet, user menu and theme menu open with correct roles, focus moves inside, Escape closes. The "أضف" sheet lost focus to `body` on close (no Radix trigger). Fixed in BottomNav for both sheets (focus returns to the opener), covered by 2 tests. The admin DevTools button showed no dialog or menu role after click (not investigated). The image viewer was not exercised: the one ad I opened has no image.
+- Filters on /search: price chip updates the URL and reset clears it. Chips had no pressed state exposed (fixed: `aria-pressed`). Entering min 500 and max 100 gave no message and the results area showed a generic load error (fixed: inline alert and aria-invalid in the shared `FilterPriceRangeFields`, used by 4 filters, 6 tests; whether the API itself errors on an inverted range was not isolated).
+
+Code-only (not browser-verified): design-system duplication audit. `components/shared/ui/*` re-exports `components/ui/*` (shadcn), so Button, Badge, Input, Dialog, Sheet are already single implementations (shared import counts: Button 211 files, Badge 60, Input 62, Dialog 30; direct `ui/` imports 1 to 3). Remaining drift: about 400 raw `<button>`, 113 `<input>`, 34 `<select>`, 30 `<textarea>` outside the kit, 67 hardcoded hex colours and 47 `text-[Npx]` sizes in TSX. Not refactored: too large and risky for one PR without visual regression checks.
+
+Not done: real Tab-order traversal (the tool offers no key presses, only scripted focus), screen reader output, the image viewer, form submit flows that would create data. Fixes above are not live-verified until deployed.

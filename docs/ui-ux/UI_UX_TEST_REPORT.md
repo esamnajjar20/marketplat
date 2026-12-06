@@ -34,3 +34,8 @@ Pre-existing: none of the lint warnings or failures were introduced by this bran
 - tsc: clean. ESLint on touched files: 0 errors. Vitest: `__tests__/ui-ux` 80 passing; stores/categories/sellers/store suites passing after the StorePage fix.
 - Not run, by instruction: production build, Playwright, CI.
 - Live checks: contrast probe on 16 routes in light and dark; focus-ring probe on 6 routes. Fixes are code-only until deployed.
+
+## Run 4
+
+- tsc clean. Vitest: ui-ux, BottomNav (24) and filter suites passing (138 in the filter and ui-ux run).
+- Live (browser): 22 admin tabs structure and contrast probe, dialog and menu open/Escape probe, /search filter probe. Not run: build, Playwright, CI, real Tab-order, screen reader.

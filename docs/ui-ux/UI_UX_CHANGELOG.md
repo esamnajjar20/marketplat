@@ -21,3 +21,10 @@ No API, auth, authorization, data or business-logic changes. No dependency chang
 - `sellers/[id]`, `stores/[id]`, `categories/[slug]` pages load through `fetchServerApi` (the working server route). Test: StorePage updated.
 - Small targets fixed: EmptySearchAlternatives, PromotedLoadMore, my-services checkbox (h-6 w-6), saved-payments back link.
 - Contrast: `--cat-product` and `--cat-service` darkened in light mode; new `--cat-foreground` token (white in light, dark in dark mode) used by the product/service badges; `--success` adjusted in both modes so success text on `success-soft` passes 4.5:1; message preview text in `ConversationRow` no longer uses 80% opacity. Test: `__tests__/ui-ux/badgeContrast.test.ts` (computes ratios from the CSS tokens).
+
+## Run 4 (same PR, Draft)
+
+- `BottomNav`: focus returns to the "أضف" or "استكشاف" button after its sheet closes. Tests added to BottomNav.test.tsx.
+- `shared/ui/Checkbox`: 24x24 (was 16x16), affects admin tables and other row selection.
+- `AdminAdRow`: featured badge text colour passes contrast. `AdminAuditLogsTable`: user search has aria-label.
+- `FilterPriceRangeFields`: inline alert and aria-invalid when min > max. `search/SearchFilters`: price preset chips expose aria-pressed. Test: `__tests__/ui-ux/priceRangeValidation.test.tsx`.
