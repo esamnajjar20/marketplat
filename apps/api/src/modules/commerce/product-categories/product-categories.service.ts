@@ -9,6 +9,7 @@ import {
 } from './product-categories.validation';
 import { NotFoundError } from '../../../shared/errors/NotFoundError';
 import { BadRequestError } from '../../../shared/errors/BadRequestError';
+import { ErrorCode } from '../../../shared/errors/errorCodes';
 import { cacheRedis as redis } from '../../../config/redis';
 import { logger } from '../../../shared/observability/logger';
 import { isPrismaError } from '../../../shared/db/prismaErrors';
@@ -224,7 +225,7 @@ export const productCategoriesService = {
 
     const productsCount = await productCategoriesRepository.countProducts(id);
     if (productsCount > 0) {
-      throw new BadRequestError(`Cannot delete category with ${productsCount} active products`);
+      throw new BadRequestError(`Cannot delete category with ${productsCount} active products`, ErrorCode.PRODUCT_CATEGORY_HAS_ACTIVE_PRODUCTS);
     }
 
     // BUGFIX (unhandled P2003 on delete): a category with subcategories
@@ -235,7 +236,7 @@ export const productCategoriesService = {
     // above: move blocking subcategories elsewhere first.
     const childrenCount = await productCategoriesRepository.countChildren(id);
     if (childrenCount > 0) {
-      throw new BadRequestError(`Cannot delete category with ${childrenCount} subcategories`);
+      throw new BadRequestError(`Cannot delete category with ${childrenCount} subcategories`, ErrorCode.CATEGORY_HAS_SUBCATEGORIES);
     }
 
     try {
@@ -245,7 +246,7 @@ export const productCategoriesService = {
       // between the count and the delete); the FK constraint is the
       // real guard. P2003 -> 400, P2025 -> 404.
       if (isPrismaError(err, 'P2003')) {
-        throw new BadRequestError('Cannot delete category — it is still referenced.');
+        throw new BadRequestError('Cannot delete category — it is still referenced.', ErrorCode.CATEGORY_STILL_REFERENCED);
       }
       if (isPrismaError(err, 'P2025')) {
         throw new NotFoundError('Product category not found', 'PRODUCT_CATEGORY_NOT_FOUND');

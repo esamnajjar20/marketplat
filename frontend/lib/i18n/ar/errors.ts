@@ -129,6 +129,11 @@ export const errorMessages: Record<KnownErrorCode, ErrorMessageEntry> = {
 
   // ── Categories ───────────────────────────────────────────────────
   CATEGORY_NOT_FOUND: 'التصنيف غير موجود',
+  CATEGORY_HAS_ACTIVE_ADS: 'لا يمكن حذف الفئة لأنها تحتوي على إعلانات نشطة',
+  PRODUCT_CATEGORY_HAS_ACTIVE_PRODUCTS: 'لا يمكن حذف الفئة لأنها تحتوي على منتجات نشطة',
+  SERVICE_CATEGORY_HAS_ACTIVE_LISTINGS: 'لا يمكن حذف الفئة لأنها تحتوي على خدمات نشطة',
+  CATEGORY_HAS_SUBCATEGORIES: 'لا يمكن حذف الفئة لأنها تحتوي على فئات فرعية',
+  CATEGORY_STILL_REFERENCED: 'لا يمكن حذف الفئة لأنها ما زالت مستخدمة',
 
   // ── Uploads ──────────────────────────────────────────────────────
   FILE_TOO_LARGE: 'حجم الملف كبير جداً، الحد الأقصى 5 ميجابايت',

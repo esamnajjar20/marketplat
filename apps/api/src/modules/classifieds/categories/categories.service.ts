@@ -3,6 +3,7 @@ import { Category } from '@prisma/client';
 import { CreateCategoryInput, UpdateCategoryInput } from './categories.validation';
 import { NotFoundError } from '../../../shared/errors/NotFoundError';
 import { BadRequestError } from '../../../shared/errors/BadRequestError';
+import { ErrorCode } from '../../../shared/errors/errorCodes';
 import { cacheRedis as redis } from '../../../config/redis';
 import { logger } from '../../../shared/observability/logger';
 import { isPrismaError } from '../../../shared/db/prismaErrors';
@@ -187,13 +188,13 @@ export const categoriesService = {
     if (!category) throw new NotFoundError('Category not found', 'CATEGORY_NOT_FOUND');
     const adsCount = await categoriesRepository.countAds(id);
     if (adsCount > 0) {
-      throw new BadRequestError(`Cannot delete category with ${adsCount} active ads`);
+      throw new BadRequestError(`Cannot delete category with ${adsCount} active ads`, ErrorCode.CATEGORY_HAS_ACTIVE_ADS);
     }
     // BUGFIX (FK violation on delete) — same
     // productCategoriesService.deleteProductCategory.
     const childrenCount = await categoriesRepository.countChildren(id);
     if (childrenCount > 0) {
-      throw new BadRequestError(`Cannot delete category with ${childrenCount} subcategories`);
+      throw new BadRequestError(`Cannot delete category with ${childrenCount} subcategories`, ErrorCode.CATEGORY_HAS_SUBCATEGORIES);
     }
     try {
       await categoriesRepository.delete(id);
@@ -203,7 +204,7 @@ export const categoriesService = {
       // constraint is the real guard — surface it as a clean 400 (P2003)
       // or 404 (P2025, already deleted concurrently), not a 500.
       if (isPrismaError(err, 'P2003')) {
-        throw new BadRequestError('Cannot delete category — it is still referenced.');
+        throw new BadRequestError('Cannot delete category — it is still referenced.', ErrorCode.CATEGORY_STILL_REFERENCED);
       }
       if (isPrismaError(err, 'P2025')) {
         throw new NotFoundError('Category not found', 'CATEGORY_NOT_FOUND');

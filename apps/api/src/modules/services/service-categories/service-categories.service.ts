@@ -9,6 +9,7 @@ import {
 } from './service-categories.validation';
 import { NotFoundError } from '../../../shared/errors/NotFoundError';
 import { BadRequestError } from '../../../shared/errors/BadRequestError';
+import { ErrorCode } from '../../../shared/errors/errorCodes';
 import { cacheRedis as redis } from '../../../config/redis';
 import { logger } from '../../../shared/observability/logger';
 import { purgeReferenceKv } from '../../../shared/cache/edgePurge';
@@ -228,7 +229,7 @@ export const serviceCategoriesService = {
 
     const listingsCount = await serviceCategoriesRepository.countListings(id);
     if (listingsCount > 0) {
-      throw new BadRequestError(`Cannot delete category with ${listingsCount} active listings`);
+      throw new BadRequestError(`Cannot delete category with ${listingsCount} active listings`, ErrorCode.SERVICE_CATEGORY_HAS_ACTIVE_LISTINGS);
     }
 
     // T443 — same guard the sibling modules have: a category with
@@ -236,7 +237,7 @@ export const serviceCategoriesService = {
     // on delete.
     const childrenCount = await serviceCategoriesRepository.countChildren(id);
     if (childrenCount > 0) {
-      throw new BadRequestError(`Cannot delete category with ${childrenCount} subcategories`);
+      throw new BadRequestError(`Cannot delete category with ${childrenCount} subcategories`, ErrorCode.CATEGORY_HAS_SUBCATEGORIES);
     }
 
     try {
@@ -246,7 +247,7 @@ export const serviceCategoriesService = {
       // appear between the count and the delete. P2003 -> 400,
       // P2025 -> 404.
       if (isPrismaError(err, 'P2003')) {
-        throw new BadRequestError('Cannot delete category — it is still referenced.');
+        throw new BadRequestError('Cannot delete category — it is still referenced.', ErrorCode.CATEGORY_STILL_REFERENCED);
       }
       if (isPrismaError(err, 'P2025')) {
         throw new NotFoundError('Service category not found', 'SERVICE_CATEGORY_NOT_FOUND');
