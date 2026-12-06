@@ -1,6 +1,7 @@
 'use client';
 
 import { FilterChipGroup } from '@/components/shared/filters/FilterChipGroup';
+import { otherCategoryLast } from '@/lib/categoryItems';
 
 export interface CategoryChipOption {
   id: string;
@@ -24,7 +25,7 @@ export function CategoryFilterChips({
 }: CategoryFilterChipsProps) {
   const options = [
     { value: '', label: 'الكل' },
-    ...categories.map((category) => ({
+    ...otherCategoryLast(categories.map((c) => ({ ...c, slug: (c as { slug?: string }).slug }))).map((category) => ({
       value: category.id,
       label: category.nameAr || category.name || '',
     })),

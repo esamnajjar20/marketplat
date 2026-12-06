@@ -111,6 +111,16 @@ export function interleave(ads: Item[], products: Item[], services: Item[]): Ite
   return out;
 }
 
+/** True for the catch-all category ("أخرى" / slug "other"). */
+export function isOtherCategory(c: { nameAr?: string | null; slug?: string | null }): boolean {
+  return (c.nameAr ?? '').trim() === 'أخرى' || (c.slug ?? '').trim().toLowerCase() === 'other';
+}
+
+/** Stable reorder: keeps the given order but moves the catch-all category to the end. */
+export function otherCategoryLast<T extends { nameAr?: string | null; slug?: string | null }>(list: readonly T[]): T[] {
+  return [...list.filter((c) => !isOtherCategory(c)), ...list.filter(isOtherCategory)];
+}
+
 interface CategoryLike {
   id: string;
   nameAr: string;
@@ -124,9 +134,11 @@ export function toCategoryItems(
   type: SourceType,
   categories: ReadonlyArray<CategoryLike> | null | undefined,
 ): Item[] {
-  return (categories ?? [])
-    .filter((c) => !c.parentId)
-    .filter((c) => c.isActive === undefined || c.isActive)
+  return otherCategoryLast(
+    (categories ?? [])
+      .filter((c) => !c.parentId)
+      .filter((c) => c.isActive === undefined || c.isActive),
+  )
     .map((c) => ({
       id: c.id,
       nameAr: c.nameAr,
