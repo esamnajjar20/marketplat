@@ -134,6 +134,16 @@ async function canManageAd(
   }
 }
 
+const assertCategoryExists = async (categoryId?: string | null): Promise<void> => {
+  if (!categoryId) return;
+  const category = await prisma.category.findUnique({ where: { id: categoryId }, select: { id: true } });
+  if (!category) {
+    // A deleted or stale category id would otherwise hit ads_categoryId_fkey
+    // (P2003) and surface as an unhandled 500.
+    throw new BadRequestError('Category not found', 'CATEGORY_NOT_FOUND');
+  }
+};
+
 export const adsService = {
   createAd: async (
     userId: string,
@@ -144,6 +154,7 @@ export const adsService = {
     directUploads?: UploadResult[],
     directImagePublicIds?: string[]
   ): Promise<AdWithAuthor> => {
+    await assertCategoryExists(input.categoryId);
     // FIX OFFLINE-IDEMPOTENCY-01: if this offline op already created an ad,
     // return it (idempotent replay after flaky ACK / double Background Sync).
     if (offlineOperationId) {
@@ -615,6 +626,7 @@ export const adsService = {
     userRole: string,
     input: UpdateAdInput
   ): Promise<AdWithAuthor> => {
+    await assertCategoryExists(input.categoryId);
     const ad = await adsRepository.findById(adId);
     if (!ad || ad.status === 'DELETED') throw new NotFoundError('Ad not found', 'AD_NOT_FOUND');
     if (!(await canManageAd(ad, userId, userRole))) {
