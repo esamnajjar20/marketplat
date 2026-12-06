@@ -124,7 +124,11 @@ function MyRequestOffersContent() {
 
 export default function MyRequestOffersPage() {
   return (
-    <Suspense fallback={<div className="mx-auto max-w-3xl p-4" dir="rtl">جاري تحميل العروض…</div>}>
+    <Suspense fallback={
+      <div className="mx-auto max-w-3xl p-4" dir="rtl">
+        <RequestListSkeleton count={4} />
+      </div>
+    }>
       <MyRequestOffersContent />
     </Suspense>
   );
