@@ -864,11 +864,20 @@ export const authService = {
     // Refuse legacy/orphan refresh credentials without their authoritative
     // session metadata; otherwise refresh could succeed only to issue an Access
     // Token that the next authenticated API request immediately rejects.
-    if (!(await tokenStore.isSessionActive(payload.userId, payload.sessionId))) {
+    // REFRESH-PARALLEL-01: isSessionActive (Redis) and the userCache read
+    // (Redis hit on the warm path) are independent — fire both together and
+    // save one serial round trip on every /auth/refresh. Failure semantics
+    // are unchanged: either one failing rejects the Promise.all and lands in
+    // the same catch path as before (a Redis error surfaces as a 5xx via the
+    // controller, exactly like the previous serial awaits).
+    const [sessionActive, cachedUser] = await Promise.all([
+      tokenStore.isSessionActive(payload.userId, payload.sessionId),
+      userCache.getOrFetch(payload.userId),
+    ]);
+    if (!sessionActive) {
       throw genericError;
     }
 
-    const cachedUser = await userCache.getOrFetch(payload.userId);
     if (!cachedUser || !cachedUser.isActive) {
       throw genericError;
     }
@@ -890,35 +899,36 @@ export const authService = {
         // the first rotation completed is a race, not theft. Without this
         // the second caller hits TOKEN_MISMATCH and the whole session is
         // revoked + a security alert is emailed.
-        try {
-          const graceKey = `refresh:grace:${payload.userId}:${payload.sessionId}:${hashToken(refreshToken)}`;
-          await redis.setex(graceKey, 60, JSON.stringify(newTokens));
-        } catch (err) {
+        //
+        // REFRESH-PARALLEL-01: the grace write and the two bookkeeping
+        // writes (FIX M-026: extendSession / updateSessionLastSeen are
+        // secondary bookkeeping on top of a rotation that has *already*
+        // succeeded) are independent Redis ops — they now run in parallel
+        // instead of three serial round trips. All three are still
+        // awaited before the response: the grace key in particular must
+        // exist before a fast concurrent retry can arrive, and awaiting
+        // the bookkeeping keeps its failure window identical to before
+        // (best-effort + log, never masks a successful refresh).
+        const graceKey = `refresh:grace:${payload.userId}:${payload.sessionId}:${hashToken(refreshToken)}`;
+        const [graceResult, extendResult, lastSeenResult] = await Promise.allSettled([
+          redis.setex(graceKey, 60, JSON.stringify(newTokens)),
+          tokenStore.extendSession(payload.userId, payload.sessionId),
+          tokenStore.updateSessionLastSeen(payload.userId, payload.sessionId),
+        ]);
+        if (graceResult.status === 'rejected') {
           logger.warn('Failed to write refresh grace key', {
             userId: payload.userId,
-            error: err instanceof Error ? err.message : String(err),
+            error: graceResult.reason instanceof Error ? graceResult.reason.message : String(graceResult.reason),
           });
         }
-        // FIX M-026: extendSession/updateSessionLastSeen are secondary
-        // bookkeeping (session TTL extension + last-seen timestamp) on top
-        // of a token rotation that has *already* succeeded per
-        // atomicRefreshRotate above. Previously any exception here (e.g. a
-        // transient Redis blip) propagated unhandled and aborted the whole
-        // response, so a user with a validly-rotated token could still see
-        // a hard failure caused by an unrelated, non-critical side effect.
-        // Best-effort + log, matching the fire-and-forget philosophy used
-        // elsewhere in this file (auditLog, sendSecurityAlert) — a failure
-        // here should never mask a successful refresh.
-        try {
-          await tokenStore.extendSession(payload.userId, payload.sessionId);
-          await tokenStore.updateSessionLastSeen(payload.userId, payload.sessionId);
-        } catch (err) {
+        if (extendResult.status === 'rejected' || lastSeenResult.status === 'rejected') {
+          const failure = (extendResult.status === 'rejected' ? extendResult : lastSeenResult) as PromiseRejectedResult;
           logger.warn(
             'Failed to extend session / update last-seen after successful token rotation',
             {
               userId: payload.userId,
               sessionId: payload.sessionId,
-              error: err instanceof Error ? err.message : String(err),
+              error: failure.reason instanceof Error ? failure.reason.message : String(failure.reason),
             }
           );
         }
