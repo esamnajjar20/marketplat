@@ -25,6 +25,9 @@ vi.mock('@/lib/localStore', () => ({
     localStorage.setItem(key, JSON.stringify(value));
     return true;
   },
+  localRemove: (key: string): void => {
+    localStorage.removeItem(key);
+  },
 }));
 
 class FakeCache {
@@ -38,7 +41,8 @@ let fakeCache: FakeCache;
 const cachesDelete = vi.fn();
 
 const fetchMock = vi.fn();
-const INDEX_KEY = 'marketplat:auto-read-ads';
+const INDEX_KEY = 'auto-read-ads';
+const LEGACY_INDEX_KEY = 'marketplat:marketplat:auto-read-ads';
 
 const okJson = () =>
   new Response(JSON.stringify({ data: { id: 'ad' } }), {
@@ -102,6 +106,38 @@ describe('listAutoReadAds', () => {
     expect(mod.listAutoReadAds(null).map((e) => e.id)).toEqual(['b', 'c']);
     expect(mod.listAutoReadAds('u2')).toEqual([]);
     expect(mod.listAutoReadAds().map((e) => e.id)).toEqual(['a', 'b', 'c']);
+  });
+});
+
+describe('legacy key migration', () => {
+  it('migrates the double-prefixed index into the current slot and deletes the legacy key', async () => {
+    const mod = await fresh();
+    localStorage.setItem(LEGACY_INDEX_KEY, JSON.stringify([
+      { id: 'old-1', userId: 'u1', title: 'قديم', savedAt: futureIso(), expiresAt: futureIso(), thumbnail: null },
+      { id: 'old-2', userId: null, title: 'قديم ٢', savedAt: futureIso(), expiresAt: futureIso(), thumbnail: null },
+    ]));
+    expect(mod.listAutoReadAds().map((e) => e.id)).toEqual(['old-1', 'old-2']);
+    expect(localStorage.getItem(LEGACY_INDEX_KEY)).toBeNull();
+    expect(readIndex().map((e) => e.id)).toEqual(['old-1', 'old-2']);
+  });
+
+  it('keeps current entries on a same-ad/same-user collision and drops malformed legacy rows', async () => {
+    const mod = await fresh();
+    seedIndex([{ id: 'a', userId: 'u1', title: 'الجديد', savedAt: futureIso(), expiresAt: futureIso(), thumbnail: null }]);
+    localStorage.setItem(LEGACY_INDEX_KEY, JSON.stringify([
+      { id: 'a', userId: 'u1', title: 'القديم', savedAt: futureIso(), expiresAt: futureIso(), thumbnail: null },
+      { noId: true },
+    ]));
+    const list = mod.listAutoReadAds('u1');
+    expect(list).toHaveLength(1);
+    expect(list[0].title).toBe('الجديد');
+    expect(localStorage.getItem(LEGACY_INDEX_KEY)).toBeNull();
+  });
+
+  it('ignores a corrupt legacy payload', async () => {
+    const mod = await fresh();
+    localStorage.setItem(LEGACY_INDEX_KEY, 'not-json');
+    expect(mod.listAutoReadAds()).toEqual([]);
   });
 });
 
@@ -216,6 +252,15 @@ describe('clearAutoReadCache', () => {
     await mod.clearAutoReadCache();
     expect(localStorage.getItem(INDEX_KEY)).toBeNull();
     expect(cachesDelete).toHaveBeenCalledWith('market-auto-read-ads');
+  });
+
+  it('also removes an unmigrated legacy double-prefixed slot (logout wipes everything)', async () => {
+    const mod = await fresh();
+    localStorage.setItem(LEGACY_INDEX_KEY, JSON.stringify([
+      { id: 'legacy', title: 't', savedAt: futureIso(), expiresAt: futureIso(), thumbnail: null },
+    ]));
+    await mod.clearAutoReadCache();
+    expect(localStorage.getItem(LEGACY_INDEX_KEY)).toBeNull();
   });
 
   it('does not throw when storage or caches are unavailable', async () => {
