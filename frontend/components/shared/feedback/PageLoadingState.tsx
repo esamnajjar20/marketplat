@@ -10,6 +10,7 @@ import { Skeleton } from '@/components/shared/ui/Skeleton';
 import { cn } from '@/lib/utils';
 import { LOADING_COPY } from '@/lib/loadingCopy';
 import { LOADING_TIMING } from '@marketplat/contracts/loading';
+import { StoreDetailSkeleton } from '@/components/stores/StoreDetailSkeleton';
 
 export type PageLoadingVariant =
   | 'home'
@@ -200,33 +201,7 @@ export function PageLoadingState({
       )}
 
       {/* ——— صفحة المتجر ——— */}
-      {variant === 'store' && (
-        <div className="mx-auto max-w-3xl space-y-0 pb-8">
-          <Skeleton className="h-36 w-full rounded-none" />
-          <div className="-mt-10 flex flex-col items-center gap-2 px-4">
-            <Skeleton className="h-20 w-20 rounded-full border-4 border-white" />
-            <Skeleton className="h-5 w-36" />
-            <div className="flex gap-2">
-              <Skeleton className="h-6 w-16 rounded-full" />
-              <Skeleton className="h-6 w-16 rounded-full" />
-            </div>
-            <Skeleton className="h-4 w-48" />
-          </div>
-          <div className="mt-4 space-y-3 px-4">
-            <Skeleton className="h-12 w-full rounded-2xl" />
-            <Skeleton className="h-11 w-full rounded-2xl" />
-            <div className="flex justify-center gap-2">
-              {Array.from({ length: 5 }).map((_, i) => (
-                <Skeleton key={i} className="h-8 w-14 rounded-full" />
-              ))}
-            </div>
-            <div className="grid grid-cols-2 gap-3 pt-2">
-              <CardTile />
-              <CardTile />
-            </div>
-          </div>
-        </div>
-      )}
+      {variant === 'store' && <StoreDetailSkeleton />}
 
       {/* ——— الملف الشخصي ——— */}
       {variant === 'profile' && (
