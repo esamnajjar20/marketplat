@@ -297,11 +297,11 @@ export function SearchResults({ categorySlug, initialPage, initialPageUpdatedAt,
         </>
       ) : view === 'grid' ? (
         <div className={cn(LIST_CARD_GRID_CLASS)}>
-          {items.map((ad) => <AdCard key={ad.id} ad={ad} context="catalog" designLayout />)}
+          {items.map((ad, i) => <AdCard key={ad.id} ad={ad} context="catalog" designLayout priority={i === 0} />)}
         </div>
       ) : (
         <div className="space-y-3">
-          {items.map((ad) => <AdListItem key={ad.id} ad={ad} />)}
+          {items.map((ad, i) => <AdListItem key={ad.id} ad={ad} priority={i === 0} />)}
         </div>
       )}
 

@@ -156,7 +156,7 @@ export function ServiceListingsGrid({ initialPage, initialPageUpdatedAt, searchP
             ? 'grid grid-cols-1 gap-3 sm:gap-4'
             : LIST_SERVICE_GRID_CLASS,
         )}>
-          {items.map((listing) => (
+          {items.map((listing, i) => (
             <ServiceListingCard
               key={listing.id}
               listing={listing}
@@ -164,6 +164,7 @@ export function ServiceListingsGrid({ initialPage, initialPageUpdatedAt, searchP
               layout={view === "list" ? "list" : "grid"}
               designLayout
               context="catalog"
+              priority={i === 0}
             />
           ))}
         </div>
