@@ -42,16 +42,12 @@ const PwaBootstrap = dynamic(
 
 // PERF: the analytics PAGE_VIEW tracker (lib/analytics ~7.5 KB) fires
 // from a mount effect, so it survives deferral to a post-hydration chunk;
-// the first page view is still tracked on mount.
-const PageViewTracker = dynamic(
-  () => import('@/components/shared/PageViewTracker').then((m) => m.PageViewTracker),
-  { ssr: false, loading: () => null },
-);
-
-// PERF: status banners / offline nav helpers / Ctrl+K / consent banner —
-// one deferred chunk, same relative mount order as before.
-const DeferredChrome = dynamic(
-  () => import('@/components/shared/DeferredChrome').then((m) => m.DeferredChrome),
+// the first page view is still tracked on mount. LCP-FIX-01: it now
+// shares ONE deferred boundary with the chrome below — two boundaries
+// made webpack emit shared-module split chunks, costing 2-4 extra
+// post-hydration requests per route. See PostHydrationChrome.tsx.
+const PostHydrationChrome = dynamic(
+  () => import('@/components/shared/PostHydrationChrome').then((m) => m.PostHydrationChrome),
   { ssr: false, loading: () => null },
 );
 
@@ -92,6 +88,17 @@ const ReactQueryDevtools =
       )
     : null;
 import { AuthenticatedPresence } from '@/components/shared/AuthenticatedPresence';
+// LCP-FIX-01: the analytics consent banner is back in the static tree.
+// It was part of the DeferredChrome chunk (PERF deferral), but it is a
+// large fixed-position text block, so when it mounted 3-4s in (after the
+// post-hydration chunk arrived) it became the LCP element on signed-out
+// pages and regressed LCP from ~1.1s to 3.6-4.6s. It keeps its internal
+// mounted gate (HYDRATION-418 safety is unchanged — the first client
+// render still matches the server, which renders nothing), so it paints
+// right after hydration exactly like it did before the deferral, and the
+// rest of DeferredChrome stays deferred. Cost: ~4 KB of source back in
+// the shared entry chunk; benefit: the pre-#191 LCP timing returns.
+import { AnalyticsConsentBanner } from '@/components/shared/AnalyticsConsentBanner';
 import { ProfileCompletionGate } from '@/components/auth/ProfileCompletionGate';
 import { installGlobalErrorHandlers } from '@/lib/globalErrorHandlers';
 // PERF-BUNDLE-PROVIDERS-01: offlineQueryCache (~23 KB مصدر) يُحمَّل داخل useEffect فقط.
@@ -213,9 +220,10 @@ export function AppProviders({ children, nonce }: AppProvidersProps) {
         {/* NEW — no-op outside the Capacitor native shell, see its own header. */}
         <CapacitorBootstrap />
 
-        {/* Gap #7 (product analytics): see PageViewTracker.tsx's own
-            header for why this is mounted here rather than per-page. */}
-        <PageViewTracker />
+        {/* Gap #7 (product analytics) + deferred chrome: one chunk —
+            the tracker fires from a mount effect, so the first page view
+            is still tracked when the chunk mounts after hydration. */}
+        <PostHydrationChrome />
 
         {/* Presence needs a verified session; its API/polling chunk is
             loaded only for authenticated users, not anonymous public traffic. */}
@@ -226,9 +234,9 @@ export function AppProviders({ children, nonce }: AppProvidersProps) {
             an Edge middleware rule. */}
         <ProfileCompletionGate />
 
-        {/* PERF: deferred chrome chunk — offline nav fallback, shell
-            tracker, Ctrl+K, consent banner, network/offline banners. */}
-        <DeferredChrome />
+        {/* LCP-FIX-01: consent banner is static again (see the import
+            comment above); it mounts right after hydration like pre-#191. */}
+        <AnalyticsConsentBanner />
 
         {/* RQ-DEVTOOLS-DYNAMIC-01: the const above is already null in
             production, so the guard lives in the declaration instead
