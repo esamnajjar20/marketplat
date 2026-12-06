@@ -9,11 +9,13 @@ import { splitMessageBody } from '@/lib/messageUtils';
 import { conversationsApi } from '@/api/conversations.api';
 import { FileText, Mic, Camera } from 'lucide-react';
 import { Spinner } from '@/components/ui/spinner';
-import { MessageImageViewer } from './MessageImageViewer';
 import type { DisplayMessage } from './messageTypes';
 
 const VoiceMessagePlayer = dynamic(
   () => import('./VoiceMessagePlayer').then((module) => module.VoiceMessagePlayer),
+);
+const MessageImageViewer = dynamic(
+  () => import('./MessageImageViewer').then((module) => module.MessageImageViewer),
 );
 const MediaDownloadButton = dynamic(
   () => import('./MediaDownloadButton').then((module) => module.MediaDownloadButton),
