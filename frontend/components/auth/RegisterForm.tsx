@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import IntentPrefetchLink from '@/components/navigation/IntentPrefetchLink';
 import { useSearchParams } from 'next/navigation';
 import { User, Mail, Lock, LockKeyhole, Phone } from 'lucide-react';
@@ -27,6 +27,7 @@ interface Errors {
 export function RegisterForm() {
   const searchParams = useSearchParams();
   const { mutate: register, isPending } = useRegister();
+  const formRef = useRef<HTMLFormElement>(null);
   // TURNSTILE-01: token + remount counter (a token is single-use, so a failed submit needs a new one).
   const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
   const [turnstileResetKey, setTurnstileResetKey] = useState(0);
@@ -40,13 +41,38 @@ export function RegisterForm() {
   // hydration instead of at module scope — keeps ~96 KB gzip off the
   // /register first-load bundle. Until it arrives the submit button
   // stays disabled, so no submit can bypass validation.
+  //
+  // TBT-REGISTER-01: a mount-time useEffect still fired the ~485 KB
+  // contracts chunk inside Lighthouse's bootup window (it was the
+  // largest page-specific chunk on /register, ~130 ms of main-thread
+  // work). Now the import starts on the FIRST field interaction
+  // (focus/pointer) or on requestIdleCallback, whichever comes first —
+  // real users touch a field within seconds, and idle time absorbs the
+  // load for everyone else, so the schema is still there long before a
+  // submit while the parse/eval cost leaves the TBT window entirely.
   const [schema, setSchema] = useState<RegisterFormSchema | null>(null);
   useEffect(() => {
     let live = true;
-    import('@marketplat/contracts').then((m) => {
-      if (live) setSchema(() => m.registerFormSchema);
-    });
-    return () => { live = false; };
+    let started = false;
+    const start = () => {
+      if (started) return;
+      started = true;
+      import('@marketplat/contracts').then((m) => {
+        if (live) setSchema(() => m.registerFormSchema);
+      });
+    };
+    const form = formRef.current;
+    form?.addEventListener('focusin', start, { once: true });
+    form?.addEventListener('pointerdown', start, { once: true });
+    const idle = window.requestIdleCallback?.(start, { timeout: 4000 });
+    const fallback = idle == null ? window.setTimeout(start, 4000) : undefined;
+    return () => {
+      live = false;
+      form?.removeEventListener('focusin', start);
+      form?.removeEventListener('pointerdown', start);
+      if (idle != null) window.cancelIdleCallback?.(idle);
+      if (fallback != null) window.clearTimeout(fallback);
+    };
   }, []);
 
   const from = searchParams.get('from');
@@ -171,7 +197,7 @@ export function RegisterForm() {
   }
 
   return (
-    <form onSubmit={handleSubmit} noValidate className="space-y-5">
+    <form ref={formRef} onSubmit={handleSubmit} noValidate className="space-y-5">
       <AuthField label="الاسم الكامل" htmlFor="name" icon={User} required error={fieldError('name')}>
         <Input id="name" autoComplete="name" value={name}
           onChange={(e) => setName(e.target.value)} onBlur={() => handleBlur('name')} placeholder="أحمد محمد" />
