@@ -18,6 +18,8 @@ interface Props {
   tone?: 'default' | 'muted' | 'warning';
   /** Announcement urgency: errors should interrupt politely; ordinary empty states remain status updates. */
   role?: 'status' | 'alert';
+  /** Element for the title. Use 'h1' when the empty/error state is the page's main content. */
+  titleAs?: 'p' | 'h1' | 'h2';
 }
 
 /**
@@ -32,6 +34,7 @@ export function EmptyState({
   compact = false,
   tone = 'default',
   role = 'status',
+  titleAs: TitleTag = 'p',
 }: Props) {
   const iconWell =
     tone === 'warning'
@@ -64,9 +67,9 @@ export function EmptyState({
         </div>
       )}
       <div className={cn('space-y-1', compact ? 'max-w-xs' : 'max-w-sm')}>
-        <p className="text-card-title font-extrabold tracking-tight text-foreground">
+        <TitleTag className="text-card-title font-extrabold tracking-tight text-foreground">
           {title}
-        </p>
+        </TitleTag>
         {description && (
           <p className="text-sm-tight leading-5 text-muted-foreground">{description}</p>
         )}

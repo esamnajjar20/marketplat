@@ -61,7 +61,7 @@ export function SharedPayloadView() {
     return (
       <div className="flex flex-col items-center gap-3 py-12 text-center">
         <AlertTriangle className="h-10 w-10 text-muted-foreground" />
-        <p className="font-medium">لا توجد بيانات في هذا الرابط</p>
+        <h1 className="font-medium">لا توجد بيانات في هذا الرابط</h1>
         <p className="max-w-xs text-sm text-muted-foreground">
           هذا الرابط لا يحتوي على رمز QR لمشاركة إعلان أو منتج.
           اطلب من المرسل إعادة المشاركة.

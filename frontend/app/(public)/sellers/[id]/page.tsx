@@ -44,6 +44,7 @@ export default async function LegacySellerProfileRedirectPage({ params }: Props)
         description="لم نتمكن من تحديد حساب المستخدم المرتبط بهذا الرابط. يمكنك العودة إلى قائمة البائعين والمحاولة من جديد."
         tone="warning"
         role="alert"
+        titleAs="h1"
         action={<IntentPrefetchLink href={ROUTES.sellersRanking} className="text-sm font-semibold text-primary hover:underline" prefetch={false}>العودة إلى البائعين</IntentPrefetchLink>}
       />
     </div>
