@@ -117,7 +117,7 @@ describe('MyCollectionsList', () => {
     });
     const user = setupUser();
     render(<MyCollectionsList />);
-    await user.click(screen.getAllByLabelText('نقل لأسفل')[0]!);
+    await user.click(screen.getByLabelText('نقل تشكيلة الصيف لأسفل'));
     expect(mockReorderMutate).toHaveBeenCalledWith({ orderedIds: ['c2', 'c1'] });
   });
 
@@ -131,7 +131,7 @@ describe('MyCollectionsList', () => {
     mockDeleteMutate.mockImplementation((_id, opts) => opts?.onSuccess?.());
     const user = setupUser();
     render(<MyCollectionsList />);
-    await user.click(screen.getByLabelText('حذف'));
+    await user.click(screen.getByLabelText('حذف تشكيلة الصيف'));
     expect(screen.getByText('حذف المجموعة؟')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'حذف المجموعة' }));
     expect(mockDeleteMutate).toHaveBeenCalledWith('c1', expect.any(Object));

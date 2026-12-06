@@ -317,8 +317,8 @@ describe('ImageUpload', () => {
       />,
     );
 
-    const removeButtons = screen.getAllByLabelText('إزالة الصورة');
-    await user.click(removeButtons[1]);
+    // Each button carries its index so screen-reader users can tell them apart.
+    await user.click(screen.getByLabelText('إزالة الصورة 2'));
 
     expect(onRemoveExisting).toHaveBeenCalledWith('https://cdn.test/b.jpg');
   });
@@ -327,7 +327,7 @@ describe('ImageUpload', () => {
     render(
       <ImageUpload value={[]} onChange={vi.fn()} existingUrls={['https://cdn.test/a.jpg']} />,
     );
-    expect(screen.queryByLabelText('إزالة الصورة')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('إزالة الصورة 1')).not.toBeInTheDocument();
   });
 
   // ── New file previews ────────────────────────────────────────────

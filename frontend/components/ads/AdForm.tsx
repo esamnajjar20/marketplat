@@ -36,6 +36,7 @@ import { reconcileImages } from '@/lib/reconcileImages';
 import type { Ad, AdFormValues, AdFormMode, UpdateAdPayload } from '@/types/ad.types';
 import { adComposerFieldsSchema } from '@marketplat/contracts';
 import { toast } from 'sonner';
+import { focusFirstInvalid } from '@/lib/focusFirstInvalid';
 
 interface Props {
   mode: AdFormMode;
@@ -517,6 +518,7 @@ export function AdForm({ mode, ad }: Props) {
       } else if (step === 2) {
         toast.error(computeErrors().price ?? 'اختر المدينة للمتابعة');
       }
+      focusFirstInvalid();
       return;
     }
     setHasSubmitted(false);

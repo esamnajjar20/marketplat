@@ -48,6 +48,7 @@ import type {
 } from '@/types/service.types';
 import { DOMAIN_STATUS_LABELS } from '@marketplat/contracts/labels';
 import { serviceListingComposerFieldsSchema } from '@marketplat/contracts';
+import { focusFirstInvalid } from '@/lib/focusFirstInvalid';
 
 interface Props {
   mode: 'create' | 'edit';
@@ -548,6 +549,7 @@ export function ServiceListingForm({ mode, listing }: Props) {
         if (values.description.trim().length < 10) e.description = 'الوصف 10 أحرف على الأقل';
         setErrors((current) => ({ ...current, ...e }));
         toast.error('أكمل الفئة والعنوان والوصف (10 أحرف على الأقل) للمتابعة');
+        focusFirstInvalid();
       } else if (step === 2) {
         toast.error('أدخل سعرًا صالحًا للمتابعة');
       }

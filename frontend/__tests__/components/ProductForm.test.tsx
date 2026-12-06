@@ -215,6 +215,10 @@ describe('ProductForm', () => {
         'أدخل اسمًا من حرفين على الأقل',
         'الوصف 10 أحرف على الأقل',
       ]));
+      // Focus moves to the first invalid field (WCAG 3.3.1 / 2.4.3).
+      await waitFor(() => {
+        expect(document.activeElement?.getAttribute('aria-invalid')).toBe('true');
+      });
     });
 
     it('requires a category', async () => {

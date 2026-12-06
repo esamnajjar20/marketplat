@@ -41,3 +41,11 @@ No API, auth, authorization, data or business-logic changes. No dependency chang
 - `AdDetailMetadata`: price block now shows below `lg` (`data-testid="ad-mobile-price"`); before, the price appeared only in the desktop sidebar. Category chip prefers the Arabic name. The broken inline heart SVG (clipped icon on "حفظ الإعلان") is now lucide `Heart`.
 - `AdDetailSidebar`: the owner sees the price panel (without seller card or safety tips). Tests in AdDetail.test.tsx.
 - `ProductForm` and `ServiceListingForm`: pressing "التالي" on step 1 with empty fields now sets inline field errors (role=alert, aria-invalid) in addition to the toast. Tests added to both suites.
+
+## Run 7 (same PR, Draft)
+
+- New `lib/focusFirstInvalid.ts`: after a failed "التالي", focus moves to the first `aria-invalid` field in AdForm, ProductForm and ServiceListingForm. Test in ProductForm.test.tsx.
+- Page titles: layouts for `/my-ads/[id]/edit`, `/my-store/products/[id]/edit`, `/my-services/[id]/edit`; metadata for `/requests/new`.
+- `ImageUpload`: existing-image remove buttons are numbered ("إزالة الصورة 1"). Test updated.
+- `MyCollectionsList`: move/edit/delete buttons include the collection name. Tests updated.
+- `InstallPrompt` has `data-install-prompt`; the admin DevTools launcher moves up on desktop while it shows (CSS `:has`, not browser-verified after the change).

@@ -45,3 +45,15 @@ Pre-existing: none of the lint warnings or failures were introduced by this bran
 - Unit: ServiceListingForm, ProductForm, AdForm, AdDetail suites and `__tests__/ui-ux`: 9 files, 174 passed, 10 skipped. `tsc --noEmit` clean. eslint: 0 errors.
 - Live test data: one ad "اختبار UX audit - سيتم حذفه" (id cmxbv2tyx002zyta91fuioh0m) was created via /ads/create and deleted from /activity?tab=ads. It remains as a "محذوف" row in the admin list; its 2 uploaded images may remain on the image host. No product, service or collection was created.
 - No production build, Playwright or CI was run.
+
+## Run 7: live create/edit/delete flows (deployed site, before the run 6/7 fixes)
+
+All made with the user's admin account, labelled "اختبار", then deleted from the UI:
+- Product "اختبار منتج UX - سيتم حذفه" (id cmxbvktn8002fbrzerrud8rlj): created via 3-step wizard (price 15, 1 image), edited price to 25 (list showed 25 ₪), deleted through the "حذف المنتج؟" dialog (toast confirmed, gone from list).
+- Service "اختبار خدمة UX - سيتم حذفها" (id cmxbvmsy7002obrzekdwuiqdu): created (price 30), edited to 45 (list showed 45 ₪), deleted through "حذف الخدمة؟" dialog (gone from list).
+- Collection "اختبار مجموعة UX - ستحذف" (id cmxbvopvh002ybrzewmkc73f6): created, description edited, deleted through "حذف المجموعة؟" dialog (gone from list).
+- Earlier: one ad (cmxbv2tyx002zyta91fuioh0m) created and deleted; it remains as a "محذوف" row in admin.
+- Possible leftovers: uploaded test images on the image host (3 files, plus duplicates); soft-deleted product/service rows may exist in the database.
+- Observation: uploading ONE file via the automation tool produced 2 previews in both the product and service forms, even without clicking the picker. Probably the tool firing the change event twice; not isolated in code.
+- Collection dialog: submit button is disabled while the name is empty, so no error is shown (acceptable, noted).
+- Not live-checked: the Run 7 changes (not deployed). Unit tests: ProductForm, ServiceListingForm, AdForm, MyCollectionsList, ui-ux suites pass; tsc clean.

@@ -43,6 +43,7 @@ import type { Product, ProductAvailability, UpdateProductPayload, ProductFormVal
 import { getStoreTypeLabels, type StoreAttributes, type StoreTypeField } from '@/types/store.types';
 import { DOMAIN_STATUS_LABELS } from '@marketplat/contracts/labels';
 import { productComposerFieldsSchema } from '@marketplat/contracts';
+import { focusFirstInvalid } from '@/lib/focusFirstInvalid';
 
 interface Props {
   mode: 'create' | 'edit';
@@ -551,6 +552,7 @@ export function ProductForm({ mode, product }: Props) {
         toast.error('أدخل سعرًا صالحًا للمتابعة');
       }
       setErrors((current) => ({ ...current, ...e }));
+      focusFirstInvalid();
       return;
     }
     setStep((s) => Math.min(totalSteps, s + 1));

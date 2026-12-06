@@ -187,7 +187,7 @@ export function MyCollectionsList() {
                       className="h-6 w-6"
                       disabled={index === 0 || reorder.isPending}
                       onClick={() => move(index, -1)}
-                      aria-label="نقل لأعلى"
+                      aria-label={`نقل ${collection.name} لأعلى`}
                     >
                       <ChevronUp className="h-4 w-4" />
                     </Button>
@@ -197,7 +197,7 @@ export function MyCollectionsList() {
                       className="h-6 w-6"
                       disabled={index === items.length - 1 || reorder.isPending}
                       onClick={() => move(index, 1)}
-                      aria-label="نقل لأسفل"
+                      aria-label={`نقل ${collection.name} لأسفل`}
                     >
                       <ChevronDown className="h-4 w-4" />
                     </Button>
@@ -211,7 +211,7 @@ export function MyCollectionsList() {
                     variant="ghost"
                     size="icon"
                     onClick={() => { setEditTarget(collection); setFormOpen(true); }}
-                    aria-label="تعديل"
+                    aria-label={`تعديل ${collection.name}`}
                   >
                     <Pencil className="h-3.5 w-3.5" />
                   </Button>
@@ -220,7 +220,7 @@ export function MyCollectionsList() {
                     size="icon"
                     className="text-destructive hover:text-destructive"
                     onClick={() => setDeleteTargetId(collection.id)}
-                    aria-label="حذف"
+                    aria-label={`حذف ${collection.name}`}
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                   </Button>
