@@ -1,9 +1,9 @@
 // Package recommendations reimplements the Express
-// recommendations.service.ts AD rail aggregation (GET /recommendations
-// default mode) in Go. Item 12 of the migration plan: first shipped as a
-// shadow (Express keeps serving; this handler's IDs are compared in logs),
-// then cut over behind GO_WORKER_RECOMMENDATIONS_ENABLED. Every constant,
-// weight, decay bucket, pool size and ranking rule below mirrors
+// recommendations.service.ts rails (GET /recommendations: AD, PRODUCT and
+// SERVICE_LISTING) in Go. Item 12 of the migration plan: first shipped as
+// a shadow (Express keeps serving; this handler's IDs are compared in
+// logs), then cut over behind GO_WORKER_RECOMMENDATIONS_ENABLED. Every
+// constant, weight, decay bucket, pool size and ranking rule below mirrors
 // apps/api/src/modules/discovery/recommendations/recommendations.repository.ts
 // and recommendations.service.ts exactly — change them together or not at all.
 package recommendations
@@ -11,6 +11,7 @@ package recommendations
 import (
 	"context"
 	"database/sql"
+	"fmt"
 	"log/slog"
 	"sort"
 	"strings"
@@ -28,14 +29,15 @@ const (
 	WeightSearch         = 4.0
 	WeightFavorite       = 6.0
 	WeightContact        = 8.0
-	// Reference-ad category weight in detail-page mode
+	// Reference-item category weight in detail-page mode
 	// (recommendations.service.ts pushes score 6).
-	WeightReferenceAd = 6.0
+	WeightReference = 6.0
 
 	ViewSignalLookbackDays = 30
 	CategorySignalTake     = 200
 	FavoriteSignalTake     = 200
 	CreatedSignalTake      = 50
+	ViewedSignalTake       = 200
 	ExclusionLimit         = 500
 
 	TrendingPoolSize      = 60
@@ -45,9 +47,19 @@ const (
 	TrendingRecencyWeight = 0.3
 	TrendingCityBoost     = 0.1
 	WeightedCityBoost     = 2.0
+	FollowedStoreBoost    = 1.5
 
 	CoViewMaxIDs    = 24
 	CoViewFreshness = 30 * time.Minute
+)
+
+// Entity identifies one recommendation rail.
+type Entity string
+
+const (
+	EntityAd      Entity = "AD"
+	EntityProduct Entity = "PRODUCT"
+	EntityService Entity = "SERVICE_LISTING"
 )
 
 // DetailCoViewLimit mirrors recommendations.service.ts's detailCoViewLimit.
@@ -120,7 +132,11 @@ func AggregateSignals(rows []SignalRow, nowMs int64) []CategoryScore {
 	return out
 }
 
-// TrendingCandidate carries the fields rankTrendingCandidates needs.
+// TrendingCandidate carries the fields rankTrendingCandidates needs. City
+// holds the candidate's own city for AD/PRODUCT; for SERVICE_LISTING the
+// scanner pre-resolves the array membership and stores the requested city
+// here when the provider's serviceAreaCities contains it (so the same
+// equality check in RankTrending serves all three entities).
 type TrendingCandidate struct {
 	ID         string
 	Views      int
@@ -137,10 +153,10 @@ func trendingCompositeScore(c TrendingCandidate, nowMs int64) float64 {
 	return viewsScore*TrendingViewsWeight + recencyScore*TrendingRecencyWeight
 }
 
-// RankTrending mirrors rankTrendingCandidates for AD: dedupe by id
-// (first occurrence wins), tiers isPinned then isFeatured, composite
+// RankTrending mirrors rankTrendingCandidates: dedupe by id (first
+// occurrence wins), optional pinned/featured tiers (AD only), composite
 // score DESC (with +0.1 city boost), createdAt DESC, id ASC.
-func RankTrending(pools [][]TrendingCandidate, limit int, city string) []TrendingCandidate {
+func RankTrending(pools [][]TrendingCandidate, limit int, city string, tiers bool) []TrendingCandidate {
 	byID := map[string]TrendingCandidate{}
 	order := []string{}
 	for _, pool := range pools {
@@ -164,11 +180,13 @@ func RankTrending(pools [][]TrendingCandidate, limit int, city string) []Trendin
 	}
 	sort.SliceStable(items, func(i, j int) bool {
 		a, b := items[i], items[j]
-		if a.IsPinned != b.IsPinned {
-			return a.IsPinned
-		}
-		if a.IsFeatured != b.IsFeatured {
-			return a.IsFeatured
+		if tiers {
+			if a.IsPinned != b.IsPinned {
+				return a.IsPinned
+			}
+			if a.IsFeatured != b.IsFeatured {
+				return a.IsFeatured
+			}
 		}
 		diff := trendingCompositeScore(b, nowMs) + cityScore(b) - trendingCompositeScore(a, nowMs) - cityScore(a)
 		if diff != 0 {
@@ -185,31 +203,35 @@ func RankTrending(pools [][]TrendingCandidate, limit int, city string) []Trendin
 	return items
 }
 
-// Request is the shadow/cutover input for the AD rail. Mirrors the
-// effective inputs of recommendations.service.ts getRecommendations.
+// Request is the shadow/cutover input for one rail. Mirrors the effective
+// inputs of the corresponding recommendations.service.ts method; the Type
+// picks the rail (empty defaults to AD, same as the Express endpoint).
 type Request struct {
-	Limit       int    `json:"limit"`
-	City        string `json:"city"`
-	ExcludeAdID string `json:"excludeAdId"`
-	UserID      string `json:"userId"`
+	Type                    string `json:"type"`
+	Limit                   int    `json:"limit"`
+	City                    string `json:"city"`
+	UserID                  string `json:"userId"`
+	ExcludeAdID             string `json:"excludeAdId"`
+	ExcludeProductID        string `json:"excludeProductId"`
+	ExcludeServiceListingID string `json:"excludeServiceListingId"`
+	ServiceTypeID           string `json:"serviceTypeId"`
 }
 
 // Response is the shadow comparison payload. Full row serialization for
 // the cutover lands with item 12 PR B; the shadow compares ordered IDs.
 type Response struct {
-	AdIDs        []string         `json:"adIds"`
+	IDs          []string         `json:"ids"`
 	StageMs      map[string]int64 `json:"stageMs"`
 	DurationMs   int64            `json:"durationMs"`
 	CityResolved string           `json:"cityResolved,omitempty"`
 	SignalCount  int              `json:"signalCount"`
 }
 
-// Aggregator runs the AD rail aggregation against Postgres.
+// Aggregator runs rail aggregations against Postgres.
 type Aggregator struct {
 	DB            *sql.DB
 	CoViewEnabled bool
 	Logger        *slog.Logger
-	QueryTimeout  time.Duration
 }
 
 func (a *Aggregator) log() *slog.Logger {
@@ -219,18 +241,126 @@ func (a *Aggregator) log() *slog.Logger {
 	return slog.Default()
 }
 
-// AggregateAds mirrors recommendations.service.ts getRecommendations for
-// the default AD rail, returning the ordered ad ID list. Signal failures
-// degrade exactly like the Express original: log and continue with the
-// signals gathered so far.
-func (a *Aggregator) AggregateAds(ctx context.Context, req Request) (*Response, error) {
+// entityConfig holds the per-entity SQL shapes. Mirrors the three
+// repositories' own comments about their join chains and filters.
+type entityConfig struct {
+	table             string // ads / products / service_listings
+	alias             string // a / p / sl
+	statusEnum        string // AdStatus / ProductStatus / ServiceListingStatus
+	viewEvent         string // AD_VIEW / PRODUCT_VIEW / SERVICE_VIEW
+	viewMetadataKey   string // adId / productId / serviceListingId
+	contactEvent      string // CONTACT_CLICK for AD only (else empty)
+	createdActivity   string // AD_CREATED / PRODUCT_CREATED / SERVICE_CREATED
+	createdEntityType string // AD / PRODUCT / SERVICE_LISTING
+	// visibilityFrom is the FROM/JOIN tail after the base table;
+	// visibilityWhere the shared filter (see the SEC-FIX comments in the
+	// TS originals).
+	visibilityFrom  string
+	visibilityWhere string
+	// weightedOrderExtra is appended to the weighted ORDER BY (AD's
+	// isFeatured tier).
+	weightedOrderExtra string
+	// weightedCityBoost renders the +2 city CASE for the weighted query
+	// at the given placeholder (e.g. $5).
+	weightedCityBoost func(param string) string
+	followedStore     bool // PRODUCT: +1.5 boost for followed stores
+	tiers             bool // AD: isPinned/isFeatured trending tiers
+	// candidateCity selects the trending candidate's city expression.
+	candidateCity  string
+	cityIsArray    bool // SERVICE_LISTING: serviceAreaCities is text[]
+	hasServiceType bool // SERVICE_LISTING: optional serviceTypeId filter
+}
+
+var entityConfigs = map[Entity]entityConfig{
+	EntityAd: {
+		table:             "ads",
+		alias:             "a",
+		statusEnum:        "AdStatus",
+		viewEvent:         "AD_VIEW",
+		viewMetadataKey:   "adId",
+		contactEvent:      "CONTACT_CLICK",
+		createdActivity:   "AD_CREATED",
+		createdEntityType: "AD",
+		visibilityFrom:    `"ads" a JOIN "seller_profiles" sp ON sp."id" = a."sellerProfileId"`,
+		visibilityWhere: `
+	a."status" = 'ACTIVE'::"AdStatus" AND a."flaggedForReview" = false
+	AND sp."suspended" = false
+	AND EXISTS (SELECT 1 FROM "users" owner WHERE owner."id" = sp."userId" AND owner."isActive" = true)
+	AND EXISTS (SELECT 1 FROM "users" author WHERE author."id" = a."userId" AND author."isActive" = true)
+	AND (a."storeId" IS NULL OR EXISTS (
+		SELECT 1 FROM "store_details" sd
+		JOIN "seller_profiles" store_seller ON store_seller."id" = sd."sellerProfileId"
+		JOIN "users" store_owner ON store_owner."id" = store_seller."userId"
+		WHERE sd."id" = a."storeId" AND sd."status" = 'ACTIVE'::"StoreStatus"
+			AND store_seller."suspended" = false AND store_owner."isActive" = true
+	))`,
+		weightedOrderExtra: `, a."isFeatured" DESC`,
+		weightedCityBoost: func(param string) string {
+			return `CASE WHEN a."city" = ` + param + ` THEN 2::float8 ELSE 0::float8 END`
+		},
+		tiers:         true,
+		candidateCity: `COALESCE(a."city", '')`,
+	},
+	EntityProduct: {
+		table:             "products",
+		alias:             "p",
+		statusEnum:        "ProductStatus",
+		viewEvent:         "PRODUCT_VIEW",
+		viewMetadataKey:   "productId",
+		createdActivity:   "PRODUCT_CREATED",
+		createdEntityType: "PRODUCT",
+		visibilityFrom: `"products" p
+	JOIN "store_details" sd ON sd."id" = p."storeId"
+	JOIN "seller_profiles" sp ON sp."id" = sd."sellerProfileId"`,
+		visibilityWhere: `
+	p."status" = 'ACTIVE'::"ProductStatus"
+	AND sd."status" = 'ACTIVE'::"StoreStatus"
+	AND sp."suspended" = false
+	AND EXISTS (SELECT 1 FROM "users" owner WHERE owner."id" = sp."userId" AND owner."isActive" = true)`,
+		weightedCityBoost: func(param string) string {
+			return `CASE WHEN sd."city" = ` + param + ` THEN 2::float8 ELSE 0::float8 END`
+		},
+		followedStore: true,
+		candidateCity: `COALESCE(sd."city", '')`,
+	},
+	EntityService: {
+		table:             "service_listings",
+		alias:             "sl",
+		statusEnum:        "ServiceListingStatus",
+		viewEvent:         "SERVICE_VIEW",
+		viewMetadataKey:   "serviceListingId",
+		createdActivity:   "SERVICE_CREATED",
+		createdEntityType: "SERVICE_LISTING",
+		visibilityFrom: `"service_listings" sl
+	JOIN "service_provider_details" spd ON spd."id" = sl."providerId"
+	JOIN "seller_profiles" sp ON sp."id" = spd."sellerProfileId"`,
+		visibilityWhere: `
+	sl."status" = 'ACTIVE'::"ServiceListingStatus"
+	AND sp."suspended" = false
+	AND EXISTS (SELECT 1 FROM "users" owner WHERE owner."id" = sp."userId" AND owner."isActive" = true)`,
+		weightedCityBoost: func(param string) string {
+			return `CASE WHEN ` + param + ` = ANY(spd."serviceAreaCities") THEN 2::float8 ELSE 0::float8 END`
+		},
+		candidateCity:  `spd."serviceAreaCities"::text`,
+		cityIsArray:    true,
+		hasServiceType: true,
+	},
+}
+
+// Aggregate recomputes one rail and returns its ordered ID list. Signal
+// failures degrade exactly like the Express originals: log and continue
+// with the signals gathered so far.
+func (a *Aggregator) Aggregate(ctx context.Context, entity Entity, req Request) (*Response, error) {
+	cfg, ok := entityConfigs[entity]
+	if !ok {
+		return nil, fmt.Errorf("unknown entity %q", entity)
+	}
 	started := time.Now()
 	stageMs := map[string]int64{}
-	stage := func(name string, fn func() error) error {
+	stage := func(name string, fn func()) {
 		t := time.Now()
-		err := fn()
+		fn()
 		stageMs[name] = time.Since(t).Milliseconds()
-		return err
 	}
 
 	limit := req.Limit
@@ -239,59 +369,68 @@ func (a *Aggregator) AggregateAds(ctx context.Context, req Request) (*Response, 
 	}
 	userID := strings.TrimSpace(req.UserID)
 
+	// The reference item for detail-page mode.
+	referenceID := req.ExcludeAdID
+	if entity == EntityProduct {
+		referenceID = req.ExcludeProductID
+	} else if entity == EntityService {
+		referenceID = req.ExcludeServiceListingID
+	}
+	serviceTypeID := strings.TrimSpace(req.ServiceTypeID)
+
 	hardExclude := map[string]bool{}
 	softExclude := map[string]bool{}
 	interests := []SignalRow{}
+	followedStoreIDs := []string{}
 
 	city := strings.TrimSpace(req.City)
-	refCategoryID := ""
 
-	if req.ExcludeAdID != "" {
-		hardExclude[req.ExcludeAdID] = true
-		_ = stage("referenceAd", func() error {
+	if referenceID != "" {
+		hardExclude[referenceID] = true
+		stage("reference", func() {
 			var cat sql.NullString
-			err := a.DB.QueryRowContext(ctx,
-				`SELECT a."categoryId" FROM "ads" a WHERE a."id" = $1 AND a."status" <> 'DELETED'::"AdStatus"`,
-				req.ExcludeAdID).Scan(&cat)
-			if err == nil && cat.Valid {
-				refCategoryID = cat.String
+			err := a.DB.QueryRowContext(ctx, fmt.Sprintf(
+				`SELECT t."categoryId" FROM "%s" t WHERE t."id" = $1 AND t."status" <> 'DELETED'::"%s"`,
+				cfg.table, cfg.statusEnum), referenceID).Scan(&cat)
+			if err == nil && cat.Valid && cat.String != "" {
+				interests = append(interests, SignalRow{
+					CategoryID: cat.String, SignalWeight: WeightReference,
+					CreatedAt: time.Now(), ApplyDecay: false,
+				})
 			}
 			if err != nil && err != sql.ErrNoRows {
-				a.log().Warn("recommendations: reference ad lookup failed", "error", err)
+				a.log().Warn("recommendations: reference lookup failed", "entity", entity, "error", err)
 			}
-			return nil
 		})
 	}
 
 	if city == "" && userID != "" {
-		_ = stage("userCity", func() error {
+		stage("userCity", func() {
 			var c sql.NullString
 			err := a.DB.QueryRowContext(ctx, `SELECT u."city" FROM "users" u WHERE u."id" = $1`, userID).Scan(&c)
 			if err == nil && c.Valid {
 				city = strings.TrimSpace(c.String)
 			}
 			if err != nil && err != sql.ErrNoRows {
-				a.log().Error("recommendations: user city lookup failed", "error", err)
+				a.log().Error("recommendations: user city lookup failed", "entity", entity, "error", err)
 			}
-			return nil
 		})
 	}
 
 	if userID != "" {
-		_ = stage("signals", func() error {
-			rows, err := a.adCategorySignals(ctx, userID)
+		stage("signals", func() {
+			rows, err := a.categorySignals(ctx, cfg, userID)
 			if err != nil {
-				a.log().Error("recommendations: gather signals failed", "error", err)
-				return nil
+				a.log().Error("recommendations: gather signals failed", "entity", entity, "error", err)
+				return
 			}
-			interests = rows
-			return nil
+			interests = append(interests, rows...)
 		})
-		_ = stage("exclusions", func() error {
-			owned, favorited, err := a.excludedAdIDs(ctx, userID)
+		stage("exclusions", func() {
+			owned, favorited, err := a.excludedIDs(ctx, cfg, userID)
 			if err != nil {
-				a.log().Error("recommendations: exclusions failed", "error", err)
-				return nil
+				a.log().Error("recommendations: exclusions failed", "entity", entity, "error", err)
+				return
 			}
 			for _, id := range owned {
 				softExclude[id] = true
@@ -299,13 +438,19 @@ func (a *Aggregator) AggregateAds(ctx context.Context, req Request) (*Response, 
 			for _, id := range favorited {
 				softExclude[id] = true
 			}
-			return nil
 		})
+		if cfg.followedStore {
+			stage("followedStores", func() {
+				ids, err := a.followedStoreIDs(ctx, userID)
+				if err != nil {
+					a.log().Error("recommendations: followed stores failed", "error", err)
+					return
+				}
+				followedStoreIDs = ids
+			})
+		}
 	}
 
-	if refCategoryID != "" {
-		interests = append(interests, SignalRow{CategoryID: refCategoryID, SignalWeight: WeightReferenceAd, CreatedAt: time.Now(), ApplyDecay: false})
-	}
 	weights := AggregateSignals(interests, time.Now().UnixMilli())
 
 	excludeList := func(extra ...string) []string {
@@ -316,51 +461,47 @@ func (a *Aggregator) AggregateAds(ctx context.Context, req Request) (*Response, 
 		for id := range softExclude {
 			out = append(out, id)
 		}
-		out = append(out, extra...)
-		return out
+		return append(out, extra...)
 	}
 
 	personalized := []string{}
-	if req.ExcludeAdID != "" && a.CoViewEnabled {
-		_ = stage("coView", func() error {
-			ids, err := a.findCoViewedIDs(ctx, "AD", req.ExcludeAdID, DetailCoViewLimit(limit))
+	if referenceID != "" && a.CoViewEnabled {
+		stage("coView", func() {
+			ids, err := a.findCoViewedIDs(ctx, string(entity), referenceID, DetailCoViewLimit(limit))
 			if err != nil {
-				a.log().Warn("recommendations: co-view projection unavailable; category fallback", "error", err)
-				return nil
+				a.log().Warn("recommendations: co-view projection unavailable; category fallback", "entity", entity, "error", err)
+				return
 			}
 			excluded := map[string]bool{}
 			for _, id := range excludeList() {
 				excluded[id] = true
 			}
-			visible, err := a.filterVisibleAdIDs(ctx, ids, excluded)
+			visible, err := a.filterVisibleIDs(ctx, cfg, ids, excluded, serviceTypeID)
 			if err != nil {
-				a.log().Warn("recommendations: co-view visibility filter failed", "error", err)
-				return nil
+				a.log().Warn("recommendations: co-view visibility filter failed", "entity", entity, "error", err)
+				return
 			}
 			personalized = visible
-			return nil
 		})
 	}
 
 	if len(weights) > 0 && len(personalized) < limit {
-		_ = stage("weightedCity", func() error {
-			ids, err := a.findByWeightedCategories(ctx, weights, excludeList(personalized...), limit-len(personalized), city)
+		stage("weightedCity", func() {
+			ids, err := a.findByWeightedCategories(ctx, cfg, weights, excludeList(personalized...), limit-len(personalized), city, followedStoreIDs, serviceTypeID)
 			if err != nil {
-				a.log().Error("recommendations: weighted category fetch failed", "error", err)
-				return nil
+				a.log().Error("recommendations: weighted category fetch failed", "entity", entity, "error", err)
+				return
 			}
 			personalized = append(personalized, ids...)
-			return nil
 		})
 		if city != "" && len(personalized) < limit {
-			_ = stage("weightedAll", func() error {
-				ids, err := a.findByWeightedCategories(ctx, weights, excludeList(personalized...), limit-len(personalized), "")
+			stage("weightedAll", func() {
+				ids, err := a.findByWeightedCategories(ctx, cfg, weights, excludeList(personalized...), limit-len(personalized), "", followedStoreIDs, serviceTypeID)
 				if err != nil {
-					a.log().Error("recommendations: weighted category fetch failed", "error", err)
-					return nil
+					a.log().Error("recommendations: weighted category fetch failed", "entity", entity, "error", err)
+					return
 				}
 				personalized = append(personalized, ids...)
-				return nil
 			})
 		}
 	}
@@ -368,48 +509,45 @@ func (a *Aggregator) AggregateAds(ctx context.Context, req Request) (*Response, 
 	ranked := personalized
 	if len(ranked) < limit {
 		if city != "" {
-			_ = stage("trendingCity", func() error {
-				ids, err := a.findTrending(ctx, excludeList(ranked...), limit-len(ranked), city)
+			stage("trendingCity", func() {
+				ids, err := a.findTrending(ctx, cfg, excludeList(ranked...), limit-len(ranked), city, serviceTypeID)
 				if err != nil {
-					a.log().Error("recommendations: city trending failed", "error", err)
-					return nil
+					a.log().Error("recommendations: city trending failed", "entity", entity, "error", err)
+					return
 				}
 				ranked = append(ranked, ids...)
-				return nil
 			})
 		}
 		if len(ranked) < limit {
-			_ = stage("trendingAll", func() error {
-				ids, err := a.findTrending(ctx, excludeList(ranked...), limit-len(ranked), "")
+			stage("trendingAll", func() {
+				ids, err := a.findTrending(ctx, cfg, excludeList(ranked...), limit-len(ranked), "", serviceTypeID)
 				if err != nil {
-					a.log().Error("recommendations: trending failed", "error", err)
-					return nil
+					a.log().Error("recommendations: trending failed", "entity", entity, "error", err)
+					return
 				}
 				ranked = append(ranked, ids...)
-				return nil
 			})
 		}
 	}
 
 	if len(ranked) < limit && len(softExclude) > 0 {
-		// Last resort: allow owned/favorited back in (never the reference ad).
-		_ = stage("lastResort", func() error {
+		// Last resort: allow owned/favorited back in (never the reference item).
+		stage("lastResort", func() {
 			hard := []string{}
 			for id := range hardExclude {
 				hard = append(hard, id)
 			}
-			ids, err := a.findTrending(ctx, append(hard, ranked...), limit-len(ranked), "")
+			ids, err := a.findTrending(ctx, cfg, append(hard, ranked...), limit-len(ranked), "", serviceTypeID)
 			if err != nil {
-				a.log().Error("recommendations: last-resort backfill failed", "error", err)
-				return nil
+				a.log().Error("recommendations: last-resort backfill failed", "entity", entity, "error", err)
+				return
 			}
 			ranked = append(ranked, ids...)
-			return nil
 		})
 	}
 
 	return &Response{
-		AdIDs:        ranked,
+		IDs:          ranked,
 		StageMs:      stageMs,
 		DurationMs:   time.Since(started).Milliseconds(),
 		CityResolved: city,
@@ -417,23 +555,44 @@ func (a *Aggregator) AggregateAds(ctx context.Context, req Request) (*Response, 
 	}, nil
 }
 
-// adCategorySignals mirrors getAdCategoryInterest: view/search/browse/
-// contact events (decayed), created ads and favorites (undecayed).
-func (a *Aggregator) adCategorySignals(ctx context.Context, userID string) ([]SignalRow, error) {
+// categorySignals mirrors getAdCategoryInterest / getProductCategoryInterest
+// / getServiceCategoryInterest: view + search/browse (+ contact for AD)
+// events decayed, created and favorite signals undecayed.
+func (a *Aggregator) categorySignals(ctx context.Context, cfg entityConfig, userID string) ([]SignalRow, error) {
 	since := time.Now().Add(-ViewSignalLookbackDays * 24 * time.Hour)
 	out := []SignalRow{}
 
-	eventRows, err := a.DB.QueryContext(ctx, `
+	contactUnion := ""
+	args := []any{userID, WeightView, since, WeightSearch, WeightCategoryBrowse}
+	if cfg.contactEvent != "" {
+		contactUnion = fmt.Sprintf(`
+		UNION ALL
+
 		SELECT
-			a."categoryId" AS "categoryId",
+			t."categoryId" AS "categoryId",
+			$6::float8 AS "signalWeight",
+			e."createdAt" AS "createdAt"
+		FROM "analytics_events" e
+		JOIN "%s" t ON t."id" = e.metadata->>'%s'
+		WHERE e."userId" = $1
+			AND e."event" = '%s'::"AnalyticsEventType"
+			AND e."createdAt" >= $3
+			AND e.metadata->>'%s' IS NOT NULL
+			AND t."categoryId" IS NOT NULL`, cfg.table, cfg.viewMetadataKey, cfg.contactEvent, cfg.viewMetadataKey)
+		args = append(args, WeightContact)
+	}
+
+	eventRows, err := a.DB.QueryContext(ctx, fmt.Sprintf(`
+		SELECT
+			t."categoryId" AS "categoryId",
 			$2::float8 AS "signalWeight",
 			e."createdAt" AS "createdAt"
 		FROM "analytics_events" e
-		JOIN "ads" a ON a."id" = e.metadata->>'adId'
+		JOIN "%s" t ON t."id" = e.metadata->>'%s'
 		WHERE e."userId" = $1
-			AND e."event" = 'AD_VIEW'::"AnalyticsEventType"
+			AND e."event" = '%s'::"AnalyticsEventType"
 			AND e."createdAt" >= $3
-			AND a."categoryId" IS NOT NULL
+			AND t."categoryId" IS NOT NULL
 
 		UNION ALL
 
@@ -450,24 +609,10 @@ func (a *Aggregator) adCategorySignals(ctx context.Context, userID string) ([]Si
 			AND e."event" IN ('SEARCH'::"AnalyticsEventType", 'CATEGORY_BROWSE'::"AnalyticsEventType")
 			AND e."createdAt" >= $3
 			AND e.metadata->>'categoryId' IS NOT NULL
-
-		UNION ALL
-
-		SELECT
-			a."categoryId" AS "categoryId",
-			$6::float8 AS "signalWeight",
-			e."createdAt" AS "createdAt"
-		FROM "analytics_events" e
-		JOIN "ads" a ON a."id" = e.metadata->>'adId'
-		WHERE e."userId" = $1
-			AND e."event" = 'CONTACT_CLICK'::"AnalyticsEventType"
-			AND e."createdAt" >= $3
-			AND e.metadata->>'adId' IS NOT NULL
-			AND a."categoryId" IS NOT NULL
+		%s
 
 		ORDER BY "createdAt" DESC
-		LIMIT $7`,
-		userID, WeightView, since, WeightSearch, WeightCategoryBrowse, WeightContact, CategorySignalTake)
+		LIMIT %d`, cfg.table, cfg.viewMetadataKey, cfg.viewEvent, contactUnion, CategorySignalTake), args...)
 	if err != nil {
 		return nil, err
 	}
@@ -494,24 +639,24 @@ func (a *Aggregator) adCategorySignals(ctx context.Context, userID string) ([]Si
 		weight float64
 		limit  int
 	}{
-		{`SELECT a."categoryId", $2::float8, ua."createdAt"
+		{fmt.Sprintf(`SELECT t."categoryId", $2::float8, ua."createdAt"
 			FROM "user_activities" ua
-			JOIN "ads" a ON a."id" = ua."entityId"
+			JOIN "%s" t ON t."id" = ua."entityId"
 			WHERE ua."userId" = $1
-				AND ua."type" = 'AD_CREATED'::"UserActivityType"
-				AND ua."entityType" = 'AD'::"ActivityEntityType"
+				AND ua."type" = '%s'::"UserActivityType"
+				AND ua."entityType" = '%s'::"ActivityEntityType"
 				AND ua."entityId" IS NOT NULL
-				AND a."categoryId" IS NOT NULL
+				AND t."categoryId" IS NOT NULL
 			ORDER BY ua."createdAt" DESC
-			LIMIT $3`, WeightCreated, CreatedSignalTake},
-		{`SELECT a."categoryId", $2::float8, f."createdAt"
+			LIMIT $3`, cfg.table, cfg.createdActivity, cfg.createdEntityType), WeightCreated, CreatedSignalTake},
+		{fmt.Sprintf(`SELECT t."categoryId", $2::float8, f."createdAt"
 			FROM "favorites" f
-			JOIN "ads" a ON a."id" = f."entityId"
+			JOIN "%s" t ON t."id" = f."entityId"
 			WHERE f."userId" = $1
-				AND f."entityType" = 'AD'
-				AND a."categoryId" IS NOT NULL
+				AND f."entityType" = '%s'
+				AND t."categoryId" IS NOT NULL
 			ORDER BY f."createdAt" DESC
-			LIMIT $3`, WeightFavorite, FavoriteSignalTake},
+			LIMIT $3`, cfg.table, cfg.favoriteEntity()), WeightFavorite, FavoriteSignalTake},
 	}
 	for _, q := range undecayed {
 		rows, err := a.DB.QueryContext(ctx, q.query, userID, q.weight, q.limit)
@@ -541,12 +686,31 @@ func (a *Aggregator) adCategorySignals(ctx context.Context, userID string) ([]Si
 	return out, nil
 }
 
-// excludedAdIDs mirrors excludedAdIds: newest 500 owned ads + newest 500
-// AD favorites.
-func (a *Aggregator) excludedAdIDs(ctx context.Context, userID string) (owned, favorited []string, err error) {
-	ownedRows, err := a.DB.QueryContext(ctx,
-		`SELECT a."id" FROM "ads" a WHERE a."userId" = $1 ORDER BY a."createdAt" DESC LIMIT $2`,
-		userID, ExclusionLimit)
+func (cfg entityConfig) favoriteEntity() string {
+	return cfg.createdEntityType
+}
+
+// excludedIDs mirrors excludedAdIds / excludedIds: newest 500 owned items
+// plus newest 500 favorites of this entity.
+func (a *Aggregator) excludedIDs(ctx context.Context, cfg entityConfig, userID string) (owned, favorited []string, err error) {
+	var ownedQuery string
+	switch {
+	case cfg.table == "ads":
+		ownedQuery = `SELECT a."id" FROM "ads" a WHERE a."userId" = $1 ORDER BY a."createdAt" DESC LIMIT $2`
+	case cfg.table == "products":
+		// A product's owner is the store's seller (Product has no userId).
+		ownedQuery = `SELECT p."id" FROM "products" p
+			JOIN "store_details" sd ON sd."id" = p."storeId"
+			JOIN "seller_profiles" sp ON sp."id" = sd."sellerProfileId"
+			WHERE sp."userId" = $1 ORDER BY p."createdAt" DESC LIMIT $2`
+	default:
+		// A listing's owner is the provider's seller.
+		ownedQuery = `SELECT sl."id" FROM "service_listings" sl
+			JOIN "service_provider_details" spd ON spd."id" = sl."providerId"
+			JOIN "seller_profiles" sp ON sp."id" = spd."sellerProfileId"
+			WHERE sp."userId" = $1 ORDER BY sl."createdAt" DESC LIMIT $2`
+	}
+	ownedRows, err := a.DB.QueryContext(ctx, ownedQuery, userID, ExclusionLimit)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -563,7 +727,7 @@ func (a *Aggregator) excludedAdIDs(ctx context.Context, userID string) (owned, f
 	}
 
 	favRows, err := a.DB.QueryContext(ctx,
-		`SELECT f."entityId" FROM "favorites" f WHERE f."userId" = $1 AND f."entityType" = 'AD' ORDER BY f."createdAt" DESC LIMIT $2`,
+		fmt.Sprintf(`SELECT f."entityId" FROM "favorites" f WHERE f."userId" = $1 AND f."entityType" = '%s' ORDER BY f."createdAt" DESC LIMIT $2`, cfg.favoriteEntity()),
 		userID, ExclusionLimit)
 	if err != nil {
 		return nil, nil, err
@@ -577,6 +741,18 @@ func (a *Aggregator) excludedAdIDs(ctx context.Context, userID string) (owned, f
 		favorited = append(favorited, id)
 	}
 	return owned, favorited, favRows.Err()
+}
+
+// followedStoreIDs mirrors the product rail's followed-store affinity
+// (prisma.storeFollower.findMany).
+func (a *Aggregator) followedStoreIDs(ctx context.Context, userID string) ([]string, error) {
+	rows, err := a.DB.QueryContext(ctx,
+		`SELECT sf."storeId" FROM "store_followers" sf WHERE sf."userId" = $1`, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	return scanIDs(rows)
 }
 
 // findCoViewedIDs mirrors findCoViewedIds: the affinity projection joined
@@ -606,37 +782,12 @@ func (a *Aggregator) findCoViewedIDs(ctx context.Context, entityType, entityID s
 		return nil, err
 	}
 	defer rows.Close()
-	ids := []string{}
-	for rows.Next() {
-		var id string
-		if err := rows.Scan(&id); err != nil {
-			return nil, err
-		}
-		ids = append(ids, id)
-	}
-	return ids, rows.Err()
+	return scanIDs(rows)
 }
 
-// adVisibilityFragment is the shared visibility WHERE used by the AD
-// weighted/co-view/trending queries (see the SEC-FIX comment in the TS
-// original): active, unflagged ads by active authors with unsuspended
-// sellers and, when present, an active store.
-const adVisibilityFragment = `
-	a."status" = 'ACTIVE'::"AdStatus" AND a."flaggedForReview" = false
-	AND sp."suspended" = false
-	AND EXISTS (SELECT 1 FROM "users" owner WHERE owner."id" = sp."userId" AND owner."isActive" = true)
-	AND EXISTS (SELECT 1 FROM "users" author WHERE author."id" = a."userId" AND author."isActive" = true)
-	AND (a."storeId" IS NULL OR EXISTS (
-		SELECT 1 FROM "store_details" sd
-		JOIN "seller_profiles" store_seller ON store_seller."id" = sd."sellerProfileId"
-		JOIN "users" store_owner ON store_owner."id" = store_seller."userId"
-		WHERE sd."id" = a."storeId" AND sd."status" = 'ACTIVE'::"StoreStatus"
-			AND store_seller."suspended" = false AND store_owner."isActive" = true
-	))`
-
-// filterVisibleAdIDs mirrors findCoViewed's row filter: keep the input
-// order, drop excluded and non-visible ads.
-func (a *Aggregator) filterVisibleAdIDs(ctx context.Context, ids []string, excluded map[string]bool) ([]string, error) {
+// filterVisibleIDs mirrors the findCoViewed row filters: keep the input
+// order, drop excluded and non-visible items.
+func (a *Aggregator) filterVisibleIDs(ctx context.Context, cfg entityConfig, ids []string, excluded map[string]bool, serviceTypeID string) ([]string, error) {
 	candidates := []string{}
 	for _, id := range ids {
 		if !excluded[id] {
@@ -646,12 +797,17 @@ func (a *Aggregator) filterVisibleAdIDs(ctx context.Context, ids []string, exclu
 	if len(candidates) == 0 {
 		return nil, nil
 	}
-	rows, err := a.DB.QueryContext(ctx, `
-		SELECT a."id"
-		FROM "ads" a
-		JOIN "seller_profiles" sp ON sp."id" = a."sellerProfileId"
-		WHERE a."id" = ANY($1::text[]) AND `+adVisibilityFragment,
-		stringArray(candidates))
+	args := []any{stringArray(candidates)}
+	serviceTypeFilter := ""
+	if cfg.hasServiceType && serviceTypeID != "" {
+		serviceTypeFilter = fmt.Sprintf(` AND %s."serviceTypeId" = $2`, cfg.alias)
+		args = append(args, serviceTypeID)
+	}
+	rows, err := a.DB.QueryContext(ctx, fmt.Sprintf(`
+		SELECT %s."id"
+		FROM %s
+		WHERE %s."id" = ANY($1::text[]) AND %s%s`,
+		cfg.alias, cfg.visibilityFrom, cfg.alias, cfg.visibilityWhere, serviceTypeFilter), args...)
 	if err != nil {
 		return nil, err
 	}
@@ -676,9 +832,10 @@ func (a *Aggregator) filterVisibleAdIDs(ctx context.Context, ids []string, exclu
 	return out, nil
 }
 
-// findByWeightedCategories mirrors the AD findByWeightedCategories: rank
-// by (weight + city boost) DESC, isFeatured DESC, createdAt DESC.
-func (a *Aggregator) findByWeightedCategories(ctx context.Context, weights []CategoryScore, excludeIDs []string, limit int, city string) ([]string, error) {
+// findByWeightedCategories mirrors the weighted-category engine: rank by
+// (weight + city boost [+ followed-store boost for products]) DESC, then
+// the entity's tie-breakers.
+func (a *Aggregator) findByWeightedCategories(ctx context.Context, cfg entityConfig, weights []CategoryScore, excludeIDs []string, limit int, city string, followedStoreIDs []string, serviceTypeID string) ([]string, error) {
 	if len(weights) == 0 || limit <= 0 {
 		return nil, nil
 	}
@@ -688,22 +845,33 @@ func (a *Aggregator) findByWeightedCategories(ctx context.Context, weights []Cat
 		catIDs[i] = w.CategoryID
 		catWeights[i] = w.Score
 	}
-	cityBoost := `0::float8`
 	args := []any{stringArray(catIDs), float64Array(catWeights), stringArray(excludeIDs), limit}
+	boosts := "0::float8"
 	if strings.TrimSpace(city) != "" {
-		cityBoost = `CASE WHEN a."city" = $5 THEN 2::float8 ELSE 0::float8 END`
 		args = append(args, strings.TrimSpace(city))
+		boosts = cfg.weightedCityBoost(fmt.Sprintf("$%d", len(args)))
 	}
-	rows, err := a.DB.QueryContext(ctx, `
-		SELECT a."id"
-		FROM "ads" a
+	if cfg.followedStore && len(followedStoreIDs) > 0 {
+		args = append(args, stringArray(followedStoreIDs))
+		boosts += fmt.Sprintf(` + CASE WHEN p."storeId" = ANY($%d::text[]) THEN 1.5::float8 ELSE 0::float8 END`, len(args))
+	}
+	serviceTypeFilter := ""
+	if cfg.hasServiceType && serviceTypeID != "" {
+		args = append(args, serviceTypeID)
+		serviceTypeFilter = fmt.Sprintf(` AND %s."serviceTypeId" = $%d`, cfg.alias, len(args))
+	}
+	rows, err := a.DB.QueryContext(ctx, fmt.Sprintf(`
+		SELECT %s."id"
+		FROM %s
 		JOIN (SELECT * FROM unnest($1::text[], $2::float8[])) AS w("categoryId", weight)
-			ON w."categoryId" = a."categoryId"
-		JOIN "seller_profiles" sp ON sp."id" = a."sellerProfileId"
-		WHERE `+adVisibilityFragment+`
-			AND a."id" <> ALL($3::text[])
-		ORDER BY (w.weight + `+cityBoost+`) DESC, a."isFeatured" DESC, a."createdAt" DESC
-		LIMIT $4`, args...)
+			ON w."categoryId" = %s."categoryId"
+		WHERE %s
+			AND %s."id" <> ALL($3::text[])%s
+		ORDER BY (w.weight + %s) DESC%s, %s."createdAt" DESC
+		LIMIT $4`,
+		cfg.alias, cfg.visibilityFrom, cfg.alias,
+		cfg.visibilityWhere, cfg.alias, serviceTypeFilter,
+		boosts, cfg.weightedOrderExtra, cfg.alias), args...)
 	if err != nil {
 		return nil, err
 	}
@@ -711,21 +879,30 @@ func (a *Aggregator) findByWeightedCategories(ctx context.Context, weights []Cat
 	return scanIDs(rows)
 }
 
-// findTrending mirrors the AD findTrending: two bounded pools (top by
-// views, most recent) merged and ranked by the composite score.
-func (a *Aggregator) findTrending(ctx context.Context, excludeIDs []string, limit int, city string) ([]string, error) {
+// findTrending mirrors findTrending: two bounded pools (top by views,
+// most recent) merged and ranked by the composite score.
+func (a *Aggregator) findTrending(ctx context.Context, cfg entityConfig, excludeIDs []string, limit int, city string, serviceTypeID string) ([]string, error) {
 	if limit <= 0 {
 		return nil, nil
 	}
+	city = strings.TrimSpace(city)
+	serviceTypeFilter := ""
+	args := []any{stringArray(excludeIDs), TrendingPoolSize}
+	if cfg.hasServiceType && serviceTypeID != "" {
+		args = append(args, serviceTypeID)
+		serviceTypeFilter = fmt.Sprintf(` AND %s."serviceTypeId" = $3`, cfg.alias)
+	}
 	pool := func(orderBy string) ([]TrendingCandidate, error) {
-		rows, err := a.DB.QueryContext(ctx, `
-			SELECT a."id", a."views", a."createdAt", a."isPinned", a."isFeatured", COALESCE(a."city", '')
-			FROM "ads" a
-			JOIN "seller_profiles" sp ON sp."id" = a."sellerProfileId"
-			WHERE `+adVisibilityFragment+`
-				AND a."id" <> ALL($1::text[])
-			ORDER BY `+orderBy+`
-			LIMIT $2`, stringArray(excludeIDs), TrendingPoolSize)
+		rows, err := a.DB.QueryContext(ctx, fmt.Sprintf(`
+			SELECT %s."id", %s."views", %s."createdAt", %s
+			FROM %s
+			WHERE %s
+				AND %s."id" <> ALL($1::text[])%s
+			ORDER BY %s
+			LIMIT $2`,
+			cfg.alias, cfg.alias, cfg.alias,
+			candidateExtraColumns(cfg),
+			cfg.visibilityFrom, cfg.visibilityWhere, cfg.alias, serviceTypeFilter, orderBy), args...)
 		if err != nil {
 			return nil, err
 		}
@@ -733,27 +910,56 @@ func (a *Aggregator) findTrending(ctx context.Context, excludeIDs []string, limi
 		out := []TrendingCandidate{}
 		for rows.Next() {
 			var c TrendingCandidate
-			if err := rows.Scan(&c.ID, &c.Views, &c.CreatedAt, &c.IsPinned, &c.IsFeatured, &c.City); err != nil {
+			var cityValue string
+			if cfg.tiers {
+				if cfg.cityIsArray {
+					if err := rows.Scan(&c.ID, &c.Views, &c.CreatedAt, &c.IsPinned, &c.IsFeatured, &cityValue); err != nil {
+						return nil, err
+					}
+				} else if err := rows.Scan(&c.ID, &c.Views, &c.CreatedAt, &c.IsPinned, &c.IsFeatured, &c.City); err != nil {
+					return nil, err
+				}
+			} else if cfg.cityIsArray {
+				if err := rows.Scan(&c.ID, &c.Views, &c.CreatedAt, &cityValue); err != nil {
+					return nil, err
+				}
+			} else if err := rows.Scan(&c.ID, &c.Views, &c.CreatedAt, &c.City); err != nil {
 				return nil, err
+			}
+			if cfg.cityIsArray && city != "" && pgTextArrayContains(cityValue, city) {
+				// Pre-resolve array membership into the equality RankTrending checks.
+				c.City = city
 			}
 			out = append(out, c)
 		}
 		return out, rows.Err()
 	}
-	topByViews, err := pool(`a."isPinned" DESC, a."isFeatured" DESC, a."views" DESC, a."createdAt" DESC`)
+
+	tierPrefix := ""
+	if cfg.tiers {
+		tierPrefix = fmt.Sprintf(`%s."isPinned" DESC, %s."isFeatured" DESC, `, cfg.alias, cfg.alias)
+	}
+	topByViews, err := pool(fmt.Sprintf(`%s%s."views" DESC, %s."createdAt" DESC`, tierPrefix, cfg.alias, cfg.alias))
 	if err != nil {
 		return nil, err
 	}
-	mostRecent, err := pool(`a."isPinned" DESC, a."isFeatured" DESC, a."createdAt" DESC`)
+	mostRecent, err := pool(fmt.Sprintf(`%s%s."createdAt" DESC`, tierPrefix, cfg.alias))
 	if err != nil {
 		return nil, err
 	}
-	ranked := RankTrending([][]TrendingCandidate{topByViews, mostRecent}, limit, strings.TrimSpace(city))
+	ranked := RankTrending([][]TrendingCandidate{topByViews, mostRecent}, limit, city, cfg.tiers)
 	ids := make([]string, len(ranked))
 	for i, c := range ranked {
 		ids[i] = c.ID
 	}
 	return ids, nil
+}
+
+func candidateExtraColumns(cfg entityConfig) string {
+	if cfg.tiers {
+		return fmt.Sprintf(`%s."isPinned", %s."isFeatured", %s`, cfg.alias, cfg.alias, cfg.candidateCity)
+	}
+	return cfg.candidateCity
 }
 
 func scanIDs(rows *sql.Rows) ([]string, error) {

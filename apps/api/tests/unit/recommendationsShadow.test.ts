@@ -76,13 +76,22 @@ describe('runRecommendationsShadow', () => {
   };
 
   it('posts the request to the Go aggregate endpoint with the bearer token', async () => {
-    fetchMock.mockResolvedValue({ ok: true, json: async () => ({ adIds: ['a', 'b'], durationMs: 12 }) });
+    fetchMock.mockResolvedValue({ ok: true, json: async () => ({ ids: ['a', 'b'], durationMs: 12 }) });
     await runRecommendationsShadow(input);
     expect(fetchMock).toHaveBeenCalledTimes(1);
     const [url, init] = fetchMock.mock.calls[0];
     expect(url).toBe('http://go-worker:9000/internal/recommendations/aggregate');
     expect(init.headers.Authorization).toBe('Bearer test-token');
-    expect(JSON.parse(init.body)).toEqual({ limit: 8, city: 'Gaza', excludeAdId: 'ad-1', userId: 'user-1' });
+    expect(JSON.parse(init.body)).toEqual({
+      type: '',
+      limit: 8,
+      city: 'Gaza',
+      userId: 'user-1',
+      excludeAdId: 'ad-1',
+      excludeProductId: '',
+      excludeServiceListingId: '',
+      serviceTypeId: '',
+    });
   });
 
   it('is a no-op when the flag is off', async () => {

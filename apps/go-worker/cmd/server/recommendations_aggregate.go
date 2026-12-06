@@ -25,6 +25,17 @@ func (s *server) aggregateRecommendations(w http.ResponseWriter, r *http.Request
 	if !decodeStrictJSON(w, r, 16*1024, &request, "invalid recommendations aggregate request") {
 		return
 	}
+	entity := recommendations.EntityAd
+	switch request.Type {
+	case "", "ad":
+	case "product":
+		entity = recommendations.EntityProduct
+	case "service":
+		entity = recommendations.EntityService
+	default:
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "unknown recommendations type"})
+		return
+	}
 	aggregator := &recommendations.Aggregator{
 		DB:            s.db,
 		CoViewEnabled: strings.TrimSpace(os.Getenv("RECOMMENDATIONS_COVIEW_ENABLED")) == "true",
@@ -32,7 +43,7 @@ func (s *server) aggregateRecommendations(w http.ResponseWriter, r *http.Request
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 8*time.Second)
 	defer cancel()
-	result, err := aggregator.AggregateAds(ctx, request)
+	result, err := aggregator.Aggregate(ctx, entity, request)
 	if err != nil {
 		s.logger.Error("recommendations aggregate failed", "error", err)
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "recommendations aggregate failed"})
