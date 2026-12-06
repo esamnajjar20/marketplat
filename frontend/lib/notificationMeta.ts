@@ -24,8 +24,8 @@ import {
 } from 'lucide-react';
 import { ROUTES } from '@/lib/constants';
 import type { Notification, NotificationType } from '@/types/notification.types';
-import { NOTIFICATION_CATEGORIES as SHARED_CATEGORIES, NOTIFICATION_TYPE_META, resolveNotificationTarget } from '@marketplat/contracts';
-import type { NotificationCategory } from '@marketplat/contracts';
+import { NOTIFICATION_CATEGORIES as SHARED_CATEGORIES, NOTIFICATION_TYPE_META, resolveNotificationTarget } from '@marketplat/contracts/notifications';
+import type { NotificationCategory } from '@marketplat/contracts/notifications';
 
 const ICON_BY_KEY: Record<(typeof NOTIFICATION_TYPE_META)[NotificationType]['icon'], LucideIcon> = {
   message: MessageSquare,

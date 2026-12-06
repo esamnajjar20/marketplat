@@ -17,8 +17,8 @@ import { LoadingSpinner } from '@/components/shared/feedback/LoadingSpinner';
 import { Button } from '@/components/shared/ui/Button';
 import { PushNotificationToggle } from '@/components/pwa/PushNotificationToggle';
 import { NotificationDevicesList } from '@/components/pwa/NotificationDevicesList';
-import type { NotificationPreferences, NotificationContentPreferenceKey } from '@marketplat/contracts';
-import { NOTIFICATION_PREFERENCE_DEFAULTS, NOTIFICATION_PREFERENCE_GROUPS } from '@marketplat/contracts';
+import type { NotificationPreferences, NotificationContentPreferenceKey } from '@marketplat/contracts/notifications';
+import { NOTIFICATION_PREFERENCE_DEFAULTS, NOTIFICATION_PREFERENCE_GROUPS } from '@marketplat/contracts/notifications';
 import { cn } from '@/lib/utils';
 
 import { Spinner } from '@/components/ui/spinner';
