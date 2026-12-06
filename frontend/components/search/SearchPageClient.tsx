@@ -3,6 +3,7 @@
 import dynamic from 'next/dynamic';
 import { DesktopOnly } from '@/components/shared/layout/DesktopOnly';
 import { Suspense } from 'react';
+import { AdCardSkeleton } from '@/components/shared/skeletons/AdCardSkeleton';
 
 const SearchBox = dynamic(
   () => import('@/components/search/SearchBox').then((module) => module.SearchBox),
@@ -30,9 +31,9 @@ const SearchResults = dynamic(
     loading: () => (
       <div className="space-y-3 py-8" role="status" aria-live="polite">
         <p className="text-center text-sm text-muted-foreground">جارٍ تحميل نتائج البحث…</p>
-        <div className="grid grid-cols-2 gap-2.5">
+        <div className="grid grid-cols-2 gap-2.5" aria-hidden="true">
           {Array.from({ length: 4 }, (_, i) => (
-            <div key={i} className="h-40 loading-pulse rounded-2xl bg-muted" />
+            <AdCardSkeleton key={i} />
           ))}
         </div>
       </div>

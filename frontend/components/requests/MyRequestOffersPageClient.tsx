@@ -15,6 +15,7 @@ import { EmptyState } from '@/components/shared/feedback/EmptyState';
 import { RequestListSkeleton } from '@/components/requests/RequestListSkeleton';
 import { RequestOfferCard } from '@/components/requests/RequestOfferCard';
 import { ConfirmDialog } from '@/components/shared/feedback/ConfirmDialog';
+import { Skeleton } from '@/components/shared/ui/Skeleton';
 
 function MyRequestOffersContent() {
   const filters = useUnifiedFilters({ basePath: ROUTES.myOpenRequestOffers, profile: 'myRequestOffers' });
@@ -124,7 +125,13 @@ function MyRequestOffersContent() {
 
 export default function MyRequestOffersPage() {
   return (
-    <Suspense fallback={<div className="mx-auto max-w-3xl p-4" dir="rtl">جاري تحميل العروض…</div>}>
+    <Suspense fallback={
+      <div className="mx-auto max-w-3xl space-y-3 p-4" dir="rtl" aria-hidden="true">
+        {Array.from({ length: 3 }, (_, i) => (
+          <Skeleton key={i} className="h-20 rounded-2xl" />
+        ))}
+      </div>
+    }>
       <MyRequestOffersContent />
     </Suspense>
   );

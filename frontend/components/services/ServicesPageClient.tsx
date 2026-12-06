@@ -8,6 +8,7 @@ import { ROUTES, APP_NAME } from '@/lib/constants';
 import type { BrowsePage } from '@/types/browse.types';
 import type { ServiceListingWithProvider } from '@/types/service.types';
 import type { BrowseSearchParams } from '@/lib/browseSearchParams';
+import { ServiceListingCardSkeleton } from '@/components/shared/skeletons/ServiceListingCardSkeleton';
 
 const ServiceCategoryFilter = dynamic(
   () => import('@/components/services/ServiceCategoryFilter').then((module) => module.ServiceCategoryFilter),
@@ -23,9 +24,9 @@ const ServiceListingsGrid = dynamic(
     loading: () => (
       <div className="space-y-3 py-4" role="status" aria-live="polite">
         <p className="text-sm text-muted-foreground">جارٍ تحميل الخدمات…</p>
-        <div className="space-y-2.5">
+        <div className="space-y-2.5" aria-hidden="true">
           {Array.from({ length: 4 }, (_, i) => (
-            <div key={i} className="h-28 loading-pulse rounded-2xl bg-muted" />
+            <ServiceListingCardSkeleton key={i} />
           ))}
         </div>
       </div>
