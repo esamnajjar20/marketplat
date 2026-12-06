@@ -4,13 +4,22 @@
  * manual saves are never auto-evicted by browsing.
  */
 import type { Ad } from '@/types/ad.types';
-import { localGet, localSet } from '@/lib/localStore';
+import { localGet, localRemove, localSet } from '@/lib/localStore';
 import { getThumbnailUrl } from '@/lib/cloudinary';
 import { API_BASE_URL } from '@/lib/constants';
-import { safeStorageRemove } from '@/lib/browserStorage';
+import { safeStorageGet, safeStorageRemove } from '@/lib/browserStorage';
 import { fetchWithTimeout } from './fetchTimeout'; // NETWORK-FETCH-TIMEOUT-01
 
-const INDEX_KEY = 'marketplat:auto-read-ads';
+// FIX AUTOREAD-KEY-PREFIX-01: localStore prefixes every key with
+// 'marketplat:' itself, so the old value 'marketplat:auto-read-ads' was
+// stored double-prefixed ('marketplat:marketplat:auto-read-ads') while
+// clearAutoReadCache removed the single-prefixed key — the visited-ads
+// index survived logout on shared devices. The key is now unprefixed
+// (effective storage key 'marketplat:auto-read-ads', matching the
+// long-standing comment in authCleanup.ts), the legacy double-prefixed
+// slot is migrated into it once and then deleted, and logout clears both.
+const INDEX_KEY = 'auto-read-ads';
+const LEGACY_INDEX_KEY = 'marketplat:marketplat:auto-read-ads';
 const MAX_AUTO = 15;
 const TTL_MS = 24 * 60 * 60 * 1000;
 // FIX AUTO-READ-CACHE-NAME: يجب أن يطابق lib/offlineSavedAds.ts's
@@ -32,8 +41,35 @@ export interface AutoReadMeta {
   thumbnail: string | null;
 }
 
+function readLegacyIndex(): AutoReadMeta[] {
+  try {
+    const raw = safeStorageGet(LEGACY_INDEX_KEY);
+    if (!raw) return [];
+    const parsed: unknown = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as AutoReadMeta[]) : [];
+  } catch {
+    return [];
+  }
+}
+
 function listRaw(): AutoReadMeta[] {
-  return localGet<AutoReadMeta[]>(INDEX_KEY, []);
+  const current = localGet<AutoReadMeta[]>(INDEX_KEY, []);
+  const legacy = readLegacyIndex();
+  if (legacy.length === 0) return current;
+  // One-time migration from the double-prefixed slot. Current entries win
+  // on a same-ad/same-user collision; expiry still applies on read.
+  const seen = new Set(current.map((e) => `${e.id}:${e.userId ?? null}`));
+  const merged = [
+    ...current,
+    ...legacy.filter((e) => e && typeof e.id === 'string' && !seen.has(`${e.id}:${e.userId ?? null}`)),
+  ];
+  localSet(INDEX_KEY, merged);
+  try {
+    safeStorageRemove(LEGACY_INDEX_KEY);
+  } catch {
+    /* private mode — the write above still moved the data */
+  }
+  return merged;
 }
 
 /**
@@ -262,7 +298,13 @@ async function autoSaveVisitedAdImpl(ad: Ad, userId?: string | null): Promise<vo
 export async function clearAutoReadCache(): Promise<void> {
   if (typeof window === 'undefined') return;
   try {
-    safeStorageRemove(INDEX_KEY);
+    localRemove(INDEX_KEY);
+  } catch {
+    /* ignore */
+  }
+  // Belt and suspenders: also drop any unmigrated legacy slot.
+  try {
+    safeStorageRemove(LEGACY_INDEX_KEY);
   } catch {
     /* ignore */
   }
