@@ -84,7 +84,7 @@ function harness({ upstream, kv, cacheFailure = false, nativeCacheUnavailable = 
       return upstream(String(url), headers, upstreamLog.length, init);
     },
   };
-  vm.runInNewContext(`${source}\nglobalThis.__internals = { isUpstreamCacheable, isNegativeEligible, makeCacheKey, edgeTagsFor, canonicalize, kvEnabled, kvTtlPolicy, searchCacheAllowed, isValidIpAddress, getRenderOrigin, validateGatewayRegistry, validateBackendOrigin, validateGatewayPath, normalizeGatewayRequestTarget, weightedPriorityOrder, backendCandidates, goAdaptiveWeightMap, loadGatewayRegistry, recordBackendResult, fetchBackend, GatewayHealthCoordinator, exportGatewayHealthHistory, pruneGatewayHealthHistory, summarizeGatewayHealthHistory, D1FeatureFlagStore };`, context);
+  vm.runInNewContext(`${source}\nglobalThis.__internals = { isUpstreamCacheable, isNegativeEligible, makeCacheKey, edgeTagsFor, canonicalize, kvEnabled, kvTtlPolicy, searchCacheAllowed, isValidIpAddress, getRenderOrigin, isStoredPurged, recordPurgeMarks, loadPurgeMarks, validateGatewayRegistry, validateBackendOrigin, validateGatewayPath, normalizeGatewayRequestTarget, weightedPriorityOrder, backendCandidates, goAdaptiveWeightMap, loadGatewayRegistry, recordBackendResult, fetchBackend, GatewayHealthCoordinator, exportGatewayHealthHistory, pruneGatewayHealthHistory, summarizeGatewayHealthHistory, D1FeatureFlagStore };`, context);
   const pending: Promise<any>[] = [];
   const ctx = {
     waitUntil: (p: any) => pending.push(Promise.resolve(p).catch(() => {})),
@@ -2272,6 +2272,94 @@ assert.ok(wrangler.includes('binding = \"CACHE_METRICS\"') && wrangler.includes(
   assert.equal(freshResponse.status, 200, 'a missing table reads as empty history, not an error');
   const freshBody = await freshResponse.json();
   assert.deepEqual(freshBody.windows['24h'], []);
+}
+
+/* ───────────── Cache API tag purge via D1 marks ───────────── */
+{
+  const makePurgeDb = (opts: { failRead?: boolean } = {}) => {
+    const marks = new Map<string, number>();
+    const prepare = (sql: string) => {
+      const make = (args: any[]) => ({
+        bind: (...next: any[]) => make(next),
+        run: async () => {
+          if (/^INSERT INTO edge_purge_marks/.test(sql)) marks.set(args[0], args[1]);
+          else if (/^DELETE FROM edge_purge_marks/.test(sql)) { for (const [k, v] of marks) if (v < args[0]) marks.delete(k); }
+          return { success: true };
+        },
+        all: async () => {
+          if (opts.failRead) throw new Error('D1 read unavailable');
+          return { results: [...marks].filter(([, v]) => v >= args[0]).map(([tag, purged_at]) => ({ tag, purged_at })) };
+        },
+      });
+      return make([]);
+    };
+    return { prepare, batch: async (statements: any[]) => { for (const st of statements) await st.run(); }, marks };
+  };
+  const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+  const PURGE_TOKEN = 'p'.repeat(32);
+  const purge = (h: any, tags: string[]) => h.call('/__purge__', {
+    method: 'POST', headers: { 'x-purge-token': PURGE_TOKEN, 'content-type': 'application/json' }, body: JSON.stringify({ tags }),
+  });
+  let version = 0;
+  const db = makePurgeDb();
+  const h = harness({
+    nativeCacheUnavailable: true,
+    envOverrides: { DB: db, PURGE_TOKEN },
+    upstream: async (url: string) => json({ data: { id: url.includes('/ads/b') ? 'b' : 'a', title: `v${++version}` } }, PUBLIC_LIVE),
+  });
+  const title = async (path: string) => {
+    const res = await h.call(path);
+    return [res.headers.get('x-proxy-cache'), (await res.json()).data.title];
+  };
+
+  assert.deepEqual(await title('/api/v1/ads/a'), ['MISS', 'v1']); await h.settle(); await sleep(5);
+  assert.deepEqual(await title('/api/v1/ads/a'), ['HIT', 'v1']);
+  assert.deepEqual(await title('/api/v1/ads/b'), ['MISS', 'v2']); await h.settle(); await sleep(5);
+
+  const purged = await purge(h, ['ad:a']);
+  assert.equal(purged.status, 200, 'purge succeeds with only the D1 marks (native Workers Cache unavailable)');
+  assert.equal(db.marks.has('ad:a'), true);
+  await sleep(5);
+  assert.deepEqual(await title('/api/v1/ads/a'), ['MISS', 'v3'], 'purged tag must discard the stored Cache API entry'); await h.settle(); await sleep(5);
+  assert.deepEqual(await title('/api/v1/ads/a'), ['HIT', 'v3'], 'entry stored after the purge is served again');
+  assert.deepEqual(await title('/api/v1/ads/b'), ['HIT', 'v2'], 'an unrelated tag is not purged');
+
+  // route-level tag purges every entry under that route.
+  await sleep(5);
+  assert.equal((await purge(h, ['route:ads'])).status, 200);
+  await sleep(5);
+  assert.equal((await title('/api/v1/ads/b'))[0], 'MISS');
+
+  // A fresh isolate (no in-memory snapshot) still honours marks written elsewhere.
+  const other = harness({
+    nativeCacheUnavailable: true,
+    envOverrides: { DB: db, PURGE_TOKEN },
+    upstream: async () => json({ data: { id: 'a', title: 'other' } }, PUBLIC_LIVE),
+  });
+  await other.call('/api/v1/ads/a'); await other.settle(); await sleep(5);
+  assert.equal((await other.call('/api/v1/ads/a')).headers.get('x-proxy-cache'), 'HIT'); // loads this isolate's snapshot
+  await purge(h, ['ad:a']); await sleep(5);
+  assert.equal((await other.call('/api/v1/ads/a')).headers.get('x-proxy-cache'), 'HIT', 'remote purge becomes visible after the snapshot refresh interval, not instantly (within PURGE_MARK_REFRESH_MS)');
+  await sleep(1100);
+  assert.equal((await other.call('/api/v1/ads/a')).headers.get('x-proxy-cache'), 'MISS', 'a purge written by another isolate is honoured after the refresh interval');
+
+  // D1 read failure fails open: cache hits are still served.
+  const flaky = harness({
+    nativeCacheUnavailable: true,
+    envOverrides: { DB: makePurgeDb({ failRead: true }), PURGE_TOKEN },
+    upstream: async () => json({ data: { id: 'a', title: 'x' } }, PUBLIC_LIVE),
+  });
+  await flaky.call('/api/v1/ads/a'); await flaky.settle();
+  assert.equal((await flaky.call('/api/v1/ads/a')).headers.get('x-proxy-cache'), 'HIT');
+
+  // Authenticated detail reads (owner/edit forms) never touch the shared cache or browser cache.
+  const authed = harness({ upstream: async () => json({ data: { id: 'a', title: 'fresh' } }, PUBLIC_LIVE) });
+  for (const path of ['/api/v1/ads/a', '/api/v1/products/p1', '/api/v1/service-listings/s1']) {
+    const res = await authed.call(path, { headers: { authorization: 'Bearer x' } });
+    assert.equal(res.headers.get('x-proxy-cache'), 'BYPASS', path);
+    assert.equal(res.headers.get('cache-control'), 'private, no-store', path);
+  }
+  assert.equal(authed.cacheCalls.length, 0);
 }
 
 console.log('PASS API Worker cache/gateway: policy, SWR, negative cache, tagged D1/KV tier, filtered-query cache, scheduled warm/cleanup, feature-flag rollout control plane, batched D1 health history, analytics binding, single-flight, dynamic routing, failover, admin health-history report');

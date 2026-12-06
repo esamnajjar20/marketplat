@@ -2427,6 +2427,86 @@ async function kvWrite(env: Env, canon: CanonicalUrl, body: ArrayBuffer, meta: R
   }
 }
 
+
+/* ───────────── Cache API tag purge marks ─────────────
+ * The Worker stores public responses with the classic Cache API (caches.default).
+ * That tier has no purge-by-tag, and native Workers Cache (ctx.cache.purge) is
+ * deliberately disabled. A purge therefore records (tag, purged_at) in D1, and a
+ * cache hit is discarded when any of its tags was purged after it was stored.
+ * Marks are read into the isolate at most every PURGE_MARK_REFRESH_MS.
+ */
+const PURGE_MARK_RETENTION_MS = 24 * 60 * 60 * 1000; // longer than any stored ttl + swr
+const PURGE_MARK_REFRESH_MS = 1000;
+const PURGE_MARK_MAX_TAGS_CHECKED = 32;
+const purgeMarkTableReady = new WeakMap<object, Promise<void>>();
+let purgeMarkSnapshot: { db: object; at: number; marks: Map<string, number> } | null = null;
+
+function purgeMarkDb(env: Env): any | null {
+  const db = env && (env as any).DB;
+  return db && typeof db.prepare === 'function' ? db : null;
+}
+
+function ensurePurgeMarkTable(db: any): Promise<void> {
+  const existing = purgeMarkTableReady.get(db);
+  if (existing) return existing;
+  const init = Promise.resolve(
+    db.prepare('CREATE TABLE IF NOT EXISTS edge_purge_marks (tag TEXT PRIMARY KEY NOT NULL, purged_at INTEGER NOT NULL)').run(),
+  ).then(() => undefined);
+  purgeMarkTableReady.set(db, init);
+  init.catch(() => purgeMarkTableReady.delete(db));
+  return init;
+}
+
+/** Returns false when no D1 binding exists; throws when the write fails. */
+async function recordPurgeMarks(env: Env, tags: string[], now = Date.now()): Promise<boolean> {
+  const db = purgeMarkDb(env);
+  if (!db) return false;
+  await ensurePurgeMarkTable(db);
+  const statements = tags.map((tag) =>
+    db.prepare('INSERT INTO edge_purge_marks (tag, purged_at) VALUES (?, ?) ON CONFLICT(tag) DO UPDATE SET purged_at = excluded.purged_at').bind(tag, now));
+  statements.push(db.prepare('DELETE FROM edge_purge_marks WHERE purged_at < ?').bind(now - PURGE_MARK_RETENTION_MS));
+  if (typeof db.batch === 'function') await db.batch(statements);
+  else for (const statement of statements) await statement.run();
+  // Make the purge visible to this isolate immediately.
+  if (purgeMarkSnapshot && purgeMarkSnapshot.db === db) {
+    for (const tag of tags) purgeMarkSnapshot.marks.set(tag, now);
+  }
+  return true;
+}
+
+/** Fail-open: a D1 read problem must never break cache reads. */
+async function loadPurgeMarks(env: Env, now = Date.now()): Promise<Map<string, number> | null> {
+  const db = purgeMarkDb(env);
+  if (!db) return null;
+  if (purgeMarkSnapshot && purgeMarkSnapshot.db === db && now - purgeMarkSnapshot.at < PURGE_MARK_REFRESH_MS) {
+    return purgeMarkSnapshot.marks;
+  }
+  try {
+    await ensurePurgeMarkTable(db);
+    const result = await db.prepare('SELECT tag, purged_at FROM edge_purge_marks WHERE purged_at >= ?')
+      .bind(now - PURGE_MARK_RETENTION_MS).all();
+    const marks = new Map<string, number>();
+    for (const row of (result && result.results) || []) marks.set(String(row.tag), Number(row.purged_at) || 0);
+    purgeMarkSnapshot = { db, at: now, marks };
+    return marks;
+  } catch {
+    return purgeMarkSnapshot && purgeMarkSnapshot.db === db ? purgeMarkSnapshot.marks : null;
+  }
+}
+
+/** True when a stored Cache API entry was purged (by any of its tags) after it was stored. */
+async function isStoredPurged(stored: Response, env: Env): Promise<boolean> {
+  const marks = await loadPurgeMarks(env);
+  if (!marks || marks.size === 0) return false;
+  const tags = String(storedCacheTags(stored) || '').split(',').map((t) => t.trim()).filter(Boolean).slice(0, PURGE_MARK_MAX_TAGS_CHECKED);
+  if (tags.length === 0) return false;
+  const storedAt = storedInfo(stored).storedAt;
+  return tags.some((tag) => {
+    const purgedAt = marks.get(tag);
+    return purgedAt !== undefined && purgedAt >= storedAt;
+  });
+}
+
 async function kvPurgeByTags(env: Env, tags: string[]): Promise<number> {
   if (!env) return 0;
   if ((env as any).DB) return new D1KVAdapter((env as any).DB).deleteByTags(tags);
@@ -2661,7 +2741,9 @@ async function handleCacheable(request: Request, canon: CanonicalUrl, ctx: Execu
   const loadArgs: OriginLoadArgs = { canon, request, cache, cacheKey, ctx, env, renderOrigin };
 
   // 1. Edge cache
-  const cached = await safeCacheMatch(cache, cacheKey);
+  let cached = await safeCacheMatch(cache, cacheKey);
+  // Entries purged by tag after they were stored are treated as a miss.
+  if (cached && await isStoredPurged(cached, env)) cached = undefined;
   if (cached) {
     const info = storedInfo(cached);
     if (info.age <= info.ttl) {
@@ -3644,25 +3726,30 @@ export default {
           // Purge both tiers independently: a missing/failed native Cache API
           // must not leave stale D1 rows behind. Any partial failure returns 503
           // so the API's existing retry queue can retry the complete tag batch.
-          const nativePurge = ctx.cache && typeof ctx.cache.purge === 'function'
-            ? ctx.cache.purge({ tags })
-            : Promise.reject(new Error('WORKERS_CACHE_PURGE_UNAVAILABLE'));
-          const [nativeResult, referenceResult] = await Promise.allSettled([
+          const nativeAvailable = Boolean(ctx.cache && typeof ctx.cache.purge === 'function');
+          const nativePurge = nativeAvailable ? ctx.cache!.purge!({ tags }) : Promise.resolve();
+          const [nativeResult, marksResult, referenceResult] = await Promise.allSettled([
             nativePurge,
+            recordPurgeMarks(env, tags),
             kvPurgeByTags(env, tags),
           ]);
           const purgedReferenceEntries = referenceResult.status === 'fulfilled'
             ? referenceResult.value
             : null;
-          if (nativeResult.status === 'rejected' || referenceResult.status === 'rejected') {
+          const marksRecorded = marksResult.status === 'fulfilled' && marksResult.value === true;
+          const noCachePurgeTarget = !nativeAvailable && marksResult.status === 'fulfilled' && !marksResult.value;
+          if (nativeResult.status === 'rejected' || marksResult.status === 'rejected' || noCachePurgeTarget || referenceResult.status === 'rejected') {
             const error = nativeResult.status === 'rejected'
-              ? (errorMessage(nativeResult.reason) === 'WORKERS_CACHE_PURGE_UNAVAILABLE'
-                ? 'WORKERS_CACHE_PURGE_UNAVAILABLE'
-                : 'WORKERS_CACHE_PURGE_FAILED')
-              : 'REFERENCE_CACHE_PURGE_FAILED';
+              ? 'WORKERS_CACHE_PURGE_FAILED'
+              : marksResult.status === 'rejected'
+                ? 'EDGE_PURGE_MARKS_FAILED'
+                : noCachePurgeTarget
+                  ? 'WORKERS_CACHE_PURGE_UNAVAILABLE'
+                  : 'REFERENCE_CACHE_PURGE_FAILED';
             console.error('[purge] partial tag purge failure', {
               error,
               nativeError: nativeResult.status === 'rejected' ? errorMessage(nativeResult.reason) : null,
+              marksError: marksResult.status === 'rejected' ? errorMessage(marksResult.reason) : null,
               referenceError: referenceResult.status === 'rejected' ? errorMessage(referenceResult.reason) : null,
               purgedReferenceEntries,
             });
@@ -3672,6 +3759,7 @@ export default {
             ok: true,
             purgedTags: tags.length,
             purgedReferenceEntries,
+            ...(marksRecorded ? { cacheApiMarks: true } : {}),
           }), { headers: noStore });
         }
         const deleted = await kvPurgeAll(env);
