@@ -78,6 +78,25 @@ func TestDisabledAdminSnapshotsAreSkippedWithoutExpressFallback(t *testing.T) {
 	}
 }
 
+func TestMarketplaceOrderExpirySkipsWhenTTLDisabled(t *testing.T) {
+	// MARKETPLACE_ORDER_PENDING_TTL_HOURS=0 disables pending-order expiry
+	// deliberately. The Express adapter implements no script for this job, so
+	// the scheduler must record a deliberate skip instead of delegating (which
+	// surfaced as an HTTP 400 from the API execution adapter every tick).
+	s := &server{logger: slog.New(slog.NewTextHandler(io.Discard, nil))}
+	job := s.nativeScheduledJobs()["report:marketplace-order-expiry"]
+	if job.ready == nil || job.ready() {
+		t.Fatal("marketplace order expiry must not be ready when TTL is zero")
+	}
+	if !job.skipWhenNotReady || !job.goOnly {
+		t.Fatal("marketplace order expiry has no Express adapter; it must skip when disabled and never delegate")
+	}
+	handled, err := s.runNativeScheduledJob(context.Background(), "report:marketplace-order-expiry", "2026-12-06")
+	if err != nil || !handled {
+		t.Fatalf("disabled marketplace order expiry should be deliberately skipped, handled=%v err=%v", handled, err)
+	}
+}
+
 func TestNativeMediaCleanupRequiresCloudinary(t *testing.T) {
 	s := &server{}
 	job := s.nativeScheduledJobs()["report:cleanup-media-assets"]

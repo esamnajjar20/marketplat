@@ -107,6 +107,7 @@ func TestRoutesRegistersEveryDocumentedEndpoint(t *testing.T) {
 		{http.MethodPost, "/internal/jobs/analytics-retention"},
 		{http.MethodPost, "/internal/exports/sales.csv"},
 		{http.MethodPost, "/internal/scheduler/run-due"},
+		{http.MethodPost, "/internal/scheduler/run-sales-notifications"},
 		{http.MethodPost, "/internal/push/fcm/send"},
 		{http.MethodGet, "/internal/webhooks/delivery/status"},
 	} {
