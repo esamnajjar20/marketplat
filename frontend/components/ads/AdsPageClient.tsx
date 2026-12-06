@@ -1,6 +1,7 @@
 'use client';
 
 import dynamic from 'next/dynamic';
+import { Suspense } from 'react';
 import { ListPageShell, LIST_CARD_GRID_CLASS } from '@/components/shared/list/ListPageShell';
 import { AdCardSkeleton } from '@/components/shared/skeletons/AdCardSkeleton';
 import type { BrowsePage } from '@/types/browse.types';
@@ -63,16 +64,33 @@ export function AdsPageClient({ initialPage, initialPageUpdatedAt, searchParams 
       className="bg-[var(--color-page)] dark:bg-background"
       toolbar={
         <div className="flex w-full flex-col gap-3">
+          {/* LCP-SSR-02: each ssr:false dynamic bails out of server
+              rendering; without a LOCAL Suspense boundary the bailout
+              propagates to the route segment boundary and the WHOLE /ads
+              page (title, toolbar, results grid) falls back to
+              client-only rendering — the live HTML shipped nothing but
+              loading.tsx skeletons. Containing each bailout here lets
+              the rest of the tree SSR. */}
           <div className="min-w-0 w-full">
-            <SearchSortBarWrapper />
+            <Suspense fallback={<div className="min-h-11" aria-hidden="true" />}>
+              <SearchSortBarWrapper />
+            </Suspense>
           </div>
-          <AdCategoryChips />
+          <Suspense fallback={<div className="min-h-10" aria-hidden="true" />}>
+            <AdCategoryChips />
+          </Suspense>
           <div className="lg:hidden">
-            <SearchFiltersSheet />
+            <Suspense fallback={<div className="min-h-10" aria-hidden="true" />}>
+              <SearchFiltersSheet />
+            </Suspense>
           </div>
         </div>
       }
-      sidebar={<SearchFilters />}
+      sidebar={
+        <Suspense fallback={<div className="min-h-10" aria-hidden="true" />}>
+          <SearchFilters />
+        </Suspense>
+      }
     >
       <SearchResults initialPage={initialPage} initialPageUpdatedAt={initialPageUpdatedAt} searchParams={searchParams} />
     </ListPageShell>
