@@ -51,11 +51,18 @@ if (dsn) {
     tracesSampleRate,
     // PII scrubbing. This app's own JWT payloads, auth
     // cookies, and password fields must never leave this process even
-    // in an error report — sendDefaultPii defaults to false in current
-    // SDK versions, but stated explicitly here so a future SDK default
-    // change can't silently start sending more than intended without
-    // this line visibly needing to change too.
-    sendDefaultPii: false,
+    // in an error report — the SDK v11 dataCollection defaults (userInfo
+    // off) already avoid user fields, but cookies/headers/query params
+    // would still be collected, so every category is disabled explicitly
+    // here. A future SDK default change then can't silently start
+    // sending more than intended without this block visibly changing.
+    dataCollection: {
+      userInfo: false,
+      cookies: false,
+      httpHeaders: false,
+      httpBodies: [],
+      urlQueryParams: false,
+    },
     beforeSend(event, hint) {
       // ── 1. 4xx noise filter () ──
       // ZodError (validation), JWT errors (auth guard), body-parser
