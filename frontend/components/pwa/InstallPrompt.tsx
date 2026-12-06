@@ -120,7 +120,7 @@ export function InstallPrompt() {
   return (
     <div
       dir="rtl"
-      className="fixed inset-x-4 bottom-4 z-50 flex items-center gap-3 rounded-xl border bg-card p-4 shadow-lg sm:inset-x-auto sm:end-4 sm:max-w-sm"
+      className="fixed inset-x-4 bottom-[calc(var(--bottom-nav-offset,0px)+1rem)] z-50 flex [html[data-update-banner]_&]:hidden md:bottom-4  items-center gap-3 rounded-xl border bg-card p-4 shadow-lg sm:inset-x-auto sm:end-4 sm:max-w-sm"
     >
       <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
         <Download className="h-5 w-5" />
