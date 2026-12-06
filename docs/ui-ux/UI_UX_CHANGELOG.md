@@ -57,4 +57,4 @@ No API, auth, authorization, data or business-logic changes. No dependency chang
 - `CategoryFollowButton`: label includes the category name ("متابعة الفئة كتب وتعليم").
 - `AdminScriptConsole`: on mobile the DevTools launcher moves above the install banner. CSS `:has`, not browser-verified.
 - Tests: `__tests__/ui-ux/priceInputInvalid.test.tsx`, `categoryFollowLabel.test.tsx`.
-- Not changed (found read-only): the profile store card counts all products; `users.repository.ts` `_count.products` has no `status: 'ACTIVE'` filter, unlike the stores repository. Product count 12 on the profile vs 7 on the store page.
+- API: `users.repository.ts` store `_count.products` now counts only ACTIVE products, matching the stores repository (profile card said 12, store page 7). No test: apps/api dependencies are not installed here, so the API suite could not be run.
