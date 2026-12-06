@@ -6,7 +6,7 @@
  */
 import { apiClient } from './client';
 import { buildFilterParams, type FilterPatch } from '../../shared/filters';
-import type { AxiosRequestConfig } from 'axios';
+import type { ApiRequestConfig } from '@/api/client';
 import { unwrapPaginated } from '@/lib/apiPagination';
 import type { ApiResponse } from '@/types/api.types';
 import type {
@@ -17,13 +17,13 @@ import type {
 
 export const notificationsApi = {
   /** GET /notifications */
-  getMine: (params?: NotificationsQuery, config?: AxiosRequestConfig) =>
+  getMine: (params?: NotificationsQuery, config?: ApiRequestConfig) =>
     apiClient
       .get<ApiResponse<Notification[]>>('/notifications', { ...config, params: params ? buildFilterParams({ ...params } as FilterPatch, { profile: 'notifications' }) : undefined })
       .then((r) => unwrapPaginated<Notification>(r)),
 
   /** GET /notifications/unread-count */
-  getUnreadCount: (config?: AxiosRequestConfig) =>
+  getUnreadCount: (config?: ApiRequestConfig) =>
     (config ? apiClient.get<ApiResponse<{ count: number }>>('/notifications/unread-count', config) : apiClient.get<ApiResponse<{ count: number }>>('/notifications/unread-count')),
 
   /** PATCH /notifications/:id/read */
@@ -51,7 +51,7 @@ export const notificationsApi = {
     apiClient.post<ApiResponse<{ devices: number }>>('/notifications/push-test'),
 
   /** GET /notifications/devices — كل الأجهزة المسجّلة للإشعارات الخارجية. */
-  getDevices: (config?: AxiosRequestConfig) =>
+  getDevices: (config?: ApiRequestConfig) =>
     apiClient.get<ApiResponse<NotificationDevice[]>>('/notifications/devices', config),
 
   /** PATCH /notifications/devices/:kind/:id — إعادة تسمية جهاز. */

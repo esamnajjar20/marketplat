@@ -53,7 +53,7 @@ import type {
   ManualFraudFlagPayload,
 } from '@/types/admin.types';
 import type { ApiResponse } from '@/types/api.types';
-import type { AxiosRequestConfig } from 'axios';
+import type { ApiRequestConfig } from '@/api/client';
 
 /**
  * FIX ADMIN-API-TYPING-01: platform-trends response shape (admin.api.ts's
@@ -288,7 +288,7 @@ export const adminApi = {
   // lists. unknown[] is honest about the element shape (Product is
   // not exported from the frontend types yet) while still giving
   // Array.isArray(data.data) meaning.
-  getAdminProducts: (params?: { page?: number; limit?: number; status?: string; q?: string }, config?: AxiosRequestConfig) =>
+  getAdminProducts: (params?: { page?: number; limit?: number; status?: string; q?: string }, config?: ApiRequestConfig) =>
     apiClient.get<ApiResponse<unknown[]>>('/admin/products', { ...config, params: params ? buildFilterParams({ ...params } as FilterPatch, { profile: 'adminProducts' }) : undefined }),
 
   // FIX ADMIN-API-TYPING-01: explicit ApiResponse<unknown> instead of
@@ -301,7 +301,7 @@ export const adminApi = {
     apiClient.patch<ApiResponse<unknown>>(`/admin/products/${id}/status`, body),
 
   // FIX ADMIN-API-TYPING-01: see getAdminProducts above.
-  getAdminServiceListings: (params?: { page?: number; limit?: number; status?: string; q?: string }, config?: AxiosRequestConfig) =>
+  getAdminServiceListings: (params?: { page?: number; limit?: number; status?: string; q?: string }, config?: ApiRequestConfig) =>
     apiClient.get<ApiResponse<unknown[]>>('/admin/service-listings', { ...config, params: params ? buildFilterParams({ ...params } as FilterPatch, { profile: 'adminServiceListings' }) : undefined }),
 
   // FIX ADMIN-API-TYPING-01: see setProductStatus above.
@@ -309,7 +309,7 @@ export const adminApi = {
     apiClient.patch<ApiResponse<unknown>>(`/admin/service-listings/${id}/status`, body),
 
 
-  getServiceRequestDisputes: (params?: { page?: number; limit?: number }, config?: AxiosRequestConfig) =>
+  getServiceRequestDisputes: (params?: { page?: number; limit?: number }, config?: ApiRequestConfig) =>
     apiClient.get<ApiResponse<unknown[]>>('/admin/service-request-disputes', { ...config, params: params ? buildFilterParams({ ...params } as FilterPatch, { profile: 'adminServiceRequestDisputes' }) : undefined }),
 
   resolveServiceRequestDispute: (id: string, body: { resolution: 'COMPLETED' | 'CANCELLED'; note?: string }) =>
@@ -322,7 +322,7 @@ export const adminApi = {
     status?: string;
     type?: string;
     q?: string;
-  }, config?: AxiosRequestConfig) => apiClient.get<ApiResponse<unknown[]>>('/admin/open-requests', { ...config, params: params ? buildFilterParams({ ...params } as FilterPatch, { profile: 'adminOpenRequests' }) : undefined }),
+  }, config?: ApiRequestConfig) => apiClient.get<ApiResponse<unknown[]>>('/admin/open-requests', { ...config, params: params ? buildFilterParams({ ...params } as FilterPatch, { profile: 'adminOpenRequests' }) : undefined }),
 
   // FIX ADMIN-API-TYPING-01: see setProductStatus above.
   cancelOpenRequest: (id: string, body?: { reason?: string }) =>
@@ -332,11 +332,11 @@ export const adminApi = {
   // wrapper. Type is defined above (AdminPlatformTrendsResponse)
   // so the .series read in AdminPlatformTrends.tsx is typed end to
   // end; the index signature keeps any future field readable.
-  getPlatformTrends: (days?: number, config?: AxiosRequestConfig) =>
+  getPlatformTrends: (days?: number, config?: ApiRequestConfig) =>
     apiClient.get<ApiResponse<AdminPlatformTrendsResponse>>('/admin/trends', { ...config, params: { days } }),
 
   // FIX ADMIN-API-TYPING-01: type defined above (AdminSystemHealthResponse).
-  getSystemHealth: (config?: AxiosRequestConfig) =>
+  getSystemHealth: (config?: ApiRequestConfig) =>
     apiClient.get<ApiResponse<AdminSystemHealthResponse>>('/admin/system-health', config),
 
   // Real-browser user simulator. The API backend enforces ADMIN+ and proxies
@@ -406,7 +406,7 @@ export const adminApi = {
 
   // FIX ADMIN-API-TYPING-01: see getPlatformTrends above.
 
-  getOpsQueue: (config?: AxiosRequestConfig) =>
+  getOpsQueue: (config?: ApiRequestConfig) =>
     apiClient.get<
       ApiResponse<{
         openReports: number;
@@ -417,12 +417,12 @@ export const adminApi = {
       }>
     >('/admin/ops-queue', config),
 
-  getStats: (config?: AxiosRequestConfig) =>
+  getStats: (config?: ApiRequestConfig) =>
     apiClient.get<ApiResponse<AdminStats>>('/admin/stats', config),
 
   // ── Ads ──────────────────────────────────────────────────────────
 
-  getAds: (params?: AdminGetAdsParams, config?: AxiosRequestConfig) =>
+  getAds: (params?: AdminGetAdsParams, config?: ApiRequestConfig) =>
     apiClient
       .get<ApiResponse<AdminAd[]>>('/admin/ads', { ...config, params: params ? buildFilterParams({ ...params } as FilterPatch, { profile: 'adminAds' }) : undefined })
       .then((r) => unwrapPaginated<AdminAd>(r)),
@@ -449,7 +449,7 @@ export const adminApi = {
 
   // ── Users ─────────────────────────────────────────────────────────
 
-  getUsers: (params?: AdminGetUsersParams, config?: AxiosRequestConfig) =>
+  getUsers: (params?: AdminGetUsersParams, config?: ApiRequestConfig) =>
     apiClient
       .get<ApiResponse<AdminUser[]>>('/admin/users', { ...config, params: params ? buildFilterParams({ ...params } as FilterPatch, { profile: 'adminUsers' }) : undefined })
       .then((r) => unwrapPaginated<AdminUser>(r)),
@@ -477,7 +477,7 @@ export const adminApi = {
   // PATCH /admin/sellers/:id/suspend now all exist server-side
   // (admin.routes.ts) — this wires the frontend to them.
 
-  getSellers: (params?: AdminGetSellersParams, config?: AxiosRequestConfig) =>
+  getSellers: (params?: AdminGetSellersParams, config?: ApiRequestConfig) =>
     apiClient
       .get<ApiResponse<AdminSeller[]>>('/admin/sellers', { ...config, params: params ? buildFilterParams({ ...params } as FilterPatch, { profile: 'adminSellers' }) : undefined })
       .then((r) => unwrapPaginated<AdminSeller>(r)),
@@ -510,7 +510,7 @@ export const adminApi = {
   // GET /admin/stores and PATCH /admin/stores/:id/status now exist
   // server-side (admin.routes.ts) — this wires the frontend to them.
 
-  getStores: (params?: AdminGetStoresParams, config?: AxiosRequestConfig) =>
+  getStores: (params?: AdminGetStoresParams, config?: ApiRequestConfig) =>
     apiClient
       .get<ApiResponse<AdminStore[]>>('/admin/stores', { ...config, params: params ? buildFilterParams({ ...params } as FilterPatch, { profile: 'adminStores' }) : undefined })
       .then((r) => unwrapPaginated<AdminStore>(r)),
@@ -532,7 +532,7 @@ export const adminApi = {
   updateStoreType: (storeId: string, payload: UpdateStoreTypePayload) =>
     apiClient.patch<ApiResponse<AdminStore>>(`/admin/stores/${storeId}/type`, payload),
 
-  getStoreTypes: (config?: AxiosRequestConfig) =>
+  getStoreTypes: (config?: ApiRequestConfig) =>
     apiClient.get<ApiResponse<AdminStoreType[]>>('/admin/store-types', config),
 
   createStoreType: (payload: CreateAdminStoreTypePayload) =>
@@ -544,7 +544,7 @@ export const adminApi = {
   updateStoreTypeStatus: (id: string, isActive: boolean) =>
     apiClient.patch<ApiResponse<AdminStoreType>>(`/admin/store-types/${id}/status`, { isActive }),
 
-  getStoreTypeFields: (storeTypeId: string, config?: AxiosRequestConfig) =>
+  getStoreTypeFields: (storeTypeId: string, config?: ApiRequestConfig) =>
     apiClient.get<ApiResponse<import('@/types/store.types').StoreTypeField[]>>(`/admin/store-types/${storeTypeId}/fields`, config),
   createStoreTypeField: (storeTypeId: string, payload: import('@/types/admin.types').CreateStoreTypeFieldPayload) =>
     apiClient.post<ApiResponse<import('@/types/store.types').StoreTypeField>>(`/admin/store-types/${storeTypeId}/fields`, payload),
@@ -558,12 +558,12 @@ export const adminApi = {
     targetType?: ReportTargetType;
     page?: number;
     limit?: number;
-  }, config?: AxiosRequestConfig) =>
+  }, config?: ApiRequestConfig) =>
     apiClient
       .get<ApiResponse<Report[]>>('/reports', { ...config, params: params ? buildFilterParams({ ...params } as FilterPatch, { profile: 'adminReports' }) : undefined })
       .then((r) => unwrapPaginated<Report>(r)),
 
-  getReportById: (reportId: string, config?: AxiosRequestConfig) =>
+  getReportById: (reportId: string, config?: ApiRequestConfig) =>
     apiClient.get<ApiResponse<Report>>(`/reports/${reportId}`, config),
 
   /**
@@ -598,7 +598,7 @@ export const adminApi = {
   // src/modules/audit-logs). Admin-only, same guard pattern as every
   // other /admin/* route.
 
-  getAuditLogs: (params?: AdminGetAuditLogsParams, config?: AxiosRequestConfig) =>
+  getAuditLogs: (params?: AdminGetAuditLogsParams, config?: ApiRequestConfig) =>
     apiClient
       .get<ApiResponse<AuditLog[]>>('/admin/audit-logs', { ...config, params: params ? buildFilterParams({ ...params } as FilterPatch, { profile: 'adminAuditLogs' }) : undefined })
       .then((r) => unwrapPaginated<AuditLog>(r)),
@@ -616,7 +616,7 @@ export const adminApi = {
   getFraudMonitorHistory: () =>
     apiClient.get<ApiResponse<FraudMonitorHistoryResponse>>('/admin/fraud/monitor/history').then((r) => r.data.data),
 
-  getFlaggedAds: (params?: AdminGetFlaggedAdsParams, config?: AxiosRequestConfig) =>
+  getFlaggedAds: (params?: AdminGetFlaggedAdsParams, config?: ApiRequestConfig) =>
     apiClient
       .get<ApiResponse<FlaggedAd[]>>('/admin/fraud/ads', { ...config, params: params ? buildFilterParams({ ...params } as FilterPatch, { profile: 'adminFlaggedAds' }) : undefined })
       .then((r) => unwrapPaginated<FlaggedAd>(r)),
@@ -627,7 +627,7 @@ export const adminApi = {
   manualFraudFlag: (adId: string, payload: ManualFraudFlagPayload) =>
     apiClient.post<ApiResponse<null>>(`/admin/fraud/ads/${adId}/flag`, payload),
 
-  getFraudSignals: (params?: AdminGetFraudSignalsParams, config?: AxiosRequestConfig) =>
+  getFraudSignals: (params?: AdminGetFraudSignalsParams, config?: ApiRequestConfig) =>
     apiClient
       .get<ApiResponse<FraudSignal[]>>('/admin/fraud/signals', { ...config, params: params ? buildFilterParams({ ...params } as FilterPatch, { profile: 'adminFraudSignals' }) : undefined })
       .then((r) => unwrapPaginated<FraudSignal>(r)),

@@ -3,7 +3,7 @@
  */
 import { apiClient } from './client';
 import { buildFilterParams, type FilterPatch } from '../../shared/filters';
-import type { AxiosRequestConfig } from 'axios';
+import type { ApiRequestConfig } from '@/api/client';
 import { OFFLINE_OP_ID_HEADER, newOfflineOperationId } from '@/lib/offlineOperationId';
 import { unwrapPaginated } from '@/lib/apiPagination';
 import type { ApiResponse } from '@/types/api.types';
@@ -19,24 +19,24 @@ import type {
 } from '@/types/conversation.types';
 
 export const conversationsApi = {
-  getMine: (params?: ConversationsQuery, config?: AxiosRequestConfig) =>
+  getMine: (params?: ConversationsQuery, config?: ApiRequestConfig) =>
     apiClient
       .get<ApiResponse<ConversationListItem[]>>('/conversations', { ...config, params: params ? buildFilterParams({ ...params } as FilterPatch, { profile: 'conversations' }) : undefined })
       .then((r) => unwrapPaginated<ConversationListItem>(r)),
 
-  getUnreadCount: (config?: AxiosRequestConfig) =>
+  getUnreadCount: (config?: ApiRequestConfig) =>
     (config ? apiClient.get<ApiResponse<{ count: number }>>('/conversations/unread-count', config) : apiClient.get<ApiResponse<{ count: number }>>('/conversations/unread-count')),
 
   start: (payload: StartConversationPayload) =>
     apiClient.post<ApiResponse<Conversation>>('/conversations', payload),
 
-  getById: (id: string, config?: AxiosRequestConfig) =>
+  getById: (id: string, config?: ApiRequestConfig) =>
     (config ? apiClient.get<ApiResponse<Conversation>>(`/conversations/${id}`, config) : apiClient.get<ApiResponse<Conversation>>(`/conversations/${id}`)),
 
-  getMedia: (id: string, limit = 200, config?: AxiosRequestConfig) =>
+  getMedia: (id: string, limit = 200, config?: ApiRequestConfig) =>
     apiClient.get<ApiResponse<Message[]>>(`/conversations/${id}/messages/media`, { ...config, params: { limit }}),
 
-  getMessages: (id: string, params?: MessagesQuery, config?: AxiosRequestConfig) =>
+  getMessages: (id: string, params?: MessagesQuery, config?: ApiRequestConfig) =>
     apiClient
       .get<ApiResponse<Message[]>>(`/conversations/${id}/messages`, { ...config, params })
       .then((r) => unwrapPaginated<Message>(r)),

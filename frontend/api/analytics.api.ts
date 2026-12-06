@@ -9,7 +9,7 @@ import { apiClient } from './client';
 import { unwrapData } from '@/lib/apiPagination';
 import type { ApiResponse } from '@/types/api.types';
 import type { AnalyticsEventType } from '@/lib/analytics';
-import type { AxiosRequestConfig } from 'axios';
+import type { ApiRequestConfig } from '@/api/client';
 
 export interface AnalyticsTrendPoint {
   bucket: string;
@@ -49,7 +49,7 @@ export interface GetAnalyticsSummaryParams {
 
 export const analyticsApi = {
   /** GET /admin/analytics/summary */
-  getSummary: (params?: GetAnalyticsSummaryParams, config?: AxiosRequestConfig) =>
+  getSummary: (params?: GetAnalyticsSummaryParams, config?: ApiRequestConfig) =>
     apiClient
       .get<ApiResponse<AnalyticsSummary>>('/admin/analytics/summary', { ...config, params })
       // FIX UNWRAPDATA-CONSISTENCY: was `r.data.data!` — a silent

@@ -16,7 +16,7 @@ import type { StoreBadge } from '@/types/badge.types';
  */
 import { apiClient } from './client';
 import { buildFilterParams, type FilterPatch } from '../../shared/filters';
-import type { AxiosRequestConfig } from 'axios';
+import type { ApiRequestConfig } from '@/api/client';
 import { unwrapPaginated } from '@/lib/apiPagination';
 import type {
   StoreDetails,
@@ -42,13 +42,13 @@ export const storesApi = {
     ),
 
   /** GET /stores — public directory, paginated. FEATURED-plan stores sort first server-side. */
-  getAll: (params?: StoresQuery, config?: AxiosRequestConfig) =>
+  getAll: (params?: StoresQuery, config?: ApiRequestConfig) =>
     apiClient
       .get<ApiResponse<StoreDirectoryItem[]>>('/stores', { ...config, params: params ? buildFilterParams({ ...params } as FilterPatch, { profile: 'storesBrowse' }) : undefined })
       .then((r) => unwrapPaginated<StoreDirectoryItem>(r)),
 
   /** GET /stores/me — the caller's own store. 404 if none yet. */
-  getMyStore: (config?: AxiosRequestConfig) => (config ? apiClient.get<ApiResponse<StoreDetails>>('/stores/me', config) : apiClient.get<ApiResponse<StoreDetails>>('/stores/me')),
+  getMyStore: (config?: ApiRequestConfig) => (config ? apiClient.get<ApiResponse<StoreDetails>>('/stores/me', config) : apiClient.get<ApiResponse<StoreDetails>>('/stores/me')),
 
   /** PATCH /stores/me — partial update. */
   updateMyStore: (payload: UpdateStorePayload) =>
@@ -71,14 +71,14 @@ export const storesApi = {
   },
 
   /** GET /stores/me/followed — the caller's followed stores, paginated. */
-  getMyFollowedStores: (params?: { page?: number; limit?: number }, config?: AxiosRequestConfig) =>
+  getMyFollowedStores: (params?: { page?: number; limit?: number }, config?: ApiRequestConfig) =>
     apiClient
       .get<ApiResponse<StoreFollowerWithStore[]>>('/stores/me/followed', { ...config, params: params ? buildFilterParams({ ...params } as FilterPatch, { profile: 'followedStores' }) : undefined })
       .then((r) => unwrapPaginated<StoreFollowerWithStore>(r)),
 
   /** GET /stores/me/analytics — owner-only. See StoreAnalytics's doc
    * comment for why orders/revenue/conversion aren't in this response. */
-  getMyStoreAnalytics: (config?: AxiosRequestConfig) =>
+  getMyStoreAnalytics: (config?: ApiRequestConfig) =>
     (config ? apiClient.get<ApiResponse<StoreAnalytics>>('/stores/me/analytics', config) : apiClient.get<ApiResponse<StoreAnalytics>>('/stores/me/analytics')),
 
   /** POST /stores — one-time store creation (requires an existing SellerProfile). */
@@ -86,7 +86,7 @@ export const storesApi = {
     apiClient.post<ApiResponse<StoreDetails>>('/stores', payload),
 
   /** GET /stores/:id — public store page, no auth required. */
-  getById: (id: string, config?: AxiosRequestConfig) =>
+  getById: (id: string, config?: ApiRequestConfig) =>
     (config ? apiClient.get<ApiResponse<StoreWithSellerAndCounts>>(`/stores/${id}`, config) : apiClient.get<ApiResponse<StoreWithSellerAndCounts>>(`/stores/${id}`)),
 
   /**
@@ -94,7 +94,7 @@ export const storesApi = {
    * header (store + badges + current viewer's follow/favorite state).
    * Backend uses no-store because viewer fields are personalized.
    */
-  getPageData: (id: string, config?: AxiosRequestConfig) =>
+  getPageData: (id: string, config?: ApiRequestConfig) =>
     apiClient.get<ApiResponse<{
       store: StoreWithSellerAndCounts & { isOpen: boolean | null };
       badges: StoreBadge[];
@@ -110,7 +110,7 @@ export const storesApi = {
     apiClient.post<ApiResponse<ToggleStoreFollowResult>>(`/stores/${id}/follow`),
 
   /** GET /stores/:id/reviews — paginated. */
-  getReviews: (id: string, params?: StoreReviewsQuery, config?: AxiosRequestConfig) =>
+  getReviews: (id: string, params?: StoreReviewsQuery, config?: ApiRequestConfig) =>
     apiClient
       .get<ApiResponse<StoreReview[]>>(`/stores/${id}/reviews`, { ...config, params: params ? buildFilterParams({ ...params } as FilterPatch, { profile: 'storeReviews' }) : undefined })
       .then((r) => unwrapPaginated<StoreReview>(r)),

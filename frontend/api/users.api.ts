@@ -6,7 +6,7 @@
  */
 import { apiClient } from './client';
 import { buildFilterParams, type FilterPatch } from '../../shared/filters';
-import type { AxiosRequestConfig } from 'axios';
+import type { ApiRequestConfig } from '@/api/client';
 import { unwrapPaginated } from '@/lib/apiPagination';
 import type { User, PublicUser, UpdateProfilePayload, NotificationPreferences } from '@/types/user.types';
 import type { AdListItem } from '@/types/ad.types';
@@ -65,7 +65,7 @@ export interface UserBootstrapPayload {
 
 export const usersApi = {
   /** FIX AUTH-05: accepts optional config so callers can pass an AbortSignal. */
-  getMe: (config?: AxiosRequestConfig) =>
+  getMe: (config?: ApiRequestConfig) =>
     (config ? apiClient.get<ApiResponse<User>>('/users/me', config) : apiClient.get<ApiResponse<User>>('/users/me')),
 
   /**
@@ -73,7 +73,7 @@ export const usersApi = {
    * me + unread badges + notifications page-1 + seller profile/attention
    * + ad stats + favorites page-1. Replaces 6–8 post-login requests.
    */
-  getBootstrap: (config?: AxiosRequestConfig) =>
+  getBootstrap: (config?: ApiRequestConfig) =>
     (config ? apiClient.get<ApiResponse<UserBootstrapPayload>>('/users/me/bootstrap', config) : apiClient.get<ApiResponse<UserBootstrapPayload>>('/users/me/bootstrap')),
 
   updateMe: (payload: UpdateProfilePayload) =>
@@ -106,16 +106,16 @@ export const usersApi = {
   updateNotificationPreferences: (payload: Partial<NotificationPreferences>) =>
     apiClient.patch<ApiResponse<User>>('/users/me/notifications', payload),
 
-  getById: (id: string, config?: AxiosRequestConfig) =>
+  getById: (id: string, config?: ApiRequestConfig) =>
     apiClient.get<ApiResponse<PublicUser>>(`/users/${id}`, config),
 
   /** One private request for the public-profile header's follow + presence state. */
-  getProfileInteractionState: (id: string, config?: AxiosRequestConfig) =>
+  getProfileInteractionState: (id: string, config?: ApiRequestConfig) =>
     apiClient.get<ApiResponse<{ following: boolean; online: boolean; lastSeenAt: string | null; isBlockedByMe: boolean; interactionRestricted: boolean }>>(
       `/users/${encodeURIComponent(id)}/profile-state`, config,
     ),
 
-  getUserAds: (id: string, params?: { page?: number; limit?: number }, config?: AxiosRequestConfig) =>
+  getUserAds: (id: string, params?: { page?: number; limit?: number }, config?: ApiRequestConfig) =>
     apiClient
       .get<ApiResponse<AdListItem[]>>(`/users/${id}/ads`, { ...config, params: params ? buildFilterParams({ ...params } as FilterPatch, { profile: 'publicProfileAds' }) : undefined })
       .then((r) => unwrapPaginated<AdListItem>(r)),
@@ -146,7 +146,7 @@ export const usersApi = {
    * this at 50 ids per call (see backend's getPresenceSchema) — callers
    * are expected to only ask for however many dots the current view
    * actually needs, not the whole conversation list at once. */
-  getPresence: (userIds: string[], config?: AxiosRequestConfig) =>
+  getPresence: (userIds: string[], config?: ApiRequestConfig) =>
     apiClient.get<ApiResponse<Record<string, { online: boolean; lastSeenAt: string | null }>>>('/users/presence', {
       ...config,
       params: { ...config?.params, ids: userIds.join(',') },

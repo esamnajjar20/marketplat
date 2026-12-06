@@ -38,7 +38,7 @@
 export interface TransportConfig {
   url: string;
   method?: string;
-  params?: Record<string, unknown> | URLSearchParams;
+  params?: object;
   data?: unknown;
   headers?: Record<string, string | undefined>;
   signal?: AbortSignal | null;
@@ -51,6 +51,9 @@ export interface TransportResponse<T = unknown> {
   status: number;
   statusText: string;
   headers: Record<string, string>;
+  /** The config this response belongs to (axios response.config parity —
+      api/client.ts's interceptors read response.config.{method,url}). */
+  config: TransportConfig;
 }
 
 export class HttpError extends Error {
@@ -96,12 +99,10 @@ export function isTransportCancel(error: unknown): boolean {
   );
 }
 
-function serializeParams(
-  params: Record<string, unknown> | URLSearchParams,
-): string {
+function serializeParams(params: object): string {
   if (params instanceof URLSearchParams) return params.toString();
   const pairs: string[] = [];
-  for (const [key, raw] of Object.entries(params)) {
+  for (const [key, raw] of Object.entries(params as Record<string, unknown>)) {
     if (raw === null || raw === undefined) continue;
     const append = (k: string, v: unknown) => {
       if (v === null || v === undefined) return;
@@ -276,6 +277,7 @@ export function createHttpTransport(baseUrl: string) {
       status: response.status,
       statusText: response.statusText,
       headers: responseHeaders,
+      config,
     };
   }
 

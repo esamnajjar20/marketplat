@@ -14,7 +14,7 @@
  */
 import { apiClient } from './client';
 import { buildFilterParams, type FilterPatch } from '../../shared/filters';
-import type { AxiosRequestConfig } from 'axios';
+import type { ApiRequestConfig } from '@/api/client';
 import { unwrapPaginated } from '@/lib/apiPagination';
 import { OFFLINE_OP_ID_HEADER } from '@/lib/offlineOperationId';
 import type { ApiResponse } from '@/types/api.types';
@@ -30,19 +30,19 @@ import type {
 
 export const productsApi = {
   /** GET /products — public browse/search, paginated. */
-  getAll: (params?: ProductsQuery, config?: AxiosRequestConfig) =>
+  getAll: (params?: ProductsQuery, config?: ApiRequestConfig) =>
     apiClient
       .get<ApiResponse<ProductWithStore[]>>('/products', { ...config, params: params ? buildFilterParams({ ...params } as FilterPatch, { profile: 'productsBrowse' }) : undefined })
       .then((r) => unwrapPaginated<ProductWithStore>(r)),
 
   /** GET /products/me — caller's own products (owner-only, my-store page), paginated. */
-  getMine: (params?: ProductsQuery, config?: AxiosRequestConfig) =>
+  getMine: (params?: ProductsQuery, config?: ApiRequestConfig) =>
     apiClient
       .get<ApiResponse<Product[]>>('/products/me', { ...config, params: params ? buildFilterParams({ ...params } as FilterPatch, { profile: 'myProducts' }) : undefined })
       .then((r) => unwrapPaginated<Product>(r)),
 
   /** GET /products/:id — public detail. */
-  getById: (id: string, config?: AxiosRequestConfig) =>
+  getById: (id: string, config?: ApiRequestConfig) =>
     (config ? apiClient.get<ApiResponse<ProductWithFullStore>>(`/products/${id}`, config) : apiClient.get<ApiResponse<ProductWithFullStore>>(`/products/${id}`)),
 
   /**
