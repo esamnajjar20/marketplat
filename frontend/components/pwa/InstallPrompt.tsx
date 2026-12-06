@@ -13,6 +13,8 @@
  */
 
 import { useEffect, useState } from 'react';
+import { usePathname } from 'next/navigation';
+import { isOverlayFreeRoute } from '@/lib/overlayRoutes';
 import { X, Share, PlusSquare, Download } from 'lucide-react';
 import { Button } from '@/components/shared/ui/Button';
 import { APP_NAME } from '@/lib/constants';
@@ -35,6 +37,7 @@ function isIos(): boolean {
 
 
 export function InstallPrompt() {
+  const pathname = usePathname();
   const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null);
   const [showIosHint, setShowIosHint] = useState(false);
   const [dismissed, setDismissed] = useState(true);
@@ -157,6 +160,7 @@ export function InstallPrompt() {
   };
 
   if (dismissed || (!deferredPrompt && !showIosHint)) return null;
+  if (isOverlayFreeRoute(pathname)) return null;
   // LCP-FIX-01: hold the banner until the load+idle window passes or the
   // user interacts (see the state comment above).
   if (!pastLcpWindow) return null;
