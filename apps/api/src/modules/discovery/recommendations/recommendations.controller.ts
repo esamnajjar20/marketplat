@@ -3,6 +3,10 @@ import { recommendationsService, resolveOptionalUserId } from './recommendations
 import { getCachedRecommendations } from './recommendations.cache';
 import type { GetRecommendationsQuery } from './recommendations.validation';
 import { getRecommendationsSchema } from './recommendations.validation';
+import {
+  isRecommendationsShadowEnabled,
+  runRecommendationsShadow,
+} from '../../../shared/go-worker/recommendationsShadow';
 import { successResponse } from '../../../shared/types/api-response.types';
 
 export const recommendationsController = {
@@ -67,6 +71,24 @@ export const recommendationsController = {
       res.setHeader('X-App-Cache', status);
 
       res.status(200).json(successResponse('Recommendations fetched', items));
+
+      // Item 12 shadow: AFTER the response is sent, compare the served AD
+      // rail against the Go aggregator. Default rail only (no `type`),
+      // fire-and-forget — see recommendationsShadow.ts.
+      if (!query.type && isRecommendationsShadowEnabled() && Array.isArray(items)) {
+        void runRecommendationsShadow({
+          request: {
+            limit: query.limit ?? 8,
+            city: query.city,
+            excludeAdId: query.excludeAdId,
+            userId,
+          },
+          servedIds: (items as { id?: unknown }[])
+            .map(item => item?.id)
+            .filter((id): id is string => typeof id === 'string'),
+          cacheStatus: status,
+        });
+      }
     } catch (error) {
       next(error);
     }
