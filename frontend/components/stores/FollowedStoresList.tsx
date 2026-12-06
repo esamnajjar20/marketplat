@@ -5,11 +5,11 @@ import { useSearchParams } from 'next/navigation';
 import { Heart } from 'lucide-react';
 import { StoreCard } from './StoreCard';
 import { Pagination } from '@/components/shared/ui/Pagination';
-import { LoadingSpinner } from '@/components/shared/feedback/LoadingSpinner';
 import { EmptyState } from '@/components/shared/feedback/EmptyState';
 import { Button } from '@/components/shared/ui/Button';
 import { useMyFollowedStores } from '@/hooks/queries/useStores';
 import { ROUTES } from '@/lib/constants';
+import { StoreCardSkeleton } from '@/components/shared/skeletons/StoreCardSkeleton';
 
 export function FollowedStoresList() {
   const sp = useSearchParams();
@@ -22,7 +22,15 @@ export function FollowedStoresList() {
   const items = data?.items ?? [];
   const totalPages = data?.meta?.totalPages ?? 1;
 
-  if (isLoading) return <div className="flex justify-center py-12"><LoadingSpinner /></div>;
+  if (isLoading) {
+    return (
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4" role="status" aria-label="جارٍ التحميل">
+        {Array.from({ length: 4 }, (_, i) => (
+          <StoreCardSkeleton key={i} />
+        ))}
+      </div>
+    );
+  }
 
   if (isError) {
     return (

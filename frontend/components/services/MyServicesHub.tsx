@@ -19,7 +19,6 @@ import {
   Settings2,
 } from 'lucide-react';
 import { Button } from '@/components/shared/ui/Button';
-import { LoadingSpinner } from '@/components/shared/feedback/LoadingSpinner';
 import { useMyServiceProvider, useMyServiceProviderDashboard } from '@/hooks/queries/useServiceProviders';
 import { BecomeServiceProviderCard } from './BecomeServiceProviderCard';
 import { ROUTES } from '@/lib/constants';
@@ -30,6 +29,7 @@ import { AVAILABILITY_LABEL, AVAILABILITY_DOT } from '@/lib/serviceAvailability'
 import type { ServiceProviderDashboardData } from '@/api/service-providers.api';
 import { myServicesWorkspaceParamsFromSearchParams } from '@/lib/myServicesWorkspace';
 import { cn } from '@/lib/utils';
+import { ServiceListingCardSkeleton } from '@/components/shared/skeletons/ServiceListingCardSkeleton';
 
 function StatTile({
   icon: Icon,
@@ -160,8 +160,10 @@ export function MyServicesHub() {
 
   if (isLoading) {
     return (
-      <div className="flex justify-center py-12">
-        <LoadingSpinner />
+      <div className="space-y-2.5" role="status" aria-label="جارٍ التحميل">
+        {Array.from({ length: 4 }, (_, i) => (
+          <ServiceListingCardSkeleton key={i} />
+        ))}
       </div>
     );
   }

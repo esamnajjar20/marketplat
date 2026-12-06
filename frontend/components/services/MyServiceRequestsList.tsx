@@ -9,7 +9,6 @@ import { Button } from '@/components/shared/ui/Button';
 import { Badge } from '@/components/shared/ui/Badge';
 import { Pagination } from '@/components/shared/ui/Pagination';
 import { EmptyState } from '@/components/shared/feedback/EmptyState';
-import { LoadingSpinner } from '@/components/shared/feedback/LoadingSpinner';
 import { ConfirmDialog } from '@/components/shared/feedback/ConfirmDialog';
 import { ReviewServiceRequestDialog } from '@/components/services/ReviewServiceRequestDialog';
 import { useMyServiceRequests } from '@/hooks/queries/useServiceRequests';
@@ -25,6 +24,7 @@ import {
   SERVICE_REQUEST_STATUS_VARIANT,
 } from '@/lib/serviceRequestStatus';
 import type { ServiceRequestStatus } from '@/types/service.types';
+import { Skeleton } from '@/components/shared/ui/Skeleton';
 
 const FILTER_TABS: readonly (ServiceRequestStatus | '')[] = [
   '', 'PENDING', 'ACCEPTED', 'IN_PROGRESS', 'COMPLETED', 'REJECTED', 'CANCELLED', 'EXPIRED', 'DISPUTED',
@@ -65,7 +65,13 @@ export function MyServiceRequestsList() {
   const isOutOfRange = !!data && page > totalPages && totalPages >= 1;
 
   if (isLoading || isOutOfRange) {
-    return <div className="flex justify-center py-12"><LoadingSpinner /></div>;
+    return (
+      <div className="space-y-3" role="status" aria-label="جارٍ التحميل">
+        {Array.from({ length: 4 }, (_, i) => (
+          <Skeleton key={i} className="h-24 rounded-2xl" />
+        ))}
+      </div>
+    );
   }
 
   if (isError) {

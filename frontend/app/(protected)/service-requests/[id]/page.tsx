@@ -25,7 +25,6 @@ import { notFound } from 'next/navigation';
 import { ArrowRight } from 'lucide-react';
 import { Badge } from '@/components/shared/ui/Badge';
 import { Button } from '@/components/shared/ui/Button';
-import { LoadingSpinner } from '@/components/shared/feedback/LoadingSpinner';
 import { ApiError } from '@/components/shared/ApiError';
 import { useServiceRequest } from '@/hooks/queries/useServiceRequests';
 import { useAuthStore, selectUser } from '@/store/auth.store';
@@ -37,6 +36,7 @@ import {
   SERVICE_REQUEST_STATUS_LABELS,
   SERVICE_REQUEST_STATUS_VARIANT,
 } from '@/lib/serviceRequestStatus';
+import { AdDetailsSkeleton } from '@/components/shared/skeletons/AdDetailsSkeleton';
 
 const ServiceRequestTimeline = dynamic(
   () =>
@@ -55,7 +55,11 @@ export default function ServiceRequestDetailPage({ params }: Props) {
   const currentUser = useAuthStore(selectUser);
 
   if (isLoading) {
-    return <div className="flex justify-center py-20"><LoadingSpinner /></div>;
+    return (
+      <div className="container mx-auto w-full max-w-5xl px-3 py-6 sm:px-4 lg:py-8">
+        <AdDetailsSkeleton />
+      </div>
+    );
   }
 
   if (isError) {

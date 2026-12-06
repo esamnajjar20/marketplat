@@ -21,13 +21,14 @@ import { parseApiError } from '@/lib/errorParser';
 import { ROUTES } from '@/lib/constants';
 import { ENTITY_PAGE } from '@/components/shared/entity-page/entityPageTokens';
 import { PublicAccountBlockedState } from '@/components/shared/feedback/PublicAccountBlockedState';
+import { StoreDetailSkeleton } from '@/components/stores/StoreDetailSkeleton';
 
 export function StoreDetailClient({ id }: { id: string }) {
   const { data: pageData, isLoading, isError, error, refetch } = useStore(id, { trackView: true });
   const store = pageData?.store;
 
   if (isLoading) {
-    return <div className="flex justify-center py-16"><LoadingSpinner /></div>;
+    return <StoreDetailSkeleton />;
   }
 
   if (isError || !store) {
