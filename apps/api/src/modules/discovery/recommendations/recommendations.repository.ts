@@ -359,6 +359,16 @@ function rankTrendingCandidates<T extends TrendingCandidate>(
 // duplicates because it isn't).
 
 export const productRecommendationsRepository = {
+  // Item 12 PR B hydration: see recommendationsRepository.findByIds.
+  findByIds: async (ids: string[]): Promise<ProductWithStoreLite[]> => {
+    if (ids.length === 0) return [];
+    const products = await prisma.product.findMany({
+      where: { id: { in: ids } },
+      include: productWithRelationsLite,
+    });
+    return preserveIdOrder(ids, products);
+  },
+
   // Phase 1: accumulate recent product behavior into category interest.
   // Ranking does not consume this profile yet; that is the next phase.
   getProductCategoryInterest: async (userId: string): Promise<CategoryInterest[]> => {
@@ -649,6 +659,16 @@ export const productRecommendationsRepository = {
 };
 
 export const serviceListingRecommendationsRepository = {
+  // Item 12 PR B hydration: see recommendationsRepository.findByIds.
+  findByIds: async (ids: string[]): Promise<ServiceListingWithProvider[]> => {
+    if (ids.length === 0) return [];
+    const listings = await prisma.serviceListing.findMany({
+      where: { id: { in: ids } },
+      include: listingWithRelations,
+    });
+    return preserveIdOrder(ids, listings);
+  },
+
   // Phase 1: accumulate recent service behavior into category interest.
   // Ranking does not consume this profile yet; that is the next phase.
   getServiceCategoryInterest: async (userId: string): Promise<CategoryInterest[]> => {
@@ -941,6 +961,18 @@ export const serviceListingRecommendationsRepository = {
 const FAVORITE_SIGNAL_TAKE = 200;
 
 export const recommendationsRepository = {
+  // Item 12 PR B hydration: fetch full AdListRows by Go-ranked IDs,
+  // preserving Go's order — same findMany-by-ids + reorder pattern as
+  // findByWeightedCategories/findTrending in this file.
+  findByIds: async (ids: string[]): Promise<AdListRow[]> => {
+    if (ids.length === 0) return [];
+    const ads = await prisma.ad.findMany({
+      where: { id: { in: ids } },
+      select: recommendationAdSelect,
+    });
+    return preserveIdOrder(ids, ads);
+  },
+
   // Phase 1: accumulate recent behavioral signals into category interest.
   // Each event contributes its signal weight multiplied by time decay.
   // This method only builds the interest profile; ranking is unchanged
@@ -1409,6 +1441,15 @@ export interface StoreRankingParams {
 }
 
 export const serviceProviderRecommendationsRepository = {
+  // Item 12 PR B hydration: see recommendationsRepository.findByIds.
+  findByIds: async (ids: string[]): Promise<ServiceProviderDetails[]> => {
+    if (ids.length === 0) return [];
+    const providers = await prisma.serviceProviderDetails.findMany({
+      where: { id: { in: ids } },
+    });
+    return preserveIdOrder(ids, providers);
+  },
+
   findRanked: async (params: {
     city?: string | null;
     interestCategoryIds?: string[];
@@ -1456,6 +1497,16 @@ export const serviceProviderRecommendationsRepository = {
 };
 
 export const storeRecommendationsRepository = {
+  // Item 12 PR B hydration: see recommendationsRepository.findByIds.
+  findByIds: async (ids: string[]): Promise<StoreWithSeller[]> => {
+    if (ids.length === 0) return [];
+    const stores = await prisma.storeDetails.findMany({
+      where: { id: { in: ids } },
+      include: storeWithSeller,
+    });
+    return preserveIdOrder(ids, stores);
+  },
+
   // Signal: stores this user already follows — StoreFollower is the
   // live relationship, read directly rather than via UserActivity's
   // STORE_FOLLOWED/STORE_UNFOLLOWED log (which would require replaying

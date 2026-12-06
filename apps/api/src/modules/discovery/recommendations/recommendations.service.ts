@@ -1,5 +1,9 @@
 import { prisma } from '../../../config/prisma';
 import {
+  fetchGoRecommendationIds,
+  isGoRecommendationsEnabled,
+} from '../../../shared/go-worker/goRecommendations';
+import {
   recommendationsRepository,
   CategoryWeight,
   productRecommendationsRepository,
@@ -101,6 +105,29 @@ export const recommendationsService = {
         city = user?.city?.trim() || null;
       } catch (err) {
         logger.error('Failed to resolve user city for recommendations', { err, userId });
+      }
+    }
+
+
+    // Item 12 PR B: Go-first cutover. Go ranks (same engine the shadow
+    // validated), Express hydrates by ID in Go's order — serialization
+    // stays byte-identical. ANY Go failure falls back to the Express
+    // engine below instantly. Rollback: flip the env flag off.
+    if (isGoRecommendationsEnabled()) {
+      try {
+        const ids = await fetchGoRecommendationIds({
+          type: 'ad',
+          limit,
+          city,
+          userId,
+          excludeAdId: query.excludeAdId,
+        });
+        return await recommendationsRepository.findByIds(ids);
+      } catch (err) {
+        logger.warn('[recommendations] Go engine unavailable, serving Express engine', {
+          err,
+          type: 'ad',
+        });
       }
     }
 
@@ -256,6 +283,29 @@ export const recommendationsService = {
     const categoryInterests: { categoryId: string; score: number }[] = [];
     let followedStoreIds: string[] = [];
 
+
+    // Item 12 PR B: Go-first cutover. Go ranks (same engine the shadow
+    // validated), Express hydrates by ID in Go's order — serialization
+    // stays byte-identical. ANY Go failure falls back to the Express
+    // engine below instantly. Rollback: flip the env flag off.
+    if (isGoRecommendationsEnabled()) {
+      try {
+        const ids = await fetchGoRecommendationIds({
+          type: 'product',
+          limit,
+          city,
+          userId,
+          excludeProductId: query.excludeProductId,
+        });
+        return await productRecommendationsRepository.findByIds(ids);
+      } catch (err) {
+        logger.warn('[recommendations] Go engine unavailable, serving Express engine', {
+          err,
+          type: 'product',
+        });
+      }
+    }
+
     if (query.excludeProductId) {
       excludeIds.add(query.excludeProductId);
       const referenceProduct = await productsService.findProductForReference(
@@ -397,6 +447,30 @@ export const recommendationsService = {
     // owns most of it) never ends up with a one-card rail.
     const softExcludeIds = new Set<string>();
     const categoryInterests: { categoryId: string; score: number }[] = [];
+
+
+    // Item 12 PR B: Go-first cutover. Go ranks (same engine the shadow
+    // validated), Express hydrates by ID in Go's order — serialization
+    // stays byte-identical. ANY Go failure falls back to the Express
+    // engine below instantly. Rollback: flip the env flag off.
+    if (isGoRecommendationsEnabled()) {
+      try {
+        const ids = await fetchGoRecommendationIds({
+          type: 'service',
+          limit,
+          city,
+          userId,
+          excludeServiceListingId: query.excludeServiceListingId,
+          serviceTypeId: query.serviceTypeId,
+        });
+        return await serviceListingRecommendationsRepository.findByIds(ids);
+      } catch (err) {
+        logger.warn('[recommendations] Go engine unavailable, serving Express engine', {
+          err,
+          type: 'service',
+        });
+      }
+    }
 
     if (query.excludeServiceListingId) {
       excludeIds.add(query.excludeServiceListingId);
@@ -594,6 +668,29 @@ export const recommendationsService = {
         .catch(() => null);
       city = user?.city?.trim() || null;
     }
+
+    // Item 12 PR B: Go-first cutover. Go ranks (same engine the shadow
+    // validated), Express hydrates by ID in Go's order — serialization
+    // stays byte-identical. ANY Go failure falls back to the Express
+    // engine below instantly. Rollback: flip the env flag off.
+    if (isGoRecommendationsEnabled()) {
+      try {
+        const ids = await fetchGoRecommendationIds({
+          type: 'provider',
+          limit,
+          city,
+          userId,
+          
+        });
+        return await serviceProviderRecommendationsRepository.findByIds(ids);
+      } catch (err) {
+        logger.warn('[recommendations] Go engine unavailable, serving Express engine', {
+          err,
+          type: 'provider',
+        });
+      }
+    }
+
     if (userId) {
       try {
         const interests =
@@ -646,6 +743,31 @@ export const recommendationsService = {
         city = user?.city?.trim() || null;
       } catch (err) {
         logger.error('Failed to resolve user city for store recommendations', { err, userId });
+      }
+    }
+
+
+    // Item 12 PR B: Go-first cutover. Go ranks (same engine the shadow
+    // validated), Express hydrates by ID in Go's order — serialization
+    // stays byte-identical. ANY Go failure falls back to the Express
+    // engine below instantly. Rollback: flip the env flag off.
+    if (isGoRecommendationsEnabled()) {
+      try {
+        const ids = await fetchGoRecommendationIds({
+          type: 'store',
+          limit,
+          city,
+          userId,
+          excludeStoreId: query.excludeStoreId,
+          lat: query.lat,
+          lng: query.lng,
+        });
+        return await storeRecommendationsRepository.findByIds(ids);
+      } catch (err) {
+        logger.warn('[recommendations] Go engine unavailable, serving Express engine', {
+          err,
+          type: 'store',
+        });
       }
     }
 
