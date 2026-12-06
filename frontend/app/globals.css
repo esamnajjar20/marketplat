@@ -57,7 +57,7 @@
     --destructive-text: 0 55.8% 39%;
     --destructive-soft: 4 72% 95%;
 
-    --success: 142.6 33.3% 35.9%;
+    --success: 142.6 33% 32%;
     --success-foreground: 40 60% 98%;
     --success-soft: 142 30% 92%;
 
@@ -74,8 +74,9 @@
     /* Categorical entity-type tokens (D1)
        UX-IMPROVEMENT Phase 0: softened toward warm brand family.
        Still distinct, but less "cold tech" (especially store blue & ad violet). */
-    --cat-product: 155 55% 38%; /* warm emerald, closer to primary olive */
-    --cat-service: 22 75% 48%;  /* terracotta-leaning orange */
+    --cat-product: 155 55% 30%; /* warm emerald, closer to primary olive */
+    --cat-service: 22 75% 40%;  /* terracotta-leaning orange */
+    --cat-foreground: 0 0% 100%;
     --cat-store: 200 55% 42%;   /* soft teal-blue instead of pure blue-600 */
     --cat-ad: 280 45% 48%;      /* muted violet, less neon */
 
@@ -159,7 +160,7 @@
     --destructive-text: 0 100% 87.6%;
     --destructive-soft: 4 36% 18%;
 
-    --success: 143 35% 48%;
+    --success: 143 38% 54%;
     --success-foreground: 150 20% 8%;
     --success-soft: 143 28% 16%;
 
@@ -176,6 +177,7 @@
     /* Categorical entity-type tokens (D1) — softened + lightened for dark */
     --cat-product: 155 50% 58%;
     --cat-service: 22 70% 62%;
+    --cat-foreground: 150 20% 8%;
     --cat-store: 200 50% 62%;
     --cat-ad: 280 40% 65%;
 
