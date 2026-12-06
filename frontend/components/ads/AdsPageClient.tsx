@@ -18,11 +18,16 @@ const SearchFiltersSheet = dynamic(
 );
 const SearchSortBarWrapper = dynamic(
   () => import('@/components/ads/SearchSortBarWrapper').then((module) => module.SearchSortBarWrapper),
-  { ssr: false, loading: () => <div className="min-h-10" aria-hidden="true" /> },
+  // CLS-ADS-01: placeholder must reserve the REAL toolbar height
+  // (SelectTrigger is min-h-[--control-height] = 44px), not 40px — the
+  // 4px shortfall pushed the results grid down on hydration.
+  { ssr: false, loading: () => <div className="min-h-11" aria-hidden="true" /> },
 );
 const AdCategoryChips = dynamic(
   () => import('@/components/ads/AdCategoryChips').then((module) => module.AdCategoryChips),
-  { ssr: false, loading: () => <div className="h-8" aria-hidden="true" /> },
+  // CLS-ADS-01: chips render at min-h-9 + pb-0.5 (~38px); reserve 40px
+  // instead of 32px so the grid below doesn't shift when they load.
+  { ssr: false, loading: () => <div className="min-h-10" aria-hidden="true" /> },
 );
 const SearchResults = dynamic(
   () => import('@/components/ads/SearchResults').then((module) => module.SearchResults),
