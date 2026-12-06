@@ -222,6 +222,10 @@ func (s *server) nativeScheduledJobs() map[string]nativeScheduledJob {
 		},
 		"report:marketplace-order-expiry": {
 			lockID: marketplaceOrderExpiryLockID, label: "marketplace order expiry", timeout: 10 * time.Minute,
+			// TTL=0 disables pending-order expiry deliberately, and the Express
+			// adapter implements no script for this job, so it must skip when
+			// not ready and never delegate.
+			skipWhenNotReady: true, goOnly: true,
 			ready: func() bool { return s.marketplaceOrderPendingTTLHours > 0 && s.apiBaseURL != "" && s.token != "" },
 			run: func(ctx context.Context, conn *sql.Conn, now time.Time) (any, error) {
 				return marketplaceexpiry.Run(ctx, conn, marketplaceexpiry.Config{

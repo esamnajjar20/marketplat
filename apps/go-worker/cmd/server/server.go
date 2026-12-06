@@ -221,6 +221,7 @@ func (s *server) routes() *http.ServeMux {
 	mux.HandleFunc("POST /internal/outbox/execute-event", s.executeOutboxEvent)
 	mux.HandleFunc("GET /internal/outbox/worker-status", s.outboxWorkerStatus)
 	mux.HandleFunc("POST /internal/scheduler/run-due", s.runDueScheduledJobs)
+	mux.HandleFunc("POST /internal/scheduler/run-sales-notifications", s.runDueSalesNotifications)
 	mux.HandleFunc("POST /internal/push/fcm/send", s.sendFcmPush)
 	mux.HandleFunc("GET /internal/push/dispatch/worker-status", s.pushDispatchWorkerStatus)
 	mux.HandleFunc("GET /internal/webhooks/delivery/status", s.webhookDeliveryStatus)
