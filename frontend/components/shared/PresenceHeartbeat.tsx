@@ -12,6 +12,10 @@ import { getCsrfToken } from '@/lib/csrf';
 import { subscribeNetworkLifecycle } from '@/lib/networkLifecycle';
 import { useAuthStore, selectIsAuthenticated } from '@/store/auth.store';
 
+// Delay before the first presence beat so the heartbeat stays out of the
+// signed-in first paint; steady-state cadence stays PRESENCE_HEARTBEAT_INTERVAL.
+export const FIRST_BEAT_DELAY_MS = 5_000;
+
 export function PresenceHeartbeat() {
   const isAuthenticated = useAuthStore(selectIsAuthenticated);
 
@@ -19,6 +23,12 @@ export function PresenceHeartbeat() {
     if (!isAuthenticated) return;
 
     let intervalId: ReturnType<typeof setInterval> | null = null;
+    // PERF: presence must not be in the first paint. The first beat is
+    // deferred so the signed-in boot waterfall (auth refresh → bootstrap →
+    // page data) is not competing with a PATCH the user cannot see; a few
+    // seconds of delay is invisible against the 120s heartbeat cadence and
+    // the server's last-seen tolerance.
+    let firstBeatId: ReturnType<typeof setTimeout> | null = null;
     // Visibility/network lifecycle events can arrive close together. Keep a
     // single heartbeat in flight so a slow Redis/API response is never
     // multiplied by a resume event or an interval tick.
@@ -49,11 +59,18 @@ export function PresenceHeartbeat() {
 
     const start = () => {
       if (intervalId != null) return;
-      beat();
+      firstBeatId = setTimeout(() => {
+        firstBeatId = null;
+        beat();
+      }, FIRST_BEAT_DELAY_MS);
       intervalId = setInterval(beat, PRESENCE_HEARTBEAT_INTERVAL);
     };
 
     const stop = () => {
+      if (firstBeatId != null) {
+        clearTimeout(firstBeatId);
+        firstBeatId = null;
+      }
       if (intervalId != null) {
         clearInterval(intervalId);
         intervalId = null;

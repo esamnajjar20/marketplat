@@ -151,12 +151,24 @@ export function AdminScriptConsole() {
     const onVisible = () => {
       if (document.visibilityState === 'visible') refreshSetting();
     };
-    refreshSetting();
+    // PERF: the setting fetch must not compete with first paint on every
+    // page (this console mounts site-wide for admin accounts). Schedule
+    // the initial read for idle time; focus/visibility refreshes stay
+    // eager (and are coalesced by the shared loader's 5-minute TTL).
+    let cancelInitial: () => void;
+    if (typeof window.requestIdleCallback === 'function') {
+      const idleId = window.requestIdleCallback(() => refreshSetting(), { timeout: 3000 });
+      cancelInitial = () => window.cancelIdleCallback(idleId);
+    } else {
+      const timeoutId = window.setTimeout(refreshSetting, 1500);
+      cancelInitial = () => window.clearTimeout(timeoutId);
+    }
     window.addEventListener('focus', refreshSetting);
     document.addEventListener('visibilitychange', onVisible);
     window.addEventListener('developer-tools-setting-changed', onSettingChange);
     return () => {
       alive = false;
+      cancelInitial();
       window.removeEventListener('focus', refreshSetting);
       document.removeEventListener('visibilitychange', onVisible);
       window.removeEventListener('developer-tools-setting-changed', onSettingChange);

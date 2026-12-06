@@ -10,7 +10,7 @@ import { useOnlineStatus } from '@/hooks/useOnlineStatus';
 export function useFollowStatus(
   targetType: FollowTargetType,
   targetId: string,
-  options: { enabled?: boolean } = {},
+  options: { enabled?: boolean; initialData?: boolean } = {},
 ) {
   const isAuthenticated = useAuthStore(selectIsAuthenticated);
   const hasToken = useAuthStore(selectHasAccessToken);
@@ -20,6 +20,7 @@ export function useFollowStatus(
     queryKey: queryKeys.follows.status(targetType, targetId),
     queryFn: ({ signal }) => followsApi.status(targetType, targetId, { signal }).then((r) => r.data.data?.following ?? false),
     staleTime: CACHE_TTL.favorites,
+    initialData: options.initialData,
     // Following yourself is not a meaningful state; guard it here so every
     // consumer (not just the public profile button) avoids that request.
     enabled: (options.enabled ?? true) && !(targetType === 'USER' && currentUserId === targetId) &&
