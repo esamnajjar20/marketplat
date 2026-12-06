@@ -10,6 +10,7 @@ const ResetPasswordForm = dynamic(
     import('@/components/auth/ResetPasswordForm').then(
       (module) => module.ResetPasswordForm,
     ),
+  { loading: () => <SuspenseFallback /> },
 );
 
 export const metadata: Metadata = buildMetadata({ title: 'تعيين كلمة مرور جديدة', noIndex: true });

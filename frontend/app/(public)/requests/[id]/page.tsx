@@ -35,12 +35,25 @@ const RequestOfferForm = dynamic(
     import('@/components/requests/RequestOfferForm').then(
       (module) => module.RequestOfferForm,
     ),
+  { loading: () => (
+      <div className="space-y-3 rounded-2xl border p-4" aria-hidden="true">
+        <Skeleton className="h-10 w-full" />
+        <Skeleton className="h-24 w-full" />
+        <Skeleton className="h-10 w-32" />
+      </div>
+    ) },
 );
 const RequestOffersList = dynamic(
   () =>
     import('@/components/requests/RequestOffersList').then(
       (module) => module.RequestOffersList,
     ),
+  { loading: () => (
+      <div className="space-y-3" aria-hidden="true">
+        <Skeleton className="h-20 w-full" />
+        <Skeleton className="h-20 w-full" />
+      </div>
+    ) },
 );
 
 export default function RequestDetailPage() {
