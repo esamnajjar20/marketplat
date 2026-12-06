@@ -1,4 +1,3 @@
-import { z } from 'zod';
 
 /** Canonical notification vocabulary shared by API, web and native clients.
  * Keep in parity with prisma/schema.prisma's NotificationType enum. */
@@ -46,7 +45,6 @@ export const NOTIFICATION_TYPES = [
 ] as const;
 
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
-export const notificationTypeSchema = z.enum(NOTIFICATION_TYPES);
 
 export const NOTIFICATION_CATEGORY_IDS = [
   'messages',
@@ -59,7 +57,6 @@ export const NOTIFICATION_CATEGORY_IDS = [
   'sales',
 ] as const;
 export type NotificationCategory = (typeof NOTIFICATION_CATEGORY_IDS)[number];
-export const notificationCategorySchema = z.enum(NOTIFICATION_CATEGORY_IDS);
 
 /** A partition of all notification types used by both web and mobile filters. */
 export const NOTIFICATION_CATEGORY_TYPES = {
@@ -245,16 +242,6 @@ export interface NotificationPushPayload {
   bypassQuietHours?: boolean;
 }
 
-export const notificationPushPayloadSchema = z.object({
-  title: z.string().min(1).max(200),
-  body: z.string().min(1).max(5000),
-  url: z.string().max(2048).optional(),
-  tag: z.string().max(128).optional(),
-  image: z.string().max(2048).optional(),
-  urgent: z.boolean().optional(),
-  type: z.string().max(80).optional(),
-  bypassQuietHours: z.boolean().optional(),
-});
 
 /** Logical target shared between clients; each platform maps it to its routes. */
 export type NotificationTargetKind =
@@ -451,33 +438,3 @@ export function readNotificationPreference(
   return NOTIFICATION_PREFERENCE_DEFAULTS[key];
 }
 
-const quietHoursTimeSchema = z.string().regex(/^([01]?\d|2[0-3]):[0-5]\d$/, 'Expected HH:mm').optional();
-export const notificationPreferencesPatchSchema = z.object({
-  newMessage: z.boolean().optional(),
-  adViews: z.boolean().optional(),
-  favAdUpdated: z.boolean().optional(),
-  promotions: z.boolean().optional(),
-  myPromotions: z.boolean().optional(),
-  savedSearch: z.boolean().optional(),
-  storeUpdates: z.boolean().optional(),
-  followUpdates: z.boolean().optional(),
-  serviceQuotes: z.boolean().optional(),
-  salesAlerts: z.boolean().optional(),
-  lowStockAlerts: z.boolean().optional(),
-  installmentAlerts: z.boolean().optional(),
-  debtAlerts: z.boolean().optional(),
-  weeklySalesReport: z.boolean().optional(),
-  emailFallback: z.boolean().optional(),
-  quietHoursEnabled: z.boolean().optional(),
-  quietHoursStart: quietHoursTimeSchema,
-  quietHoursEnd: quietHoursTimeSchema,
-  quietHoursAllowUrgent: z.boolean().optional(),
-  quietHoursTimeZone: z.string().max(64).refine(tz => {
-    try { new Intl.DateTimeFormat('en-GB', { timeZone: tz }); return true; }
-    catch { return false; }
-  }, 'Invalid time zone').optional(),
-}).refine(value => Object.keys(value).length > 0, {
-  message: 'At least one preference must be provided',
-});
-
-export type NotificationPreferencesPatch = z.infer<typeof notificationPreferencesPatchSchema>;

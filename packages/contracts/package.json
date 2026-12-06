@@ -30,6 +30,30 @@
       "require": "./dist/formatters.js",
       "import": "./dist/formatters.js",
       "default": "./dist/formatters.js"
+    },
+    "./notifications": {
+      "types": "./dist/notifications.d.ts",
+      "require": "./dist/notifications.js",
+      "import": "./dist/notifications.js",
+      "default": "./dist/notifications.js"
+    },
+    "./domain": {
+      "types": "./dist/domain.d.ts",
+      "require": "./dist/domain.js",
+      "import": "./dist/domain.js",
+      "default": "./dist/domain.js"
+    },
+    "./roles": {
+      "types": "./dist/roles.d.ts",
+      "require": "./dist/roles.js",
+      "import": "./dist/roles.js",
+      "default": "./dist/roles.js"
+    },
+    "./messaging": {
+      "types": "./dist/messaging.d.ts",
+      "require": "./dist/messaging.js",
+      "import": "./dist/messaging.js",
+      "default": "./dist/messaging.js"
     }
   },
   "scripts": {

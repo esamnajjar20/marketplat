@@ -113,7 +113,8 @@ test('every Prisma enum has exactly one canonical shared contract', async () => 
 test('assignable roles are a deliberate subset of the canonical role contract', async () => {
   const domain = await read('packages/contracts/src/domain.ts');
   assert.deepEqual(contractValues(domain, 'ASSIGNABLE_USER_ROLES'), ['ADMIN', 'MODERATOR', 'USER']);
-  assert.match(domain, /export const assignableUserRoleSchema = z\.enum\(ASSIGNABLE_USER_ROLES\)/);
+  const validationDomain = await read('packages/contracts/src/validation/domain.ts');
+  assert.match(validationDomain, /export const assignableUserRoleSchema = z\.enum\(ASSIGNABLE_USER_ROLES\)/);
   assert.match(await read('apps/api/src/modules/platform/admin/admin.validation.ts'), /assignableRoleSchema = assignableUserRoleSchema/);
 });
 

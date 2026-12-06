@@ -10,11 +10,13 @@ import {
   NOTIFICATION_PREFERENCE_DEFAULTS,
   NOTIFICATION_TYPE_META,
   NOTIFICATION_TYPES,
-  notificationPreferencesPatchSchema,
-  notificationPushPayloadSchema,
   readNotificationPreference,
   resolveNotificationTarget,
 } from '../dist/notifications.js';
+import {
+  notificationPreferencesPatchSchema,
+  notificationPushPayloadSchema,
+} from '../dist/validation/notifications.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 const prismaSchema = fs.readFileSync(path.join(root, 'apps/api/prisma/schema.prisma'), 'utf8');

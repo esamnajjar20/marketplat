@@ -1,6 +1,6 @@
 'use client';
 
-import { DOMAIN_STATUS_LABELS } from '@marketplat/contracts';
+import { DOMAIN_STATUS_LABELS } from '@marketplat/contracts/labels';
 /**
  * Admin moderation mutations: feature/pin ads, force-delete ads,
  * activate/deactivate users, resolve reports.
