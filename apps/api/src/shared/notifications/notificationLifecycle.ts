@@ -1,6 +1,7 @@
 import { maybeScheduleEmailFallback } from '../email/emailFallbackScheduler';
 import { logger } from '../observability/logger';
 import { unreadNotificationsCache } from '../cache/unreadNotificationsCache';
+import { bootstrapCache } from '../cache/bootstrapCache';
 import {
   publishNotificationEventsToMany,
   type LiveStreamEvent,
@@ -28,7 +29,13 @@ async function invalidateRecipients(
   const unique = Array.from(new Set(userIds));
   for (let offset = 0; offset < unique.length; offset += CACHE_BATCH_SIZE) {
     const batch = unique.slice(offset, offset + CACHE_BATCH_SIZE);
-    const results = await Promise.allSettled(batch.map(userId => unreadNotificationsCache.invalidate(userId, { strict })));
+    // BOOTSTRAP-CACHE-01: every notification transition also changes the
+    // /users/me/bootstrap payload (unread badge + first-page list), so
+    // drop the cached bootstrap alongside the unread-count cache.
+    const results = await Promise.allSettled([
+      ...batch.map(userId => unreadNotificationsCache.invalidate(userId, { strict })),
+      bootstrapCache.invalidateMany(batch),
+    ]);
     const failed = results.filter((result): result is PromiseRejectedResult => result.status === 'rejected');
     if (failed.length > 0) {
       logger.warn(`${label}: unread notification cache invalidation partially failed`, {

@@ -25,6 +25,7 @@ import { buildPaginationMeta } from '../../../shared/http/pagination';
 import { PaginatedResult } from '../../../shared/types/pagination.types';
 import { logger } from '../../../shared/observability/logger';
 import { cacheRedis } from '../../../config/redis';
+import { bootstrapCache } from '../../../shared/cache/bootstrapCache';
 import { sellerResponseTimeService } from '../../identity/sellers/seller-response-time.service';
 import { env } from '../../../config/env';
 import { isPrismaError } from '../../../shared/db/prismaErrors';
@@ -675,6 +676,10 @@ export const conversationsService = {
     // the sender.
     const recipient = conversation.buyerId === userId ? conversation.seller : conversation.buyer;
     const sender = conversation.buyerId === userId ? conversation.buyer : conversation.seller;
+    // BOOTSTRAP-CACHE-01: the recipient's conversationsUnread (part of
+    // /users/me/bootstrap) just changed. Fire-and-forget — invalidation
+    // failing must never fail a message send that already committed.
+    void bootstrapCache.invalidate(recipient.id);
     // Live chat: push the saved message to both parties' SSE streams
     // (sender's other devices + recipient). Offline users catch up via REST.
     const messagePayload = {
@@ -976,6 +981,9 @@ export const conversationsService = {
     const readReceipt = query.before
       ? { count: 0, messageIds: [] as string[], readAt: null as Date | null }
       : await messagesRepository.markReadForRecipientWithDetails(conversationId, userId);
+    // BOOTSTRAP-CACHE-01: the reader's conversationsUnread (part of
+    // /users/me/bootstrap) just changed.
+    if (readReceipt.count > 0) void bootstrapCache.invalidate(userId);
     const page = await messagesRepository.findManyByConversationId(conversationId, query, userId);
     const { messages, total, nextCursor } = page;
 
