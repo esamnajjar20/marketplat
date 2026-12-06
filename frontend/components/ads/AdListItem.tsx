@@ -11,9 +11,14 @@ import { getThumbnailUrl, PLACEHOLDER_SVG } from '@/lib/cloudinary';
 import type { AdListItem as AdListItemType } from '@/types/ad.types';
 import { cn } from '@/lib/utils';
 
-interface Props { ad: AdListItemType; className?: string; }
+interface Props {
+  ad: AdListItemType;
+  className?: string;
+  /** WEAK-NET-IMAGES-01: eager-load the first visible row's thumbnail (LCP). */
+  priority?: boolean;
+}
 
-export const AdListItem = memo(function AdListItem({ ad, className }: Props) {
+export const AdListItem = memo(function AdListItem({ ad, className, priority = false }: Props) {
   const thumb = ad.images?.[0] ? getThumbnailUrl(ad.images[0], 240, 180) : PLACEHOLDER_SVG;
   const isSold = ad.status === 'SOLD';
 
@@ -22,7 +27,7 @@ export const AdListItem = memo(function AdListItem({ ad, className }: Props) {
       prefetch={false}
       className={cn('group flex min-w-0 gap-3 rounded-2xl border border-border/70 bg-card p-2.5 shadow-card transition-[box-shadow,border-color] hover:border-primary/30 hover:shadow-card-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 sm:gap-4 sm:p-3 [content-visibility:auto] [contain-intrinsic-size:auto_140px]', className)}>
       <div className="relative h-24 w-24 shrink-0 overflow-hidden rounded-xl bg-muted sm:h-28 sm:w-36">
-        <SafeImage src={thumb} alt={ad.title} fill className="object-cover" sizes="(max-width: 640px) 96px, 144px" />
+        <SafeImage src={thumb} alt={ad.title} fill className="object-cover" sizes="(max-width: 640px) 96px, 144px" priority={priority} loading={priority ? undefined : 'lazy'} />
         {isSold && (
           <div className="absolute inset-0 flex items-center justify-center bg-black/45 text-white"><span className="rounded-full bg-black/60 px-2.5 py-1 text-xs font-bold">تم البيع</span></div>
         )}

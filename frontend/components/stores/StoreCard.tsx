@@ -20,6 +20,8 @@ interface Props {
   layout?: 'grid' | 'list';
   /** Override cover srcset sizing for denser parent grids. */
   coverSizes?: string;
+  /** WEAK-NET-IMAGES-01: eager-load the first visible card's cover (LCP). */
+  priority?: boolean;
 }
 
 /** Directory card for /stores — matches design mockup (cover + overlapping logo + meta + CTA). */
@@ -30,6 +32,7 @@ export const StoreCard = memo(function StoreCard({
   context = 'public',
   layout = 'grid',
   coverSizes,
+  priority = false,
 }: Props) {
   const compact = density === 'compact' || layout === 'list';
   const avatar = getAvatarUrl(store.logoUrl ?? '', 96);
@@ -78,6 +81,8 @@ export const StoreCard = memo(function StoreCard({
               fill
               className="object-cover transition-transform duration-normal ease-standard group-hover:scale-[1.02]"
               sizes={resolvedCoverSizes}
+              priority={priority}
+              loading={priority ? undefined : 'lazy'}
             />
           ) : (
             <div className={coverFallbackClass} aria-hidden>

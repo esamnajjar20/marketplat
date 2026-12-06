@@ -209,9 +209,9 @@ export function ProductsGrid({ initialPage, initialPageUpdatedAt, searchParams: 
         // change applied to ServiceListingsGrid/search+ads
         // SearchResults/StoresGrid.
         <div className={cn(view === 'list' ? 'grid grid-cols-1 gap-3' : LIST_CARD_GRID_CLASS, 'min-w-0')}>
-          {items.map((product) => (
+          {items.map((product, i) => (
             <div key={product.id} className="space-y-1.5">
-              <ProductCard product={product} storeId={product.store.id} context="catalog" density={view === 'list' ? 'compact' : 'default'} layout={view} />
+              <ProductCard product={product} storeId={product.store.id} context="catalog" density={view === 'list' ? 'compact' : 'default'} layout={view} priority={i === 0} />
             </div>
           ))}
         </div>

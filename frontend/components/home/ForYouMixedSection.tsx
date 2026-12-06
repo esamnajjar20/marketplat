@@ -57,14 +57,14 @@ export function ForYouMixedSection() {
         cta={{ href: ROUTES.forYou, label: 'عرض الكل ←' }}
       />
       <HomeScrollRail>
-        {items.map((item) => (
+        {items.map((item, i) => (
           <HomeScrollRailItem key={`${item.kind}-${item.data.id}`} size="wide">
             {item.kind === 'ad' ? (
-              <AdCard ad={item.data} context="featured" density="compact" showKind />
+              <AdCard ad={item.data} context="featured" density="compact" showKind priority={i === 0} />
             ) : item.kind === 'product' ? (
-              <ProductCard product={item.data} context="featured" density="compact" showKind mixedList />
+              <ProductCard product={item.data} context="featured" density="compact" showKind mixedList priority={i === 0} />
             ) : (
-              <ServiceListingCard listing={item.data} context="featured" density="compact" showKind />
+              <ServiceListingCard listing={item.data} context="featured" density="compact" showKind priority={i === 0} />
             )}
           </HomeScrollRailItem>
         ))}

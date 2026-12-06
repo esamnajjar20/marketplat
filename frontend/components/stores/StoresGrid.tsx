@@ -143,8 +143,8 @@ export function StoresGrid({ initialPage, initialPageUpdatedAt, searchParams: in
         />
       ) : (
         <div className={cn(view === 'list' ? 'grid grid-cols-1 gap-3' : LIST_STORE_GRID_CLASS, 'min-w-0')}>
-          {items.map((store) => (
-            <StoreCard key={store.id} store={store} density={view === 'list' ? 'compact' : 'default'} layout={view} />
+          {items.map((store, i) => (
+            <StoreCard key={store.id} store={store} density={view === 'list' ? 'compact' : 'default'} layout={view} priority={i === 0} />
           ))}
         </div>
       )}
