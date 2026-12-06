@@ -23,7 +23,7 @@ import {
   clearActiveOfflineDraftId,
 } from '@/lib/offlineDraftResume';
 import { cn } from '@/lib/utils';
-import { getFirstInvalidRequestField, type RequestFormFieldId } from '@/lib/requestFormValidation';
+import type { RequestFormFieldId } from '@/lib/requestFormValidation';
 
 const TYPES: RequestType[] = ['SERVICE', 'PRODUCT', 'RENTAL'];
 
@@ -330,6 +330,10 @@ export function CreateRequestForm() {
     const err2 = validateStep(2);
     if (err1 || err2) {
       setStepError(err1 || err2);
+      // PERF: the shared request schema (and the zod runtime with it) is
+      // loaded on demand, keeping ~96 KB gzip off the /requests/new
+      // first-load bundle. This branch only runs on the submit path.
+      const { getFirstInvalidRequestField } = await import('@/lib/requestFormValidation');
       const firstInvalid = getFirstInvalidRequestField({ categoryId, title, description });
       if (err1) {
         setStep(1);
