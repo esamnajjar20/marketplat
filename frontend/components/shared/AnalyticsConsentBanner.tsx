@@ -33,7 +33,7 @@ export function AnalyticsConsentBanner() {
     <aside
       role="dialog"
       aria-label="إعدادات تحليلات الاستخدام"
-      className="fixed inset-x-3 bottom-3 z-[80] mx-auto max-w-2xl rounded-2xl border border-border bg-card p-4 shadow-lg sm:inset-x-auto sm:bottom-5 sm:right-5 sm:left-auto"
+      className="fixed inset-x-3 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-[80] mx-auto max-w-2xl rounded-2xl border border-border bg-card p-4 shadow-lg md:bottom-5 sm:inset-x-auto sm:right-5 sm:left-auto"
       dir="rtl"
     >
       <div className="space-y-3">

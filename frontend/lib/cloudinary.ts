@@ -235,7 +235,7 @@ export function getOgImageUrl(url: string): string {
  * Used when an ad has no images or the URL is invalid.
  */
 export const PLACEHOLDER_SVG =
-  "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='400' height='300'%3E%3Crect width='400' height='300' fill='%23e2e8f0'/%3E%3Ctext x='200' y='160' text-anchor='middle' fill='%2394a3b8' font-size='14' font-family='sans-serif'%3ENo image%3C/text%3E%3C/svg%3E";
+  "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='400' height='300' viewBox='0 0 400 300'%3E%3Crect width='400' height='300' fill='%23e2e8f0'/%3E%3Cg fill='none' stroke='%2394a3b8' stroke-width='6' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='155' y='105' width='90' height='90' rx='12'/%3E%3Ccircle cx='183' cy='133' r='9'/%3E%3Cpath d='M160 185l32-30 20 18 14-12 19 24'/%3E%3C/g%3E%3C/svg%3E";
 
 /**
  * Avatar placeholder — grey circle with a person silhouette.
