@@ -32,9 +32,9 @@ export function RecentAds() {
 
   return (
     <HomeScrollRail>
-      {items.map((ad) => (
+      {items.map((ad, i) => (
         <HomeScrollRailItem key={ad.id} size="wide">
-          <AdCard ad={ad} context="public" density="compact" />
+          <AdCard ad={ad} context="public" density="compact" priority={i === 0} />
         </HomeScrollRailItem>
       ))}
     </HomeScrollRail>
