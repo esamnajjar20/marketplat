@@ -187,6 +187,21 @@ describe('purgeEdgeTags transport', () => {
     await expect(edge.deliverEdgePurgeTags(['route:ads'])).rejects.toThrow('Durable edge cache purge failed');
   });
 
+  it('acknowledges a permanently blocked purge (4xx) instead of retrying forever', async () => {
+    const edge = loadEdge(WORKER_CACHE_ENABLED);
+    // A 4xx (e.g. an expired purge token) can never succeed by retrying:
+    // the outbox event must be acknowledged so the queue drains.
+    fetchMock.mockResolvedValue({ ok: false, status: 403, json: async () => ({ ok: false, error: 'Forbidden' }) });
+    await expect(edge.deliverEdgePurgeTags(['route:ads'])).resolves.toBeUndefined();
+    expect(fetchMock).toHaveBeenCalledTimes(1); // no pointless in-call retries on 4xx
+  });
+
+  it('acknowledges purge events when purging is disabled in config', async () => {
+    const edge = loadEdge(DISABLED);
+    await expect(edge.deliverEdgePurgeTags(['route:ads'])).resolves.toBeUndefined();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
   it('does nothing (no outbound call) when purging is not configured', async () => {
     const edge = loadEdge(DISABLED);
     edge.purgeAdEdge({ adId: '1', city: 'غزة', kind: 'hide' });
