@@ -589,7 +589,18 @@ async function loadGatewayRegistry(env: Env, force = false): Promise<GatewayRegi
   if (!force && gatewayRegistryInflight &&
       gatewayRegistryInflight.binding === cacheBinding &&
       gatewayRegistryInflight.generation === generation) {
-    return gatewayRegistryInflight.promise;
+    // With no_handle_cross_request_promise_resolution, if the request that
+    // STARTED this load is canceled by its client, the shared promise (and its
+    // creator-side timeout) never settles. A joiner must therefore race the
+    // shared promise against its own timer and, on timeout, evict the zombie
+    // entry so the next request starts a fresh load.
+    const entry = gatewayRegistryInflight;
+    return withControlPlaneTimeout(entry.promise, () => {
+      if (gatewayRegistryInflight === entry) gatewayRegistryInflight = null;
+      console.error('[gateway] joined registry load never settled; evicting zombie, serving cached or env-fallback registry');
+      const stale = gatewayRegistryCache && gatewayRegistryCache.binding === cacheBinding ? gatewayRegistryCache.value : null;
+      return stale || { registry: fallbackGatewayRegistry(env), source: 'env-fallback' as RegistrySource, coordinatorStatus: 'unavailable', readOnly: true } as GatewayRegistryLoad;
+    });
   }
 
   const promise = withControlPlaneTimeout(
@@ -1041,7 +1052,17 @@ async function loadGatewayHealthSnapshot(env: Env, force = false): Promise<Gatew
   }
 
   if (force) return loadGatewayHealthSnapshotUncached(env, binding, now);
-  if (gatewayHealthInflight && gatewayHealthInflight.binding === binding) return gatewayHealthInflight.promise;
+  if (gatewayHealthInflight && gatewayHealthInflight.binding === binding) {
+    // Same canceled-creator hazard as the registry join above: never await
+    // another request's promise without a timer owned by THIS request.
+    const entry = gatewayHealthInflight;
+    return withControlPlaneTimeout(entry.promise, () => {
+      if (gatewayHealthInflight === entry) gatewayHealthInflight = null;
+      markGatewayCoordinatorFailure();
+      console.error('[gateway] joined central health read never settled; evicting zombie, using isolate-local state');
+      return localGatewayHealthSnapshot();
+    });
+  }
   const promise = withControlPlaneTimeout(loadGatewayHealthSnapshotUncached(env, binding, now), () => {
     markGatewayCoordinatorFailure();
     console.error('[gateway] central health read timed out; using isolate-local state');
@@ -1968,7 +1989,15 @@ class D1KVAdapter {
     const existing = D1_SCHEMA_INIT.get(dbIdentity);
     if (existing) {
       this.initPromise = existing;
-      return existing;
+      // Canceled-creator guard (no_handle_cross_request_promise_resolution):
+      // if the request that started the shared schema init was canceled, the
+      // promise never settles. Race it with this request's own timer; on
+      // timeout, evict the zombie and start a fresh init.
+      return withControlPlaneTimeout(existing, () => {
+        if (D1_SCHEMA_INIT.get(dbIdentity) === existing) D1_SCHEMA_INIT.delete(dbIdentity);
+        this.initPromise = null;
+        return this.ensureSchema();
+      }, GATEWAY_CONTROL_PLANE_TIMEOUT_MS * 2);
     }
 
     const initialization = (async () => {
@@ -2490,11 +2519,22 @@ function ensurePurgeMarkTable(db: any): Promise<void> {
   return init;
 }
 
+/** Canceled-creator guard for the shared purge-mark table init: a joiner
+ * races the shared promise against its own timer; on timeout the zombie is
+ * evicted and a fresh init starts under the live request. */
+async function awaitPurgeMarkTable(db: any): Promise<void> {
+  const init = ensurePurgeMarkTable(db);
+  return withControlPlaneTimeout(init, () => {
+    if (purgeMarkTableReady.get(db) === init) purgeMarkTableReady.delete(db);
+    return ensurePurgeMarkTable(db);
+  }, GATEWAY_CONTROL_PLANE_TIMEOUT_MS * 2);
+}
+
 /** Returns false when no D1 binding exists; throws when the write fails. */
 async function recordPurgeMarks(env: Env, tags: string[], now = Date.now()): Promise<boolean> {
   const db = purgeMarkDb(env);
   if (!db) return false;
-  await ensurePurgeMarkTable(db);
+  await awaitPurgeMarkTable(db);
   const statements = tags.map((tag) =>
     db.prepare('INSERT INTO edge_purge_marks (tag, purged_at) VALUES (?, ?) ON CONFLICT(tag) DO UPDATE SET purged_at = excluded.purged_at').bind(tag, now));
   statements.push(db.prepare('DELETE FROM edge_purge_marks WHERE purged_at < ?').bind(now - PURGE_MARK_RETENTION_MS));
@@ -2515,7 +2555,7 @@ async function loadPurgeMarks(env: Env, now = Date.now()): Promise<Map<string, n
     return purgeMarkSnapshot.marks;
   }
   try {
-    await ensurePurgeMarkTable(db);
+    await awaitPurgeMarkTable(db);
     const result = await db.prepare('SELECT tag, purged_at FROM edge_purge_marks WHERE purged_at >= ?')
       .bind(now - PURGE_MARK_RETENTION_MS).all();
     const marks = new Map<string, number>();
@@ -2754,10 +2794,29 @@ async function revalidateLoad(args: RevalidateArgs): Promise<ResponseDescriptor 
   return processUpstream(upstream, ms, args);
 }
 
+// How long a joiner waits on a shared single-flight load before concluding its
+// creator request was canceled (its promise can then never settle under
+// no_handle_cross_request_promise_resolution) and starting an independent load.
+// Exceeds one full upstream attempt budget so a merely slow origin does not
+// trigger duplicate loads.
+const SINGLEFLIGHT_JOIN_TIMEOUT_MS = 35000;
 function startLoad<T>(key: string, factory: () => Promise<T>): Promise<T> {
   const existing = inflight.get(key);
-  if (existing) return existing as Promise<T>;
-  const promise = factory().finally(() => inflight.delete(key));
+  if (existing) {
+    return new Promise<T>((resolve, reject) => {
+      const timer = setTimeout(() => {
+        // Evict the zombie so later requests do not queue behind it, then load
+        // independently under this (live) request's lifetime.
+        if (inflight.get(key) === existing) inflight.delete(key);
+        startLoad(key, factory).then(resolve, reject);
+      }, SINGLEFLIGHT_JOIN_TIMEOUT_MS);
+      (existing as Promise<T>).then(
+        (value) => { clearTimeout(timer); resolve(value); },
+        (error) => { clearTimeout(timer); reject(error); },
+      );
+    });
+  }
+  const promise = factory().finally(() => { if (inflight.get(key) === promise) inflight.delete(key); });
   inflight.set(key, promise);
   return promise;
 }
