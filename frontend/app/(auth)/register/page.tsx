@@ -8,6 +8,7 @@ import { APP_NAME } from '@/lib/constants';
 
 const RegisterForm = dynamic(
   () => import('@/components/auth/RegisterForm').then((module) => module.RegisterForm),
+  { loading: () => <SuspenseFallback /> },
 );
 
 export const metadata: Metadata = buildMetadata({ title: 'إنشاء حساب', noIndex: true });

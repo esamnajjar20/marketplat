@@ -37,9 +37,23 @@ import { track }          from '@/lib/analytics';
 import { cn } from '@/lib/utils';
 import { PublicAccountBlockedState } from '@/components/shared/feedback/PublicAccountBlockedState';
 import { SearchX, AlertTriangle } from 'lucide-react';
+import { Skeleton } from '@/components/shared/ui/Skeleton';
+import { AdCardSkeleton } from '@/components/shared/skeletons/AdCardSkeleton';
 
 const RelatedAds = dynamic(
   () => import('@/components/ads/RelatedAds').then((module) => module.RelatedAds),
+  // mirrors the section's own skeleton: horizontal on phones, grid on larger screens
+  { loading: () => (
+      <div className="mt-8">
+        <Skeleton className="mb-4 h-7 w-40" aria-hidden="true" />
+        <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3 xl:grid-cols-4" aria-hidden="true">
+          <AdCardSkeleton />
+          <AdCardSkeleton />
+          <div className="hidden lg:block"><AdCardSkeleton /></div>
+          <div className="hidden xl:block"><AdCardSkeleton /></div>
+        </div>
+      </div>
+    ) },
 );
 
 export function AdDetailSection({ id }: { id: string }) {

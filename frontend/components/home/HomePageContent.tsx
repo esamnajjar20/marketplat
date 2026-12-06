@@ -7,6 +7,7 @@ import { HomeBusyBoundary } from '@/components/home/HomeBusyBoundary';
 import { StoriesRail } from '@/components/stories/StoriesRail';
 import { LazySection } from '@/components/shared/LazySection';
 import { HomeSectionFallback } from '@/components/home/HomeSectionFallback';
+import { Skeleton } from '@/components/shared/ui/Skeleton';
 import { HomeSectionBoundary } from '@/components/home/HomeSectionBoundary';
 import { PullToRefresh } from '@/components/shared/ui/PullToRefresh';
 import { useIsNativeApp } from '@/hooks/useIsNativeApp';
@@ -15,44 +16,57 @@ import { useAuthStore, selectIsAuthenticated } from '@/store/auth.store';
 
 // HOME-FLICKER-01: while a lazy section's JS chunk loads, show the same skeleton
 // LazySection already showed (no blank frame between skeleton and content).
-const sectionLoading = () => <HomeSectionFallback minHeight={240} />;
+// Each section gets a card-shaped fallback matching its real rail (no CLS on swap).
+const adRailLoading = () => <HomeSectionFallback minHeight={240} card="ad" />;
+const productRailLoading = () => <HomeSectionFallback minHeight={240} card="product" />;
+const serviceRailLoading = () => <HomeSectionFallback minHeight={240} card="service" />;
+const storeRailLoading = () => <HomeSectionFallback minHeight={240} card="store" />;
+// matches FollowingFeedSection's own LoadingGate fallback (2-col grid of h-20 rows)
+const feedLoading = () => (
+  <div className="container mx-auto max-w-7xl px-4 py-2 sm:py-3" style={{ minHeight: 220 }} aria-hidden>
+    <div className="grid gap-3 sm:grid-cols-2">
+      <Skeleton className="h-20" />
+      <Skeleton className="h-20" />
+    </div>
+  </div>
+);
 
 const HomeAppPromo = dynamic(() =>
   import('@/components/home/HomeAppPromo').then((module) => module.HomeAppPromo),
 );
 const ForYouMixedSection = dynamic(() =>
   import('@/components/home/ForYouMixedSection').then((module) => module.ForYouMixedSection),
-  { loading: sectionLoading },
+  { loading: adRailLoading },
 );
 const FollowingFeedSection = dynamic(() =>
   import('@/components/home/FollowingFeedSection').then((module) => module.FollowingFeedSection),
-  { loading: sectionLoading },
+  { loading: feedLoading },
 );
 const HomeAboveFold = dynamic(() =>
   import('@/components/home/HomeAboveFold').then((module) => module.HomeAboveFold),
-  { loading: sectionLoading },
+  { loading: adRailLoading },
 );
 const RecentProductsSection = dynamic(() =>
   import('@/components/home/RecentProductsSection').then(
     (module) => module.RecentProductsSection,
   ),
-  { loading: sectionLoading },
+  { loading: productRailLoading },
 );
 const HomeServicesSection = dynamic(() =>
   import('@/components/home/HomeServicesSection').then((module) => module.HomeServicesSection),
-  { loading: sectionLoading },
+  { loading: serviceRailLoading },
 );
 const FeaturedStoresSection = dynamic(() =>
   import('@/components/home/FeaturedStoresSection').then(
     (module) => module.FeaturedStoresSection,
   ),
-  { loading: sectionLoading },
+  { loading: storeRailLoading },
 );
 const NearbyProvidersSection = dynamic(() =>
   import('@/components/home/NearbyProvidersSection').then(
     (module) => module.NearbyProvidersSection,
   ),
-  { loading: sectionLoading },
+  { loading: storeRailLoading },
 );
 
 /**

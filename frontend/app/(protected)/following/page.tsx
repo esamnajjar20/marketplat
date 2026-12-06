@@ -1,5 +1,9 @@
+import type { Metadata } from 'next';
 import dynamic from 'next/dynamic';
 import { Skeleton } from '@/components/shared/ui/Skeleton';
+import { buildMetadata } from '@/lib/seo';
+
+export const metadata: Metadata = buildMetadata({ title: 'متابعاتي', noIndex: true });
 
 const MyFollowingList = dynamic(
   () =>

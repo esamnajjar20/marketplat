@@ -40,6 +40,7 @@ import type { Conversation, Message } from '@/types/conversation.types';
 
 import { Spinner } from '@/components/ui/spinner';
 import { safeStorageGet, safeStorageSet } from '@/lib/browserStorage';
+import { ChatWindowSkeleton } from '@/components/messages/ChatWindowSkeleton';
 // A smaller first page reduces the first response and the amount of DOM work
 // on constrained mobile devices. Older messages remain available on demand.
 const MESSAGES_PAGE_SIZE = 30;
@@ -530,7 +531,7 @@ export function ChatWindow({ conversationId }: Props) {
   }, [liveMessages.length, queuedMessages.length]);
 
   if (conversationLoading) {
-    return <div className="flex justify-center py-12"><LoadingSpinner /></div>;
+    return <ChatWindowSkeleton />;
   }
 
   if (conversationError || !conversation || !party) {
