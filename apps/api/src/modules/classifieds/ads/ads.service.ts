@@ -134,9 +134,12 @@ async function canManageAd(
   }
 }
 
-const assertCategoryExists = async (categoryId?: string | null): Promise<void> => {
+const assertCategoryExists = async (
+  categoryId?: string | null,
+  db: Pick<typeof prisma, 'category'> = prisma
+): Promise<void> => {
   if (!categoryId) return;
-  const category = await prisma.category.findUnique({ where: { id: categoryId }, select: { id: true } });
+  const category = await db.category.findUnique({ where: { id: categoryId }, select: { id: true } });
   if (!category) {
     // A deleted or stale category id would otherwise hit ads_categoryId_fkey
     // (P2003) and surface as an unhandled 500.
@@ -154,7 +157,6 @@ export const adsService = {
     directUploads?: UploadResult[],
     directImagePublicIds?: string[]
   ): Promise<AdWithAuthor> => {
-    await assertCategoryExists(input.categoryId);
     // FIX OFFLINE-IDEMPOTENCY-01: if this offline op already created an ad,
     // return it (idempotent replay after flaky ACK / double Background Sync).
     if (offlineOperationId) {
@@ -262,6 +264,8 @@ export const adsService = {
             if (directImagePublicIds?.length) {
               await consumeDirectImageUploadIntents(tx, userId, 'ads', directImagePublicIds);
             }
+            // Inside the transaction so a failure still runs the upload cleanup.
+            await assertCategoryExists(input.categoryId, tx);
             const created = await tx.ad.create({
               data: {
                 title: input.title,
