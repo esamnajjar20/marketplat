@@ -45,13 +45,19 @@ test('the shared API envelope contract retains Express error fields', async () =
 });
 
 test('web and mobile pagination types expose the shared navigation metadata', async () => {
-  const [web, mobile] = await Promise.all([
+  const [web, mobile, shared] = await Promise.all([
     read('frontend/types/api.types.ts'),
     read('apps/mobile/src/lib/pagination.ts'),
+    read('packages/contracts/src/pagination.ts'),
   ]);
+  // Web and mobile both delegate to the canonical shared PaginationMeta instead
+  // of redeclaring the navigation fields locally.
+  for (const consumer of [web, mobile]) {
+    assert.match(consumer, /from '@marketplat\/contracts'/);
+    assert.match(consumer, /PaginationMeta/);
+  }
   for (const field of ['hasNextPage', 'hasPrevPage', 'nextCursor']) {
-    assert.match(web, new RegExp(`${field}\\??:`));
-    assert.match(mobile, new RegExp(`${field}\\??:`));
+    assert.match(shared, new RegExp(`${field}\\??:`));
   }
 });
 
