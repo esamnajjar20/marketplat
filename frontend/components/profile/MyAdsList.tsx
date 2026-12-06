@@ -1,7 +1,7 @@
 'use client';
 import { HydrationSafeRelativeTime } from '@/components/shared/HydrationSafeRelativeTime';
 
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import IntentPrefetchLink from '@/components/navigation/IntentPrefetchLink';
 import { SafeImage } from '@/components/shared/ui/SafeImage';
@@ -46,6 +46,22 @@ export function MyAdsList() {
   const deleteAdBulk = useDeleteAd({ silent: true });
   const queryClient = useQueryClient();
   const pendingDeletes = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
+  const deleteAdRef = useRef(deleteAd.mutate);
+  deleteAdRef.current = deleteAd.mutate;
+
+  // The 10s undo timer lives in this component. If the user leaves the page
+  // inside that window the timer was lost and the ad was never deleted even
+  // though the UI said it was. Send the pending deletes when unmounting.
+  useEffect(() => {
+    const pending = pendingDeletes.current;
+    return () => {
+      pending.forEach((timer, adId) => {
+        clearTimeout(timer);
+        deleteAdRef.current(adId);
+      });
+      pending.clear();
+    };
+  }, []);
 
   /** PHASE-2: optimistic hide + 10s undo, then real DELETE. */
   function scheduleDelete(adId: string) {
