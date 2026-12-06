@@ -47,7 +47,7 @@ Severity follows the brief (P0-P3). "Fixed" means changed in this PR and checked
 
 ## Not audited (be explicit)
 
-Keyboard-only traversal, focus-ring contrast, color contrast ratios, screen reader output, dialogs/drawers/image viewer behavior, form submission and validation flows, filters/sorting/pagination behavior, admin sub-pages, dark mode, English/LTR mode, low-end device and slow network behavior, and pixel-level visual review of all pages except one. These remain open work, listed in the plan.
+Keyboard-only traversal, focus-ring contrast, color contrast ratios, screen reader output, dialogs/drawers/image viewer behavior, form submission and validation flows, filters/sorting/pagination behavior, admin sub-pages, dark mode, low-end device and slow network behavior, and pixel-level visual review of all pages except one. These remain open work, listed in the plan.
 
 ## Run 3 findings
 
