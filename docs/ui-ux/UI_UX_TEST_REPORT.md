@@ -39,3 +39,9 @@ Pre-existing: none of the lint warnings or failures were introduced by this bran
 
 - tsc clean. Vitest: ui-ux, BottomNav (24) and filter suites passing (138 in the filter and ui-ux run).
 - Live (browser): 22 admin tabs structure and contrast probe, dialog and menu open/Escape probe, /search filter probe. Not run: build, Playwright, CI, real Tab-order, screen reader.
+
+## Run 6
+
+- Unit: ServiceListingForm, ProductForm, AdForm, AdDetail suites and `__tests__/ui-ux`: 9 files, 174 passed, 10 skipped. `tsc --noEmit` clean. eslint: 0 errors.
+- Live test data: one ad "اختبار UX audit - سيتم حذفه" (id cmxbv2tyx002zyta91fuioh0m) was created via /ads/create and deleted from /activity?tab=ads. It remains as a "محذوف" row in the admin list; its 2 uploaded images may remain on the image host. No product, service or collection was created.
+- No production build, Playwright or CI was run.

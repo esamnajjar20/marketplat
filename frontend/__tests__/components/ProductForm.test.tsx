@@ -203,6 +203,20 @@ describe('ProductForm', () => {
   describe('validation', () => {
     // Step-1 guard: category+name+description must be valid before the
     // wizard advances; the feedback is a single toast, not inline errors.
+    it('marks the empty required fields inline when "التالي" is pressed on step 1', async () => {
+      const user = setupUser();
+      render(<ProductForm mode="create" />);
+
+      await user.click(screen.getByRole('button', { name: 'التالي' }));
+
+      const alerts = (await screen.findAllByRole('alert')).map((a) => a.textContent);
+      expect(alerts).toEqual(expect.arrayContaining([
+        'اختر التصنيف',
+        'أدخل اسمًا من حرفين على الأقل',
+        'الوصف 10 أحرف على الأقل',
+      ]));
+    });
+
     it('requires a category', async () => {
       const user = setupUser();
       const { container } = render(<ProductForm mode="create" />);

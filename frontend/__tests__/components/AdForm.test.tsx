@@ -332,6 +332,19 @@ describe('AdForm', () => {
       ));
     });
 
+    it('rejects a negative price with a visible error instead of silently dropping it', async () => {
+      const user = setupUser();
+      render(<AdForm mode="edit" ad={{ ...existingAd, price: 10 }} />);
+
+      const priceInput = screen.getByRole('spinbutton') as HTMLInputElement;
+      await user.clear(priceInput);
+      await user.type(priceInput, '-5');
+      await user.click(screen.getByRole('button', { name: 'حفظ التعديلات' }));
+
+      expect(await screen.findByText('السعر يجب أن يكون رقمًا صفرًا أو أكبر')).toBeInTheDocument();
+      expect(mockUpdateMutate).not.toHaveBeenCalled();
+    });
+
     it('omits price entirely (not 0, not NaN) when the price field is left blank', async () => {
       const user = setupUser();
       render(<AdForm mode="edit" ad={{ ...existingAd, price: null }} />);

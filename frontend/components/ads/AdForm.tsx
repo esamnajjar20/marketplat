@@ -49,7 +49,7 @@ const EMPTY: AdFormValues = {
 
 interface Errors {
   title?: string; description?: string; city?: string;
-  images?: string; condition?: string;
+  images?: string; condition?: string; price?: string;
 }
 
 // FIX P1-11: the persisted slice of AdFormValues — everything except
@@ -284,6 +284,13 @@ export function AdForm({ mode, ad }: Props) {
         }
       }
     }
+    // A negative or non-numeric price used to be dropped silently by the
+    // payload builder (price omitted, so an edit appeared to save but kept
+    // the old price). Surface it as a field error instead.
+    if (values.price !== '' && values.price != null) {
+      const n = Number(values.price);
+      if (!Number.isFinite(n) || n < 0) e.price = 'السعر يجب أن يكون رقمًا صفرًا أو أكبر';
+    }
     // FIX BUG-IMG-REQ-01: re-enabled to match backend/ads.controller.ts's
     // createAd, which already requires at least one image unconditionally
     // (see TRACK-IMG-HOSTING / FIX PROD-AUDIT-01 there) — this had been
@@ -489,7 +496,7 @@ export function AdForm({ mode, ad }: Props) {
       return values.title.trim().length >= 5 && values.description.trim().length >= 20;
     }
     if (s === 2) {
-      return Boolean(values.city.trim());
+      return Boolean(values.city.trim()) && !computeErrors().price;
     }
     return true;
   }
@@ -502,12 +509,13 @@ export function AdForm({ mode, ad }: Props) {
     }
     if (step === 2) {
       handleBlur('city');
+      handleBlur('price');
     }
     if (!canProceedFromStep(step)) {
       if (step === 1) {
         toast.error('أكمل العنوان (5 أحرف على الأقل) والوصف (20 حرفًا على الأقل)');
       } else if (step === 2) {
-        toast.error('اختر المدينة للمتابعة');
+        toast.error(computeErrors().price ?? 'اختر المدينة للمتابعة');
       }
       return;
     }
@@ -687,6 +695,7 @@ export function AdForm({ mode, ad }: Props) {
           onChange={(v) => set('price', v)}
           isNegotiable={values.isNegotiable}
           onNegotiableChange={(v) => set('isNegotiable', v)}
+          error={fieldError('price')}
         />
       </div>
 

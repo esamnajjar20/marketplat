@@ -34,3 +34,10 @@ No API, auth, authorization, data or business-logic changes. No dependency chang
 - New `lib/useReturnFocus.ts`; `ui/dialog.tsx` and `ui/sheet.tsx` content now return focus to whatever opened them (works for controlled overlays without a Radix trigger: image viewers, sheets, dialogs). Test: `__tests__/ui-ux/returnFocus.test.tsx`. BottomNav keeps its earlier explicit restore (harmless duplicate).
 - `globals.css`: the admin DevTools launcher is hidden while a modal dialog is open.
 - Full `__tests__/components` run: 279 files pass.
+
+## Run 6 (same PR, Draft)
+
+- `AdForm`: a negative or non-numeric price now gives a field error and blocks step 2 (before, saving -5 on edit was a silent no-op). Tests in AdForm.test.tsx.
+- `AdDetailMetadata`: price block now shows below `lg` (`data-testid="ad-mobile-price"`); before, the price appeared only in the desktop sidebar. Category chip prefers the Arabic name. The broken inline heart SVG (clipped icon on "حفظ الإعلان") is now lucide `Heart`.
+- `AdDetailSidebar`: the owner sees the price panel (without seller card or safety tips). Tests in AdDetail.test.tsx.
+- `ProductForm` and `ServiceListingForm`: pressing "التالي" on step 1 with empty fields now sets inline field errors (role=alert, aria-invalid) in addition to the toast. Tests added to both suites.

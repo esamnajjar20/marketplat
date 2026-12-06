@@ -82,3 +82,21 @@ Browser-verified (admin session, desktop):
 - Save-search dialog: labelled, offers product, ad, service. I clicked "منتج" for an empty search; no saved search appeared in the list afterwards and nothing was created, so nothing to clean up. The result of that click (error or no-op) was not isolated.
 
 Created test data: none.
+
+## Run 6 findings (live, test account, Arabic site)
+
+Browser-verified on the deployed site (before these fixes):
+- `/ads` showing no cards is correct data: the admin list shows every ad as deleted, sold or expired, and the public API returns total 0. Not a bug.
+- Inverted price range request: API returns 400 "minPrice must not exceed maxPrice" (one identical request hung about 25s, transient).
+- Real Tab order on `/` (key presses): 22 stops, RTL order correct, visible focus ring on each, skip link first.
+- Image viewer: arrows work in RTL, Tab stays inside, Escape closes (focus return was missing; fixed in run 5).
+- Ad create wizard: empty "التالي" shows role=alert errors and aria-invalid, but focus does not move to the first invalid field (minor, not fixed).
+- Ad detail showed no price below lg and none for the owner on desktop. Category chip was English while breadcrumb was Arabic. "حفظ الإعلان" icon was clipped. All fixed in run 6 (code and unit tests; the mobile non-owner view was NOT live-verified because no other ads exist).
+- Product and service create forms: empty "التالي" gave only a toast. Fixed (unit tested, not re-checked live).
+- Edit price -5 was silently ignored. Fixed (unit tested).
+- `/my-ads/<id>/edit` and `/requests/new` have the generic title "سوق غزة" (not fixed). Edit-page remove-image buttons share one name without an index (not fixed).
+- Admin DevTools button overlaps the install banner at bottom-left on desktop (not fixed).
+- Delete in `/activity?tab=ads` is immediate with an undo toast, no confirmation.
+- Upload step showed 2 previews for one file; likely a test-tooling artifact, not isolated. Remove-image thumbnail looks like a large red circle with a tiny ×.
+
+Not audited: screen reader (NVDA/VoiceOver) pass; product, service and collection create/edit/delete live flows.
