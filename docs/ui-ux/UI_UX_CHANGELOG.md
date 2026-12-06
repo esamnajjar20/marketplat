@@ -49,3 +49,12 @@ No API, auth, authorization, data or business-logic changes. No dependency chang
 - `ImageUpload`: existing-image remove buttons are numbered ("إزالة الصورة 1"). Test updated.
 - `MyCollectionsList`: move/edit/delete buttons include the collection name. Tests updated.
 - `InstallPrompt` has `data-install-prompt`; the admin DevTools launcher moves up on desktop while it shows (CSS `:has`, not browser-verified after the change).
+
+## Follow-up after live verification (separate Draft PR)
+
+- `PriceInput`: input gets `aria-invalid` and `aria-describedby` pointing at the error (before, the error showed but focus could not move to the field).
+- `ProductForm` and `ServiceListingForm`: the category and service-type select triggers expose `aria-invalid`, so focus-first-invalid reaches them.
+- `CategoryFollowButton`: label includes the category name ("متابعة الفئة كتب وتعليم").
+- `AdminScriptConsole`: on mobile the DevTools launcher moves above the install banner. CSS `:has`, not browser-verified.
+- Tests: `__tests__/ui-ux/priceInputInvalid.test.tsx`, `categoryFollowLabel.test.tsx`.
+- Not changed (found read-only): the profile store card counts all products; `users.repository.ts` `_count.products` has no `status: 'ACTIVE'` filter, unlike the stores repository. Product count 12 on the profile vs 7 on the store page.

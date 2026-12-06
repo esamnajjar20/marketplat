@@ -610,7 +610,7 @@ export function ServiceListingForm({ mode, listing }: Props) {
             FormField's auto-clone (UX-FIX P2-11) wires both. */}
         <FormField label="مجال الخدمة" htmlFor="serviceTypeId" required error={fieldError('serviceTypeId')}>
           <Select value={values.serviceTypeId} onValueChange={setServiceType}>
-            <SelectTrigger id="serviceTypeId"><SelectValue placeholder="اختر مجال الخدمة" /></SelectTrigger>
+            <SelectTrigger id="serviceTypeId" aria-invalid={errors.serviceTypeId ? true : undefined}><SelectValue placeholder="اختر مجال الخدمة" /></SelectTrigger>
             <SelectContent>
               {serviceTypes?.map((type) => (
                 <SelectItem key={type.id} value={type.id}>{type.nameAr}</SelectItem>
@@ -621,7 +621,7 @@ export function ServiceListingForm({ mode, listing }: Props) {
 
         <FormField label="التخصص" htmlFor="categoryId" required error={fieldError('categoryId')}>
           <Select value={values.categoryId} onValueChange={(v) => set('categoryId', v)} disabled={!values.serviceTypeId}>
-            <SelectTrigger id="categoryId"><SelectValue placeholder={values.serviceTypeId ? 'اختر تخصص الخدمة' : 'اختر مجال الخدمة أولاً'} /></SelectTrigger>
+            <SelectTrigger id="categoryId" aria-invalid={errors.categoryId ? true : undefined}><SelectValue placeholder={values.serviceTypeId ? 'اختر تخصص الخدمة' : 'اختر مجال الخدمة أولاً'} /></SelectTrigger>
             <SelectContent>
               {availableCategories.map((cat) => (
                 <SelectItem key={cat.id} value={cat.id}>{cat.nameAr}</SelectItem>
