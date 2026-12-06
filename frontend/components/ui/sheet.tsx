@@ -3,6 +3,7 @@ import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { X } from 'lucide-react';
 
 import { cn } from '@/lib/utils';
+import { useReturnFocus } from '@/lib/useReturnFocus';
 import { useVisualViewportMetrics } from '@/hooks/useVisualViewportHeight';
 
 /**
@@ -33,6 +34,18 @@ const SheetOverlay = React.forwardRef<
 ));
 SheetOverlay.displayName = DialogPrimitive.Overlay.displayName;
 
+/**
+ * Content mounts only while the overlay is open (inside the Radix Portal), so
+ * the hook captures the opener at the moment of opening, not at page load.
+ */
+const ReturnFocusContent = React.forwardRef<
+  React.ElementRef<typeof DialogPrimitive.Content>,
+  React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content>
+>(({ onCloseAutoFocus, ...props }, ref) => (
+  <DialogPrimitive.Content ref={ref} onCloseAutoFocus={useReturnFocus(onCloseAutoFocus)} {...props} />
+));
+ReturnFocusContent.displayName = 'ReturnFocusContent';
+
 const SheetContent = React.forwardRef<
   React.ElementRef<typeof DialogPrimitive.Content>,
   React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content>
@@ -52,7 +65,7 @@ const SheetContent = React.forwardRef<
   return (
     <SheetPortal>
       <SheetOverlay />
-      <DialogPrimitive.Content
+      <ReturnFocusContent
         ref={ref}
         style={{
           ...(viewport != null
@@ -84,7 +97,7 @@ const SheetContent = React.forwardRef<
           <X className="h-4 w-4" />
           <span className="sr-only">إغلاق</span>
         </DialogPrimitive.Close>
-      </DialogPrimitive.Content>
+      </ReturnFocusContent>
     </SheetPortal>
   );
 });

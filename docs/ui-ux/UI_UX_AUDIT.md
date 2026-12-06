@@ -72,3 +72,13 @@ Browser-verified (admin session, desktop viewport 1270px):
 Code-only (not browser-verified): design-system duplication audit. `components/shared/ui/*` re-exports `components/ui/*` (shadcn), so Button, Badge, Input, Dialog, Sheet are already single implementations (shared import counts: Button 211 files, Badge 60, Input 62, Dialog 30; direct `ui/` imports 1 to 3). Remaining drift: about 400 raw `<button>`, 113 `<input>`, 34 `<select>`, 30 `<textarea>` outside the kit, 67 hardcoded hex colours and 47 `text-[Npx]` sizes in TSX. Not refactored: too large and risky for one PR without visual regression checks.
 
 Not done: real Tab-order traversal (the tool offers no key presses, only scripted focus), screen reader output, the image viewer, form submit flows that would create data. Fixes above are not live-verified until deployed.
+
+## Run 5 findings
+
+Browser-verified (admin session, desktop):
+- Image viewer (product gallery): opens as a labelled dialog, focus moves inside, Escape closes, body scroll locks, image loads (1200px). Bugs: focus fell to `body` after close (opener is a plain button, no Radix trigger), and the admin DevTools launcher floated above the open viewer. Both fixed (see changelog). The ad pages I opened had no gallery; `/ads` list rendered no ad cards at the time of the check (not investigated, may be data or a transient API issue).
+- DevTools: opens a labelled non-modal `section` ("أدوات المطوّر", `dir="ltr"`), not a dialog. Intentional for an admin tool; no change.
+- Inverted price range: the API answers 400 "minPrice must not exceed maxPrice" (checked with GET, 0.3s; one earlier identical request hung 25s, treated as transient). The UI showed a generic load error; the inline alert added in run 4 now explains it.
+- Save-search dialog: labelled, offers product, ad, service. I clicked "منتج" for an empty search; no saved search appeared in the list afterwards and nothing was created, so nothing to clean up. The result of that click (error or no-op) was not isolated.
+
+Created test data: none.

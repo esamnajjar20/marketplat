@@ -1221,3 +1221,9 @@ html[data-app-mode='native'] .pwa-safe-bottom {
 
   .wa-scroll-hide::-webkit-scrollbar { display: none; }
 }
+
+/* Admin-only DevTools launcher floats at z-[9998]; hide it while a modal dialog
+   (image viewer, sheets) is open so it cannot cover the dialog's controls. */
+body:has([role='dialog'][data-state='open']) button[aria-label='فتح أدوات المطوّر'] {
+  display: none;
+}

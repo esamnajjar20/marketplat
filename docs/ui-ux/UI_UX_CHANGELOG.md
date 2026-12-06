@@ -28,3 +28,9 @@ No API, auth, authorization, data or business-logic changes. No dependency chang
 - `shared/ui/Checkbox`: 24x24 (was 16x16), affects admin tables and other row selection.
 - `AdminAdRow`: featured badge text colour passes contrast. `AdminAuditLogsTable`: user search has aria-label.
 - `FilterPriceRangeFields`: inline alert and aria-invalid when min > max. `search/SearchFilters`: price preset chips expose aria-pressed. Test: `__tests__/ui-ux/priceRangeValidation.test.tsx`.
+
+## Run 5 (same PR, Draft)
+
+- New `lib/useReturnFocus.ts`; `ui/dialog.tsx` and `ui/sheet.tsx` content now return focus to whatever opened them (works for controlled overlays without a Radix trigger: image viewers, sheets, dialogs). Test: `__tests__/ui-ux/returnFocus.test.tsx`. BottomNav keeps its earlier explicit restore (harmless duplicate).
+- `globals.css`: the admin DevTools launcher is hidden while a modal dialog is open.
+- Full `__tests__/components` run: 279 files pass.
