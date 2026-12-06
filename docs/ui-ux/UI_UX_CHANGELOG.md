@@ -6,6 +6,12 @@
 - `components/profile/ActivityTabsHub.tsx`: removed duplicate title and description on the timeline tab.
 - `components/notifications/NotificationsPage.tsx`: summary card title `h1` to `h2`.
 - `components/settings/SettingsTabsHub.tsx`: section titles `h1` to `h2`.
+- `app/(public)/store/[slug]/stats/page.tsx`: nested `<main>` replaced by `<div>`.
+- `components/pwa/InstallPrompt.tsx`: sits above the mobile bottom nav (`--bottom-nav-offset`) and is hidden while the update banner shows. `components/pwa/UpdatePrompt.tsx`: sets `data-update-banner` on `<html>` while visible.
+- `components/ads/AdBreadcrumb.tsx`, `components/services/ServiceBreadcrumb.tsx`, `components/stores/ProductDetailSection.tsx`, `components/layout/PublicFooter.tsx`: links get a 24px minimum height.
+- `components/shared/feedback/EmptyState.tsx`: new optional `titleAs` prop ('p' default, 'h1', 'h2'). `app/(public)/sellers/[id]/page.tsx` uses `h1`.
+- `components/shared/SharedPayloadView.tsx`: empty-state title is an `h1`. `components/messages/ChatWindow.tsx`: participant name is an `h1`.
+- Tests: `__tests__/ui-ux/emptyStateHeading.test.tsx` (4 tests), `__tests__/ui-ux/landmarks.test.ts` (70 route-file checks for a single main landmark).
 - `docs/ui-ux/*`: audit, plan, test report, this changelog, and one "before" screenshot.
 
 No API, auth, authorization, data or business-logic changes. No dependency changes.

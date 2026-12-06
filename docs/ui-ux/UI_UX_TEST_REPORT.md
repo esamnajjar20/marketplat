@@ -18,3 +18,13 @@ Live browser measurements (before changes, on the deployed site): see `UI_UX_AUD
 Not run: axe, keyboard traversal, contrast, screen reader, interactive flows.
 
 Pre-existing: none of the lint warnings or failures were introduced by this branch; none were suppressed.
+
+## Update 2 (second push)
+
+| Check | Result |
+|---|---|
+| `npx tsc --noEmit` | 0 errors |
+| `npx vitest run __tests__/ui-ux` (new) | 2 files, 74 tests passed. The landmark test caught one extra nested main (store stats), which is fixed. |
+| `npx vitest run EmptyState pwa Install Update ChatWindow messages Footer Breadcrumb SharedPayload sellers ProductDetail` | 19 files, 176 tests passed |
+| `npx eslint` on touched pwa/EmptyState/ChatWindow files and the new tests | 0 errors |
+| Live check of any change | not done (not deployed) |
