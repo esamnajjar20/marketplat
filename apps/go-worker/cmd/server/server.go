@@ -171,6 +171,8 @@ func (s *server) routes() *http.ServeMux {
 	// Recommendation affinity projection.
 	mux.HandleFunc("POST /internal/jobs/recommendation-index-refresh", s.runRecommendationIndexRefresh)
 	mux.HandleFunc("GET /internal/recommendations/index-status", s.recommendationIndexStatus)
+	// Item 12: AD rail aggregation (shadow first, then Go-first cutover).
+	mux.HandleFunc("POST /internal/recommendations/aggregate", s.aggregateRecommendations)
 
 	// Retention and digests.
 	mux.HandleFunc("POST /internal/jobs/auth-token-retention", s.runAuthTokenRetention)
