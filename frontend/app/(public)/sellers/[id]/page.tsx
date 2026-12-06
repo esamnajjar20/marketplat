@@ -1,7 +1,7 @@
 import IntentPrefetchLink from '@/components/navigation/IntentPrefetchLink';
 import { notFound, redirect } from 'next/navigation';
 import { UserRound } from 'lucide-react';
-import { sellersApi } from '@/api/sellers.api';
+import { fetchServerApi, isPublicAccountBlockedError, ServerApiHttpError } from '@/lib/server/serverApiFetch';
 import { EmptyState } from '@/components/shared/feedback/EmptyState';
 import { ROUTES } from '@/lib/constants';
 import { PublicAccountBlockedState } from '@/components/shared/feedback/PublicAccountBlockedState';
@@ -24,12 +24,17 @@ export default async function LegacySellerProfileRedirectPage({ params }: Props)
   let statusCode: number | undefined;
   let accountBlocked = false;
   try {
-    const res = await sellersApi.getById(id);
-    targetUserId = res.data.data?.userId?.trim() || null;
+    // Server fetch helper (API_WORKER binding). The browser axios client
+    // (sellersApi.getById) cannot reach the API worker from SSR, so every
+    // legacy seller URL ended on the "could not open profile" state.
+    const res = await fetchServerApi<{ userId?: string | null }>(
+      `/sellers/${encodeURIComponent(id)}`,
+      { mode: 'no-store', timeoutMs: 5_000 },
+    );
+    targetUserId = res.data?.userId?.trim() || null;
   } catch (error) {
-    const failure = error as { statusCode?: number; code?: string; response?: { status?: number; data?: { code?: string } } };
-    accountBlocked = failure.code === 'PUBLIC_ACCOUNT_BLOCKED' || failure.response?.data?.code === 'PUBLIC_ACCOUNT_BLOCKED';
-    statusCode = failure.statusCode ?? failure.response?.status;
+    accountBlocked = isPublicAccountBlockedError(error);
+    if (error instanceof ServerApiHttpError) statusCode = error.statusCode;
   }
 
   if (accountBlocked) return <PublicAccountBlockedState />;

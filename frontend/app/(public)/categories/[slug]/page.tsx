@@ -8,7 +8,7 @@ import { getQueryClient }   from '@/lib/queryClient';
 import { fetchPublicBrowsePage, prefetchCategories } from '@/lib/prefetch';
 import { buildCategoryMetadata } from '@/lib/seo';
 import { LoadingSpinner }   from '@/components/shared/feedback/LoadingSpinner';
-import { categoriesApi }    from '@/api/categories.api';
+import { fetchServerApi } from '@/lib/server/serverApiFetch';
 import { queryKeys } from '@/lib/queryKeys';
 import { SSR_BROWSE_PAGE_SIZE, getBrowseNumber, getBrowseParam } from '@/lib/browseSearchParams';
 import type { AdListItem } from '@/types/ad.types';
@@ -51,7 +51,12 @@ const SearchResults = dynamic(
 );
 
 // Metadata and the route body share one category lookup within the request.
-const getCachedCategory = cache((slug: string) => categoriesApi.getBySlug(slug));
+// Server fetch helper (API_WORKER binding). The axios SSR call failed on the
+// deployed Worker, so the title was always the generic "الفئات" fallback.
+const getCachedCategory = cache(async (slug: string) => {
+  const r = await fetchServerApi<Category>(`/categories/slug/${encodeURIComponent(slug)}`, { mode: 'no-store', timeoutMs: 5_000 });
+  return { data: { data: r.data } };
+});
 
 // UX-FIX (audit P2-04): previously called buildCategoryMetadata({ slug,
 // name: slug }) — the raw URL slug stood in for the display name, so

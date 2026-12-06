@@ -2,7 +2,8 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { cache, Suspense } from 'react';
 import { buildMetadata } from '@/lib/seo';
-import { storesApi } from '@/api/stores.api';
+import { fetchServerApi } from '@/lib/server/serverApiFetch';
+import type { StoreWithSellerAndCounts } from '@/types/store.types';
 import { StoreHeader } from '@/components/stores/StoreHeader';
 import { StoreDetailClient } from '@/components/stores/StoreDetailClient';
 import { StoreStorefront } from '@/components/stores/StoreStorefront';
@@ -16,7 +17,13 @@ interface Props {
   params: Promise<{ id: string }>;
 }
 
-const getCachedStore = cache((id: string) => storesApi.getById(id));
+// Server fetch helper (API_WORKER binding), same shape as the old axios result.
+// The axios SSR path failed on the deployed Worker: the page title was always
+// the generic "متجر" fallback and the page skipped server rendering.
+const getCachedStore = cache(async (id: string) => {
+  const r = await fetchServerApi<StoreWithSellerAndCounts>(`/stores/${encodeURIComponent(id)}`, { mode: 'no-store', timeoutMs: 5_000 });
+  return { data: { data: r.data } };
+});
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { id } = await params;
@@ -51,7 +58,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function StorePage({ params }: Props) {
   const { id } = await params;
-  let store: Awaited<ReturnType<typeof storesApi.getById>>['data']['data'] | null = null;
+  let store: StoreWithSellerAndCounts | null = null;
 
   try {
     const res = await getCachedStore(id);
