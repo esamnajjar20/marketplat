@@ -38,6 +38,47 @@ export function InstallPrompt() {
   const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null);
   const [showIosHint, setShowIosHint] = useState(false);
   const [dismissed, setDismissed] = useState(true);
+  // LCP-FIX-01: the prompt is a large fixed-position text block. When it
+  // painted ~1.8s into the load it became the LCP element on content
+  // pages (/categories measured LCP 4.2s with it). The beforeinstallprompt
+  // event must still be captured the moment it fires, but the BANNER only
+  // renders once the load+idle window has passed or the user interacts —
+  // after that, real page content owns the LCP. This also finally
+  // implements the header's original "تأجيل الظهور حتى يتفاعل المستخدم
+  // قليلًا" intent.
+  const [pastLcpWindow, setPastLcpWindow] = useState(false);
+
+  useEffect(() => {
+    if (pastLcpWindow) return;
+    let idleId: number | null = null;
+    let timerId: ReturnType<typeof setTimeout> | null = null;
+    const reveal = () => setPastLcpWindow(true);
+    const onLoad = () => {
+      const w = window as unknown as {
+        requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+        cancelIdleCallback?: (id: number) => void;
+      };
+      if (typeof w.requestIdleCallback === 'function') {
+        idleId = w.requestIdleCallback(reveal, { timeout: 4000 });
+      } else {
+        timerId = setTimeout(reveal, 1500);
+      }
+    };
+    if (document.readyState === 'complete') {
+      onLoad();
+    } else {
+      window.addEventListener('load', onLoad, { once: true });
+    }
+    const interactionEvents = ['pointerdown', 'keydown', 'touchstart', 'scroll'] as const;
+    interactionEvents.forEach((e) => window.addEventListener(e, reveal, { once: true, passive: true }));
+    return () => {
+      window.removeEventListener('load', onLoad);
+      interactionEvents.forEach((e) => window.removeEventListener(e, reveal));
+      const w = window as unknown as { cancelIdleCallback?: (id: number) => void };
+      if (idleId !== null) w.cancelIdleCallback?.(idleId);
+      if (timerId !== null) clearTimeout(timerId);
+    };
+  }, [pastLcpWindow]);
 
   useEffect(() => {
     let cancelled = false;
@@ -116,6 +157,9 @@ export function InstallPrompt() {
   };
 
   if (dismissed || (!deferredPrompt && !showIosHint)) return null;
+  // LCP-FIX-01: hold the banner until the load+idle window passes or the
+  // user interacts (see the state comment above).
+  if (!pastLcpWindow) return null;
 
   return (
     <div

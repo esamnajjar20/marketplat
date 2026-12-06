@@ -55,6 +55,16 @@ function makeBeforeInstallPromptEvent(outcome: 'accepted' | 'dismissed' = 'accep
   return event;
 }
 
+// LCP-FIX-01: the banner only renders after the load+idle window or a
+// first user interaction. jsdom has no requestIdleCallback, so the idle
+// path is a 1500ms timer — tests reveal instantly by dispatching an
+// interaction instead.
+function revealViaInteraction() {
+  act(() => {
+    window.dispatchEvent(new Event('pointerdown'));
+  });
+}
+
 describe('InstallPrompt', () => {
   afterEach(() => {
     cleanup();
@@ -121,6 +131,7 @@ describe('InstallPrompt', () => {
     mockUserAgent('Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15');
 
     render(<InstallPrompt />);
+    revealViaInteraction();
 
     await waitFor(() => expect(screen.getByText('ثبّت تطبيق سوق غزة')).toBeInTheDocument());
   });
@@ -134,6 +145,7 @@ describe('InstallPrompt', () => {
       act(() => {
         window.dispatchEvent(makeBeforeInstallPromptEvent());
       });
+      revealViaInteraction();
 
       await waitFor(() => expect(screen.getByText('ثبّت تطبيق سوق غزة')).toBeInTheDocument());
       expect(screen.getByRole('button', { name: 'تثبيت' })).toBeInTheDocument();
@@ -149,6 +161,7 @@ describe('InstallPrompt', () => {
       act(() => {
         window.dispatchEvent(event);
       });
+      revealViaInteraction();
 
       await user.click(screen.getByRole('button', { name: 'تثبيت' }));
 
@@ -167,6 +180,7 @@ describe('InstallPrompt', () => {
       act(() => {
         window.dispatchEvent(event);
       });
+      revealViaInteraction();
 
       await user.click(screen.getByRole('button', { name: 'تثبيت' }));
 
@@ -193,6 +207,7 @@ describe('InstallPrompt', () => {
 
     it('shows the iOS share/add-to-home-screen hint instead of an install button', async () => {
       render(<InstallPrompt />);
+      revealViaInteraction();
 
       await waitFor(() => expect(screen.getByText('ثبّت تطبيق سوق غزة')).toBeInTheDocument());
       expect(screen.queryByRole('button', { name: 'تثبيت' })).not.toBeInTheDocument();
@@ -202,6 +217,7 @@ describe('InstallPrompt', () => {
     it('dismisses the iOS hint via the close button and persists the dismissal', async () => {
       const user = setupUser();
       render(<InstallPrompt />);
+      revealViaInteraction();
       await waitFor(() => expect(screen.getByText('ثبّت تطبيق سوق غزة')).toBeInTheDocument());
 
       await user.click(screen.getByRole('button', { name: 'إغلاق' }));
@@ -215,5 +231,63 @@ describe('InstallPrompt', () => {
     const { container } = render(<InstallPrompt />);
 
     expect(container).toBeEmptyDOMElement();
+  });
+
+  describe('LCP-FIX-01 render gate (load+idle or first interaction)', () => {
+    it('keeps the captured prompt hidden until the load+idle window passes or the user interacts', async () => {
+      render(<InstallPrompt />);
+      await waitFor(() => expect(window.addEventListener).toHaveBeenCalledWith('beforeinstallprompt', expect.any(Function)));
+
+      act(() => {
+        window.dispatchEvent(makeBeforeInstallPromptEvent());
+      });
+      await act(async () => {
+        await Promise.resolve();
+      });
+
+      // The event was captured (deferredPrompt set) but the banner must
+      // not paint yet — it would become the LCP element.
+      expect(screen.queryByText('ثبّت تطبيق سوق غزة')).not.toBeInTheDocument();
+
+      revealViaInteraction();
+      await waitFor(() => expect(screen.getByText('ثبّت تطبيق سوق غزة')).toBeInTheDocument());
+    });
+
+    it('reveals on any first interaction type (scroll here)', async () => {
+      render(<InstallPrompt />);
+      await waitFor(() => expect(window.addEventListener).toHaveBeenCalledWith('beforeinstallprompt', expect.any(Function)));
+      act(() => {
+        window.dispatchEvent(makeBeforeInstallPromptEvent());
+      });
+
+      act(() => {
+        window.dispatchEvent(new Event('scroll'));
+      });
+
+      await waitFor(() => expect(screen.getByText('ثبّت تطبيق سوق غزة')).toBeInTheDocument());
+    });
+
+    it('reveals after the idle fallback timer when nothing happens (no requestIdleCallback in jsdom)', async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: false });
+      try {
+        render(<InstallPrompt />);
+        await act(async () => {
+          await Promise.resolve();
+          await Promise.resolve();
+        });
+        act(() => {
+          window.dispatchEvent(makeBeforeInstallPromptEvent());
+        });
+        expect(screen.queryByText('ثبّت تطبيق سوق غزة')).not.toBeInTheDocument();
+
+        act(() => {
+          vi.advanceTimersByTime(1600);
+        });
+
+        expect(screen.getByText('ثبّت تطبيق سوق غزة')).toBeInTheDocument();
+      } finally {
+        vi.useRealTimers();
+      }
+    });
   });
 });
