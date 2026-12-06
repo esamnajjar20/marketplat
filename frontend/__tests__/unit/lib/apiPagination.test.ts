@@ -9,11 +9,11 @@
  * query hook and component already expects from `.data.data`.
  */
 import { describe, it, expect } from 'vitest';
-import type { AxiosResponse } from 'axios';
+import type { ApiResponseWithConfig } from '@/api/client';
 import { unwrapPaginated } from '@/lib/apiPagination';
 import type { ApiResponse } from '@/types/api.types';
 
-function makeAxiosResponse<T>(body: ApiResponse<T>): AxiosResponse<ApiResponse<T>> {
+function makeAxiosResponse<T>(body: ApiResponse<T>): ApiResponseWithConfig<ApiResponse<T>> {
   return {
     data: body,
     status: 200,

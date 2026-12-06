@@ -1,22 +1,18 @@
 import { describe, expect, it } from 'vitest';
-import axios from 'axios';
+import { HttpError } from '@/lib/httpTransport';
 import { parseApiError } from '@/lib/errorParser';
 import { isRetryableHttpStatus, isSafeHttpMethod } from '@/lib/retryPolicy';
 
 function axiosErr(status: number, code: string) {
-  return new axios.AxiosError(
-    'Request failed',
-    String(status),
-    undefined,
-    undefined,
-    {
+  return new HttpError('Request failed', {
+    code: String(status),
+    response: {
       status,
       statusText: 'Error',
       headers: {},
-      config: {} as any,
       data: { code, message: 'server message', requestId: 'req-test' },
     },
-  );
+  });
 }
 
 describe('frontend failure matrix', () => {

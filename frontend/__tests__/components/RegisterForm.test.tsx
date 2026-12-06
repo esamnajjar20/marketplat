@@ -8,27 +8,17 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, cleanup, fireEvent } from '@testing-library/react';
 import { setupUser } from '@/test-support/user-event';
-import { AxiosError, AxiosHeaders } from 'axios';
+import { HttpError } from '@/lib/httpTransport';
 import { RegisterForm } from '@/components/auth/RegisterForm';
 import { useRegister } from '@/hooks/mutations/useAuthMutations';
 import { ROUTES } from '@/lib/constants';
 
 /** Mirrors the shape error.middleware.ts sends for a 400 BadRequestError. */
-function makeConflictError(code: 'EMAIL_ALREADY_EXISTS' | 'PHONE_ALREADY_EXISTS', message: string): AxiosError {
-  const response = {
-    status: 400,
-    statusText: '400',
-    data: { message, code },
-    headers: new AxiosHeaders(),
-    config: { headers: new AxiosHeaders() } as AxiosError['config'],
-  };
-  return new AxiosError(
-    'Request failed',
-    '400',
-    { headers: new AxiosHeaders() } as AxiosError['config'],
-    {},
-    response as AxiosError['response'],
-  );
+function makeConflictError(code: 'EMAIL_ALREADY_EXISTS' | 'PHONE_ALREADY_EXISTS', message: string): HttpError {
+  return new HttpError('Request failed', {
+    code: '400',
+    response: { status: 400, statusText: '400', data: { message, code }, headers: {} },
+  });
 }
 
 vi.mock('@/hooks/mutations/useAuthMutations', () => ({

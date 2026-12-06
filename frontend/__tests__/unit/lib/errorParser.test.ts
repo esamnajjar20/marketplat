@@ -12,7 +12,7 @@
  *  - 401 never leaks backend message (session details)
  */
 import { describe, it, expect } from 'vitest';
-import { AxiosError, AxiosHeaders } from 'axios';
+import { HttpError } from '@/lib/httpTransport';
 import { parseApiError, getFieldError, type ParsedError } from '@/lib/errorParser';
 
 // ── Helper ────────────────────────────────────────────────────────
@@ -25,36 +25,27 @@ function makeAxiosError(
   code?: string,
   meta?: Record<string, unknown>,
   errorMeta?: Record<string, unknown>,
-): AxiosError {
-  const response = {
-    status,
-    statusText: String(status),
-    data:    {
-      ...(message !== undefined && { message }),
-      ...(errors && { errors }),
-      ...(code !== undefined && { code }),
-      ...(meta && { meta }),
-      ...(errorMeta && { errorMeta }),
+): HttpError {
+  return new HttpError('Request failed', {
+    code: String(status),
+    response: {
+      status,
+      statusText: String(status),
+      data: {
+        ...(message !== undefined && { message }),
+        ...(errors && { errors }),
+        ...(code !== undefined && { code }),
+        ...(meta && { meta }),
+        ...(errorMeta && { errorMeta }),
+      },
+      headers,
     },
-    headers: new AxiosHeaders(headers),
-    config:  { headers: new AxiosHeaders() } as AxiosError['config'],
-  };
-  const err = new AxiosError(
-    'Request failed',
-    String(status),
-    { headers: new AxiosHeaders() } as AxiosError['config'],
-    {},
-    response as AxiosError['response'],
-  );
-  return err;
+  });
 }
 
-function makeNetworkError(): AxiosError {
+function makeNetworkError(): HttpError {
   // No .response → treated as network error
-  const err = new AxiosError('Network Error', 'ERR_NETWORK', {
-    headers: new AxiosHeaders(),
-  } as AxiosError['config']);
-  return err;
+  return new HttpError('Network Error', { code: 'ERR_NETWORK' });
 }
 
 // ── Status code branches ──────────────────────────────────────────
