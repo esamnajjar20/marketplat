@@ -25,7 +25,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   try {
     const res = await getCachedProduct(id);
     const product = res.data.data;
-    if (!product) return { title: 'المنتج غير موجود' };
+    if (!product) return { title: 'المنتج غير موجود', robots: { index: false, follow: false } };
     return buildMetadata({
       title: product.name,
       description: product.description?.slice(0, 160),
@@ -59,7 +59,7 @@ export default async function ProductDetailPage({ params }: Props) {
     // renders its own 404 / retry UI, so SSR failure only costs the JSON-LD.
     // A product is never presented as deleted here: product stays null and
     // the client section decides.
-    void statusCode;
+    if (statusCode === 404) notFound();
   }
   const nonce = (await headers()).get('x-nonce') ?? undefined;
   const queryClient = getQueryClient();

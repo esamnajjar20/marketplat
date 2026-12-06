@@ -11,6 +11,7 @@ import { buildAdMetadata }  from '@/lib/seo';
 import { headers }          from 'next/headers';
 import type { Ad }          from '@/types/ad.types';
 import { buildAdJsonLd, safeJsonLd } from '@/lib/structuredData';
+import { ServerApiHttpError } from '@/lib/server/serverApiFetch';
 
 interface Props { params: Promise<{ id: string }> }
 
@@ -20,7 +21,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   try {
     await prefetchAd(qc, id);
     const ad = qc.getQueryData<{ title: string; description: string; images: string[]; price: string | null; city: string }>(queryKeys.ads.detail(id));
-    if (!ad) return { title: 'الإعلان غير موجود' };
+    if (!ad) return { title: 'الإعلان غير موجود', robots: { index: false, follow: false } };
     return buildAdMetadata({ id, ...ad });
   } catch { return { title: 'الإعلان' }; }
 }
@@ -28,18 +29,21 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function AdDetailPage({ params }: Props) {
   const { id } = await params;
   const qc = getQueryClient();
-  try {
-    await prefetchAd(qc, id);
-  } catch (err) {
-    // Avoid telling users an ad is deleted when the API is temporarily down.
-    const statusCode =
-      (err as { statusCode?: number; response?: { status?: number } })?.statusCode ??
-      (err as { response?: { status?: number } })?.response?.status;
-    if (statusCode === 404) notFound();
-    // A transient network/5xx failure must not abort the route. The client
-    // detail section can restore persisted query data or show an explicit
-    // offline fallback instead of returning a server error page.
-  }
+  // prefetchQuery never throws: it stores the failure on the query instead.
+  // Reading the query state is the only way to see a confirmed 404 here;
+  // before this the catch below was dead code and a deleted ad rendered the
+  // normal page shell instead of the not-found page.
+  await prefetchAd(qc, id).catch(() => undefined);
+  const prefetchError = qc.getQueryState(queryKeys.ads.detail(id))?.error;
+  const statusCode =
+    prefetchError instanceof ServerApiHttpError
+      ? prefetchError.statusCode
+      : (prefetchError as { statusCode?: number; response?: { status?: number } } | null | undefined)?.statusCode ??
+        (prefetchError as { response?: { status?: number } } | null | undefined)?.response?.status;
+  // Only a confirmed 404 means the ad is gone. A transient network/5xx failure
+  // must not tell users an ad is deleted; the client detail section can restore
+  // persisted query data or show an explicit offline fallback instead.
+  if (statusCode === 404) notFound();
 
   // SW-SEO-JSONLD-AD-01: read the same Ad object that generateMetadata
   // already fetched — prefetchAd populates the cache and getQueryData
