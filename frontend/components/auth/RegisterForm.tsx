@@ -18,7 +18,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { GoogleAuthButton } from '@/components/auth/GoogleAuthButton';
 import { AuthDivider } from '@/components/auth/AuthDivider';
 import { ROUTES, CITIES } from '@/lib/constants';
-import { registerFormSchema } from '@marketplat/contracts';
+type RegisterFormSchema = (typeof import('@marketplat/contracts'))['registerFormSchema'];
 
 interface Errors {
   name?: string; email?: string; password?: string; confirmPassword?: string; phone?: string;
@@ -36,6 +36,19 @@ export function RegisterForm() {
   // directly at /register?from=X) always landed on /dashboard after a
   // successful signup instead of the page they originally wanted.
   // Mirrors LoginForm's own from-handling exactly.
+  // PERF: load the shared schema (and the zod runtime with it) after
+  // hydration instead of at module scope — keeps ~96 KB gzip off the
+  // /register first-load bundle. Until it arrives the submit button
+  // stays disabled, so no submit can bypass validation.
+  const [schema, setSchema] = useState<RegisterFormSchema | null>(null);
+  useEffect(() => {
+    let live = true;
+    import('@marketplat/contracts').then((m) => {
+      if (live) setSchema(() => m.registerFormSchema);
+    });
+    return () => { live = false; };
+  }, []);
+
   const from = searchParams.get('from');
   const loginHref = from ? `${ROUTES.login}?from=${encodeURIComponent(from)}` : ROUTES.login;
 
@@ -73,7 +86,8 @@ export function RegisterForm() {
   }
 
   function computeErrors(): Errors {
-    const result = registerFormSchema.safeParse({ name, email, password, phone, city, confirmPassword });
+    if (!schema) return {};
+    const result = schema.safeParse({ name, email, password, phone, city, confirmPassword });
     const errors: Errors = {};
     if (!result.success) {
       for (const issue of result.error.issues) {
@@ -107,7 +121,8 @@ export function RegisterForm() {
   // mutating form state. Phone and city are optional; non-empty values
   // still have to satisfy the same shared constraints as the API.
   const isFormIncomplete =
-    !registerFormSchema.safeParse({ name, email, password, phone, city, confirmPassword }).success ||
+    !schema ||
+    !schema.safeParse({ name, email, password, phone, city, confirmPassword }).success ||
     !confirmPassword;
 
   function handleSubmit(e: React.FormEvent) {

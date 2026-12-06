@@ -15,7 +15,6 @@ import { AuthDivider } from '@/components/auth/AuthDivider';
 import { ROUTES } from '@/lib/constants';
 import { getSafeRedirectPath } from '@/lib/cookies';
 import { getErrorMessage } from '@/lib/i18n/ar';
-import { loginFormSchema } from '@marketplat/contracts';
 
 // Backend codes googleCallback can attach to the failure redirect that have a
 // message worth showing on the login page (see lib/i18n/ar/errors.ts).
@@ -83,7 +82,11 @@ export function LoginForm() {
   // registration flow. Safe same-origin paths still survive login → register.
   const registerHref = from ? `${ROUTES.register}?from=${encodeURIComponent(from)}` : ROUTES.register;
 
-  function validate() {
+  // PERF: the shared schema (and with it the zod runtime) is loaded on
+  // demand instead of at module scope, keeping ~96 KB gzip off the
+  // /login first-load bundle. The submit path is async anyway.
+  async function validate() {
+    const { loginFormSchema } = await import('@marketplat/contracts');
     const result = loginFormSchema.safeParse({ email, password });
     const e: typeof errors = {};
     if (!result.success) {
@@ -126,9 +129,9 @@ export function LoginForm() {
   // sent, so there is no real gap here for the backend's field-level
   // `errors` to fill.
 
-  function handleSubmit(e: React.FormEvent) {
+  async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (isPending || !validate()) return;
+    if (isPending || !(await validate())) return;
     // FIX AUTH-06: getSafeRedirectPath was built and unit-tested but never
     // actually called — login always landed on /dashboard, ignoring the
     // ?from= target middleware.ts attaches when redirecting an

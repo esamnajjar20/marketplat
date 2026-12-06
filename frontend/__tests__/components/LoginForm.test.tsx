@@ -63,23 +63,24 @@ describe('LoginForm', () => {
       await user.type(screen.getByLabelText(/^كلمة المرور/), 'password123');
       fireEvent.submit(container.querySelector('form')!);
 
-      expect(screen.getByText('البريد الإلكتروني مطلوب')).toBeInTheDocument();
+      // Validation loads the shared schema lazily, so errors land async.
+      expect(await screen.findByText('البريد الإلكتروني مطلوب')).toBeInTheDocument();
       expect(mockLogin).not.toHaveBeenCalled();
     });
 
-    it('focuses the first invalid field when the form is submitted', () => {
+    it('focuses the first invalid field when the form is submitted', async () => {
       const { container } = render(<LoginForm />);
       fireEvent.submit(container.querySelector('form')!);
 
+      expect(await screen.findByText('البريد الإلكتروني مطلوب')).toBeInTheDocument();
       expect(screen.getByLabelText(/البريد الإلكتروني/)).toHaveFocus();
-      expect(screen.getByText('البريد الإلكتروني مطلوب')).toBeInTheDocument();
     });
 
     it('clears a field error as the user edits that field', async () => {
       const user = setupUser();
       const { container } = render(<LoginForm />);
       fireEvent.submit(container.querySelector('form')!);
-      expect(screen.getByText('البريد الإلكتروني مطلوب')).toBeInTheDocument();
+      expect(await screen.findByText('البريد الإلكتروني مطلوب')).toBeInTheDocument();
 
       await user.type(screen.getByLabelText(/البريد الإلكتروني/), 'a@b.com');
       expect(screen.queryByText('البريد الإلكتروني مطلوب')).not.toBeInTheDocument();
@@ -108,7 +109,7 @@ describe('LoginForm', () => {
       await user.type(screen.getByLabelText(/البريد الإلكتروني/), 'a@b.com');
       fireEvent.submit(container.querySelector('form')!);
 
-      expect(screen.getByText('كلمة المرور مطلوبة')).toBeInTheDocument();
+      expect(await screen.findByText('كلمة المرور مطلوبة')).toBeInTheDocument();
       expect(mockLogin).not.toHaveBeenCalled();
     });
 
