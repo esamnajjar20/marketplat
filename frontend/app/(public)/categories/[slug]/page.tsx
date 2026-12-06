@@ -15,11 +15,14 @@ import type { AdListItem } from '@/types/ad.types';
 import type { Category } from '@/types/category.types';
 import type { BrowsePage } from '@/types/browse.types';
 import type { BrowseSearchParams } from '@/lib/browseSearchParams';
+import { Skeleton } from '@/components/shared/ui/Skeleton';
 
 interface Props { params: Promise<{ slug: string }>; searchParams?: Promise<BrowseSearchParams> }
 
 const CategoryHero = dynamic(
   () => import('@/components/home/CategoryHero').then((module) => module.CategoryHero),
+  // matches the hero's own loading state + final header height (~h-16)
+  { loading: () => <Skeleton className="h-16 rounded-lg" aria-hidden="true" /> },
 );
 const SearchFilters = dynamic(
   () => import('@/components/ads/SearchFilters').then((module) => module.SearchFilters),

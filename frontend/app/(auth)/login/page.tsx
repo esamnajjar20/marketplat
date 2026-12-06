@@ -8,6 +8,7 @@ import { APP_NAME } from '@/lib/constants';
 
 const LoginForm = dynamic(
   () => import('@/components/auth/LoginForm').then((module) => module.LoginForm),
+  { loading: () => <SuspenseFallback /> },
 );
 
 export const metadata: Metadata = buildMetadata({ title: 'تسجيل الدخول', noIndex: true });

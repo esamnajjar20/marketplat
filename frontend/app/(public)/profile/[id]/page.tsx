@@ -14,12 +14,14 @@ import { queryKeys } from '@/lib/queryKeys';
 import type { AdListItem } from '@/types/ad.types';
 import type { PaginationMeta } from '@/types/api.types';
 import { buildFilterParams, normalizeFilterPage } from '../../../../../shared/filters';
+import { ProfileSkeleton } from '@/components/shared/skeletons/ProfileSkeleton';
 
 const PublicProfileClient = dynamic(
   () =>
     import('@/components/profile/PublicProfileClient').then(
       (module) => module.PublicProfileClient,
     ),
+  { loading: () => <ProfileSkeleton /> },
 );
 
 interface Props {
