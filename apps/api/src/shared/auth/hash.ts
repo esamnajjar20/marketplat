@@ -13,7 +13,7 @@
 // synchronous JS in chunks (via setImmediate) rather than offloading
 // to libuv's worker thread pool the way native bcrypt does — it
 // blocks the event loop for the duration of each hash
-// (SALT_ROUNDS=12), which delays every other in-flight request on the
+// (SALT_ROUNDS=11), which delays every other in-flight request on the
 // same process under load. That cost is real on a standard Linux
 // deployment target (PM2 cluster mode, many concurrent users) but
 // irrelevant on Termux/Android (single-user, single-process).
@@ -30,7 +30,13 @@
 import bcryptjs from 'bcryptjs';
 import { logger } from '../observability/logger';
 
-const SALT_ROUNDS = 12;
+// AUTH-PERF-01: 11 instead of 12. On Render's free plan (0.15 CPU) a
+// single rounds-12 hash/compare costs ~0.5-1s of CPU and serializes with
+// every other request on the instance; 11 halves that while staying well
+// above the OWASP minimum (10). Existing rounds-12 hashes keep verifying
+// (bcrypt reads the cost factor from the hash itself); only newly set
+// passwords hash at 11.
+const SALT_ROUNDS = 11;
 
 interface BcryptLike {
   hash(data: string, saltRounds: number): Promise<string>;

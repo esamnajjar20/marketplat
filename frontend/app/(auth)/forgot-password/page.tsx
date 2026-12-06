@@ -10,6 +10,7 @@ const ForgotPasswordForm = dynamic(
     import('@/components/auth/ForgotPasswordForm').then(
       (module) => module.ForgotPasswordForm,
     ),
+  { loading: () => <SuspenseFallback /> },
 );
 
 export const metadata: Metadata = buildMetadata({ title: 'نسيت كلمة المرور', noIndex: true });

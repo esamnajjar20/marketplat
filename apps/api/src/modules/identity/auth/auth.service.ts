@@ -336,7 +336,8 @@ export const authService = {
     // fixed dummy hash when the target user (or that user's passwordHash)
     // does not exist. Before this, the "no such user" branch returned
     // in a few milliseconds while "user exists, password wrong" cost a
-    // full bcrypt comparison (~250ms at SALT_ROUNDS=12). The gap is
+    // full bcrypt comparison (~250ms at SALT_ROUNDS=12, ~half that at
+    // the current 11 — see AUTH-PERF-01 in hash.ts). The gap is
     // trivially measurable over the wire and lets an unauthenticated
     // attacker enumerate registered emails by submitting candidates and
     // reading response latency — CWE-208. See comparePasswordOrDummy's
