@@ -1,12 +1,11 @@
 import { normalizeFilterPage } from '../../../../../../shared/filters';
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
-import { followsApi } from '@/api/follows.api';
+import { fetchServerApi } from '@/lib/server/serverApiFetch';
 import {
   PublicFollowingList,
   PublicFollowPagination,
 } from '@/components/follows/PublicFollowList';
-import { unwrapData } from '@/lib/apiPagination';
 import type { FollowItem } from '@/api/follows.api';
 import type { PaginatedResponse } from '@/types/api.types';
 
@@ -23,10 +22,20 @@ export default async function UserFollowingPage({ params, searchParams }: Props)
 
   let data: PaginatedResponse<FollowItem>;
   try {
-    data = unwrapData(await followsApi.userFollowing(id, { page, limit: 20 }));
+    // Server fetch helper (API_WORKER binding): the browser axios client cannot
+    // reach the API worker from SSR, which made this page always show the error state.
+    const res = await fetchServerApi<FollowItem[]>(
+      `/follows/users/${encodeURIComponent(id)}/following?page=${page}&limit=20`,
+      { mode: 'no-store', timeoutMs: 5_000 },
+    );
+    const pagination = res.meta?.pagination;
+    data = {
+      items: res.data ?? [],
+      meta: pagination ?? { total: 0, page, limit: 20, totalPages: 0, hasNextPage: false, hasPrevPage: false },
+    };
   } catch {
     return (
-      <main className="mx-auto max-w-2xl px-4 py-6 sm:py-8">
+      <div className="mx-auto max-w-2xl px-4 py-6 sm:py-8">
         <h1 className="mb-5 text-2xl font-bold">أتابعهم</h1>
         <div role="alert" className="rounded-2xl border border-dashed border-border p-8 text-center">
           <p className="text-sm text-muted-foreground">تعذّر تحميل قائمة المتابعة.</p>
@@ -37,7 +46,7 @@ export default async function UserFollowingPage({ params, searchParams }: Props)
             إعادة المحاولة
           </a>
         </div>
-      </main>
+      </div>
     );
   }
 
@@ -47,7 +56,7 @@ export default async function UserFollowingPage({ params, searchParams }: Props)
   }
 
   return (
-    <main className="mx-auto max-w-2xl px-4 py-6 sm:py-8">
+    <div className="mx-auto max-w-2xl px-4 py-6 sm:py-8">
       <div className="mb-5 flex items-end justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold">أتابعهم</h1>
@@ -66,6 +75,6 @@ export default async function UserFollowingPage({ params, searchParams }: Props)
         page={page}
         basePath={`/profile/${id}/following`}
       />
-    </main>
+    </div>
   );
 }
