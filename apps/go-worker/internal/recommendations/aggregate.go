@@ -207,14 +207,17 @@ func RankTrending(pools [][]TrendingCandidate, limit int, city string, tiers boo
 // inputs of the corresponding recommendations.service.ts method; the Type
 // picks the rail (empty defaults to AD, same as the Express endpoint).
 type Request struct {
-	Type                    string `json:"type"`
-	Limit                   int    `json:"limit"`
-	City                    string `json:"city"`
-	UserID                  string `json:"userId"`
-	ExcludeAdID             string `json:"excludeAdId"`
-	ExcludeProductID        string `json:"excludeProductId"`
-	ExcludeServiceListingID string `json:"excludeServiceListingId"`
-	ServiceTypeID           string `json:"serviceTypeId"`
+	Type                    string   `json:"type"`
+	Limit                   int      `json:"limit"`
+	City                    string   `json:"city"`
+	UserID                  string   `json:"userId"`
+	ExcludeAdID             string   `json:"excludeAdId"`
+	ExcludeProductID        string   `json:"excludeProductId"`
+	ExcludeServiceListingID string   `json:"excludeServiceListingId"`
+	ExcludeStoreID          string   `json:"excludeStoreId"`
+	ServiceTypeID           string   `json:"serviceTypeId"`
+	Lat                     *float64 `json:"lat"`
+	Lng                     *float64 `json:"lng"`
 }
 
 // Response is the shadow comparison payload. Full row serialization for

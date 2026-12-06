@@ -59,7 +59,10 @@ interface ShadowRequest {
   excludeAdId?: string;
   excludeProductId?: string;
   excludeServiceListingId?: string;
+  excludeStoreId?: string;
   serviceTypeId?: string;
+  lat?: number;
+  lng?: number;
   userId?: string | null;
 }
 
@@ -108,7 +111,10 @@ export async function runRecommendationsShadow(input: {
         excludeAdId: input.request.excludeAdId ?? '',
         excludeProductId: input.request.excludeProductId ?? '',
         excludeServiceListingId: input.request.excludeServiceListingId ?? '',
+        excludeStoreId: input.request.excludeStoreId ?? '',
         serviceTypeId: input.request.serviceTypeId ?? '',
+        lat: input.request.lat ?? null,
+        lng: input.request.lng ?? null,
       }),
       signal: AbortSignal.timeout(8_000),
     });

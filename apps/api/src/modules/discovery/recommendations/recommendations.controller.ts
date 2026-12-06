@@ -74,12 +74,17 @@ export const recommendationsController = {
 
       // Item 12 shadow: AFTER the response is sent, compare the served
       // rail against the Go aggregator. Single-entity rails only (mixed
-      // and store/provider types land with later item-12/13 PRs),
-      // fire-and-forget — see recommendationsShadow.ts.
+      // lands with the item-13 home-feed PR), fire-and-forget — see
+      // recommendationsShadow.ts.
       const shadowType =
-        !query.type || query.type === 'product' || query.type === 'service'
-          ? (query.type ?? '')
-          : null;
+        query.type === 'product' ||
+        query.type === 'service' ||
+        query.type === 'store' ||
+        query.type === 'provider'
+          ? query.type
+          : !query.type
+            ? ''
+            : null;
       if (shadowType !== null && isRecommendationsShadowEnabled() && Array.isArray(items)) {
         void runRecommendationsShadow({
           request: {
@@ -89,7 +94,10 @@ export const recommendationsController = {
             excludeAdId: query.excludeAdId,
             excludeProductId: query.excludeProductId,
             excludeServiceListingId: query.excludeServiceListingId,
+            excludeStoreId: query.excludeStoreId,
             serviceTypeId: query.serviceTypeId,
+            lat: query.lat,
+            lng: query.lng,
             userId,
           },
           servedIds: (items as { id?: unknown }[])
