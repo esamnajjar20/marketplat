@@ -29,11 +29,22 @@ export function AnalyticsConsentBanner() {
   if (!mounted) return null;
   if (choice) return null;
 
+  // UI-FIX-BANNER-01: the banner used a hard-coded
+  // bottom-[calc(4.75rem+env(safe-area-inset-bottom))] and had no
+  // awareness of the other fixed bottom elements. When the PWA
+  // InstallPrompt was visible it rendered at the same offset
+  // (--bottom-nav-offset + 1rem) and the two cards overlapped on
+  // mobile, and on md+ both anchored bottom-right. Now the banner
+  // bases its offset on --bottom-nav-offset (the convention in
+  // globals.css) and, while an install prompt is in the DOM, moves
+  // above it — mirroring the AdminScriptConsole DevTools button,
+  // which already shifts by the same 8.5rem via the same
+  // body:has([data-install-prompt]) selector.
   return (
     <aside
       role="dialog"
       aria-label="إعدادات تحليلات الاستخدام"
-      className="fixed inset-x-3 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-[80] mx-auto max-w-2xl rounded-2xl border border-border bg-card p-4 shadow-lg md:bottom-5 sm:inset-x-auto sm:right-5 sm:left-auto"
+      className="fixed inset-x-3 bottom-[calc(var(--bottom-nav-offset,4.25rem)+0.5rem)] z-[80] mx-auto max-w-2xl rounded-2xl border border-border bg-card p-4 shadow-lg md:bottom-5 sm:inset-x-auto sm:right-5 sm:left-auto [body:has([data-install-prompt])_&]:bottom-[calc(var(--bottom-nav-offset,4.25rem)+8.5rem)] [body:has([data-install-prompt])_&]:md:bottom-28"
       dir="rtl"
     >
       <div className="space-y-3">

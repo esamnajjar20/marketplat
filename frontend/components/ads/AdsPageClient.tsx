@@ -1,6 +1,7 @@
 'use client';
 
 import dynamic from 'next/dynamic';
+import { Suspense } from 'react';
 import { ListPageShell, LIST_CARD_GRID_CLASS } from '@/components/shared/list/ListPageShell';
 import { AdCardSkeleton } from '@/components/shared/skeletons/AdCardSkeleton';
 import type { BrowsePage } from '@/types/browse.types';
@@ -18,11 +19,16 @@ const SearchFiltersSheet = dynamic(
 );
 const SearchSortBarWrapper = dynamic(
   () => import('@/components/ads/SearchSortBarWrapper').then((module) => module.SearchSortBarWrapper),
-  { ssr: false, loading: () => <div className="min-h-10" aria-hidden="true" /> },
+  // CLS-ADS-01: placeholder must reserve the REAL toolbar height
+  // (SelectTrigger is min-h-[--control-height] = 44px), not 40px — the
+  // 4px shortfall pushed the results grid down on hydration.
+  { ssr: false, loading: () => <div className="min-h-11" aria-hidden="true" /> },
 );
 const AdCategoryChips = dynamic(
   () => import('@/components/ads/AdCategoryChips').then((module) => module.AdCategoryChips),
-  { ssr: false, loading: () => <div className="h-8" aria-hidden="true" /> },
+  // CLS-ADS-01: chips render at min-h-9 + pb-0.5 (~38px); reserve 40px
+  // instead of 32px so the grid below doesn't shift when they load.
+  { ssr: false, loading: () => <div className="min-h-10" aria-hidden="true" /> },
 );
 const SearchResults = dynamic(
   () => import('@/components/ads/SearchResults').then((module) => module.SearchResults),
@@ -58,16 +64,33 @@ export function AdsPageClient({ initialPage, initialPageUpdatedAt, searchParams 
       className="bg-[var(--color-page)] dark:bg-background"
       toolbar={
         <div className="flex w-full flex-col gap-3">
+          {/* LCP-SSR-02: each ssr:false dynamic bails out of server
+              rendering; without a LOCAL Suspense boundary the bailout
+              propagates to the route segment boundary and the WHOLE /ads
+              page (title, toolbar, results grid) falls back to
+              client-only rendering — the live HTML shipped nothing but
+              loading.tsx skeletons. Containing each bailout here lets
+              the rest of the tree SSR. */}
           <div className="min-w-0 w-full">
-            <SearchSortBarWrapper />
+            <Suspense fallback={<div className="min-h-11" aria-hidden="true" />}>
+              <SearchSortBarWrapper />
+            </Suspense>
           </div>
-          <AdCategoryChips />
+          <Suspense fallback={<div className="min-h-10" aria-hidden="true" />}>
+            <AdCategoryChips />
+          </Suspense>
           <div className="lg:hidden">
-            <SearchFiltersSheet />
+            <Suspense fallback={<div className="min-h-10" aria-hidden="true" />}>
+              <SearchFiltersSheet />
+            </Suspense>
           </div>
         </div>
       }
-      sidebar={<SearchFilters />}
+      sidebar={
+        <Suspense fallback={<div className="min-h-10" aria-hidden="true" />}>
+          <SearchFilters />
+        </Suspense>
+      }
     >
       <SearchResults initialPage={initialPage} initialPageUpdatedAt={initialPageUpdatedAt} searchParams={searchParams} />
     </ListPageShell>

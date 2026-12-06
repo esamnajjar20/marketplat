@@ -339,7 +339,19 @@ export async function activateEdgePurgeIntent(id: string, shouldPurge: boolean):
   }
 }
 
-/** Deliver one durable outbox event; throw so the outbox worker can retry it. */
+/**
+ * Deliver one durable outbox event.
+ *
+ * Throws ONLY on a transient failure ('retry') so the outbox worker
+ * schedules another attempt. A permanent rejection ('blocked' — a 4xx
+ * from the purge target, or purging disabled in config) can never be
+ * fixed by retrying: before this guard, one bad/expired purge token
+ * pinned every EDGE_CACHE_PURGE event in the outbox forever (26 stale
+ * rows accumulated during the 2026-12 token outage). Blocked events are
+ * logged and treated as delivered so the worker acknowledges them and
+ * the queue drains; the purge itself is harmless to lose because every
+ * cached entry still carries its own TTL.
+ */
 export async function deliverEdgePurgeTags(tags: readonly string[]): Promise<void> {
   const uniqueTags = [...new Set(tags)];
   if (
@@ -355,6 +367,12 @@ export async function deliverEdgePurgeTags(tags: readonly string[]): Promise<voi
   for (let i = 0; i < uniqueTags.length; i += MAX_TAGS_PER_CALL) {
     const chunk = uniqueTags.slice(i, i + MAX_TAGS_PER_CALL);
     const result = await postPurge(chunk);
+    if (result === 'blocked') {
+      logger.warn('Edge cache purge permanently blocked; acknowledging outbox event without retry', {
+        tags: chunk,
+      });
+      continue;
+    }
     if (result !== 'success') {
       throw new Error(`Durable edge cache purge failed (${result}) for ${chunk.join(',')}`);
     }

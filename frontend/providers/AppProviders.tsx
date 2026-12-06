@@ -9,7 +9,7 @@
 
 import { useEffect, useState } from 'react';
 import { QueryClientProvider } from '@tanstack/react-query';
-import { makeQueryClient }     from '@/lib/queryClient';
+import { getQueryClient }      from '@/lib/queryClient';
 import { AuthHydrationProvider } from './AuthHydrationProvider';
 import { AuthenticatedNotificationLayer } from '@/components/notifications/AuthenticatedNotificationLayer';
 // Static (not lazy) on purpose: a toast fired before a lazily loaded host mounts
@@ -113,8 +113,17 @@ interface AppProvidersProps {
 }
 
 export function AppProviders({ children, nonce }: AppProvidersProps) {
-  // useState ensures QueryClient is not recreated on every render.
-  const [queryClient] = useState(() => makeQueryClient());
+  // LCP-SSR-01: use the SHARED per-request (server) / singleton (browser)
+  // QueryClient instead of a private instance. A private client renders the
+  // whole app with an EMPTY cache during SSR: every HydrationBoundary
+  // prefetch (home feed, trending, requests, search, ad/product details...)
+  // shipped its dehydrated payload in the RSC stream yet the server HTML
+  // still rendered skeletons, so above-the-fold cards and their images were
+  // undiscoverable until hydration (Lighthouse: 1.3s of the / LCP was pure
+  // resource-load delay). getQueryClient() is the TanStack App Router
+  // pattern this lib file already documents; React.cache keeps requests
+  // isolated, and on the browser it returns the same singleton across mounts.
+  const [queryClient] = useState(() => getQueryClient());
 
   // FIX GLOBAL-ERROR-LISTENERS-01: install window.onerror +
   // window.onunhandledrejection handlers on first mount. Those catch
