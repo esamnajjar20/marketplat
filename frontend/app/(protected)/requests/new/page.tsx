@@ -4,6 +4,10 @@ import IntentPrefetchLink from '@/components/navigation/IntentPrefetchLink';
 import { ArrowRight } from 'lucide-react';
 import { LoadingSpinner } from '@/components/shared/feedback/LoadingSpinner';
 import { ROUTES } from '@/lib/constants';
+import type { Metadata } from 'next';
+import { buildMetadata } from '@/lib/seo';
+
+export const metadata: Metadata = buildMetadata({ title: 'نشر طلب', noIndex: true });
 
 const CreateRequestForm = dynamic(
   () =>

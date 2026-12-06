@@ -69,19 +69,19 @@ export function PublicFooter() {
           <div className="flex flex-wrap justify-center gap-3 text-xs">
             {/* FIX RSC-PREFETCH-STORM-02: privacy/terms have large RSC payloads;
                 defer them until hover/focus instead of prefetching on page load. */}
-            <IntentPrefetchLink href={ROUTES.privacy} prefetch={false} className="hover:text-primary">
+            <IntentPrefetchLink href={ROUTES.privacy} prefetch={false} className="inline-flex min-h-6 items-center hover:text-primary">
               الخصوصية
             </IntentPrefetchLink>
             <span aria-hidden className="text-border">
               ·
             </span>
-            <IntentPrefetchLink href={ROUTES.terms} prefetch={false} className="hover:text-primary">
+            <IntentPrefetchLink href={ROUTES.terms} prefetch={false} className="inline-flex min-h-6 items-center hover:text-primary">
               الشروط
             </IntentPrefetchLink>
             <span aria-hidden className="text-border">
               ·
             </span>
-            <IntentPrefetchLink href={ROUTES.contact} prefetch={false} className="hover:text-primary">
+            <IntentPrefetchLink href={ROUTES.contact} prefetch={false} className="inline-flex min-h-6 items-center hover:text-primary">
               تواصل
             </IntentPrefetchLink>
           </div>

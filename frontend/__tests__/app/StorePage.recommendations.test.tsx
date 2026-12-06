@@ -7,10 +7,16 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { screen } from '@testing-library/react';
 import { renderWithProviders as render } from '@/test-support/render';
 import StorePage from '@/app/(public)/stores/[id]/page';
-import { storesApi } from '@/api/stores.api';
+import { fetchServerApi, ServerApiHttpError } from '@/lib/server/serverApiFetch';
 
-vi.mock('@/api/stores.api', () => ({
-  storesApi: { getById: vi.fn() },
+const nav = vi.hoisted(() => ({ notFound: vi.fn() }));
+vi.mock('next/navigation', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('next/navigation')>()),
+  notFound: nav.notFound,
+}));
+vi.mock('@/lib/server/serverApiFetch', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/server/serverApiFetch')>()),
+  fetchServerApi: vi.fn(),
 }));
 
 vi.mock('@/components/stores/StoreHeader', () => ({
@@ -37,7 +43,7 @@ describe('StorePage — focused store layout', () => {
   });
 
   it('renders the store header and storefront without unsolicited recommendations', async () => {
-    (storesApi.getById as ReturnType<typeof vi.fn>).mockResolvedValue({ data: { data: store } });
+    (fetchServerApi as ReturnType<typeof vi.fn>).mockResolvedValue({ data: store });
 
     const jsx = await StorePage({ params: Promise.resolve({ id: 'store-1' }) });
     render(jsx);
@@ -47,13 +53,22 @@ describe('StorePage — focused store layout', () => {
     expect(screen.queryByTestId('store-recommendations')).not.toBeInTheDocument();
   });
 
-  it('renders the 404 empty state without store content', async () => {
-    (storesApi.getById as ReturnType<typeof vi.fn>).mockRejectedValue(new Error('404'));
+  it('falls back to the client store view on a transient failure, without server content', async () => {
+    (fetchServerApi as ReturnType<typeof vi.fn>).mockRejectedValue(new ServerApiHttpError(503));
 
-    const jsx = await StorePage({ params: Promise.resolve({ id: 'missing' }) });
+    const jsx = await StorePage({ params: Promise.resolve({ id: 'store-1' }) });
     render(jsx);
 
     expect(screen.queryByTestId('store-recommendations')).not.toBeInTheDocument();
     expect(screen.queryByTestId('store-header')).not.toBeInTheDocument();
+  });
+
+  it('calls notFound() on a confirmed 404', async () => {
+    (fetchServerApi as ReturnType<typeof vi.fn>).mockRejectedValue(new ServerApiHttpError(404));
+    nav.notFound.mockImplementation(() => {
+      throw new Error('NEXT_NOT_FOUND');
+    });
+
+    await expect(StorePage({ params: Promise.resolve({ id: 'missing' }) })).rejects.toThrow('NEXT_NOT_FOUND');
   });
 });

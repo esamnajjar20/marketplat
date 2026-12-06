@@ -108,10 +108,6 @@ function TabBody({ tab }: { tab: ActivityTab }) {
     default:
       return (
         <div className="mx-auto max-w-2xl space-y-4">
-          <div>
-            <h1 className="text-[22px] font-extrabold tracking-tight">نشاطي</h1>
-            <p className="mt-0.5 text-sm-tight text-[var(--color-text-muted)]">تابع نشاط حسابك وإعلاناتك وطلباتك وبلاغاتك من مكان واحد.</p>
-          </div>
           <Suspense fallback={<SuspenseFallback />}>
             <Timeline />
           </Suspense>

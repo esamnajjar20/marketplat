@@ -154,7 +154,7 @@ export const ConversationRow = memo(function ConversationRow({
             </span>
           </div>
           {ctx && last && (
-            <p className="mt-0.5 line-clamp-1 text-2xs-tight leading-tight text-muted-foreground/80">
+            <p className="mt-0.5 line-clamp-1 text-2xs-tight leading-tight text-muted-foreground">
               بخصوص: {ctx}
             </p>
           )}

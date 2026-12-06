@@ -180,6 +180,7 @@ export const AdminAuditLogsTable = memo(function AdminAuditLogsTable() {
         <Input
           key={userId}
           placeholder="بحث بمعرّف المستخدم…"
+          aria-label="بحث بمعرّف المستخدم"
           defaultValue={userId}
           onBlur={(e) => updateParam('userId', e.target.value)}
           onKeyDown={(e) => { if (e.key === 'Enter') updateParam('userId', (e.target as HTMLInputElement).value); }}

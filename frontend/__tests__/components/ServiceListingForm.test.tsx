@@ -266,6 +266,14 @@ describe('ServiceListingForm', () => {
       expect(mockCreateMutate).not.toHaveBeenCalled();
     });
 
+    it('marks empty required fields inline when "التالي" is pressed on step 1', async () => {
+      const user = setupUser();
+      render(<ServiceListingForm mode="create" />);
+      await user.click(screen.getByRole('button', { name: 'التالي' }));
+      const alerts = (await screen.findAllByRole('alert')).map((x) => x.textContent);
+      expect(alerts).toEqual(expect.arrayContaining(['العنوان 3 أحرف على الأقل', 'الوصف 10 أحرف على الأقل']));
+    });
+
     it('does not require a price when pricingType is NEGOTIABLE (default)', async () => {
       // Edit mode with existing images lets us reach past the image
       // gate without stubbing file uploads; existingListing defaults

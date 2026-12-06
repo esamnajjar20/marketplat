@@ -40,7 +40,7 @@ export const AdminAdRow = memo(function AdminAdRow({ ad, selected, pendingToggle
                         <div className="min-w-0">
                           <IntentPrefetchLink prefetch={false} href={ROUTES.adDetail(ad.id)} className="font-medium hover:underline line-clamp-1"
                             target="_blank" rel="noopener noreferrer">{ad.title}</IntentPrefetchLink>
-                          {ad.isFeatured && <Badge variant="outline" className="text-xs border-warning text-warning">مميز</Badge>}
+                          {ad.isFeatured && <Badge variant="outline" className="text-xs border-warning text-warning-strong dark:text-warning">مميز</Badge>}
                           {ad.isPinned   && <Badge variant="outline" className="text-xs me-1">مثبّت</Badge>}
                         </div>
                       </div>

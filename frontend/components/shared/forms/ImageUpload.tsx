@@ -489,7 +489,7 @@ export function ImageUpload({
                     // devices that do support hover, but that's cosmetic,
                     // not a requirement to use the feature.
                     className="absolute end-1 top-1 flex h-5 w-5 items-center justify-center rounded-full bg-destructive text-xs text-white opacity-90 transition-opacity hover:opacity-100"
-                    aria-label="إزالة الصورة"
+                    aria-label={`إزالة الصورة ${i + 1}`}
                   >
                     ×
                   </button>

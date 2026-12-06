@@ -48,6 +48,7 @@ import type {
 } from '@/types/service.types';
 import { DOMAIN_STATUS_LABELS } from '@marketplat/contracts/labels';
 import { serviceListingComposerFieldsSchema } from '@marketplat/contracts';
+import { focusFirstInvalid } from '@/lib/focusFirstInvalid';
 
 interface Props {
   mode: 'create' | 'edit';
@@ -540,7 +541,15 @@ export function ServiceListingForm({ mode, listing }: Props) {
   function goNextStep() {
     if (!canProceedFromStep(step)) {
       if (step === 1) {
+        // Also mark the fields inline so the error is announced next to them (WCAG 3.3.1).
+        const e: Errors = {};
+        if (!values.serviceTypeId) e.serviceTypeId = 'اختر مجال الخدمة';
+        if (!values.categoryId) e.categoryId = 'اختر التخصص';
+        if (values.title.trim().length < 3) e.title = 'العنوان 3 أحرف على الأقل';
+        if (values.description.trim().length < 10) e.description = 'الوصف 10 أحرف على الأقل';
+        setErrors((current) => ({ ...current, ...e }));
         toast.error('أكمل الفئة والعنوان والوصف (10 أحرف على الأقل) للمتابعة');
+        focusFirstInvalid();
       } else if (step === 2) {
         toast.error('أدخل سعرًا صالحًا للمتابعة');
       }

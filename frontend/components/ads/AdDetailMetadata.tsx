@@ -1,13 +1,13 @@
 'use client';
 
-import { MapPin, Calendar } from 'lucide-react';
+import { MapPin, Calendar, Heart } from 'lucide-react';
 import IntentPrefetchLink from '@/components/navigation/IntentPrefetchLink';
 import { Button } from '@/components/shared/ui/Button';
 import { badgeVariants } from '@/components/shared/ui/Badge';
 import { cn } from '@/lib/utils';
 import { ROUTES, CONDITION_LABELS, STATUS_LABELS } from '@/lib/constants';
 import { AD_STATUS_VARIANT } from '@/lib/adStatus';
-import { formatRelativeTime } from '@/lib/formatters';
+import { formatRelativeTime, formatPrice } from '@/lib/formatters';
 import { SaveOfflineButton } from '@/components/shared/SaveOfflineButton';
 import { ShareAdButton } from '@/components/ads/ShareAdButton';
 import { useAuthStore, selectIsAuthenticated } from '@/store/auth.store';
@@ -61,6 +61,12 @@ export function AdDetailMetadata({
       <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
         <div className="space-y-2">
           <h1 className="text-xl font-bold leading-snug sm:text-2xl">{ad.title}</h1>
+          {/* The price panel lives in the desktop-only sidebar, so below lg the
+              price was not shown anywhere on the page. */}
+          <p className="text-2xl font-bold tabular-nums text-primary lg:hidden" data-testid="ad-mobile-price">
+            {formatPrice(ad.price)}
+            {ad.isNegotiable ? <span className="ms-2 text-xs font-normal text-muted-foreground">قابل للتفاوض</span> : null}
+          </p>
           <div className="flex flex-wrap items-center gap-y-1.5 gap-x-3 text-sm text-muted-foreground">
             <span className="flex items-center gap-1.5"><MapPin className="h-4 w-4" />{ad.city}</span>
             <span className="text-border">|</span>
@@ -81,7 +87,7 @@ export function AdDetailMetadata({
             aria-pressed={favorited}
             className="gap-1.5"
           >
-            <svg className={cn('h-4 w-4', favorited && 'fill-current')} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M20.84 4.61a5.5 5.5 0 0 1 0 7.78l-12 12a5.5 5.5 0 0 1-7.78 0l-12-12a5.5 5.5 0 0 1 0-7.78l12-12a5.5 5.5 0 0 1 7.78 0z" /></svg>
+            <Heart className={cn('h-4 w-4', favorited && 'fill-current')} aria-hidden="true" />
             {favorited ? 'محفوظ' : 'حفظ الإعلان'}
           </Button>
           <SaveOfflineButton
@@ -128,11 +134,11 @@ export function AdDetailMetadata({
         ) : null}
         <IntentPrefetchLink
           href={categoryUrl}
-          aria-label={`عرض إعلانات التصنيف ${ad.category?.name ?? ad.category?.nameAr ?? 'غير مصنف'}`}
+          aria-label={`عرض إعلانات التصنيف ${ad.category?.nameAr ?? ad.category?.name ?? 'غير مصنف'}`}
           className={cn(badgeVariants({ variant: 'outline' }), 'min-h-11 items-center cursor-pointer hover:opacity-80')}
           onClick={handleCategoryClick} prefetch={false}
         >
-          {ad.category?.name ?? ad.category?.nameAr ?? 'غير مصنف'}
+          {ad.category?.nameAr ?? ad.category?.name ?? 'غير مصنف'}
         </IntentPrefetchLink>
       </div>
 

@@ -31,7 +31,7 @@ export function EmptySearchAlternatives() {
           prefetch={false}
           href={`${ROUTES.search}?type=ads`}
           clientQueryNavigation
-          className="rounded-sm text-xs font-semibold text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="inline-flex min-h-6 items-center rounded-sm text-xs font-semibold text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           عرض الكل
         </IntentPrefetchLink>

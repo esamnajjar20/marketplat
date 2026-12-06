@@ -3,8 +3,8 @@ import type { CardKind } from './cardTypes';
 
 const KIND_BADGE: Record<CardKind, { label: string; className?: string; accent?: boolean }> = {
   ad: { label: 'إعلان', accent: true },
-  product: { label: 'منتج', className: 'bg-cat-product text-white hover:bg-cat-product' },
-  service: { label: 'خدمة', className: 'bg-cat-service text-white hover:bg-cat-service' },
+  product: { label: 'منتج', className: 'bg-cat-product text-cat-foreground hover:bg-cat-product' },
+  service: { label: 'خدمة', className: 'bg-cat-service text-cat-foreground hover:bg-cat-service' },
 };
 
 /** Static badge presentation: safe to render directly from Server Components. */

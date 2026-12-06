@@ -102,11 +102,11 @@ export function ProductDetailSection({ id }: { id: string }) {
     <div className="space-y-4">
       {isError && <OfflineStaleDataNotice onRetry={() => { if (!isFetching) void refetch(); }} isFetching={isFetching} />}
       <nav aria-label="مسار التصفح" className="mb-4 flex flex-wrap items-center gap-1.5 text-sm text-muted-foreground">
-        <IntentPrefetchLink href={ROUTES.home} className="hover:text-primary" prefetch={false}>الرئيسية</IntentPrefetchLink>
+        <IntentPrefetchLink href={ROUTES.home} className="inline-flex min-h-6 items-center hover:text-primary" prefetch={false}>الرئيسية</IntentPrefetchLink>
         <ChevronLeft className="h-3.5 w-3.5 shrink-0" aria-hidden />
-        <IntentPrefetchLink href={ROUTES.products} className="hover:text-primary" prefetch={false}>المنتجات</IntentPrefetchLink>
+        <IntentPrefetchLink href={ROUTES.products} className="inline-flex min-h-6 items-center hover:text-primary" prefetch={false}>المنتجات</IntentPrefetchLink>
         <ChevronLeft className="h-3.5 w-3.5 shrink-0" aria-hidden />
-        <IntentPrefetchLink href={ROUTES.storeDetail(product.store.slug || product.storeId)} className="hover:text-primary" prefetch={false}>
+        <IntentPrefetchLink href={ROUTES.storeDetail(product.store.slug || product.storeId)} className="inline-flex min-h-6 items-center hover:text-primary" prefetch={false}>
           {product.store.name}
         </IntentPrefetchLink>
         <ChevronLeft className="h-3.5 w-3.5 shrink-0" aria-hidden />

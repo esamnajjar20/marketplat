@@ -151,11 +151,6 @@ export function SavedSearchesList() {
 
   return (
     <div className="space-y-4">
-      <div>
-        <h1 className="text-[22px] font-extrabold tracking-tight text-foreground">عمليات البحث المحفوظة</h1>
-        <p className="mt-0.5 text-sm-tight text-muted-foreground">عمليات البحث التي حفظتها للوصول إليها بسرعة.</p>
-      </div>
-
       {isLoading && <ListSkeleton />}
 
       {isError && (

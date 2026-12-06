@@ -43,6 +43,7 @@ import type { Product, ProductAvailability, UpdateProductPayload, ProductFormVal
 import { getStoreTypeLabels, type StoreAttributes, type StoreTypeField } from '@/types/store.types';
 import { DOMAIN_STATUS_LABELS } from '@marketplat/contracts/labels';
 import { productComposerFieldsSchema } from '@marketplat/contracts';
+import { focusFirstInvalid } from '@/lib/focusFirstInvalid';
 
 interface Props {
   mode: 'create' | 'edit';
@@ -538,11 +539,20 @@ export function ProductForm({ mode, product }: Props) {
 
   function goNextStep() {
     if (!canProceedFromStep(step)) {
+      // Besides the toast, mark the offending fields so the error is
+      // announced next to the field (WCAG 3.3.1), not only in a toast.
+      const e: Errors = {};
       if (step === 1) {
+        if (!values.categoryId) e.categoryId = 'اختر التصنيف';
+        if (values.name.trim().length < 2) e.name = 'أدخل اسمًا من حرفين على الأقل';
+        if (values.description.trim().length < 10) e.description = 'الوصف 10 أحرف على الأقل';
         toast.error('أكمل الفئة والاسم والوصف (10 أحرف على الأقل) للمتابعة');
       } else if (step === 2) {
+        e.price = 'أدخل سعرًا أكبر من صفر';
         toast.error('أدخل سعرًا صالحًا للمتابعة');
       }
+      setErrors((current) => ({ ...current, ...e }));
+      focusFirstInvalid();
       return;
     }
     setStep((s) => Math.min(totalSteps, s + 1));

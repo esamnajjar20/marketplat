@@ -20,8 +20,6 @@ interface AdDetailSidebarProps {
 }
 
 export function AdDetailSidebar({ ad, isOwnAd }: AdDetailSidebarProps) {
-  if (isOwnAd) return null;
-
   return (
     <aside className="hidden w-full shrink-0 space-y-4 lg:block lg:w-1/3">
       <div className={cn(DETAIL_PRICE_PANEL, 'space-y-3')}>
@@ -34,9 +32,14 @@ export function AdDetailSidebar({ ad, isOwnAd }: AdDetailSidebarProps) {
         )}
       </div>
 
-      <SellerCard seller={ad.user} adId={ad.id} sellerProfileId={ad.sellerProfileId} store={ad.store} />
+      {/* Owners see their own price but not a seller card or buyer safety tips. */}
+      {!isOwnAd && (
+        <>
+          <SellerCard seller={ad.user} adId={ad.id} sellerProfileId={ad.sellerProfileId} store={ad.store} />
 
-      <DetailSafetyTips defaultOpen />
+          <DetailSafetyTips defaultOpen />
+        </>
+      )}
     </aside>
   );
 }

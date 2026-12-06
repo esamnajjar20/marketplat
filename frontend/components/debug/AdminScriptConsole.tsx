@@ -354,7 +354,7 @@ export function AdminScriptConsole() {
 
   return (
     <>
-      {!open && !isConversationRoute && <button type="button" onClick={() => setOpen(true)} title="فتح أدوات المطوّر (Ctrl+Shift+K)" aria-label="فتح أدوات المطوّر" className="fixed bottom-[calc(var(--bottom-nav-offset)+1.5rem)] left-4 z-[9998] inline-flex h-11 items-center gap-2 rounded-full border border-amber-400/60 bg-slate-950 px-4 text-sm font-semibold text-amber-200 shadow-xl hover:bg-slate-900 md:bottom-4"><Terminal className="h-4 w-4" /> DevTools</button>}
+      {!open && !isConversationRoute && <button type="button" onClick={() => setOpen(true)} title="فتح أدوات المطوّر (Ctrl+Shift+K)" aria-label="فتح أدوات المطوّر" className="fixed bottom-[calc(var(--bottom-nav-offset)+1.5rem)] left-4 z-[9998] inline-flex h-11 items-center gap-2 rounded-full border border-amber-400/60 bg-slate-950 px-4 text-sm font-semibold text-amber-200 shadow-xl hover:bg-slate-900 md:bottom-4 [body:has([data-install-prompt])_&]:md:bottom-28"><Terminal className="h-4 w-4" /> DevTools</button>}
       {open && !isConversationRoute && (
         <section aria-label="أدوات المطوّر" className={`fixed bottom-[calc(var(--bottom-nav-offset)+1rem)] left-3 z-[9999] flex max-h-[calc(100dvh-var(--bottom-nav-offset)-2.5rem)] flex-col overflow-hidden rounded-xl border border-amber-400/50 bg-slate-950 text-slate-100 shadow-2xl md:bottom-3 md:max-h-[92dvh] ${expanded ? 'h-full w-[min(1240px,calc(100vw-24px))] md:h-[92dvh]' : 'h-[min(700px,100%)] w-[min(900px,calc(100vw-24px))] md:h-[min(700px,86dvh)]'}`} dir="ltr">
           <header className="flex shrink-0 items-center justify-between gap-3 border-b border-slate-700 bg-slate-900 px-3 py-2">

@@ -626,7 +626,7 @@ export function ChatWindow({ conversationId }: Props) {
           </button>
         <IntentPrefetchLink prefetch={false} href={ROUTES.userProfile(party.id)} className="min-w-0 flex-1 ps-2 transition-opacity hover:opacity-80">
           <div className="min-w-0 flex-1">
-            <p className="line-clamp-1 text-[16px] font-semibold leading-tight">{party.name}</p>
+            <h1 className="line-clamp-1 text-[16px] font-semibold leading-tight">{party.name}</h1>
             {/* DESIGN-PASS MSG-01: "بخصوص: {title}" dropped here — the
                 ad-context strip above (when conversation.ad exists)
                 already shows that title next to a thumbnail, so this

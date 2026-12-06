@@ -168,8 +168,22 @@ describe('AdDetail', () => {
       expect(screen.getAllByText(formatPrice(baseAd.price), { exact: false }).length).toBeGreaterThanOrEqual(1);
       expect(screen.getAllByText('غزة').length).toBeGreaterThanOrEqual(1);
       expect(screen.getAllByText(/42/).length).toBeGreaterThanOrEqual(1);
-      // The category link prefers the Latin name over nameAr.
-      expect(screen.getAllByText('Electronics').length).toBeGreaterThanOrEqual(1);
+      // The site is Arabic-only: the category link prefers nameAr over the Latin name.
+      expect(screen.getAllByText('إلكترونيات').length).toBeGreaterThanOrEqual(1);
+      expect(screen.queryByText('Electronics')).toBeNull();
+    });
+
+    it('shows the price in the mobile metadata block (not only in the desktop sidebar)', async () => {
+      renderWithClient(<AdDetail ad={baseAd} />);
+      const mobilePrice = await screen.findByTestId('ad-mobile-price');
+      expect(mobilePrice).toHaveTextContent(formatPrice(baseAd.price));
+      expect(mobilePrice.className).toContain('lg:hidden');
+    });
+
+    it('shows the price panel to the owner of the ad, without the seller card', async () => {
+      authStoreState.user = { id: baseAd.user.id } as never;
+      renderWithClient(<AdDetail ad={baseAd} />);
+      expect(await screen.findByText('السعر المطلوب')).toBeInTheDocument();
     });
 
     it('shows "قابل للتفاوض" only when isNegotiable is true', async () => {

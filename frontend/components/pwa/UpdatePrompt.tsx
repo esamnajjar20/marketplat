@@ -136,6 +136,15 @@ export function UpdatePrompt() {
     // نبقي sharedRegistration حتى يظهر في قسم الإشعارات
   };
 
+  // Lets InstallPrompt step aside while this banner is showing, so the two
+  // fixed banners never stack on small screens.
+  const bannerShown = visible && !!registration;
+  useEffect(() => {
+    if (!bannerShown) return;
+    document.documentElement.setAttribute('data-update-banner', '1');
+    return () => document.documentElement.removeAttribute('data-update-banner');
+  }, [bannerShown]);
+
   if (!visible || !registration) return null;
 
   return (

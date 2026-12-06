@@ -29,10 +29,10 @@ export default async function PublicStoreStatsPage({
   }
 
   return (
-    <main className="container mx-auto px-3 py-8 sm:px-4">
+    <div className="container mx-auto px-3 py-8 sm:px-4">
       <HydrationBoundary state={dehydrate(queryClient)}>
         <PublicSalesStats slug={slug} />
       </HydrationBoundary>
-    </main>
+    </div>
   );
 }

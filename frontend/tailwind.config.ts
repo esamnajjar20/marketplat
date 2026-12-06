@@ -91,6 +91,7 @@ const config: Config = {
         },
         cat: {
           product: 'hsl(var(--cat-product))',
+          foreground: 'hsl(var(--cat-foreground))',
           service: 'hsl(var(--cat-service))',
           store: 'hsl(var(--cat-store))',
           ad: 'hsl(var(--cat-ad))',
