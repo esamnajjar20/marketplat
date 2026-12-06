@@ -9,27 +9,22 @@
  *  - middleware: Role cookie injection (SEC-05)
  */
 import { describe, it, expect } from 'vitest';
-import { AxiosError, AxiosHeaders } from 'axios';
+import { HttpError } from '@/lib/httpTransport';
 import { parseApiError } from '@/lib/errorParser';
 import { getSafeRedirectPath } from '@/lib/cookies';
 
 // ── Helper ────────────────────────────────────────────────────────
 
-function makeAxiosError(status: number, message?: string): AxiosError {
-  const response = {
-    status,
-    statusText: String(status),
-    data:    message !== undefined ? { message } : {},
-    headers: new AxiosHeaders(),
-    config:  { headers: new AxiosHeaders() } as AxiosError['config'],
-  };
-  const err = new AxiosError(
-    'Request failed',
-    String(status),
-    { headers: new AxiosHeaders() } as AxiosError['config'],
-    {},
-    response as AxiosError['response'],
-  );
+function makeAxiosError(status: number, message?: string): HttpError {
+  const err = new HttpError('Request failed', {
+    code: String(status),
+    response: {
+      status,
+      statusText: String(status),
+      data:    message !== undefined ? { message } : {},
+      headers: {},
+    },
+  });
   return err;
 }
 
@@ -202,9 +197,7 @@ describe('SEC-04: Open-redirect prevention in getSafeRedirectPath', () => {
 
 describe('SEC: Error messages do not leak user-facing info', () => {
   it('network error returns generic Arabic message with no technical details', () => {
-    const networkErr = new AxiosError('Network Error', 'ERR_NETWORK', {
-      headers: new AxiosHeaders(),
-    } as AxiosError['config']);
+    const networkErr = new HttpError('Network Error', { code: 'ERR_NETWORK' });
 
     const result = parseApiError(networkErr);
     expect(result.message).not.toContain('ERR_NETWORK');
