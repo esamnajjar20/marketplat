@@ -57,7 +57,7 @@ test('web and mobile pagination types expose the shared navigation metadata', as
 
 test('password rules and request form rules have one shared source', async () => {
   const [sharedAuth, apiAuth, mobile, webPassword, webRequest, apiRequest] = await Promise.all([
-    read('packages/contracts/src/validation/auth.ts'),
+    read('packages/contracts/src/validation/password-policy.ts'),
     read('apps/api/src/modules/identity/auth/auth.validation.ts'),
     read('apps/mobile/src/lib/validation.ts'),
     read('shared/password-policy.ts'),
@@ -69,7 +69,7 @@ test('password rules and request form rules have one shared source', async () =>
   assert.match(apiAuth, /passwordSchema, registerBodySchema/);
   assert.doesNotMatch(apiAuth, /COMMON_WEAK_PASSWORDS/);
   assert.match(mobile, /from '@marketplat\/contracts'/);
-  assert.match(webPassword, /from '\.\.\/packages\/contracts'/);
+  assert.match(webPassword, /from '\.\.\/packages\/contracts\/src\/validation\/password-policy'/);
   assert.match(webRequest, /from '@marketplat\/contracts'/);
   assert.match(apiRequest, /requestFieldsSchema/);
 });
