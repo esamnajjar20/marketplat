@@ -1,6 +1,7 @@
 import { normalizeFilterPage } from '../../../../../../shared/filters';
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
+import IntentPrefetchLink from '@/components/navigation/IntentPrefetchLink';
 import { fetchServerApi } from '@/lib/server/serverApiFetch';
 import {
   PublicFollowersList,
@@ -61,12 +62,24 @@ export default async function FollowersPage({ params, searchParams }: Props) {
 
   return (
     <div className="mx-auto max-w-2xl px-4 py-6 sm:py-8">
+      <IntentPrefetchLink
+        href={`/profile/${encodeURIComponent(id)}`}
+        prefetch={false}
+        className="mb-3 inline-flex min-h-10 items-center gap-1 text-sm font-semibold text-primary hover:underline"
+      >
+        العودة إلى الملف الشخصي
+      </IntentPrefetchLink>
       <div className="mb-5 flex items-end justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold">المتابعون</h1>
           <p className="mt-1 text-sm text-muted-foreground">الأشخاص الذين يتابعون هذا الحساب</p>
         </div>
-        <span className="text-sm tabular-nums text-muted-foreground">{data.meta.total}</span>
+        {/* Rows whose follower account no longer resolves are dropped from the list,
+          so show the visible count when it differs from the API total (it said "1"
+          above an empty list). */}
+        <span className="text-sm tabular-nums text-muted-foreground">
+          {(data.meta.totalPages ?? 1) <= 1 && people.length < data.meta.total ? people.length : data.meta.total}
+        </span>
       </div>
       <PublicFollowersList
         items={people}
