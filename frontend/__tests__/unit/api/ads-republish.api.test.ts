@@ -17,7 +17,7 @@ describe('republishAd', () => {
   });
 
   it('POSTs to /ads/:id/republish', async () => {
-    vi.mocked(apiClient.post).mockResolvedValue({ data: { data: {} } });
+    vi.mocked(apiClient.post).mockResolvedValue({ data: { data: {} } } as never);
     await republishAd('ad-123');
     expect(apiClient.post).toHaveBeenCalledWith('/ads/ad-123/republish');
   });

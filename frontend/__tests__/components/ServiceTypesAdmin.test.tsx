@@ -135,7 +135,7 @@ describe('ServiceTypesAdmin create', () => {
     await user.click(screen.getByRole('checkbox', { name: 'المواعيد' }));
     await user.click(screen.getByRole('button', { name: /حفظ/ }));
     await waitFor(() => expect(serviceTypesApi.create).toHaveBeenCalled());
-    const payload = vi.mocked(serviceTypesApi.create).mock.calls[0][0] as Record<string, unknown>;
+    const payload = vi.mocked(serviceTypesApi.create).mock.calls[0][0] as unknown as Record<string, unknown>;
     expect(payload).toMatchObject({ slug: 'cleaning', name: 'Cleaning', nameAr: 'تنظيف' });
     const caps = payload.capabilities as Record<string, unknown>;
     expect(caps.allowedLocations).toEqual(['AT_CUSTOMER', 'AT_PROVIDER']);

@@ -81,7 +81,7 @@ describe('RequestOffersList', () => {
       <RequestOffersList requestId="req-1" offers={offers} isOwner={false} requestStatus="OPEN" />,
     );
     expect(screen.queryByRole('button', { name: /قبول العرض/ })).not.toBeInTheDocument();
-    rerender(<RequestOffersList requestId="req-1" offers={offers} isOwner requestStatus="CLOSED" />);
+    rerender(<RequestOffersList requestId="req-1" offers={offers} isOwner requestStatus={'CLOSED' as never} />);
     expect(screen.queryByRole('button', { name: /قبول العرض/ })).not.toBeInTheDocument();
   });
 

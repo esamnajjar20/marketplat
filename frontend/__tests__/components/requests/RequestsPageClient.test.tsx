@@ -84,7 +84,7 @@ beforeEach(() => {
 
 describe('RequestsPageClient', () => {
   it('renders the hero links and the items grid', () => {
-    render(<RequestsPageClient params={{}} />);
+    render(<RequestsPageClient params={{} as never} />);
     expect(screen.getByRole('link', { name: /أضف طلبًا/ })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'طلباتي' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'عروضي' })).toBeInTheDocument();
@@ -93,27 +93,27 @@ describe('RequestsPageClient', () => {
   });
 
   it('passes the total label to the filters bar', () => {
-    render(<RequestsPageClient params={{}} />);
+    render(<RequestsPageClient params={{} as never} />);
     expect(screen.getByTestId('filters')).toHaveTextContent('41 طلب مفتوح');
   });
 
   it('shows the skeleton while loading with no data', () => {
     mockQuery({ data: undefined, isLoading: true });
-    render(<RequestsPageClient params={{}} />);
+    render(<RequestsPageClient params={{} as never} />);
     expect(screen.getByTestId('skeleton')).toBeInTheDocument();
   });
 
   it('shows the error state with a working retry', async () => {
     const user = setupUser();
     mockQuery({ data: undefined, isError: true });
-    render(<RequestsPageClient params={{}} />);
+    render(<RequestsPageClient params={{} as never} />);
     await user.click(screen.getByRole('button', { name: 'إعادة المحاولة' }));
     expect(mockRefetch).toHaveBeenCalled();
   });
 
   it('shows the plain empty state without filters', () => {
     mockQuery({ data: { data: [] } });
-    render(<RequestsPageClient params={{}} />);
+    render(<RequestsPageClient params={{} as never} />);
     expect(screen.getByText('لا طلبات مفتوحة بعد')).toBeInTheDocument();
     expect(screen.getByText(/كن أول من ينشر طلبًا/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'مسح الفلاتر' })).not.toBeInTheDocument();
@@ -123,7 +123,7 @@ describe('RequestsPageClient', () => {
     const user = setupUser();
     mockUrl('type=PRODUCT&city=غزة&q=كرسي');
     mockQuery({ data: { data: [] } });
-    render(<RequestsPageClient params={{}} />);
+    render(<RequestsPageClient params={{} as never} />);
     expect(screen.getByText('لا طلبات مطابقة')).toBeInTheDocument();
     expect(screen.getByText(/نوع «منتج»/)).toBeInTheDocument();
     expect(screen.getByText(/مدينة «غزة»/)).toBeInTheDocument();
@@ -134,7 +134,7 @@ describe('RequestsPageClient', () => {
 
   it('updates the type filter and drops serviceTypeId for non-service types', async () => {
     const user = setupUser();
-    render(<RequestsPageClient params={{}} />);
+    render(<RequestsPageClient params={{} as never} />);
     await user.click(screen.getByRole('button', { name: 'منتجات' }));
     expect(mockUpdateMany).toHaveBeenCalledWith(
       { type: 'PRODUCT', serviceTypeId: null },
@@ -144,16 +144,16 @@ describe('RequestsPageClient', () => {
 
   it('falls back to newest sort for unknown values and keeps valid ones', () => {
     mockUrl('sort=garbage');
-    render(<RequestsPageClient params={{}} />);
+    render(<RequestsPageClient params={{} as never} />);
     expect((useOpenRequests as ReturnType<typeof vi.fn>).mock.calls.at(-1)?.[0].sort).toBe('newest');
     mockUrl('sort=expiring');
-    render(<RequestsPageClient params={{}} />);
+    render(<RequestsPageClient params={{} as never} />);
     expect((useOpenRequests as ReturnType<typeof vi.fn>).mock.calls.at(-1)?.[0].sort).toBe('expiring');
   });
 
   it('clamps an invalid page param to page 1', () => {
     mockUrl('page=-4');
-    render(<RequestsPageClient params={{}} />);
+    render(<RequestsPageClient params={{} as never} />);
     expect((useOpenRequests as ReturnType<typeof vi.fn>).mock.calls.at(-1)?.[0].page).toBe(1);
   });
 });

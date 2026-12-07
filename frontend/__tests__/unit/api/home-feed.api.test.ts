@@ -13,7 +13,7 @@ vi.mock('@/api/client', () => ({ apiClient: { get: vi.fn() } }));
 describe('homeFeedApi', () => {
   beforeEach(() => {
     vi.mocked(apiClient.get).mockReset();
-    vi.mocked(apiClient.get).mockResolvedValue({ data: { data: {} } });
+    vi.mocked(apiClient.get).mockResolvedValue({ data: { data: {} } } as never);
   });
 
   it('personalised feed hits /home/feed', async () => {

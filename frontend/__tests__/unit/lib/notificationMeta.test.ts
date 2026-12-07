@@ -96,13 +96,13 @@ describe('hrefFor — messages, favorites and sales receipts', () => {
   });
 
   it('routes a sales notification with a saleId to the receipt page, URI-encoded', () => {
-    expect(hrefFor({ type: 'SALES_NEW_SALE', data: { saleId: 's 1' } })).toBe(
+    expect(hrefFor({ type: 'SALES_NEW_SALE' as never, data: { saleId: 's 1' } })).toBe(
       `/account/sales/${encodeURIComponent('s 1')}/receipt`,
     );
   });
 
   it('falls back to the notifications page for unknown future types', () => {
-    expect(hrefFor({ type: 'SOME_FUTURE_TYPE', data: null })).toBe(ROUTES.notifications);
+    expect(hrefFor({ type: 'SOME_FUTURE_TYPE' as never, data: null })).toBe(ROUTES.notifications);
   });
 });
 

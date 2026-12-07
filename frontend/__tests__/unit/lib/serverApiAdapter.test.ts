@@ -34,16 +34,16 @@ describe('dispatchViaApiWorker', () => {
     vi.clearAllMocks();
   });
   afterEach(() => {
-    process.env.NODE_ENV = originalEnv;
+    (process.env as Record<string, string | undefined>).NODE_ENV = originalEnv;
   });
 
   it('returns null outside production', async () => {
-    process.env.NODE_ENV = 'development';
+    (process.env as Record<string, string | undefined>).NODE_ENV = 'development';
     expect(await dispatchViaApiWorker(cfg(), BASE)).toBeNull();
   });
 
   it('returns null for credentialed requests even in production', async () => {
-    process.env.NODE_ENV = 'production';
+    (process.env as Record<string, string | undefined>).NODE_ENV = 'production';
     getCloudflareContext.mockReturnValue({ env: { API_WORKER: { fetch: vi.fn() } } });
     expect(
       await dispatchViaApiWorker(cfg({ headers: { Authorization: 'Bearer x' } }), BASE),
@@ -54,17 +54,17 @@ describe('dispatchViaApiWorker', () => {
   });
 
   it('returns null for non-GET methods', async () => {
-    process.env.NODE_ENV = 'production';
+    (process.env as Record<string, string | undefined>).NODE_ENV = 'production';
     expect(await dispatchViaApiWorker(cfg({ method: 'post' }), BASE)).toBeNull();
   });
 
   it('returns null when the URL has no /api/v1/ marker', async () => {
-    process.env.NODE_ENV = 'production';
+    (process.env as Record<string, string | undefined>).NODE_ENV = 'production';
     expect(await dispatchViaApiWorker(cfg({ url: 'https://example.com/health' }), BASE)).toBeNull();
   });
 
   it('returns null when no Cloudflare request context exists (plain Node deploy)', async () => {
-    process.env.NODE_ENV = 'production';
+    (process.env as Record<string, string | undefined>).NODE_ENV = 'production';
     getCloudflareContext.mockImplementation(() => {
       throw new Error('no context');
     });
@@ -72,7 +72,7 @@ describe('dispatchViaApiWorker', () => {
   });
 
   it('throws ERR_NETWORK when the binding is missing inside Cloudflare (never hops to workers.dev)', async () => {
-    process.env.NODE_ENV = 'production';
+    (process.env as Record<string, string | undefined>).NODE_ENV = 'production';
     getCloudflareContext.mockReturnValue({ env: {} });
     await expect(dispatchViaApiWorker(cfg(), BASE)).rejects.toMatchObject({
       code: 'ERR_NETWORK',
@@ -81,7 +81,7 @@ describe('dispatchViaApiWorker', () => {
   });
 
   it('proxies anonymous GETs through the service binding and parses JSON', async () => {
-    process.env.NODE_ENV = 'production';
+    (process.env as Record<string, string | undefined>).NODE_ENV = 'production';
     const fetchMock = vi.fn().mockResolvedValue(
       new Response(JSON.stringify({ id: 9 }), { status: 200, headers: { 'content-type': 'application/json' } }),
     );
@@ -98,7 +98,7 @@ describe('dispatchViaApiWorker', () => {
   });
 
   it('keeps non-JSON bodies as raw text', async () => {
-    process.env.NODE_ENV = 'production';
+    (process.env as Record<string, string | undefined>).NODE_ENV = 'production';
     const fetchMock = vi.fn().mockResolvedValue(new Response('plain ok', { status: 200 }));
     getCloudflareContext.mockReturnValue({ env: { API_WORKER: { fetch: fetchMock } } });
     const res = await dispatchViaApiWorker(cfg(), BASE);
@@ -106,7 +106,7 @@ describe('dispatchViaApiWorker', () => {
   });
 
   it('rejects with HttpError on a binding error status, including its response', async () => {
-    process.env.NODE_ENV = 'production';
+    (process.env as Record<string, string | undefined>).NODE_ENV = 'production';
     const fetchMock = vi.fn().mockResolvedValue(new Response('{"e":1}', { status: 500 }));
     getCloudflareContext.mockReturnValue({ env: { API_WORKER: { fetch: fetchMock } } });
     await expect(dispatchViaApiWorker(cfg(), BASE)).rejects.toMatchObject({
@@ -116,7 +116,7 @@ describe('dispatchViaApiWorker', () => {
   });
 
   it('maps a binding fetch failure to ERR_NETWORK', async () => {
-    process.env.NODE_ENV = 'production';
+    (process.env as Record<string, string | undefined>).NODE_ENV = 'production';
     const fetchMock = vi.fn().mockRejectedValue(new Error('binding down'));
     getCloudflareContext.mockReturnValue({ env: { API_WORKER: { fetch: fetchMock } } });
     await expect(dispatchViaApiWorker(cfg(), BASE)).rejects.toMatchObject({

@@ -18,7 +18,7 @@ describe('adjustProductStock', () => {
 
   it('PATCHes stock quantity', async () => {
     const product = { id: 'p1', stockQuantity: 10 };
-    vi.mocked(apiClient.patch).mockResolvedValue({ data: { data: product } });
+    vi.mocked(apiClient.patch).mockResolvedValue({ data: { data: product } } as never);
 
     const result = await adjustProductStock('p1', 10);
     expect(apiClient.patch).toHaveBeenCalledWith('/products/p1/stock', {
@@ -30,7 +30,7 @@ describe('adjustProductStock', () => {
   it('allows null stockQuantity', async () => {
     vi.mocked(apiClient.patch).mockResolvedValue({
       data: { data: { id: 'p1', stockQuantity: null } },
-    });
+    } as never);
     await adjustProductStock('p1', null);
     expect(apiClient.patch).toHaveBeenCalledWith('/products/p1/stock', {
       stockQuantity: null,

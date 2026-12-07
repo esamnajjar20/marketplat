@@ -68,7 +68,7 @@ describe('MessageBodyEditor', () => {
       </form>,
     );
     const textarea = screen.getByLabelText('نص الرسالة');
-    vi.spyOn(textarea.form!, 'requestSubmit').mockImplementation(requestSubmit);
+    vi.spyOn((textarea as HTMLTextAreaElement).form!, 'requestSubmit').mockImplementation(requestSubmit);
     fireEvent.keyDown(textarea, { key: 'Enter', shiftKey: false });
     expect(requestSubmit).toHaveBeenCalledTimes(1);
     fireEvent.keyDown(textarea, { key: 'Enter', shiftKey: true });

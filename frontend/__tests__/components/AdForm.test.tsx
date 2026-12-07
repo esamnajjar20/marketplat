@@ -373,7 +373,7 @@ describe('AdForm', () => {
 
     it('rejects a negative price with a visible error instead of silently dropping it', async () => {
       const user = setupUser();
-      render(<AdForm mode="edit" ad={{ ...existingAd, price: 10 }} />);
+      render(<AdForm mode="edit" ad={{ ...existingAd, price: 10 as unknown as string }} />);
 
       const priceInput = screen.getByRole('spinbutton') as HTMLInputElement;
       await user.clear(priceInput);

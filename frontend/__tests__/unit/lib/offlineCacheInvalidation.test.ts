@@ -64,7 +64,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  delete (navigator as Record<string, unknown>).serviceWorker;
+  delete (navigator as unknown as Record<string, unknown>).serviceWorker;
 });
 
 describe('early exits', () => {
