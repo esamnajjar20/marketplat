@@ -714,6 +714,7 @@ export function ServiceListingForm({ mode, listing }: Props) {
             <Input
               id="price"
               type="number"
+              inputMode="decimal"
               min="0"
               step="0.01"
               value={values.price}
