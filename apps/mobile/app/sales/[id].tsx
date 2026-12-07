@@ -3,7 +3,7 @@ import { AccessiblePressable as Pressable } from '@/components/AccessiblePressab
 import { AppText as Text } from '@/components/ui/AppText';
 import { View } from 'react-native';
 import { useRef, useState } from 'react';
-import { Spinner, Notice, PageShell, PrimaryButton, SectionCard, Field } from '@/components/ui';
+import { Spinner, Notice, PageShell, PrimaryButton, SectionCard, Field, Badge } from '@/components/ui';
 import { router, useLocalSearchParams } from 'expo-router';
 import { pushOnce } from '@/lib/navigation';
 import { useAuthActions, useAuthSession, useAuthStatus, useAuthUser } from '@/features/auth/AuthContext';
@@ -213,7 +213,13 @@ export default function SaleDetailScreen() {
         return <PageShell title="تفاصيل البيع"><Spinner color={colors.brand}/></PageShell>;
     if (!user)
         return <PageShell title="تفاصيل البيع"><Notice>سجّل الدخول لعرض تفاصيل البيع.</Notice><PrimaryButton label="تسجيل الدخول" onPress={() => pushOnce('/login')}/></PageShell>;
-    return <PageShell title="تفاصيل البيع">{loading ? <Spinner color={colors.brand}/> : error ? <><Notice>{error}</Notice><PrimaryButton label="إعادة المحاولة" onPress={() => void load()} variant="secondary"/></> : sale ? <><SectionCard><Text tone="ink" strong size={20}>{sale.entityTitle}</Text><Text tone="muted" size={13}>فاتورة: {receiptNumber || 'غير مرقمة'}</Text><Text tone="muted">تاريخ البيع: {formatDate(sale.soldAt)}</Text><Text tone="muted">نوع البيع: {domainLabel('saleEntity', sale.entityType, 'غير محدد')}</Text><Text tone="muted">حالة الدفع: {domainLabel('salePayment', sale.paymentStatus, 'غير محددة')}</Text><Text tone="muted">العميل: {sale.buyerName}{sale.buyerPhone ? ` · ${sale.buyerPhone}` : ''}</Text>{sale.store ? <Text tone="muted">المتجر: {sale.store.name}</Text> : null}{sale.note ? <Text tone="muted">ملاحظات: {sale.note}</Text> : null}</SectionCard><SectionCard><Text tone="ink" strong size={17}>ملخص المبالغ</Text>{[
+    return <PageShell title="تفاصيل البيع">{loading ? <Spinner color={colors.brand}/> : error ? <><Notice>{error}</Notice><PrimaryButton label="إعادة المحاولة" onPress={() => void load()} variant="secondary"/></> : sale ? <><SectionCard><Text tone="ink" strong size={20}>{sale.entityTitle}</Text><Text tone="muted" size={13}>فاتورة: {receiptNumber || 'غير مرقمة'}</Text>{([
+        ['تاريخ البيع', formatDate(sale.soldAt)],
+        ['نوع البيع', domainLabel('saleEntity', sale.entityType, 'غير محدد')],
+        ['العميل', `${sale.buyerName}${sale.buyerPhone ? ` · ${sale.buyerPhone}` : ''}`],
+        ...(sale.store ? [['المتجر', sale.store.name]] : []),
+        ...(sale.note ? [['ملاحظات', sale.note]] : []),
+    ] as Array<[string, string]>).map(([label, value]) => <View key={label} style={{ flexDirection: 'row', justifyContent: 'space-between', gap: spacing.sm }}><Text tone="muted">{label}</Text><Text tone="ink" style={{ flexShrink: 1, textAlign: 'left' }}>{value}</Text></View>)}<View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: spacing.sm }}><Text tone="muted">حالة الدفع</Text><Badge label={domainLabel('salePayment', sale.paymentStatus, 'غير محددة')} tone={sale.paymentStatus === 'PAID' ? 'success' : sale.paymentStatus === 'OVERDUE' ? 'danger' : sale.paymentStatus === 'PARTIAL' ? 'accent' : 'muted'}/></View></SectionCard><SectionCard><Text tone="ink" strong size={17}>ملخص المبالغ</Text>{[
         ['الإجمالي', formatMoney(sale.totalPrice, sale.currency)], ['المحصّل', formatMoney(sale.paidAmount, sale.currency)], ['المتبقي', formatMoney(sale.dueAmount, sale.currency)], ['المسترد', formatMoney(sale.refundedAmount, sale.currency)], ['الاستحقاق', sale.dueDate ? formatDate(sale.dueDate, 'date') : 'غير محدد']
     ].map(([label, value]) => <View key={String(label)} style={{
         flexDirection: 'row', justifyContent: 'space-between', gap: spacing.sm
