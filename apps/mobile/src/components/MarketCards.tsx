@@ -5,7 +5,7 @@ import { AccessiblePressable as Pressable } from '@/components/AccessiblePressab
 import { memo, useCallback, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { AppImage } from '@/components/AppImage';
-import { AppIcon } from '@/components/Icons';
+import { AppIcon, type GlyphName } from '@/components/Icons';
 import { fontSizes, elevation, radius, sizes, spacing, typography, ux, fontWeights } from '@/theme/tokens';
 
 type CatalogCardProps = {
@@ -15,6 +15,13 @@ type CatalogCardProps = {
   price?: string;
   imageUri?: string | null;
   glyph?: string;
+  /** أيقونة حقيقية لعنصر الصورة البديل — تتفوق على glyph النصي عند تمريرها. */
+  icon?: GlyphName;
+  isFavorite?: boolean;
+  /** يخفي زر المفضلة مؤقتًا أثناء طلب الإزالة (نفس دلالة AdCard). */
+  favoriteBusy?: boolean;
+  onToggleFavoriteItem?: (id: string) => void;
+  onToggleFavorite?: () => void;
   /**
    * مفضّل داخل القوائم: مرّر `id` + `onPressItem` (دالة ثابتة عبر useCallback)
    * بدل `onPress` المنشأة داخل renderItem، حتى لا ينكسر React.memo.
@@ -38,6 +45,11 @@ function CatalogCardComponent({
   price,
   imageUri,
   glyph = '◇',
+  icon,
+  isFavorite,
+  favoriteBusy,
+  onToggleFavoriteItem,
+  onToggleFavorite,
   id,
   onPressItem,
   onPress,
@@ -49,44 +61,63 @@ function CatalogCardComponent({
     if (onPressItem && id !== undefined) onPressItem(id);
     else onPress?.();
   }, [id, onPress, onPressItem]);
+  const hasFavoriteAction = Boolean(onToggleFavoriteItem || onToggleFavorite) && !favoriteBusy;
+  const handleToggleFavorite = useCallback(() => {
+    if (onToggleFavoriteItem && id !== undefined) onToggleFavoriteItem(id);
+    else onToggleFavorite?.();
+  }, [id, onToggleFavorite, onToggleFavoriteItem]);
 
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={title}
-      onPress={handlePress}
-      style={({ pressed }) => [styles.card, pressed && styles.pressed]}
-    >
-      {imageUri ? (
-        <AppImage uri={imageUri} style={styles.image} resizeMode="cover" variant="list" />
-      ) : (
-        <View style={styles.imagePlaceholder}>
-          <Text style={styles.glyph}>{glyph}</Text>
-        </View>
-      )}
-      <View style={styles.body}>
-        <Text style={styles.title} numberOfLines={2}>
-          {title}
-        </Text>
-        {subtitle ? (
-          <Text style={styles.subtitle} numberOfLines={1}>
-            {subtitle}
-          </Text>
-        ) : null}
-        {price ? <Text style={styles.price}>{price}</Text> : null}
-        {meta ? (
-          <Text style={styles.meta} numberOfLines={1}>
-            {meta}
-          </Text>
-        ) : null}
-        {badge ? (
-          <View style={styles.badge}>
-            <Text style={styles.badgeText}>{badge}</Text>
+    <View style={styles.catalogShell}>
+      {hasFavoriteAction ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={isFavorite ? 'إزالة من المفضلة' : 'إضافة إلى المفضلة'}
+          accessibilityState={{ selected: Boolean(isFavorite) }}
+          onPress={handleToggleFavorite}
+          hitSlop={8}
+          style={({ pressed }) => [styles.favoriteBtn, pressed && styles.pressed]}
+        >
+          <AppIcon name={isFavorite ? 'favoriteActive' : 'favorite'} size={16} color={isFavorite ? colors.danger : colors.muted} />
+        </Pressable>
+      ) : null}
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={title}
+        onPress={handlePress}
+        style={({ pressed }) => [styles.card, pressed && styles.pressed]}
+      >
+        {imageUri ? (
+          <AppImage uri={imageUri} style={styles.image} resizeMode="cover" variant="list" />
+        ) : (
+          <View style={styles.imagePlaceholder}>
+            {icon ? <AppIcon name={icon} size={26} color={colors.brandOnSoft} /> : <Text style={styles.glyph}>{glyph}</Text>}
           </View>
-        ) : null}
-      </View>
-      <AppIcon name="forward" size={18} color={colors.muted} />
-    </Pressable>
+        )}
+        <View style={styles.body}>
+          <Text style={styles.title} numberOfLines={2}>
+            {title}
+          </Text>
+          {subtitle ? (
+            <Text style={styles.subtitle} numberOfLines={1}>
+              {subtitle}
+            </Text>
+          ) : null}
+          {price ? <Text style={styles.price}>{price}</Text> : null}
+          {meta ? (
+            <Text style={styles.meta} numberOfLines={1}>
+              {meta}
+            </Text>
+          ) : null}
+          {badge ? (
+            <View style={styles.badge}>
+              <Text style={styles.badgeText}>{badge}</Text>
+            </View>
+          ) : null}
+        </View>
+        <AppIcon name="forward" size={18} color={colors.muted} />
+      </Pressable>
+    </View>
   );
 }
 
@@ -98,6 +129,11 @@ export const CatalogCard = memo(CatalogCardComponent, (prev, next) => {
     prev.price === next.price &&
     prev.imageUri === next.imageUri &&
     prev.glyph === next.glyph &&
+    prev.icon === next.icon &&
+    prev.isFavorite === next.isFavorite &&
+    prev.favoriteBusy === next.favoriteBusy &&
+    prev.onToggleFavoriteItem === next.onToggleFavoriteItem &&
+    prev.onToggleFavorite === next.onToggleFavorite &&
     prev.badge === next.badge &&
     prev.id === next.id &&
     prev.onPressItem === next.onPressItem &&
@@ -175,9 +211,7 @@ function AdCardComponent({
           hitSlop={8}
           style={({ pressed }) => [styles.favoriteBtn, pressed && styles.pressed]}
         >
-          <Text style={[styles.favoriteIcon, isFavorite && styles.favoriteActive]}>
-            {isFavorite ? '♥' : '♡'}
-          </Text>
+          <AppIcon name={isFavorite ? 'favoriteActive' : 'favorite'} size={16} color={isFavorite ? colors.danger : colors.muted} />
         </Pressable>
       ) : null}
       <Pressable
@@ -241,6 +275,9 @@ export const AdCard = memo(AdCardComponent, (prev, next) => {
 AdCard.displayName = 'AdCard';
 
 const createThemeStyles = (colors: ColorPalette) => StyleSheet.create({
+  catalogShell: {
+    position: 'relative',
+  },
   card: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -330,8 +367,6 @@ const createThemeStyles = (colors: ColorPalette) => StyleSheet.create({
     justifyContent: 'center',
     ...elevation.sm,
   },
-  favoriteIcon: { color: colors.muted, fontSize: fontSizes[16] },
-  favoriteActive: { color: colors.danger },
   adMain: { flexDirection: 'row', minHeight: 128 },
   adImage: {
     width: sizes.adImageWidth,
