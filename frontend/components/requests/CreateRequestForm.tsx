@@ -291,6 +291,13 @@ export function CreateRequestForm() {
       if (description.trim().length < 10) return 'التفاصيل يجب أن تكون 10 أحرف على الأقل.';
       return null;
     }
+    if (s === 3) {
+      const min = budgetMin.trim() === '' ? null : Number(budgetMin);
+      const max = budgetMax.trim() === '' ? null : Number(budgetMax);
+      if ((min !== null && !(min >= 0)) || (max !== null && !(max >= 0))) return 'أدخل ميزانية صحيحة.';
+      if (min !== null && max !== null && min > max) return 'الحد الأدنى للميزانية أكبر من الحد الأقصى.';
+      return null;
+    }
     return null;
   }
 
@@ -298,6 +305,11 @@ export function CreateRequestForm() {
     const err = validateStep(step);
     if (err) {
       setStepError(err);
+      if (step === 3) {
+        setFocusTarget(null);
+        setInvalidField(null);
+        return;
+      }
       const target: RequestFormFieldId = step === 1 ? 'req-cat' : title.trim().length < 5 ? 'req-title' : 'req-desc';
       setFocusTarget(target);
       setInvalidField(target);
@@ -655,12 +667,13 @@ export function CreateRequestForm() {
         )}
         <div className="flex-1" />
         {step < 4 ? (
-          <Button type="button" className="min-h-11 min-w-[7rem] gap-1" onClick={goNext}>
+          <Button key="wizard-next" type="button" className="min-h-11 min-w-[7rem] gap-1" onClick={goNext}>
             التالي
             <ChevronLeft className="h-4 w-4" aria-hidden />
           </Button>
         ) : (
           <Button
+            key="wizard-submit"
             type="submit"
             className="min-h-11 min-w-[8rem]"
             disabled={!categoryId || title.trim().length < 5}
