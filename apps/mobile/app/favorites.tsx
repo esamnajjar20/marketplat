@@ -321,31 +321,24 @@ export default function FavoritesScreen() {
     }
     const entityType = activeType === 'ads' ? 'products' : activeType;
     return (
-      <View style={styles.entityRow}>
-        <View style={styles.entityCard}>
-          <CatalogCard
-            title={entityTitle(entityType, item.entity)}
-            subtitle={entityType === 'stores' ? item.entity.description || undefined : item.entity.category?.nameAr || item.entity.category?.name || undefined}
-            meta={entityMeta(entityType, item.entity)}
-            price={entityPrice(entityType, item.entity)}
-            imageUri={entityImage(entityType, item.entity)}
-            glyph={entityType === 'products' ? '◇' : entityType === 'stores' ? '▣' : '✦'}
-            onPress={() => openEntity(item.entityId)}
-          />
-        </View>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={`إزالة ${entityTitle(entityType, item.entity)} من المفضلة`}
-          accessibilityState={{ disabled: busyId === item.entityId || !online }}
-          disabled={busyId === item.entityId || !online}
-          onPress={() => void onRemoveEntity(item)}
-          style={({ pressed }) => [styles.removeButton, pressed && styles.pressed, (busyId === item.entityId || !online) && styles.disabled]}
-        >
-          <Text style={styles.removeText}>{busyId === item.entityId ? 'جارٍ الإزالة…' : 'إزالة'}</Text>
-        </Pressable>
-      </View>
+      <CatalogCard
+        title={entityTitle(entityType, item.entity)}
+        subtitle={entityType === 'stores' ? item.entity.description || undefined : item.entity.category?.nameAr || item.entity.category?.name || undefined}
+        meta={entityMeta(entityType, item.entity)}
+        price={entityPrice(entityType, item.entity)}
+        imageUri={entityImage(entityType, item.entity)}
+        icon={entityType === 'products' ? 'product' : entityType === 'stores' ? 'store' : 'service'}
+        id={item.entityId}
+        isFavorite
+        favoriteBusy={busyId === item.entityId}
+        onPressItem={openEntity}
+        onToggleFavoriteItem={(id) => {
+          const record = item as FavoriteEntityRecord;
+          if (record.entityId === id) void onRemoveEntity(record);
+        }}
+      />
     );
-  }, [activeType, busyId, onRemoveAd, onRemoveEntity, online, openAd, openEntity, styles]);
+  }, [activeType, busyId, onRemoveAd, onRemoveEntity, openAd, openEntity]);
 
   const tabs = useMemo(() => (
     <View style={styles.tabs} accessibilityRole="tablist">
@@ -435,11 +428,6 @@ const createThemeStyles = (colors: ColorPalette) => StyleSheet.create({
   listHeader: { gap: spacing.sm, marginBottom: spacing.md },
   count: { ...typography.caption, color: colors.muted, textAlign: 'right' },
   errorText: { ...typography.caption, color: colors.danger, textAlign: 'right' },
-  entityRow: { gap: spacing.xs },
-  entityCard: { width: '100%' },
-  removeButton: { alignSelf: 'flex-start', minHeight: 40, minWidth: 76, justifyContent: 'center', alignItems: 'center', paddingHorizontal: spacing.md, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.dangerBorder, backgroundColor: colors.dangerSoft },
-  removeText: { ...typography.captionStrong, color: colors.dangerText },
-  disabled: { opacity: 0.55 },
   loadMore: { minHeight: 44, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.border, borderRadius: radius.control, marginTop: spacing.md, backgroundColor: colors.surface },
   loadMoreText: { ...typography.captionStrong, color: colors.brand },
   pressed: { opacity: ux.pressedOpacity },
