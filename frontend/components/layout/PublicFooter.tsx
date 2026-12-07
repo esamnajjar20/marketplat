@@ -15,12 +15,11 @@ const FOOTER_LINKS = {
   ],
   الشركة: [
     { label: 'من نحن', href: ROUTES.about },
-    { label: 'تواصل معنا', href: ROUTES.contact },
+    { label: 'تواصل معنا ودعم', href: ROUTES.contact },
   ],
-  الدعم: [
+  الحساب: [
     { label: 'تسجيل الدخول', href: ROUTES.login },
     { label: 'إنشاء حساب', href: ROUTES.register },
-    { label: 'لوحة التحكم', href: ROUTES.dashboard },
   ],
   قانوني: [
     { label: 'سياسة الخصوصية', href: ROUTES.privacy },

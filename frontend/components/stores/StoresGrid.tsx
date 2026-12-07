@@ -26,6 +26,7 @@ import { useMemo } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { canonicalBrowseSearchParams, getBrowseParam, parseBrowseSearchParams, serializeBrowseSearchParams, SSR_BROWSE_PAGE_SIZE, type BrowseSearchParams } from '@/lib/browseSearchParams';
 import { Skeleton } from '@/components/shared/ui/Skeleton';
+import { arabicCount, AR_STORE } from '@/lib/arabicPlural';
 
 /** GET /stores directory grid. Route filters arrive from the Server Page as props. */
 interface StoresGridProps {
@@ -129,7 +130,7 @@ export function StoresGrid({ initialPage, initialPageUpdatedAt, searchParams: in
       <div className="space-y-4">
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
       <p className="min-w-0 text-sm text-muted-foreground">
-        {total > 0 ? `${total} متجر` : 'لا توجد نتائج'}
+        {total > 0 ? arabicCount(total, AR_STORE) : 'لا توجد نتائج'}
         {search && <> بحثاً عن «<span className="font-medium text-foreground">{search}</span>»</>}
       </p>
       <ListViewToggle value={view} searchParamsString={serializeBrowseSearchParams(searchParams)} />
