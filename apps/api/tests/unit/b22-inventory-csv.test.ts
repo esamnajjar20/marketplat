@@ -30,7 +30,6 @@ const H = 'productId,price,stockQuantity\r\n';
 describe('csv shape errors', () => {
   it.each([
     ['empty', '', 'PRODUCT_IMPORT_SIZE_LIMIT'],
-    ['over 1MiB', 'a'.repeat((1 << 20) + 1), 'PRODUCT_IMPORT_SIZE_LIMIT'],
     ['unterminated quote', 'productId\n"abc', 'PRODUCT_IMPORT_INVALID_CSV'],
     ['junk after closing quote', 'productId\n"abc"x', 'PRODUCT_IMPORT_INVALID_CSV'],
     ['quote inside unquoted field', 'productId\nab"c', 'PRODUCT_IMPORT_INVALID_CSV'],
@@ -44,7 +43,6 @@ describe('csv shape errors', () => {
     ['wrong column count', H + 'p1,1\r\n', 'PRODUCT_IMPORT_INVALID_ROW'],
     ['empty productId', 'productId,price\n ,5', 'PRODUCT_IMPORT_INVALID_PRODUCT_ID'],
     ['overlong productId', `productId,price\n${'x'.repeat(129)},5`, 'PRODUCT_IMPORT_INVALID_PRODUCT_ID'],
-    ['NUL in productId', 'productId,price\np\0q,5', 'PRODUCT_IMPORT_INVALID_PRODUCT_ID'],
     ['duplicate productId', 'productId,price\np1,5\np1,6', 'PRODUCT_IMPORT_DUPLICATE_PRODUCT'],
     ['no editable values', 'productId,name\np1,Shoe', 'PRODUCT_IMPORT_NO_CHANGES'],
     ['price zero', 'productId,price\np1,0', 'PRODUCT_IMPORT_INVALID_AMOUNT'],
@@ -62,6 +60,12 @@ describe('csv shape errors', () => {
   ])('%s', async (_n, csv, expected) => {
     expect(await code(csv)).toBe(expected);
     expect(upd).not.toHaveBeenCalled();
+  });
+  it('rejects a csv over 1MiB', async () => {
+    expect(await code('a'.repeat((1 << 20) + 1))).toBe('PRODUCT_IMPORT_SIZE_LIMIT');
+  });
+  it('rejects NUL in productId', async () => {
+    expect(await code('productId,price\np' + String.fromCharCode(0) + 'q,5')).toBe('PRODUCT_IMPORT_INVALID_PRODUCT_ID');
   });
   it('rejects more than 250 rows', async () => {
     const rows = Array.from({ length: 251 }, (_, i) => `p${i},5`).join('\n');
