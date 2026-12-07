@@ -143,7 +143,7 @@ export function NotificationsPage() {
                 <Bell className="h-4 w-4" aria-hidden />
               </div>
               <div>
-                <h2 className="text-base font-semibold sm:text-lg">الإشعارات</h2>
+                <h2 className="text-base font-semibold sm:text-lg">آخر التنبيهات</h2>
                 <p className="mt-0.5 text-xs text-muted-foreground sm:text-sm">
                   التحديثات والطلبات والرسائل التي تحتاج انتباهك.
                 </p>
