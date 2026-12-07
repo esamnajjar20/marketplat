@@ -1,6 +1,10 @@
 // FIX RATE-LIMIT-PER-USER-01: keyGenerator-based per-user keys +
 // raised caps for NAT-shared IPs (Gaza mobile carriers).
-import baseRateLimit, { MemoryStore, type Options } from 'express-rate-limit';
+import baseRateLimit, {
+  MemoryStore,
+  type Options,
+  type RateLimitRequestHandler,
+} from 'express-rate-limit';
 import { isIP } from 'node:net';
 import type { NextFunction, Request, Response } from 'express';
 import { sendApiError } from '../shared/errors/errorResponse';
@@ -11,7 +15,7 @@ import { ErrorCode } from '../shared/errors/errorCodes';
 // Our keyGenerators already reduce IPv6 to its /64 subnet via normalizeIpForKey
 // (covered by unit tests), so that heuristic is a false positive here. Disable
 // only that one check so startup is not flooded with ~40 console errors.
-const rateLimit = (options: Partial<Options>) =>
+const rateLimit = (options: Partial<Options>): RateLimitRequestHandler =>
   baseRateLimit({
     ...options,
     validate: {
