@@ -68,6 +68,7 @@ function InstallmentRow({
         <div className="relative min-w-0 flex-1">
           <Input
             type="number"
+            inputMode="decimal"
             min="0.01"
             max={remaining}
             value={amount}
