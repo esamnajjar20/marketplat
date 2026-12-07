@@ -81,7 +81,7 @@ async function createNotificationAndDispatch(
   const id = randomUUID();
   const inserted = await tx.$queryRaw<Array<{ id: string }>>`
     INSERT INTO "notifications" ("id", "idempotencyKey", "userId", "type", "title", "body", "data", "createdAt")
-    VALUES (${id}, ${input.idempotencyKey}, ${input.userId}, ${input.type}, ${input.title}, ${input.body},
+    VALUES (${id}, ${input.idempotencyKey}, ${input.userId}, ${input.type}::"NotificationType", ${input.title}, ${input.body},
       ${input.data ? JSON.stringify(input.data) : null}::jsonb, NOW())
     ON CONFLICT ("idempotencyKey") DO NOTHING
     RETURNING "id"
