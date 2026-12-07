@@ -194,7 +194,9 @@ describe('ServiceTypesAdmin dynamic fields', () => {
   it('deletes a field through the row button', async () => {
     const user = setupUser();
     renderIt();
-    await user.click(screen.getByRole('button', { name: 'تعطيل الماركة' }));
+    await user.click(screen.getByRole('button', { name: 'حذف الماركة' }));
+    expect(serviceTypesApi.deleteField).not.toHaveBeenCalled();
+    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'حذف' }));
     await waitFor(() => expect(serviceTypesApi.deleteField).toHaveBeenCalled());
     expect(vi.mocked(serviceTypesApi.deleteField).mock.calls[0][0]).toBe('f1');
     await waitFor(() => expect(toastSuccess).toHaveBeenCalledWith('تم حذف الحقل'));
