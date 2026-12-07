@@ -10,7 +10,10 @@ import { setupUser } from '@/test-support/user-event';
 import type { DisplayMessage } from '@/components/messages/messageTypes';
 
 vi.mock('@/hooks/useLongPress', () => ({
-  useLongPress: () => ({ handlers: {}, consumeFired: () => false }),
+  useLongPress: () => ({
+    handlers: { onPointerDown: () => {}, onPointerMove: () => {}, onPointerUp: () => {}, onPointerCancel: () => {}, onPointerLeave: () => {} },
+    consumeFired: () => false,
+  }),
 }));
 vi.mock('@/lib/copyToClipboard', () => ({ copyToClipboard: vi.fn(async () => true) }));
 vi.mock('@/components/messages/MediaDownloadButton', () => ({
