@@ -14,6 +14,7 @@ import {
   useServiceProvidersDirectory,
   SERVICE_PROVIDERS_DIRECTORY_RADIUS_KM as RADIUS_KM,
 } from '@/hooks/useServiceProvidersDirectory';
+import { arabicCount, AR_PROVIDER } from '@/lib/arabicPlural';
 
 /**
  * Directory for /service-providers — gps → city → general cascade
@@ -71,7 +72,7 @@ export function NearbyServiceProviders() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm-tight font-extrabold text-foreground">
           {(data?.meta?.total ?? items.length) > 0
-            ? `${data?.meta?.total ?? items.length} مقدّم خدمة`
+            ? arabicCount(data?.meta?.total ?? items.length, AR_PROVIDER)
             : 'لا يوجد مقدمو خدمة'}
         </p>
         <LocationSourceBadge source={source} city={city} />

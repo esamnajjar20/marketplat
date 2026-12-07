@@ -21,4 +21,5 @@ export const AR_STORE: ArabicNoun = { one: 'متجر واحد', two: 'متجرا
 export const AR_AD: ArabicNoun = { one: 'إعلان واحد', two: 'إعلانان', few: 'إعلانات', many: 'إعلانًا' };
 export const AR_PRODUCT: ArabicNoun = { one: 'منتج واحد', two: 'منتجان', few: 'منتجات', many: 'منتجًا' };
 export const AR_SERVICE: ArabicNoun = { one: 'خدمة واحدة', two: 'خدمتان', few: 'خدمات', many: 'خدمة' };
+export const AR_PROVIDER: ArabicNoun = { one: 'مقدّم خدمة واحد', two: 'مقدّما خدمة', few: 'مقدّمي خدمة', many: 'مقدّم خدمة' };
 export const AR_RESULT: ArabicNoun = { one: 'نتيجة واحدة', two: 'نتيجتان', few: 'نتائج', many: 'نتيجة' };

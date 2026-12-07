@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { AR_AD, AR_STORE, arabicCount } from '@/lib/arabicPlural';
+import { AR_AD, AR_PROVIDER, AR_STORE, arabicCount } from '@/lib/arabicPlural';
 import { otherCategoryLast } from '@/lib/categoryItems';
 
 describe('arabicCount', () => {
@@ -8,6 +8,7 @@ describe('arabicCount', () => {
     expect(arabicCount(2, AR_STORE)).toBe('متجران');
     expect(arabicCount(5, AR_STORE)).toBe('5 متاجر');
     expect(arabicCount(11, AR_AD)).toBe('11 إعلانًا');
+    expect(arabicCount(2, AR_PROVIDER)).toBe('مقدّما خدمة');
   });
 });
 
