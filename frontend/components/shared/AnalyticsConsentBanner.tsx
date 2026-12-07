@@ -59,12 +59,12 @@ export function AnalyticsConsentBanner() {
       role="dialog"
       aria-label="إعدادات تحليلات الاستخدام"
       data-analytics-consent
-      className="fixed inset-x-3 bottom-[calc(var(--bottom-nav-offset,4.25rem)+0.5rem)] z-[80] mx-auto max-w-2xl rounded-2xl border border-border bg-card p-4 shadow-lg md:bottom-5 sm:inset-x-auto sm:right-5 sm:left-auto"
+      className="fixed inset-x-3 bottom-[calc(var(--bottom-nav-offset,4.25rem)+0.5rem)] z-[80] mx-auto max-w-2xl rounded-2xl border border-border bg-card p-3 shadow-lg sm:p-4 md:bottom-5 sm:inset-x-auto sm:right-5 sm:left-auto"
       dir="rtl"
     >
-      <div className="space-y-3">
+      <div className="space-y-2 sm:space-y-3">
         <div>
-          <h2 className="text-sm font-semibold">تحسين {APP_NAME}</h2>
+          <h2 className="hidden text-sm font-semibold sm:block">تحسين {APP_NAME}</h2>
           {/* LCP-FIX-02: the copy is split into two paragraphs on purpose.
               As a single element it was the largest text block on the home
               page (Lighthouse: 18.7k px^2 vs the h1's 18.5k), so mounting at
@@ -83,18 +83,18 @@ export function AnalyticsConsentBanner() {
             </IntentPrefetchLink>
           </p>
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex gap-2 [&>button]:flex-1 sm:[&>button]:flex-none">
           <button
             type="button"
             onClick={() => { setAnalyticsConsent('granted'); setChoice('granted'); }}
-            className="min-h-10 rounded-xl bg-primary px-4 text-sm font-medium text-primary-foreground"
+            className="min-h-11 rounded-xl bg-primary px-4 text-sm font-medium text-primary-foreground"
           >
             السماح بالتحليلات
           </button>
           <button
             type="button"
             onClick={() => { setAnalyticsConsent('denied'); setChoice('denied'); }}
-            className="min-h-10 rounded-xl border border-border bg-background px-4 text-sm font-medium"
+            className="min-h-11 rounded-xl border border-border bg-background px-4 text-sm font-medium"
           >
             لا شكرًا
           </button>
