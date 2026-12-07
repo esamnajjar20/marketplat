@@ -22,7 +22,7 @@ for (const [label, file, fragments] of checks) {
   if (missing.length) { console.error(`FAIL ${label}: missing ${missing.join(', ')}`); failed++; }
   else console.log(`PASS ${label}`);
 }
-const account = read('app/account.tsx');
+const account = [read('app/account.tsx'), read('src/features/account/account-destinations.ts')].join('\n');
 const sales = read('app/my-sales.tsx');
 for (const [label, content, paths] of [
   ['account hub navigation', account, ['/customers', '/debts', '/installments', '/activity']],

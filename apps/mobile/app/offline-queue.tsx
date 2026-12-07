@@ -15,6 +15,7 @@ import { useAuthSession, useAuthUser } from '@/features/auth/AuthContext';
 import { formatSafeDate } from '@/lib/date-format';
 import { fontSizes, radius, spacing, fontWeights } from '@/theme/tokens';
 import { OUTBOX_MAX_ATTEMPTS } from '@/storage/outbox';
+import { operationLabel, stateLabel, titleFromPayload } from '@/features/ads/outbox-labels';
 import { countUnownedOutboxMutations, discardOutboxMutation, listAllOutboxMutations, retryExhaustedMutation, syncOutboxIfReady, discardMarketplaceRequest, listPendingMarketplaceRequests, retryMarketplaceRequest, type PendingRequestOutboxItem, discardMarketplaceOrder, listPendingMarketplaceOrders, retryMarketplaceOrder, syncNextMarketplaceOrder, type PendingOrderOutboxItem, discardRequestOffer, listPendingRequestOffers, retryRequestOffer, syncNextRequestOffer, type PendingRequestOfferItem, discardOfflineCreate, listOfflineCreates, retryOfflineCreate, syncNextOfflineCreate, type OfflineCreateItem, listChatMessagesForOwner, listChatMediaOutbox, retryChatMedia, discardChatMedia, type ChatMessageOutboxItem, type ChatMediaOutboxItem, type OutboxItem, } from '@/storage/outbox-manager';
 import { acknowledgeFavoriteState, discardFavoriteState, listPendingFavoriteStates, restoreFavoriteStateIfAbsent, writeFavoriteAdIds, type PendingFavoriteState } from '@/features/ads/favorites.store';
 import { fetchFavoriteAdIds, setFavoriteAdState } from '@/features/ads/favorites.api';
@@ -33,36 +34,6 @@ type QueueRow =
 const queueRowKey = (row: QueueRow) => row.key;
 const queueRowType = (row: QueueRow) => row.kind;
 const listContentStyle = { paddingBottom: spacing.xxxl } as const;
-function operationLabel(operation: OutboxItem['operation']): string {
-    if (operation === 'create-ad')
-        return 'إنشاء إعلان';
-    if (operation === 'update-ad')
-        return 'تعديل إعلان';
-    return 'حذف إعلان';
-}
-function stateLabel(item: OutboxItem): string {
-    if (item.state === 'processing')
-        return 'قيد المعالجة';
-    if (item.state === 'pending')
-        return 'بانتظار المزامنة';
-    if (item.state === 'failed') {
-        if (item.attempts >= OUTBOX_MAX_ATTEMPTS)
-            return 'توقفت المحاولات؛ يلزم تدخل';
-        return 'فشلت مؤقتًا — ستُعاد المحاولة';
-    }
-    return item.state;
-}
-function titleFromPayload(item: OutboxItem): string | null {
-    try {
-        const payload = JSON.parse(item.payloadJson) as {
-            title?: unknown;
-        };
-        return typeof payload.title === 'string' && payload.title.trim() ? payload.title.trim() : null;
-    }
-    catch {
-        return null;
-    }
-}
 export default function OfflineQueueScreen() {
     const { colors } = useAppTheme();
     const styles = useMemo(() => createThemeStyles(colors), [colors]);

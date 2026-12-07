@@ -13,7 +13,7 @@ for (const file of required) assert.ok(existsSync(resolve(root, file)), `Missing
 const api = readFileSync(resolve(root, 'src/features/commerce/commerce.api.ts'), 'utf8');
 for (const endpoint of ['/api/v1/stores', '/api/v1/products', '/api/v1/product-categories', '/api/v1/stores/me', '/api/v1/products/me']) assert.ok(api.includes(endpoint), `Missing API contract: ${endpoint}`);
 const explore = readFileSync(resolve(root, 'app/explore.tsx'), 'utf8');
-const account = readFileSync(resolve(root, 'app/account.tsx'), 'utf8');
+const account = [readFileSync(resolve(root, 'app/account.tsx'), 'utf8'), readFileSync(resolve(root, 'src/features/account/account-destinations.ts'), 'utf8')].join('\n');
 for (const route of ["'/stores'", "'/products'"]) assert.ok(explore.includes(route), `Missing explore navigation: ${route}`);
 for (const route of ["'/my-store'", "'/my-products'"]) assert.ok(account.includes(route), `Missing account navigation: ${route}`);
 const editor = readFileSync(resolve(root, 'app/product-editor.tsx'), 'utf8');

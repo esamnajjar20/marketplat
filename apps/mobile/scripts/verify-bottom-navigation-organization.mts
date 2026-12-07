@@ -10,7 +10,7 @@ const layout = read('app/_layout.tsx');
 const nav = read('src/components/BottomNavigation.tsx');
 const policy = read('src/lib/navigation-policy.ts');
 const explore = read('app/explore.tsx');
-const account = read('app/account.tsx');
+const account = [read('app/account.tsx'), read('src/features/account/account-destinations.ts')].join('\n');
 
 assert.match(layout, /<BottomNavigation\s*\/>/, 'Root layout must render the bottom navigation.');
 assert.match(layout, /<Stack[\s\S]*?\/>/, 'Expo Router stack must remain in the root layout.');

@@ -23,7 +23,7 @@ const checks = [
   ['storage sizes are calculated as UTF-8 bytes', /utf8ByteLength/.test(read('src/storage/public-cache.ts')) && /utf8ByteLength/.test(read('src/storage/ad-draft-store.ts')) && /sizeBytes/.test(read('app/storage.tsx'))],
   ['avatar rejects unsupported image types before upload', /normalizePickedImage/.test(read('app/profile.tsx')) && /صيغة الصورة غير مدعومة/.test(read('src/lib/normalize-image-asset.ts')) && /image\/webp/.test(read('src/lib/normalize-image-asset.ts'))],
   ['settings links storage and store management', /href: '\/storage'/.test(settingsSrc) && /href: '\/my-store'/.test(settingsSrc)],
-  ['account hub links to storage', /path: '\/storage'/.test(read('app/account.tsx'))],
+  ['account hub links to storage', /path: '\/storage'/.test([read('app/account.tsx'), read('src/features/account/account-destinations.ts')].join('\n'))],
   ['store management links seller orders and products', /طلبات متجري/.test(read('app/my-store.tsx')) && /my-products/.test(read('app/my-store.tsx'))],
 ];
 let failed = 0;

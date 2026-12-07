@@ -12,9 +12,9 @@ const nav = read('src/components/BottomNavigation.tsx');
 const policy = read('src/lib/navigation-policy.ts');
 const shell = read('src/components/ui/PageShell.tsx');
 const frame = read('src/components/ui/ScreenFrame.tsx');
-const home = read('app/index.tsx');
+const home = (await Promise.all([read('app/index.tsx'), read('src/features/discovery/HomeScreenParts.tsx')])).join('\n');
 const explore = read('app/explore.tsx');
-const account = read('app/account.tsx');
+const account = (await Promise.all([read('app/account.tsx'), read('src/features/account/account-destinations.ts')])).join('\n');
 const layout = read('app/_layout.tsx');
 
 // Global navigation must be present, accessible, and limited to the five primary destinations.
