@@ -15,8 +15,14 @@ export function InstallmentForm({ due, onChange }: { due: number; onChange: (v: 
   const rows = useMemo(() => baseTime === null ? [] : Array.from({ length: n }, (_, i) => ({ installmentNo: i + 1, amount: Math.round((due / n) * 100) / 100, dueDate: new Date(baseTime + (i + 1) * Number(months || 1) * 30 * 86400000).toISOString() })), [baseTime, due, n, months]);
   return <div className="space-y-3 rounded-xl border p-3">
     <div className="grid grid-cols-2 gap-2">
-      <Input type="number" min="1" max="60" value={count} onChange={e => setCount(e.target.value)} placeholder="عدد الأقساط" />
-      <Input type="number" min="1" value={months} onChange={e => setMonths(e.target.value)} placeholder="كل كم شهر" />
+      <label className="space-y-1 text-xs text-muted-foreground">
+        <span>عدد الأقساط</span>
+        <Input type="number" min="1" max="60" value={count} onChange={e => setCount(e.target.value)} placeholder="عدد الأقساط" />
+      </label>
+      <label className="space-y-1 text-xs text-muted-foreground">
+        <span>كل كم شهر</span>
+        <Input type="number" min="1" value={months} onChange={e => setMonths(e.target.value)} placeholder="كل كم شهر" />
+      </label>
     </div>
     <div className="max-h-40 space-y-1 overflow-auto text-xs">
       {baseTime === null ? <p className="text-muted-foreground">جارٍ تجهيز جدول الأقساط…</p> : rows.map(r => <div key={r.installmentNo} className="flex justify-between rounded bg-muted/40 px-2 py-1">

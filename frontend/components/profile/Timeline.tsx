@@ -223,7 +223,7 @@ export function Timeline() {
       ) : (data?.items.length ?? 0) === 0 ? (
         <EmptyState
           icon={<History className="h-10 w-10" />}
-          title="لا يوجد نشاط بعد"
+          title={q.trim() ? "لا توجد نتائج" : "لا يوجد نشاط بعد"}
           description={
             q.trim()
               ? 'لم يتم العثور على نشاط مطابق لبحثك'

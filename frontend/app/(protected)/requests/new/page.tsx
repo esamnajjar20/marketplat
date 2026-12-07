@@ -55,7 +55,7 @@ export default function NewRequestPage() {
       <div>
         <IntentPrefetchLink
           href={ROUTES.requests}
-          className="inline-flex min-h-10 items-center gap-1 rounded-lg px-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2" prefetch={false}
+          className="inline-flex min-h-11 items-center gap-1 sm:min-h-10 rounded-lg px-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2" prefetch={false}
         >
           <ArrowRight className="h-4 w-4" aria-hidden />
           سوق الطلبات

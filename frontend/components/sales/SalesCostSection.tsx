@@ -51,7 +51,7 @@ export function SalesCostSection() {
               <p className="mt-1 text-sm leading-6 text-muted-foreground">حدد تكلفة المنتج مرة واحدة. عند تسجيل أي بيع للمنتج، تُحفظ هذه التكلفة تلقائيًا مع البيع.</p>
             </div>
           </div>
-          <label className="flex shrink-0 cursor-pointer items-center gap-2 text-sm font-medium">
+          <label className="flex min-w-11 shrink-0 cursor-pointer items-center justify-center gap-2 text-sm font-medium sm:min-w-0">
             <input type="checkbox" className="h-4 w-4 accent-primary" checked={enabled} disabled={settings.isLoading || updateSettings.isPending} onChange={(e) => updateSettings.mutate(e.target.checked)} />
             <span className="hidden sm:inline">تفعيل الميزة</span>
           </label>

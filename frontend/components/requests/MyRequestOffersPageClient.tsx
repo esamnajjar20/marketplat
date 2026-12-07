@@ -35,7 +35,7 @@ function MyRequestOffersContent() {
           <h1 className="text-xl font-bold tracking-tight">عروضي</h1>
           <p className="text-sm text-muted-foreground">العروض التي قدّمتها على طلبات السوق</p>
         </div>
-        <Button variant="outline" size="sm" asChild>
+        <Button variant="outline" size="sm" className="min-h-11 sm:min-h-9" asChild>
           <IntentPrefetchLink href={ROUTES.requests} prefetch={false}>سوق الطلبات</IntentPrefetchLink>
         </Button>
       </div>

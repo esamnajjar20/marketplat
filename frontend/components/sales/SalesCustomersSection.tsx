@@ -69,7 +69,7 @@ export function SalesCustomersSection() {
       ) : items.length === 0 ? (
         <div className="rounded-2xl border border-dashed p-12 text-center text-muted-foreground">
           <Users className="mx-auto h-9 w-9" />
-          <p className="mt-3">لا يوجد عملاء بعد.</p>
+          <p className="mt-3">{q.trim() ? "لا يوجد عملاء يطابقون بحثك." : "لا يوجد عملاء بعد."}</p>
         </div>
       ) : (
         <div className="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-3 sm:gap-3">

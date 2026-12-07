@@ -93,7 +93,7 @@ const SheetContent = React.forwardRef<
             "this is a modal". */}
         <div className="mx-auto mt-2 h-1 w-12 shrink-0 rounded-full bg-muted" aria-hidden="true" />
         {children}
-        <DialogPrimitive.Close className="absolute end-4 top-4 rounded-sm opacity-70 ring-offset-background transition-opacity hover:opacity-100 focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:pointer-events-none data-[state=open]:bg-muted data-[state=open]:text-muted-foreground">
+        <DialogPrimitive.Close className="absolute end-2 top-2 inline-flex h-11 w-11 items-center justify-center rounded-sm opacity-70 sm:end-3 sm:top-3 sm:h-8 sm:w-8 ring-offset-background transition-opacity hover:opacity-100 focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:pointer-events-none data-[state=open]:bg-muted data-[state=open]:text-muted-foreground">
           <X className="h-4 w-4" />
           <span className="sr-only">إغلاق</span>
         </DialogPrimitive.Close>

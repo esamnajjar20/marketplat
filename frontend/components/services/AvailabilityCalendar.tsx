@@ -47,10 +47,11 @@ export function AvailabilityCalendar({ providerId, onSelectRange, className }: P
         <CalendarDays className="h-4 w-4 text-muted-foreground shrink-0" />
         <input
           type="date"
+          aria-label="اختر التاريخ"
           value={date}
           min={today}
           onChange={(e) => setDate(e.target.value)}
-          className="rounded-md border border-input bg-transparent px-3 py-1.5 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+          className="min-w-0 flex-1 rounded-md border border-input bg-transparent px-3 py-1.5 text-sm shadow-sm sm:flex-none focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
         />
       </div>
 

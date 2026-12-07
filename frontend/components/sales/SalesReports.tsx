@@ -22,19 +22,22 @@ export function SalesReports() {
   const [to, setTo] = useState('');
   const [status, setStatus] = useState<SalePaymentStatus | ''>('');
   const [isExporting, setIsExporting] = useState(false);
+  // A start date after the end date is rejected by the server and used to
+  // surface as "failed to load". Catch it before the request is made.
+  const rangeInvalid = Boolean(from && to && from > to);
   const filters = useMemo(
     () => ({
-      from: from || undefined,
-      to: to ? `${to}T23:59:59.999` : undefined,
+      from: !rangeInvalid && from ? from : undefined,
+      to: !rangeInvalid && to ? `${to}T23:59:59.999` : undefined,
       status: status || undefined,
     }),
-    [from, to, status]
+    [from, to, status, rangeInvalid]
   );
   const params = useMemo(() => ({ ...filters, limit: REPORT_PREVIEW_LIMIT }), [filters]);
   const { data, isLoading, isError } = useSalesReport(params);
 
   const download = async () => {
-    if (!data || isExporting) return;
+    if (!data || isExporting || rangeInvalid) return;
     setIsExporting(true);
     try {
       const response = await salesApi.exportReportCsv({ ...filters, limit: REPORT_EXPORT_LIMIT });
@@ -58,14 +61,14 @@ export function SalesReports() {
 
   return (
     <section className="space-y-4" dir="rtl">
-      <div className="print:hidden flex flex-wrap items-end gap-3 rounded-xl border bg-card p-4">
+      <div className="print:hidden grid grid-cols-2 items-end gap-3 rounded-xl border bg-card p-4 sm:flex sm:flex-wrap">
         <label className="text-sm">
           من
           <input
             type="date"
             value={from}
             onChange={event => setFrom(event.target.value)}
-            className="mt-1 block rounded-lg border bg-background px-3 py-2"
+            className="mt-1 block w-full rounded-lg border bg-background px-3 py-2 sm:w-auto"
           />
         </label>
         <label className="text-sm">
@@ -74,15 +77,15 @@ export function SalesReports() {
             type="date"
             value={to}
             onChange={event => setTo(event.target.value)}
-            className="mt-1 block rounded-lg border bg-background px-3 py-2"
+            className="mt-1 block w-full rounded-lg border bg-background px-3 py-2 sm:w-auto"
           />
         </label>
-        <label className="text-sm">
+        <label className="col-span-2 text-sm sm:col-span-1">
           الحالة
           <select
             value={status}
             onChange={event => setStatus(event.target.value as SalePaymentStatus | '')}
-            className="mt-1 block rounded-lg border bg-background px-3 py-2"
+            className="mt-1 block w-full rounded-lg border bg-background px-3 py-2 sm:w-auto"
           >
             <option value="">الكل</option>
             <option value="PAID">مدفوع</option>
@@ -91,18 +94,22 @@ export function SalesReports() {
             <option value="OVERDUE">متأخر</option>
           </select>
         </label>
-        <div className="ms-auto flex gap-2">
+        <div className="col-span-2 flex gap-2 sm:ms-auto [&>button]:flex-1 sm:[&>button]:flex-none">
           <Button variant="outline" onClick={() => window.print()}>
             <Printer className="ms-2 h-4 w-4" /> PDF / طباعة
           </Button>
-          <Button onClick={download} disabled={!data || isExporting}>
+          <Button onClick={download} disabled={!data || isExporting || rangeInvalid}>
             <Download className="h-4 w-4" />
             {isExporting ? 'جارٍ التصدير...' : 'CSV'}
           </Button>
         </div>
       </div>
 
-      {isLoading ? (
+      {rangeInvalid ? (
+        <div role="alert" className="rounded-xl border border-destructive/40 bg-destructive/5 p-4 text-center text-sm text-destructive">
+          تاريخ البداية يجب أن يكون قبل تاريخ النهاية.
+        </div>
+      ) : isLoading ? (
         <div className="h-64 loading-pulse rounded-xl border bg-muted/40" />
       ) : isError ? (
         <div className="rounded-xl border p-6 text-center text-destructive">

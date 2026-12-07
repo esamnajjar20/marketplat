@@ -295,6 +295,12 @@
     min-block-size: var(--touch-target);
   }
 
+  /* Rows that wrap a bare checkbox or radio use the whole label as the hit
+     area. The label must already be a flex row; inline labels are untouched. */
+  :where(label.flex, label.inline-flex):has(> input[type="checkbox"], > input[type="radio"]) {
+    min-block-size: var(--touch-target);
+  }
+
   /* Icon-only actions are easy to miss; named controls get a square target. */
   :where(button[aria-label], a[aria-label], [role="button"][aria-label]) {
     min-inline-size: var(--touch-target);

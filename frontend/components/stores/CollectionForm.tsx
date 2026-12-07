@@ -65,8 +65,17 @@ export function CollectionForm({ open, onOpenChange, collection }: Props) {
     }
   }, [open, collection]);
 
+  // Submit stays disabled until the name is valid, so show the hint live.
+  function liveError(field: keyof Errors): string | undefined {
+    if (field === 'name' && values.name && values.name.trim().length < 2) return 'اسم المجموعة قصير جداً';
+    if (field === 'imageUrl' && values.imageUrl.trim() && !/^https?:\/\//.test(values.imageUrl.trim())) {
+      return 'أدخل رابط صورة صحيح (يبدأ بـ http:// أو https://)';
+    }
+    return undefined;
+  }
+
   function fieldError(field: keyof Errors): string | undefined {
-    return errors[field] ?? serverErrors?.[field]?.[0];
+    return errors[field] ?? serverErrors?.[field]?.[0] ?? liveError(field);
   }
 
   function set<K extends keyof Values>(key: K, val: Values[K]) {
