@@ -10,7 +10,7 @@ const checks = [
   ['product contact starts an authenticated conversation', detail.includes('startConversationWithUser') && detail.includes('accessToken')],
   ['product contact preserves product context', /startConversationWithUser\(sellerUserId, accessToken, \{\s*type: 'product',\s*id: item\.id\s*\}/.test(detail)],
   ['successful contact navigates to the conversation', /pathname: '\/messages\/\[id\]'[\s\S]*?params: \{ id: conversation\.id \}/.test(detail)],
-  ['guest can discover contact and return to the product after sign-in', detail.includes('const canMessage = !!sellerUserId && sellerUserId !== user?.id') && /pathname: '\/login'[\s\S]*?redirect: `\/products\/\$\{encodeURIComponent\(item\.id\)\}`/.test(detail)],
+  ['guest can discover contact and return to the product after sign-in', detail.includes('const canMessage = !!sellerUserId && !isOwner') && /pathname: '\/login'[\s\S]*?redirect: `\/products\/\$\{encodeURIComponent\(item\.id\)\}`/.test(detail)],
   ['messaging API uses supported userId and context fields', api.includes('JSON.stringify({ userId, ...(context ? { context } : {}) })')],
   ['product response type exposes store seller user id', /store\?: \{[\s\S]*?sellerProfile\?: \{ userId\?: string;/.test(commerce)],
 ];

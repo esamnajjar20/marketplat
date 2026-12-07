@@ -1,4 +1,5 @@
 import { AppText as Text } from '@/components/ui/AppText';
+import { AppIcon } from '@/components/Icons';
 import { AccessiblePressable as Pressable } from '@/components/AccessiblePressable';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { pushOnce } from '@/lib/navigation';
@@ -11,10 +12,11 @@ import { COPY } from '@/lib/copy';
 
 type CheckStatus = 'loading' | 'ready' | 'error';
 
-export function FavoriteButton({ entityType, entityId, label = 'المفضلة' }: {
+export function FavoriteButton({ entityType, entityId, label = 'المفضلة', iconOnly = false }: {
   entityType: FavoriteEntityType;
   entityId: string;
   label?: string;
+  iconOnly?: boolean;
 }) {
   const { accessToken, csrfToken } = useAuthSession();
   const { colors } = useAppTheme();
@@ -87,6 +89,29 @@ export function FavoriteButton({ entityType, entityId, label = 'المفضلة' 
       : favorite
         ? `إزالة ${label} من المفضلة`
         : `إضافة ${label} إلى المفضلة`;
+
+  if (iconOnly) {
+    return (
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={buttonLabel}
+        accessibilityState={{ selected: favorite, disabled }}
+        disabled={disabled}
+        onPress={() => void toggle()}
+        style={{
+          minWidth: sizes.touchTarget,
+          minHeight: sizes.touchTarget,
+          borderRadius: radius.pill,
+          backgroundColor: colors.brandSoft,
+          alignItems: 'center',
+          justifyContent: 'center',
+          opacity: disabled ? 0.7 : 1,
+        }}
+      >
+        <AppIcon name={favorite ? 'favoriteActive' : 'favorite'} size={22} color={colors.brandOnSoft} />
+      </Pressable>
+    );
+  }
 
   return (
     <Pressable
