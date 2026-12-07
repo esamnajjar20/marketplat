@@ -338,6 +338,20 @@ describe('followsService read paths', () => {
     expect(result.items).toHaveLength(0);
   });
 
+  it('getFollowers returns an active follower even though the target maps are empty', async () => {
+    repo.listFollowers.mockResolvedValue({
+      items: [
+        { id: 'f1', followerId: 'u7', targetType: FollowTargetType.USER, targetId: 'u2', createdAt: new Date() },
+      ],
+      total: 1,
+    });
+    user.findMany.mockResolvedValue([{ id: 'u7', name: 'Follower', avatarUrl: null, sellerProfile: null }]);
+    const result = await followsService.getFollowers(FollowTargetType.USER, 'u2', 1, 20);
+    expect(result.items).toHaveLength(1);
+    expect(result.items[0]).toMatchObject({ followerId: 'u7', follower: { id: 'u7' } });
+    expect(result.meta).toMatchObject({ total: 1 });
+  });
+
   it('getUserFollowers lets users list their own followers despite the self-follow rule', async () => {
     user.findUnique.mockResolvedValue(activeUser({ id: 'u2' }));
     repo.listFollowers.mockResolvedValue({ items: [], total: 0 });

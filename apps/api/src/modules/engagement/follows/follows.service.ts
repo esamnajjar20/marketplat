@@ -207,7 +207,11 @@ const hydrateFollowItems = async (
             : (categoryMap.get(item.targetId) ?? null),
       follower: mode === 'followers' ? (userMap.get(item.followerId) ?? null) : undefined,
     }))
-    .filter(item => item.target !== null && (mode !== 'followers' || item.follower !== null));
+    // In followers mode every row points at the same target the caller already
+    // owns, so the target lookup maps are never filled; only the follower
+    // (the row's visible side) must resolve. Requiring a non-null target here
+    // dropped every follower and returned an empty list with a non-zero total.
+    .filter(item => (mode === 'followers' ? item.follower !== null : item.target !== null));
 };
 
 export const followsService = {
