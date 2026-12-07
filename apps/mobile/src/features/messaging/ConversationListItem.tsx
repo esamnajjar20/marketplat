@@ -4,6 +4,7 @@ import { memo, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import type { ConversationItem } from '@/features/messaging/messaging.api';
 import { Avatar } from '@/components/ui/Avatar';
+import { AppIcon } from '@/components/Icons';
 import { isAllowedMediaUrl } from '@/lib/safe-media-url';
 import { fontSizes, elevation, radius, sizes, spacing, typography, ux, type ColorPalette, fontWeights } from '@/theme/tokens';
 import { useAppTheme } from '@/theme/ThemeProvider';
@@ -93,10 +94,18 @@ function ConversationListItemView({
         <View style={styles.cardTop}>
           <Text style={[styles.name, unread > 0 && styles.nameUnread]} numberOfLines={1}>
             {name}
-            {pinned ? ' · مثبتة' : ''}
-            {muted ? ' · مكتومة' : ''}
           </Text>
           <View style={styles.cardMeta}>
+            {pinned ? (
+              <View style={styles.flagChip}>
+                <Text style={styles.flagChipText}>مثبتة</Text>
+              </View>
+            ) : null}
+            {muted ? (
+              <View style={[styles.flagChip, styles.flagChipMuted]}>
+                <Text style={[styles.flagChipText, styles.flagChipTextMuted]}>مكتومة</Text>
+              </View>
+            ) : null}
             {timeLabel ? <Text style={styles.time} numberOfLines={1}>{timeLabel}</Text> : null}
             {unread > 0 ? (
               <View style={styles.badge} accessibilityLabel={`${unread} رسائل غير مقروءة`}>
@@ -109,9 +118,12 @@ function ConversationListItemView({
           {getConversationPreview(item)}
         </Text>
         {contextTitle ? (
-          <Text style={styles.adHint} numberOfLines={1}>
-            {contextTitle}
-          </Text>
+          <View style={styles.adHintRow}>
+            <AppIcon name="tag" size={12} color={colors.brand} />
+            <Text style={styles.adHint} numberOfLines={1}>
+              {contextTitle}
+            </Text>
+          </View>
         ) : null}
       </View>
     </Pressable>
@@ -123,7 +135,7 @@ function ConversationListItemView({
         onPress={() => setActionsOpen(value => !value)}
         style={({ pressed }) => [styles.menuButton, pressed && styles.pressed]}
       >
-        <Text style={styles.menuButtonText}>⋯</Text>
+        <AppIcon name="more" size={20} color={colors.muted} />
       </Pressable>
     ) : null}
     </View>
@@ -251,10 +263,32 @@ function createStyles(colors: ColorPalette) {
     color: colors.inkSecondary ?? colors.ink,
     fontWeight: fontWeights.medium,
   },
+  adHintRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+  },
   adHint: {
     ...typography.overline,
     color: colors.brand,
     textAlign: 'right',
+    flexShrink: 1,
+  },
+  flagChip: {
+    backgroundColor: colors.brandSoft,
+    borderRadius: radius.pill,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 1,
+  },
+  flagChipMuted: {
+    backgroundColor: colors.canvasElevated,
+  },
+  flagChipText: {
+    ...typography.caption,
+    color: colors.brandOnSoft,
+  },
+  flagChipTextMuted: {
+    color: colors.muted,
   },
   badge: {
     minWidth: 22,
@@ -277,11 +311,6 @@ function createStyles(colors: ColorPalette) {
     justifyContent: 'center',
     marginEnd: spacing.xs,
     borderRadius: radius.md,
-  },
-  menuButtonText: {
-    color: colors.muted,
-    fontSize: fontSizes[22],
-    fontWeight: fontWeights.bold,
   },
   actions: {
     flexDirection: 'row',
