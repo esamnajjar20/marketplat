@@ -76,7 +76,7 @@ describe('removeMessageReaction', () => {
 describe('start / list / messages / send', () => {
   it('startConversation picks adId, serviceRequestId, or user', async () => {
     S.startFromAd.mockResolvedValue({ k: 'ad' }); S.startFromServiceRequest.mockResolvedValue({ k: 'sr' }); S.startFromUser.mockResolvedValue({ k: 'u' });
-    let r = await run(c.startConversation, { user, body: { adId: 'a1' } });
+    const r = await run(c.startConversation, { user, body: { adId: 'a1' } });
     expect(S.startFromAd).toHaveBeenCalledWith('u1', 'a1'); expect(r.res.status).toHaveBeenCalledWith(201);
     await run(c.startConversation, { user, body: { serviceRequestId: 's1' } });
     expect(S.startFromServiceRequest).toHaveBeenCalledWith('u1', 's1');
@@ -212,11 +212,11 @@ describe('getMediaAsset', () => {
     expect(res.write).toHaveBeenCalledTimes(1); expect(res.end).toHaveBeenCalled();
   });
   it('files are attachments with an RFC5987-encoded sanitized name', async () => {
-    S.getMediaAsset.mockResolvedValue(asset({ mimeType: 'application/pdf', fileName: 'a/b"c(1)\d.pdf' }));
+    S.getMediaAsset.mockResolvedValue(asset({ mimeType: 'application/pdf', fileName: 'a/b"c(1)d.pdf' }));
     const { res } = await go({ ...P, kind: 'file' });
     const cd = res.setHeader.mock.calls.find((x: any) => x[0] === 'Content-Disposition')[1];
     expect(cd).toMatch(/^attachment; filename="download"; filename\*=UTF-8''/);
-    expect(cd).not.toMatch(/[\/"]c|\u0001/);
+    expect(cd).not.toMatch(/[/"]c|\u0001/);
     expect(cd).toContain('%28'); expect(cd).toContain('%29');
   });
   it('missing file name falls back to message id; long names truncated to 180', async () => {

@@ -8,7 +8,7 @@ const sendErr = sendApiError as jest.Mock;
 const mkRes = () => { const r: any = { setHeader: jest.fn(), status: jest.fn(() => r), json: jest.fn(() => r) }; return r; };
 const call = async (router: any, requests: unknown) => {
   const res = mkRes();
-  await createReadBatchHandler(router)({ body: { requests }, headers: {} } as any, res, jest.fn());
+  await Promise.resolve(createReadBatchHandler(router)({ body: { requests }, headers: {} } as any, res, jest.fn()));
   return res;
 };
 // Stub calls next() after responding (as the existing suite does): the production capture stub only resolves via next().
@@ -23,7 +23,7 @@ describe('envelope validation', () => {
   });
   it('missing body is a 400 too', async () => {
     const res = mkRes();
-    await createReadBatchHandler(fakeRouter(jest.fn()))({ headers: {} } as any, res, jest.fn());
+    await Promise.resolve(createReadBatchHandler(fakeRouter(jest.fn()))({ headers: {} } as any, res, jest.fn()));
     expect(sendErr).toHaveBeenCalled();
   });
   it.each([
@@ -70,7 +70,7 @@ describe('sub-request construction', () => {
     let seen: any;
     const router = fakeRouter((q, res) => { seen = q; res.json({}); });
     const parent: any = { body: { requests: [{ id: 'a', url: '/ads?x=1&y=2', params: { z: 3, arr: ['p', 'q'], skip: undefined, nul: null } }] }, method: 'POST', headers: { authorization: 'Bearer t' } };
-    await createReadBatchHandler(router)(parent, mkRes(), jest.fn());
+    await Promise.resolve(createReadBatchHandler(router)(parent, mkRes(), jest.fn()));
     expect(seen.method).toBe('GET');
     expect(seen.body).toEqual({});
     expect(seen.baseUrl).toBe('');

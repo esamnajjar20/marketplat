@@ -160,7 +160,7 @@ describe('createdAt fallbacks', () => {
   });
   it('stores and providers fall back (with and without city)', async () => {
     R.getStoreRecommendations.mockRejectedValue(new Error('x')); R.getServiceProviderRecommendations.mockRejectedValue(new Error('x'));
-    let f = await svc.getHomeFeed({ city: 'غزة' }, undefined, null);
+    const f = await svc.getHomeFeed({ city: 'غزة' }, undefined, null);
     expect(storesService.getStores).toHaveBeenCalledWith({ limit: 6, city: 'غزة' });
     expect(serviceProvidersService.getServiceProviders).toHaveBeenCalledWith({ limit: 6, city: 'غزة' });
     expect(f.rails.stores.items).toEqual(items('fst', 2)); expect(f.rails.providers.items).toEqual(items('fpr', 2));
