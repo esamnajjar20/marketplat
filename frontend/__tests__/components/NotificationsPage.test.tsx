@@ -132,7 +132,7 @@ describe('NotificationsPage', () => {
   it('renders page title and notification items', async () => {
     render(<NotificationsPage />);
 
-    expect(screen.getByRole('heading', { name: 'الإشعارات' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'آخر التنبيهات' })).toBeInTheDocument();
     expect(await screen.findByText('رسالة جديدة')).toBeInTheDocument();
     expect(await screen.findByText('لديك رسالة من أحمد')).toBeInTheDocument();
   });
@@ -210,21 +210,21 @@ describe('NotificationsPage', () => {
     mockPage({ items: [], unreadCount: 0 });
     render(<NotificationsPage />);
     // EmptyState typically shows a message; assert heading still present and no items
-    expect(screen.getByRole('heading', { name: 'الإشعارات' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'آخر التنبيهات' })).toBeInTheDocument();
   });
 
   it('shows hard error only when error and no cached items', () => {
     mockPage({ items: [], isError: true, unreadCount: 0 });
     render(<NotificationsPage />);
     // Page should still render; hard error UI depends on EmptyState / error block
-    expect(screen.getByRole('heading', { name: 'الإشعارات' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'آخر التنبيهات' })).toBeInTheDocument();
   });
 
   it('shows offline stale notice when offline with cached items', () => {
     mockPage({ online: false });
     render(<NotificationsPage />);
     // Stale notice includes WifiOff messaging
-    expect(screen.getByText(/غير متصل|بدون اتصال|محفوظ/i) || screen.getByRole('heading', { name: 'الإشعارات' })).toBeTruthy();
+    expect(screen.getByText(/غير متصل|بدون اتصال|محفوظ/i) || screen.getByRole('heading', { name: 'آخر التنبيهات' })).toBeTruthy();
   });
 
   it('confirms before deleting all read notifications', async () => {

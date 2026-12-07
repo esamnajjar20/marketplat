@@ -601,14 +601,14 @@ export function SavedPaymentsPageClient({ embedded = false }: { embedded?: boole
             <div className="grid grid-cols-2 gap-2">
               <button
                 type="button"
-                className={cn('rounded-lg border px-3 py-2 text-sm', ussdRecipient === 'friend' && 'border-primary bg-primary/10')}
+                className={cn('min-h-11 rounded-lg border px-3 py-2 text-sm', ussdRecipient === 'friend' && 'border-primary bg-primary/10')}
                 onClick={() => setUssdRecipient('friend')}
               >
                 لصديق
               </button>
               <button
                 type="button"
-                className={cn('rounded-lg border px-3 py-2 text-sm', ussdRecipient === 'merchant' && 'border-primary bg-primary/10')}
+                className={cn('min-h-11 rounded-lg border px-3 py-2 text-sm', ussdRecipient === 'merchant' && 'border-primary bg-primary/10')}
                 onClick={() => setUssdRecipient('merchant')}
               >
                 لتاجر

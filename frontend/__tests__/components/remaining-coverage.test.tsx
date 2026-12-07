@@ -168,7 +168,7 @@ describe('PublicFooter', () => {
     render(<PublicFooter />);
     expect(screen.getByText(/المكان الموثوق للبيع والشراء/)).toBeInTheDocument();
     expect(screen.getByText('الشركة')).toBeInTheDocument();
-    expect(screen.getByText('الدعم')).toBeInTheDocument();
+    expect(screen.getByText('اكتشف')).toBeInTheDocument();
     expect(screen.getByText('قانوني')).toBeInTheDocument();
   });
 });

@@ -81,7 +81,7 @@ function TabBody({ tab }: { tab: MyServicesTab }) {
       return (
         <div className="space-y-4">
           <div>
-            <h1 className="text-xl font-extrabold">الطلبات الواردة</h1>
+            <h2 className="text-xl font-extrabold">الطلبات الواردة</h2>
             <p className="mt-1 text-sm text-muted-foreground">راجع الطلبات الجديدة واتخذ الإجراء المناسب لكل طلب.</p>
           </div>
           <Suspense fallback={<SuspenseFallback />}>
@@ -93,7 +93,7 @@ function TabBody({ tab }: { tab: MyServicesTab }) {
       return (
         <div className="space-y-4">
           <div>
-            <h1 className="text-xl font-extrabold">مواعيدي</h1>
+            <h2 className="text-xl font-extrabold">مواعيدي</h2>
             <p className="mt-1 text-sm text-muted-foreground">تابع جدولك ومواعيد الخدمات المرتبطة بطلباتك.</p>
           </div>
           <Suspense fallback={<SuspenseFallback />}>
@@ -106,7 +106,7 @@ function TabBody({ tab }: { tab: MyServicesTab }) {
         <div className="space-y-4">
           <div className="flex items-center justify-between gap-2 flex-wrap">
             <div>
-              <h1 className="text-xl font-extrabold">إحصائيات مقدم الخدمة</h1>
+              <h2 className="text-xl font-extrabold">إحصائيات مقدم الخدمة</h2>
               <p className="mt-1 text-sm text-muted-foreground">مؤشرات تساعدك على فهم أداء خدماتك واتخاذ قرارات أفضل.</p>
             </div>
             <Button size="sm" asChild className="gap-1.5 font-semibold">

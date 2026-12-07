@@ -159,15 +159,12 @@ export function ServiceListingDetail({ listing, action }: Props) {
             </div>
           )}
 
-          <DetailSafetyTips />
+          <DetailSafetyTips variant="service" />
 
           {/* CTA + Provider — mobile (desktop has sidebar) */}
           <div className="space-y-3 md:hidden">
-            {action ? (
-              <div className={DETAIL_PANEL_PADDED}>
-                {action}
-              </div>
-            ) : null}
+            {/* The primary action lives in the sticky bar below on mobile; a second
+                inline copy rendered the same button twice on screen. */}
             <div>
               <h2 className={cn(DETAIL_SECTION_TITLE, 'mb-2')}>مقدم الخدمة</h2>
               <ProviderContactCard listing={listing} />

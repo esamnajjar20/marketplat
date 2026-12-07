@@ -21,6 +21,8 @@
 import { Suspense, useEffect, useRef, useState } from 'react';
 import IntentPrefetchLink from '@/components/navigation/IntentPrefetchLink';
 import { useSearchParams } from 'next/navigation';
+import { useResendVerification } from '@/hooks/mutations/useAuthMutations';
+import { useAuthStore, selectIsAuthenticated } from '@/store/auth.store';
 import { CheckCircle2, Mail, XCircle } from 'lucide-react';
 import { authApi } from '@/api/auth.api';
 import { ROUTES, APP_NAME } from '@/lib/constants';
@@ -35,6 +37,53 @@ type State =
   | { kind: 'verifying' }
   | { kind: 'success' }
   | { kind: 'error'; message: string };
+
+const RESEND_COOLDOWN_SECONDS = 60;
+
+/**
+ * "Resend the email" action. POST /auth/resend-verification needs a session
+ * (and is rate limited to 3/hour on the backend), so signed-out visitors get
+ * a sign-in link instead. A 60s local cooldown stops accidental double taps.
+ */
+function ResendVerification() {
+  const isAuthenticated = useAuthStore(selectIsAuthenticated);
+  const resend = useResendVerification();
+  const [secondsLeft, setSecondsLeft] = useState(0);
+
+  useEffect(() => {
+    if (secondsLeft <= 0) return;
+    const id = setTimeout(() => setSecondsLeft((s) => s - 1), 1000);
+    return () => clearTimeout(id);
+  }, [secondsLeft]);
+
+  if (!isAuthenticated) {
+    return (
+      <p className="text-xs text-muted-foreground">
+        لم يصلك البريد؟{' '}
+        <IntentPrefetchLink href={ROUTES.login} prefetch={false} className="font-bold text-primary hover:underline">
+          سجّل الدخول
+        </IntentPrefetchLink>{' '}
+        لإعادة إرساله.
+      </p>
+    );
+  }
+
+  return (
+    <div className="space-y-1">
+      <Button
+        type="button"
+        variant="outline"
+        className="h-11 w-full rounded-2xl border-border font-bold"
+        disabled={resend.isPending || secondsLeft > 0}
+        loading={resend.isPending}
+        onClick={() => resend.mutate(undefined, { onSuccess: () => setSecondsLeft(RESEND_COOLDOWN_SECONDS) })}
+      >
+        {secondsLeft > 0 ? `إعادة الإرسال بعد ${secondsLeft} ث` : 'لم يصلني البريد، أعد الإرسال'}
+      </Button>
+      <p className="text-2xs text-muted-foreground">تحقق أيضًا من مجلد الرسائل غير المرغوب فيها (Spam).</p>
+    </div>
+  );
+}
 
 function VerifyEmailInner() {
   const sp = useSearchParams();
@@ -67,6 +116,7 @@ function VerifyEmailInner() {
           <p className="text-sm-tight leading-relaxed text-muted-foreground">
             افتح الرابط الذي أرسلناه إلى بريدك الإلكتروني لتأكيد الحساب.
           </p>
+          <ResendVerification />
 
           {/* FEAT-GOOGLE-VERIFY-RESET: alternative verification path
               that does not depend on outbound email. Goes to the same
@@ -123,8 +173,9 @@ function VerifyEmailInner() {
           </div>
           <p className="text-sm font-bold text-destructive">{state.message}</p>
           <p className="text-xs text-muted-foreground">
-            قد يكون الرابط منتهي الصلاحية. يمكنك طلب رابط جديد من صفحة الملف الشخصي.
+            قد يكون الرابط منتهي الصلاحية. يمكنك طلب رابط جديد من هنا.
           </p>
+          <ResendVerification />
           <Button asChild variant="outline" className="h-11 w-full rounded-2xl border-border font-bold">
             <IntentPrefetchLink href={ROUTES.home} prefetch={false}>العودة للرئيسية</IntentPrefetchLink>
           </Button>

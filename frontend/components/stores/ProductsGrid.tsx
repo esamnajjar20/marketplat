@@ -30,6 +30,7 @@ import { canonicalBrowseSearchParams, getBrowseNumber, getBrowseParam, parseBrow
 import { useEffect, useMemo } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { Skeleton } from '@/components/shared/ui/Skeleton';
+import { arabicCount, AR_PRODUCT } from '@/lib/arabicPlural';
 
 /**
  * GET /products directory grid — mirrors StoresGrid's layout/behavior
@@ -187,7 +188,7 @@ export function ProductsGrid({ initialPage, initialPageUpdatedAt, searchParams: 
           <BrowseCityHint />
           <div className="flex items-center justify-between">
             <p className="min-w-0 text-sm-tight font-extrabold text-foreground">
-              {total > 0 ? `${total} منتج` : 'لا توجد نتائج'}
+              {total > 0 ? arabicCount(total, AR_PRODUCT) : 'لا توجد نتائج'}
               {search && <> بحثاً عن «<span className="font-medium">{search}</span>»</>}
             </p>
             <ListViewToggle value={view} searchParamsString={serializeBrowseSearchParams(searchParams)} />

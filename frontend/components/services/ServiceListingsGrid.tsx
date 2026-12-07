@@ -30,6 +30,7 @@ import { canonicalBrowseSearchParams, getBrowseNumber, getBrowseParam, parseBrow
 import { useMemo } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { Skeleton } from '@/components/shared/ui/Skeleton';
+import { arabicCount, AR_SERVICE } from '@/lib/arabicPlural';
 
 interface ServiceListingsGridProps {
   initialPage?: BrowsePage<ServiceListingWithProvider> | null;
@@ -131,7 +132,7 @@ export function ServiceListingsGrid({ initialPage, initialPageUpdatedAt, searchP
       {/* Directory toolbar; saved searches are managed from the search page. */}
       <div className="flex items-center justify-between">
         <p className="text-sm-tight font-extrabold text-foreground">
-          {total > 0 ? `${total} خدمة` : 'لا توجد نتائج'}
+          {total > 0 ? arabicCount(total, AR_SERVICE) : 'لا توجد نتائج'}
           {search && <> بحثاً عن «<span className="font-medium">{search}</span>»</>}
         </p>
         <ListViewToggle value={view} searchParamsString={serializeBrowseSearchParams(searchParams)} />
