@@ -7,7 +7,8 @@ import { AppText as Text } from '@/components/ui/AppText';
 import { AccessiblePressable as Pressable } from '@/components/AccessiblePressable';
 import { memo, useCallback, useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
-import { Avatar, Spinner, Notice, PrimaryButton, SectionCard } from '@/components/ui';
+import { Avatar, Spinner, Notice, Badge, PrimaryButton, SectionCard } from '@/components/ui';
+import { AppIcon } from '@/components/Icons';
 import { AppImage } from '@/components/AppImage';
 import { PageList } from '@/components/ui/PageList';
 import { confirmAlert } from '@/lib/confirm';
@@ -347,11 +348,11 @@ export default function PublicProfileScreen() {
       {activeProfileTab === 'ads' ? <Text style={{ textAlign: 'right', fontWeight: fontWeights.bold, fontSize: fontSizes[18], color: colors.ink, marginTop: spacing.md, marginBottom: spacing.md }}>إعلانات المستخدم</Text> : null}
       {activeProfileTab === 'store' && storeDetails ? <SectionCard>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
-          {storeDetails.logoUrl ? <AppImage uri={storeDetails.logoUrl} style={{ width: 64, height: 64, borderRadius: 14 }}/> : <View style={{ width: 64, height: 64, borderRadius: 14, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' }}><Text tone="brand" strong>▣</Text></View>}
+          {storeDetails.logoUrl ? <AppImage uri={storeDetails.logoUrl} style={{ width: 64, height: 64, borderRadius: 14 }}/> : <View style={{ width: 64, height: 64, borderRadius: 14, backgroundColor: colors.brandSoft, alignItems: 'center', justifyContent: 'center' }}><AppIcon name="store" size={28} color={colors.brandOnSoft} /></View>}
           <View style={{ flex: 1, gap: spacing.xs }}><Text tone="ink" strong size={17}>{storeDetails.name}</Text><Text tone="muted">{storeDetails.city || 'متجر على MarketPlat'}</Text></View>
         </View>
         {storeDetails.description ? <Text>{storeDetails.description}</Text> : null}
-        <Text tone="muted">{storeDetails._count?.products ?? 0} منتج · {storeDetails._count?.followers ?? 0} متابع</Text>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs }}><Badge label={`${storeDetails._count?.products ?? 0} منتج`} tone="muted" /><Badge label={`${storeDetails._count?.followers ?? 0} متابع`} tone="muted" /></View>
         <PrimaryButton label="زيارة المتجر" onPress={() => router.push({ pathname: '/stores/[id]', params: { id: storeDetails!.id } })}/>
       </SectionCard> : null}
       {activeProfileTab === 'services' && serviceProvider ? <>
