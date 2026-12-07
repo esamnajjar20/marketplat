@@ -6,6 +6,16 @@ import type Redis from 'ioredis';
 import { ttlWithJitter } from './ttlJitter';
 import { cachePolicy } from './cachePolicy';
 import { cacheMetrics } from './cacheMetrics';
+import { withTimeout } from '../utils/withTimeout';
+
+/**
+ * Prisma has no per-query timeout on an established-but-dead pooled
+ * connection, so a wedged connection can park this read forever (that read
+ * sits on the credentialed path of every authenticated request). Bound it
+ * so the request fails fast (getOrFetch catches and degrades to null)
+ * instead of hanging.
+ */
+const DB_USER_FETCH_TIMEOUT_MS = 5_000;
 
 const USER_CACHE_PREFIX = 'user_cache:';
 const USER_SNAPSHOT_POLICY = cachePolicy('personal').server;
@@ -257,10 +267,14 @@ export const userCache = {
         // At most one re-read if an invalidation lands mid-flight.
         for (let attempt = 0; attempt < 2; attempt += 1) {
           const genBefore = currentGen(userId);
-          const user = await prisma.user.findUnique({
-            where: { id: userId },
-            select: { id: true, role: true, isActive: true, emailVerified: true, needsProfileCompletion: true },
-          });
+          const user = await withTimeout(
+            prisma.user.findUnique({
+              where: { id: userId },
+              select: { id: true, role: true, isActive: true, emailVerified: true, needsProfileCompletion: true },
+            }),
+            DB_USER_FETCH_TIMEOUT_MS,
+            'userCache user fetch'
+          );
           if (!user) return null;
 
           const cachedUser: CachedUser = {

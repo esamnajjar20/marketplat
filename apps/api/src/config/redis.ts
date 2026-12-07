@@ -3,6 +3,16 @@ import type { RedisOptions } from 'ioredis';
 import { logger } from '../shared/observability/logger';
 import { env } from './env';
 
+/**
+ * Upper bound for any single request-scoped Redis command. A socket that
+ * accepts the connection but never answers used to park the request forever
+ * (production incident Dec 2026: credentialed requests hung 60s+ while
+ * PING-based readiness stayed green). Commands now fail fast so handlers
+ * can degrade instead of hanging. BullMQ connections intentionally do NOT
+ * inherit this: they use blocking calls that must wait longer than 5s.
+ */
+const REQUEST_COMMAND_TIMEOUT_MS = 5_000;
+
 const commonOptions: RedisOptions = {
   // Render's egress path is IPv4-only in the deployment region; forcing IPv4
   // avoids a silent IPv6 timeout before every successful connection.
@@ -18,6 +28,7 @@ const commonOptions: RedisOptions = {
 function createPrimaryClient(): Redis {
   return new Redis({
     ...commonOptions,
+    commandTimeout: REQUEST_COMMAND_TIMEOUT_MS,
     host: env.redis.host,
     port: env.redis.port,
     username: env.redis.username,
@@ -48,7 +59,7 @@ function createServiceClient(
   const existing = serviceClientsByUrl.get(clientKey);
   if (existing) return existing;
 
-  const client = new Redis(normalizedUrl, { ...commonOptions, maxRetriesPerRequest });
+  const client = new Redis(normalizedUrl, { ...commonOptions, commandTimeout: REQUEST_COMMAND_TIMEOUT_MS, maxRetriesPerRequest });
   client.on('connect', () => logger.info(`✅ Redis (${serviceName}) connected`));
   client.on('error', err => logger.error(`Redis (${serviceName}) error`, { err: err.message }));
   serviceClientsByUrl.set(clientKey, client);
