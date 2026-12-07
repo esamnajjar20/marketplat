@@ -122,7 +122,7 @@ func Run(ctx context.Context, conn *sql.Conn, kind Kind, now time.Time) (Result,
 		inserted, err := tx.ExecContext(ctx, `
 			INSERT INTO "notifications"
 				("id", "idempotencyKey", "userId", "type", "title", "body", "data", "createdAt")
-			VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, NOW())
+			VALUES ($1, $2, $3, $4::"NotificationType", $5, $6, $7::jsonb, NOW())
 			ON CONFLICT ("idempotencyKey") DO NOTHING`,
 			id, idempotencyKey, row.userID, cfg.typeName, cfg.title, body, string(data))
 		if err != nil {
@@ -177,14 +177,14 @@ func loadDeltas(ctx context.Context, tx *sql.Tx, kind Kind) ([]delta, error) {
 	switch kind {
 	case Ads:
 		query = `SELECT a."userId", SUM(a."views" - a."viewsAtLastReport")::bigint,
-			COUNT(*)::bigint, ARRAY_AGG(a."id" ORDER BY a."id"), ARRAY_AGG(a."views"::bigint ORDER BY a."id"), ''
+			COUNT(*)::bigint, TO_JSON(ARRAY_AGG(a."id" ORDER BY a."id"))::text, TO_JSON(ARRAY_AGG(a."views"::bigint ORDER BY a."id"))::text, ''
 			FROM "ads" a INNER JOIN "users" u ON u."id" = a."userId"
 			WHERE a."status" = 'ACTIVE' AND a."views" > a."viewsAtLastReport"
 			AND COALESCE((u."notificationPreferences" ->> 'adViews') = 'true', FALSE) = TRUE
 			GROUP BY a."userId" HAVING SUM(a."views" - a."viewsAtLastReport") > 0`
 	case Stores:
 		query = `SELECT sp."userId", (s."views" - s."viewsAtLastReport")::bigint, 1::bigint,
-			ARRAY[s."id"], ARRAY[s."views"::bigint], s."id"
+			TO_JSON(ARRAY[s."id"])::text, TO_JSON(ARRAY[s."views"::bigint])::text, s."id"
 			FROM "store_details" s
 			INNER JOIN "seller_profiles" sp ON sp."id" = s."sellerProfileId"
 			INNER JOIN "users" u ON u."id" = sp."userId"
@@ -192,7 +192,7 @@ func loadDeltas(ctx context.Context, tx *sql.Tx, kind Kind) ([]delta, error) {
 			AND COALESCE((u."notificationPreferences" ->> 'adViews') = 'true', FALSE) = TRUE`
 	case Services:
 		query = `SELECT u."id", SUM(sl."views" - sl."viewsAtLastReport")::bigint,
-			COUNT(*)::bigint, ARRAY_AGG(sl."id" ORDER BY sl."id"), ARRAY_AGG(sl."views"::bigint ORDER BY sl."id"), spd."id"
+			COUNT(*)::bigint, TO_JSON(ARRAY_AGG(sl."id" ORDER BY sl."id"))::text, TO_JSON(ARRAY_AGG(sl."views"::bigint ORDER BY sl."id"))::text, spd."id"
 			FROM "service_listings" sl
 			INNER JOIN "service_provider_details" spd ON spd."id" = sl."providerId"
 			INNER JOIN "seller_profiles" sp ON sp."id" = spd."sellerProfileId"
@@ -211,8 +211,17 @@ func loadDeltas(ctx context.Context, tx *sql.Tx, kind Kind) ([]delta, error) {
 	out := make([]delta, 0)
 	for rows.Next() {
 		var item delta
-		if err := rows.Scan(&item.userID, &item.totalDelta, &item.itemCount, &item.entityIDs, &item.viewSnapshot, &item.entityID); err != nil {
+		var idsJSON, snapshotsJSON string
+		// The pgx stdlib driver cannot scan PostgreSQL arrays into []string or
+		// []int64, so the arrays arrive as JSON text and are decoded here.
+		if err := rows.Scan(&item.userID, &item.totalDelta, &item.itemCount, &idsJSON, &snapshotsJSON, &item.entityID); err != nil {
 			return nil, fmt.Errorf("scan weekly %s delta: %w", kind, err)
+		}
+		if err := json.Unmarshal([]byte(idsJSON), &item.entityIDs); err != nil {
+			return nil, fmt.Errorf("decode weekly %s entity ids: %w", kind, err)
+		}
+		if err := json.Unmarshal([]byte(snapshotsJSON), &item.viewSnapshot); err != nil {
+			return nil, fmt.Errorf("decode weekly %s view snapshots: %w", kind, err)
 		}
 		out = append(out, item)
 	}
