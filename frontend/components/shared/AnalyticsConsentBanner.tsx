@@ -2,6 +2,8 @@
 
 import IntentPrefetchLink from '@/components/navigation/IntentPrefetchLink';
 import { useEffect, useState } from 'react';
+import { usePathname } from 'next/navigation';
+import { isOverlayFreeRoute } from '@/lib/overlayRoutes';
 import { ROUTES, APP_NAME } from '@/lib/constants';
 import { getAnalyticsConsent, setAnalyticsConsent, type AnalyticsConsent } from '@/lib/analyticsConsent';
 
@@ -20,6 +22,7 @@ export function AnalyticsConsentBanner() {
   // entirely client-side after hydration.
   const [mounted, setMounted] = useState(false);
   const [choice, setChoice] = useState<AnalyticsConsent | null>(null);
+  const pathname = usePathname();
 
   useEffect(() => {
     setMounted(true);
@@ -28,6 +31,7 @@ export function AnalyticsConsentBanner() {
 
   if (!mounted) return null;
   if (choice) return null;
+  if (isOverlayFreeRoute(pathname)) return null;
 
   // UI-FIX-BANNER-01: the banner used a hard-coded
   // bottom-[calc(4.75rem+env(safe-area-inset-bottom))] and had no
@@ -54,7 +58,8 @@ export function AnalyticsConsentBanner() {
     <aside
       role="dialog"
       aria-label="إعدادات تحليلات الاستخدام"
-      className="fixed inset-x-3 bottom-[calc(var(--bottom-nav-offset,4.25rem)+0.5rem)] z-[80] mx-auto max-w-2xl rounded-2xl border border-border bg-card p-4 shadow-lg md:bottom-5 sm:inset-x-auto sm:right-5 sm:left-auto [body:has([data-install-prompt])_&]:-translate-y-[8rem] [body:has([data-install-prompt])_&]:md:-translate-y-[5.75rem]"
+      data-analytics-consent
+      className="fixed inset-x-3 bottom-[calc(var(--bottom-nav-offset,4.25rem)+0.5rem)] z-[80] mx-auto max-w-2xl rounded-2xl border border-border bg-card p-4 shadow-lg md:bottom-5 sm:inset-x-auto sm:right-5 sm:left-auto"
       dir="rtl"
     >
       <div className="space-y-3">

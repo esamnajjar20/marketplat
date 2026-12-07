@@ -45,7 +45,12 @@ export function RecentProductsSection() {
   const promotedIds = collectIds(feed.data?.featured.carousel.products?.items);
   const shownAbove = forYouIdsOf(useForYouItems(), 'product');
   for (const id of shownAbove) promotedIds.add(id);
-  const items = dedupeKeepingMin(rail?.items ?? [], promotedIds).slice(0, limit);
+  // In-stock products first; sold-out ones go to the end of the rail (stable order).
+  const deduped = dedupeKeepingMin(rail?.items ?? [], promotedIds);
+  const items = [
+    ...deduped.filter((p) => p.availability !== 'OUT_OF_STOCK'),
+    ...deduped.filter((p) => p.availability === 'OUT_OF_STOCK'),
+  ].slice(0, limit);
   const showLoading = feed.isPending;
   const showError = feed.isError && !feed.data;
 

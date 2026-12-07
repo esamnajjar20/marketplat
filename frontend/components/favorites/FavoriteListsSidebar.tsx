@@ -161,7 +161,7 @@ export function FavoriteListsSidebar({ embedded = false }: { embedded?: boolean 
                   maxLength={40}
                   autoFocus
                 />
-                <Button type="submit" size="sm" className="h-9 rounded-xl font-bold" disabled={renameList.isPending}>
+                <Button type="submit" size="sm" className="rounded-xl font-bold" disabled={renameList.isPending}>
                   حفظ
                 </Button>
                 <Button

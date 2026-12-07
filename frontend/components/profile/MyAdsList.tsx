@@ -397,11 +397,11 @@ export function MyAdsList() {
                   )}
                   <RepublishAdButton adId={ad.id} status={ad.status} />
                   <IntentPrefetchLink href={ROUTES.adEdit(ad.id)} prefetch={false}>
-                    <Button variant="ghost" size="icon" className="h-9 w-9 rounded-[10px] border border-border" aria-label={`تعديل ${ad.title}`}>
+                    <Button variant="ghost" size="icon" className="rounded-[10px] border border-border" aria-label={`تعديل ${ad.title}`}>
                       <Pencil className="h-3.5 w-3.5" />
                     </Button>
                   </IntentPrefetchLink>
-                  <Button variant="ghost" size="icon" className="h-9 w-9 rounded-[10px] border border-border text-destructive hover:text-destructive"
+                  <Button variant="ghost" size="icon" className="rounded-[10px] border border-border text-destructive hover:text-destructive"
                     aria-label={`حذف ${ad.title}`}
                     onClick={() => scheduleDelete(ad.id)}>
                     <Trash2 className="h-3.5 w-3.5" />

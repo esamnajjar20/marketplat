@@ -33,6 +33,7 @@ import { InfiniteScrollTrigger } from '@/components/shared/list/InfiniteScrollTr
 import { queryKeys } from '@/lib/queryKeys';
 import { throwIfQueryCancelled } from '@/lib/queryCancellation';
 import { Skeleton } from '@/components/shared/ui/Skeleton';
+import { arabicCount, AR_RESULT } from '@/lib/arabicPlural';
 
 /**
  * Unified results grid — reads q/city/type/categoryId/sort/page
@@ -307,7 +308,7 @@ export function SearchResults({ pageSize = 10 }: { pageSize?: number }) {
           so there is no matcher a stores-typed SavedSearch can fire against. */}
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-card)] border border-border/60 bg-card/70 px-3 py-2.5 sm:px-4">
         <p className="text-sm-tight font-extrabold text-foreground" role="status" aria-live="polite" aria-atomic="true">
-          <span>{total > 0 ? `${total} نتيجة` : 'لا توجد نتائج'}</span>
+          <span>{total > 0 ? arabicCount(total, AR_RESULT) : 'لا توجد نتائج'}</span>
           {q && (
             <span className="mt-0.5 block text-xs font-normal text-muted-foreground">
               بحثاً عن «{q}»

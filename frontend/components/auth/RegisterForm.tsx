@@ -252,6 +252,13 @@ export function RegisterForm() {
 
       <TurnstileWidget key={turnstileResetKey} onToken={setTurnstileToken} />
 
+      <p className="text-center text-xs leading-relaxed text-[var(--color-text-muted)]">
+        بإنشاء حساب (بالبريد أو عبر Google) فأنت توافق على{' '}
+        <IntentPrefetchLink href={ROUTES.terms} className="font-semibold underline underline-offset-2" prefetch={false}>شروط الاستخدام</IntentPrefetchLink>
+        {' '}و{' '}
+        <IntentPrefetchLink href={ROUTES.privacy} className="font-semibold underline underline-offset-2" prefetch={false}>سياسة الخصوصية</IntentPrefetchLink>.
+      </p>
+
       <Button type="submit" size="lg" className="mt-2 h-12 w-full rounded-2xl text-card-title font-bold" disabled={isFormIncomplete || isPending || (isTurnstileEnabled && !turnstileToken)} loading={isPending} loadingText="جارٍ التسجيل...">
         إنشاء الحساب
       </Button>

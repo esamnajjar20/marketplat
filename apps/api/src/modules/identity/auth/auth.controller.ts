@@ -149,7 +149,17 @@ export const authController = {
       if (req.query.bootstrap === '1') {
         try {
           const payload = verifyAccessToken(tokens.accessToken);
-          bootstrap = await usersService.getBootstrap(payload.userId);
+          // BOOTSTRAP-TIMEOUT-01: getBootstrap fans out across Redis/DB with
+          // no internal deadline; the try/catch below only catches REJECTIONS,
+          // so one stalled branch used to hang the whole refresh response past
+          // the frontend's 20s auth-path abort ("server slow" on hard
+          // navigations). Bootstrap is soft by design — race it against an 8s
+          // budget and fall back to null so token rotation always answers.
+          const BOOTSTRAP_BUDGET_MS = 8000;
+          bootstrap = await Promise.race([
+            usersService.getBootstrap(payload.userId),
+            new Promise<null>(resolve => setTimeout(() => resolve(null), BOOTSTRAP_BUDGET_MS)),
+          ]);
         } catch {
           bootstrap = null;
         }

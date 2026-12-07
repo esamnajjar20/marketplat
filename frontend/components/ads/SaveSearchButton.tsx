@@ -192,7 +192,7 @@ export function SaveSearchButton({ type, queryParamKey = 'q' }: SaveSearchButton
 
   return (
     <>
-      <Button variant="outline" size="sm" className="h-9 gap-1.5 rounded-full border-[var(--color-border-strong)] bg-card px-3 text-sm-tight font-bold text-[var(--color-primary-strong)]" onClick={handleOpen}>
+      <Button variant="outline" size="sm" className="gap-1.5 rounded-full border-[var(--color-border-strong)] bg-card px-3 text-sm-tight font-bold text-[var(--color-primary-strong)]" onClick={handleOpen}>
         <BellPlus className="h-4 w-4" />
         حفظ البحث
       </Button>

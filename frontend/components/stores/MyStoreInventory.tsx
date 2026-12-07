@@ -110,7 +110,7 @@ function StockRow({
             <div className="inline-flex items-center overflow-hidden rounded-[10px] border border-border/80 bg-background">
               <button
                 type="button"
-                className="flex h-8 w-8 items-center justify-center text-base font-bold text-muted-foreground hover:bg-muted disabled:opacity-50"
+                className="flex h-11 w-11 items-center justify-center text-base font-bold sm:h-8 sm:w-8 text-muted-foreground hover:bg-muted disabled:opacity-50"
                 disabled={adjust.isPending}
                 onClick={() => bump(-1)}
                 aria-label="إنقاص"
@@ -121,7 +121,7 @@ function StockRow({
                 <Input
                   type="number"
                   min={0}
-                  className="h-8 w-14 rounded-none border-0 border-x border-border/80 text-center text-sm font-extrabold tabular-nums shadow-none focus-visible:ring-0"
+                  inputMode="numeric" className="h-11 w-14 rounded-none sm:h-8 border-0 border-x border-border/80 text-center text-sm font-extrabold tabular-nums shadow-none focus-visible:ring-0"
                   value={value}
                   onChange={(e) => setValue(e.target.value)}
                   autoFocus
@@ -134,13 +134,13 @@ function StockRow({
                   }}
                 />
               ) : (
-                <span className="inline-flex h-8 min-w-9 items-center justify-center border-x border-border/80 px-2 text-sm font-extrabold tabular-nums">
+                <span className="inline-flex h-11 min-w-9 items-center sm:h-8 justify-center border-x border-border/80 px-2 text-sm font-extrabold tabular-nums">
                   {qtyLabel}
                 </span>
               )}
               <button
                 type="button"
-                className="flex h-8 w-8 items-center justify-center text-base font-bold text-muted-foreground hover:bg-muted disabled:opacity-50"
+                className="flex h-11 w-11 items-center justify-center text-base font-bold sm:h-8 sm:w-8 text-muted-foreground hover:bg-muted disabled:opacity-50"
                 disabled={adjust.isPending}
                 onClick={() => bump(1)}
                 aria-label="زيادة"
@@ -153,7 +153,7 @@ function StockRow({
                 type="button"
                 size="sm"
                 variant="outline"
-                className="h-9 rounded-xl px-3 font-bold"
+                className="rounded-xl px-3 font-bold"
                 onClick={() => setEditing(true)}
               >
                 تعديل
@@ -161,7 +161,7 @@ function StockRow({
               <Button
                 type="button"
                 size="sm"
-                className="h-9 rounded-xl px-3 font-bold"
+                className="rounded-xl px-3 font-bold"
                 onClick={save}
                 disabled={adjust.isPending || !editing}
               >

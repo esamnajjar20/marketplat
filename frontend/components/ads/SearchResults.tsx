@@ -38,6 +38,7 @@ import type { AdListItem as AdListItemData } from '@/types/ad.types';
 import type { BrowsePage } from '@/types/browse.types';
 import { SSR_BROWSE_PAGE_SIZE } from '@/lib/browseSearchParams';
 import { Skeleton } from '@/components/shared/ui/Skeleton';
+import { arabicCount, AR_AD } from '@/lib/arabicPlural';
 
 const EmptySearchSuggestions = dynamic(
   () => import('@/components/search/EmptySearchSuggestions').then((module) => module.EmptySearchSuggestions),
@@ -248,7 +249,7 @@ export function SearchResults({ categorySlug, initialPage, initialPageUpdatedAt,
       {/* Toolbar */}
       <div className="flex items-center justify-between">
         <p className="text-sm-tight font-extrabold text-foreground">
-          {total > 0 ? `${total} إعلان` : 'لا توجد نتائج'}
+          {total > 0 ? arabicCount(total, AR_AD) : 'لا توجد نتائج'}
           {q && <> بحثاً عن «<span className="font-medium">{q}</span>»</>}
         </p>
         <div className="flex items-center gap-2">
