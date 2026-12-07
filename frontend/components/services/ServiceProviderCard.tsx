@@ -189,7 +189,7 @@ export const ServiceProviderCard = memo(function ServiceProviderCard({ provider,
         <IntentPrefetchLink
           href={profileHref}
           prefetch={false}
-          className="inline-flex h-10 flex-1 items-center justify-center rounded-full bg-[var(--color-primary)] px-3 text-sm font-bold text-primary-foreground transition-opacity hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="inline-flex min-h-11 flex-1 sm:min-h-0 sm:h-10 items-center justify-center rounded-full bg-[var(--color-primary)] px-3 text-sm font-bold text-primary-foreground transition-opacity hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           عرض الملف
         </IntentPrefetchLink>
