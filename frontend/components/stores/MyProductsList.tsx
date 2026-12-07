@@ -213,7 +213,8 @@ export function MyProductsList() {
           onChange={setStatus}
           className="min-w-0 flex-1 border-b pb-3"
         />
-        <IntentPrefetchLink href={ROUTES.myStoreProductCreate} prefetch={false}>
+        {/* Mobile already has the page-level add button; a second one here squeezed the status chips. */}
+        <IntentPrefetchLink href={ROUTES.myStoreProductCreate} prefetch={false} className="hidden sm:block">
           <Button size="sm">إضافة منتج</Button>
         </IntentPrefetchLink>
       </div>
