@@ -11,7 +11,8 @@ import { pushOnce } from '@/lib/navigation';
 import { fetchPublicAds, type AdListItem } from '@/features/ads/ads.api';
 import { fetchPublicCategories, flattenPublicCategories, type PublicCategory } from '@/features/categories/categories.api';
 import { FilterChip } from '@/components/ui/FilterChip';
-import { fontSizes, radius, spacing, fontWeights, typography, type ColorPalette } from '@/theme/tokens';
+import { elevation, fontSizes, radius, spacing, fontWeights, typography, type ColorPalette } from '@/theme/tokens';
+import { AppIcon } from '@/components/Icons';
 import { usePaginatedList } from '@/hooks/usePaginatedList';
 import { Field } from '@/components/ui/Field';
 import { PrimaryButton, SecondaryButton, Notice, EmptyState, ErrorState, SkeletonList } from '@/components/ui';
@@ -39,6 +40,10 @@ function adPrice(value: AdListItem['price']) {
   return Number.isFinite(number) && number > 0 ? formatMoney(number) : 'السعر عند التواصل';
 }
 
+function conditionLabel(c: AdListItem['condition']) {
+  return c === 'NEW' ? 'جديد' : c === 'USED' ? 'مستعمل' : c === 'REFURBISHED' ? 'مجدد' : '';
+}
+
 const AdRow = memo(function AdRow({ ad, onOpen }: { ad: AdListItem; onOpen: (id: string) => void }) {
   const { colors } = useAppTheme();
   return (
@@ -46,7 +51,7 @@ const AdRow = memo(function AdRow({ ad, onOpen }: { ad: AdListItem; onOpen: (id:
       accessibilityRole="button"
       accessibilityLabel={`فتح الإعلان: ${ad.title}`}
       onPress={() => onOpen(ad.id)}
-      style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: spacing.md, borderRadius: radius.card, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface, minHeight: 112 }}
+      style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: spacing.md, borderRadius: radius.card, backgroundColor: colors.surface, minHeight: 112, ...elevation.md }}
     >
       {ad.images?.[0] ? (
         <AppImage uri={ad.images[0]} variant="list" style={{ width: 104, height: 104, borderRadius: radius.md, backgroundColor: colors.border }} resizeMode="cover" accessibilityLabel={`صورة ${ad.title}`} />
@@ -56,10 +61,17 @@ const AdRow = memo(function AdRow({ ad, onOpen }: { ad: AdListItem; onOpen: (id:
         </View>
       )}
       <View style={{ flex: 1, minWidth: 0, gap: spacing.xs, justifyContent: 'center' }}>
+        <Text tone="brand" strong size={18}>{adPrice(ad.price)}</Text>
         <Text numberOfLines={2} tone="ink" strong size={15}>{ad.title}</Text>
-        <Text tone="brand" strong size={14}>{adPrice(ad.price)}</Text>
-        <Text tone="muted" size={12}>{ad.city || ad.user?.city || 'الموقع غير محدد'}</Text>
-        <Text tone="muted" size={11}>{ad.condition === 'NEW' ? 'جديد' : ad.condition === 'USED' ? 'مستعمل' : ad.condition === 'REFURBISHED' ? 'مجدد' : 'حالة غير محددة'}</Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs }}>
+          <AppIcon name="pin" size={14} color={colors.muted} />
+          <Text tone="muted" size={12} numberOfLines={1} style={{ flexShrink: 1 }}>{ad.city || ad.user?.city || 'الموقع غير محدد'}</Text>
+          {conditionLabel(ad.condition) ? (
+            <View style={{ backgroundColor: colors.brandSoft, borderRadius: 999, paddingHorizontal: spacing.sm, paddingVertical: 2 }}>
+              <Text tone="brand" size={11}>{conditionLabel(ad.condition)}</Text>
+            </View>
+          ) : null}
+        </View>
       </View>
     </Pressable>
   );
