@@ -11,7 +11,7 @@ import { pushOnce } from '@/lib/navigation';
 import { useAuthActions, useAuthSession, useAuthStatus } from '@/features/auth/AuthContext';
 import { fetchMyProducts, type ProductSummary } from '@/features/commerce/commerce.api';
 import { cancelPromotion, createPromotion, fetchMyPromotions, type StorePromotion } from '@/features/commerce/store-management.api';
-import { Field, Notice, PageShell, PrimaryButton, SectionCard } from '@/components/ui';
+import { Field, Notice, Badge, PageShell, PrimaryButton, SectionCard } from '@/components/ui';
 import { statusLabel } from '@/lib/status-labels';
 import { formatSafeDate } from '@/lib/date-format';
 import { showToast } from '@/lib/toast';
@@ -24,6 +24,7 @@ const datePresets = [{
   }, {
     days: 30, label: '30 يومًا'
   }] as const;
+const promoStatusTone = (status: string): 'success' | 'danger' | 'muted' => (status === 'ACTIVE' ? 'success' : status === 'CANCELLED' ? 'danger' : 'muted');
 export default function StorePromotionsScreen() {
   const { colors } = useAppTheme();
   const routeParams = useLocalSearchParams<{ storeId?: string | string[] }>();
@@ -195,7 +196,7 @@ export default function StorePromotionsScreen() {
     flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.border, borderRadius: radius.sm, backgroundColor: colors.surface
   }}><Text style={{
     color: colors.brand, fontWeight: fontWeights.bold
-  }}>بعد {p.label}</Text></Pressable>)}</View><Field label="حد الاستخدام (اختياري)" value={maxUses} onChangeText={setMaxUses} keyboardType="numeric" placeholder="اتركه فارغًا دون حد"/><PrimaryButton label="إنشاء العرض" onPress={() => void submit()} busy={busy}/></SectionCard>{!loading && !error && items.length === 0 ? <Notice tone="muted">لا توجد عروض ترويجية بعد. أنشئ أول عرض من النموذج أعلاه.</Notice> : null}{items.map(item => <SectionCard key={item.id}><Text tone="ink" strong size={15}>{item.title}</Text><Text tone="muted">{item.discountType === 'PERCENTAGE' ? `${item.discountValue}% خصم` : `${formatMoney(item.discountValue)} خصم`} · {statusLabel(item.status)} · الاستخدامات {item.usageCount}</Text><Text tone="muted">من {formatSafeDate(item.startsAt, 'dateTime')} إلى {formatSafeDate(item.endsAt, 'dateTime')}</Text>{!['CANCELLED', 'EXPIRED'].includes(item.status) ? <PrimaryButton label="إلغاء العرض" variant="danger" onPress={() => confirmAlert('إلغاء العرض', 'هل تريد إلغاء هذا العرض؟', [{
+  }}>بعد {p.label}</Text></Pressable>)}</View><Field label="حد الاستخدام (اختياري)" value={maxUses} onChangeText={setMaxUses} keyboardType="numeric" placeholder="اتركه فارغًا دون حد"/><PrimaryButton label="إنشاء العرض" onPress={() => void submit()} busy={busy}/></SectionCard>{!loading && !error && items.length === 0 ? <Notice tone="muted">لا توجد عروض ترويجية بعد. أنشئ أول عرض من النموذج أعلاه.</Notice> : null}{items.map(item => <SectionCard key={item.id}><Text tone="ink" strong size={15}>{item.title}</Text><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs }}><Badge label={item.discountType === 'PERCENTAGE' ? `${item.discountValue}% خصم` : `${formatMoney(item.discountValue)} خصم`} tone="brand" /><Badge label={statusLabel(item.status)} tone={promoStatusTone(item.status)} /><Badge label={`الاستخدامات ${item.usageCount}`} tone="muted" /></View><Text tone="muted">من {formatSafeDate(item.startsAt, 'dateTime')} إلى {formatSafeDate(item.endsAt, 'dateTime')}</Text>{!['CANCELLED', 'EXPIRED'].includes(item.status) ? <PrimaryButton label="إلغاء العرض" variant="danger" onPress={() => confirmAlert('إلغاء العرض', 'هل تريد إلغاء هذا العرض؟', [{
       text: 'رجوع', style: 'cancel'
     }, {
       text: 'إلغاء العرض', style: 'destructive', onPress: async () => {
