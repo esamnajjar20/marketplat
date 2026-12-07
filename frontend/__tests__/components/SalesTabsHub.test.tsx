@@ -43,7 +43,8 @@ vi.mock('@/components/shared/hub/TabsHub', async () => {
   const { useSearchParams } = await import('next/navigation');
   return {
     TabsHub: ({ tabs, meta, renderTab, defaultTab, resolveTab, onActiveChange }: any) => {
-      const initial = resolveTab ? resolveTab(useSearchParams().toString()) : defaultTab;
+      const search = useSearchParams().toString();
+      const initial = resolveTab ? resolveTab(search) : defaultTab;
       const [active, setActive] = React.useState(initial);
       return (
         <div>

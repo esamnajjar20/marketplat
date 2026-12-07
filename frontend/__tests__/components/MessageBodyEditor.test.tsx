@@ -7,7 +7,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, act } from '@testing-library/react';
 import { createRef } from 'react';
-import { setupUser } from '@/test-support/user-event';
 
 vi.mock('@/lib/messageUtils', () => ({
   loadMessageDraft: vi.fn(() => ''),

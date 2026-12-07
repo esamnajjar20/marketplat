@@ -52,7 +52,8 @@ const routerWith = (
   }) as never;
 
 const run = async (handler: Handler, body: unknown, res = makeRes()) => {
-  await handler(makeReq(body), res as never, (() => {}) as never);
+  // createReadBatchHandler returns an async handler typed as RequestHandler (void)
+  await Promise.resolve(handler(makeReq(body), res as never, (() => {}) as never));
   return res;
 };
 

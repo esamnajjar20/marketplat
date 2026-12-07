@@ -6,7 +6,6 @@
 
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen } from '@testing-library/react';
-import { setupUser } from '@/test-support/user-event';
 
 vi.mock('@/components/navigation/IntentPrefetchLink', () => ({
   __esModule: true,
