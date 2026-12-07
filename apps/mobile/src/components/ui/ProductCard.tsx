@@ -1,9 +1,10 @@
 import { AppImage } from '@/components/AppImage';
+import { AppIcon } from '@/components/Icons';
 import { AppText as Text } from '@/components/ui/AppText';
 import { AccessiblePressable as Pressable } from '@/components/AccessiblePressable';
 import { useMemo } from 'react';
 import { StyleSheet, View, type ViewStyle } from 'react-native';
-import { fontSizes, elevation, radius, sizes, spacing, typography, ux, type ColorPalette } from '@/theme/tokens';
+import { elevation, radius, sizes, spacing, typography, ux, type ColorPalette } from '@/theme/tokens';
 import { useAppTheme } from '@/theme/ThemeProvider';
 import { formatMoney } from '@/lib/formatters';
 import { getProductPricing } from '@/features/commerce/product-pricing';
@@ -65,7 +66,7 @@ export function ProductCard({
         />
       ) : (
         <View style={[grid ? styles.gridImage : styles.rowImage, styles.placeholder]}>
-          <Text style={styles.glyph}>◇</Text>
+          <AppIcon name="product" size={26} color={colors.brandOnSoft} />
         </View>
       )}
       <View style={grid ? styles.gridBody : styles.rowBody}>
@@ -132,7 +133,6 @@ function createStyles(palette: ColorPalette) {
     alignItems: 'center',
     justifyContent: 'center',
   },
-  glyph: { color: palette.brandOnSoft, fontSize: fontSizes[28] },
   rowBody: { flex: 1, alignItems: 'flex-start', gap: spacing.xs, justifyContent: 'center' },
   gridBody: { alignItems: 'flex-start', gap: spacing.xs, paddingHorizontal: spacing.xxs, paddingBottom: spacing.xxs },
   name: {

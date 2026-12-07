@@ -71,7 +71,7 @@ const ServiceRow = memo(function ServiceRow({ item, onOpen }: { item: ServiceLis
       price={priceLabel(item)}
       meta={item.category?.nameAr || item.category?.name || undefined}
       imageUri={pickRemoteImageUri(item.images)}
-      glyph="✦"
+      icon="service"
       onPressItem={onOpen}
     />
   );
