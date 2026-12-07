@@ -44,6 +44,8 @@
   },
   "dependencies": {
     "@expo/dom-webview": "~58.0.2",
+    "@expo/vector-icons": "^15.1.1",
+    "@marketplat/contracts": "workspace:*",
     "@react-native-community/netinfo": "^12.0.1",
     "@sentry/react-native": "~8.28.1",
     "@shopify/flash-list": "^2.0.2",
@@ -70,8 +72,7 @@
     "react-native-gesture-handler": "~3.3.0",
     "react-native-safe-area-context": "~5.11.1",
     "react-native-screens": "~4.30.0",
-    "zod": "4.6.6",
-    "@marketplat/contracts": "workspace:*"
+    "zod": "4.6.6"
   },
   "devDependencies": {
     "@expo/config-plugins": "~58.0.12",

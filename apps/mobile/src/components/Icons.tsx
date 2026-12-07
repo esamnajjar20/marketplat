@@ -1,7 +1,6 @@
-import { AppText as Text } from '@/components/ui/AppText';
 import { type TextStyle, type StyleProp } from 'react-native';
 import { useAppTheme } from '@/theme/ThemeProvider';
-import { fontWeights } from '@/theme/tokens';
+import { Ionicons } from '@expo/vector-icons';
 
 /**
  * مجموعة رموز نصية موحّدة للتطبيق (بدون تبعية مكتبة أيقونات).
@@ -58,6 +57,55 @@ export const glyphs = {
 
 export type GlyphName = keyof typeof glyphs;
 
+const ionNames: Record<GlyphName, keyof typeof Ionicons.glyphMap> = {
+  home: 'home-outline',
+  search: 'search',
+  add: 'add',
+  messages: 'chatbubble-ellipses-outline',
+  account: 'person-outline',
+  back: 'chevron-forward',
+  forward: 'chevron-back',
+  close: 'close',
+  favorite: 'heart-outline',
+  favoriteActive: 'heart',
+  share: 'share-social-outline',
+  store: 'storefront-outline',
+  service: 'construct-outline',
+  product: 'cube-outline',
+  notification: 'notifications-outline',
+  user: 'person-outline',
+  following: 'person-add-outline',
+  tag: 'pricetag-outline',
+  megaphone: 'megaphone-outline',
+  chart: 'bar-chart-outline',
+  package: 'cube-outline',
+  clipboard: 'clipboard-outline',
+  calendar: 'calendar-outline',
+  shield: 'shield-checkmark-outline',
+  wallet: 'wallet-outline',
+  check: 'checkmark',
+  checkDouble: 'checkmark-done',
+  warning: 'warning-outline',
+  menu: 'menu',
+  settings: 'options-outline',
+  help: 'help-circle-outline',
+  refresh: 'refresh',
+  privacy: 'lock-closed-outline',
+  info: 'information-circle-outline',
+  image: 'image-outline',
+  audio: 'musical-notes-outline',
+  microphone: 'mic-outline',
+  file: 'document-outline',
+  play: 'play',
+  pause: 'pause',
+  pin: 'location-outline',
+  star: 'flame-outline',
+  ads: 'albums-outline',
+  orders: 'receipt-outline',
+  logout: 'log-out-outline',
+  login: 'log-in-outline',
+};
+
 export function AppIcon({
   name,
   size = 20,
@@ -71,9 +119,5 @@ export function AppIcon({
 }) {
   const { colors } = useAppTheme();
   const color = colorOverride ?? colors.ink;
-  return (
-    <Text maxFontSizeMultiplier={1.3} style={[{ fontSize: size, color, fontWeight: fontWeights.bold, lineHeight: size + 4 }, style]}>
-      {glyphs[name]}
-    </Text>
-  );
+  return <Ionicons name={ionNames[name]} size={size} color={color} style={style} />;
 }

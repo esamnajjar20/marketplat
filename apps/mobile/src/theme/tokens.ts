@@ -14,35 +14,35 @@
 
 export const colors = {
   // نص — هوية سوق غزة الدافئة
-  ink: '#241E19',
-  inkSecondary: '#4A433A',
-  muted: '#6B6358',
-  mutedSoft: '#A39E94',
+  ink: '#0F172A',
+  inkSecondary: '#334155',
+  muted: '#64748B',
+  mutedSoft: '#94A3B8',
 
   // علامة تجارية: زيتوني غني
-  brand: '#397F56',
-  brandDark: '#1F4D33',
-  brandLight: '#5E9C73',
+  brand: '#07784F',
+  brandDark: '#06603F',
+  brandLight: '#34B27F',
   // نص عالي التباين على brandSoft (WCAG AA)
-  brandOnSoft: '#1F4D33',
-  brandSoft: '#E8F3EC',
-  brandSoftActive: '#CFE0D5',
+  brandOnSoft: '#06603F',
+  brandSoft: '#E3F6EE',
+  brandSoftActive: '#C4EBD9',
   brandMuted: '#5E9C73',
 
   // خلفيات: كريمي دافئ نظيف
-  canvas: '#FDFCF9',
-  canvasElevated: '#FBF9F4',
+  canvas: '#F4F6F8',
+  canvasElevated: '#EEF1F5',
   surface: '#FFFFFF',
-  surfaceSecondary: '#F6F1E7',
+  surfaceSecondary: '#EEF1F5',
 
   // حدود
-  border: '#E6E0D6',
-  borderStrong: '#D4CFC6',
-  borderSubtle: '#F0EBE3',
+  border: '#E3E7ED',
+  borderStrong: '#CBD2DC',
+  borderSubtle: '#EDF0F4',
   // حدود أوضح لعناصر التحكم
   // 3:1 contrast against white/canvas surfaces for non-text controls.
   controlBorder: '#7E8C82',
-  focus: '#397F56',
+  focus: '#07784F',
   focusRing: 'rgba(47, 107, 74, 0.28)',
 
   // Overlays للمحتوى فوق الوسائط
@@ -55,9 +55,9 @@ export const colors = {
   storyNavigationOverlay: 'rgba(0, 0, 0, 0.28)',
 
   // تمييز: تيراكوتا دافئة
-  accent: '#AD531F',
-  accentSoft: '#F8EDE7',
-  accentBorder: '#F1D3C0',
+  accent: '#E8590C',
+  accentSoft: '#FFF1E6',
+  accentBorder: '#FFD8B8',
 
   // حالات دلالية
   danger: '#C1443A',
@@ -70,8 +70,8 @@ export const colors = {
   successBorder: '#B8D9C4',
   successText: '#1F4D33',
 
-  info: '#265FD9',
-  infoSoft: '#E7ECF9',
+  info: '#4F46E5',
+  infoSoft: '#EEF0FF',
   infoBorder: '#BFD4ED',
   infoText: '#1A3A5C',
 
@@ -80,7 +80,7 @@ export const colors = {
   warningSoft: '#FAF0E1',
   warningBorder: '#FBD38D',
 
-  onBrand: '#FDFBF7',
+  onBrand: '#FFFFFF',
   onDanger: '#FDFBF7',
 
   // ثابت
@@ -172,20 +172,20 @@ export const spacing = {
 
 export const radius = {
   xs: 6,
-  sm: 10,
-  md: 16,
-  lg: 20,
+  sm: 12,
+  md: 18,
+  lg: 22,
   xl: 28,
   xxl: 32,
   pill: 999,
-  control: 10,
-  card: 14,
+  control: 14,
+  card: 20,
   modal: 16,
   shell: 20,
   hero: 24,
-  button: 10,
-  input: 10,
-  chip: 20,
+  button: 14,
+  input: 14,
+  chip: 999,
 } as const;
 
 /** أوزان الخط الموحّدة — لا تكتب '600'/'700' حرفيًا في الشاشات. */
@@ -225,9 +225,9 @@ export const fontSizes = {
  */
 export const typography = {
   display: {
-    fontSize: 28,
-    fontWeight: '700' as const,
-    lineHeight: 36,
+    fontSize: 30,
+    fontWeight: '800' as const,
+    lineHeight: 38,
     letterSpacing: -0.3,
   },
   title: {
@@ -278,8 +278,8 @@ export const typography = {
     letterSpacing: 0.3,
   },
   price: {
-    fontSize: 17,
-    fontWeight: '700' as const,
+    fontSize: 18,
+    fontWeight: '800' as const,
     lineHeight: 24,
   },
   // Product language aliases for screens that want explicit hierarchy names.
@@ -321,35 +321,35 @@ export const elevation = {
     elevation: 0,
   },
   xs: {
-    shadowColor: '#1C1917',
+    shadowColor: '#0F172A',
     shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.04,
     shadowRadius: 2,
     elevation: 1,
   },
   sm: {
-    shadowColor: '#1C1917',
+    shadowColor: '#0F172A',
     shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.06,
-    shadowRadius: 6,
+    shadowOpacity: 0.07,
+    shadowRadius: 14,
     elevation: 2,
   },
   md: {
-    shadowColor: '#1C1917',
+    shadowColor: '#0F172A',
     shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.09,
-    shadowRadius: 12,
+    shadowOpacity: 0.10,
+    shadowRadius: 24,
     elevation: 4,
   },
   lg: {
-    shadowColor: '#1C1917',
+    shadowColor: '#0F172A',
     shadowOffset: { width: 0, height: 8 },
     shadowOpacity: 0.12,
     shadowRadius: 20,
     elevation: 8,
   },
   xl: {
-    shadowColor: '#1C1917',
+    shadowColor: '#0F172A',
     shadowOffset: { width: 0, height: 12 },
     shadowOpacity: 0.15,
     shadowRadius: 28,
@@ -416,3 +416,18 @@ export const ux = {
   durationSlow: 300,
   durationSpring: 400,
 } as const;
+
+/** ألوان بلاطات الأقسام (خلفية/أيقونة) */
+export const categoryTones: Record<string, { bg: string; fg: string }> = {
+  'books-education': { bg: '#EAF1FF', fg: '#2F5FD0' },
+  'electronics': { bg: '#EEF0FF', fg: '#4F46E5' },
+  'fashion': { bg: '#FFEAF2', fg: '#D6336C' },
+  'furniture': { bg: '#FFF3E0', fg: '#C46A00' },
+  'kids-toys': { bg: '#FFF8DB', fg: '#B58900' },
+  'other': { bg: '#EEF1F5', fg: '#475569' },
+  'phones': { bg: '#E4F7F1', fg: '#0A7F57' },
+  'real-estate': { bg: '#FDEBEA', fg: '#C1443A' },
+  'sports-hobbies': { bg: '#E6F6EF', fg: '#0A7F57' },
+  'vehicles': { bg: '#E8F4FD', fg: '#0B7BB5' },
+  fallback: { bg: '#EEF1F5', fg: '#475569' },
+};

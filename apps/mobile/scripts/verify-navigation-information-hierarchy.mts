@@ -38,7 +38,7 @@ const marketplaceSections = await read('src/features/discovery/HomeMarketplaceSe
 assert.match(marketplaceSections, /fetchServiceListings\(/);
 assert.doesNotMatch(home, /fetchServiceListings|useHomeServices/, 'Home must not issue a second services request.');
 assert.match(home, /showFilters \?/);
-assert.doesNotMatch(home, /تصفّح الأقسام|categoryGrid|fetchPublicCategories/);
+assert.match(home, /HomeCategoryStrip/, 'Home shows a real category strip (marketplace pattern) linking into Explore.');
 assert.doesNotMatch(home, /<Text style=\{styles\.quickTitle\}>الرائج الآن<\/Text>/, 'Do not duplicate discovery sections as homepage shortcuts.');
 
 // Discovery and account destinations are grouped by user intent and priority.
