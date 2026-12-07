@@ -33,11 +33,11 @@ function ListViewToggleWithParams({ value, onChange, className, searchParamsStri
   return (
     <div className={cn('flex items-center gap-1 rounded-xl border bg-card p-1', className)} role="group" aria-label="طريقة عرض النتائج">
       <button type="button" onClick={() => setView('grid')} aria-label="عرض شبكي" aria-pressed={current === 'grid'}
-        className={cn('inline-flex min-h-9 min-w-9 items-center justify-center rounded-lg transition-colors', current === 'grid' ? 'bg-muted text-foreground' : 'text-muted-foreground hover:bg-muted/60')}>
+        className={cn('inline-flex min-h-11 min-w-11 sm:min-h-9 sm:min-w-9 items-center justify-center rounded-lg transition-colors', current === 'grid' ? 'bg-muted text-foreground' : 'text-muted-foreground hover:bg-muted/60')}>
         <LayoutGrid className="h-4 w-4" aria-hidden="true" />
       </button>
       <button type="button" onClick={() => setView('list')} aria-label="عرض قائمة" aria-pressed={current === 'list'}
-        className={cn('inline-flex min-h-9 min-w-9 items-center justify-center rounded-lg transition-colors', current === 'list' ? 'bg-muted text-foreground' : 'text-muted-foreground hover:bg-muted/60')}>
+        className={cn('inline-flex min-h-11 min-w-11 sm:min-h-9 sm:min-w-9 items-center justify-center rounded-lg transition-colors', current === 'list' ? 'bg-muted text-foreground' : 'text-muted-foreground hover:bg-muted/60')}>
         <LayoutList className="h-4 w-4" aria-hidden="true" />
       </button>
     </div>

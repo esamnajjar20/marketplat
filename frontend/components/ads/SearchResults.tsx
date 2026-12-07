@@ -256,12 +256,12 @@ export function SearchResults({ categorySlug, initialPage, initialPageUpdatedAt,
           <div className="flex gap-1" role="group" aria-label="طريقة العرض">
             <button type="button" onClick={() => setView('grid')}
               aria-label="عرض شبكي" aria-pressed={view === 'grid'}
-              className={cn('inline-flex min-h-10 min-w-10 items-center justify-center rounded-lg transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background', view === 'grid' ? 'bg-muted' : 'hover:bg-muted/50')}>
+              className={cn('inline-flex min-h-11 min-w-11 sm:min-h-10 sm:min-w-10 items-center justify-center rounded-lg transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background', view === 'grid' ? 'bg-muted' : 'hover:bg-muted/50')}>
               <LayoutGrid className="h-4 w-4" aria-hidden="true" />
             </button>
             <button type="button" onClick={() => setView('list')}
               aria-label="عرض قائمة" aria-pressed={view === 'list'}
-              className={cn('inline-flex min-h-10 min-w-10 items-center justify-center rounded-lg transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background', view === 'list' ? 'bg-muted' : 'hover:bg-muted/50')}>
+              className={cn('inline-flex min-h-11 min-w-11 sm:min-h-10 sm:min-w-10 items-center justify-center rounded-lg transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background', view === 'list' ? 'bg-muted' : 'hover:bg-muted/50')}>
               <LayoutList className="h-4 w-4" aria-hidden="true" />
             </button>
           </div>
