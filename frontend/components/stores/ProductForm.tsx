@@ -523,6 +523,14 @@ export function ProductForm({ mode, product }: Props) {
   const totalSteps = 3;
   const [step, setStep] = useState(1);
 
+  function hasMissingRequiredAttributes(): boolean {
+    return productFields.some((field) => {
+      if (!field.required) return false;
+      const value = values.attributes[field.key];
+      return value === undefined || value === null || value === '';
+    });
+  }
+
   function canProceedFromStep(s: number): boolean {
     if (s === 1) {
       return (
@@ -532,7 +540,7 @@ export function ProductForm({ mode, product }: Props) {
       );
     }
     if (s === 2) {
-      return Boolean(values.price.trim()) && Number(values.price) > 0;
+      return Boolean(values.price.trim()) && Number(values.price) > 0 && !hasMissingRequiredAttributes();
     }
     return true;
   }
@@ -548,8 +556,9 @@ export function ProductForm({ mode, product }: Props) {
         if (values.description.trim().length < 10) e.description = 'الوصف 10 أحرف على الأقل';
         toast.error('أكمل الفئة والاسم والوصف (10 أحرف على الأقل) للمتابعة');
       } else if (step === 2) {
-        e.price = 'أدخل سعرًا أكبر من صفر';
-        toast.error('أدخل سعرًا صالحًا للمتابعة');
+        if (!values.price.trim() || Number(values.price) <= 0) e.price = 'أدخل سعرًا أكبر من صفر';
+        if (hasMissingRequiredAttributes()) e.attributes = 'أكمل الحقول الخاصة بهذا النوع من المتجر';
+        toast.error(e.price ? 'أدخل سعرًا صالحًا للمتابعة' : 'أكمل الحقول المطلوبة للمتابعة');
       }
       setErrors((current) => ({ ...current, ...e }));
       focusFirstInvalid();
@@ -670,7 +679,7 @@ export function ProductForm({ mode, product }: Props) {
               field={field}
               value={values.attributes[field.key]}
               onChange={(value) => set('attributes', { ...values.attributes, [field.key]: value })}
-              error={field.required && (values.attributes[field.key] === undefined || values.attributes[field.key] === '') ? 'هذا الحقل مطلوب' : undefined}
+              error={errors.attributes && field.required && (values.attributes[field.key] === undefined || values.attributes[field.key] === '') ? 'هذا الحقل مطلوب' : undefined}
             />
           ))}
           </div>
