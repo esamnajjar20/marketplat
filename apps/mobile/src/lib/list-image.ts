@@ -29,3 +29,13 @@ export function pickAnyImageUri(images?: ReadonlyArray<unknown> | null): string 
 export function limitImagesForList<T>(images: ReadonlyArray<T> | null | undefined, limit = LIST_IMAGE_LIMIT): T[] | undefined {
   return Array.isArray(images) ? images.slice(0, limit) : undefined;
 }
+
+export const GALLERY_IMAGE_LIMIT = 10;
+
+/** صور معرض التفاصيل: روابط https/file/content صالحة فقط وبحد أقصى (نفس سياسة ads/[id] وservices/[id]). */
+export function sanitizeGalleryImages(images?: ReadonlyArray<unknown> | null, limit = GALLERY_IMAGE_LIMIT): string[] {
+  if (!Array.isArray(images)) return [];
+  return images
+    .filter((value): value is string => typeof value === 'string' && LOCAL_OR_REMOTE_IMAGE.test(value))
+    .slice(0, limit);
+}
