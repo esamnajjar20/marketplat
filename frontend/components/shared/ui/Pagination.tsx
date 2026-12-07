@@ -154,7 +154,7 @@ export function Pagination({
               {p}
             </span>
           ) : (
-            <Button key={p} asChild variant="outline" size="sm" className="h-9 min-w-9 px-2">
+            <Button key={p} asChild variant="outline" size="sm" className="min-w-11 px-2">
               <IntentPrefetchLink href={buildPageUrl(p)} onClick={handlePageClick(buildPageUrl(p))} aria-label={`الصفحة ${p}`} prefetch={false}>
                 {p}
               </IntentPrefetchLink>

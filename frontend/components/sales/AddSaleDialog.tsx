@@ -276,7 +276,7 @@ export function AddSaleDialog({ open, onOpenChange, prefill }: Props) {
             <p className="mt-1 text-xs text-muted-foreground">يمكنك ترك بيانات العميل فارغة لتسجيل البيع كعميل نقدي.</p>
           </div>
           {recentCustomers.length ? <div className="flex flex-wrap gap-2" role="group" aria-label="عملاء متكررون">
-            {recentCustomers.map(c => <Button key={c.id} type="button" size="sm" className="min-h-9 max-w-full truncate rounded-full" variant={customerId === c.id ? 'default' : 'outline'} aria-pressed={customerId === c.id} onClick={() => {
+            {recentCustomers.map(c => <Button key={c.id} type="button" size="sm" className="max-w-full truncate rounded-full" variant={customerId === c.id ? 'default' : 'outline'} aria-pressed={customerId === c.id} onClick={() => {
               setCustomerId(c.id);
               setBuyerName(c.name);
               setBuyerPhone(c.phone ?? '')
