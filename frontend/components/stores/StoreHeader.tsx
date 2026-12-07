@@ -284,7 +284,7 @@ export function StoreHeader({ store, isFollowing: isFollowingProp, isFavorited, 
               href={buildWhatsAppUrl({ phone: store.phone })}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex h-10 items-center justify-center rounded-card border border-success/25 bg-success-soft px-4 text-sm font-bold text-success transition-colors hover:bg-success/15"
+              className="inline-flex min-h-11 items-center sm:min-h-0 sm:h-10 justify-center rounded-card border border-success/25 bg-success-soft px-4 text-sm font-bold text-success transition-colors hover:bg-success/15"
             >
               واتساب
             </a>
