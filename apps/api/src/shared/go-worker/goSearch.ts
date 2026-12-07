@@ -1,5 +1,5 @@
 import { getGoWorkerBaseUrl, getGoWorkerToken } from './goWorkerConfig';
-import type { SearchQuery } from '../../modules/discovery/search/search.validation';
+import type { GoSearchQueryInput } from './searchContract';
 
 /**
  * Item 14 PR B — Go-first cutover for unified search (GET /api/v1/search).
@@ -28,7 +28,7 @@ export interface GoSearchPage {
   total: number;
 }
 
-export async function fetchGoSearch(query: SearchQuery): Promise<GoSearchPage> {
+export async function fetchGoSearch(query: GoSearchQueryInput): Promise<GoSearchPage> {
   const baseUrl = getGoWorkerBaseUrl();
   const token = getGoWorkerToken();
   if (!baseUrl || !token) {
