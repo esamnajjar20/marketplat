@@ -63,7 +63,7 @@ describe('useLongPress', () => {
   it.each(['onPointerUp', 'onPointerCancel', 'onPointerLeave'] as const)('cancels on %s before the delay', (handler) => {
     const { result, onLongPress } = setup();
     act(() => { result.current.handlers.onPointerDown(pointerEvent('pen')); });
-    act(() => { result.current.handlers[handler](pointerEvent('pen')); });
+    act(() => { (result.current.handlers[handler] as (e: unknown) => void)(pointerEvent('pen')); });
     act(() => { vi.advanceTimersByTime(1000); });
     expect(onLongPress).not.toHaveBeenCalled();
   });

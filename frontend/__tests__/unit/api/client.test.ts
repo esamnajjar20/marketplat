@@ -137,7 +137,7 @@ describe('api/client.ts — request interceptor', () => {
   it('keeps default safe-read timeout above the API Gateway deadline', async () => {
     let capturedTimeout: number | undefined;
     await apiClient.get('/users/me', {
-      adapter: async (config) => {
+      adapter: (async (config: any) => {
         capturedTimeout = config.timeout;
         return {
           data: { success: true, data: {} },
@@ -146,7 +146,7 @@ describe('api/client.ts — request interceptor', () => {
           headers: {},
           config,
         };
-      },
+      }) as never,
     });
     expect(capturedTimeout).toBeGreaterThanOrEqual(32_000);
   });
@@ -155,7 +155,7 @@ describe('api/client.ts — request interceptor', () => {
     let capturedTimeout: number | undefined;
     await apiClient.get('/users/me', {
       timeout: 2_000,
-      adapter: async (config) => {
+      adapter: (async (config: any) => {
         capturedTimeout = config.timeout;
         return {
           data: { success: true, data: {} },
@@ -164,7 +164,7 @@ describe('api/client.ts — request interceptor', () => {
           headers: {},
           config,
         };
-      },
+      }) as never,
     });
     expect(capturedTimeout).toBe(2_000);
   });
@@ -212,13 +212,12 @@ describe('api/client.ts — request interceptor', () => {
     // the custom adapter observes the post-interceptor request config while
     // leaving the browser responsible for generating the boundary in real use.
     await apiClient.post('/ads', form, {
-      adapter: async (config) => {
-        // @ts-expect-error -- stale test typing, tracked as test-type debt (was non-blocking in CI)
+      adapter: (async (config: any) => {
         capturedContentType = typeof config.headers?.get === 'function'
-          ? config.headers.get('Content-Type')
+          ? (config.headers as unknown as { get: (k: string) => string | null }).get('Content-Type')
           : (config.headers as unknown as Record<string, string>)?.['Content-Type'];
         return { data: { success: true, data: {} }, status: 201, statusText: 'Created', headers: {}, config };
-      },
+      }) as never,
     });
 
     expect(capturedContentType).not.toBe('application/json');

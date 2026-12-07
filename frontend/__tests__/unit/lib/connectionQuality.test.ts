@@ -110,9 +110,9 @@ describe('connectionQuality', () => {
 
   it('ignores non-network failure types for the suspect streak', async () => {
     const mod = await fresh();
-    mod.recordRequestFailure(0, 'http-4xx');
-    mod.recordRequestFailure(0, 'http-4xx');
-    mod.recordRequestFailure(0, 'http-4xx');
+    mod.recordRequestFailure(0, 'http-4xx' as never);
+    mod.recordRequestFailure(0, 'http-4xx' as never);
+    mod.recordRequestFailure(0, 'http-4xx' as never);
     expect(mod.getConsecutiveFailures()).toBe(0);
     expect(mod.isConnectivitySuspect()).toBe(false);
   });

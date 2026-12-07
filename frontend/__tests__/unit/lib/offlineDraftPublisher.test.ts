@@ -193,7 +193,7 @@ describe('payload shaping per kind', () => {
     drafts = [draft({ payload: { title: 'ت', city: 'رام الله' } })];
     const mod = await fresh();
     await mod.syncPendingOfflineDrafts();
-    const [payload] = adsCreate.mock.calls[0];
+    const [payload] = adsCreate.mock.calls[0] as unknown as [Record<string, unknown>];
     expect(payload).not.toHaveProperty('storeId');
     expect(payload.images).toBeUndefined();
     expect(payload.city).toBe('رام الله');

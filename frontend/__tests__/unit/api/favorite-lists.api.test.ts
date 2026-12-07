@@ -35,7 +35,7 @@ describe('favoriteListsApi', () => {
           },
         ],
       },
-    });
+    } as never);
 
     const result = await favoriteListsApi.list();
     expect(apiClient.get).toHaveBeenCalledWith('/favorites/lists', undefined);
@@ -44,7 +44,7 @@ describe('favoriteListsApi', () => {
   });
 
   it('list() falls back to empty array when data is null', async () => {
-    vi.mocked(apiClient.get).mockResolvedValue({ data: { data: null } });
+    vi.mocked(apiClient.get).mockResolvedValue({ data: { data: null } } as never);
     await expect(favoriteListsApi.list()).resolves.toEqual([]);
   });
 
@@ -56,7 +56,7 @@ describe('favoriteListsApi', () => {
       itemsCount: 0,
       createdAt: '2026-01-02T00:00:00.000Z',
     };
-    vi.mocked(apiClient.post).mockResolvedValue({ data: { data: created } });
+    vi.mocked(apiClient.post).mockResolvedValue({ data: { data: created } } as never);
 
     const result = await favoriteListsApi.create({ name: 'هواتف' });
     expect(apiClient.post).toHaveBeenCalledWith('/favorites/lists', { name: 'هواتف' });
@@ -66,20 +66,20 @@ describe('favoriteListsApi', () => {
   it('rename() patches list id', async () => {
     vi.mocked(apiClient.patch).mockResolvedValue({
       data: { data: { id: 'l1', name: 'جديد' } },
-    });
+    } as never);
 
     await favoriteListsApi.rename('l1', { name: 'جديد' });
     expect(apiClient.patch).toHaveBeenCalledWith('/favorites/lists/l1', { name: 'جديد' });
   });
 
   it('remove() deletes list id', async () => {
-    vi.mocked(apiClient.delete).mockResolvedValue({ data: { data: null } });
+    vi.mocked(apiClient.delete).mockResolvedValue({ data: { data: null } } as never);
     await favoriteListsApi.remove('l1');
     expect(apiClient.delete).toHaveBeenCalledWith('/favorites/lists/l1');
   });
 
   it('moveFavorite() patches favorite item list', async () => {
-    vi.mocked(apiClient.patch).mockResolvedValue({ data: { data: {} } });
+    vi.mocked(apiClient.patch).mockResolvedValue({ data: { data: {} } } as never);
     await favoriteListsApi.moveFavorite('fav-1', { listId: 'l2' });
     expect(apiClient.patch).toHaveBeenCalledWith('/favorites/items/fav-1/list', {
       listId: 'l2',

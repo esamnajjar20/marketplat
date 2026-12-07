@@ -60,7 +60,7 @@ describe('usePendingDraftsCount', () => {
       { initialProps: { uid: 'u1' } },
     );
     await waitFor(() => expect(result.current).toBe(3));
-    rerender({ uid: null });
+    rerender({ uid: null as unknown as string });
     expect(result.current).toBe(0);
   });
 

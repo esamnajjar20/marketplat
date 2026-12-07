@@ -584,7 +584,7 @@ describe('structured error contract metadata', () => {
 
   it('returns a stable NETWORK_ERROR code for a request with no response', () => {
     const err = makeAxiosError(0, 'Network Error');
-    err.response = undefined;
+    (err as { response?: unknown }).response = undefined;
     const parsed = parseApiError(err);
     expect(parsed.statusCode).toBe(0);
     expect(parsed.code).toBe('NETWORK_ERROR');

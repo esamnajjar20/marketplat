@@ -166,7 +166,7 @@ describe('autoSaveVisitedAd', () => {
     expect(fakeCache.store.size).toBe(0);
     const index = readIndex();
     expect(index).toHaveLength(1);
-    expect(index[0]).toMatchObject({ id: 'a2', userId: null, thumbnail: null });
+    expect(index[0]).toMatchObject({ id: 'a2', userId: null, thumbnail: null as unknown as string });
   });
 
   it('replaces only the same user\'s entry for the same ad', async () => {
@@ -188,7 +188,7 @@ describe('autoSaveVisitedAd', () => {
       id: `s${i}`, userId: 'u1', title: 't', savedAt: futureIso(),
       expiresAt: futureIso(), thumbnail: `thumb:img-s${i}:128x128`,
     }));
-    seeded.push({ id: 'other', userId: 'u2', title: 't', savedAt: futureIso(), expiresAt: futureIso(), thumbnail: null });
+    seeded.push({ id: 'other', userId: 'u2', title: 't', savedAt: futureIso(), expiresAt: futureIso(), thumbnail: null as unknown as string });
     seedIndex(seeded);
     await mod.autoSaveVisitedAd(adOf('fresh'), 'u1');
     const index = readIndex();

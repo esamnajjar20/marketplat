@@ -4,7 +4,7 @@
  * Run: npx vitest run __tests__/components/requests/RequestCard.test.tsx
  */
 
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { setupUser } from '@/test-support/user-event';
 

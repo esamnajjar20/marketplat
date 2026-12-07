@@ -191,7 +191,6 @@ describe('clearOfflineQueue', () => {
   });
 
   it('clears directly when there is no serviceWorker API', async () => {
-    // @ts-expect-error remove for this test
     delete (navigator as unknown as Record<string, unknown>).serviceWorker;
     const { store } = mockDb([]);
     await clearOfflineQueue();
