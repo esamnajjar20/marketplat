@@ -9,6 +9,9 @@ import { memo, useCallback, useMemo, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { BrandRefreshControl } from '@/components/ui/BrandRefreshControl';
 import { AppFlashList } from '@/components/ui/AppFlashList';
+import { AppImage } from '@/components/AppImage';
+import { AppIcon } from '@/components/Icons';
+import { formatMoney } from '@/lib/formatters';
 import { ListGapMd } from '@/components/ui/ListSeparator';
 import { confirmAlert } from '@/lib/confirm';
 import { router, useFocusEffect } from 'expo-router';
@@ -16,7 +19,7 @@ import { pushOnce } from '@/lib/navigation';
 import { ScreenFrame } from '@/components/ui/ScreenFrame';
 import { useNetInfo } from '@react-native-community/netinfo';
 import { ApiError } from '@/api/client';
-import { deleteAd, fetchMyAdsPage, mergeRefreshedAdsPage, type ManagedAd } from '@/features/ads/manage-ads.api';
+import { deleteAd, fetchMyAdsPage, fetchMyAdStats, mergeRefreshedAdsPage, type ManagedAd, type MyAdStats } from '@/features/ads/manage-ads.api';
 import { enqueueMutation, listAllOutboxMutations } from '@/storage/outbox-manager';
 import { useAuthActions, useAuthSession, useAuthStatus, useAuthUser } from '@/features/auth/AuthContext';
 import {
@@ -26,9 +29,8 @@ import {
   LoadingState,
   PrimaryButton,
   SecondaryButton,
-  SectionCard,
 } from '@/components/ui';
-import { spacing, typography } from '@/theme/tokens';
+import { elevation, radius, spacing, typography } from '@/theme/tokens';
 import { COPY } from '@/lib/copy';
 import { domainLabel } from '@/lib/status-labels';
 
@@ -42,6 +44,25 @@ type MyAdRowProps = {
   onRemove: (ad: ManagedAd) => void;
   onReviewQueue: () => void;
 };
+
+function adPrice(value: ManagedAd['price']): string {
+  const amount = Number(value);
+  return Number.isFinite(amount) && amount > 0 ? formatMoney(amount) : 'السعر عند التواصل';
+}
+
+type StatusTone = 'brand' | 'warning' | 'muted' | 'danger';
+
+function statusTone(status?: string | null): StatusTone {
+  switch ((status || '').toUpperCase()) {
+    case 'ACTIVE': return 'brand';
+    case 'PENDING':
+    case 'EXPIRED': return 'warning';
+    case 'REJECTED':
+    case 'SUSPENDED':
+    case 'DELETED': return 'danger';
+    default: return 'muted';
+  }
+}
 
 /** صف إعلان مُغلَّف بـ memo: يُعاد رسمه فقط عند تغيّر بياناته أو حالة الحذف الخاصة به. */
 const MyAdRow = memo(function MyAdRow({ ad, failedDelete, pendingDelete, busy, online, onEdit, onRemove, onReviewQueue }: MyAdRowProps) {
@@ -57,21 +78,48 @@ const MyAdRow = memo(function MyAdRow({ ad, failedDelete, pendingDelete, busy, o
     : pendingDelete
       ? 'قيد الحذف — بانتظار المزامنة'
       : domainLabel('ad', ad.status, ad.status || 'الحالة غير متاحة');
+  const tone: StatusTone = failedDelete ? 'danger' : pendingDelete ? 'warning' : statusTone(ad.status);
+  const chipBg = tone === 'brand' ? colors.brandSoft : tone === 'warning' ? colors.warningSoft : tone === 'danger' ? colors.dangerSoft : colors.canvasElevated;
+  const chipFg = tone === 'brand' ? colors.brandOnSoft : tone === 'warning' ? colors.warningText : tone === 'danger' ? colors.dangerText : colors.muted;
   return (
-    <SectionCard>
-      <Text style={styles.adTitle}>{ad.title}</Text>
-      <Text style={styles.meta}>{[ad.city, statusText].filter(Boolean).join(' · ')}</Text>
-      <View style={styles.actions}>
-        <SecondaryButton label="تعديل" onPress={handleEdit} />
-        <PrimaryButton
-          label={failedDelete ? 'مراجعة عملية الحذف' : pendingDelete ? 'بانتظار المزامنة' : busy ? 'جارٍ الحذف…' : online ? 'حذف' : 'حفظ طلب الحذف'}
-          variant="danger"
-          busy={busy}
-          disabled={busy || pendingDelete}
-          onPress={handleDelete}
-        />
+    <View style={styles.rowCard}>
+      <View style={styles.rowMain}>
+        {ad.images?.[0] ? (
+          <AppImage uri={ad.images[0]} variant="list" style={styles.thumb} resizeMode="cover" accessibilityLabel={`صورة ${ad.title}`} />
+        ) : (
+          <View style={[styles.thumb, styles.thumbFallback]}>
+            <AppIcon name="image" size={22} color={colors.muted} />
+          </View>
+        )}
+        <View style={styles.rowBody}>
+          <Text numberOfLines={2} style={styles.adTitle}>{ad.title}</Text>
+          <Text style={styles.price}>{adPrice(ad.price)}</Text>
+          <View style={styles.metaRow}>
+            <View style={[styles.statusChip, { backgroundColor: chipBg }]}>
+              <Text style={[styles.statusChipText, { color: chipFg }]}>{statusText}</Text>
+            </View>
+            {ad.city ? (
+              <View style={styles.cityRow}>
+                <AppIcon name="pin" size={13} color={colors.muted} />
+                <Text numberOfLines={1} style={[styles.meta, { flexShrink: 1 }]}>{ad.city}</Text>
+              </View>
+            ) : null}
+          </View>
+        </View>
       </View>
-    </SectionCard>
+      <View style={styles.actions}>
+        <View style={styles.actionButton}><SecondaryButton label="تعديل" onPress={handleEdit} /></View>
+        <View style={styles.actionButton}>
+          <PrimaryButton
+            label={failedDelete ? 'مراجعة عملية الحذف' : pendingDelete ? 'بانتظار المزامنة' : busy ? 'جارٍ الحذف…' : online ? 'حذف' : 'حفظ طلب الحذف'}
+            variant="danger"
+            busy={busy}
+            disabled={busy || pendingDelete}
+            onPress={handleDelete}
+          />
+        </View>
+      </View>
+    </View>
   );
 });
 
@@ -92,6 +140,7 @@ export default function MyAdsScreen() {
   const [failedDeleteIds, setFailedDeleteIds] = useState<Set<string>>(() => new Set());
   const [queueReadError, setQueueReadError] = useState('');
   const [moreError, setMoreError] = useState<string | null>(null);
+  const [stats, setStats] = useState<MyAdStats | null>(null);
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -133,6 +182,10 @@ export default function MyAdsScreen() {
         // inspection below must not delay the refresh/pagination preservation state.
         hasLoadedRef.current = true;
         setLoading(false);
+      }
+      if (current === seq.current) {
+        // Best-effort seller stats strip: failure hides the strip, never the list.
+        void fetchMyAdStats(token).then((value) => { if (seq.current === current) setStats(value); }).catch(() => { if (seq.current === current) setStats(null); });
       }
       if (current === seq.current && user?.id) {
         try {
@@ -268,10 +321,11 @@ export default function MyAdsScreen() {
         right={
           <View style={styles.headerActions}>
             <Pressable accessibilityRole="button" onPress={() => router.push('/offline-queue')} hitSlop={6}>
-              <Text style={styles.link}>دون اتصال</Text>
+              <Text style={styles.link}>مركز العمليات</Text>
             </Pressable>
-            <Pressable accessibilityRole="button" onPress={() => router.push('/ad-editor')} hitSlop={6}>
-              <Text style={styles.link}>＋ إضافة</Text>
+            <Pressable accessibilityRole="button" accessibilityLabel="إضافة إعلان" onPress={() => router.push('/ad-editor')} hitSlop={6} style={styles.headerAdd}>
+              <AppIcon name="add" size={16} color={colors.brand} />
+              <Text style={styles.link}>إضافة</Text>
             </Pressable>
           </View>
         }
@@ -298,7 +352,28 @@ export default function MyAdsScreen() {
           renderItem={renderItem}
           extraData={listExtraData}
           contentContainerStyle={styles.list}
-          ListHeaderComponent={error || queueReadError ? <View style={styles.listHeader}>{error ? <ErrorState title="تعذر تحديث الإعلانات" description={error} onAction={() => void load()} /> : null}{queueReadError ? <Text tone="danger">{queueReadError}</Text> : null}</View> : undefined}
+          ListHeaderComponent={
+            <View style={styles.listHeader}>
+              {stats ? (
+                <View style={styles.statsRow}>
+                  <View style={styles.statCard}>
+                    <Text style={styles.statValue}>{stats.activeAds}</Text>
+                    <Text style={styles.statLabel}>إعلان نشط</Text>
+                  </View>
+                  <View style={styles.statCard}>
+                    <Text style={styles.statValue}>{stats.soldAds}</Text>
+                    <Text style={styles.statLabel}>تم بيعه</Text>
+                  </View>
+                  <View style={styles.statCard}>
+                    <Text style={styles.statValue}>{stats.totalViews}</Text>
+                    <Text style={styles.statLabel}>مشاهدة</Text>
+                  </View>
+                </View>
+              ) : null}
+              {error ? <ErrorState title="تعذر تحديث الإعلانات" description={error} onAction={() => void load()} /> : null}
+              {queueReadError ? <Text tone="danger">{queueReadError}</Text> : null}
+            </View>
+          }
           ListEmptyComponent={
             <EmptyState
               title="لم تنشر أي إعلان بعد"
@@ -321,13 +396,29 @@ export default function MyAdsScreen() {
 }
 
 const createThemeStyles = (colors: ColorPalette) => StyleSheet.create({
-  headerActions: { flexDirection: 'row', gap: spacing.sm, alignItems: 'center' },
+  headerActions: { flexDirection: 'row', gap: spacing.md, alignItems: 'center' },
+  headerAdd: { flexDirection: 'row', gap: spacing.xs, alignItems: 'center' },
   link: { color: colors.brand, ...typography.captionStrong },
   // FlashList: padding فقط (لا gap).
   list: { padding: spacing.lg, paddingBottom: spacing.x4l },
   listHeader: { gap: spacing.sm, marginBottom: spacing.md },
   listFooter: { gap: spacing.sm, marginTop: spacing.md },
+  statsRow: { flexDirection: 'row', gap: spacing.sm },
+  statCard: { flex: 1, backgroundColor: colors.surface, borderRadius: radius.card, paddingVertical: spacing.md, paddingHorizontal: spacing.sm, alignItems: 'center', gap: spacing.xxs, ...elevation.sm },
+  statValue: { ...typography.title, color: colors.brand },
+  statLabel: { ...typography.caption, color: colors.muted },
+  rowCard: { backgroundColor: colors.surface, borderRadius: radius.card, padding: spacing.md, gap: spacing.md, ...elevation.md },
+  rowMain: { flexDirection: 'row', gap: spacing.md, alignItems: 'flex-start' },
+  thumb: { width: 88, height: 88, borderRadius: radius.md, backgroundColor: colors.border },
+  thumbFallback: { alignItems: 'center', justifyContent: 'center', backgroundColor: colors.canvasElevated },
+  rowBody: { flex: 1, minWidth: 0, gap: spacing.xs },
   adTitle: { ...typography.bodyStrong, color: colors.ink, textAlign: 'right' },
+  price: { ...typography.bodyStrong, color: colors.brand, textAlign: 'right' },
+  metaRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flexWrap: 'wrap' },
+  statusChip: { borderRadius: radius.pill, paddingHorizontal: spacing.sm, paddingVertical: 2 },
+  statusChipText: { ...typography.caption },
+  cityRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xxs, flexShrink: 1 },
   meta: { ...typography.caption, color: colors.muted, textAlign: 'right' },
-  actions: { gap: spacing.sm },
+  actions: { flexDirection: 'row', gap: spacing.sm },
+  actionButton: { flex: 1 },
 });
