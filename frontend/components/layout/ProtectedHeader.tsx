@@ -45,7 +45,7 @@ export function ProtectedHeader() {
       {/* Drawer mounts always (portal); its own toggle is lg:hidden so
           BottomNav owns the menu entry on mobile. */}
       <ProtectedMobileNav />
-      <IntentPrefetchLink prefetch={false} href={ROUTES.home} className="shrink-0">
+      <IntentPrefetchLink prefetch={false} href={ROUTES.home} className="inline-flex min-h-11 shrink-0 items-center">
         <Logo />
       </IntentPrefetchLink>
 

@@ -35,7 +35,7 @@ export function StoriesRail() {
             <h2 className="text-sm font-bold">القصص</h2>
             <p className="text-2xs-tight text-muted-foreground">قصص الأشخاص · تختفي بعد 24 ساعة</p>
           </div>
-          <IntentPrefetchLink href="/stories" prefetch={false} className="shrink-0 rounded-lg px-2 py-1.5 text-xs font-medium text-primary hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">عرض الكل</IntentPrefetchLink>
+          <IntentPrefetchLink href="/stories" prefetch={false} className="inline-flex min-h-11 shrink-0 items-center rounded-lg px-2 py-1.5 text-xs font-medium text-primary hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">عرض الكل</IntentPrefetchLink>
         </div>
         <div className="flex gap-3 overflow-x-auto overscroll-x-contain pb-2 [scrollbar-width:none]" aria-label="قصص الأشخاص" role="list">
           <button type="button" onClick={() => setComposerOpen(true)} className="flex w-16 shrink-0 flex-col items-center gap-1.5 rounded-xl p-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary" aria-label="إنشاء ستوري شخصية">

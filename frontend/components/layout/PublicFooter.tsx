@@ -33,7 +33,7 @@ export function PublicFooter() {
       <div className="container mx-auto max-w-7xl px-4 py-12">
         <div className="grid grid-cols-2 gap-8 md:grid-cols-5">
           <div className="col-span-2 space-y-4 md:col-span-1">
-            <IntentPrefetchLink href={ROUTES.home} prefetch={false} className="inline-block">
+            <IntentPrefetchLink href={ROUTES.home} prefetch={false} className="inline-flex min-h-11 items-center">
               <Logo />
             </IntentPrefetchLink>
             <p className="max-w-xs text-sm leading-relaxed text-muted-foreground">

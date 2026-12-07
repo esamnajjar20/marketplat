@@ -227,8 +227,11 @@ export function ProtectedMobileNav({ hideTrigger = false }: { hideTrigger?: bool
     if (!isOpen) return;
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
+    // Lets floating banners (consent, install) step aside while the drawer is open.
+    document.documentElement.dataset.navOpen = 'true';
     return () => {
       document.body.style.overflow = previousOverflow;
+      delete document.documentElement.dataset.navOpen;
     };
   }, [isOpen]);
 

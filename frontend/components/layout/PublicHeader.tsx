@@ -93,7 +93,7 @@ export function PublicHeader({ showSearch = true, showMenuTrigger = false }: Pro
         {/* Keep the menu trigger on the same RTL edge as the protected header. */}
         <div className="flex shrink-0 items-center gap-1">
           <MobileNav hideTrigger={!showMenuTrigger && !isAuthenticated} />
-          <IntentPrefetchLink prefetch={false} href={ROUTES.home} className="shrink-0">
+          <IntentPrefetchLink prefetch={false} href={ROUTES.home} className="inline-flex min-h-11 shrink-0 items-center">
             <Logo size="sm" />
           </IntentPrefetchLink>
         </div>
@@ -117,7 +117,7 @@ export function PublicHeader({ showSearch = true, showMenuTrigger = false }: Pro
       </div>
 
       <div className="container mx-auto hidden min-h-16 max-w-7xl items-center gap-3 px-4 py-2 lg:gap-4 lg:flex">
-        <IntentPrefetchLink prefetch={false} href={ROUTES.home} className="shrink-0">
+        <IntentPrefetchLink prefetch={false} href={ROUTES.home} className="inline-flex min-h-11 shrink-0 items-center">
           <Logo />
         </IntentPrefetchLink>
 
