@@ -92,10 +92,10 @@ export function SalesChart() {
         value={rangeKey}
         options={RANGES.map((r) => ({ value: r.key, label: r.label }))}
         onChange={(next) => setRangeKey(next as RangeKey)}
-        className="min-w-0 flex-1"
+        className="min-w-0 basis-full flex-1 sm:basis-0"
         optionClassName="min-h-11 px-3 py-1.5 sm:min-h-9"
       />
-      <button type="button" onClick={exportCsv} disabled={!points.length} className="ms-auto inline-flex min-h-9 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold text-muted-foreground disabled:opacity-50"><Download className="h-3.5 w-3.5" aria-hidden="true" />CSV</button>
+      <button type="button" onClick={exportCsv} disabled={!points.length} className="ms-auto inline-flex min-h-11 items-center sm:min-h-9 gap-1.5 rounded-full border px-3 text-xs font-semibold text-muted-foreground disabled:opacity-50"><Download className="h-3.5 w-3.5" aria-hidden="true" />CSV</button>
     </div>
     {rangeKey === 'custom' ? <div className="mb-3 grid grid-cols-2 gap-2" dir="rtl">
       <label className="space-y-1 text-xs text-muted-foreground">من<input type="date" value={customFrom} max={customTo || undefined} onChange={e => setCustomFrom(e.target.value)} className="h-10 w-full rounded-md border bg-background px-2 text-sm text-foreground" /></label>
