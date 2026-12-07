@@ -63,7 +63,7 @@ function TabBody({ tab }: { tab: ActivityTab }) {
         <div className="space-y-4">
           <div className="flex items-center justify-between gap-3 flex-wrap">
             <div>
-              <h1 className="text-[22px] font-extrabold tracking-tight">إعلاناتي</h1>
+              <h2 className="text-[22px] font-extrabold tracking-tight">إعلاناتي</h2>
               <p className="mt-0.5 text-sm-tight text-[var(--color-text-muted)]">
                 إدارة الإعلانات النشطة والمباعة — صفِّ حسب الحالة أو حدّد عدة عناصر.
               </p>
@@ -83,7 +83,7 @@ function TabBody({ tab }: { tab: ActivityTab }) {
     case 'requests':
       return (
         <div className="space-y-4">
-          <h1 className="text-[22px] font-extrabold tracking-tight">طلباتي</h1>
+          <h2 className="text-[22px] font-extrabold tracking-tight">طلباتي</h2>
           <p className="mt-0.5 text-sm-tight text-[var(--color-text-muted)]">
             الطلبات التي أرسلتها لمقدّمي الخدمة.
           </p>
@@ -96,7 +96,7 @@ function TabBody({ tab }: { tab: ActivityTab }) {
       return (
         <div className="mx-auto max-w-2xl space-y-4">
           <div>
-            <h1 className="text-[22px] font-extrabold tracking-tight">بلاغاتي</h1>
+            <h2 className="text-[22px] font-extrabold tracking-tight">بلاغاتي</h2>
             <p className="mt-0.5 text-sm-tight text-[var(--color-text-muted)]">البلاغات التي أرسلتها وحالتها.</p>
           </div>
           <Suspense fallback={<SuspenseFallback />}>
