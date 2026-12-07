@@ -51,7 +51,7 @@ function MyReportRow({ report }: { report: Report }) {
       </div>
       <IntentPrefetchLink
         href={targetHref(report.targetType, report.targetId)}
-        className="mt-2 block text-card-title font-extrabold text-foreground hover:underline" prefetch={false}
+        className="-mb-2.5 mt-0 block py-2.5 text-card-title font-extrabold text-foreground hover:underline" prefetch={false}
       >
         {title}
       </IntentPrefetchLink>

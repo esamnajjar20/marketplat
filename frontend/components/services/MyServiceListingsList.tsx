@@ -350,7 +350,7 @@ export function MyServiceListingsList() {
                   <div className="flex items-start justify-between gap-2">
                     <IntentPrefetchLink
                       href={ROUTES.serviceDetail(listing.id)}
-                      className="font-medium text-sm hover:underline line-clamp-1" prefetch={false}
+                      className="-my-3 py-3 font-medium text-sm hover:underline line-clamp-1" prefetch={false}
                     >
                       {listing.title}
                     </IntentPrefetchLink>

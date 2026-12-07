@@ -23,13 +23,15 @@ type Props = {
   request: RequestListItem;
   context?: CardContext;
   showStatus?: boolean;
+  /** The viewer owns this request: the CTA manages it instead of offering on it. */
+  ownRequest?: boolean;
   className?: string;
 };
 
 /**
  * بطاقة طلب — تصميم سوق الطلبات (قائمة أفقية + قدّم عرضك).
  */
-export function RequestCard({ request: r, context = 'public', showStatus = false, className }: Props) {
+export function RequestCard({ request: r, context = 'public', showStatus = false, ownRequest = false, className }: Props) {
   const budget = formatRequestBudget(r.budgetMin, r.budgetMax);
   const offers = r._count?.offers;
   const hydrationNow = useNowAfterMount(true);
@@ -111,12 +113,12 @@ export function RequestCard({ request: r, context = 'public', showStatus = false
             href={detailHref}
             prefetch={false}
             className={cn(
-              'inline-flex h-9 shrink-0 items-center justify-center rounded-full bg-[var(--color-primary)] px-4 text-xs font-bold text-primary-foreground transition-opacity hover:opacity-95',
+              'inline-flex h-11 sm:h-9 shrink-0 items-center justify-center rounded-full bg-[var(--color-primary)] px-4 text-xs font-bold text-primary-foreground transition-opacity hover:opacity-95',
               CARD_FOCUS,
               CARD_PRESS,
             )}
           >
-            قدّم عرضك
+            {ownRequest ? 'عرض الطلب' : 'قدّم عرضك'}
           </IntentPrefetchLink>
         </div>
       </div>

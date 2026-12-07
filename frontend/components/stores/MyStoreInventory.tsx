@@ -98,7 +98,7 @@ function StockRow({
           <div className="flex flex-wrap items-center justify-between gap-2">
             <IntentPrefetchLink
               href={ROUTES.myStoreProductEdit(id)}
-              className="line-clamp-1 text-sm-tight font-bold hover:underline sm:text-sm" prefetch={false}
+              className="-my-3 line-clamp-1 py-3 text-sm-tight font-bold hover:underline sm:text-sm" prefetch={false}
             >
               {name}
             </IntentPrefetchLink>
