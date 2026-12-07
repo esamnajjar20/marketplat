@@ -548,10 +548,17 @@ export function ServiceListingForm({ mode, listing }: Props) {
         if (values.title.trim().length < 3) e.title = 'العنوان 3 أحرف على الأقل';
         if (values.description.trim().length < 10) e.description = 'الوصف 10 أحرف على الأقل';
         setErrors((current) => ({ ...current, ...e }));
-        toast.error('أكمل الفئة والعنوان والوصف (10 أحرف على الأقل) للمتابعة');
+        toast.error('أكمل مجال الخدمة والتخصص والعنوان (3 أحرف على الأقل) والوصف (10 أحرف على الأقل) للمتابعة');
         focusFirstInvalid();
       } else if (step === 2) {
-        toast.error('أدخل سعرًا صالحًا للمتابعة');
+        const priceInvalid = priceRequired && (!values.price.trim() || Number(values.price) <= 0);
+        if (priceInvalid) {
+          setErrors((current) => ({ ...current, price: 'أدخل سعرًا أكبر من صفر' }));
+          toast.error('أدخل سعرًا صالحًا للمتابعة');
+        } else {
+          toast.error('أكمل الحقول المطلوبة الخاصة بهذه الخدمة للمتابعة');
+        }
+        focusFirstInvalid();
       }
       return;
     }
