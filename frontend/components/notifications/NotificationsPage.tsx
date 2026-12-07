@@ -207,7 +207,7 @@ export function NotificationsPage() {
         value={category}
         options={NOTIFICATION_CATEGORIES.map((c) => ({ value: c.id, label: c.label }))}
         onChange={(next) => setCategory(next as NotificationCategoryId)}
-        optionClassName="min-h-10 px-3 py-2"
+        optionClassName="min-h-11 px-3 py-2 sm:min-h-10"
       />
 
       {/* الكل / غير مقروء */}
@@ -219,7 +219,7 @@ export function NotificationsPage() {
           { value: 'unread', label: category === 'all' && unreadCount > 0 ? `غير مقروء (${unreadCount})` : 'غير مقروء' },
         ]}
         onChange={(next) => setReadTab(next as ReadTab)}
-        optionClassName="min-h-10 px-3 py-2"
+        optionClassName="min-h-11 px-3 py-2 sm:min-h-10"
       />
 
       {/* PHASE-A: device permission hint when blocked */}

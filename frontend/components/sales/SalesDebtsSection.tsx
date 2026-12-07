@@ -70,7 +70,7 @@ export function SalesDebtsSection() {
           { value: 'overdue', label: 'متأخر فقط' },
         ]}
         onChange={(next) => setOverdueOnly(next === 'overdue')}
-        optionClassName="min-h-9 px-3 py-1.5"
+        optionClassName="min-h-11 px-3 py-1.5 sm:min-h-9"
       />
 
       {query.isLoading ? (

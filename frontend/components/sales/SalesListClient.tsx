@@ -95,14 +95,14 @@ export function SalesListClient() {
             value={status}
             options={STATUS_FILTERS.map((f) => ({ value: f.key, label: f.label }))}
             onChange={(next) => { setStatus(next as typeof status); setPage(1); }}
-            optionClassName="min-h-9 px-3 py-1.5"
+            optionClassName="min-h-11 px-3 py-1.5 sm:min-h-9"
           />
           <FilterChipGroup
             label="الفترة"
             value={dateKey}
             options={DATE_FILTERS.map((f) => ({ value: f.key, label: f.label }))}
             onChange={(next) => { setDateKey(next as DateFilter); setPage(1); }}
-            optionClassName="min-h-9 px-3 py-1.5"
+            optionClassName="min-h-11 px-3 py-1.5 sm:min-h-9"
           />
         </div>
       </section>
