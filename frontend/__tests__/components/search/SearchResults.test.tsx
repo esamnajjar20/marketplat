@@ -176,7 +176,7 @@ describe('SearchResults', () => {
     });
     renderResults();
 
-    expect(screen.getByText('2 نتيجة')).toBeInTheDocument();
+    expect(screen.getByText('نتيجتان')).toBeInTheDocument();
     expect(screen.getAllByTestId('result-card')).toHaveLength(2);
   });
 

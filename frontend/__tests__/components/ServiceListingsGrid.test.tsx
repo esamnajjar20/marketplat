@@ -104,7 +104,7 @@ describe('ServiceListingsGrid', () => {
     ] } });
     renderGrid();
     expect(screen.getAllByTestId('listing-card')).toHaveLength(2);
-    expect(screen.getByText('2 خدمة')).toBeInTheDocument();
+    expect(screen.getByText('خدمتان')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /حفظ البحث/ })).not.toBeInTheDocument();
   });
 
