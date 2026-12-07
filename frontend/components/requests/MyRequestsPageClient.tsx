@@ -74,7 +74,7 @@ export default function MyRequestsPage() {
       {!isLoading && !isError && (
         <ul className="min-w-0 space-y-3">
           {items.map((r) => (
-            <RequestCard key={r.id} request={r} showStatus />
+            <RequestCard key={r.id} request={r} showStatus ownRequest />
           ))}
         </ul>
       )}

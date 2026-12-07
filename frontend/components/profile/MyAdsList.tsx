@@ -355,7 +355,7 @@ export function MyAdsList() {
                 </div>
                 <div className="flex-1 min-w-0 space-y-1">
                   <div className="flex items-start justify-between gap-2">
-                    <IntentPrefetchLink href={ROUTES.adDetail(ad.id)} prefetch={false} className="font-medium text-sm hover:underline line-clamp-1">{ad.title}</IntentPrefetchLink>
+                    <IntentPrefetchLink href={ROUTES.adDetail(ad.id)} prefetch={false} className="-my-3 py-3 font-medium text-sm hover:underline line-clamp-1">{ad.title}</IntentPrefetchLink>
                     <Badge variant={AD_STATUS_VARIANT[ad.status]} className="shrink-0 text-xs">
                       {STATUS_LABELS[ad.status]}
                     </Badge>
