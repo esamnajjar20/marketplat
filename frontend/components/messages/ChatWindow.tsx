@@ -729,7 +729,7 @@ export function ChatWindow({ conversationId }: Props) {
           <button
             type="button"
             onClick={() => setShowSafetyTip(false)}
-            className="-my-0.5 -me-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-warning/15 hover:text-foreground"
+            className="-my-2 -me-2.5 flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-warning/15 hover:text-foreground"
             aria-label="إخفاء نصيحة الأمان"
           >
             <XIcon className="h-3.5 w-3.5" />
