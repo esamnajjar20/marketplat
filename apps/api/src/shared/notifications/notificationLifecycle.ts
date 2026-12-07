@@ -2,6 +2,7 @@ import { maybeScheduleEmailFallback } from '../email/emailFallbackScheduler';
 import { logger } from '../observability/logger';
 import { unreadNotificationsCache } from '../cache/unreadNotificationsCache';
 import { bootstrapCache } from '../cache/bootstrapCache';
+import { notificationsListCache } from '../cache/personalListCache';
 import {
   publishNotificationEventsToMany,
   type LiveStreamEvent,
@@ -35,6 +36,8 @@ async function invalidateRecipients(
     const results = await Promise.allSettled([
       ...batch.map(userId => unreadNotificationsCache.invalidate(userId, { strict })),
       bootstrapCache.invalidateMany(batch),
+      // PERSONAL-LIST-CACHE-01: the /notifications inbox list changed too.
+      notificationsListCache.invalidateMany(batch),
     ]);
     const failed = results.filter((result): result is PromiseRejectedResult => result.status === 'rejected');
     if (failed.length > 0) {

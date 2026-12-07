@@ -21,6 +21,7 @@ import {
 import { NOTIFICATION_CATEGORY_TYPES } from './notifications.validation';
 import type { NotificationCategory } from './notifications.validation';
 import { readNotificationPreference } from '@marketplat/contracts';
+import { notificationsListCache } from '../../../shared/cache/personalListCache';
 import type { NotificationContentPreferenceKey } from '@marketplat/contracts';
 
 export type DeviceKind = 'web' | 'native';
@@ -99,12 +100,28 @@ export const notificationsService = {
       const category = query.category as NotificationCategory;
       types = [...(NOTIFICATION_CATEGORY_TYPES[category] ?? [])] as NotificationType[];
     }
-    const { notifications, total } = await notificationsRepository.findManyForUser(userId, {
+    const listQuery = {
       page: query.page,
       limit: query.limit,
       unreadOnly: query.unreadOnly,
       types,
-    });
+    };
+    // PERSONAL-LIST-CACHE-01: cache the raw repository page per user+query;
+    // invalidated centrally in notificationLifecycle on every notification
+    // transition, so the 10s TTL is only the backstop.
+    type NotificationsPage = Awaited<ReturnType<typeof notificationsRepository.findManyForUser>>;
+    let page = await notificationsListCache.get<NotificationsPage>(userId, listQuery);
+    if (!page) {
+      page = await notificationsRepository.findManyForUser(userId, {
+        page: query.page,
+        limit: query.limit,
+        unreadOnly: query.unreadOnly,
+        types,
+      });
+      // Fire-and-forget: a cache write failure must never delay the response.
+      void notificationsListCache.set(userId, listQuery, page);
+    }
+    const { notifications, total } = page;
     return {
       items: notifications,
       meta: buildPaginationMeta(total, query.page ?? 1, query.limit ?? 20),
