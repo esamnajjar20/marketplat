@@ -162,7 +162,7 @@ export default function AccountScreen() {
         <View style={styles.profileAccent} />
         <View style={styles.profileRow}>
           <View style={styles.avatar}>
-            <Text style={styles.avatarText}>{displayName.charAt(0).toUpperCase()}</Text>
+            {user ? <Text style={styles.avatarText}>{displayName.charAt(0).toUpperCase()}</Text> : <AppIcon name="user" size={30} color={colors.brand} />}
           </View>
           <View style={styles.profileInfo}>
             <Text style={styles.profileName} numberOfLines={1}>
@@ -179,7 +179,20 @@ export default function AccountScreen() {
           </View>
         </View>
         {!user ? (
+          <View style={styles.guestBenefits}>
+            {GUEST_BENEFITS.map((b) => (
+              <View key={b.text} style={styles.guestBenefitRow}>
+                <AppIcon name={b.icon} size={18} color={colors.brand} />
+                <Text style={styles.guestBenefitText}>{b.text}</Text>
+              </View>
+            ))}
+          </View>
+        ) : null}
+        {!user ? (
           <PrimaryButton label="تسجيل الدخول" onPress={() => router.push('/login')} />
+        ) : null}
+        {!user ? (
+          <PrimaryButton label="إنشاء حساب جديد" variant="secondary" onPress={() => router.push('/register')} />
         ) : null}
         {needsProfile ? (
           <PrimaryButton
@@ -296,11 +309,13 @@ export default function AccountScreen() {
           })
         : null}
 
-      <PrimaryButton
-        label={showAllDestinations ? 'إخفاء بقية الوجهات' : 'عرض كل وجهات الحساب'}
-        variant="secondary"
-        onPress={() => setShowAllDestinations((value) => !value)}
-      />
+      {user ? (
+        <PrimaryButton
+          label={showAllDestinations ? 'إخفاء بقية الوجهات' : 'عرض كل وجهات الحساب'}
+          variant="secondary"
+          onPress={() => setShowAllDestinations((value) => !value)}
+        />
+      ) : null}
 
       {user && profilesLoading ? (
         <Notice tone="muted">جارٍ التحقق من صلاحيات البائع ومقدم الخدمة…</Notice>
@@ -311,12 +326,15 @@ export default function AccountScreen() {
           <PrimaryButton label="إعادة التحقق من الصلاحيات" variant="secondary" onPress={() => setVerificationRetry((value) => value + 1)} />
         </View>
       ) : null}
-      {!user ? (
-        <Notice tone="muted">الصفحات الخاصة بالحساب تطلب تسجيل الدخول قبل فتحها.</Notice>
-      ) : null}
     </PageShell>
   );
 }
+
+const GUEST_BENEFITS = [
+  { icon: 'add', text: 'انشر إعلانك مجانًا في دقائق' },
+  { icon: 'messages', text: 'تواصل مع البائعين داخل التطبيق' },
+  { icon: 'favorite', text: 'احفظ مفضلتك وتابع المتاجر' },
+] as const;
 
 const createThemeStyles = (colors: ColorPalette) => StyleSheet.create({
   profileCard: {
@@ -432,6 +450,9 @@ const createThemeStyles = (colors: ColorPalette) => StyleSheet.create({
     color: colors.ink,
     textAlign: 'center',
   },
+  guestBenefits: { gap: spacing.sm, paddingVertical: spacing.xs },
+  guestBenefitRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  guestBenefitText: { color: colors.ink, ...typography.body },
   group: {
     gap: spacing.md,
   },
