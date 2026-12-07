@@ -14,7 +14,8 @@ import { ScreenFrame } from '@/components/ui/ScreenFrame';
 import { useAuthActions, useAuthSession, useAuthStatus, useAuthUser } from '@/features/auth/AuthContext';
 import { usePaginatedList } from '@/hooks/usePaginatedList';
 import { fetchMyProducts, deleteProduct, type ProductSummary } from '@/features/commerce/commerce.api';
-import { AppHeader, EmptyState, ErrorState, LoadingState, PrimaryButton } from '@/components/ui';
+import { AppHeader, Badge, EmptyState, ErrorState, LoadingState, PrimaryButton } from '@/components/ui';
+import { AppIcon } from '@/components/Icons';
 import { AppImage } from '@/components/AppImage';
 import { radius, spacing, typography } from '@/theme/tokens';
 import { COPY } from '@/lib/copy';
@@ -100,13 +101,15 @@ export default function MyProductsScreen() {
   const visibleItems = inventoryMode
     ? items.filter((item) => typeof item.stockQuantity === 'number' || ['IN_STOCK', 'LIMITED', 'OUT_OF_STOCK'].includes(String(item.availability || '')))
     : items;
+  const statusTone = (status?: string): 'success' | 'muted' => (status === 'ACTIVE' ? 'success' : 'muted');
+  const availabilityTone = (availability?: string): 'danger' | 'accent' | 'muted' => (availability === 'OUT_OF_STOCK' ? 'danger' : availability === 'LIMITED' ? 'accent' : 'muted');
   return <ScreenFrame><AppHeader title={inventoryMode ? 'مخزون المتجر' : 'منتجاتي'} right={<Pressable accessibilityRole="button" onPress={() => router.push(storeId ? { pathname: '/product-editor', params: { storeId } } : '/product-editor')}><Text style={s.link}>＋ إضافة</Text></Pressable>}/>
   {inventoryMode ? <View style={{
     paddingHorizontal: spacing.lg, paddingTop: spacing.sm
   }}><Text style={s.muted}>عرض المنتجات التي لديها بيانات مخزون أو حالة توفر مسجلة. لتعديل الكمية أو حالة المنتج افتح تعديل المنتج.</Text></View> : null}
   {isRestoring ? <LoadingState message="جارٍ استعادة الجلسة…"/> : !user ? <EmptyState title="سجّل الدخول لإدارة منتجاتك" actionLabel="تسجيل الدخول" onAction={() => router.push('/login')}/> : loading ? <LoadingState message="جاري تحميل منتجاتك…"/> : error && !items.length ? <ErrorState title="تعذر تحميل المنتجات" description={error} onAction={() => void refresh()}/> : <AppFlashList ItemSeparatorComponent={ListGapMd} data={visibleItems} keyExtractor={x => x.id} contentContainerStyle={s.content} keyboardShouldPersistTaps="handled" refreshControl={<BrandRefreshControl refreshing={refreshing} onRefresh={() => void refresh()}/>} ListEmptyComponent={<EmptyState title={inventoryMode ? 'لا توجد بيانات مخزون بعد' : 'لم تضف منتجات بعد'} description={inventoryMode ? 'ستظهر هنا المنتجات التي لديها كمية أو حالة توفر مسجلة.' : 'أضف أول منتج إلى متجرك.'} actionLabel={inventoryMode ? 'عرض المنتجات' : 'إضافة منتج'} onAction={() => router.replace(inventoryMode ? '/my-products' : '/product-editor')}/>} renderItem={({ item }) => <View style={s.card}>
-   <AppImage variant="list" uri={item.images?.[0]} style={s.image}/>
-   <View style={s.body}><Text style={s.name}>{item.name}</Text><Text style={s.price}>{money(getProductPricing(item).currentPrice ?? item.price)}</Text><Text style={s.muted}>{domainLabel('product', item.status, item.status || 'الحالة غير متاحة')} · {domainLabel('product', item.availability, item.availability || 'التوفر غير محدد')}</Text><Text style={s.muted}>المخزون: {typeof item.stockQuantity === 'number' ? item.stockQuantity : 'غير محدد'}</Text><View style={s.actions}><PrimaryButton label="تعديل" variant="secondary" onPress={() => router.push({
+   {item.images?.[0] ? <AppImage variant="list" uri={item.images[0]} style={s.image}/> : <View style={[s.image, s.imagePlaceholder]}><AppIcon name="product" size={28} color={colors.brandOnSoft} /></View>}
+   <View style={s.body}><Text style={s.name}>{item.name}</Text><Text style={s.price}>{money(getProductPricing(item).currentPrice ?? item.price)}</Text><View style={s.chips}><Badge label={domainLabel('product', item.status, item.status || 'الحالة غير متاحة')} tone={statusTone(item.status)} /><Badge label={domainLabel('product', item.availability, item.availability || 'التوفر غير محدد')} tone={availabilityTone(item.availability)} /></View><Text style={s.muted}>المخزون: {typeof item.stockQuantity === 'number' ? item.stockQuantity : 'غير محدد'}</Text><View style={s.actions}><PrimaryButton label="تعديل" variant="secondary" onPress={() => router.push({
         pathname: '/product-editor', params: { id: item.id, ...(storeId ? { storeId } : {}) }
       })}/><PrimaryButton label={busyId === item.id ? 'جارٍ الحذف…' : 'حذف'} variant="danger" busy={busyId === item.id} disabled={Boolean(busyId)} onPress={() => void remove(item)}/></View></View>
   </View>} ListFooterComponent={items.length ? <View style={{ gap: spacing.sm }}>{error ? <ErrorState title="تعذر تحديث المنتجات" description={error} onAction={() => void refresh()}/> : null}{loadMoreError ? <ErrorState title="تعذر تحميل المزيد" description={loadMoreError} onAction={() => void loadMore()}/> : null}{hasNextPage ? <PrimaryButton label={loadingMore ? 'جارٍ التحميل…' : loadMoreError ? 'إعادة المحاولة' : 'تحميل المزيد'} variant="secondary" busy={loadingMore} onPress={() => void loadMore()}/> : null}</View> : undefined}/>}
@@ -127,6 +130,10 @@ const createThemeS = (colors: ColorPalette) => StyleSheet.create({
     ...typography.bodyStrong, color: colors.brand
   }, muted: {
     ...typography.caption, color: colors.muted, textAlign: 'right'
+  }, chips: {
+    flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs
+  }, imagePlaceholder: {
+    backgroundColor: colors.brandSoft, alignItems: 'center', justifyContent: 'center'
   }, actions: {
     flexDirection: 'row', gap: spacing.sm
   }, link: {
