@@ -3,7 +3,8 @@ import { sanitizeGalleryImages } from '@/lib/list-image';
 import { useAppTheme } from '@/theme/ThemeProvider';
 import { formatDate, formatMoney, formatNumber } from '@/lib/formatters';
 import { getProductPricing } from '@/features/commerce/product-pricing';
-import { AppIcon } from '@/components/Icons';
+import { AppIcon, type GlyphName } from '@/components/Icons';
+import { AppImage } from '@/components/AppImage';
 import { AppText as Text } from '@/components/ui/AppText';
 import { AccessiblePressable as Pressable } from '@/components/AccessiblePressable';
 import { useCallback, useEffect, useState , useMemo} from 'react';
@@ -23,7 +24,7 @@ import { RatingStars } from '@/components/ui/RatingStars';
 import { SaveOfflineButton } from '@/components/ui/SaveOfflineButton';
 import { ShareButton } from '@/components/ui/ShareButton';
 import { ProductCard } from '@/components/ui/ProductCard';
-import { fontSizes, radius, spacing, typography, fontWeights } from '@/theme/tokens';
+import { fontSizes, elevation, radius, spacing, typography, fontWeights } from '@/theme/tokens';
 import { showToast } from '@/lib/toast';
 import { COPY } from '@/lib/copy';
 
@@ -58,6 +59,15 @@ function displayPayments(value: unknown): string[] {
     return Object.entries(value as Record<string, unknown>).filter(([, enabled]) => enabled === true).map(([key]) => key);
   }
   return [];
+}
+
+function Fact({ icon, text, colors }: { icon: GlyphName; text: string; colors: ColorPalette }) {
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: colors.surfaceSecondary, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 7 }}>
+      <AppIcon name={icon} size={14} color={colors.muted} />
+      <Text style={{ color: colors.inkSecondary, fontSize: fontSizes[12], fontWeight: fontWeights.medium }}>{text}</Text>
+    </View>
+  );
 }
 
 export default function ProductDetailScreen() {
@@ -108,15 +118,44 @@ export default function ProductDetailScreen() {
     return () => { active = false; };
   }, [accessToken, item?.id, item?.store?.id]);
 
-  const canOrder = !!item?.store?.id && item?.store?.sellerProfile?.userId !== user?.id && item.availability !== 'OUT_OF_STOCK' && item.status !== 'PAUSED' && item.status !== 'DELETED';
   const sellerUserId = item?.store?.sellerProfile?.userId;
+  const isOwner = !!user?.id && sellerUserId === user.id;
+  const canOrder = !!item?.store?.id && !isOwner && item.availability !== 'OUT_OF_STOCK' && item.status !== 'PAUSED' && item.status !== 'DELETED';
   // Keep the contact route discoverable to guests; they can sign in and return here.
-  const canMessage = !!sellerUserId && sellerUserId !== user?.id;
+  const canMessage = !!sellerUserId && !isOwner;
   const paymentMethods = displayPayments(item?.store?.sellerProfile?.paymentMethods);
-  const footer = item && canOrder ? <PrimaryButton label="اطلب الآن · الدفع عند الاستلام" onPress={() => {
+
+  const onOrder = useCallback(() => {
+    if (!item) return;
     if (user) router.push({ pathname: '/order-checkout', params: { productId: item.id } });
     else router.push('/login');
-  }} /> : null;
+  }, [item, user]);
+
+  const onMessageStore = useCallback(() => {
+    if (!item || !sellerUserId) return;
+    if (!user || !accessToken) {
+      router.push({ pathname: '/login', params: { redirect: `/products/${encodeURIComponent(item.id)}` } });
+      return;
+    }
+    setContacting(true);
+    void startConversationWithUser(sellerUserId, accessToken, { type: 'product', id: item.id }, csrfToken)
+      .then((conversation) => router.push({ pathname: '/messages/[id]', params: { id: conversation.id } }))
+      .catch((err) => showToast('تعذر بدء المحادثة', err instanceof Error ? err.message : COPY.tryAgain, 'error'))
+      .finally(() => setContacting(false));
+  }, [accessToken, csrfToken, item, sellerUserId, user]);
+
+  const messageLabel = !user ? 'سجّل الدخول لمراسلة المتجر' : contacting ? 'جارٍ فتح المحادثة…' : 'مراسلة المتجر';
+
+  const footer = item && !isOwner ? (
+    <View style={styles.footerRow}>
+      {canOrder ? <PrimaryButton style={styles.footerFlex} label="اطلب الآن · الدفع عند الاستلام" onPress={onOrder} /> : null}
+      {canMessage ? (
+        canOrder
+          ? <SecondaryButton style={styles.footerFlex} label={messageLabel} busy={contacting} onPress={onMessageStore} />
+          : <PrimaryButton style={styles.footerFlex} label={messageLabel} busy={contacting} onPress={onMessageStore} />
+      ) : null}
+    </View>
+  ) : null;
 
   const renderProductCards = (products: ProductSummary[], labelPrefix: string) => products.length ? <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.recommendationList}>
     {products.map((product) => <ProductCard key={product.id} product={product} layout="grid" onPress={() => router.push(`/products/${encodeURIComponent(product.id)}`)} />)}
@@ -129,66 +168,101 @@ export default function ProductDetailScreen() {
     description: product.description ?? undefined, images: product.images ?? (product.image ? [product.image] : []),
   }));
 
-  return <DetailScaffold title="تفاصيل المنتج" right={item ? <ShareButton resource="products" id={item.id} title={item.name} /> : undefined} loading={loading} loadingMessage="جاري تحميل المنتج…" error={error} onRetry={() => { void load(); }} footer={footer}>
-    {item ? <View style={styles.pad}>
+  const store = item?.store;
+  const storeRating = typeof store?.sellerProfile?.averageRating === 'number' ? Number(store.sellerProfile.averageRating) : null;
+
+  return <DetailScaffold title="تفاصيل المنتج" right={item ? (
+    <View style={styles.headerActions}>
+      <FavoriteButton iconOnly entityType="products" entityId={item.id} label="المنتج" />
+      <ShareButton resource="products" id={item.id} title={item.name} iconOnly />
+    </View>
+  ) : undefined} loading={loading} loadingMessage="جاري تحميل المنتج…" error={error} onRetry={() => { void load(); }} footer={footer}>
+    {item ? <>
       <MediaGallery images={sanitizeGalleryImages(item.images)} title={item.name} />
-      <SectionCard>
-        <View style={styles.titleRow}><View style={styles.titleCopy}><Text style={styles.heading}>{item.name}</Text><Text style={styles.category}>{item.category?.nameAr || item.category?.name || 'منتج'}</Text></View><FavoriteButton entityType="products" entityId={item.id} label="المنتج" /></View>
-        <Text style={styles.price}>{money(pricing?.currentPrice ?? item.price)}</Text>
-        {pricing?.hasDiscount ? <><Text style={styles.oldPrice}>{money(pricing.originalPrice)}</Text>{pricing.discountPercentage != null ? <Badge label={`خصم ${pricing.discountPercentage}%`} tone="success" /> : null}</> : null}
-        <Badge label={availabilityLabel(item.availability)} tone={item.availability === 'OUT_OF_STOCK' ? 'danger' : 'success'} />
-        <Text style={styles.description}>{item.description || 'لا يوجد وصف إضافي لهذا المنتج.'}</Text>
-        <SaveOfflineButton id={item.id} kind="product" title={item.name} payload={{ id: item.id, title: item.name, description: item.description ?? '', price: pricing?.currentPrice ?? item.price, createdAt: item.createdAt, images: item.images ?? [] }} />
-        <View style={styles.metaRow}>
-          {typeof item.views === 'number' ? <Text style={styles.meta}>المشاهدات: {formatNumber(item.views)}</Text> : null}
-          {dateLabel(item.createdAt) ? <Text style={styles.meta}>تاريخ النشر: {dateLabel(item.createdAt)}</Text> : null}
+      <View style={styles.pad}>
+        <View style={styles.hero}>
+          <View style={styles.priceRow}>
+            <Text style={styles.price}>{money(pricing?.currentPrice ?? item.price)}</Text>
+            {pricing?.hasDiscount ? <>
+              <Text style={styles.oldPrice}>{money(pricing.originalPrice)}</Text>
+              {pricing.discountPercentage != null ? <Badge label={`خصم ${pricing.discountPercentage}%`} tone="success" /> : null}
+            </> : null}
+          </View>
+          <Text style={styles.title}>{item.name}</Text>
+          <View style={styles.factRow}>
+            {item.category?.nameAr || item.category?.name ? <Fact icon="tag" text={item.category?.nameAr || item.category?.name || ''} colors={colors} /> : null}
+            <Fact icon={item.availability === 'OUT_OF_STOCK' || item.availability === 'LIMITED' ? 'warning' : 'check'} text={availabilityLabel(item.availability)} colors={colors} />
+            {typeof item.views === 'number' ? <Fact icon="star" text={`${formatNumber(item.views)} مشاهدة`} colors={colors} /> : null}
+            {dateLabel(item.createdAt) ? <Fact icon="calendar" text={dateLabel(item.createdAt) || ''} colors={colors} /> : null}
+          </View>
+          {isOwner ? <PrimaryButton label="تعديل المنتج" variant="secondary" onPress={() => pushOnce({ pathname: '/product-editor', params: { id: item.id } })} /> : null}
+          <SaveOfflineButton id={item.id} kind="product" title={item.name} payload={{ id: item.id, title: item.name, description: item.description ?? '', price: pricing?.currentPrice ?? item.price, createdAt: item.createdAt, images: item.images ?? [] }} />
         </View>
-        {typeof item.store?.sellerProfile?.averageRating === 'number' ? <View style={styles.ratingLine}><RatingStars score={Number(item.store.sellerProfile.averageRating)} count={item.store.sellerProfile.totalRatings} />{item.store.sellerProfile.totalRatings ? <Text style={styles.meta}>({item.store.sellerProfile.totalRatings})</Text> : null}</View> : null}
-        {item.store?.name ? <Pressable accessibilityRole="button" onPress={() => { if (item.store?.id) pushOnce(`/stores/${encodeURIComponent(item.store.id)}`); }}><View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs }}><Text style={styles.storeText}>عرض متجر {item.store.name}</Text><AppIcon name="forward" size={16} color={colors.brand} /></View></Pressable> : null}
-      </SectionCard>
 
-      <ProductAttributeList fields={item.store?.storeType?.fields} attributes={item.attributes} />
+        <SectionCard>
+          <Text style={styles.sectionTitle}>وصف المنتج</Text>
+          <Text style={styles.description}>{item.description?.trim() || 'لا يوجد وصف إضافي لهذا المنتج.'}</Text>
+        </SectionCard>
 
-      {paymentMethods.length ? <SectionCard><Text style={styles.sectionTitle}>وسائل الدفع المتاحة</Text><View style={styles.pills}>{paymentMethods.map((method, index) => <View key={`${method}-${index}`} style={styles.paymentPill}><Text style={styles.paymentText}>{method}</Text></View>)}</View><Text style={styles.muted}>تأكد من الاتفاق مع البائع على وسيلة الدفع قبل إتمام الطلب.</Text></SectionCard> : null}
+        <ProductAttributeList fields={store?.storeType?.fields} attributes={item.attributes} />
 
-      <SectionCard><Text style={styles.sectionTitle}>نصائح السلامة</Text><Text style={styles.description}>افحص المنتج وتأكد من مطابقة المواصفات قبل الدفع. تجنّب إرسال بياناتك البنكية أو رموز التحقق، ولا تحول المال خارج وسائل الدفع التي تثق بها. احتفظ بالمحادثة وإثبات الدفع عند الحاجة.</Text></SectionCard>
+        {store?.name ? <SectionCard>
+          <Text style={styles.sectionTitle}>معلومات المتجر</Text>
+          <Pressable
+            accessibilityRole="button"
+            disabled={!store.id}
+            onPress={() => { if (store.id) pushOnce(`/stores/${encodeURIComponent(store.id)}`); }}
+            style={styles.storeRow}
+          >
+            {store.logoUrl ? (
+              <AppImage uri={store.logoUrl} style={styles.storeLogo} resizeMode="cover" />
+            ) : (
+              <View style={styles.storeLogo}><AppIcon name="store" size={24} color={colors.brandOnSoft} /></View>
+            )}
+            <View style={styles.storeInfo}>
+              <Text style={styles.storeName}>{store.name}</Text>
+              <Text style={styles.meta}>{store.city || 'الموقع غير محدد'}</Text>
+              {storeRating !== null ? <View style={styles.ratingLine}><RatingStars score={storeRating} count={store.sellerProfile?.totalRatings} />{store.sellerProfile?.totalRatings ? <Text style={styles.meta}>({store.sellerProfile.totalRatings})</Text> : null}</View> : null}
+            </View>
+            <AppIcon name="forward" size={20} color={colors.mutedSoft} />
+          </Pressable>
+          {store.sellerProfile?.verified ? <Badge label="متجر موثّق" tone="success" /> : null}
+          {!isOwner ? <PrimaryButton label="الإبلاغ عن المنتج" variant="ghost" onPress={() => router.push({ pathname: '/report/[targetType]/[targetId]', params: { targetType: 'products', targetId: item.id } })} /> : null}
+        </SectionCard> : null}
 
-      {canMessage ? <SecondaryButton label={!user ? 'سجّل الدخول لمراسلة المتجر' : contacting ? 'جارٍ فتح المحادثة…' : 'مراسلة المتجر حول المنتج'} busy={contacting} onPress={() => {
-        if (!user || !accessToken || !sellerUserId) {
-          router.push({ pathname: '/login', params: { redirect: `/products/${encodeURIComponent(item.id)}` } });
-          return;
-        }
-        setContacting(true);
-        void startConversationWithUser(sellerUserId, accessToken, { type: 'product', id: item.id }, csrfToken)
-          .then((conversation) => router.push({ pathname: '/messages/[id]', params: { id: conversation.id } }))
-          .catch((err) => showToast('تعذر بدء المحادثة', err instanceof Error ? err.message : COPY.tryAgain, 'error'))
-          .finally(() => setContacting(false));
-      }} /> : null}
-      <PrimaryButton label="الإبلاغ عن المنتج" variant="ghost" onPress={() => router.push({ pathname: '/report/[targetType]/[targetId]', params: { targetType: 'products', targetId: item.id } })} />
+        {paymentMethods.length ? <SectionCard><Text style={styles.sectionTitle}>وسائل الدفع المتاحة</Text><View style={styles.pills}>{paymentMethods.map((method, index) => <View key={`${method}-${index}`} style={styles.paymentPill}><Text style={styles.paymentText}>{method}</Text></View>)}</View><Text style={styles.muted}>تأكد من الاتفاق مع البائع على وسيلة الدفع قبل إتمام الطلب.</Text></SectionCard> : null}
 
-      <SectionCard><Text style={styles.sectionTitle}>من المتجر نفسه</Text>{renderProductCards(sameStoreProducts, 'store')}</SectionCard>
-      <SectionCard><Text style={styles.sectionTitle}>قد يعجبك</Text>{renderProductCards(recommendationProducts, 'recommended')}</SectionCard>
-    </View> : null}
+        <SectionCard><Text style={styles.sectionTitle}>نصائح السلامة</Text><Text style={styles.description}>افحص المنتج وتأكد من مطابقة المواصفات قبل الدفع. تجنّب إرسال بياناتك البنكية أو رموز التحقق، ولا تحول المال خارج وسائل الدفع التي تثق بها. احتفظ بالمحادثة وإثبات الدفع عند الحاجة.</Text></SectionCard>
+
+        <SectionCard><Text style={styles.sectionTitle}>من المتجر نفسه</Text>{renderProductCards(sameStoreProducts, 'store')}</SectionCard>
+        <SectionCard><Text style={styles.sectionTitle}>قد يعجبك</Text>{renderProductCards(recommendationProducts, 'recommended')}</SectionCard>
+      </View>
+    </> : null}
   </DetailScaffold>;
 }
 
 const createThemeStyles = (colors: ColorPalette) => StyleSheet.create({
-  pad: { paddingHorizontal: spacing.lg, gap: spacing.lg },
-  titleRow: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm },
-  titleCopy: { flex: 1, gap: spacing.xs },
-  heading: { fontSize: fontSizes[20], fontWeight: fontWeights.bold, color: colors.ink, textAlign: 'right', lineHeight: 28 },
-  price: { fontSize: fontSizes[24], fontWeight: fontWeights.bold, color: colors.brand, textAlign: 'right' },
+  pad: { paddingHorizontal: spacing.lg, gap: spacing.lg, marginTop: -28 },
+  hero: { backgroundColor: colors.surface, borderRadius: 24, padding: spacing.lg, gap: spacing.md, ...elevation.md },
+  headerActions: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  priceRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flexWrap: 'wrap' },
+  price: { color: colors.brandDark, fontSize: fontSizes[30], fontWeight: '800', textAlign: 'right', letterSpacing: -0.3 },
   oldPrice: { ...typography.caption, color: colors.muted, textDecorationLine: 'line-through', textAlign: 'right' },
-  category: { ...typography.caption, color: colors.muted, textAlign: 'right' },
+  title: { color: colors.ink, fontSize: fontSizes[20], lineHeight: 28, fontWeight: fontWeights.bold, textAlign: 'right' },
+  factRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   description: { ...typography.body, color: colors.ink, lineHeight: 24, textAlign: 'right' },
-  storeText: { color: colors.brand, ...typography.bodyStrong, textAlign: 'right' },
   sectionTitle: { ...typography.subtitle, color: colors.ink, textAlign: 'right' },
   muted: { ...typography.caption, color: colors.muted, textAlign: 'right' },
   meta: { ...typography.caption, color: colors.muted, textAlign: 'right' },
-  metaRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md },
+  storeRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  storeLogo: { width: 52, height: 52, borderRadius: 26, backgroundColor: colors.brandSoft, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+  storeInfo: { flex: 1, gap: 2 },
+  storeName: { color: colors.ink, ...typography.bodyStrong, textAlign: 'right' },
   ratingLine: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
   pills: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   paymentPill: { paddingHorizontal: spacing.md, paddingVertical: spacing.sm, borderRadius: radius.pill, backgroundColor: colors.brandSoft, borderWidth: 1, borderColor: colors.border },
   paymentText: { ...typography.captionStrong, color: colors.brandOnSoft },
   recommendationList: { flexDirection: 'row', gap: spacing.md, paddingVertical: spacing.xs },
+  footerRow: { flexDirection: 'row', gap: spacing.sm },
+  footerFlex: { flex: 1 },
 });
