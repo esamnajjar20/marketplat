@@ -1,4 +1,5 @@
 import { getMobileImagePickerQuality } from '@/lib/connectivity-state';
+import { useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard';
 import type { ColorPalette } from '@/theme/tokens';
 import { useAppTheme } from '@/theme/ThemeProvider';
 import { AppImage } from '@/components/AppImage';
@@ -60,6 +61,7 @@ export default function ProductEditorScreen() {
     const [pickingImage, setPickingImage] = useState(false);
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
+    useUnsavedChangesGuard({ value: [name, description, price, stock, categoryId, availability, discountPrice, wholesalePrice, wholesaleMinQty, costPrice, attributes, selectedImages, removedImages, existingImages], ready: formReady, disabled: saving });
     const [error, setError] = useState<string | null>(null);
     const [imageUpdateWarning, setImageUpdateWarning] = useState<string | null>(null);
     const load = useCallback(async () => {
