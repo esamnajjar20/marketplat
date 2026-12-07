@@ -43,7 +43,7 @@ export function PublicFooter() {
           {Object.entries(FOOTER_LINKS).map(([section, links]) => (
             <div key={section}>
               <h3 className="mb-4 text-sm font-semibold text-foreground">{section}</h3>
-              <ul className="space-y-2.5">
+              <ul className="space-y-0.5">
                 {links.map((link) => (
                   <li key={link.href}>
                     <IntentPrefetchLink
@@ -51,7 +51,7 @@ export function PublicFooter() {
                       // FIX RSC-PREFETCH-STORM-01: keep the multi-section footer list out of
                       // viewport prefetch; IntentPrefetchLink warms only on intent.
                       prefetch={false}
-                      className="text-sm text-muted-foreground transition-colors hover:text-primary"
+                      className="inline-flex min-h-11 items-center text-sm text-muted-foreground transition-colors hover:text-primary"
                     >
                       {link.label}
                     </IntentPrefetchLink>
@@ -65,22 +65,22 @@ export function PublicFooter() {
           <p>
             © {new Date().getFullYear()} {APP_NAME}. جميع الحقوق محفوظة.
           </p>
-          <div className="flex flex-wrap justify-center gap-3 text-xs">
+          <div className="flex flex-wrap justify-center gap-x-3 text-xs">
             {/* FIX RSC-PREFETCH-STORM-02: privacy/terms have large RSC payloads;
                 defer them until hover/focus instead of prefetching on page load. */}
-            <IntentPrefetchLink href={ROUTES.privacy} prefetch={false} className="inline-flex min-h-6 items-center hover:text-primary">
+            <IntentPrefetchLink href={ROUTES.privacy} prefetch={false} className="inline-flex min-h-11 items-center hover:text-primary">
               الخصوصية
             </IntentPrefetchLink>
             <span aria-hidden className="text-border">
               ·
             </span>
-            <IntentPrefetchLink href={ROUTES.terms} prefetch={false} className="inline-flex min-h-6 items-center hover:text-primary">
+            <IntentPrefetchLink href={ROUTES.terms} prefetch={false} className="inline-flex min-h-11 items-center hover:text-primary">
               الشروط
             </IntentPrefetchLink>
             <span aria-hidden className="text-border">
               ·
             </span>
-            <IntentPrefetchLink href={ROUTES.contact} prefetch={false} className="inline-flex min-h-6 items-center hover:text-primary">
+            <IntentPrefetchLink href={ROUTES.contact} prefetch={false} className="inline-flex min-h-11 items-center hover:text-primary">
               تواصل
             </IntentPrefetchLink>
           </div>
