@@ -128,7 +128,7 @@ export function DeleteAccountSection() {
               onClick={(event) => {
                 if (confirmText !== CONFIRM_WORD) event.preventDefault();
               }}
-              className={`block rounded-xl border border-border px-3 py-2.5 text-center text-sm font-semibold transition-colors ${confirmText === CONFIRM_WORD ? 'hover:bg-muted' : 'pointer-events-none opacity-50'}`}
+              className={`block min-h-11 rounded-xl border border-border px-3 py-2.5 text-center text-sm font-semibold transition-colors ${confirmText === CONFIRM_WORD ? 'hover:bg-muted' : 'pointer-events-none opacity-50'}`}
             >
               تأكيد الهوية عبر Google
             </a>

@@ -338,6 +338,11 @@ export function MyStoreCard({ store }: Props) {
             store is displayed publicly (StoreHeader, ProductDetail,
             ProfileStoreSummary) via store.sellerProfile.paymentMethods. */}
 
+        {isFormIncomplete && (
+          <p className="text-xs text-muted-foreground" role="note">
+            أكمل الحقول المطلوبة (*) لتفعيل الزر: الاسم، الوصف (10 أحرف على الأقل)، المدينة، ورقم الهاتف.
+          </p>
+        )}
         <Button type="submit" disabled={isFormIncomplete} loading={updateStore.isPending} loadingText="جارٍ الحفظ…">
           حفظ التعديلات
         </Button>

@@ -270,6 +270,11 @@ export function BecomeStoreOwnerCard() {
           </FormField>
         </div>
 
+        {isFormIncomplete && (
+          <p className="text-xs text-muted-foreground" role="note">
+            أكمل الحقول المطلوبة (*) لتفعيل الزر: الاسم، الوصف (10 أحرف على الأقل)، المدينة، ورقم الهاتف.
+          </p>
+        )}
         <Button type="submit" disabled={isFormIncomplete} loading={createStore.isPending} loadingText="جارٍ الإنشاء…">
           إنشاء المتجر
         </Button>
