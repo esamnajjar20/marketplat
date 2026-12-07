@@ -30,7 +30,7 @@ test.describe('authentication form accessibility and boundaries', () => {
     await page.locator('#email').fill('bad-email');
     await page.locator('#password').fill('x');
     await page.locator('form').first().locator('button[type="submit"]').click();
-    await expect(page.getByText('بريد إلكتروني غير صالح', { exact: true })).toBeVisible();
+    await expect(page.getByText('صيغة البريد غير صحيحة', { exact: true })).toBeVisible();
     expect(requests).toBe(0);
   });
 
