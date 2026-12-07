@@ -29,8 +29,6 @@ const fresh = async (): Promise<Mod> => {
   return import('@/lib/deviceErrorMonitor');
 };
 
-const okResponse = () => new Response('{}', { status: 200 });
-
 beforeEach(() => {
   localStorage.clear();
 });
