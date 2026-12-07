@@ -217,7 +217,9 @@ describe('StoreTypesAdmin edit', () => {
     const user = setupUser();
     render(<StoreTypesAdmin />);
     await user.click(screen.getByRole('button', { name: /تعديل/ }));
-    await user.type(screen.getByLabelText('عنوان البطاقة'), 'عنوان');
+    const title = screen.getByLabelText('عنوان البطاقة');
+    await user.clear(title);
+    await user.type(title, 'عنوان');
     await user.click(screen.getByRole('button', { name: /حفظ/ }));
     expect(updateMutate.mock.calls[0][0].payload.presentation.card.title).toBe('عنوان');
   });
