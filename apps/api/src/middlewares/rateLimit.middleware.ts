@@ -1,10 +1,28 @@
 // FIX RATE-LIMIT-PER-USER-01: keyGenerator-based per-user keys +
 // raised caps for NAT-shared IPs (Gaza mobile carriers).
-import rateLimit, { MemoryStore } from 'express-rate-limit';
+import baseRateLimit, {
+  MemoryStore,
+  type Options,
+  type RateLimitRequestHandler,
+} from 'express-rate-limit';
 import { isIP } from 'node:net';
 import type { NextFunction, Request, Response } from 'express';
 import { sendApiError } from '../shared/errors/errorResponse';
 import { ErrorCode } from '../shared/errors/errorCodes';
+
+// express-rate-limit v8 inspects the source text of every custom keyGenerator and
+// logs ERR_ERL_KEY_GEN_IPV6 when it contains "req.ip" without "ipKeyGenerator".
+// Our keyGenerators already reduce IPv6 to its /64 subnet via normalizeIpForKey
+// (covered by unit tests), so that heuristic is a false positive here. Disable
+// only that one check so startup is not flooded with ~40 console errors.
+const rateLimit = (options: Partial<Options>): RateLimitRequestHandler =>
+  baseRateLimit({
+    ...options,
+    validate: {
+      ...(typeof options.validate === 'object' ? options.validate : {}),
+      keyGeneratorIpFallback: false,
+    },
+  });
 
 // FIX RATE-LIMIT-PER-USER-01: express-rate-limit's default key is
 // per-IP only. On Gaza mobile carriers (Jawwal/Etisalat), carrier-
