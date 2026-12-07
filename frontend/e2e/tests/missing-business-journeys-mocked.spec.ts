@@ -126,9 +126,16 @@ test.describe('real low-coverage business journeys (live frontend + backend + te
     const name = `E2E updated product ${Date.now()}`;
     await page.locator('#name').fill(name);
     await page.locator('#description').fill('وصف منتج معدل لاختبار واجهة المتجر مع API وقاعدة بيانات حقيقية.');
+    const saved = page.waitForResponse(
+      (res) => ['PATCH', 'PUT'].includes(res.request().method()) && new URL(res.url()).pathname.includes(`/products/${productId}`),
+      { timeout: 30_000 },
+    );
     await page.getByRole('button', { name: 'حفظ التعديلات', exact: true }).click();
-    await page.goto(`/products/${productId}`, { waitUntil: 'domcontentloaded' });
-    await expect(page.getByRole('heading', { name })).toBeVisible({ timeout: 20_000 });
+    expect((await saved).ok()).toBe(true);
+    await expect(async () => {
+      await page.goto(`/products/${productId}`, { waitUntil: 'domcontentloaded' });
+      await expect(page.getByRole('heading', { name })).toBeVisible({ timeout: 8_000 });
+    }).toPass({ timeout: 60_000 });
   });
 
   test('editing a real service listing persists through the backend', async ({ page }) => {
