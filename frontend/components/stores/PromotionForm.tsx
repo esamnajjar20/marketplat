@@ -228,6 +228,7 @@ export function PromotionForm({ open, onOpenChange, initialProductId }: Props) {
               <Input
                 id="promo-discountValue"
                 type="number"
+                inputMode="decimal"
                 min="0"
                 step="0.01"
                 value={values.discountValue}
@@ -263,6 +264,7 @@ export function PromotionForm({ open, onOpenChange, initialProductId }: Props) {
             <Input
               id="promo-maxUses"
               type="number"
+              inputMode="numeric"
               min="1"
               step="1"
               value={values.maxUses}
