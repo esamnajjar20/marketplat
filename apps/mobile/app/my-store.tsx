@@ -5,7 +5,8 @@ import { invalidateNavigationCapabilities } from '@/lib/navigation-policy';
 import { AppImage } from '@/components/AppImage';
 import { AppText as Text } from '@/components/ui/AppText';
 import { AccessiblePressable as Pressable } from '@/components/AccessiblePressable';
-import { EmptyState, ErrorState, Field, LoadingState, PageShell } from '@/components/ui';
+import { Badge, EmptyState, ErrorState, Field, LoadingState, PageShell } from '@/components/ui';
+import { AppIcon, type GlyphName } from '@/components/Icons';
 import { useRef, useState, useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
@@ -19,6 +20,17 @@ import { normalizePickedImage } from '@/lib/normalize-image-asset';
 import { showToast } from '@/lib/toast';
 import { COPY } from '@/lib/copy';
 import { useAsyncResource } from '@/hooks/useAsyncResource';
+const MANAGE_LINKS: { route: string; icon: GlyphName; title: string; sub: string }[] = [
+  { route: '/my-store-analytics', icon: 'chart', title: 'إحصاءات المتجر', sub: 'الزيارات والمتابعون والمنتجات' },
+  { route: '/my-products', icon: 'product', title: 'منتجاتي', sub: 'إضافة المنتجات وتعديل المخزون والأسعار' },
+  { route: '/seller-orders', icon: 'orders', title: 'طلبات متجري', sub: 'مراجعة طلبات الشراء وتحديث حالاتها' },
+  { route: '/my-sales', icon: 'wallet', title: 'مبيعاتي', sub: 'سجل المبيعات والإيرادات والمدفوعات المستحقة' },
+  { route: '/store-collections', icon: 'clipboard', title: 'مجموعات المنتجات', sub: 'تنظيم المنتجات في مجموعات ظاهرة للزوار' },
+  { route: '/store-promotions', icon: 'megaphone', title: 'العروض الترويجية', sub: 'إنشاء الخصومات وإدارة العروض' },
+  { route: '/store-team', icon: 'following', title: 'فريق المتجر', sub: 'دعوة الأعضاء وإدارة الصلاحيات' },
+  { route: '/store-hours', icon: 'time', title: 'ساعات العمل', sub: 'تحديد أوقات الفتح والإغلاق لكل يوم' },
+];
+
 export default function MyStoreScreen() {
   const { colors } = useAppTheme();
   const s = useMemo(() => createThemeS(colors), [colors]);
@@ -133,8 +145,8 @@ export default function MyStoreScreen() {
     return <PageShell title="إدارة متجري"><EmptyState title="سجّل الدخول لإدارة متجرك" description="بيانات المتجر ومظهره وأدوات إدارته" actionLabel="تسجيل الدخول" onAction={() => router.push('/login')}/></PageShell>;
   return <PageShell title="إدارة متجري"><View style={s.content}>
 {loading ? <LoadingState message="جاري تحميل بيانات المتجر…"/> : error ? <ErrorState description={error} onAction={() => void reload()}/> : <>
-{store ? <><View style={s.images}>{store.coverImageUrl ? <AppImage uri={store.coverImageUrl} style={s.cover}/> : <View style={[s.cover, s.coverPlaceholder]}><Text style={s.glyph}>غلاف المتجر</Text></View>}<Pressable accessibilityRole="button" disabled={!!imageBusy} onPress={() => void chooseImage('cover')} style={s.imageButton}><Text style={s.imageButtonText}>{imageBusy === 'cover' ? 'جاري الرفع…' : 'تغيير الغلاف'}</Text></Pressable><View style={s.logoRow}>{store.logoUrl ? <AppImage uri={store.logoUrl} style={s.logo}/> : <View style={[s.logo, s.logoPlaceholder]}><Text style={s.glyph}>▣</Text></View>}<View style={s.logoText}><Text style={s.label}>شعار المتجر</Text><Text style={s.muted}>PNG أو JPEG أو WebP</Text></View><Pressable accessibilityRole="button" disabled={!!imageBusy} onPress={() => void chooseImage('logo')} style={s.imageButton}><Text style={s.imageButtonText}>{imageBusy === 'logo' ? 'جاري الرفع…' : 'تغيير الشعار'}</Text></Pressable></View></View>
-<View style={s.sectionHeading}><Text style={s.sectionTitle}>إدارة المتجر</Text><Text style={s.muted}>حالة المتجر: {statusLabel(store.status)}</Text><Text style={s.muted}>اختر القسم الذي تريد العمل عليه</Text></View><View style={s.quickActions}><Pressable accessibilityRole="button" onPress={() => router.push('/my-store-analytics')} style={s.quickAction}><Text style={s.quickTitle}>إحصاءات المتجر</Text><Text style={s.muted}>الزيارات والمتابعون والمنتجات</Text></Pressable><Pressable accessibilityRole="button" onPress={() => router.push('/my-products')} style={s.quickAction}><Text style={s.quickTitle}>منتجاتي</Text><Text style={s.muted}>إضافة المنتجات وتعديل المخزون والأسعار</Text></Pressable><Pressable accessibilityRole="button" onPress={() => router.push('/seller-orders')} style={s.quickAction}><Text style={s.quickTitle}>طلبات متجري</Text><Text style={s.muted}>مراجعة طلبات الشراء وتحديث حالاتها</Text></Pressable><Pressable accessibilityRole="button" onPress={() => router.push('/my-sales')} style={s.quickAction}><Text style={s.quickTitle}>مبيعاتي</Text><Text style={s.muted}>سجل المبيعات والإيرادات والمدفوعات المستحقة</Text></Pressable><Pressable accessibilityRole="button" onPress={() => router.push('/store-collections')} style={s.quickAction}><Text style={s.quickTitle}>مجموعات المنتجات</Text><Text style={s.muted}>تنظيم المنتجات في مجموعات ظاهرة للزوار</Text></Pressable><Pressable accessibilityRole="button" onPress={() => router.push('/store-promotions')} style={s.quickAction}><Text style={s.quickTitle}>العروض الترويجية</Text><Text style={s.muted}>إنشاء الخصومات وإدارة العروض</Text></Pressable><Pressable accessibilityRole="button" onPress={() => router.push('/store-team')} style={s.quickAction}><Text style={s.quickTitle}>فريق المتجر</Text><Text style={s.muted}>دعوة الأعضاء وإدارة الصلاحيات</Text></Pressable><Pressable accessibilityRole="button" onPress={() => router.push('/store-hours')} style={s.quickAction}><Text style={s.quickTitle}>ساعات العمل</Text><Text style={s.muted}>تحديد أوقات الفتح والإغلاق لكل يوم</Text></Pressable><Pressable accessibilityRole="button" onPress={() => router.push(`/stores/${encodeURIComponent(store.id)}`)} style={s.quickAction}><Text style={s.quickTitle}>معاينة صفحة المتجر</Text><Text style={s.muted}>شاهد الصفحة كما يراها المشترون</Text></Pressable></View></> : <><Text style={s.note}>لا يوجد متجر باسمك حاليًا. يمكنك إنشاء متجر أو فتح المتاجر التي تعمل بها كعضو في الفريق.</Text><Pressable accessibilityRole="button" onPress={() => router.push('/my-stores')} style={s.quickAction}><Text style={s.quickTitle}>المتاجر التي أعمل بها</Text><Text style={s.muted}>افتح المتاجر التي منحتك عضوية نشطة</Text></Pressable><Pressable accessibilityRole="button" onPress={() => router.push('/store-invites')} style={s.quickAction}><Text style={s.quickTitle}>دعوات المتاجر</Text><Text style={s.muted}>راجع الدعوات المرسلة إلى حسابك</Text></Pressable></>}
+{store ? <><View style={s.images}>{store.coverImageUrl ? <AppImage uri={store.coverImageUrl} style={s.cover}/> : <View style={[s.cover, s.coverPlaceholder]}><AppIcon name="image" size={26} color={colors.brandOnSoft} /><Text style={s.glyph}>غلاف المتجر</Text></View>}<Pressable accessibilityRole="button" disabled={!!imageBusy} onPress={() => void chooseImage('cover')} style={s.imageButton}><Text style={s.imageButtonText}>{imageBusy === 'cover' ? 'جاري الرفع…' : 'تغيير الغلاف'}</Text></Pressable><View style={s.logoRow}>{store.logoUrl ? <AppImage uri={store.logoUrl} style={s.logo}/> : <View style={[s.logo, s.logoPlaceholder]}><AppIcon name="store" size={24} color={colors.brandOnSoft} /></View>}<View style={s.logoText}><Text style={s.label}>شعار المتجر</Text><Text style={s.muted}>PNG أو JPEG أو WebP</Text></View><Pressable accessibilityRole="button" disabled={!!imageBusy} onPress={() => void chooseImage('logo')} style={s.imageButton}><Text style={s.imageButtonText}>{imageBusy === 'logo' ? 'جاري الرفع…' : 'تغيير الشعار'}</Text></Pressable></View></View>
+<View style={s.sectionHeading}><View style={s.statusRow}><Text style={s.sectionTitle}>إدارة المتجر</Text><Badge label={statusLabel(store.status)} tone={store.status === 'ACTIVE' ? 'success' : 'muted'} /></View><Text style={s.muted}>اختر القسم الذي تريد العمل عليه</Text></View><View style={s.quickActions}>{MANAGE_LINKS.map((link) => <Pressable key={link.route} accessibilityRole="button" onPress={() => router.push(link.route as never)} style={s.quickAction}><View style={s.quickIcon}><AppIcon name={link.icon} size={20} color={colors.brandOnSoft} /></View><View style={s.quickBody}><Text style={s.quickTitle}>{link.title}</Text><Text style={s.muted}>{link.sub}</Text></View><AppIcon name="forward" size={18} color={colors.mutedSoft} /></Pressable>)}<Pressable accessibilityRole="button" onPress={() => router.push(`/stores/${encodeURIComponent(store.id)}`)} style={s.quickAction}><View style={s.quickIcon}><AppIcon name="store" size={20} color={colors.brandOnSoft} /></View><View style={s.quickBody}><Text style={s.quickTitle}>معاينة صفحة المتجر</Text><Text style={s.muted}>شاهد الصفحة كما يراها المشترون</Text></View><AppIcon name="forward" size={18} color={colors.mutedSoft} /></Pressable></View></> : <><Text style={s.note}>لا يوجد متجر باسمك حاليًا. يمكنك إنشاء متجر أو فتح المتاجر التي تعمل بها كعضو في الفريق.</Text><Pressable accessibilityRole="button" onPress={() => router.push('/my-stores')} style={s.quickAction}><Text style={s.quickTitle}>المتاجر التي أعمل بها</Text><Text style={s.muted}>افتح المتاجر التي منحتك عضوية نشطة</Text></Pressable><Pressable accessibilityRole="button" onPress={() => router.push('/store-invites')} style={s.quickAction}><Text style={s.quickTitle}>دعوات المتاجر</Text><Text style={s.muted}>راجع الدعوات المرسلة إلى حسابك</Text></Pressable></>}
 <Field label="اسم المتجر" value={name} onChangeText={(value) => {
       dirtyRef.current = true;
       setName(value);
@@ -192,10 +204,16 @@ const createThemeS = (colors: ColorPalette) => StyleSheet.create({
     alignItems: 'center', justifyContent: 'center', backgroundColor: colors.brandSoft
   }, logoText: {
     flex: 1, alignItems: 'flex-start', gap: spacing.xs
+  }, statusRow: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm
   }, quickActions: { gap: spacing.sm }, quickAction: {
-    padding: spacing.md, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: radius.lg, gap: spacing.sm, shadowColor: colors.ink, shadowOpacity: .035, shadowRadius: 8, shadowOffset: {
+    flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: spacing.md, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: radius.lg, shadowColor: colors.ink, shadowOpacity: .035, shadowRadius: 8, shadowOffset: {
       width: 0, height: 2
     }, elevation: 1
+  }, quickIcon: {
+    width: 40, height: 40, borderRadius: 20, backgroundColor: colors.brandSoft, alignItems: 'center', justifyContent: 'center'
+  }, quickBody: {
+    flex: 1, gap: 2
   }, quickTitle: {
     fontSize: fontSizes[14], fontWeight: fontWeights.bold, color: colors.ink, textAlign: 'right'
   }
