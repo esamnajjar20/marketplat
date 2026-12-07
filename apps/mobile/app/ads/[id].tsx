@@ -15,11 +15,11 @@ import { ApiError } from '@/api/client';
 import { fetchAdDetail, getCachedAdDetail, type AdDetail } from '@/features/ads/ads.api';
 import { startConversationFromAd } from '@/features/messaging/messaging.api';
 import { ShareButton } from '@/components/ui/ShareButton';
-import { AppIcon } from '@/components/Icons';
+import { AppIcon, type GlyphName } from '@/components/Icons';
 import { MediaGallery } from '@/components/ui/MediaGallery';
 import { SaveOfflineButton } from '@/components/ui/SaveOfflineButton';
 import { Badge, DetailScaffold, Notice, PrimaryButton, SectionCard } from '@/components/ui';
-import { fontSizes, spacing, typography, fontWeights, radius } from '@/theme/tokens';
+import { fontSizes, spacing, typography, fontWeights, radius, elevation } from '@/theme/tokens';
 import { domainLabel } from '@/lib/status-labels';
 
 function formatPrice(price: AdDetail['price']): string {
@@ -35,6 +35,15 @@ function formatDate(value?: string): string | null {
   const date = new Date(value);
   if (!Number.isFinite(date.getTime())) return null;
   return formatSharedDate(date, 'date');
+}
+
+function Fact({ icon, text, colors }: { icon: GlyphName; text: string; colors: ColorPalette }) {
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: colors.surfaceSecondary, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 7 }}>
+      <AppIcon name={icon} size={14} color={colors.muted} />
+      <Text style={{ color: colors.inkSecondary, fontSize: fontSizes[12], fontWeight: fontWeights.medium }}>{text}</Text>
+    </View>
+  );
 }
 
 export default function AdDetailScreen() {
@@ -219,7 +228,7 @@ export default function AdDetailScreen() {
           >
             <AppIcon name={isFavorite ? 'favoriteActive' : 'favorite'} size={22} color={colors.brandOnSoft} />
           </Pressable>
-          <ShareButton resource="ads" id={ad.id} title={ad.title} />
+          <ShareButton resource="ads" id={ad.id} title={ad.title} iconOnly />
         </View>
       ) : undefined}
       loading={loading}
@@ -235,29 +244,26 @@ export default function AdDetailScreen() {
           <MediaGallery images={images} title={ad.title} />
 
           <View style={styles.pad}>
-            <SectionCard>
+            <View style={styles.hero}>
               <Text style={styles.price}>{formatPrice(ad.price)}</Text>
               <Text style={styles.title}>{ad.title}</Text>
-              <Text style={styles.meta}>
-                {[ad.city, ad.category?.nameAr || ad.category?.name, domainLabel('adCondition', ad.condition, ad.condition || '')]
-                  .filter(Boolean)
-                  .join(' · ') || 'إعلان محلي'}
-              </Text>
-              {ad.isNegotiable ? <Badge label="السعر قابل للتفاوض" tone="brand" /> : null}
-              {formatDate(ad.createdAt) ? (
-                <Text style={styles.date}>تاريخ النشر: {formatDate(ad.createdAt)}</Text>
-              ) : null}
-              {typeof ad.views === 'number' ? (
-                <Text style={styles.date}>المشاهدات: {formatNumber(ad.views)}</Text>
-              ) : null}
-
+              <View style={styles.factRow}>
+                {ad.city ? <Fact icon="pin" text={ad.city} colors={colors} /> : null}
+                {ad.category?.nameAr || ad.category?.name ? <Fact icon="tag" text={ad.category?.nameAr || ad.category?.name || ''} colors={colors} /> : null}
+                {ad.condition ? <Fact icon="check" text={domainLabel('adCondition', ad.condition, ad.condition || '')} colors={colors} /> : null}
+                {formatDate(ad.createdAt) ? <Fact icon="calendar" text={formatDate(ad.createdAt) || ''} colors={colors} /> : null}
+                {typeof ad.views === 'number' ? <Fact icon="star" text={`${formatNumber(ad.views)} مشاهدة`} colors={colors} /> : null}
+              </View>
+              <View style={styles.badgeRow}>
+                {ad.isNegotiable ? <Badge label="السعر قابل للتفاوض" tone="brand" /> : null}
+                {ad.status ? <Badge label={domainLabel('ad', ad.status, ad.status)} tone={ad.status === 'ACTIVE' ? 'success' : 'muted'} /> : null}
+              </View>
               {favoriteMessage ? <Notice tone="muted">{favoriteMessage}</Notice> : null}
               {cacheNotice ? <Notice tone="muted">تعرض هذه البيانات نسخة محفوظة؛ تعذر التحقق من أحدث تحديث.</Notice> : null}
-              {ad.status ? <Badge label={domainLabel('ad', ad.status, ad.status)} tone={ad.status === 'ACTIVE' ? 'success' : 'muted'} /> : null}
               {isOwner ? <PrimaryButton label="تعديل الإعلان" variant="secondary" onPress={() => pushOnce({ pathname: '/ad-editor', params: { id: ad.id } })} /> : null}
               <SaveOfflineButton id={ad.id} kind="ad" title={ad.title} payload={{ id: ad.id, title: ad.title, description: ad.description, price: ad.price, city: ad.city, condition: ad.condition, createdAt: ad.createdAt, images }} />
               {conversationMessage ? <Notice tone="error">{conversationMessage}</Notice> : null}
-            </SectionCard>
+            </View>
 
             <SectionCard>
               <Text style={styles.sectionTitle}>وصف الإعلان</Text>
@@ -281,12 +287,17 @@ export default function AdDetailScreen() {
                     pushOnce({ pathname: '/profile/[id]', params: { id: ad.user.id } });
                   }
                 }}
+                style={styles.sellerRow}
               >
-                <Text style={styles.sellerName}>
-                  {ad.user?.name?.trim() || 'بائع على MarketPlat'} ↗
-                </Text>
+                <View style={styles.sellerAvatar}>
+                  <Text style={styles.sellerAvatarText}>{(ad.user?.name?.trim() || 'ب').charAt(0)}</Text>
+                </View>
+                <View style={styles.sellerInfo}>
+                  <Text style={styles.sellerName}>{ad.user?.name?.trim() || 'بائع على MarketPlat'}</Text>
+                  <Text style={styles.meta}>{ad.user?.city || ad.city || 'الموقع غير محدد'}</Text>
+                </View>
+                <AppIcon name="forward" size={20} color={colors.mutedSoft} />
               </Pressable>
-              <Text style={styles.meta}>{ad.user?.city || ad.city || 'الموقع غير محدد'}</Text>
               {ad.sellerProfile?.verified ? <Badge label="بائع موثّق" tone="success" /> : null}
               <Text style={styles.sellerNote}>
                 يمكنك التواصل مع البائع عبر المراسلة داخل التطبيق.
@@ -311,8 +322,15 @@ export default function AdDetailScreen() {
   );
 }
 
-const createThemeStyles = (colors: ColorPalette) => StyleSheet.create({  pad: { paddingHorizontal: spacing.lg, gap: spacing.lg },
-  price: { color: colors.brand, fontSize: fontSizes[24], fontWeight: fontWeights.bold, textAlign: 'right', letterSpacing: 0.2 },
+const createThemeStyles = (colors: ColorPalette) => StyleSheet.create({  pad: { gap: spacing.lg, marginTop: -28 },
+  hero: { backgroundColor: colors.surface, borderRadius: 24, padding: spacing.lg, gap: spacing.md, ...elevation.md },
+  factRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+  badgeRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+  sellerRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  sellerAvatar: { width: 52, height: 52, borderRadius: 26, backgroundColor: colors.brandSoft, alignItems: 'center', justifyContent: 'center' },
+  sellerAvatarText: { color: colors.brandDark, fontSize: fontSizes[20], fontWeight: fontWeights.bold },
+  sellerInfo: { flex: 1, gap: 2 },
+  price: { color: colors.brandDark, fontSize: fontSizes[30], fontWeight: '800', textAlign: 'right', letterSpacing: -0.3 },
   title: {
     color: colors.ink,
     fontSize: fontSizes[20],
