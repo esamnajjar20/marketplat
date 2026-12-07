@@ -71,7 +71,7 @@ export function MarketplaceOrderDetailPage() {
         isPending={update.isPending}
         onConfirm={() => update.mutate('CANCELLED', { onSettled: () => setCancelOpen(false) })}
       />
-      <div className="text-center"><IntentPrefetchLink href="/orders" className="text-sm font-semibold text-primary underline-offset-4 hover:underline">العودة إلى قائمة الطلبات</IntentPrefetchLink></div>
+      <div className="text-center"><IntentPrefetchLink href="/orders" className="inline-flex min-h-11 items-center text-sm font-semibold text-primary underline-offset-4 hover:underline">العودة إلى قائمة الطلبات</IntentPrefetchLink></div>
     </div>
   );
 }
