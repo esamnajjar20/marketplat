@@ -26,6 +26,7 @@ import { PaginatedResult } from '../../../shared/types/pagination.types';
 import { logger } from '../../../shared/observability/logger';
 import { cacheRedis } from '../../../config/redis';
 import { bootstrapCache } from '../../../shared/cache/bootstrapCache';
+import { conversationsListCache } from '../../../shared/cache/personalListCache';
 import { sellerResponseTimeService } from '../../identity/sellers/seller-response-time.service';
 import { env } from '../../../config/env';
 import { isPrismaError } from '../../../shared/db/prismaErrors';
@@ -357,7 +358,7 @@ export const conversationsService = {
     // the repository silently ignored them. Now every accepted filter
     // is named at the call site, so a future signature mismatch breaks
     // at compile time instead of at the user's expense.
-    const { conversations, total } = await conversationsRepository.findManyForUser(userId, {
+    const listQuery = {
       page: query.page,
       limit: query.limit,
       ...(query.q ? { q: query.q } : {}),
@@ -366,7 +367,18 @@ export const conversationsService = {
       includeArchived: query.includeArchived,
       archivedOnly: query.archivedOnly,
       role: query.role,
-    });
+    };
+    // PERSONAL-LIST-CACHE-01: cache the raw repository page per user+query.
+    // The block-state mapping below stays OUTSIDE the cache so a fresh
+    // block/unblock is reflected immediately even on a cache hit.
+    type ConversationsPage = Awaited<ReturnType<typeof conversationsRepository.findManyForUser>>;
+    let page = await conversationsListCache.get<ConversationsPage>(userId, listQuery);
+    if (!page) {
+      page = await conversationsRepository.findManyForUser(userId, listQuery);
+      // Fire-and-forget: a cache write failure must never delay the response.
+      void conversationsListCache.set(userId, listQuery, page);
+    }
+    const { conversations, total } = page;
     const otherPartyIds = conversations.map(conversation =>
       conversation.buyerId === userId ? conversation.sellerId : conversation.buyerId
     );
@@ -680,6 +692,9 @@ export const conversationsService = {
     // /users/me/bootstrap) just changed. Fire-and-forget — invalidation
     // failing must never fail a message send that already committed.
     void bootstrapCache.invalidate(recipient.id);
+    // PERSONAL-LIST-CACHE-01: BOTH parties' inbox lists changed (new
+    // lastMessage preview, recipient unread badge).
+    void conversationsListCache.invalidateMany([recipient.id, userId]);
     // Live chat: push the saved message to both parties' SSE streams
     // (sender's other devices + recipient). Offline users catch up via REST.
     const messagePayload = {
@@ -983,7 +998,13 @@ export const conversationsService = {
       : await messagesRepository.markReadForRecipientWithDetails(conversationId, userId);
     // BOOTSTRAP-CACHE-01: the reader's conversationsUnread (part of
     // /users/me/bootstrap) just changed.
-    if (readReceipt.count > 0) void bootstrapCache.invalidate(userId);
+    if (readReceipt.count > 0) {
+      void bootstrapCache.invalidate(userId);
+      // PERSONAL-LIST-CACHE-01: the reader's unread badge and the other
+      // party's read ticks on the last-message preview both changed.
+      const otherPartyId = conversation.buyerId === userId ? conversation.sellerId : conversation.buyerId;
+      void conversationsListCache.invalidateMany([userId, otherPartyId]);
+    }
     const page = await messagesRepository.findManyByConversationId(conversationId, query, userId);
     const { messages, total, nextCursor } = page;
 

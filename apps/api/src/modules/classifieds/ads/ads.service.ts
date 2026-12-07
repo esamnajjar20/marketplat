@@ -25,6 +25,7 @@ import {
   ADS_GEN_SOFT_KEY,
 } from './ads.cache.keys';
 import { invalidateCache } from '../../../shared/cache/serverCacheInvalidation';
+import { myAdStatsCache } from '../../../shared/cache/personalListCache';
 import { logger } from '../../../shared/observability/logger';
 import { env } from '../../../config/env';
 import { AdStatus } from '@prisma/client';
@@ -588,11 +589,21 @@ export const adsService = {
     totalViews: number;
     favoritesCount: number;
   }> => {
+    // PERSONAL-LIST-CACHE-01: seller-dashboard aggregates. Rides the 60s
+    // TTL only, matching the documented bootstrap model where ad stats may
+    // lag briefly (views are buffered anyway, so the numbers are always
+    // slightly stale by design).
+    type MyAdStats = { activeAds: number; soldAds: number; totalAds: number; totalViews: number; favoritesCount: number };
+    const cached = await myAdStatsCache.get<MyAdStats>(userId, 'all');
+    if (cached) return cached;
     const [adStats, favoritesCount] = await Promise.all([
       adsRepository.getStatsByUserId(userId),
       favoritesRepository.countByUserId(userId),
     ]);
-    return { ...adStats, favoritesCount };
+    const result = { ...adStats, favoritesCount };
+    // Fire-and-forget: a cache write failure must never delay the response.
+    void myAdStatsCache.set(userId, 'all', result);
+    return result;
   },
 
   getRelatedAds: async (adId: string): Promise<AdListRow[]> => {
