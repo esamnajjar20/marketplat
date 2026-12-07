@@ -689,7 +689,7 @@ export function AdForm({ mode, ad }: Props) {
               to surface yet — but FormField's auto-clone (UX-FIX P2-11)
               still wires the a11y attributes and keeps this field
               structurally consistent with the rest of the form. */}
-          <FormField label="الفئة" htmlFor="categoryId">
+          <FormField label="الفئة (اختياري)" htmlFor="categoryId">
             <Select value={values.categoryId} onValueChange={(v) => set('categoryId', v)}>
               <SelectTrigger id="categoryId">
                 <SelectValue placeholder="اختر فئة" />
