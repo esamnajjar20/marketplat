@@ -2797,9 +2797,14 @@ async function revalidateLoad(args: RevalidateArgs): Promise<ResponseDescriptor 
 // How long a joiner waits on a shared single-flight load before concluding its
 // creator request was canceled (its promise can then never settle under
 // no_handle_cross_request_promise_resolution) and starting an independent load.
-// Exceeds one full upstream attempt budget so a merely slow origin does not
-// trigger duplicate loads.
-const SINGLEFLIGHT_JOIN_TIMEOUT_MS = 35000;
+// Must stay well under the frontend's own abort deadlines (auth calls 20s,
+// safe GETs 15s; see frontend/api/client.ts): the previous 35s meant one
+// canceled creator poisoned a cache key for longer than any client waits, so
+// every request joining the zombie key surfaced as a client-side timeout
+// (the recurring "server slow" on hard navigations). 8s still covers a slow
+// but alive origin in the common case; a genuinely slower origin now costs a
+// duplicate upstream load, which is cheaper than a user-visible hang.
+const SINGLEFLIGHT_JOIN_TIMEOUT_MS = 8000;
 function startLoad<T>(key: string, factory: () => Promise<T>): Promise<T> {
   const existing = inflight.get(key);
   if (existing) {
