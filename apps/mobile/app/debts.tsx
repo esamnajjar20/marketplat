@@ -130,8 +130,13 @@ export default function DebtsScreen() {
         }
         ListEmptyComponent={<ListEmpty list={list} loadingMessage="جاري تحميل الديون…" errorTitle="تعذر تحميل الديون" emptyTitle="لا توجد مبالغ مستحقة حاليًا" />}
         renderItem={({ item: sale }) => (
-          <Pressable accessibilityRole="button" onPress={() => pushOnce({ pathname: '/sales/[id]', params: { id: sale.id } })}>
-            <SectionCard>
+          <SectionCard>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`${sale.entityTitle}، المبلغ المستحق ${money(sale.dueAmount, sale.currency)}، العميل ${sale.buyerName}. عرض تفاصيل البيع`}
+              onPress={() => pushOnce({ pathname: '/sales/[id]', params: { id: sale.id } })}
+              style={{ gap: spacing.sm }}
+            >
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: spacing.sm }}>
                 <Text style={{ flex: 1, textAlign: 'right', fontWeight: fontWeights.bold, fontSize: fontSizes[15], color: colors.ink }}>
                   {sale.entityTitle}
@@ -147,13 +152,13 @@ export default function DebtsScreen() {
                 تاريخ الاستحقاق:{' '}
                 {sale.dueDate ? formatSafeDate(sale.dueDate, 'date') : 'غير محدد'}
               </Text>
-              {sale.buyerPhone ? <View style={{ flexDirection: 'row', gap: spacing.sm }}>
-                <View style={{ flex: 1 }}><PrimaryButton label="اتصال" size="sm" variant="secondary" onPress={() => openContact(telUrl(sale.buyerPhone as string))} /></View>
-                <View style={{ flex: 1 }}><PrimaryButton label="واتساب" size="sm" variant="secondary" onPress={() => openContact(whatsappUrl(sale.buyerPhone as string))} /></View>
-              </View> : null}
               <Text tone="brand" strong>عرض تفاصيل البيع ←</Text>
-            </SectionCard>
-          </Pressable>
+            </Pressable>
+            {sale.buyerPhone ? <View style={{ flexDirection: 'row', gap: spacing.sm }}>
+              <View style={{ flex: 1 }}><PrimaryButton label="اتصال" size="sm" variant="secondary" onPress={() => openContact(telUrl(sale.buyerPhone as string))} /></View>
+              <View style={{ flex: 1 }}><PrimaryButton label="واتساب" size="sm" variant="secondary" onPress={() => openContact(whatsappUrl(sale.buyerPhone as string))} /></View>
+            </View> : null}
+          </SectionCard>
         )}
         ItemSeparatorComponent={ListGapMd}
         ListFooterComponent={

@@ -15,6 +15,7 @@ import { useAuthSession, useAuthUser } from '@/features/auth/AuthContext';
 import { formatSafeDate } from '@/lib/date-format';
 import { fontSizes, radius, spacing, fontWeights } from '@/theme/tokens';
 import { OUTBOX_MAX_ATTEMPTS } from '@/storage/outbox';
+import { operationLabel, stateLabel, titleFromPayload } from '@/features/ads/outbox-labels';
 import { countUnownedOutboxMutations, discardOutboxMutation, listAllOutboxMutations, retryExhaustedMutation, syncOutboxIfReady, discardMarketplaceRequest, listPendingMarketplaceRequests, retryMarketplaceRequest, type PendingRequestOutboxItem, discardMarketplaceOrder, listPendingMarketplaceOrders, retryMarketplaceOrder, syncNextMarketplaceOrder, type PendingOrderOutboxItem, discardRequestOffer, listPendingRequestOffers, retryRequestOffer, syncNextRequestOffer, type PendingRequestOfferItem, discardOfflineCreate, listOfflineCreates, retryOfflineCreate, syncNextOfflineCreate, type OfflineCreateItem, listChatMessagesForOwner, listChatMediaOutbox, retryChatMedia, discardChatMedia, type ChatMessageOutboxItem, type ChatMediaOutboxItem, type OutboxItem, } from '@/storage/outbox-manager';
 import { acknowledgeFavoriteState, discardFavoriteState, listPendingFavoriteStates, restoreFavoriteStateIfAbsent, writeFavoriteAdIds, type PendingFavoriteState } from '@/features/ads/favorites.store';
 import { fetchFavoriteAdIds, setFavoriteAdState } from '@/features/ads/favorites.api';
@@ -33,36 +34,6 @@ type QueueRow =
 const queueRowKey = (row: QueueRow) => row.key;
 const queueRowType = (row: QueueRow) => row.kind;
 const listContentStyle = { paddingBottom: spacing.xxxl } as const;
-function operationLabel(operation: OutboxItem['operation']): string {
-    if (operation === 'create-ad')
-        return 'إنشاء إعلان';
-    if (operation === 'update-ad')
-        return 'تعديل إعلان';
-    return 'حذف إعلان';
-}
-function stateLabel(item: OutboxItem): string {
-    if (item.state === 'processing')
-        return 'قيد المعالجة';
-    if (item.state === 'pending')
-        return 'بانتظار المزامنة';
-    if (item.state === 'failed') {
-        if (item.attempts >= OUTBOX_MAX_ATTEMPTS)
-            return 'توقفت المحاولات؛ يلزم تدخل';
-        return 'فشلت مؤقتًا — ستُعاد المحاولة';
-    }
-    return item.state;
-}
-function titleFromPayload(item: OutboxItem): string | null {
-    try {
-        const payload = JSON.parse(item.payloadJson) as {
-            title?: unknown;
-        };
-        return typeof payload.title === 'string' && payload.title.trim() ? payload.title.trim() : null;
-    }
-    catch {
-        return null;
-    }
-}
 export default function OfflineQueueScreen() {
     const { colors } = useAppTheme();
     const styles = useMemo(() => createThemeStyles(colors), [colors]);
@@ -331,13 +302,13 @@ export default function OfflineQueueScreen() {
           <Text style={styles.muted}>حُفظ: {formatDate(Number(item.operationId.match(/^fav-(\d+)/)?.[1]) || Date.now())}</Text>
           <Text style={styles.muted}>تُرسل الحالة المطلوبة بأمان عند إعادة المحاولة؛ لن يُستخدم تبديل عكسي قد يكرر التغيير.</Text>
           <View style={styles.actions}>
-            <Pressable accessibilityRole="button" disabled={busyId !== null} style={styles.secondary} onPress={() => void retryFavorite(item)}><Text style={styles.secondaryText}>{busyId === item.operationId ? 'جارٍ…' : 'مزامنة الآن'}</Text></Pressable>
-            <Pressable accessibilityRole="button" disabled={busyId !== null} style={[styles.delete, busyId !== null && styles.disabled]} onPress={() => cancelFavorite(item)}><Text style={styles.deleteText}>إلغاء التغيير</Text></Pressable>
+            <Pressable accessibilityRole="button" accessibilityHint={`المفضلة · إعلان مرتبط بتغيير محفوظ`} disabled={busyId !== null} style={styles.secondary} onPress={() => void retryFavorite(item)}><Text style={styles.secondaryText}>{busyId === item.operationId ? 'جارٍ…' : 'مزامنة الآن'}</Text></Pressable>
+            <Pressable accessibilityRole="button" accessibilityHint={`المفضلة · إعلان مرتبط بتغيير محفوظ`} disabled={busyId !== null} style={[styles.delete, busyId !== null && styles.disabled]} onPress={() => cancelFavorite(item)}><Text style={styles.deleteText}>إلغاء التغيير</Text></Pressable>
           </View>
         </View>
       ); }
       case 'request': { const item = row.item; return (
-<View style={styles.card}><Text style={styles.adTitle}>{item.payload.title}</Text><Text style={styles.status}>{item.attempts >= OUTBOX_MAX_ATTEMPTS ? 'توقفت المحاولات؛ يلزم تدخل' : 'طلب جديد · بانتظار المزامنة'}</Text><Text style={styles.muted}>النوع: {item.payload.type} · المحاولات: {item.attempts}/{OUTBOX_MAX_ATTEMPTS} · حُفظ: {formatSafeDate(item.createdAt, 'dateTime')}</Text>{item.lastError ? <Text style={styles.errorText}>آخر خطأ: {item.lastError}</Text> : null}<Text style={styles.muted}>لن يُعد الطلب منشورًا حتى يؤكد الخادم نجاح المزامنة.</Text><View style={styles.actions}>{item.attempts >= OUTBOX_MAX_ATTEMPTS ? <Pressable accessibilityRole="button" disabled={busyId !== null} style={styles.secondary} onPress={() => {
+<View style={styles.card}><Text style={styles.adTitle}>{item.payload.title}</Text><Text style={styles.status}>{item.attempts >= OUTBOX_MAX_ATTEMPTS ? 'توقفت المحاولات؛ يلزم تدخل' : 'طلب جديد · بانتظار المزامنة'}</Text><Text style={styles.muted}>النوع: {item.payload.type} · المحاولات: {item.attempts}/{OUTBOX_MAX_ATTEMPTS} · حُفظ: {formatSafeDate(item.createdAt, 'dateTime')}</Text>{item.lastError ? <Text style={styles.errorText}>آخر خطأ: {item.lastError}</Text> : null}<Text style={styles.muted}>لن يُعد الطلب منشورًا حتى يؤكد الخادم نجاح المزامنة.</Text><View style={styles.actions}>{item.attempts >= OUTBOX_MAX_ATTEMPTS ? <Pressable accessibilityRole="button" accessibilityHint={`${item.payload.title}`} disabled={busyId !== null} style={styles.secondary} onPress={() => {
                         setBusyId(item.id);
                         void retryMarketplaceRequest(item.id, user?.id).then((ok) => {
                             if (!ok)
@@ -346,7 +317,7 @@ export default function OfflineQueueScreen() {
                             setBusyId(null);
                             void refresh();
                         });
-                    }}><Text style={styles.secondaryText}>إعادة المحاولة</Text></Pressable> : null}<Pressable accessibilityRole="button" disabled={busyId !== null} style={styles.delete} onPress={() => confirmAlert('إلغاء الطلب المحفوظ', 'سيُحذف من الجهاز ولن يُرسل لاحقًا. هل تريد المتابعة؟', [{
+                    }}><Text style={styles.secondaryText}>إعادة المحاولة</Text></Pressable> : null}<Pressable accessibilityRole="button" accessibilityHint={`${item.payload.title}`} disabled={busyId !== null} style={styles.delete} onPress={() => confirmAlert('إلغاء الطلب المحفوظ', 'سيُحذف من الجهاز ولن يُرسل لاحقًا. هل تريد المتابعة؟', [{
                             text: 'رجوع', style: 'cancel'
                         }, {
                             text: 'إلغاء العملية', style: 'destructive', onPress: () => {
@@ -362,7 +333,7 @@ export default function OfflineQueueScreen() {
                         }])}><Text style={styles.deleteText}>إلغاء العملية</Text></Pressable></View></View>
       ); }
       case 'offer': { const item = row.item; return (
-<View style={styles.card}><Text style={styles.adTitle}>عرض محفوظ · {formatMoney(item.payload.price)}</Text><Text style={styles.status}>{item.attempts >= OUTBOX_MAX_ATTEMPTS ? 'توقفت المحاولات؛ يلزم تدخل' : item.state === 'processing' ? 'قيد المزامنة' : 'بانتظار المزامنة'}</Text><Text style={styles.muted}>رقم الطلب: {item.payload.requestId} · المحاولات: {item.attempts}/{OUTBOX_MAX_ATTEMPTS} · حُفظ: {formatSafeDate(item.createdAt, 'dateTime')}</Text>{item.payload.message ? <Text style={styles.muted}>الرسالة: {item.payload.message}</Text> : null}{item.lastError ? <Text style={styles.errorText}>آخر خطأ: {item.lastError}</Text> : null}<Text style={styles.warning}>العرض لم يُرسل إلى الخادم بعد. قد يُرفض إذا أُغلق الطلب أو انتهت صلاحيته قبل المزامنة.</Text><View style={styles.actions}>{item.attempts >= OUTBOX_MAX_ATTEMPTS ? <Pressable accessibilityRole="button" disabled={busyId !== null} style={styles.secondary} onPress={() => {
+<View style={styles.card}><Text style={styles.adTitle}>عرض محفوظ · {formatMoney(item.payload.price)}</Text><Text style={styles.status}>{item.attempts >= OUTBOX_MAX_ATTEMPTS ? 'توقفت المحاولات؛ يلزم تدخل' : item.state === 'processing' ? 'قيد المزامنة' : 'بانتظار المزامنة'}</Text><Text style={styles.muted}>رقم الطلب: {item.payload.requestId} · المحاولات: {item.attempts}/{OUTBOX_MAX_ATTEMPTS} · حُفظ: {formatSafeDate(item.createdAt, 'dateTime')}</Text>{item.payload.message ? <Text style={styles.muted}>الرسالة: {item.payload.message}</Text> : null}{item.lastError ? <Text style={styles.errorText}>آخر خطأ: {item.lastError}</Text> : null}<Text style={styles.warning}>العرض لم يُرسل إلى الخادم بعد. قد يُرفض إذا أُغلق الطلب أو انتهت صلاحيته قبل المزامنة.</Text><View style={styles.actions}>{item.attempts >= OUTBOX_MAX_ATTEMPTS ? <Pressable accessibilityRole="button" accessibilityHint={`عرض محفوظ · ${formatMoney(item.payload.price)}`} disabled={busyId !== null} style={styles.secondary} onPress={() => {
                         setBusyId(item.id);
                         void retryRequestOffer(item.id, user?.id).then(async (ok) => {
                             if (!ok)
@@ -375,7 +346,7 @@ export default function OfflineQueueScreen() {
                             setBusyId(null);
                             void refresh();
                         });
-                    }}><Text style={styles.secondaryText}>إعادة المحاولة</Text></Pressable> : null}<Pressable accessibilityRole="button" disabled={busyId !== null || item.state === 'processing'} style={styles.delete} onPress={() => confirmAlert('إلغاء العرض المحفوظ', 'سيُحذف من الجهاز ولن يُرسل لاحقًا. هل تريد المتابعة؟', [{
+                    }}><Text style={styles.secondaryText}>إعادة المحاولة</Text></Pressable> : null}<Pressable accessibilityRole="button" accessibilityHint={`عرض محفوظ · ${formatMoney(item.payload.price)}`} disabled={busyId !== null || item.state === 'processing'} style={styles.delete} onPress={() => confirmAlert('إلغاء العرض المحفوظ', 'سيُحذف من الجهاز ولن يُرسل لاحقًا. هل تريد المتابعة؟', [{
                             text: 'رجوع', style: 'cancel'
                         }, {
                             text: 'إلغاء العرض', style: 'destructive', onPress: () => {
@@ -391,7 +362,7 @@ export default function OfflineQueueScreen() {
                         }])}><Text style={styles.deleteText}>{item.state === 'processing' ? 'قيد المعالجة' : 'إلغاء العرض'}</Text></Pressable></View></View>
       ); }
       case 'order': { const item = row.item; return (
-<View style={styles.card}><Text style={styles.adTitle}>طلب شراء · {item.payload.items.length} منتج</Text><Text style={styles.status}>{item.attempts >= OUTBOX_MAX_ATTEMPTS ? 'توقفت المحاولات؛ يلزم تدخل' : item.state === 'processing' ? 'قيد المزامنة' : 'بانتظار المزامنة'}</Text><Text style={styles.muted}>المستلم: {item.payload.recipientName} · {item.payload.shippingCity}</Text><Text style={styles.muted}>المحاولات: {item.attempts}/{OUTBOX_MAX_ATTEMPTS} · حُفظ: {formatSafeDate(item.createdAt, 'dateTime')}</Text>{item.lastError ? <Text style={styles.errorText}>آخر خطأ: {item.lastError}</Text> : null}<Text style={styles.warning}>هذا الطلب محفوظ محليًا وليس مؤكدًا لدى المتجر. سيعيد الخادم التحقق من السعر والمخزون عند المزامنة.</Text><View style={styles.actions}>{item.attempts >= OUTBOX_MAX_ATTEMPTS ? <Pressable accessibilityRole="button" disabled={busyId !== null} style={styles.secondary} onPress={() => {
+<View style={styles.card}><Text style={styles.adTitle}>طلب شراء · {item.payload.items.length} منتج</Text><Text style={styles.status}>{item.attempts >= OUTBOX_MAX_ATTEMPTS ? 'توقفت المحاولات؛ يلزم تدخل' : item.state === 'processing' ? 'قيد المزامنة' : 'بانتظار المزامنة'}</Text><Text style={styles.muted}>المستلم: {item.payload.recipientName} · {item.payload.shippingCity}</Text><Text style={styles.muted}>المحاولات: {item.attempts}/{OUTBOX_MAX_ATTEMPTS} · حُفظ: {formatSafeDate(item.createdAt, 'dateTime')}</Text>{item.lastError ? <Text style={styles.errorText}>آخر خطأ: {item.lastError}</Text> : null}<Text style={styles.warning}>هذا الطلب محفوظ محليًا وليس مؤكدًا لدى المتجر. سيعيد الخادم التحقق من السعر والمخزون عند المزامنة.</Text><View style={styles.actions}>{item.attempts >= OUTBOX_MAX_ATTEMPTS ? <Pressable accessibilityRole="button" accessibilityHint={`طلب شراء · ${item.payload.items.length} منتج`} disabled={busyId !== null} style={styles.secondary} onPress={() => {
                         setBusyId(item.id);
                         void retryMarketplaceOrder(item.id, user?.id).then(async (ok) => {
                             if (!ok)
@@ -404,7 +375,7 @@ export default function OfflineQueueScreen() {
                             setBusyId(null);
                             void refresh();
                         });
-                    }}><Text style={styles.secondaryText}>إعادة المحاولة</Text></Pressable> : null}<Pressable accessibilityRole="button" disabled={busyId !== null || item.state === 'processing'} style={styles.delete} onPress={() => confirmAlert('إلغاء طلب الشراء المحفوظ', 'سيُحذف الطلب من الجهاز ولن يُرسل لاحقًا. هل تريد المتابعة؟', [{
+                    }}><Text style={styles.secondaryText}>إعادة المحاولة</Text></Pressable> : null}<Pressable accessibilityRole="button" accessibilityHint={`طلب شراء · ${item.payload.items.length} منتج`} disabled={busyId !== null || item.state === 'processing'} style={styles.delete} onPress={() => confirmAlert('إلغاء طلب الشراء المحفوظ', 'سيُحذف الطلب من الجهاز ولن يُرسل لاحقًا. هل تريد المتابعة؟', [{
                             text: 'رجوع', style: 'cancel'
                         }, {
                             text: 'إلغاء العملية', style: 'destructive', onPress: () => {
@@ -420,12 +391,12 @@ export default function OfflineQueueScreen() {
                         }])}><Text style={styles.deleteText}>{item.state === 'processing' ? 'قيد المعالجة' : 'إلغاء الطلب'}</Text></Pressable></View></View>
       ); }
       case 'chatMessage': { const item = row.item; return (
-<View style={styles.card}><Text style={styles.adTitle}>رسالة دردشة محفوظة</Text><Text style={styles.status}>بانتظار الإرسال أو إعادة المحاولة</Text><Text style={styles.muted}>المحادثة: {item.conversationId.slice(-6)} · المحاولات: {item.attempts}/{OUTBOX_MAX_ATTEMPTS}</Text><Text style={styles.muted}>{item.body}</Text>{item.lastError ? <Text style={styles.errorText}>آخر خطأ: {item.lastError}</Text> : null}<Pressable accessibilityRole="button" style={styles.secondary} onPress={() => router.push({
+<View style={styles.card}><Text style={styles.adTitle}>رسالة دردشة محفوظة</Text><Text style={styles.status}>بانتظار الإرسال أو إعادة المحاولة</Text><Text style={styles.muted}>المحادثة: {item.conversationId.slice(-6)} · المحاولات: {item.attempts}/{OUTBOX_MAX_ATTEMPTS}</Text><Text style={styles.muted}>{item.body}</Text>{item.lastError ? <Text style={styles.errorText}>آخر خطأ: {item.lastError}</Text> : null}<Pressable accessibilityRole="button" accessibilityHint={`رسالة دردشة محفوظة`} style={styles.secondary} onPress={() => router.push({
                         pathname: '/messages/[id]', params: { id: item.conversationId }
                     })}><Text style={styles.secondaryText}>فتح المحادثة</Text></Pressable></View>
       ); }
       case 'chatMedia': { const item = row.item; const failed = item.attempts > 0 || Boolean(item.lastError); const exhausted = item.attempts >= OUTBOX_MAX_ATTEMPTS; return (
-<View style={styles.card}><Text style={styles.adTitle}>مرفق دردشة محفوظ · {item.kind === 'image' ? 'صورة' : item.kind === 'audio' ? 'تسجيل صوتي' : 'ملف'}</Text><Text style={styles.status}>{exhausted ? 'توقفت المحاولات؛ يلزم تدخل' : failed ? 'تعذرت آخر محاولة؛ يمكنك إعادة المحاولة أو حذف المرفق' : 'بانتظار المزامنة'}</Text><Text style={styles.muted}>{item.fileName} · {Math.ceil(item.sizeBytes / 1024)} كيلوبايت · المحاولات: {item.attempts}/{OUTBOX_MAX_ATTEMPTS}</Text>{item.lastError ? <Text style={styles.errorText}>آخر خطأ: {item.lastError}</Text> : null}<View style={styles.actions}><Pressable accessibilityRole="button" style={styles.secondary} onPress={() => router.push({ pathname: '/messages/[id]', params: { id: item.conversationId } })}><Text style={styles.secondaryText}>فتح المحادثة</Text></Pressable>{failed ? <Pressable accessibilityRole="button" disabled={busyId !== null} style={[styles.secondary, !online && styles.disabled]} onPress={() => {
+<View style={styles.card}><Text style={styles.adTitle}>مرفق دردشة محفوظ · {item.kind === 'image' ? 'صورة' : item.kind === 'audio' ? 'تسجيل صوتي' : 'ملف'}</Text><Text style={styles.status}>{exhausted ? 'توقفت المحاولات؛ يلزم تدخل' : failed ? 'تعذرت آخر محاولة؛ يمكنك إعادة المحاولة أو حذف المرفق' : 'بانتظار المزامنة'}</Text><Text style={styles.muted}>{item.fileName} · {Math.ceil(item.sizeBytes / 1024)} كيلوبايت · المحاولات: {item.attempts}/{OUTBOX_MAX_ATTEMPTS}</Text>{item.lastError ? <Text style={styles.errorText}>آخر خطأ: {item.lastError}</Text> : null}<View style={styles.actions}><Pressable accessibilityRole="button" accessibilityHint={`مرفق دردشة محفوظ · ${item.kind === 'image' ? 'صورة' : item.kind === 'audio' ? 'تسجيل صوتي' : 'ملف'}`} style={styles.secondary} onPress={() => router.push({ pathname: '/messages/[id]', params: { id: item.conversationId } })}><Text style={styles.secondaryText}>فتح المحادثة</Text></Pressable>{failed ? <Pressable accessibilityRole="button" accessibilityHint={`مرفق دردشة محفوظ · ${item.kind === 'image' ? 'صورة' : item.kind === 'audio' ? 'تسجيل صوتي' : 'ملف'}`} disabled={busyId !== null} style={[styles.secondary, !online && styles.disabled]} onPress={() => {
                         if (!online || !accessToken || !user?.id) { showToast('المزامنة غير جاهزة', 'اتصل بالإنترنت وسجّل الدخول بالحساب نفسه أولًا.', 'info'); return; }
                         const session = { ...sessionRef.current };
                         if (session.userId !== user.id || session.token !== accessToken) { setError('تغيّرت جلسة الدخول؛ حدّث القائمة قبل إعادة المحاولة.'); return; }
@@ -436,7 +407,7 @@ export default function OfflineQueueScreen() {
                             if (sessionRef.current.epoch !== session.epoch || sessionRef.current.userId !== session.userId || sessionRef.current.token !== session.token) { setError('تغيّرت جلسة الدخول أثناء المزامنة؛ تحقق من القائمة بالحساب نفسه.'); return; }
                             showToast(result.stoppedReason === null && result.pending === 0 ? 'تمت المزامنة' : 'أُعيدت المحاولة', result.sent.length ? 'تم إرسال المرفق وتأكيده.' : 'تمت إعادة المحاولة؛ راجع حالة المرفق في القائمة.', result.sent.length ? 'success' : 'info');
                         }).catch(cause => setError(cause instanceof Error ? cause.message : 'تعذرت إعادة محاولة المرفق.')).finally(() => { setBusyId(null); void refresh(); });
-                    }}><Text style={styles.secondaryText}>{busyId === item.id ? 'جارٍ...' : 'إعادة المحاولة'}</Text></Pressable> : null}<Pressable accessibilityRole="button" disabled={busyId !== null} style={styles.delete} onPress={() => confirmAlert('حذف المرفق المحفوظ', 'سيُحذف المرفق من طابور هذا الجهاز. إذا كانت المزامنة قد بدأت بالفعل فقد يكون الخادم قد استلمه. هل تريد المتابعة؟', [{ text: 'رجوع', style: 'cancel' }, { text: 'حذف المرفق', style: 'destructive', onPress: () => {
+                    }}><Text style={styles.secondaryText}>{busyId === item.id ? 'جارٍ...' : 'إعادة المحاولة'}</Text></Pressable> : null}<Pressable accessibilityRole="button" accessibilityHint={`مرفق دردشة محفوظ · ${item.kind === 'image' ? 'صورة' : item.kind === 'audio' ? 'تسجيل صوتي' : 'ملف'}`} disabled={busyId !== null} style={styles.delete} onPress={() => confirmAlert('حذف المرفق المحفوظ', 'سيُحذف المرفق من طابور هذا الجهاز. إذا كانت المزامنة قد بدأت بالفعل فقد يكون الخادم قد استلمه. هل تريد المتابعة؟', [{ text: 'رجوع', style: 'cancel' }, { text: 'حذف المرفق', style: 'destructive', onPress: () => {
                         const session = { ...sessionRef.current };
                         if (!user?.id || session.userId !== user.id || session.token !== accessToken) { setError('تغيّرت جلسة الدخول؛ حدّث القائمة قبل الحذف.'); return; }
                         setBusyId(item.id);
@@ -446,7 +417,7 @@ export default function OfflineQueueScreen() {
               case 'create': { const item = row.item;
                         const label = item.operation === 'create-product' ? 'إضافة منتج' : item.operation === 'create-service' ? 'نشر خدمة' : 'تسجيل بيع';
                         const title = String(item.payload.name || item.payload.title || item.payload.entityTitle || label);
-                        return <View style={styles.card}><Text style={styles.adTitle}>{label}: {title}</Text><Text style={styles.status}>{item.state === 'failed' ? 'فشلت نهائيًا؛ راجع الخطأ وأعد المحاولة عند التصحيح' : item.state === 'processing' ? 'قيد المزامنة' : item.attempts >= OUTBOX_MAX_ATTEMPTS ? 'توقفت المحاولات؛ يلزم تدخل' : 'بانتظار المزامنة'}</Text><Text style={styles.muted}>المحاولات: {item.attempts}/{OUTBOX_MAX_ATTEMPTS} · حُفظ: {formatSafeDate(item.createdAt, 'dateTime')}</Text>{item.lastError ? <Text style={styles.errorText}>آخر خطأ: {item.lastError}</Text> : null}<Text style={styles.warning}>لم يؤكد الخادم إنشاء هذا السجل بعد. قد يرفضه إذا تغيرت الصلاحيات أو التصنيفات أو البيانات قبل المزامنة.</Text><View style={styles.actions}>{(item.state === 'failed' || item.attempts >= OUTBOX_MAX_ATTEMPTS) ? <Pressable accessibilityRole="button" disabled={busyId !== null} style={styles.secondary} onPress={() => {
+                        return <View style={styles.card}><Text style={styles.adTitle}>{label}: {title}</Text><Text style={styles.status}>{item.state === 'failed' ? 'فشلت نهائيًا؛ راجع الخطأ وأعد المحاولة عند التصحيح' : item.state === 'processing' ? 'قيد المزامنة' : item.attempts >= OUTBOX_MAX_ATTEMPTS ? 'توقفت المحاولات؛ يلزم تدخل' : 'بانتظار المزامنة'}</Text><Text style={styles.muted}>المحاولات: {item.attempts}/{OUTBOX_MAX_ATTEMPTS} · حُفظ: {formatSafeDate(item.createdAt, 'dateTime')}</Text>{item.lastError ? <Text style={styles.errorText}>آخر خطأ: {item.lastError}</Text> : null}<Text style={styles.warning}>لم يؤكد الخادم إنشاء هذا السجل بعد. قد يرفضه إذا تغيرت الصلاحيات أو التصنيفات أو البيانات قبل المزامنة.</Text><View style={styles.actions}>{(item.state === 'failed' || item.attempts >= OUTBOX_MAX_ATTEMPTS) ? <Pressable accessibilityRole="button" accessibilityHint={`${label}: ${title}`} disabled={busyId !== null} style={styles.secondary} onPress={() => {
                             setBusyId(item.id);
                             void retryOfflineCreate(item.id, user?.id).then(async (ok) => {
                                 if (!ok)
@@ -459,7 +430,7 @@ export default function OfflineQueueScreen() {
                                 setBusyId(null);
                                 void refresh();
                             });
-                        }}><Text style={styles.secondaryText}>إعادة المحاولة</Text></Pressable> : null}<Pressable accessibilityRole="button" disabled={busyId !== null || item.state === 'processing'} style={styles.delete} onPress={() => confirmAlert('إلغاء الإضافة المحفوظة', 'ستُحذف من الجهاز ولن تُرسل إلى الخادم. هل تريد المتابعة؟', [{
+                        }}><Text style={styles.secondaryText}>إعادة المحاولة</Text></Pressable> : null}<Pressable accessibilityRole="button" accessibilityHint={`${label}: ${title}`} disabled={busyId !== null || item.state === 'processing'} style={styles.delete} onPress={() => confirmAlert('إلغاء الإضافة المحفوظة', 'ستُحذف من الجهاز ولن تُرسل إلى الخادم. هل تريد المتابعة؟', [{
                                 text: 'رجوع', style: 'cancel'
                             }, {
                                 text: 'إلغاء الإضافة', style: 'destructive', onPress: () => {
@@ -498,8 +469,8 @@ export default function OfflineQueueScreen() {
             {exhausted && !isHead ? <Text style={styles.warning}>لا يمكن إعادة هذه العملية الآن لأن هناك عملية أقدم تسبقها في الطابور.</Text> : null}
             {exhausted && isHead && item.operation === 'update-ad' ? <Text style={styles.warning}>تعذرت المزامنة بعد عدة محاولات. تحقق من بيانات التعديل والاتصال ثم حاول مرة أخرى.</Text> : null}
             <View style={styles.actions}>
-              {canRetry ? <Pressable accessibilityRole="button" disabled={busyId !== null} style={styles.secondary} onPress={() => void retry(item)}><Text style={styles.secondaryText}>{busyId === item.id ? 'جارٍ…' : 'إعادة المحاولة'}</Text></Pressable> : null}
-              <Pressable accessibilityRole="button" disabled={!canDiscard || busyId !== null} style={[styles.delete, (!canDiscard || busyId !== null) && styles.disabled]} onPress={() => discard(item)}><Text style={styles.deleteText}>{busyId === item.id ? 'جارٍ…' : canDiscard ? 'إلغاء العملية' : 'قيد المعالجة'}</Text></Pressable>
+              {canRetry ? <Pressable accessibilityRole="button" accessibilityHint={`${titleFromPayload(item) || operationLabel(item.operation)}`} disabled={busyId !== null} style={styles.secondary} onPress={() => void retry(item)}><Text style={styles.secondaryText}>{busyId === item.id ? 'جارٍ…' : 'إعادة المحاولة'}</Text></Pressable> : null}
+              <Pressable accessibilityRole="button" accessibilityHint={`${titleFromPayload(item) || operationLabel(item.operation)}`} disabled={!canDiscard || busyId !== null} style={[styles.delete, (!canDiscard || busyId !== null) && styles.disabled]} onPress={() => discard(item)}><Text style={styles.deleteText}>{busyId === item.id ? 'جارٍ…' : canDiscard ? 'إلغاء العملية' : 'قيد المعالجة'}</Text></Pressable>
             </View>
           </View>;
                         }

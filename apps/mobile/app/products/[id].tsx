@@ -1,4 +1,5 @@
 import type { ColorPalette } from '@/theme/tokens';
+import { sanitizeGalleryImages } from '@/lib/list-image';
 import { useAppTheme } from '@/theme/ThemeProvider';
 import { formatDate, formatMoney, formatNumber } from '@/lib/formatters';
 import { getProductPricing } from '@/features/commerce/product-pricing';
@@ -130,7 +131,7 @@ export default function ProductDetailScreen() {
 
   return <DetailScaffold title="تفاصيل المنتج" right={item ? <ShareButton resource="products" id={item.id} title={item.name} /> : undefined} loading={loading} loadingMessage="جاري تحميل المنتج…" error={error} onRetry={() => { void load(); }} footer={footer}>
     {item ? <View style={styles.pad}>
-      <MediaGallery images={item.images} title={item.name} />
+      <MediaGallery images={sanitizeGalleryImages(item.images)} title={item.name} />
       <SectionCard>
         <View style={styles.titleRow}><View style={styles.titleCopy}><Text style={styles.heading}>{item.name}</Text><Text style={styles.category}>{item.category?.nameAr || item.category?.name || 'منتج'}</Text></View><FavoriteButton entityType="products" entityId={item.id} label="المنتج" /></View>
         <Text style={styles.price}>{money(pricing?.currentPrice ?? item.price)}</Text>

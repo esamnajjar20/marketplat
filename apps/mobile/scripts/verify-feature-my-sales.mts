@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 const read = (path: string|URL) => readFileSync(new URL(path, import.meta.url), 'utf8');
 const screen = read('../app/my-sales.tsx');
 const api = read('../src/features/sales/sales.api.ts');
-const account = read('../app/account.tsx');
+const account = [read('../app/account.tsx'), read('../src/features/account/account-destinations.ts')].join('\n');
 const store = read('../app/my-store.tsx');
 assert.match(screen, /ملخص المبيعات/);
 assert.match(screen, /إجمالي الإيرادات/);
