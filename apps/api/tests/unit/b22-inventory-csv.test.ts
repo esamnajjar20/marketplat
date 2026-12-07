@@ -59,7 +59,7 @@ describe('csv shape errors', () => {
     ['wholesale qty without price', 'productId,wholesaleMinQty,price\np1,5,9', 'PRODUCT_IMPORT_WHOLESALE_PAIR_REQUIRED'],
     ['wholesale qty zero', 'productId,wholesalePrice,wholesaleMinQty\np1,5,0', 'PRODUCT_IMPORT_INVALID_QUANTITY'],
     ['discount >= price', 'productId,price,discountPrice\np1,10,10', 'PRODUCT_IMPORT_INVALID_DISCOUNT'],
-  ])('%s -> %s', async (_n, csv, expected) => {
+  ])('%s', async (_n, csv, expected) => {
     expect(await code(csv)).toBe(expected);
     expect(upd).not.toHaveBeenCalled();
   });
