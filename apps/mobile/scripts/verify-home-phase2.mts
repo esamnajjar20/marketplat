@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises';
 
 const read = (path: string|URL) => readFile(new URL(path, import.meta.url), 'utf8');
 const [home, cards, community, marketplace] = await Promise.all([
-  read('../app/index.tsx'),
+  (await Promise.all([read('../src/features/discovery/HomeScreenParts.tsx'), read('../app/index.tsx')])).join('\n'),
   read('../src/components/MarketCards.tsx'),
   read('../src/features/discovery/HomeCommunitySections.tsx'),
   read('../src/features/discovery/HomeMarketplaceSections.tsx'),

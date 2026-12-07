@@ -1,4 +1,5 @@
 import { getMobileImagePickerQuality } from '@/lib/connectivity-state';
+import { useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { View } from 'react-native';
 import NetInfo from '@react-native-community/netinfo';
@@ -63,6 +64,7 @@ export default function ServiceEditorScreen() {
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [formReady, setFormReady] = useState(false);
+  useUnsavedChangesGuard({ value: [serviceTypeId, categoryId, title, description, pricingType, price, duration, location, status, attributes, selectedImages], ready: formReady, disabled: busy });
   const [error, setError] = useState('');
   const selectedType = useMemo(() => serviceTypes.find(item => item.id === serviceTypeId) ?? null, [serviceTypes, serviceTypeId]);
   const listingFields = useMemo(() => (selectedType?.fields ?? []).filter(field => field.scope === 'LISTING' && field.isActive !== false), [selectedType]);

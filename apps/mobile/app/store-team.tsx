@@ -134,7 +134,7 @@ export default function StoreTeamScreen() {
         <Text tone="muted">صلاحيتك: {myRole === 'OWNER' ? 'مالك المتجر' : roleLabel(myRole)}</Text>
         {canManage ? <>
           <Text tone="ink" strong size={16}>دعوة عضو جديد</Text>
-          <Field label="البريد الإلكتروني" value={email} onChangeText={setEmail} keyboardType="email-address" placeholder="person@example.com" />
+          <Field label="البريد الإلكتروني" value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" autoCorrect={false} maxLength={254} placeholder="person@example.com" />
           <Text tone="ink" strong>الصلاحية</Text>
           <View style={{ flexDirection: 'row', gap: spacing.sm }}>{roles.filter(([value]) => myRole === 'OWNER' || value !== 'MANAGER').map(([value, label]) => <Pressable key={value} accessibilityRole="radio" accessibilityState={{ selected: role === value }} onPress={() => setRole(value)} style={{ flex: 1, padding: spacing.sm, borderRadius: radius.sm, backgroundColor: role === value ? colors.brandSoft : colors.surface, borderWidth: 1, borderColor: role === value ? colors.brand : colors.border }}><Text style={{ textAlign: 'center', color: colors.ink, fontSize: fontSizes[12], fontWeight: fontWeights.bold }}>{label}</Text></Pressable>)}</View>
           <PrimaryButton label="إرسال الدعوة" onPress={() => void invite()} busy={busy} />

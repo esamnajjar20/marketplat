@@ -2,7 +2,10 @@ import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 
 
-const screen = readFileSync(new URL('../app/messages/[id].tsx', import.meta.url), 'utf8');
+const screen = [
+  readFileSync(new URL('../app/messages/[id].tsx', import.meta.url), 'utf8'),
+  readFileSync(new URL('../src/features/messaging/conversation-screen-parts.ts', import.meta.url), 'utf8'),
+].join('\n');
 const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
 assert.match(screen, /function mergeFetchedMessages\(fetched: ScreenMessage\[\], current: ScreenMessage\[\]\)/, 'chat screen should merge server refreshes with pending optimistic messages');
 assert.match(screen, /for \(const message of current\) byId\.set\(message\.id, message\)/, 'already loaded history and pending messages must survive refresh');

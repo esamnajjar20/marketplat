@@ -12,9 +12,9 @@ const required = [
 ];
 for (const file of required) assert.ok(existsSync(new URL(file, import.meta.url)), `Missing ${file}`);
 const auth = read('../src/features/auth/AuthContext.tsx');
-const home = read('../app/index.tsx');
+const home = [read('../app/index.tsx'), read('../src/features/discovery/HomeScreenParts.tsx')].join('\n');
 const explore = read('../app/explore.tsx');
-const account = read('../app/account.tsx');
+const account = [read('../app/account.tsx'), read('../src/features/account/account-destinations.ts')].join('\n');
 const requests = read('../src/features/requests/requests.api.ts');
 const services = read('../src/features/services/services.api.ts');
 const serviceRequests = read('../app/service-requests.tsx');

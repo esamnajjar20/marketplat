@@ -38,7 +38,7 @@ const [tokens, provider, appJsonRaw, layout, settings, uiStyles, pageShell, butt
   read('apps/mobile/src/theme/screenStyles.ts'),
   read('apps/mobile/src/features/messaging/ConversationMessageRow.tsx'),
   read('apps/mobile/src/features/messaging/ConversationListItem.tsx'),
-  read('apps/mobile/app/account.tsx'),
+  (await Promise.all([read('apps/mobile/app/account.tsx'), read('apps/mobile/src/features/account/account-destinations.ts')])).join('\n'),
   read('apps/mobile/app/my-stores.tsx'),
 ]);
 

@@ -18,76 +18,10 @@ import { KeyboardAvoidingView, Platform, StyleSheet, TextInput, View } from 'rea
 import { BrandRefreshControl } from '@/components/ui/BrandRefreshControl';
 import { AppFlashList } from '@/components/ui/AppFlashList';
 import { ScreenFrame } from '@/components/ui/ScreenFrame';
-import { useLocalSearchParams, type Href } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { goBack, pushOnce } from '@/lib/navigation';
+import { types, conditions, sorts, firstParam, routeFor, typeLabel, type SearchCategoryOption, type SearchFilters } from '@/features/discovery/search-options';
 import { COPY } from '@/lib/copy';
-
-const types = [
-  { label: 'الكل', value: 'all' },
-  { label: 'إعلانات', value: 'ads' },
-  { label: 'منتجات', value: 'products' },
-  { label: 'متاجر', value: 'stores' },
-  { label: 'خدمات', value: 'services' },
-] as const;
-
-const conditions = [
-  { label: 'كل الحالات', value: '' },
-  { label: 'جديد', value: 'NEW' },
-  { label: 'مستعمل', value: 'USED' },
-  { label: 'مجدد', value: 'REFURBISHED' },
-] as const;
-
-const sorts = [
-  { label: 'الأكثر صلة', value: 'relevance' },
-  { label: 'الأحدث', value: 'newest' },
-  { label: 'الأعلى تقييمًا', value: 'rating' },
-  { label: 'الأكثر مشاهدة', value: 'views' },
-  { label: 'السعر الأقل', value: 'price_asc' },
-  { label: 'السعر الأعلى', value: 'price_desc' },
-] as const;
-
-function firstParam(value?: string | string[]): string | undefined {
-  return Array.isArray(value) ? value[0] : value;
-}
-
-function routeFor(item: SearchResult): Href {
-  switch (item.type) {
-    case 'ad':
-      return { pathname: '/ads/[id]', params: { id: item.id } };
-    case 'product':
-      return { pathname: '/products/[id]', params: { id: item.id } };
-    case 'store':
-      return { pathname: '/stores/[id]', params: { id: item.id } };
-    case 'service':
-      return { pathname: '/services/[id]', params: { id: item.id } };
-  }
-}
-
-function typeLabel(t: SearchResult['type']): string {
-  switch (t) {
-    case 'ad':
-      return 'إعلان';
-    case 'product':
-      return 'منتج';
-    case 'store':
-      return 'متجر';
-    case 'service':
-      return 'خدمة';
-  }
-}
-
-type SearchCategoryOption = { id: string; name: string; nameAr?: string | null };
-
-type SearchFilters = {
-  query: string;
-  type: (typeof types)[number]['value'];
-  sort: (typeof sorts)[number]['value'];
-  city: string;
-  categoryId: string;
-  minPrice: string;
-  maxPrice: string;
-  condition: (typeof conditions)[number]['value'];
-};
 
 function Chip({
   label,
