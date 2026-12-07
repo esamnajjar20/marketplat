@@ -11,6 +11,11 @@ const OVERLAY_FREE_PREFIXES = [
   '/reset-password',
   '/verify-email',
   '/complete-profile',
+  // Long creation forms: a floating banner covers the wizard's Next/Publish row.
+  '/requests/new',
+  '/my-store/products/new',
+  '/my-services/new',
+  '/ads/create',
 ] as const;
 
 export function isOverlayFreeRoute(pathname: string | null | undefined): boolean {
