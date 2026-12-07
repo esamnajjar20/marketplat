@@ -7,6 +7,7 @@ import { AppImage } from '@/components/AppImage';
 import { AppText as Text } from '@/components/ui/AppText';
 import { EmptyState, ErrorState, LoadingState, PageShell, SectionCard, SectionHeader } from '@/components/ui';
 import { useAppTheme } from '@/theme/ThemeProvider';
+import { AppIcon, type GlyphName } from '@/components/Icons';
 import { fontSizes, radius, spacing, fontWeights } from '@/theme/tokens';
 import { formatNumber } from '@/lib/formatters';
 import { useAuthActions, useAuthStatus, useAuthUser } from '@/features/auth/AuthContext';
@@ -53,15 +54,15 @@ export default function MyStoreAnalyticsScreen() {
   } else if (error) {
     body = <ErrorState description={error} onAction={retry} />;
   } else if (data) {
-    const metrics = [
-      { label: 'الزيارات', value: data.views, icon: '◉' },
-      { label: 'المتابعون', value: data.followers, icon: '♡' },
-      { label: 'منتجات نشطة', value: data.activeProducts, icon: '◇' },
-      { label: 'عروض نشطة', value: data.activePromotions, icon: '٪' },
-      { label: 'متابعون جدد · 7 أيام', value: data.newFollowers7d, icon: '↗' },
-      { label: 'متابعون جدد · 30 يومًا', value: data.newFollowers30d, icon: '↗' },
-      { label: 'استخدامات العروض', value: data.promotionUses, icon: '✓' },
-      { label: 'طلبات المتجر · كل الفترة', value: data.orders?.totalCount ?? '—', icon: '▤' },
+    const metrics: { label: string; value: number | string; icon: GlyphName }[] = [
+      { label: 'الزيارات', value: data.views, icon: 'chart' },
+      { label: 'المتابعون', value: data.followers, icon: 'user' },
+      { label: 'منتجات نشطة', value: data.activeProducts, icon: 'product' },
+      { label: 'عروض نشطة', value: data.activePromotions, icon: 'megaphone' },
+      { label: 'متابعون جدد · 7 أيام', value: data.newFollowers7d, icon: 'following' },
+      { label: 'متابعون جدد · 30 يومًا', value: data.newFollowers30d, icon: 'following' },
+      { label: 'استخدامات العروض', value: data.promotionUses, icon: 'tag' },
+      { label: 'طلبات المتجر · كل الفترة', value: data.orders?.totalCount ?? '—', icon: 'orders' },
     ];
     body = (
       <>
@@ -74,7 +75,7 @@ export default function MyStoreAnalyticsScreen() {
               key={item.label}
               style={{ width: '48%', flexGrow: 1, minHeight: 124, alignItems: 'flex-start', justifyContent: 'space-between' }}
             >
-              <Text style={{ fontSize: fontSizes[20], color: colors.brand }}>{item.icon}</Text>
+              <View style={{ width: 36, height: 36, borderRadius: radius.pill, backgroundColor: colors.brandSoft, alignItems: 'center', justifyContent: 'center' }}><AppIcon name={item.icon} size={18} color={colors.brandOnSoft} /></View>
               <Text style={{ fontSize: fontSizes[24], fontWeight: fontWeights.bold, color: colors.ink }}>{fmt(item.value)}</Text>
               <Text tone="muted" size={12}>{item.label}</Text>
             </SectionCard>
@@ -120,7 +121,7 @@ export default function MyStoreAnalyticsScreen() {
               {p.image ? (
                 <AppImage variant="list" uri={p.image} style={{ width: 64, height: 64, borderRadius: radius.md, backgroundColor: colors.border }} />
               ) : (
-                <View style={{ width: 64, height: 64, borderRadius: radius.md, backgroundColor: colors.brandSoft }} />
+                <View style={{ width: 64, height: 64, borderRadius: radius.md, backgroundColor: colors.brandSoft, alignItems: 'center', justifyContent: 'center' }}><AppIcon name="product" size={26} color={colors.brandOnSoft} /></View>
               )}
               <View style={{ flex: 1, gap: spacing.xs }}>
                 <Text numberOfLines={2} tone="ink" strong size={14}>
