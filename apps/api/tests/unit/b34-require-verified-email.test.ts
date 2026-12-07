@@ -1,3 +1,4 @@
+export {};
 jest.mock('../../src/config/env', () => ({ env: { email: { verificationGating: false } } }));
 jest.mock('../../src/shared/cache/userCache', () => ({ userCache: { getOrFetch: jest.fn(), invalidate: jest.fn() } }));
 const load = (gating: boolean) => {

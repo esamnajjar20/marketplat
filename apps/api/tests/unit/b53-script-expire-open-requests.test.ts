@@ -1,3 +1,4 @@
+export {};
 const flush = async () => { for (let i = 0; i < 30; i++) await new Promise(r => setImmediate(r)); };
 
 const load = (setup: { go?: (opts: any) => Promise<any>; locked?: (prisma: any, id: bigint, fn: any, o: any) => Promise<any> } = {}) => {

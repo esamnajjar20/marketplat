@@ -1,3 +1,4 @@
+export {};
 const mkRes = () => { const r: any = {}; r.status = jest.fn(() => r); r.json = jest.fn(() => r); return r; };
 
 describe('requireVerifiedEmail', () => {
