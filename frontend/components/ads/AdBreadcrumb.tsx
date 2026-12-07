@@ -23,15 +23,15 @@ export function AdBreadcrumb({ ad }: Props) {
   const categoryHref = useCategoryHref(ad.category?.id);
 
   return (
-    <nav aria-label="مسار التصفح" className="mb-4 flex items-center gap-1.5 overflow-x-auto overscroll-x-contain text-sm text-muted-foreground">
-      <IntentPrefetchLink href={ROUTES.home} className="flex min-h-6 shrink-0 items-center gap-1 hover:text-primary" prefetch={false}>
+    <nav aria-label="مسار التصفح" className="-mt-2 mb-2 sm:mt-0 sm:mb-4 flex items-center gap-1.5 overflow-x-auto overscroll-x-contain text-sm text-muted-foreground">
+      <IntentPrefetchLink href={ROUTES.home} className="flex min-h-11 sm:min-h-6 shrink-0 items-center gap-1 hover:text-primary" prefetch={false}>
         <Home className="h-3.5 w-3.5" />
         الرئيسية
       </IntentPrefetchLink>
       {ad.category && categoryHref && (
         <>
           <ChevronLeft className="h-3.5 w-3.5 shrink-0" />
-          <IntentPrefetchLink href={categoryHref} className="inline-flex min-h-6 shrink-0 items-center hover:text-primary" prefetch={false}>
+          <IntentPrefetchLink href={categoryHref} className="inline-flex min-h-11 sm:min-h-6 shrink-0 items-center hover:text-primary" prefetch={false}>
             {ad.category.nameAr}
           </IntentPrefetchLink>
         </>

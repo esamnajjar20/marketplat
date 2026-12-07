@@ -21,14 +21,14 @@ export function ServiceBreadcrumb({ title, categoryName }: Props) {
   return (
     <nav
       aria-label="مسار التصفح"
-      className="mb-4 flex items-center gap-1.5 overflow-x-auto overscroll-x-contain text-sm text-muted-foreground"
+      className="-mt-2 mb-2 sm:mt-0 sm:mb-4 flex items-center gap-1.5 overflow-x-auto overscroll-x-contain text-sm text-muted-foreground"
     >
-      <IntentPrefetchLink href={ROUTES.home} className="flex min-h-6 shrink-0 items-center gap-1 hover:text-primary" prefetch={false}>
+      <IntentPrefetchLink href={ROUTES.home} className="flex min-h-11 sm:min-h-6 shrink-0 items-center gap-1 hover:text-primary" prefetch={false}>
         <Home className="h-3.5 w-3.5" />
         الرئيسية
       </IntentPrefetchLink>
       <ChevronLeft className="h-3.5 w-3.5 shrink-0" aria-hidden />
-      <IntentPrefetchLink href={ROUTES.services} className="inline-flex min-h-6 shrink-0 items-center hover:text-primary" prefetch={false}>
+      <IntentPrefetchLink href={ROUTES.services} className="inline-flex min-h-11 sm:min-h-6 shrink-0 items-center hover:text-primary" prefetch={false}>
         الخدمات
       </IntentPrefetchLink>
       {categoryName && (
