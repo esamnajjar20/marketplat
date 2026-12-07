@@ -1,11 +1,14 @@
 import { useMemo } from 'react';
-import { View } from 'react-native';
+import { Pressable, View } from 'react-native';
+import { AppText as Text } from '@/components/ui/AppText';
+import { CategoryIcon } from '@/components/CategoryIcon';
+import { useAppTheme } from '@/theme/ThemeProvider';
 import { pushOnce } from '@/lib/navigation';
 import { fetchPublicCategories, type PublicCategory } from '@/features/categories/categories.api';
 import { fetchProductCategories, type ProductCategory } from '@/features/commerce/commerce.api';
 import { fetchServiceCategoryOptions, type ServiceCategoryOption } from '@/features/services/services.api';
 import { EmptyState, ErrorState, ListRow, LoadingState, Notice, PageShell, SectionHeader } from '@/components/ui';
-import { spacing } from '@/theme/tokens';
+import { spacing, fontSizes, fontWeights, elevation } from '@/theme/tokens';
 import { useAsyncResource } from '@/hooks/useAsyncResource';
 
 type MarketCategoryCatalog = {
@@ -16,6 +19,7 @@ type MarketCategoryCatalog = {
 };
 
 export default function CategoriesScreen() {
+  const { colors } = useAppTheme();
   const resource = useAsyncResource<MarketCategoryCatalog>(async () => {
     const [adsResult, productsResult, servicesResult] = await Promise.allSettled([
       fetchPublicCategories(),
@@ -66,16 +70,22 @@ export default function CategoriesScreen() {
       ) : null}
 
       {ads.length ? (
-        <View style={{ gap: spacing.sm }}>
+        <View style={{ gap: spacing.md }}>
           <SectionHeader title="تصنيفات الإعلانات" subtitle="تصفح الإعلانات حسب القسم والتصنيف الفرعي." actionLabel="عرض الكل" onAction={() => pushOnce('/ads')} />
-          {ads.map((category) => (
-            <ListRow
-              key={`ad-${category.id}`}
-              title={category.nameAr || category.name}
-              description={category.children?.length ? `${category.children.length} تصنيف فرعي` : 'تصفح إعلانات هذا التصنيف'}
-              onPress={() => pushOnce({ pathname: '/categories/[id]', params: { id: category.id } })}
-            />
-          ))}
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: spacing.md }}>
+            {ads.map((category) => (
+              <Pressable
+                key={`ad-${category.id}`}
+                accessibilityRole="button"
+                accessibilityLabel={category.nameAr || category.name}
+                onPress={() => pushOnce({ pathname: '/categories/[id]', params: { id: category.id } })}
+                style={({ pressed }) => [{ width: '31.5%', backgroundColor: colors.surface, borderRadius: 20, paddingVertical: spacing.lg, paddingHorizontal: spacing.xs, alignItems: 'center', gap: spacing.sm, ...elevation.sm }, pressed && { opacity: 0.75 }]}
+              >
+                <CategoryIcon slug={category.slug} size={60} />
+                <Text numberOfLines={2} style={{ color: colors.ink, fontSize: fontSizes[13], fontWeight: fontWeights.semibold, textAlign: 'center' }}>{category.nameAr || category.name}</Text>
+              </Pressable>
+            ))}
+          </View>
         </View>
       ) : null}
 
@@ -109,6 +119,8 @@ export default function CategoriesScreen() {
     </PageShell>
   );
 }
+
+const CATEGORY_GLYPHS: Record<string, string> = { 'books-education': '📚', electronics: '💻', fashion: '👗', furniture: '🛋️', 'kids-toys': '🧸', other: '🏷️', phones: '📱', 'real-estate': '🏠', 'sports-hobbies': '⚽', vehicles: '🚗' };
 
 function adsafeProducts(items: ProductCategory[]): ProductCategory[] {
   return items.filter((item) => item && typeof item.id === 'string' && item.isActive !== false);
