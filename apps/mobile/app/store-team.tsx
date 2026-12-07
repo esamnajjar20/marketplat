@@ -9,7 +9,9 @@ import { pushOnce } from '@/lib/navigation';
 import { useAuthSession, useAuthUser } from '@/features/auth/AuthContext';
 import { fetchMyStore } from '@/features/commerce/commerce.api';
 import { fetchMyActiveStoreMemberships, fetchStoreMembers, inviteStoreMember, removeStoreMember, updateStoreMemberRole, type StoreMember } from '@/features/commerce/store-management.api';
-import { Field, Notice, PageShell, PrimaryButton, SectionCard } from '@/components/ui';
+import { Field, Notice, Badge, PageShell, PrimaryButton, SectionCard } from '@/components/ui';
+import { AppIcon } from '@/components/Icons';
+import { AppImage } from '@/components/AppImage';
 import { fontSizes, spacing, fontWeights, radius } from '@/theme/tokens';
 import { roleLabel, domainLabel } from '@/lib/status-labels';
 import { DOMAIN_STATUS_LABELS, STORE_MEMBER_ROLES } from '@marketplat/contracts';
@@ -20,6 +22,7 @@ import { useAsyncResource } from '@/hooks/useAsyncResource';
 
 type TeamData = { storeId: string; storeName: string; myRole: StoreMember['role'] | 'OWNER' | ''; items: StoreMember[]; total: number; totalPages: number };
 const EMPTY_MEMBERS: StoreMember[] = [];
+const memberStatusTone = (status: string): 'success' | 'muted' | 'accent' => (status === 'ACTIVE' ? 'success' : status === 'REMOVED' ? 'muted' : 'accent');
 
 export default function StoreTeamScreen() {
   const { colors } = useAppTheme();
@@ -142,8 +145,14 @@ export default function StoreTeamScreen() {
         </> : <Notice tone="muted">يمكنك الاطلاع على أعضاء الفريق. تعديل الصلاحيات أو دعوة أعضاء متاح لمالك المتجر والمدير فقط.</Notice>}
       </SectionCard>
       {items.length === 0 ? <Notice tone="muted">لا يوجد أعضاء آخرون في الفريق حاليًا.</Notice> : items.map((member) => <SectionCard key={member.id}>
-        <Text tone="ink" strong size={15}>{member.user?.name || member.user?.email || 'عضو فريق'}</Text>
-        <Text tone="muted">{member.user?.email || '—'} · {domainLabel('storeMember', member.status, 'مزال')} · {roleLabel(member.role)}</Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
+          {member.user?.avatarUrl ? <AppImage uri={member.user.avatarUrl} variant="list" style={{ width: 44, height: 44, borderRadius: radius.pill, backgroundColor: colors.border }} /> : <View style={{ width: 44, height: 44, borderRadius: radius.pill, backgroundColor: colors.brandSoft, alignItems: 'center', justifyContent: 'center' }}><AppIcon name="user" size={22} color={colors.brandOnSoft} /></View>}
+          <View style={{ flex: 1, gap: spacing.xs }}>
+            <Text tone="ink" strong size={15}>{member.user?.name || member.user?.email || 'عضو فريق'}</Text>
+            <Text tone="muted" size={12}>{member.user?.email || '—'}</Text>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs }}><Badge label={roleLabel(member.role)} tone="brand" /><Badge label={domainLabel('storeMember', member.status, 'مزال')} tone={memberStatusTone(member.status)} /></View>
+          </View>
+        </View>
         {canManage && member.status !== 'REMOVED' && member.user?.id !== user?.id ? <>
           <View style={{ flexDirection: 'row', gap: spacing.sm, flexWrap: 'wrap' }}>{roles.filter(([value]) => myRole === 'OWNER' || value !== 'MANAGER').map(([value, label]) => <Pressable key={value} accessibilityRole="radio" accessibilityState={{ selected: member.role === value }} onPress={() => member.role !== value && void act(() => updateStoreMemberRole(storeId, member.id, value, accessToken, csrfToken))} style={{ padding: spacing.sm, borderRadius: radius.sm, borderWidth: 1, borderColor: member.role === value ? colors.brand : colors.border, backgroundColor: member.role === value ? colors.brandSoft : colors.surface }}><Text style={{ color: colors.ink, fontSize: fontSizes[12] }}>{label}</Text></Pressable>)}</View>
           {myRole === 'OWNER' || member.role !== 'MANAGER' ? <PrimaryButton label="إزالة من الفريق" variant="danger" onPress={() => confirmAlert('إزالة العضو', 'سيُلغى وصول هذا العضو إلى المتجر. هل تريد المتابعة؟', [{ text: 'إلغاء', style: 'cancel' }, { text: 'إزالة', style: 'destructive', onPress: () => void act(() => removeStoreMember(storeId, member.id, accessToken, csrfToken)) }]) } /> : null}
