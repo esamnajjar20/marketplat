@@ -83,8 +83,24 @@ export function PromotionForm({ open, onOpenChange, initialProductId }: Props) {
   const [errors, setErrors] = useState<Errors>({});
   const [serverErrors, setServerErrors] = useState<Record<string, string[]> | undefined>();
 
+  // The submit button stays disabled until the required fields are filled, so
+  // errors that only appear on submit would never be seen. Show the obvious
+  // ones as soon as the user has typed something wrong.
+  function liveError(field: keyof Errors): string | undefined {
+    if (field === 'title' && values.title && values.title.trim().length < 2) return 'اسم العرض قصير جداً';
+    if (field === 'discountValue' && values.discountValue) {
+      const n = parseFloat(values.discountValue);
+      if (!(n > 0)) return 'أدخل قيمة خصم صحيحة';
+      if (values.discountType === 'PERCENTAGE' && n > 100) return 'النسبة المئوية لا يمكن أن تتجاوز 100';
+    }
+    if (field === 'endsAt' && values.startsAt && values.endsAt && new Date(values.endsAt) <= new Date(values.startsAt)) {
+      return 'يجب أن يكون تاريخ النهاية بعد تاريخ البداية';
+    }
+    return undefined;
+  }
+
   function fieldError(field: keyof Errors): string | undefined {
-    return errors[field] ?? serverErrors?.[field]?.[0];
+    return errors[field] ?? serverErrors?.[field]?.[0] ?? liveError(field);
   }
 
   function set<K extends keyof Values>(key: K, val: Values[K]) {

@@ -140,7 +140,7 @@ export default function RequestDetailPage() {
       <div>
         <IntentPrefetchLink
           href={ROUTES.requests}
-          className="inline-flex min-h-10 items-center gap-1 text-sm text-muted-foreground hover:text-foreground" prefetch={false}
+          className="inline-flex min-h-11 items-center gap-1 sm:min-h-10 text-sm text-muted-foreground hover:text-foreground" prefetch={false}
         >
           <ArrowRight className="h-4 w-4" aria-hidden />
           سوق الطلبات

@@ -88,6 +88,8 @@ function InviteForm({ storeId }: { storeId: string }) {
           value={email}
           onChange={(e) => setEmail(e.target.value)}
           required
+          onInvalid={(e) => e.currentTarget.setCustomValidity('أدخل بريدًا إلكترونيًا صحيحًا')}
+          onInput={(e) => e.currentTarget.setCustomValidity('')}
           dir="ltr"
           className="text-left"
         />
@@ -151,10 +153,12 @@ function MemberRow({
           <button
             type="button"
             onClick={(e) => { e.stopPropagation(); onToggle(member.id); }}
-            className="flex h-6 w-6 shrink-0 items-center justify-center rounded border bg-background"
+            className="flex h-11 w-11 shrink-0 items-center justify-center"
             aria-label={selected ? 'إلغاء التحديد' : 'تحديد'}
           >
-            {selected && <Check className="h-4 w-4" />}
+            <span className="flex h-6 w-6 items-center justify-center rounded border bg-background">
+              {selected && <Check className="h-4 w-4" />}
+            </span>
           </button>
         )}
         <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-muted text-sm font-semibold">
@@ -170,9 +174,9 @@ function MemberRow({
           )}
         </div>
 
-        <div className="min-w-0 flex-1 space-y-0.5">
+        <div className="min-w-[10rem] flex-1 basis-[10rem] space-y-0.5">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="font-medium truncate">{member.user.name}</span>
+            <span className="min-w-0 truncate font-medium">{member.user.name}</span>
             <Badge variant={STORE_MEMBER_STATUS_VARIANT[member.status] ?? 'secondary'}>
               {STORE_MEMBER_STATUS_LABELS[member.status] ?? member.status}
             </Badge>
@@ -185,7 +189,7 @@ function MemberRow({
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex w-full flex-wrap items-center justify-between gap-2 sm:w-auto sm:justify-end">
           <select
             value={member.role}
             disabled={updateRole.isPending || member.status === 'REMOVED'}

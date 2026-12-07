@@ -257,9 +257,9 @@ export function AddSaleDialog({ open, onOpenChange, prefill }: Props) {
           </div>
           <div className="space-y-1">
             <Label>سعر الوحدة (₪) *</Label>
-            <Input type="number" min="0" step="0.01" inputMode="decimal" value={unitPrice} onChange={e => { setPriceTouched(true); setUnitPrice(e.target.value) }} aria-invalid={!priceValid} />
+            <Input type="number" min="0" step="0.01" inputMode="decimal" value={unitPrice} onChange={e => { setPriceTouched(true); setUnitPrice(e.target.value) }} aria-invalid={priceTouched && !priceValid} />
             {lastPrice != null && customerId ? <p className="text-xs text-primary">آخر سعر بعته لهذا العميل لهذا الصنف.</p> : null}
-            {!priceValid ? <p className="text-xs text-destructive">أدخل سعرًا صحيحًا يساوي صفرًا أو أكثر.</p> : null}
+            {priceTouched && !priceValid ? <p className="text-xs text-destructive">أدخل سعرًا صحيحًا يساوي صفرًا أو أكثر.</p> : null}
           </div>
           <div className="col-span-2 rounded-lg border bg-muted/40 p-3">
             <span className="text-xs text-muted-foreground">إجمالي البيع</span>

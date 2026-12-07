@@ -124,20 +124,20 @@ export function RequestsPageClient({ params: initialParams }: { params: OpenRequ
           <div className="mt-3 flex flex-wrap gap-2">
             <IntentPrefetchLink
               href={ROUTES.requestNew}
-              className="inline-flex h-10 flex-[1.4] items-center justify-center gap-1.5 rounded-full bg-[var(--color-primary)] px-4 text-sm font-bold text-primary-foreground shadow-sm transition-opacity hover:opacity-95 sm:flex-none" prefetch={false}
+              className="inline-flex h-11 sm:h-10 flex-[1.4] items-center justify-center gap-1.5 rounded-full bg-[var(--color-primary)] px-4 text-sm font-bold text-primary-foreground shadow-sm transition-opacity hover:opacity-95 sm:flex-none" prefetch={false}
             >
               <Plus className="h-4 w-4" aria-hidden />
               أضف طلبًا
             </IntentPrefetchLink>
             <IntentPrefetchLink
               href={ROUTES.myOpenRequests}
-              className="inline-flex h-10 flex-1 items-center justify-center rounded-full border border-[var(--color-primary-border)] bg-card px-4 text-sm font-bold text-[var(--color-primary-strong)] dark:border-border dark:bg-card dark:text-primary sm:flex-none" prefetch={false}
+              className="inline-flex h-11 sm:h-10 flex-1 items-center justify-center rounded-full border border-[var(--color-primary-border)] bg-card px-4 text-sm font-bold text-[var(--color-primary-strong)] dark:border-border dark:bg-card dark:text-primary sm:flex-none" prefetch={false}
             >
               طلباتي
             </IntentPrefetchLink>
             <IntentPrefetchLink
               href={ROUTES.myOpenRequestOffers}
-              className="inline-flex h-10 flex-1 items-center justify-center rounded-full border border-[var(--color-primary-border)] bg-card px-4 text-sm font-bold text-[var(--color-primary-strong)] dark:border-border dark:bg-card dark:text-primary sm:flex-none" prefetch={false}
+              className="inline-flex h-11 sm:h-10 flex-1 items-center justify-center rounded-full border border-[var(--color-primary-border)] bg-card px-4 text-sm font-bold text-[var(--color-primary-strong)] dark:border-border dark:bg-card dark:text-primary sm:flex-none" prefetch={false}
             >
               عروضي
             </IntentPrefetchLink>

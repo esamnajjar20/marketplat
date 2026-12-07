@@ -69,7 +69,7 @@ export default function CustomersPage() {
       </div>)}
     </div>}>
       {null}
-    </LoadingGate> : isError ? <div className="py-12 text-center text-destructive">تعذر تحميل العملاء.</div> : items.length === 0 ? <div className="rounded-xl border border-dashed p-12 text-center text-muted-foreground">لا يوجد عملاء بعد.</div> : <div className="grid gap-3 md:grid-cols-2">
+    </LoadingGate> : isError ? <div className="py-12 text-center text-destructive">تعذر تحميل العملاء.</div> : items.length === 0 ? <div className="rounded-xl border border-dashed p-12 text-center text-muted-foreground">{q.trim() ? "لا يوجد عملاء يطابقون بحثك." : "لا يوجد عملاء بعد."}</div> : <div className="grid gap-3 md:grid-cols-2">
       {items.map(c => <article key={c.id} className="rounded-xl border bg-card p-4">
         <div className="flex items-start justify-between gap-3">
           <div>
