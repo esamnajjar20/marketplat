@@ -335,7 +335,7 @@ export function NotificationBell() {
         <div className="notification-dropdown-footer p-2.5">
           <IntentPrefetchLink
             href={ROUTES.notifications}
-            className="flex min-h-10 w-full items-center justify-center rounded-xl px-3 py-2 text-sm font-semibold text-primary transition-colors hover:bg-primary/8 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" prefetch={false}
+            className="flex min-h-11 w-full items-center justify-center rounded-xl px-3 py-2 text-sm font-semibold text-primary transition-colors hover:bg-primary/8 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" prefetch={false}
           >
             عرض كل الإشعارات
           </IntentPrefetchLink>
