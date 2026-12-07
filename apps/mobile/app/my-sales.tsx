@@ -18,6 +18,7 @@ import { formatDate, formatMoney, formatNumber } from '@/lib/formatters';
 import { AppFlashList } from '@/components/ui/AppFlashList';
 import { DOMAIN_STATUS_LABELS } from '@marketplat/contracts';
 import { ListGapLg } from '@/components/ui/ListSeparator';
+import { AppIcon } from '@/components/Icons';
 const periodOptions: {
     value: SalesPeriod;
     label: string;
@@ -142,7 +143,7 @@ export default function MySalesScreen() {
     }, [refreshList, loadSummary]);
     if (!user)
         return <PageShell title="مبيعاتي"><EmptyState title="مبيعاتي" description="سجّل الدخول لعرض سجل مبيعاتك." actionLabel="تسجيل الدخول" onAction={() => pushOnce('/login')}/></PageShell>;
-    return <ScreenFrame><AppHeader title="مبيعاتي" right={<Pressable accessibilityRole="button" accessibilityLabel="بيع جديد" onPress={() => pushOnce('/sale-create')} style={s.newSale}><Text style={s.newSaleText}>+ بيع جديد</Text></Pressable>}/><AppFlashList ItemSeparatorComponent={ListGapLg} data={list.items} keyExtractor={(sale) => sale.id} renderItem={() => null} contentContainerStyle={s.content} refreshControl={<BrandRefreshControl refreshing={list.refreshing || refreshingSummary} onRefresh={() => void refreshAll()} />} ListHeaderComponent={<>
+    return <ScreenFrame><AppHeader title="مبيعاتي" right={<Pressable accessibilityRole="button" accessibilityLabel="بيع جديد" onPress={() => pushOnce('/sale-create')} style={s.newSale}><Text style={s.newSaleText}>+ بيع جديد</Text></Pressable>}/><AppFlashList ItemSeparatorComponent={ListGapLg} data={list.items} keyExtractor={(sale) => sale.id} contentContainerStyle={s.content} refreshControl={<BrandRefreshControl refreshing={list.refreshing || refreshingSummary} onRefresh={() => void refreshAll()} />} ListHeaderComponent={<>
     
     <Text style={s.subtitle}>سجل عمليات البيع والمدفوعات والمبالغ المستحقة.</Text>
     <Text style={s.sectionTitle}>ملخص المبيعات</Text>
@@ -161,6 +162,7 @@ export default function MySalesScreen() {
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.filterRow}>{statusOptions.map(option => <Pressable key={option.value} accessibilityRole="button" accessibilityLabel={`فلتر الحالة: ${option.label}`} accessibilityState={{ selected: status === option.value }} onPress={() => setStatus(option.value)} style={[s.filter, status === option.value && s.filterActive]}><Text style={[s.filterText, status === option.value && s.filterTextActive]}>{option.label}</Text></Pressable>)}</ScrollView>
       {summaryError ? <Text style={s.error}>{summaryError}</Text> : null}{list.error ? <Pressable accessibilityRole="button" onPress={() => void list.retry()}><Text style={s.error}>{list.error} — إعادة المحاولة</Text></Pressable> : null}
       </>}
+    </>}
 ListEmptyComponent={list.error ? <ErrorState title="تعذر تحميل المبيعات" description={list.error} onAction={() => void list.retry()} /> : <EmptyState title={search ? 'لا توجد نتائج للبحث' : 'لا توجد مبيعات هنا بعد'} description={search ? 'جرّب اسمًا أو رقمًا آخر.' : 'ستظهر عمليات البيع المسجلة في حسابك في هذه القائمة.'} actionLabel={search ? undefined : 'بيع جديد'} onAction={search ? undefined : () => pushOnce('/sale-create')} />}
 renderItem={({ item: sale }: {
                 item: SaleRecord;
@@ -170,7 +172,7 @@ renderItem={({ item: sale }: {
         <Text style={s.saleMeta}>العميل: {sale.buyerName}{sale.invoiceNumber ? ` · فاتورة ${sale.invoiceNumber}` : ''}</Text>
         <Text style={s.saleMeta}>التاريخ: {dateLabel(sale.soldAt)} · الكمية: {sale.quantity}</Text>
         <View style={s.amountRow}><Text style={s.amountLabel}>المحصّل: {money(sale.paidAmount, sale.currency)}</Text><Text style={[s.amountLabel, Number(sale.dueAmount) > 0 && s.dueValue]}>المتبقي: {money(sale.dueAmount, sale.currency)}</Text></View>
-        <Text style={{ color: colors.brand, fontSize: fontSizes[12], fontWeight: fontWeights.bold, textAlign: 'left' }}>عرض التفاصيل والفاتورة ←</Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-start', gap: spacing.xs }}><Text style={{ color: colors.brand, fontSize: fontSizes[12], fontWeight: fontWeights.bold }}>عرض التفاصيل والفاتورة</Text><AppIcon name="forward" size={14} color={colors.brand} /></View>
       </Pressable>)}
 ListFooterComponent={<>
       {list.hasNextPage ? <Pressable accessibilityRole="button" disabled={list.loadingMore || list.loading} onPress={() => void list.loadMore()} style={[s.moreButton, (list.loadingMore || list.loading) && s.disabled]}><Text style={s.moreText}>{list.loadingMore ? 'جاري التحميل…' : 'تحميل المزيد'}</Text></Pressable> : null}{list.loadMoreError ? <Pressable accessibilityRole="button" onPress={() => void list.retry()}><Text style={s.error}>{list.loadMoreError} — إعادة المحاولة</Text></Pressable> : null}
@@ -179,16 +181,16 @@ ListFooterComponent={<>
                 flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm
             }}>
         {([
-                ['/debts', 'الديون والمستحقات'], ['/installments', 'الأقساط'], ['/customers', 'عملائي'], ['/activity', 'سجل النشاط']
-            ] as const).map(([path, label]) => <Pressable key={path} accessibilityRole="button" accessibilityLabel={label} onPress={() => pushOnce(path)} style={{
-                flexGrow: 1, minWidth: '46%', minHeight: 44, justifyContent: 'center', padding: spacing.md, borderRadius: radius.md, backgroundColor: colors.brandSoft, borderWidth: 1, borderColor: colors.controlBorder
-            }}><Text style={{
+                ['/debts', 'الديون والمستحقات', 'wallet'], ['/installments', 'الأقساط', 'calendar'], ['/customers', 'عملائي', 'user'], ['/activity', 'سجل النشاط', 'time']
+            ] as const).map(([path, label, icon]) => <Pressable key={path} accessibilityRole="button" accessibilityLabel={label} onPress={() => pushOnce(path)} style={{
+                flexGrow: 1, minWidth: '46%', minHeight: 44, justifyContent: 'center', alignItems: 'center', flexDirection: 'row', gap: spacing.xs, padding: spacing.md, borderRadius: radius.md, backgroundColor: colors.brandSoft, borderWidth: 1, borderColor: colors.controlBorder
+            }}><AppIcon name={icon} size={16} color={colors.brand} /><Text style={{
                 textAlign: 'center', color: colors.brand, fontWeight: fontWeights.bold
             }}>{label}</Text></Pressable>)}
       </View>
       <Text style={s.footnote}>الملخص للفترة المحددة، بينما سجل العمليات يعرض أحدث المبيعات المطابقة للفلتر.</Text>
     </>}
-  </>}/></ScreenFrame>;
+  /></ScreenFrame>;
 }
 const createThemeS = (colors: ColorPalette) => StyleSheet.create({ content: {
         padding: spacing.lg, paddingBottom: insets.pageBottom
