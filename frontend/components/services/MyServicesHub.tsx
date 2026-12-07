@@ -95,13 +95,13 @@ function HubBody({
             {AVAILABILITY_LABEL[provider.availabilityStatus]}
           </span>
           {publicProfileHref && (
-            <Button variant="outline" size="sm" asChild className="h-9 gap-1.5 rounded-xl font-bold">
+            <Button variant="outline" size="sm" asChild className="gap-1.5 rounded-xl font-bold">
               <IntentPrefetchLink prefetch={false} href={publicProfileHref}>
                 البروفايل العام <ExternalLink className="h-3.5 w-3.5" />
               </IntentPrefetchLink>
             </Button>
           )}
-          <Button variant="outline" size="icon" asChild className="h-9 w-9 rounded-xl">
+          <Button variant="outline" size="icon" asChild className="rounded-xl">
             <IntentPrefetchLink prefetch={false} href={ROUTES.settings.serviceProvider} aria-label="الإعدادات">
               <Settings2 className="h-4 w-4" />
             </IntentPrefetchLink>
@@ -134,7 +134,7 @@ function HubBody({
               <p className="text-sm-tight font-bold">طلبات بانتظار ردك</p>
               <p className="text-xs text-muted-foreground">راجع الطلبات وحدد الإجراء المناسب.</p>
             </div>
-            <Button size="sm" asChild className="h-9 shrink-0 rounded-xl font-bold">
+            <Button size="sm" asChild className="shrink-0 rounded-xl font-bold">
               <IntentPrefetchLink prefetch={false} href={ROUTES.incomingServiceRequests}>
                 مراجعة
               </IntentPrefetchLink>

@@ -621,7 +621,7 @@ export function MessageInput({ conversationId, disabled, replyToMessage = null, 
         <div className="mx-2 mt-2 flex items-center gap-2 rounded-xl bg-[var(--wa-input)] px-3 py-2 text-xs">
           <FileText className="h-5 w-5 shrink-0 text-[var(--wa-accent)]" aria-hidden />
           <span className="min-w-0 flex-1 truncate text-[var(--wa-text)]">{attachmentFile.name}</span>
-          <button type="button" onClick={clearAttachment} disabled={composerBusy} className="flex h-9 w-9 items-center justify-center rounded-full text-[var(--wa-meta)] hover:bg-black/5" aria-label="إزالة الملف"><X className="h-4 w-4" /></button>
+          <button type="button" onClick={clearAttachment} disabled={composerBusy} className="flex h-11 w-11 items-center justify-center rounded-full text-[var(--wa-meta)] hover:bg-black/5" aria-label="إزالة الملف"><X className="h-4 w-4" /></button>
         </div>
       )}
       {imagePreview && (
@@ -632,7 +632,7 @@ export function MessageInput({ conversationId, disabled, replyToMessage = null, 
             {uploading && <div className="absolute inset-0 flex items-center justify-center bg-black/45"><Spinner size="md" className="h-5 w-5 text-white" /></div>}
           </div>
           <span className="min-w-0 flex-1 text-xs text-[var(--wa-meta)]">{uploading ? uploadLabel : 'صورة جاهزة للإرسال'}</span>
-          <button type="button" onClick={clearImage} disabled={composerBusy} className="flex h-9 w-9 items-center justify-center rounded-full text-[var(--wa-meta)] hover:bg-black/5" aria-label="إزالة الصورة"><X className="h-4 w-4" /></button>
+          <button type="button" onClick={clearImage} disabled={composerBusy} className="flex h-11 w-11 items-center justify-center rounded-full text-[var(--wa-meta)] hover:bg-black/5" aria-label="إزالة الصورة"><X className="h-4 w-4" /></button>
         </div>
       )}
 

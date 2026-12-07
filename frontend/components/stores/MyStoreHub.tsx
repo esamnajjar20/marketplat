@@ -142,18 +142,18 @@ function HubBody({ store }: { store: StoreDetails }) {
 
           <div className="flex flex-wrap gap-2 pt-1">
             {store.status === 'ACTIVE' && (
-              <Button variant="outline" size="sm" asChild className="h-9 gap-1.5 rounded-xl font-bold">
+              <Button variant="outline" size="sm" asChild className="gap-1.5 rounded-xl font-bold">
                 <IntentPrefetchLink href={ROUTES.storeDetail(store.id)} prefetch={false}>
                   عرض الصفحة العامة <ExternalLink className="h-3.5 w-3.5" />
                 </IntentPrefetchLink>
               </Button>
             )}
-            <Button variant="outline" size="sm" asChild className="h-9 gap-1.5 rounded-xl font-bold">
+            <Button variant="outline" size="sm" asChild className="gap-1.5 rounded-xl font-bold">
               <IntentPrefetchLink prefetch={false} href={ROUTES.myStoreAnalytics}>
                 <BarChart3 className="h-3.5 w-3.5" /> الإحصائيات
               </IntentPrefetchLink>
             </Button>
-            <Button variant="outline" size="icon" asChild className="h-9 w-9 rounded-xl">
+            <Button variant="outline" size="icon" asChild className="rounded-xl">
               <IntentPrefetchLink prefetch={false} href={ROUTES.myStoreSettings} aria-label="الإعدادات">
                 <Settings2 className="h-4 w-4" />
               </IntentPrefetchLink>
@@ -174,7 +174,7 @@ function HubBody({ store }: { store: StoreDetails }) {
               <p className="min-w-0 flex-1 text-sm-tight font-bold">
                 {attention.productsOutOfStock} {storeLabels.product} غير متوفر
               </p>
-              <Button variant="outline" size="sm" asChild className="h-9 shrink-0 rounded-xl font-bold">
+              <Button variant="outline" size="sm" asChild className="shrink-0 rounded-xl font-bold">
                 <IntentPrefetchLink
                   href={myStoreTabHref('products', { availability: 'OUT_OF_STOCK' })}
                   prefetch={false}
@@ -193,7 +193,7 @@ function HubBody({ store }: { store: StoreDetails }) {
               <p className="min-w-0 flex-1 text-sm-tight font-bold">
                 {attention.productsMissingImages} {storeLabels.product} بدون صور
               </p>
-              <Button variant="outline" size="sm" asChild className="h-9 shrink-0 rounded-xl font-bold">
+              <Button variant="outline" size="sm" asChild className="shrink-0 rounded-xl font-bold">
                 <IntentPrefetchLink prefetch={false} href={ROUTES.myStoreProducts}>
                   إضافة صور
                 </IntentPrefetchLink>
@@ -231,7 +231,7 @@ function HubBody({ store }: { store: StoreDetails }) {
           </div>
           <Button
             size="sm"
-            className="h-9 shrink-0 rounded-xl bg-accent font-bold text-accent-foreground hover:bg-accent"
+            className="shrink-0 rounded-xl bg-accent font-bold text-accent-foreground hover:bg-accent"
             disabled={featurePending || requestFeature.isPending}
             onClick={() => requestFeature.mutate()}
           >
