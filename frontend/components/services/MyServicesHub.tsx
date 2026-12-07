@@ -101,7 +101,7 @@ function HubBody({
               </IntentPrefetchLink>
             </Button>
           )}
-          <Button variant="outline" size="icon" asChild className="h-9 w-9 rounded-xl">
+          <Button variant="outline" size="icon" asChild className="rounded-xl">
             <IntentPrefetchLink prefetch={false} href={ROUTES.settings.serviceProvider} aria-label="الإعدادات">
               <Settings2 className="h-4 w-4" />
             </IntentPrefetchLink>

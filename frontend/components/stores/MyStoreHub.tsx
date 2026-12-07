@@ -148,12 +148,12 @@ function HubBody({ store }: { store: StoreDetails }) {
                 </IntentPrefetchLink>
               </Button>
             )}
-            <Button variant="outline" size="sm" asChild className="h-9 gap-1.5 rounded-xl font-bold">
+            <Button variant="outline" size="sm" asChild className="gap-1.5 rounded-xl font-bold">
               <IntentPrefetchLink prefetch={false} href={ROUTES.myStoreAnalytics}>
                 <BarChart3 className="h-3.5 w-3.5" /> الإحصائيات
               </IntentPrefetchLink>
             </Button>
-            <Button variant="outline" size="icon" asChild className="h-9 w-9 rounded-xl">
+            <Button variant="outline" size="icon" asChild className="rounded-xl">
               <IntentPrefetchLink prefetch={false} href={ROUTES.myStoreSettings} aria-label="الإعدادات">
                 <Settings2 className="h-4 w-4" />
               </IntentPrefetchLink>
