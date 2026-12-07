@@ -31,7 +31,7 @@ const { upstreamHardDeadline, fetchBackend } = loadInternals();
   const fast = Promise.resolve({ res: 'response', ms: 3 });
   const result = await upstreamHardDeadline.call ? await (async () => {
     // race semantics identical to the call site
-    return Promise.race([fast, upstreamHardDeadline(50)]);
+    return Promise.race([fast, upstreamHardDeadline(50).promise]);
   })() : null;
   assert.equal(result.res, 'response');
   assert.equal(result.ms, 3);
@@ -40,7 +40,7 @@ const { upstreamHardDeadline, fetchBackend } = loadInternals();
 /* helper: a promise that never settles loses to the deadline */
 {
   const t0 = Date.now();
-  const result = await Promise.race([new Promise(() => {}), upstreamHardDeadline(60)]);
+  const result = await Promise.race([new Promise(() => {}), upstreamHardDeadline(60).promise]);
   const elapsed = Date.now() - t0;
   assert.equal(result.res, null);
   assert.match(result.error, /hard deadline 60ms/);

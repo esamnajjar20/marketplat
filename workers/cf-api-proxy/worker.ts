@@ -1325,7 +1325,13 @@ async function fetchBackend(pathAndSearch: string, initFactory: RequestInit | ((
         ? AbortSignal.any([init.signal, timeoutSignal])
         : timeoutSignal;
       const timedInit = { ...init, signal: requestSignal };
-      const result = await Promise.race([fetchUpstream(targetUrl, timedInit), upstreamHardDeadline(attemptBudgetMs)]);
+      const hardDeadline = upstreamHardDeadline(attemptBudgetMs);
+      let result: UpstreamResult;
+      try {
+        result = await Promise.race([fetchUpstream(targetUrl, timedInit), hardDeadline.promise]);
+      } finally {
+        hardDeadline.cancel();
+      }
       const activeHeader = poolKind === 'go' ? result.res?.headers.get('x-mp-worker-active-requests') : null;
       const activeRequests = activeHeader && /^\d{1,6}$/.test(activeHeader) ? clampNumber(Number(activeHeader), 0, 100000) : null;
       totalMs += result.ms;
@@ -1905,12 +1911,15 @@ async function fetchUpstream(url: string, init: RequestInit): Promise<UpstreamRe
  * guarantees every attempt settles within its configured budget, so the
  * caller fails over or returns the JSON 502 instead of hanging forever.
  */
-function upstreamHardDeadline(timeoutMs: number): Promise<UpstreamResult> {
-  return new Promise((resolve) => {
-    setTimeout(() => {
+function upstreamHardDeadline(timeoutMs: number): { promise: Promise<UpstreamResult>; cancel: () => void } {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const promise = new Promise<UpstreamResult>((resolve) => {
+    timer = setTimeout(() => {
       resolve({ res: null, ms: timeoutMs, error: `upstream hard deadline ${timeoutMs}ms exceeded` });
     }, timeoutMs);
   });
+  // Clearing on settle keeps a finished attempt from leaving a live timer behind.
+  return { promise, cancel: () => { if (timer !== undefined) clearTimeout(timer); } };
 }
 
 function isValidIpv4(value: string): boolean {
