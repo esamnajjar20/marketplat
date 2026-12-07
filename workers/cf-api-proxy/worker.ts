@@ -1319,12 +1319,13 @@ async function fetchBackend(pathAndSearch: string, initFactory: RequestInit | ((
     try {
       const init = typeof initFactory === 'function' ? initFactory(server) : initFactory;
       const targetUrl = buildGatewayTargetUrl(server.url, requestTarget);
-      const timeoutSignal = AbortSignal.timeout(server.timeoutMs || GATEWAY_DEFAULT_TIMEOUT_MS);
+      const attemptBudgetMs = server.timeoutMs || GATEWAY_DEFAULT_TIMEOUT_MS;
+      const timeoutSignal = AbortSignal.timeout(attemptBudgetMs);
       const requestSignal = init.signal && typeof AbortSignal.any === 'function'
         ? AbortSignal.any([init.signal, timeoutSignal])
         : timeoutSignal;
       const timedInit = { ...init, signal: requestSignal };
-      const result = await fetchUpstream(targetUrl, timedInit);
+      const result = await Promise.race([fetchUpstream(targetUrl, timedInit), upstreamHardDeadline(attemptBudgetMs)]);
       const activeHeader = poolKind === 'go' ? result.res?.headers.get('x-mp-worker-active-requests') : null;
       const activeRequests = activeHeader && /^\d{1,6}$/.test(activeHeader) ? clampNumber(Number(activeHeader), 0, 100000) : null;
       totalMs += result.ms;
@@ -1894,6 +1895,22 @@ async function fetchUpstream(url: string, init: RequestInit): Promise<UpstreamRe
   } catch (e) {
     return { res: null, ms: Date.now() - t0, error: errorMessage(e) };
   }
+}
+
+/**
+ * Hard per-attempt deadline. AbortSignal.timeout normally ends a hung upstream
+ * fetch, but production evidence (Dec 2026: credentialed requests held open
+ * 75-281s, zero 502s, only clientDisconnected) shows the abort path cannot be
+ * the only bound on an attempt. Racing the fetch against a plain timer
+ * guarantees every attempt settles within its configured budget, so the
+ * caller fails over or returns the JSON 502 instead of hanging forever.
+ */
+function upstreamHardDeadline(timeoutMs: number): Promise<UpstreamResult> {
+  return new Promise((resolve) => {
+    setTimeout(() => {
+      resolve({ res: null, ms: timeoutMs, error: `upstream hard deadline ${timeoutMs}ms exceeded` });
+    }, timeoutMs);
+  });
 }
 
 function isValidIpv4(value: string): boolean {
