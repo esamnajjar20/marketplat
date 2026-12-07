@@ -12,6 +12,7 @@ import * as ImagePicker from 'expo-image-picker';
 import NetInfo from '@react-native-community/netinfo';
 import { router, useLocalSearchParams } from 'expo-router';
 import { goBack } from '@/lib/navigation';
+import { useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard';
 import { ScreenFrame } from '@/components/ui/ScreenFrame';
 import { ApiError } from '@/api/client';
 import { fetchAdDetail } from '@/features/ads/ads.api';
@@ -55,6 +56,7 @@ export default function AdEditorScreen() {
     const [draftCompleted, setDraftCompleted] = useState(false);
     const [draftOwnerReady, setDraftOwnerReady] = useState<string | null>(null);
     const [draftSaveStatus, setDraftSaveStatus] = useState<'idle' | 'pending' | 'saving' | 'saved' | 'error'>('idle');
+    useUnsavedChangesGuard({ value: [draft, existingImages], ready: id ? !loading : draftOwnerReady !== null, disabled: saving || draftCompleted });
     useEffect(() => {
         let active = true;
         if (id || !accessToken) { setPublisherStores([]); return () => { active = false; }; }
