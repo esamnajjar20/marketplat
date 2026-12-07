@@ -1,8 +1,7 @@
 import { logger } from '../observability/logger';
 import { getGoWorkerBaseUrl, getGoWorkerToken } from './goWorkerConfig';
 import { compareRailIds, type ShadowCompareResult } from './recommendationsShadow';
-import type { SearchQuery } from '../../modules/discovery/search/search.validation';
-import type { UnifiedSearchResponse } from '../../modules/discovery/search/search.types';
+import type { GoSearchQueryInput, ServedSearchSummary } from './searchContract';
 
 /**
  * Item 14 PR A — shadow mode for unified search (GET /api/v1/search).
@@ -33,8 +32,8 @@ interface GoSearchResponse {
 const compositeKey = (type: string, id: string): string => `${type}:${id}`;
 
 export async function runSearchShadow(input: {
-  query: SearchQuery;
-  served: UnifiedSearchResponse;
+  query: GoSearchQueryInput;
+  served: ServedSearchSummary;
   expressDurationMs: number;
 }): Promise<void> {
   if (!isSearchShadowEnabled()) return;
