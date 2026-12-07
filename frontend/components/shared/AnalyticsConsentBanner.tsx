@@ -59,7 +59,7 @@ export function AnalyticsConsentBanner() {
       role="dialog"
       aria-label="إعدادات تحليلات الاستخدام"
       data-analytics-consent
-      className="fixed inset-x-3 bottom-[calc(var(--bottom-nav-offset,4.25rem)+0.5rem)] z-[80] mx-auto max-w-2xl rounded-2xl border border-border bg-card p-3 shadow-lg sm:p-4 md:bottom-5 sm:inset-x-auto sm:right-5 sm:left-auto"
+      className="fixed [html[data-nav-open]_&]:hidden inset-x-3 bottom-[calc(var(--bottom-nav-offset,4.25rem)+0.5rem)] z-[80] mx-auto max-w-2xl rounded-2xl border border-border bg-card p-3 shadow-lg sm:p-4 md:bottom-5 sm:inset-x-auto sm:right-5 sm:left-auto"
       dir="rtl"
     >
       <div className="space-y-2 sm:space-y-3">

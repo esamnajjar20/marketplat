@@ -76,7 +76,7 @@ export const NotificationRow = memo(function NotificationRow({
         {unread ? (
           <button
             type="button"
-            className="inline-flex min-h-10 items-center gap-1 rounded-lg px-2 py-1 text-2xs-tight font-medium text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="inline-flex min-h-11 items-center gap-1 rounded-lg px-2 py-1 text-2xs-tight font-medium text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             disabled={markReadPending}
             onClick={() => onMarkRead(n.id)}
           >
@@ -86,7 +86,7 @@ export const NotificationRow = memo(function NotificationRow({
         ) : (
           <button
             type="button"
-            className="inline-flex min-h-10 items-center gap-1 rounded-lg px-2 py-1 text-2xs-tight font-medium text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="inline-flex min-h-11 items-center gap-1 rounded-lg px-2 py-1 text-2xs-tight font-medium text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             disabled={markUnreadPending}
             onClick={() => onMarkUnread(n.id)}
           >
@@ -97,7 +97,7 @@ export const NotificationRow = memo(function NotificationRow({
         <button
           type="button"
           aria-label="حذف الإشعار"
-          className="inline-flex min-h-10 items-center gap-1 rounded-lg px-2 py-1 text-2xs-tight font-medium text-muted-foreground hover:bg-destructive-soft hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="inline-flex min-h-11 items-center gap-1 rounded-lg px-2 py-1 text-2xs-tight font-medium text-muted-foreground hover:bg-destructive-soft hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           disabled={deletePending}
           onClick={() => onDelete(n.id)}
         >

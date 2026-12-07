@@ -79,7 +79,7 @@ export function SectionHeader({
           aria-label={`عرض كل ${title}`}
           className={cn(
             // UX-IMPROVEMENT: slightly larger touch target + clearer active state
-            'inline-flex min-h-10 shrink-0 items-center gap-0.5 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-[background-color,border-color,color,transform] duration-fast focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 active:scale-[0.98] sm:min-h-9 sm:px-3 sm:py-1',
+            'inline-flex min-h-11 shrink-0 items-center gap-0.5 rounded-full border px-3.5 sm:min-h-10 py-1.5 text-xs font-semibold transition-[background-color,border-color,color,transform] duration-fast focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 active:scale-[0.98] sm:min-h-9 sm:px-3 sm:py-1',
             featured
               ? 'border-accent/30 bg-accent/10 text-accent hover:bg-accent/15'
               : tone === 'nearby'
