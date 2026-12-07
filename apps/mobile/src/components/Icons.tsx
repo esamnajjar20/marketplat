@@ -54,6 +54,8 @@ export const glyphs = {
   orders: '▤',
   logout: '↪',
   login: '→',
+  call: '☎',
+  whatsapp: '✆',
 } as const;
 
 export type GlyphName = keyof typeof glyphs;
@@ -106,6 +108,8 @@ const ionNames: Record<GlyphName, keyof typeof Ionicons.glyphMap> = {
   orders: 'receipt-outline',
   logout: 'log-out-outline',
   login: 'log-in-outline',
+  call: 'call-outline',
+  whatsapp: 'logo-whatsapp',
 };
 
 export function AppIcon({
