@@ -16,6 +16,12 @@ describe('DetailSafetyTips', () => {
     expect(screen.queryByText(/مكان عام/)).not.toBeInTheDocument();
   });
 
+  it('shows service-specific advice for the service variant', () => {
+    render(<DetailSafetyTips variant="service" />);
+    expect(screen.getByText(/نطاق العمل/)).toBeInTheDocument();
+    expect(screen.queryByText(/حالة السلعة/)).not.toBeInTheDocument();
+  });
+
   it('can start open', () => {
     render(<DetailSafetyTips defaultOpen />);
     expect(screen.getByText(/مكان عام/)).toBeInTheDocument();

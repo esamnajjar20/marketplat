@@ -47,7 +47,7 @@ export function StorePaymentMethods({
   fallbackName,
   fallbackPhone,
   className,
-  buttonLabel = 'دفع',
+  buttonLabel = 'الدفع للبائع',
   variant = 'default',
 }: Props) {
   const displayName = (entityName || storeName || fallbackName || 'الحساب').trim();
@@ -128,6 +128,7 @@ export function StorePaymentMethods({
           type="button"
           variant={variant}
           className="h-auto w-full gap-2 rounded-full py-2.5 text-sm font-semibold"
+          aria-label={methods.length > 1 ? `${buttonLabel} (${methods.length} طرق دفع)` : buttonLabel}
           onClick={() => setOpen(true)}
         >
           <Banknote className="h-4 w-4" aria-hidden />

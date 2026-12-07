@@ -4,10 +4,17 @@ import { useState } from 'react';
 import { ChevronDown, ShieldCheck } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
-const TIPS = [
+const ITEM_TIPS = [
   'قابل البائع في مكان عام وآمن.',
   'تأكد من حالة السلعة قبل الدفع.',
   'لا تحوّل أموالاً مسبقاً لشخص لا تعرفه.',
+] as const;
+
+// Services have no "item" to inspect and no seller to meet: different advice.
+const SERVICE_TIPS = [
+  'اتفق على السعر ونطاق العمل قبل أن يبدأ مقدّم الخدمة.',
+  'لا تدفع كامل المبلغ مسبقًا؛ ادفع عند إنجاز العمل أو على دفعات.',
+  'اطلب موعدًا واضحًا، وراجع تقييمات مقدّم الخدمة قبل التعامل.',
 ] as const;
 
 /**
@@ -17,11 +24,15 @@ const TIPS = [
 export function DetailSafetyTips({
   className,
   defaultOpen,
+  variant = 'item',
 }: {
   className?: string;
   /** Starts open when defaultOpen is true; defaults to open. */
   defaultOpen?: boolean;
+  /** 'service' swaps in advice that fits service listings. */
+  variant?: 'item' | 'service';
 }) {
+  const TIPS = variant === 'service' ? SERVICE_TIPS : ITEM_TIPS;
   const [open, setOpen] = useState(defaultOpen ?? true);
 
   return (
