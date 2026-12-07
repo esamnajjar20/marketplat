@@ -4,36 +4,30 @@ import { useState } from 'react';
 import { router } from 'expo-router';
 import { pushOnce } from '@/lib/navigation';
 import { View } from 'react-native';
+import { AccessiblePressable as Pressable } from '@/components/AccessiblePressable';
 import { useAuthSession, useAuthUser } from '@/features/auth/AuthContext';
 import { fetchMyStore } from '@/features/commerce/commerce.api';
 import { fetchMyActiveStoreMemberships } from '@/features/commerce/store-management.api';
 import { fetchMyServiceProvider } from '@/features/services/providers.api';
-import { ListRow, Notice, PageShell, SectionHeader } from '@/components/ui';
-import { spacing, fontWeights } from '@/theme/tokens';
+import { Notice, PageShell, SectionHeader } from '@/components/ui';
+import { AppIcon, type GlyphName } from '@/components/Icons';
+import { elevation, fontWeights, messageOverlays, radius, spacing, typography } from '@/theme/tokens';
 
-const groups = [
-  {
-    title: 'نشر في السوق',
-    subtitle: 'محتوى يراه المشترون والزوار',
-    items: [
-      { title: 'إضافة إعلان', description: 'انشر إعلانًا جديدًا في السوق', path: '/ad-editor' },
-      { title: 'إضافة منتج', description: 'أضف منتجًا إلى متجر تملك صلاحية النشر فيه', path: '/product-editor' },
-      { title: 'إضافة خدمة', description: 'أنشئ قائمة خدمة من خلال ملف مقدم الخدمة', path: '/service-editor' },
-      { title: 'إنشاء طلب', description: 'اطلب خدمة أو منتجًا أو تأجيرًا', path: '/request-create' },
-    ],
-  },
-  {
-    title: 'إدارة النشاط',
-    subtitle: 'أدوات البائع ومقدم الخدمة',
-    items: [
-      { title: 'تسجيل عملية بيع', description: 'سجّل بيعًا يدويًا واحفظه للمزامنة عند عودة الإنترنت', path: '/sale-create' },
-      { title: 'إنشاء متجر أو تعديل بياناته', description: 'إدارة بيانات المتجر والشعار والغلاف', path: '/my-store' },
-      { title: 'إنشاء ملف مقدم خدمة', description: 'أنشئ ملف نشاطك وأدر خدماتك', path: '/service-provider-profile' },
-    ],
-  },
-] as const;
+type AddDestinationPath = '/ad-editor' | '/product-editor' | '/service-editor' | '/request-create' | '/sale-create' | '/my-store' | '/service-provider-profile';
 
-type AddDestinationPath = (typeof groups)[number]['items'][number]['path'];
+type Destination = { title: string; description: string; path: AddDestinationPath; icon: GlyphName };
+
+const marketItems: Destination[] = [
+  { title: 'إضافة منتج', description: 'أضف منتجًا إلى متجر تملك صلاحية النشر فيه', path: '/product-editor', icon: 'product' },
+  { title: 'إضافة خدمة', description: 'أنشئ قائمة خدمة من خلال ملف مقدم الخدمة', path: '/service-editor', icon: 'service' },
+  { title: 'إنشاء طلب', description: 'اطلب خدمة أو منتجًا أو تأجيرًا', path: '/request-create', icon: 'clipboard' },
+];
+
+const manageItems: Destination[] = [
+  { title: 'تسجيل عملية بيع', description: 'سجّل بيعًا يدويًا واحفظه للمزامنة عند عودة الإنترنت', path: '/sale-create', icon: 'wallet' },
+  { title: 'إنشاء متجر أو تعديل بياناته', description: 'إدارة بيانات المتجر والشعار والغلاف', path: '/my-store', icon: 'store' },
+  { title: 'إنشاء ملف مقدم خدمة', description: 'أنشئ ملف نشاطك وأدر خدماتك', path: '/service-provider-profile', icon: 'user' },
+];
 
 export default function AddScreen() {
   const { colors } = useAppTheme();
@@ -67,14 +61,52 @@ export default function AddScreen() {
     }
   };
 
+  const renderTile = (item: Destination) => (
+    <Pressable
+      key={item.path}
+      accessibilityRole="button"
+      accessibilityLabel={item.title}
+      accessibilityHint={item.description}
+      onPress={() => void open(item.path)}
+      style={({ pressed }) => ({ width: '48.5%', backgroundColor: colors.surface, borderRadius: radius.card, padding: spacing.lg, gap: spacing.sm, alignItems: 'flex-start', opacity: pressed ? 0.85 : 1, ...elevation.md })}
+    >
+      <View style={{ width: 44, height: 44, borderRadius: 14, backgroundColor: colors.brandSoft, alignItems: 'center', justifyContent: 'center' }}>
+        <AppIcon name={item.icon} size={22} color={colors.brand} />
+      </View>
+      <Text numberOfLines={2} style={{ color: colors.ink, ...typography.bodyStrong }}>{item.title}</Text>
+      <Text numberOfLines={2} style={{ color: colors.muted, ...typography.caption }}>{item.description}</Text>
+    </Pressable>
+  );
+
   return (
     <PageShell title="إضافة جديد">
       {!user ? <Notice>سجّل الدخول أولًا حتى تتمكن من الإضافة. ستتمكن بعد تسجيل الدخول من متابعة النموذج المناسب.</Notice> : user.emailVerified === false ? <Notice tone="warning">بريدك الإلكتروني غير مؤكد. أكّده قبل إنشاء نشاط تجاري أو رفع محتوى يتطلب التحقق. <Text onPress={() => pushOnce('/verify-email')} style={{ color: colors.brand, fontWeight: fontWeights.bold }}>فتح التحقق</Text></Notice> : null}
       {checkingPath ? <Notice tone="muted">جارٍ التحقق من صلاحية النشر…</Notice> : null}
-      {groups.map((group) => <View key={group.title} style={{ gap: spacing.md }}>
-        <SectionHeader title={group.title} subtitle={group.subtitle} />
-        {group.items.map((item) => <ListRow key={item.path} title={item.title} description={item.description} onPress={() => void open(item.path)} />)}
-      </View>)}
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="إضافة إعلان"
+        accessibilityHint="انشر إعلانًا جديدًا في السوق"
+        onPress={() => void open('/ad-editor')}
+        style={({ pressed }) => ({ backgroundColor: colors.brand, borderRadius: radius.card, padding: spacing.xl, gap: spacing.sm, alignItems: 'flex-start', opacity: pressed ? 0.9 : 1, ...elevation.md })}
+      >
+        <View style={{ width: 48, height: 48, borderRadius: 16, backgroundColor: messageOverlays.onBrandMedium, alignItems: 'center', justifyContent: 'center' }}>
+          <AppIcon name="megaphone" size={24} color={colors.onBrand} />
+        </View>
+        <Text style={{ color: colors.onBrand, ...typography.title }}>إضافة إعلان</Text>
+        <Text style={{ color: colors.onBrand, ...typography.caption }}>انشر إعلانًا جديدًا في السوق وصولًا أسرع للمشترين</Text>
+      </Pressable>
+      <View style={{ gap: spacing.md }}>
+        <SectionHeader title="نشر في السوق" subtitle="محتوى يراه المشترون والزوار" />
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: spacing.md }}>
+          {marketItems.map(renderTile)}
+        </View>
+      </View>
+      <View style={{ gap: spacing.md }}>
+        <SectionHeader title="إدارة النشاط" subtitle="أدوات البائع ومقدم الخدمة" />
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: spacing.md }}>
+          {manageItems.map(renderTile)}
+        </View>
+      </View>
       {error ? <Notice>{error}</Notice> : null}
     </PageShell>
   );
