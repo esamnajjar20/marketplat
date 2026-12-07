@@ -10,7 +10,9 @@ import { pushOnce } from '@/lib/navigation';
 import { fetchServiceListing, getCachedServiceListing, type ServiceListing } from '@/features/services/services.api';
 import { useAuthUser } from '@/features/auth/AuthContext';
 import { Badge, DetailScaffold, PrimaryButton, SectionCard } from '@/components/ui';
-import { fontSizes, spacing, typography, fontWeights } from '@/theme/tokens';
+import { ShareButton } from '@/components/ui/ShareButton';
+import { AppIcon, type GlyphName } from '@/components/Icons';
+import { fontSizes, elevation, spacing, typography, fontWeights } from '@/theme/tokens';
 import { MediaGallery } from '@/components/ui/MediaGallery';
 import { FavoriteButton } from '@/components/ui/FavoriteButton';
 import { RatingStars } from '@/components/ui/RatingStars';
@@ -57,6 +59,15 @@ function locationLabel(value?: string | null): string | null {
   return null;
 }
 
+function Fact({ icon, text, colors }: { icon: GlyphName; text: string; colors: ColorPalette }) {
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: colors.surfaceSecondary, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 7 }}>
+      <AppIcon name={icon} size={14} color={colors.muted} />
+      <Text style={{ color: colors.inkSecondary, fontSize: fontSizes[12], fontWeight: fontWeights.medium }}>{text}</Text>
+    </View>
+  );
+}
+
 export default function ServiceDetailScreen() {
   const { colors } = useAppTheme();
   const styles = useMemo(() => createThemeStyles(colors), [colors]);
@@ -84,13 +95,6 @@ export default function ServiceDetailScreen() {
     item?.provider?.sellerProfile?.displayName ||
     'مقدم خدمة';
 
-  const meta = [
-    item?.category?.nameAr || item?.category?.name,
-    item?.durationEstimate,
-    locationLabel(item?.serviceLocation),
-  ]
-    .filter(Boolean)
-    .join(' · ');
 
   const images = item?.images?.filter((uri) => /^(https?:|file:|content:)/i.test(uri)).slice(0, 10) ?? [];
   const isOwnService = Boolean(user?.id && item?.provider?.sellerProfile?.userId === user.id);
@@ -115,9 +119,18 @@ export default function ServiceDetailScreen() {
     />
   ) : null;
 
+  const providerProfile = item?.provider?.sellerProfile;
+  const providerRatings = providerProfile?.totalRatings ?? 0;
+  const statusLabel = serviceAvailabilityLabel(availability);
   return (
     <DetailScaffold
       title="تفاصيل الخدمة"
+      right={item ? (
+        <View style={styles.headerActions}>
+          <FavoriteButton iconOnly entityType="services" entityId={item.id} label="الخدمة" />
+          <ShareButton resource="services" id={item.id} title={item.title} iconOnly />
+        </View>
+      ) : undefined}
       loading={loading}
       loadingMessage="جاري تحميل التفاصيل…"
       error={error || (!loading && !item ? 'الخدمة غير متاحة.' : null)}
@@ -127,74 +140,82 @@ export default function ServiceDetailScreen() {
       footer={footer}
     >
       {item ? (
-        <View style={styles.pad}>
+        <>
           <MediaGallery images={images} title={item.title} />
-
-          <SectionCard>
-            <View style={styles.titleRow}>
+          <View style={styles.pad}>
+            <View style={styles.hero}>
+              <Text style={styles.price}>{formatPrice(item)}</Text>
               <Text style={styles.title}>{item.title}</Text>
-              <FavoriteButton entityType="services" entityId={item.id} label="الخدمة" />
+              <View style={styles.factRow}>
+                {item.category?.nameAr || item.category?.name ? <Fact icon="tag" text={item.category?.nameAr || item.category?.name || ''} colors={colors} /> : null}
+                {item.durationEstimate ? <Fact icon="time" text={item.durationEstimate} colors={colors} /> : null}
+                {locationLabel(item.serviceLocation) ? <Fact icon="pin" text={locationLabel(item.serviceLocation) || ''} colors={colors} /> : null}
+                <Fact icon={availability === 'AVAILABLE' ? 'check' : 'warning'} text={statusLabel} colors={colors} />
+              </View>
+              {availability === 'BUSY' ? <Text style={styles.meta}>مقدم الخدمة مشغول حاليًا؛ قد يتأخر الرد على طلبك.</Text> : null}
+              {availability === 'UNAVAILABLE' ? <Text style={styles.meta}>لا يستقبل مقدم الخدمة طلبات جديدة حاليًا.</Text> : null}
+              {isOwnService ? <Text style={styles.meta}>هذه خدمتك؛ لا يمكنك طلبها من حسابك.</Text> : null}
             </View>
-            <Text style={styles.price}>{formatPrice(item)}</Text>
-            {item.provider?.id ? <Pressable accessibilityRole="link" onPress={() => router.push({ pathname: '/service-providers/[id]', params: { id: item.provider!.id! } })}><Text style={styles.provider}>{provider} ↗{item.provider?.sellerProfile?.verified ? ' · مقدم موثّق' : ''}</Text></Pressable> : <Text style={styles.provider}>{provider}</Text>}
-            <RatingStars score={item.provider?.sellerProfile?.averageRating} count={item.provider?.sellerProfile?.totalRatings} />
-            {item.provider?.sellerProfile?.id ? <Pressable accessibilityRole="link" onPress={() => router.push({ pathname: '/service-reviews', params: { sellerProfileId: item.provider?.sellerProfile?.id } })}><Text style={styles.provider}>قراءة التقييمات ←</Text></Pressable> : null}
-            <Text style={styles.meta}>حالة مقدم الخدمة: {serviceAvailabilityLabel(availability)}</Text>
-            {availability === 'BUSY' ? <Text style={styles.meta}>مقدم الخدمة مشغول حاليًا؛ قد يتأخر الرد على طلبك.</Text> : null}
-            {availability === 'UNAVAILABLE' ? <Text style={styles.meta}>لا يستقبل مقدم الخدمة طلبات جديدة حاليًا.</Text> : null}
-            {isOwnService ? <Text style={styles.meta}>هذه خدمتك؛ لا يمكنك طلبها من حسابك.</Text> : null}
-            {meta ? <Text style={styles.meta}>{meta}</Text> : null}
-            {item.provider?.sellerProfile?.verified ? (
-              <Badge label="مقدم موثّق" tone="success" />
-            ) : null}
-          </SectionCard>
 
-          {serviceAttributeRows(item).length ? (
             <SectionCard>
-              <Text style={styles.sectionTitle}>معلومات الخدمة{item.serviceType?.nameAr ? ` · ${item.serviceType.nameAr}` : ''}</Text>
-              {serviceAttributeRows(item).map((field) => (
-                <View key={field.id} style={styles.attributeRow}>
-                  <Text style={styles.attributeLabel}>{field.pageLabelAr || field.labelAr || field.key}</Text>
-                  <Text style={styles.attributeValue}>{serviceAttributeLabel(field, item.attributes?.[field.key])}</Text>
+              <Text style={styles.sectionTitle}>معلومات مقدم الخدمة</Text>
+              <Pressable
+                accessibilityRole="button"
+                disabled={!item.provider?.id}
+                onPress={() => { if (item.provider?.id) router.push({ pathname: '/service-providers/[id]', params: { id: item.provider.id } }); }}
+                style={styles.providerRow}
+              >
+                <View style={styles.providerAvatar}>
+                  <Text style={styles.providerAvatarText}>{(provider.trim() || 'م').charAt(0)}</Text>
                 </View>
-              ))}
+                <View style={styles.providerInfo}>
+                  <Text style={styles.providerName}>{provider}</Text>
+                  {providerRatings > 0 ? <RatingStars score={providerProfile?.averageRating} count={providerRatings} /> : null}
+                </View>
+                <AppIcon name="forward" size={20} color={colors.mutedSoft} />
+              </Pressable>
+              {providerProfile?.verified ? <Badge label="مقدم موثّق" tone="success" /> : null}
+              {providerProfile?.id ? <Pressable accessibilityRole="link" onPress={() => router.push({ pathname: '/service-reviews', params: { sellerProfileId: providerProfile.id } })}><View style={styles.reviewsLink}><Text style={styles.reviewsLinkText}>قراءة التقييمات</Text><AppIcon name="forward" size={16} color={colors.brand} /></View></Pressable> : null}
+              {!isOwnService ? <PrimaryButton label="الإبلاغ عن الخدمة" variant="ghost" onPress={() => pushOnce({ pathname: '/report/[targetType]/[targetId]', params: { targetType: 'services', targetId: item.id } })} /> : null}
             </SectionCard>
-          ) : null}
 
-          <SectionCard>
-            <Text style={styles.sectionTitle}>وصف الخدمة</Text>
-            <Text style={styles.description}>
-              {item.description?.trim() || 'لم يضف مقدم الخدمة وصفًا تفصيليًا.'}
-            </Text>
-          </SectionCard>
+            {serviceAttributeRows(item).length ? (
+              <SectionCard>
+                <Text style={styles.sectionTitle}>معلومات الخدمة{item.serviceType?.nameAr ? ` · ${item.serviceType.nameAr}` : ''}</Text>
+                {serviceAttributeRows(item).map((field) => (
+                  <View key={field.id} style={styles.attributeRow}>
+                    <Text style={styles.attributeLabel}>{field.pageLabelAr || field.labelAr || field.key}</Text>
+                    <Text style={styles.attributeValue}>{serviceAttributeLabel(field, item.attributes?.[field.key])}</Text>
+                  </View>
+                ))}
+              </SectionCard>
+            ) : null}
 
-          <SectionCard>
-            <Text style={styles.sectionTitle}>قبل إرسال الطلب</Text>
-            <Text style={styles.description}>
-              اكتب احتياجك بوضوح داخل الطلب. إرسال الطلب لا يعني تأكيد الحجز أو الاتفاق على السعر؛
-              انتظر رد مقدم الخدمة.
-            </Text>
-          </SectionCard>
+            <SectionCard>
+              <Text style={styles.sectionTitle}>وصف الخدمة</Text>
+              <Text style={styles.description}>
+                {item.description?.trim() || 'لم يضف مقدم الخدمة وصفًا تفصيليًا.'}
+              </Text>
+            </SectionCard>
 
-          <PrimaryButton
-            label="الإبلاغ عن الخدمة"
-            variant="ghost"
-            onPress={() =>
-              pushOnce({
-                pathname: '/report/[targetType]/[targetId]',
-                params: { targetType: 'services', targetId: item.id },
-              })
-            }
-          />
-        </View>
+            <SectionCard>
+              <Text style={styles.sectionTitle}>قبل إرسال الطلب</Text>
+              <Text style={styles.description}>
+                اكتب احتياجك بوضوح داخل الطلب. إرسال الطلب لا يعني تأكيد الحجز أو الاتفاق على السعر؛
+                انتظر رد مقدم الخدمة.
+              </Text>
+            </SectionCard>
+          </View>
+        </>
       ) : null}
     </DetailScaffold>
   );
 }
 
 const createThemeStyles = (colors: ColorPalette) => StyleSheet.create({
-  pad: { paddingHorizontal: spacing.lg, gap: spacing.lg },
-  titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md },
+  pad: { paddingHorizontal: spacing.lg, gap: spacing.lg, marginTop: -28 },
+  hero: { backgroundColor: colors.surface, borderRadius: 24, padding: spacing.lg, gap: spacing.md, ...elevation.md },
+  headerActions: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   title: {
     fontSize: fontSizes[20],
     fontWeight: fontWeights.bold,
@@ -203,14 +224,22 @@ const createThemeStyles = (colors: ColorPalette) => StyleSheet.create({
     lineHeight: 28,
   },
   price: {
-    fontSize: fontSizes[24],
-    fontWeight: fontWeights.bold,
-    color: colors.brand,
+    fontSize: fontSizes[30],
+    fontWeight: '800',
+    color: colors.brandDark,
     textAlign: 'right',
+    letterSpacing: -0.3,
   },
-  provider: { ...typography.bodyStrong, color: colors.ink, textAlign: 'right' },
+  factRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   meta: { ...typography.caption, color: colors.muted, textAlign: 'right' },
   sectionTitle: { ...typography.subtitle, color: colors.ink, textAlign: 'right' },
+  providerRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  providerAvatar: { width: 52, height: 52, borderRadius: 26, backgroundColor: colors.brandSoft, alignItems: 'center', justifyContent: 'center' },
+  providerAvatarText: { color: colors.brandDark, fontSize: fontSizes[20], fontWeight: fontWeights.bold },
+  providerInfo: { flex: 1, gap: 2 },
+  providerName: { color: colors.ink, ...typography.bodyStrong, textAlign: 'right' },
+  reviewsLink: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
+  reviewsLinkText: { color: colors.brand, ...typography.bodyStrong, textAlign: 'right' },
   attributeRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: spacing.md, paddingVertical: spacing.sm, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
   attributeLabel: { ...typography.caption, color: colors.muted, flex: 1, textAlign: 'right' },
   attributeValue: { ...typography.bodyStrong, color: colors.ink, flex: 1, textAlign: 'left' },
