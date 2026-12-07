@@ -380,7 +380,7 @@ type HorizontalMarketCardProps = {
   /** يبقى مدعومًا للاستعمال خارج القوائم. */
   onPress?: () => void;
   onImageError?: () => void;
-  width?: number;
+  width?: number | `${number}%`;
 };
 
 /**
@@ -429,18 +429,21 @@ function HorizontalMarketCardComponent({
         </View>
       )}
       <View style={hStyles.body}>
-        <Text numberOfLines={2} style={hStyles.title}>
-          {title}
-        </Text>
-        {subtitle ? (
-          <Text numberOfLines={1} style={hStyles.subtitle}>
-            {subtitle}
-          </Text>
-        ) : null}
         {price ? (
           <Text numberOfLines={1} style={hStyles.price}>
             {price}
           </Text>
+        ) : null}
+        <Text numberOfLines={2} style={hStyles.title}>
+          {title}
+        </Text>
+        {subtitle ? (
+          <View style={hStyles.metaRow}>
+            <AppIcon name="pin" size={13} color={colors.mutedSoft} />
+            <Text numberOfLines={1} style={hStyles.subtitle}>
+              {subtitle}
+            </Text>
+          </View>
         ) : null}
       </View>
     </Pressable>
@@ -460,6 +463,8 @@ type HorizontalAdCardProps = {
   imageUri?: string | null;
   isFavorite: boolean;
   isNegotiable?: boolean;
+  /** يملأ عرض الحاوية (شبكة العمودين) بدل العرض الثابت. */
+  fluid?: boolean;
   /** داخل القوائم: id + دوال *Item ثابتة (useCallback) للحفاظ على React.memo. */
   id?: string;
   onPressItem?: (id: string) => void;
@@ -472,7 +477,7 @@ type HorizontalAdCardProps = {
 
 /** Ad tile uses the same vertical dimensions as the other home-section cards. */
 function HorizontalAdCardComponent({
-  title, price, meta, imageUri, isFavorite, isNegotiable,
+  title, price, meta, imageUri, isFavorite, isNegotiable, fluid,
   id, onPressItem, onToggleFavoriteItem, onImageErrorItem,
   onPress, onToggleFavorite, onImageError,
 }: HorizontalAdCardProps) {
@@ -495,7 +500,7 @@ function HorizontalAdCardComponent({
     else onImageError?.();
   }, [id, onImageError, onImageErrorItem]);
   return (
-    <View style={{ width: HORIZONTAL_AD_CARD_WIDTH, position: 'relative' }}>
+    <View style={{ width: fluid ? '100%' : HORIZONTAL_AD_CARD_WIDTH, position: 'relative' }}>
       <HorizontalMarketCard
         title={title}
         subtitle={subtitle || undefined}
@@ -503,7 +508,7 @@ function HorizontalAdCardComponent({
         imageUri={imageUri}
         onImageError={handleImageError}
         onPress={handlePress}
-        width={HORIZONTAL_AD_CARD_WIDTH}
+        width={fluid ? '100%' : HORIZONTAL_AD_CARD_WIDTH}
       />
       <Pressable
         accessibilityRole="button"
@@ -513,9 +518,7 @@ function HorizontalAdCardComponent({
         hitSlop={8}
         style={({ pressed }) => [hStyles.favoriteButton, pressed && hStyles.pressed]}
       >
-        <Text style={{ color: isFavorite ? colors.danger : colors.muted, fontSize: fontSizes[17], fontWeight: fontWeights.bold }}>
-          {isFavorite ? '♥' : '♡'}
-        </Text>
+        <AppIcon name={isFavorite ? 'favoriteActive' : 'favorite'} size={19} color={isFavorite ? colors.danger : colors.inkSecondary} />
       </Pressable>
     </View>
   );
@@ -526,19 +529,17 @@ HorizontalAdCard.displayName = 'HorizontalAdCard';
 
 const createThemeHStyles = (colors: ColorPalette) => StyleSheet.create({
   card: {
-    minHeight: 196,
-    borderWidth: 1,
-    borderColor: colors.border,
+    borderWidth: 0,
     borderRadius: radius.card,
     backgroundColor: colors.surface,
     overflow: 'hidden',
     ...elevation.sm,
   },
   pressed: { opacity: ux.pressedOpacity },
-  favoriteButton: { position: 'absolute', top: spacing.sm, start: spacing.sm, zIndex: 3, width: 34, height: 34, borderRadius: radius.md, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center', ...elevation.sm },
+  favoriteButton: { position: 'absolute', top: spacing.sm, start: spacing.sm, zIndex: 3, width: 36, height: 36, borderRadius: 18, backgroundColor: 'rgba(255,255,255,0.94)', borderWidth: 0, alignItems: 'center', justifyContent: 'center', ...elevation.sm },
   image: {
     width: '100%',
-    height: 132,
+    aspectRatio: 1.2,
     backgroundColor: colors.border,
   },
   placeholder: {
@@ -553,21 +554,24 @@ const createThemeHStyles = (colors: ColorPalette) => StyleSheet.create({
   },
   body: {
     flex: 1,
-    padding: spacing.md,
+    paddingHorizontal: spacing.md,
+    paddingTop: spacing.sm + 2,
+    paddingBottom: spacing.md,
     gap: spacing.xs,
     alignItems: 'flex-start',
   },
+  metaRow: { flexDirection: 'row', alignItems: 'center', gap: 4, width: '100%' },
   title: {
     width: '100%',
-    minHeight: sizes.iconButtonSm,
-    ...typography.bodyStrong,
+    minHeight: 38,
     fontSize: fontSizes[13],
-    lineHeight: 18,
-    color: colors.ink,
+    fontWeight: fontWeights.medium,
+    lineHeight: 19,
+    color: colors.inkSecondary,
     textAlign: 'right',
   },
   subtitle: {
-    width: '100%',
+    flex: 1,
     ...typography.caption,
     fontSize: fontSizes[11],
     color: colors.muted,
@@ -575,10 +579,10 @@ const createThemeHStyles = (colors: ColorPalette) => StyleSheet.create({
   },
   price: {
     ...typography.bodyStrong,
-    fontSize: fontSizes[13],
-    color: colors.brand,
+    fontSize: fontSizes[18],
+    fontWeight: '800',
+    color: colors.ink,
     textAlign: 'right',
-    marginTop: spacing.xxs,
   },
 });
 

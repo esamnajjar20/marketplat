@@ -6,20 +6,22 @@ import { AccessiblePressable as Pressable } from '@/components/AccessiblePressab
 import { memo, useCallback, useMemo, type Dispatch, type SetStateAction } from 'react';
 
 import { pushOnce } from '@/lib/navigation';
-import { StyleSheet, TextInput, View } from 'react-native';
+import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { CategoryIcon } from '@/components/CategoryIcon';
+import { fetchPublicCategories } from '@/features/categories/categories.api';
+import { useAsyncResource } from '@/hooks/useAsyncResource';
 
 import { Spinner, EmptyState, ErrorState, SectionHeader, SkeletonList } from '@/components/ui';
 
 import { DrawerMenuButton } from '@/components/MobileDrawer';
 
-import { fontSizes, radius, sizes, spacing, ux, fontWeights } from '@/theme/tokens';
+import { fontSizes, radius, sizes, spacing, ux, fontWeights, elevation } from '@/theme/tokens';
 import { AppIcon } from '@/components/Icons';
 import { HorizontalAdCard } from '@/components/MarketCards';
 import { useAuthUser } from '@/features/auth/AuthContext';
 
 import { formatPrice } from '@/features/discovery/homeFormatters';
 
-import { AppFlashList } from '@/components/ui/AppFlashList';
 
 import { pickAnyImageUri } from '@/lib/list-image';
 
@@ -127,46 +129,57 @@ export const HomeSearchHeader = memo(function HomeSearchHeader({
         </Pressable>
       </View>
 
-      {/* اختصارات مضغوطة بدل بطاقات كبيرة */}
+      <HomeCategoryStrip />
+
       <View style={styles.quickActions}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="استكشف جميع أقسام السوق"
-          onPress={() => pushOnce('/explore')}
-          style={({ pressed }) => [styles.quickChip, pressed && styles.pressed]}
-        >
-          <AppIcon name="search" size={16} color={colors.brand} />
-          <Text maxFontSizeMultiplier={1.25} style={styles.quickChipTitle}>استكشف</Text>
-        </Pressable>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="بحث وفلاتر متقدمة"
-          onPress={() => pushOnce('/search')}
-          style={({ pressed }) => [styles.quickChip, pressed && styles.pressed]}
-        >
-          <AppIcon name="settings" size={16} color={colors.brand} />
-          <Text maxFontSizeMultiplier={1.25} style={styles.quickChipTitle}>فلاتر</Text>
-        </Pressable>
-            <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="محتوى مخصص لك"
-          onPress={() => pushOnce('/for-you')}
-          style={({ pressed }) => [styles.quickChip, pressed && styles.pressed]}
-        >
-          <AppIcon name="service" size={16} color={colors.brand} />
-          <Text maxFontSizeMultiplier={1.25} style={styles.quickChipTitle}>مخصص</Text>
-        </Pressable>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="الإعلانات والمنتجات والخدمات الرائجة الآن"
-          onPress={() => pushOnce('/trending')}
-          style={({ pressed }) => [styles.quickChip, pressed && styles.pressed]}
-        >
-          <AppIcon name="star" size={16} color={colors.brand} />
+        <Pressable accessibilityRole="button" accessibilityLabel="الإعلانات والمنتجات والخدمات الرائجة الآن" onPress={() => pushOnce('/trending')} style={({ pressed }) => [styles.quickChip, pressed && styles.pressed]}>
+          <AppIcon name="star" size={16} color={colors.accent} />
           <Text maxFontSizeMultiplier={1.25} style={styles.quickChipTitle}>الرائج</Text>
+        </Pressable>
+        <Pressable accessibilityRole="button" accessibilityLabel="محتوى مخصص لك" onPress={() => pushOnce('/for-you')} style={({ pressed }) => [styles.quickChip, pressed && styles.pressed]}>
+          <AppIcon name="service" size={16} color={colors.info} />
+          <Text maxFontSizeMultiplier={1.25} style={styles.quickChipTitle}>مخصص لك</Text>
+        </Pressable>
+        <Pressable accessibilityRole="button" accessibilityLabel="استكشاف جميع أقسام السوق" onPress={() => pushOnce('/explore')} style={({ pressed }) => [styles.quickChip, pressed && styles.pressed]}>
+          <AppIcon name="store" size={16} color={colors.brand} />
+          <Text maxFontSizeMultiplier={1.25} style={styles.quickChipTitle}>المتاجر</Text>
         </Pressable>
       </View>
     </View>
+  );
+});
+
+/** شريط التصنيفات الأفقي (دوائر أيقونات) كما في OLX / dubizzle / Haraj. */
+const HomeCategoryStrip = memo(function HomeCategoryStrip() {
+  const { colors } = useAppTheme();
+  const styles = useMemo(() => createThemeStyles(colors), [colors]);
+  const { data } = useAsyncResource(async () => fetchPublicCategories(), {
+    key: 'home-category-strip',
+    tag: 'public-categories',
+    mapError: () => 'تعذر تحميل التصنيفات.',
+  });
+  const items = data ?? [];
+  return (
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.catStrip}>
+      <Pressable accessibilityRole="button" accessibilityLabel="كل التصنيفات" onPress={() => pushOnce('/categories')} style={styles.catItem}>
+        <View style={styles.catAll}>
+          <AppIcon name="menu" size={24} color={colors.onBrand} />
+        </View>
+        <Text numberOfLines={1} style={styles.catLabel}>الكل</Text>
+      </Pressable>
+      {items.map((category) => (
+        <Pressable
+          key={category.id}
+          accessibilityRole="button"
+          accessibilityLabel={category.nameAr || category.name}
+          onPress={() => pushOnce({ pathname: '/categories/[id]', params: { id: category.id } })}
+          style={styles.catItem}
+        >
+          <CategoryIcon slug={category.slug} size={58} />
+          <Text numberOfLines={1} style={styles.catLabel}>{category.nameAr || category.name}</Text>
+        </Pressable>
+      ))}
+    </ScrollView>
   );
 });
 
@@ -343,9 +356,7 @@ export const HomeAdsCarousel = memo(function HomeAdsCarousel({
   onOpenAd,
   onToggleFavorite,
   onImageError,
-  onEndReached,
 }: HomeAdsCarouselProps) {
-  const keyExtractor = useCallback((ad: AdListItem) => ad.id, []);
   // Set بدل includes: بحث O(1) لكل بطاقة بدل مسح المصفوفة كاملة في كل renderItem.
   const favoriteSet = useMemo(() => new Set(favoriteIds), [favoriteIds]);
   const failedImageSet = useMemo(() => new Set(failedImageIds), [failedImageIds]);
@@ -360,31 +371,25 @@ export const HomeAdsCarousel = memo(function HomeAdsCarousel({
         imageUri={imageUri}
         isFavorite={favoriteSet.has(ad.id)}
         isNegotiable={Boolean(ad.isNegotiable)}
+        fluid
         onPressItem={onOpenAd}
         onToggleFavoriteItem={onToggleFavorite}
         onImageErrorItem={onImageError}
       />
     );
   }, [failedImageSet, favoriteSet, onOpenAd, onToggleFavorite, onImageError]);
-  const extraData = useMemo(() => ({ favoriteIds, failedImageIds }), [favoriteIds, failedImageIds]);
+  const rows = useMemo(() => ads.map((ad) => renderItem({ item: ad })), [ads, renderItem]);
   return (
-    <AppFlashList
-      horizontal
-      nestedScrollEnabled
-      data={ads}
-      extraData={extraData}
-      keyExtractor={keyExtractor}
-      showsHorizontalScrollIndicator={false}
-      contentContainerStyle={carouselContentStyle}
-      ItemSeparatorComponent={CarouselSeparator}
-      onEndReached={onEndReached}
-      onEndReachedThreshold={0.5}
-      renderItem={renderItem}
-    />
+    <View style={gridStyle}>
+      {ads.map((ad, index) => (
+        <View key={ad.id} style={gridCellStyle}>{rows[index]}</View>
+      ))}
+    </View>
   );
 });
 
-const carouselContentStyle = { paddingHorizontal: spacing.xs, paddingVertical: spacing.xs } as const;
+const gridStyle = { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: spacing.md } as const;
+const gridCellStyle = { width: '48.5%' } as const;
 
 /* ───────────────────────── تذييل: حالة الكاش / الأخطاء / تحميل المزيد ───────────────────────── */
 
@@ -506,7 +511,7 @@ export const createThemeStyles = (colors: ColorPalette) => StyleSheet.create({
   logo: {
     width: sizes.iconButton,
     height: sizes.iconButton,
-    borderRadius: radius.control,
+    borderRadius: 14,
     backgroundColor: colors.brand,
     alignItems: 'center',
     justifyContent: 'center',
@@ -562,12 +567,12 @@ export const createThemeStyles = (colors: ColorPalette) => StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: colors.surface,
-    borderRadius: radius.md,
+    borderRadius: 18,
     paddingHorizontal: spacing.md,
-    minHeight: 50,
+    minHeight: 56,
     gap: spacing.sm,
-    borderWidth: 1.5,
-    borderColor: colors.controlBorder,
+    borderWidth: 0,
+    ...elevation.md,
   },
   searchInput: {
     flex: 1,
@@ -577,9 +582,9 @@ export const createThemeStyles = (colors: ColorPalette) => StyleSheet.create({
   },
   searchSubmit: {
     backgroundColor: colors.brand,
-    borderRadius: radius.control,
-    paddingHorizontal: spacing.md,
-    minHeight: sizes.touchTarget - spacing.sm,
+    borderRadius: radius.md,
+    paddingHorizontal: spacing.lg,
+    minHeight: sizes.touchTarget,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -596,22 +601,25 @@ export const createThemeStyles = (colors: ColorPalette) => StyleSheet.create({
   },
   quickChip: {
     flex: 1,
-    minHeight: 44,
+    minHeight: 42,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: spacing.xs + 2,
     paddingHorizontal: spacing.sm,
     backgroundColor: colors.surface,
-    borderRadius: radius.control,
-    borderWidth: 1,
-    borderColor: colors.border,
+    borderRadius: radius.pill,
+    ...elevation.xs,
   },
   quickChipTitle: {
     color: colors.ink,
     fontSize: fontSizes[12],
     fontWeight: fontWeights.semibold,
   },
+  catStrip: { gap: spacing.md, paddingVertical: spacing.xs, paddingHorizontal: 2 },
+  catItem: { width: 66, alignItems: 'center', gap: 6 },
+  catAll: { width: 58, height: 58, borderRadius: 19, backgroundColor: colors.brand, alignItems: 'center', justifyContent: 'center' },
+  catLabel: { color: colors.inkSecondary, fontSize: fontSizes[12], fontWeight: fontWeights.medium, textAlign: 'center', width: 66 },
 
   // أقسام المجتمع والسوق
   sectionsBlock: {
@@ -630,7 +638,7 @@ export const createThemeStyles = (colors: ColorPalette) => StyleSheet.create({
   adsHeaderBlock: { gap: spacing.sm },
   adsHeaderRow: {
     flexDirection: 'row',
-    alignItems: 'flex-start',
+    alignItems: 'center',
     justifyContent: 'space-between',
     gap: spacing.sm,
   },
@@ -638,13 +646,14 @@ export const createThemeStyles = (colors: ColorPalette) => StyleSheet.create({
   sectionActions: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.sm,
-    paddingTop: spacing.xxs,
+    gap: spacing.xs,
   },
   filterToggle: {
     minHeight: sizes.touchTarget,
     justifyContent: 'center',
-    paddingHorizontal: spacing.sm,
+    paddingHorizontal: spacing.md,
+    borderRadius: 999,
+    backgroundColor: colors.brandSoft,
   },
   link: {
     color: colors.brand,

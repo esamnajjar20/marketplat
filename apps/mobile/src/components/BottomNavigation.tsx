@@ -75,9 +75,9 @@ function createStyles(palette: ColorPalette) {
   return StyleSheet.create({
   safeArea: {
     backgroundColor: palette.surface,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: palette.border,
-    ...elevation.sm,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    ...elevation.lg,
   },
   bar: {
     minHeight: sizes.bottomNavHeight,
@@ -100,7 +100,7 @@ function createStyles(palette: ColorPalette) {
     paddingVertical: spacing.xs,
   },
   activeTab: {
-    backgroundColor: palette.brandSoft,
+    backgroundColor: 'transparent',
   },
   pressed: { opacity: ux.pressedOpacity },
   glyphWrap: {
@@ -108,17 +108,19 @@ function createStyles(palette: ColorPalette) {
     minHeight: 30,
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: radius.sm,
+    borderRadius: 16,
   },
   activeGlyphWrap: {
-    backgroundColor: palette.brandSoftActive,
+    backgroundColor: palette.brandSoft,
+    minWidth: 52,
   },
   addWrap: {
-    backgroundColor: palette.brand,
-    minWidth: 48,
-    minHeight: 40,
-    borderRadius: radius.md,
-    ...elevation.sm,
+    backgroundColor: palette.accent,
+    minWidth: 56,
+    minHeight: 56,
+    borderRadius: 28,
+    marginTop: -22,
+    ...elevation.lg,
   },
   label: {
     color: palette.muted,
@@ -129,7 +131,7 @@ function createStyles(palette: ColorPalette) {
     fontWeight: fontWeights.bold,
   },
   addLabel: {
-    color: palette.brand,
+    color: palette.accent,
     fontWeight: fontWeights.semibold,
   },
 });
