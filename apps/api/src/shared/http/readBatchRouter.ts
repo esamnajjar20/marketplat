@@ -134,7 +134,7 @@ function cloneRequest(req: Request, url: string): Request {
   return child;
 }
 
-function captureResponse(): {
+function captureResponse(onFinished: () => void = () => undefined): {
   response: Response;
   finish: () => CapturedResponse | null;
 } {
@@ -176,6 +176,7 @@ function captureResponse(): {
       const self = this as unknown as { headersSent: boolean; writableEnded: boolean };
       self.headersSent = true;
       self.writableEnded = true;
+      onFinished();
       return this;
     },
     send(this: Response, value: unknown) {
@@ -186,6 +187,7 @@ function captureResponse(): {
       const self = this as unknown as { headersSent: boolean; writableEnded: boolean };
       self.headersSent = true;
       self.writableEnded = true;
+      onFinished();
       return this;
     },
     end(this: Response, value?: unknown) {
@@ -196,6 +198,7 @@ function captureResponse(): {
       const self = this as unknown as { headersSent: boolean; writableEnded: boolean };
       self.headersSent = true;
       self.writableEnded = true;
+      onFinished();
       return this;
     },
   } as unknown as Response;
@@ -214,7 +217,8 @@ function runSubrequest(
   const url = appendParams(item.url, item.params);
 
   return new Promise((resolve, reject) => {
-    const { response, finish } = captureResponse();
+    let onFinished: () => void = () => undefined;
+    const { response, finish } = captureResponse(() => onFinished());
     const child = cloneRequest(parent, url);
     let settled = false;
 
@@ -250,6 +254,10 @@ function runSubrequest(
         resolve(captured);
       });
     };
+
+    // A route that answers with res.json/send/end never calls next(), so the
+    // capture stub must signal completion itself or the item times out as 504.
+    onFinished = () => done();
 
     // router.handle executes the same downstream route/middleware stack as a
     // normal request, including authentication/authorization middleware on the
