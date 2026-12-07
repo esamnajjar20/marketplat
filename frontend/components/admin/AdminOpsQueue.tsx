@@ -102,7 +102,7 @@ export function AdminOpsQueue() {
                 clientQueryNavigation
                 href={href}
                 className={cn(
-                  'mt-2 inline-flex h-[30px] w-fit items-center justify-center rounded-lg border border-[var(--color-primary-border)] bg-card px-2.5 text-xs font-bold text-[var(--color-primary-strong)]',
+                  'mt-2 inline-flex h-11 w-fit sm:h-[30px] items-center justify-center rounded-lg border border-[var(--color-primary-border)] bg-card px-2.5 text-xs font-bold text-[var(--color-primary-strong)]',
                   'hover:bg-primary-soft transition-colors',
                 )} prefetch={false}
               >

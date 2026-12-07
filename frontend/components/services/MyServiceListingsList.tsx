@@ -47,6 +47,7 @@ const STATUS_LABELS: Record<ServiceListingStatus, string> = DOMAIN_STATUS_LABELS
 
 import { PendingOfflinePublishCard } from '@/components/offline/PendingOfflinePublishCard';
 import { Spinner } from '@/components/ui/spinner';
+import { Checkbox } from '@/components/shared/ui/Checkbox';
 export function MyServiceListingsList() {
   const [salePrefill, setSalePrefill] = useState<SalePrefill | null>(null);
   const { data: provider } = useMyServiceProvider();
@@ -335,9 +336,8 @@ export function MyServiceListingsList() {
             return (
               <div key={listing.id} className="flex flex-col gap-3 rounded-2xl border border-border/70 bg-card p-3 shadow-sm transition-shadow hover:shadow-md sm:flex-row">
                 {listing.status !== 'DELETED' && (
-                  <input
-                    type="checkbox"
-                    className="mt-1 h-6 w-6 shrink-0"
+                  <Checkbox
+                    className="mt-1"
                     checked={selected.has(listing.id)}
                     onChange={() => toggleSelect(listing.id)}
                     aria-label={`تحديد ${listing.title}`}

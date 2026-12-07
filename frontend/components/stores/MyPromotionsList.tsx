@@ -224,7 +224,7 @@ export function MyPromotionsList() {
                     aria-label={`تحديد ${promotion.title}`}
                     onClick={() => toggleSelect(promotion.id)}
                     className={cn(
-                      'flex h-6 w-6 shrink-0 items-center justify-center self-start rounded border-2 sm:self-center',
+                      'flex h-6 w-6 shrink-0 items-center justify-center self-start rounded border-2 sm:self-center relative after:absolute after:-inset-2.5 after:content-[""]',
                       isSelected
                         ? 'border-primary bg-primary text-primary-foreground'
                         : 'border-muted-foreground/40',

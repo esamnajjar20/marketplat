@@ -41,6 +41,7 @@ const AVAIL_LABELS: Record<ProductAvailability, string> = DOMAIN_STATUS_LABELS.p
 import { PendingOfflinePublishCard } from '@/components/offline/PendingOfflinePublishCard';
 import { AddSaleDialog, type SalePrefill } from '@/components/sales/AddSaleDialog';
 import { Spinner } from '@/components/ui/spinner';
+import { Checkbox } from '@/components/shared/ui/Checkbox';
 export function MyProductsList() {
   const [salePrefill, setSalePrefill] = useState<SalePrefill | null>(null);
   const { page, status, setStatus, setPage, filters, searchParams: sp } = useOwnedListPage<ProductStatus>(ROUTES.myStore, ['ACTIVE', 'PAUSED', 'DELETED'], 'myProducts');
@@ -295,9 +296,8 @@ export function MyProductsList() {
             return (
               <div key={product.id} className="flex items-start gap-2.5 rounded-2xl border border-border/70 bg-card p-2.5 shadow-sm transition-shadow hover:shadow-md sm:gap-3 sm:p-3">
                 {product.status !== 'DELETED' && (
-                  <input
-                    type="checkbox"
-                    className="mt-3 h-5 w-5 shrink-0 rounded-md border-border"
+                  <Checkbox
+                    className="mt-3"
                     checked={selected.has(product.id)}
                     onChange={() => toggleSelect(product.id)}
                     aria-label={`تحديد ${product.name}`}
