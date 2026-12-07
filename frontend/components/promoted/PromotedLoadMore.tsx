@@ -74,7 +74,7 @@ export function PromotedLoadMore({ hasServerSeed }: { hasServerSeed: boolean }) 
           icon={<Flame className="h-8 w-8" />}
           title="لا عروض مروَّجة حالياً"
           description="عند تفعيل المتاجر لعروض جديدة ستظهر هنا."
-          action={<IntentPrefetchLink href={ROUTES.products} className="inline-flex min-h-6 items-center text-sm font-medium text-primary" prefetch={false}>تصفّح كل المنتجات</IntentPrefetchLink>}
+          action={<IntentPrefetchLink href={ROUTES.products} className="inline-flex min-h-11 items-center text-sm font-medium text-primary" prefetch={false}>تصفّح كل المنتجات</IntentPrefetchLink>}
         />
       ) : null}
       {products.length > 0 && (

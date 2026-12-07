@@ -64,11 +64,11 @@ export default async function PromotedPage() {
               )}
             </div>
             <div className="flex flex-wrap gap-2">
-              <IntentPrefetchLink href={ROUTES.products} className="inline-flex items-center gap-1.5 rounded-xl border border-border bg-card px-3 py-2 text-sm font-medium hover:border-primary/40" prefetch={false}>
+              <IntentPrefetchLink href={ROUTES.products} className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-border bg-card px-3 py-2 text-sm font-medium hover:border-primary/40" prefetch={false}>
                 <ShoppingBag className="h-4 w-4" aria-hidden />
                 كل المنتجات
               </IntentPrefetchLink>
-              <IntentPrefetchLink href={ROUTES.home} className="inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline" prefetch={false}>
+              <IntentPrefetchLink href={ROUTES.home} className="inline-flex min-h-11 items-center gap-1 text-sm font-medium text-primary hover:underline" prefetch={false}>
                 الرئيسية
                 <ArrowRight className="h-4 w-4 rtl:rotate-180" aria-hidden />
               </IntentPrefetchLink>
