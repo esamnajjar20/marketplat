@@ -535,7 +535,7 @@ export const tokenStore = {
     return {
       emailAttempts: (results?.[0]?.[1] as number) ?? 0,
       ipAttempts: (results?.[2]?.[1] as number) ?? 0,
-      ipDistinctEmails: (results?.[5]?.[1] as number) ?? 0,
+      ipDistinctEmails: (results?.[6]?.[1] as number) ?? 0,
     };
   },
 
