@@ -82,34 +82,6 @@ const SearchResultCard = memo(function SearchResultCard({
       onPress={handlePress}
       style={({ pressed }) => [styles.resultCard, pressed && styles.pressed]}
     >
-      <View style={styles.resultBody}>
-        <View style={styles.resultTop}>
-          <View style={styles.typeBadge}>
-            <Text style={styles.typeBadgeText}>{typeLabel(item.type)}</Text>
-          </View>
-          {item.seller?.verified ? (
-            <Text style={styles.verified}>بائع موثّق</Text>
-          ) : null}
-        </View>
-        <Text style={styles.resultTitle} numberOfLines={2}>
-          {item.title}
-        </Text>
-        {item.description || item.city ? (
-          <Text numberOfLines={2} style={styles.resultDesc}>
-            {item.description || item.city || ''}
-          </Text>
-        ) : null}
-        <View style={styles.resultMeta}>
-          <Text style={styles.resultPrice}>
-            {item.price
-              ? formatMoney(item.price)
-              : item.rating > 0
-                ? `★ ${item.rating.toFixed(1)}`
-                : '—'}
-          </Text>
-          <Text style={styles.resultCity}>{item.city || 'الموقع غير محدد'}</Text>
-        </View>
-      </View>
       <View style={styles.resultImageFrame}>
         {item.image && !imageFailed ? (
           <AppImage
@@ -125,6 +97,28 @@ const SearchResultCard = memo(function SearchResultCard({
             <Text style={styles.resultImagePlaceholderText}>بدون صورة</Text>
           </View>
         )}
+      </View>
+      <View style={styles.resultBody}>
+        <Text style={styles.resultPrice}>
+          {item.price
+            ? formatMoney(item.price)
+            : item.rating > 0
+              ? `★ ${item.rating.toFixed(1)}`
+              : '—'}
+        </Text>
+        <Text style={styles.resultTitle} numberOfLines={2}>
+          {item.title}
+        </Text>
+        <View style={styles.resultMeta}>
+          <AppIcon name="pin" size={14} color={colors.muted} />
+          <Text style={styles.resultCity} numberOfLines={1}>{item.city || 'الموقع غير محدد'}</Text>
+          <View style={styles.typeBadge}>
+            <Text style={styles.typeBadgeText}>{typeLabel(item.type)}</Text>
+          </View>
+          {item.seller?.verified ? (
+            <Text style={styles.verified}>موثّق</Text>
+          ) : null}
+        </View>
       </View>
       <AppIcon name="forward" size={20} color={colors.muted} />
     </Pressable>
@@ -904,11 +898,10 @@ const createThemeStyles = (colors: ColorPalette) => StyleSheet.create({
     alignItems: 'center',
     gap: spacing.md,
     padding: spacing.md,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.border,
+    borderWidth: 0,
     borderRadius: radius.card,
     backgroundColor: colors.surface,
-    ...elevation.sm,
+    ...elevation.md,
   },
   resultBody: {
     flex: 1,
@@ -917,8 +910,8 @@ const createThemeStyles = (colors: ColorPalette) => StyleSheet.create({
     gap: spacing.xs,
   },
   resultImageFrame: {
-    width: 84,
-    height: 84,
+    width: 96,
+    height: 96,
     flexShrink: 0,
     overflow: 'hidden',
     borderRadius: radius.md,
@@ -976,18 +969,19 @@ const createThemeStyles = (colors: ColorPalette) => StyleSheet.create({
   },
   resultMeta: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
+    alignItems: 'center',
     width: '100%',
     marginTop: spacing.xxs,
-    gap: spacing.sm,
+    gap: spacing.xs,
   },
   resultPrice: {
     color: colors.brand,
     fontWeight: fontWeights.bold,
-    fontSize: fontSizes[15],
+    fontSize: fontSizes[18],
   },
   resultCity: {
     color: colors.muted,
+    flexShrink: 1,
     ...typography.caption,
   },
 
