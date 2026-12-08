@@ -57,6 +57,7 @@ const statusOptions: {
     },
 ];
 const statusLabel: Record<SalePaymentStatus, string> = DOMAIN_STATUS_LABELS.salePayment;
+const entityTypeLabel: Record<string, string> = { PRODUCT: 'منتج', AD: 'إعلان', SERVICE: 'خدمة', FREE: 'مجاني' };
 const money = (value: unknown, currency = 'ILS') => formatMoney(value, currency);
 const dateLabel = (value: string) => formatDate(value, 'date');
 export default function MySalesScreen() {
@@ -170,8 +171,10 @@ renderItem={({ item: sale }: {
         <View style={s.saleTop}><Text style={s.saleTotal}>{money(sale.totalPrice, sale.currency)}</Text><Text style={[s.status, sale.paymentStatus === 'OVERDUE' && s.statusDanger, sale.paymentStatus === 'PAID' && s.statusPaid]}>{statusLabel[sale.paymentStatus] || sale.paymentStatus}</Text></View>
         <Text style={s.saleName}>{sale.entityTitle}</Text>
         <Text style={s.saleMeta}>العميل: {sale.buyerName}{sale.invoiceNumber ? ` · فاتورة ${sale.invoiceNumber}` : ''}</Text>
-        <Text style={s.saleMeta}>التاريخ: {dateLabel(sale.soldAt)} · الكمية: {sale.quantity}</Text>
+        <Text style={s.saleMeta}>التاريخ: {dateLabel(sale.soldAt)} · الكمية: {sale.quantity} · {entityTypeLabel[sale.entityType] || sale.entityType}</Text>
         <View style={s.amountRow}><Text style={s.amountLabel}>المحصّل: {money(sale.paidAmount, sale.currency)}</Text><Text style={[s.amountLabel, Number(sale.dueAmount) > 0 && s.dueValue]}>المتبقي: {money(sale.dueAmount, sale.currency)}</Text></View>
+        {sale.dueDate && sale.paymentStatus !== 'PAID' ? <Text style={s.saleMeta}>الاستحقاق: {dateLabel(sale.dueDate)}</Text> : null}
+        {Number(sale.refundedAmount) > 0 ? <Text style={s.saleMeta}>المسترجع: {money(sale.refundedAmount, sale.currency)}</Text> : null}
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-start', gap: spacing.xs }}><Text style={{ color: colors.brand, fontSize: fontSizes[12], fontWeight: fontWeights.bold }}>عرض التفاصيل والفاتورة</Text><AppIcon name="forward" size={14} color={colors.brand} /></View>
       </Pressable>)}
 ListFooterComponent={<>
