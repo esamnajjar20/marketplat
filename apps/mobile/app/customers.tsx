@@ -4,7 +4,7 @@ import { AppText as Text } from '@/components/ui/AppText';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { BrandRefreshControl } from '@/components/ui/BrandRefreshControl';
-import { Spinner, ListEmpty, ListStaleError, PaginatedFooter, Field, Notice, PageShell, PrimaryButton, SectionCard } from '@/components/ui';
+import { Spinner, ListEmpty, ListStaleError, PaginatedFooter, Field, Notice, PageShell, PrimaryButton, SearchBar, SectionCard } from '@/components/ui';
 
 import { pushOnce } from '@/lib/navigation';
 import { useAuthActions, useAuthSession, useAuthStatus, useAuthUser } from '@/features/auth/AuthContext';
@@ -232,8 +232,6 @@ export default function CustomersScreen() {
                 </SectionCard>
               </View>
             ) : null}
-            <Field label="بحث بالاسم أو الهاتف" value={q} onChangeText={setQ} placeholder="ابحث…" />
-            <PrimaryButton label="تطبيق البحث" variant="secondary" onPress={() => { const next = q.trim(); if (next === debouncedQ) void list.refresh(); else setDebouncedQ(next); }} />
             <PrimaryButton
               label={showForm ? 'إخفاء نموذج الإضافة' : '+ إضافة عميل'}
               onPress={() => setShowForm((v) => !v)}
@@ -249,6 +247,14 @@ export default function CustomersScreen() {
                 <PrimaryButton label="حفظ العميل" onPress={() => void save()} busy={busy} />
               </SectionCard>
             ) : null}
+            <SearchBar
+              value={q}
+              onChangeText={setQ}
+              onSubmit={() => { const next = q.trim(); if (next === debouncedQ) void list.refresh(); else setDebouncedQ(next); }}
+              onClear={() => setDebouncedQ('')}
+              placeholder="ابحث بالاسم أو الهاتف…"
+              accessibilityLabel="بحث بالاسم أو الهاتف"
+            />
             {message ? <Notice tone="success">{message}</Notice> : null}
             {error ? <Notice>{error}</Notice> : null}
             {summaryError ? <View style={{ gap: spacing.xs }}><Notice>{summaryError}</Notice><PrimaryButton label="إعادة تحميل الملخص" variant="secondary" onPress={() => void loadSummary()} /></View> : null}
