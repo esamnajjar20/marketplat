@@ -5,7 +5,7 @@ import { useAppTheme } from '@/theme/ThemeProvider';
 import { AppImage } from '@/components/AppImage';
 import { AppText as Text } from '@/components/ui/AppText';
 import { AccessiblePressable as Pressable } from '@/components/AccessiblePressable';
-import { ErrorState, Field, LoadingState, Notice, PageShell } from '@/components/ui';
+import { Chip, ErrorState, Field, LoadingState, Notice, PageShell } from '@/components/ui';
 import { useCallback, useEffect, useRef, useState, useMemo } from 'react';
 import NetInfo from '@react-native-community/netinfo';
 import { onlineOnlyBlockReason } from '@/lib/offline-support';
@@ -290,7 +290,7 @@ export default function ProductEditorScreen() {
     return <PageShell title={id ? 'تعديل المنتج' : 'إضافة منتج'}><View style={s.content}>{loading ? <LoadingState message="جاري تحميل البيانات…"/> : error ? <ErrorState description={error} onAction={() => void load()}/> : <>
         <Field label="اسم المنتج" value={name} onChangeText={setName} maxLength={200} placeholder="مثال: هاتف مستعمل"/>
         <Field label="الوصف" value={description} onChangeText={setDescription} maxLength={2000} multiline placeholder="اكتب تفاصيل المنتج وحالته…"/>
-        <Text style={s.label}>التصنيف</Text><View style={s.chips}>{categories.map(c => <Pressable key={c.id} accessibilityRole="button" accessibilityLabel={`تصنيف ${c.nameAr || c.name}`} accessibilityState={{ selected: categoryId === c.id }} onPress={() => setCategoryId(c.id)} style={[s.chip, categoryId === c.id && s.chipSelected]}><Text style={[s.chipText, categoryId === c.id && s.chipTextSelected]}>{c.nameAr || c.name}</Text></Pressable>)}</View>
+        <Text style={s.label}>التصنيف</Text><View style={s.chips}>{categories.map(c => <Chip key={c.id} label={c.nameAr || c.name} selected={categoryId === c.id} onPress={() => setCategoryId(c.id)} />)}</View>
         <Field label="السعر (شيكل)" value={price} onChangeText={setPrice} keyboardType="decimal-pad" placeholder="0.00"/>
         <Text style={s.label}>التسعير المتقدم (اختياري)</Text>
         <Field label="سعر العرض (أقل من السعر الأساسي)" value={discountPrice} onChangeText={setDiscountPrice} keyboardType="decimal-pad" placeholder="اتركه فارغًا بدون خصم" />
@@ -300,15 +300,15 @@ export default function ProductEditorScreen() {
         {imageUpdateWarning ? <Notice tone="warning">{imageUpdateWarning}</Notice> : null}
         {storeTypeFields.length ? <><Text style={s.label}>خصائص نوع المتجر</Text>{storeTypeFields.map(field => <View key={field.key} style={{ gap: spacing.xs }}>
           <Text style={s.label}>{field.labelAr || field.label || field.key}{field.required ? ' *' : ''}</Text>
-          {field.type === 'BOOLEAN' ? <View style={s.chips}>{[['true','نعم'],['false','لا']].map(([value,label]) => <Pressable key={value} accessibilityRole="button" accessibilityState={{ selected: attributes[field.key] === (value === 'true') }} onPress={() => setAttributes(current => ({ ...current, [field.key]: value === 'true' }))} style={[s.chip, attributes[field.key] === (value === 'true') && s.chipSelected]}><Text style={[s.chipText, attributes[field.key] === (value === 'true') && s.chipTextSelected]}>{label}</Text></Pressable>)}</View>
-          : field.type === 'SELECT' && field.options?.length ? <View style={s.chips}>{field.options.map(option => <Pressable key={option.value} accessibilityRole="button" accessibilityState={{ selected: attributes[field.key] === option.value }} onPress={() => setAttributes(current => ({ ...current, [field.key]: option.value }))} style={[s.chip, attributes[field.key] === option.value && s.chipSelected]}><Text style={[s.chipText, attributes[field.key] === option.value && s.chipTextSelected]}>{option.labelAr || option.label || option.value}</Text></Pressable>)}</View>
+          {field.type === 'BOOLEAN' ? <View style={s.chips}>{[['true','نعم'],['false','لا']].map(([value,label]) => <Chip key={value} label={label} selected={attributes[field.key] === (value === 'true')} onPress={() => setAttributes(current => ({ ...current, [field.key]: value === 'true' }))} />)}</View>
+          : field.type === 'SELECT' && field.options?.length ? <View style={s.chips}>{field.options.map(option => <Chip key={option.value} label={option.labelAr || option.label || option.value} selected={attributes[field.key] === option.value} onPress={() => setAttributes(current => ({ ...current, [field.key]: option.value }))} />)}</View>
           : <Field label={field.type === 'NUMBER' ? 'قيمة رقمية' : 'القيمة'} value={attributes[field.key] === undefined ? '' : String(attributes[field.key])} onChangeText={value => setAttributes(current => ({ ...current, [field.key]: field.type === 'NUMBER' && value.trim() !== '' ? Number(normalizeNumericInput(value)) : value }))} keyboardType={field.type === 'NUMBER' ? 'decimal-pad' : 'default'} placeholder={field.labelAr || field.label || field.key} />}
         </View>)}</> : null}
         <Field label="الكمية المتوفرة (اختياري)" value={stock} onChangeText={(value) => {
             setStockDirty(true);
             setStock(value);
         }} keyboardType="number-pad" placeholder="اتركه فارغًا إذا لم تستخدم المخزون"/>
-        <Text style={s.label}>حالة التوفر</Text><View style={s.chips}>{([['IN_STOCK', 'متوفر'], ['LIMITED', 'كمية محدودة'], ['OUT_OF_STOCK', 'غير متوفر']] as const).map(([v, l]) => <Pressable key={v} accessibilityRole="button" accessibilityState={{ selected: availability === v }} onPress={() => setAvailability(v)} style={[s.chip, availability === v && s.chipSelected]}><Text style={[s.chipText, availability === v && s.chipTextSelected]}>{l}</Text></Pressable>)}</View>
+        <Text style={s.label}>حالة التوفر</Text><View style={s.chips}>{([['IN_STOCK', 'متوفر'], ['LIMITED', 'كمية محدودة'], ['OUT_OF_STOCK', 'غير متوفر']] as const).map(([v, l]) => <Chip key={v} label={l} selected={availability === v} onPress={() => setAvailability(v)} />)}</View>
         <Text style={s.label}>صور المنتج (حتى 10 صور)</Text>{existingImages.map((uri, index) => <View key={`${uri}-${index}`} style={{ gap: spacing.sm }}><AppImage uri={uri} style={{
             width: '100%', height: 170, borderRadius: radius.control
         }}/><Pressable accessibilityRole="button" onPress={() => {
@@ -356,14 +356,6 @@ const createThemeS = (colors: ColorPalette) => StyleSheet.create({
         minHeight: 54, paddingHorizontal: spacing.md, paddingVertical: spacing.md, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.controlBorder, borderRadius: radius.md, color: colors.ink, fontSize: fontSizes[15], writingDirection: 'rtl'
     }, multiline: { minHeight: 120 }, chips: {
         flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm
-    }, chip: {
-        minHeight: 44, minWidth: 44, justifyContent: 'center', paddingHorizontal: spacing.md, paddingVertical: spacing.sm, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.controlBorder, backgroundColor: colors.surface
-    }, chipSelected: {
-        backgroundColor: colors.brandSoft, borderColor: colors.brand
-    }, chipText: {
-        color: colors.ink, fontSize: fontSizes[13]
-    }, chipTextSelected: {
-        color: colors.brandOnSoft, fontWeight: fontWeights.bold
     }, primary: {
         minHeight: 52, backgroundColor: colors.brand, borderRadius: radius.md, paddingHorizontal: spacing.lg, paddingVertical: spacing.md, alignItems: 'center', justifyContent: 'center', marginTop: spacing.md
     }, primaryText: {
