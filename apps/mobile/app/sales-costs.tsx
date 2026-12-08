@@ -266,7 +266,7 @@ export default function SalesCostsScreen() {
           </View>
         </SectionCard>
         {loading ? <LoadingState message="جاري تحميل تكاليف المنتجات…" /> : error && !settingsLoaded ? <ErrorState title="تعذر تحميل التكاليف" description={error} onAction={() => void load()} /> : !enabled ? <EmptyState title="التكلفة الحقيقية متوقفة" description="لن تُعرض تكاليف المنتجات أو الأرباح حتى تعيد تفعيل الميزة." actionLabel="تفعيل الميزة" onAction={() => void toggle(true)} /> : <>
-          <View style={styles.searchWrap}><TextInput value={query} onChangeText={setQuery} placeholder="ابحث عن منتج أو متجر" maxLength={100} placeholderTextColor={colors.muted} style={styles.search} returnKeyType="search" /></View>
+          <View style={styles.searchWrap}><TextInput accessibilityLabel="ابحث عن منتج أو متجر" value={query} onChangeText={setQuery} placeholder="ابحث عن منتج أو متجر" maxLength={100} placeholderTextColor={colors.muted} style={styles.search} returnKeyType="search" /></View>
           {error ? <ErrorState title="تعذر تنفيذ العملية" description={error} onAction={() => setActionError('')} /> : null}
           {searchLoading ? <Text style={styles.meta}>جارٍ البحث…</Text> : null}
           {products.length === 0 && !searchLoading ? <EmptyState title="لا توجد منتجات مطابقة" description="أضف منتجات إلى متجرك أو غيّر عبارة البحث." actionLabel="إدارة المنتجات" onAction={() => pushOnce('/my-products')} /> : null}
