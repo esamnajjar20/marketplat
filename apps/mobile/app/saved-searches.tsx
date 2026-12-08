@@ -16,6 +16,7 @@ import {
 } from '@/features/account/saved-searches.api';
 import { ErrorState, Field, Notice, PageShell, PrimaryButton, SectionCard } from '@/components/ui';
 import { spacing, fontWeights, radius } from '@/theme/tokens';
+import { confirmAlert } from '@/lib/confirm';
 import { normalizeNumericInput } from '@/lib/normalize-numeric-input';
 import { formatRelativeTime } from '@/lib/date-format';
 import type { AdCondition } from '@marketplat/contracts';
@@ -153,12 +154,18 @@ export default function SavedSearchesScreen() {
 
   const remove = (id: string) => {
     if (!accessToken) return;
-    void deleteSavedSearch(id, accessToken, csrfToken)
-      .then(async () => {
-        await load();
-        showToast('تم حذف البحث المحفوظ', 'يمكنك إنشاء عملية بحث جديدة في أي وقت.', 'success');
-      })
-      .catch((e) => showToast('تعذر حذف البحث', e instanceof Error ? e.message : 'حاول مرة أخرى.', 'error'));
+    const run = () => {
+      void deleteSavedSearch(id, accessToken, csrfToken)
+        .then(async () => {
+          await load();
+          showToast('تم حذف البحث المحفوظ', 'يمكنك إنشاء عملية بحث جديدة في أي وقت.', 'success');
+        })
+        .catch((e) => showToast('تعذر حذف البحث', e instanceof Error ? e.message : 'حاول مرة أخرى.', 'error'));
+    };
+    confirmAlert('حذف البحث المحفوظ', 'سيُحذف هذا البحث بفلاتره ولن تصلك تنبيهاته الجديدة. هل تريد المتابعة؟', [
+      { text: 'إلغاء', style: 'cancel' },
+      { text: 'حذف', style: 'destructive', onPress: run },
+    ]);
   };
 
   return (
