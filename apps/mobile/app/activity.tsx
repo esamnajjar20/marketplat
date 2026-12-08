@@ -5,7 +5,7 @@ import { AccessiblePressable as Pressable } from '@/components/AccessiblePressab
 import { useCallback, useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { BrandRefreshControl } from '@/components/ui/BrandRefreshControl';
-import { Spinner, Field, Notice, PageShell, PrimaryButton, SectionCard } from '@/components/ui';
+import { Spinner, Field, Notice, PageShell, PrimaryButton, SectionCard, SkeletonList } from '@/components/ui';
 
 import { pushOnce } from '@/lib/navigation';
 import { useAuthSession, useAuthStatus, useAuthUser } from '@/features/auth/AuthContext';
@@ -131,11 +131,11 @@ export default function ActivityScreen() {
             </View>
             <PrimaryButton label="تطبيق البحث" onPress={applySearch} variant="secondary" />
             {error ? <Notice>{error}</Notice> : null}
-            {loading ? <Spinner color={colors.brand} /> : null}
+            {loading && items.length > 0 ? <Spinner color={colors.brand} /> : null}
           </View>
         }
         ListEmptyComponent={
-          !loading ? <Notice tone="muted">لا توجد أحداث مطابقة.</Notice> : undefined
+          loading ? <SkeletonList count={4} /> : <Notice tone="muted">لا توجد أحداث مطابقة.</Notice>
         }
         renderItem={({ item }) => (
           <SectionCard>
