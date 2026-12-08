@@ -36,10 +36,10 @@ Source: expo-router file routes under apps/mobile/app. Columns "components" and 
 | 20 | `/following-feed` | `app/following-feed.tsx` | 106 | auth | loading, error, empty | NOT_STARTED |  |
 | 21 | `/following` | `app/following.tsx` | 72 | auth | loading, error, empty | NOT_STARTED |  |
 | 22 | `/for-you` | `app/for-you.tsx` | 7 | public? | - | NOT_STARTED |  |
-| 23 | `/forgot-password` | `app/forgot-password.tsx` | 30 | public? | error | NOT_STARTED |  |
+| 23 | `/forgot-password` | `app/forgot-password.tsx` | 30 | public? | error | INTERACTION_TESTED | browser: empty submit shows "أدخل بريدًا إلكترونيًا صحيحًا"; no request sent. Valid submit not tested (would email a real user). Not VERIFIED |
 | 24 | `/` | `app/index.tsx` | 281 | auth | loading, error | VISUALLY_INSPECTED | first viewport only, real public API, 412px web build (2026-12-08). Not scrolled to bottom, no interaction, code not reviewed. |
 | 25 | `/installments` | `app/installments.tsx` | 240 | auth | loading, error, empty | NOT_STARTED |  |
-| 26 | `/login` | `app/login.tsx` | 361 | public? | error | VISUALLY_INSPECTED | first viewport only, real public API, 412px web build (2026-12-08). Not scrolled to bottom, no interaction, code not reviewed. |
+| 26 | `/login` | `app/login.tsx` | 361 | public? | error | INTERACTION_TESTED | browser: empty submit -> "البريد الإلكتروني مطلوب"; bad email -> "صيغة البريد غير صحيحة"; no network request sent. Real credential login NOT tested (no prod accounts; mock auth not exercised here); Google sign-in BLOCKED (native/OAuth). Code not read in full. Not VERIFIED |
 | 27 | `/messages` | `app/messages.tsx` | 382 | auth | loading, error, empty | NOT_STARTED |  |
 | 28 | `/messages/[id]` | `app/messages/[id].tsx` | 629 | auth | loading, error, empty | NOT_STARTED |  |
 | 29 | `/my-ads` | `app/my-ads.tsx` | 427 | auth | loading, error, empty | NOT_STARTED |  |
@@ -67,7 +67,7 @@ Source: expo-router file routes under apps/mobile/app. Columns "components" and 
 | 51 | `/profile/[id]/followers` | `app/profile/[id]/followers.tsx` | 77 | public? | loading, error, empty | NOT_STARTED |  |
 | 52 | `/profile/[id]/following` | `app/profile/[id]/following.tsx` | 80 | public? | loading, error, empty | NOT_STARTED |  |
 | 53 | `/promoted` | `app/promoted.tsx` | 93 | public? | loading, error, empty | NOT_STARTED |  |
-| 54 | `/register` | `app/register.tsx` | 302 | public? | error | NOT_STARTED |  |
+| 54 | `/register` | `app/register.tsx` | 302 | public? | error | FIXED | browser: validation errors were one message at the bottom far from the field; now shown under each invalid field (name/email/password) and cleared on typing. Successful registration NOT tested (would write to prod). tsc, vitest 428. Not VERIFIED |
 | 55 | `/report/[targetType]/[targetId]` | `app/report/[targetType]/[targetId].tsx` | 72 | auth | error | NOT_STARTED |  |
 | 56 | `/request-create` | `app/request-create.tsx` | 155 | auth | error, empty | NOT_STARTED |  |
 | 57 | `/requests` | `app/requests.tsx` | 168 | public? | loading, error, empty | NOT_STARTED |  |
@@ -226,3 +226,6 @@ Listed for the code phase; none inspected yet.
 
 ## Batch 5
 - Detail pages (product/store/ad) opened with real data; two empty-section fixes.
+
+## Batch 6
+- Auth forms: register per-field errors. Harness artifact: web SecureStore stub shows toast "تعذّر حذف جلسة محفوظة" on every web page load; not an app bug (explains the red banner seen earlier).

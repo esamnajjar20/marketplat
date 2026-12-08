@@ -31,6 +31,8 @@ export default function RegisterScreen() {
   const [phone, setPhone] = useState('');
   const [city, setCity] = useState('');
   const [error, setError] = useState('');
+  const [fieldErrors, setFieldErrors] = useState<Partial<Record<'name' | 'email' | 'password', string>>>({});
+  const clearFieldError = (key: 'name' | 'email' | 'password') => setFieldErrors((current) => (current[key] ? { ...current, [key]: undefined } : current));
   const [passwordVisible, setPasswordVisible] = useState(false);
 
   const nameRef = useRef<TextInputHandle>(null);
@@ -44,17 +46,31 @@ export default function RegisterScreen() {
     : undefined;
 
   const submit = async () => {
-    const checked = validate(registerSchema, {
+    const input = {
       name,
       email,
       password,
       phone: normalizeNumericInput(phone),
       city,
-    });
+    };
+    const checked = validate(registerSchema, input);
     if (!checked.ok) {
-      setError(checked.message);
+      // رسالة بجانب كل حقل خاطئ بدل رسالة واحدة بعيدة عند الزر.
+      const parsed = registerSchema.safeParse(input);
+      const perField: Partial<Record<'name' | 'email' | 'password', string>> = {};
+      let other = '';
+      if (!parsed.success) {
+        for (const issue of parsed.error.issues) {
+          const key = issue.path[0];
+          if ((key === 'name' || key === 'email' || key === 'password') && !perField[key]) perField[key] = issue.message;
+          else if (key !== 'name' && key !== 'email' && key !== 'password' && !other) other = issue.message;
+        }
+      }
+      setFieldErrors(perField);
+      setError(Object.keys(perField).length ? '' : other || checked.message);
       return;
     }
+    setFieldErrors({});
     if (checked.data.phone && !/^\+?[0-9]{9,15}$/.test(checked.data.phone)) {
       setError('رقم الهاتف يجب أن يحتوي على 9 إلى 15 رقمًا.');
       return;
@@ -115,7 +131,8 @@ export default function RegisterScreen() {
               label="الاسم الكامل"
               value={name}
               inputRef={nameRef}
-              onChangeText={setName}
+              onChangeText={(v) => { setName(v); clearFieldError('name'); }}
+              error={fieldErrors.name}
               placeholder="اسمك"
               autoComplete="name"
               editable={!isBusy}
@@ -126,7 +143,8 @@ export default function RegisterScreen() {
               label="البريد الإلكتروني"
               value={email}
               inputRef={emailRef}
-              onChangeText={setEmail}
+              onChangeText={(v) => { setEmail(v); clearFieldError('email'); }}
+              error={fieldErrors.email}
               placeholder="name@example.com"
               keyboardType="email-address"
               autoComplete="email"
@@ -138,7 +156,8 @@ export default function RegisterScreen() {
               label="كلمة المرور"
               value={password}
               inputRef={passwordRef}
-              onChangeText={setPassword}
+              onChangeText={(v) => { setPassword(v); clearFieldError('password'); }}
+              error={fieldErrors.password}
               placeholder="8 أحرف على الأقل"
               secureTextEntry={!passwordVisible}
               autoComplete="new-password"
