@@ -35,11 +35,15 @@ const activityLabels: Record<string, string> = {
   ORDER_CREATED: 'إنشاء طلب شراء', ORDER_CANCELLED: 'إلغاء طلب شراء',
   SALE_CREATED: 'تسجيل عملية بيع', PAYMENT_RECORDED: 'تسجيل دفعة',
   APPOINTMENT_CANCELLED: 'إلغاء موعد', LOGIN: 'تسجيل دخول', PROFILE_UPDATED: 'تحديث الحساب',
+  APPOINTMENT_BOOKED: 'حجز موعد', FAVORITE_ADDED: 'إضافة إلى المفضلة', FAVORITE_REMOVED: 'إزالة من المفضلة',
+  PASSWORD_CHANGED: 'تغيير كلمة المرور', SERVICE_REQUEST_CREATED: 'إنشاء طلب خدمة',
+  SERVICE_REQUEST_STATUS_CHANGED: 'تحديث حالة طلب خدمة', STORE_FOLLOWED: 'متابعة متجر', STORE_UNFOLLOWED: 'إلغاء متابعة متجر',
 };
 const entityLabels: Record<string, string> = {
   AD: 'إعلان', PRODUCT: 'منتج', SERVICE: 'خدمة', STORE: 'متجر',
   REQUEST: 'طلب', ORDER: 'طلب شراء', SALE: 'عملية بيع', USER: 'حساب',
   APPOINTMENT: 'موعد', CONVERSATION: 'محادثة', MESSAGE: 'رسالة',
+  SERVICE_LISTING: 'خدمة', SERVICE_REQUEST: 'طلب خدمة',
 };
 
 const dateLabel = (s: string) => {
