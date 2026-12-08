@@ -106,7 +106,7 @@ export default function StoresScreen() {
             ) : (
               <View style={styles.sectionRow}>
                 <Text style={styles.sectionTitle}>متاجر متاحة</Text>
-                <Text style={styles.count}>{resultCountLabel(items.length)}</Text>
+                <Text style={styles.count}>{resultCountLabel(list.totalCount)}</Text>
               </View>
             )}
           </View>

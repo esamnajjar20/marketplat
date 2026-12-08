@@ -23,7 +23,7 @@ Source: expo-router file routes under apps/mobile/app. Columns "components" and 
 | 7 | `/appointment-create` | `app/appointment-create.tsx` | 263 | auth | loading, error, empty | NOT_STARTED |  |
 | 8 | `/appointments` | `app/appointments.tsx` | 145 | auth | loading, error, empty | NOT_STARTED |  |
 | 9 | `/blocked-users` | `app/blocked-users.tsx` | 138 | auth | loading, error | NOT_STARTED |  |
-| 10 | `/categories` | `app/categories.tsx` | 138 | public? | loading, error, empty | VISUALLY_INSPECTED | web build 412px, real public API; scroll to bottom, no console/API errors (batch 0, playwright-core+chrome). Code not inspected. |
+| 10 | `/categories` | `app/categories.tsx` | 138 | public? | loading, error, empty | INTERACTION_TESTED | code read in full; browser: tile click on product category navigates to /products?categoryId and shows "منتجات القسم" with filter count (1). Note: three near-identical tile blocks (duplication, no defect). Ads/services tile targets and error/partial states not exercised (code-only). Not VERIFIED |
 | 11 | `/categories/[id]` | `app/categories/[id].tsx` | 65 | public? | loading, error | NOT_STARTED |  |
 | 12 | `/collections/[id]` | `app/collections/[id].tsx` | 96 | public? | loading, error, empty | NOT_STARTED |  |
 | 13 | `/complete-profile` | `app/complete-profile.tsx` | 64 | auth | loading, error | NOT_STARTED |  |
@@ -112,7 +112,7 @@ Source: expo-router file routes under apps/mobile/app. Columns "components" and 
 | 96 | `/store-settings` | `app/store-settings.tsx` | 88 | auth | loading, error | NOT_STARTED |  |
 | 97 | `/store-team` | `app/store-team.tsx` | 168 | auth | loading, error, empty | NOT_STARTED |  |
 | 98 | `/store/[slug]/stats` | `app/store/[slug]/stats.tsx` | 62 | public? | loading, error, empty | NOT_STARTED |  |
-| 99 | `/stores` | `app/stores.tsx` | 148 | public? | loading, error, empty | FIXED | counter plural fixed (code-only) |
+| 99 | `/stores` | `app/stores.tsx` | 148 | public? | loading, error, empty | FIXED | code read in full; browser: list, search no-results (EmptyState), clear (x) restores 5 stores. Issue: counter used loaded items.length not server total; now list.totalCount (identical with 5 stores, so effect not observable on real data). Detail page not covered. Not VERIFIED |
 | 100 | `/stores/[id]` | `app/stores/[id].tsx` | 500 | auth | loading, error, empty | NOT_STARTED |  |
 | 101 | `/stories` | `app/stories.tsx` | 217 | auth | loading, error, empty | NOT_STARTED |  |
 | 102 | `/stories/[id]` | `app/stories/[id].tsx` | 225 | auth | loading, error | NOT_STARTED |  |
@@ -213,3 +213,6 @@ Listed for the code phase; none inspected yet.
 
 ## Batch 1
 - Issue: result counters printed "N نتيجة" for every N (e.g. "2 نتيجة"). Fix: src/lib/result-count.ts, used in products, ads, services, stores, search. Evidence: before/after crop of /search.
+
+## Batch 2
+- /stores counter now uses server total. /stores and /categories exercised in browser, see rows.
