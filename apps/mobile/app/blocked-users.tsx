@@ -105,7 +105,7 @@ export default function BlockedUsersScreen() {
                       {person.name || 'مستخدم'}
                     </Text>
                     {item.createdAt ? (
-                      <Text tone="muted" style={{ fontSize: 12 }}>
+                      <Text tone="muted" size={12}>
                         حُظر {formatRelativeTime(item.createdAt)}
                       </Text>
                     ) : null}
