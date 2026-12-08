@@ -14,6 +14,7 @@ import { Notice, PageShell, PrimaryButton, SectionCard } from '@/components/ui';
 import { spacing } from '@/theme/tokens';
 import { useAsyncResource } from '@/hooks/useAsyncResource';
 import { roleLabel } from '@/lib/status-labels';
+import { formatRelativeTime } from '@/lib/date-format';
 import { showToast } from '@/lib/toast';
 import { AppFlashList } from '@/components/ui/AppFlashList';
 
@@ -100,6 +101,7 @@ export default function StoreInvitesScreen() {
               <Text tone="muted">
                 الداعي: {item.invitedBy?.name || 'صاحب المتجر'} · الدور: {roleLabel(item.role)}
               </Text>
+              {item.invitedAt ? <Text tone="muted" size={12}>وصلت {formatRelativeTime(item.invitedAt)}</Text> : null}
               <PrimaryButton label="قبول الدعوة" busy={busyId === item.id} onPress={() => void accept(item)} /><PrimaryButton label="رفض الدعوة" variant="secondary" disabled={!!busyId} onPress={() => decline(item)} />
             </SectionCard>
           )}
