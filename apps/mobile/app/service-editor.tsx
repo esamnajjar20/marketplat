@@ -9,8 +9,8 @@ import { useAppTheme } from '@/theme/ThemeProvider';
 import { AppImage } from '@/components/AppImage';
 import { AppText as Text } from '@/components/ui/AppText';
 import { AccessiblePressable as Pressable } from '@/components/AccessiblePressable';
-import { Field, Notice, PageShell, PrimaryButton } from '@/components/ui';
-import { fontSizes, spacing, fontWeights, radius, sizes } from '@/theme/tokens';
+import { Chip, Field, Notice, PageShell, PrimaryButton } from '@/components/ui';
+import { fontSizes, spacing, radius } from '@/theme/tokens';
 import { onlineOnlyBlockReason } from '@/lib/offline-support';
 import { pushOnce } from '@/lib/navigation';
 import { useAuthSession, useAuthUser } from '@/features/auth/AuthContext';
@@ -212,7 +212,7 @@ export default function ServiceEditorScreen() {
     } finally { setBusy(false); }
   };
 
-  const chip = (label: string, selected: boolean, onPress: () => void, key: string) => <Pressable key={key} accessibilityRole="button" accessibilityState={{ selected }} onPress={onPress} style={{ minHeight: sizes.touchTarget, justifyContent: 'center', paddingHorizontal: spacing.md, paddingVertical: spacing.sm, borderRadius: radius.control, backgroundColor: selected ? colors.brandSoft : colors.surface, borderWidth: 1, borderColor: selected ? colors.brand : colors.border }}><Text style={{ color: selected ? colors.brand : colors.ink, fontWeight: selected ? fontWeights.bold : fontWeights.regular }}>{label}</Text></Pressable>;
+  const chip = (label: string, selected: boolean, onPress: () => void, key: string) => <Chip key={key} label={label} selected={selected} onPress={onPress} />;
 
   return <PageShell title={id ? 'تعديل الخدمة' : 'إضافة خدمة'}>
     <Text style={{ textAlign: 'right', fontSize: fontSizes[12], lineHeight: 20, color: colors.muted }}>أكمل معلومات المجال والخصائص والتسعير ومكان تقديم الخدمة، ثم راجعها قبل الحفظ.</Text>
