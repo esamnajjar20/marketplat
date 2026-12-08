@@ -1,3 +1,4 @@
+import { normalizeNumericInput } from '@/lib/normalize-numeric-input';
 import { useAppTheme } from '@/theme/ThemeProvider';
 import { formatMoney } from '@/lib/formatters';
 import { AppText as Text } from '@/components/ui/AppText';
@@ -140,10 +141,10 @@ export default function StorePromotionsScreen() {
     const token = getAccessToken();
     if (!token)
       return pushOnce('/login');
-    const n = Number(value);
+    const n = Number(normalizeNumericInput(value));
     const start = new Date(startsAt);
     const end = new Date(endsAt);
-    const max = maxUses.trim() ? Number(maxUses) : undefined;
+    const max = maxUses.trim() ? Number(normalizeNumericInput(maxUses)) : undefined;
     if (!productId || title.trim().length < 2 || !Number.isFinite(n) || n <= 0 || (type === 'PERCENTAGE' && n > 100) || Number.isNaN(start.getTime()) || Number.isNaN(end.getTime()) || end <= start || (max !== undefined && (!Number.isInteger(max) || max < 1))) {
       setError('تحقق من المنتج والعنوان وقيمة الخصم والتواريخ والحد الأقصى للاستخدام.');
       return;

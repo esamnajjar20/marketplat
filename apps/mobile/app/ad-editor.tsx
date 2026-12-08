@@ -1,3 +1,4 @@
+import { normalizeNumericInput } from '@/lib/normalize-numeric-input';
 import { getMobileImagePickerQuality } from '@/lib/connectivity-state';
 import { secureRandomToken } from '@/lib/operation-id';
 import type { ColorPalette } from '@/theme/tokens';
@@ -261,7 +262,7 @@ export default function AdEditorScreen() {
                         idempotencyKey: operationId,
                         payload: {
                             title: draft.title.trim(), description: draft.description.trim(), city: draft.city.trim(),
-                            price: draft.price.trim() ? Number(draft.price) : null,
+                            price: draft.price.trim() ? Number(normalizeNumericInput(draft.price)) : null,
                             categoryId: draft.categoryId.trim() || null,
                             isNegotiable: draft.isNegotiable,
                             ...(draft.condition ? { condition: draft.condition } : {}),

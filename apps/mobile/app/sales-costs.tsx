@@ -1,3 +1,4 @@
+import { normalizeNumericInput } from '@/lib/normalize-numeric-input';
 import type { ColorPalette } from '@/theme/tokens';
 import { useAppTheme } from '@/theme/ThemeProvider';
 import { AppText as Text } from '@/components/ui/AppText';
@@ -203,7 +204,7 @@ export default function SalesCostsScreen() {
     const raw = (drafts[product.id] ?? (product.costPrice == null ? '' : String(product.costPrice))).trim();
     let value: number | null = null;
     if (raw !== '') {
-      value = Number(raw.replace(',', '.'));
+      value = Number(normalizeNumericInput(raw));
       if (!Number.isFinite(value) || value < 0) { setActionError('أدخل تكلفة صحيحة تساوي صفرًا أو أكثر.'); return; }
       value = Math.round(value * 100) / 100;
     }
