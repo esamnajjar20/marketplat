@@ -2,9 +2,9 @@ import type { ColorPalette } from '@/theme/tokens';
 import { useAppTheme } from '@/theme/ThemeProvider';
 import { AppText as Text } from '@/components/ui/AppText';
 import { AccessiblePressable as Pressable } from '@/components/AccessiblePressable';
-import { AppHeader, Chip, EmptyState, ErrorState, LoadingState, PageShell } from '@/components/ui';
+import { AppHeader, Chip, SearchBar, EmptyState, ErrorState, LoadingState, PageShell } from '@/components/ui';
 import { useCallback, useEffect, useRef, useState, useMemo } from 'react';
-import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { BrandRefreshControl } from '@/components/ui/BrandRefreshControl';
 import { ScreenFrame } from '@/components/ui/ScreenFrame';
 
@@ -159,7 +159,7 @@ export default function MySalesScreen() {
         <View style={s.metric}><Text style={s.metricLabel}>المبالغ المستردة</Text><Text style={s.metricValue}>{money(visibleSummary.totalRefunded)}</Text></View>
       </View> : null}
       <View style={s.listHeading}><Text style={s.sectionTitle}>سجل عمليات البيع</Text><Text style={s.count}>{list.items.length ? `المعروض ${list.items.length}` : 'لا توجد نتائج'}</Text></View>
-      <TextInput accessibilityLabel="بحث في المبيعات" value={searchInput} onChangeText={setSearchInput} placeholder="ابحث بالاسم أو الهاتف أو العنوان أو رقم الفاتورة" placeholderTextColor={colors.muted} returnKeyType="search" style={s.search} />
+      <SearchBar value={searchInput} onChangeText={setSearchInput} onSubmit={() => setSearch(searchInput.trim())} onClear={() => setSearch('')} placeholder="اسم، هاتف، أو رقم فاتورة…" accessibilityLabel="بحث في المبيعات بالاسم أو الهاتف أو العنوان أو رقم الفاتورة" />
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.filterRow}>{statusOptions.map(option => <Chip key={option.value} label={option.label} selected={status === option.value} onPress={() => setStatus(option.value)} />)}</ScrollView>
       {summaryError ? <Text style={s.error}>{summaryError}</Text> : null}{list.error ? <Pressable accessibilityRole="button" onPress={() => void list.retry()}><Text style={s.error}>{list.error} — إعادة المحاولة</Text></Pressable> : null}
       </>}
@@ -252,8 +252,6 @@ const createThemeS = (colors: ColorPalette) => StyleSheet.create({ content: {
         minHeight: 44, justifyContent: 'center', paddingHorizontal: spacing.md
     }, newSaleText: {
         color: colors.brand, ...typography.captionStrong
-    }, search: {
-        minHeight: 44, borderWidth: 1, borderColor: colors.controlBorder, borderRadius: radius.md, backgroundColor: colors.surface, color: colors.ink, paddingHorizontal: spacing.md, textAlign: 'right'
     },
     state: {
         alignItems: 'center', justifyContent: 'center', gap: spacing.md, padding: spacing.xl, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: radius.lg
