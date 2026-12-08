@@ -5,7 +5,7 @@ import { AppImage } from '@/components/AppImage';
 import { AppText as Text } from '@/components/ui/AppText';
 import { AccessiblePressable as Pressable } from '@/components/AccessiblePressable';
 import { memo, useCallback, useEffect, useMemo, useState } from 'react';
-import { StyleSheet, TextInput, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { BrandRefreshControl } from '@/components/ui/BrandRefreshControl';
 import { PageList } from '@/components/ui/PageList';
 import { pushOnce } from '@/lib/navigation';
@@ -16,7 +16,7 @@ import { elevation, fontSizes, radius, spacing, fontWeights, typography, type Co
 import { AppIcon } from '@/components/Icons';
 import { usePaginatedList } from '@/hooks/usePaginatedList';
 import { Field } from '@/components/ui/Field';
-import { PrimaryButton, SecondaryButton, Notice, EmptyState, ErrorState, SkeletonList } from '@/components/ui';
+import { PrimaryButton, SecondaryButton, SearchBar, Notice, EmptyState, ErrorState, SkeletonList } from '@/components/ui';
 import { normalizeNumericInput } from '@/lib/normalize-numeric-input';
 import type { AdCondition } from '@marketplat/contracts';
 
@@ -172,21 +172,14 @@ export default function AllAdsScreen() {
   const activeFilterCount = [condition, categoryId, appliedFilters.city, appliedFilters.minPrice, appliedFilters.maxPrice, appliedFilters.sort !== 'newest' ? appliedFilters.sort : ''].filter(Boolean).length;
   const header = (
     <View style={styles.listHeader}>
-      <View style={styles.searchRow}>
-        <TextInput
-          allowFontScaling
-          maxFontSizeMultiplier={1.3}
-          accessibilityLabel="ابحث في كل الإعلانات"
-          placeholder="ابحث عن إعلان…"
-          placeholderTextColor={colors.muted}
-          value={search}
-          onChangeText={setSearch}
-          onSubmitEditing={applySearch}
-          returnKeyType="search"
-          style={styles.searchInput}
-        />
-        <PrimaryButton label="بحث" onPress={applySearch} />
-      </View>
+      <SearchBar
+        value={search}
+        onChangeText={setSearch}
+        onSubmit={applySearch}
+        onClear={() => { setSearch(''); setQuery(''); }}
+        placeholder="ابحث عن إعلان…"
+        accessibilityLabel="ابحث في كل الإعلانات"
+      />
       <View style={styles.rowBetween}>
         <Text style={styles.label}>حالة الإعلان</Text>
         <Text style={styles.count}>{list.totalCount} نتيجة</Text>
@@ -244,8 +237,6 @@ export default function AllAdsScreen() {
 const createStyles = (colors: ColorPalette) => StyleSheet.create({
   listHeader: { gap: spacing.md },
   listFooter: { gap: spacing.md },
-  searchRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  searchInput: { flex: 1, minHeight: 48, borderWidth: 1, borderColor: colors.border, borderRadius: radius.control, paddingHorizontal: spacing.md, color: colors.ink, textAlign: 'right', backgroundColor: colors.surface },
   rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   label: { ...typography.label, color: colors.ink, textAlign: 'right' },
   count: { ...typography.caption, color: colors.muted },
