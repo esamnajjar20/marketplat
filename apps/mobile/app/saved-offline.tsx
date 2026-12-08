@@ -54,7 +54,7 @@ export default function SavedOfflineScreen() {
   const loading = resource.loading;
   const error = resource.error ?? '';
   const load = useCallback(() => reload(), [reload]);
-  const remove = useCallback((item: SavedOfflineItem) => { void removeSavedOfflineResource(item.kind, item.id).then(() => { setItems((current) => (current ?? []).filter((row) => row.id !== item.id || row.kind !== item.kind)); showToast('تمت إزالة النسخة المحفوظة', 'يمكنك حفظ المحتوى دون اتصال مرة أخرى من صفحة التفاصيل.', 'success'); }).catch((e) => showToast('تعذر الإزالة', e instanceof Error ? e.message : 'حاول مرة أخرى.', 'error')); }, []);
+  const remove = useCallback((item: SavedOfflineItem) => { void removeSavedOfflineResource(item.kind, item.id).then(() => { setItems((current) => (current ?? []).filter((row) => row.id !== item.id || row.kind !== item.kind)); showToast('تمت إزالة النسخة المحفوظة', 'يمكنك حفظ المحتوى دون اتصال مرة أخرى من صفحة التفاصيل.', 'success'); }).catch((e) => showToast('تعذر الإزالة', e instanceof Error ? e.message : 'حاول مرة أخرى.', 'error')); }, [setItems]);
   const open = useCallback((item: SavedOfflineItem) => pushOnce(item.kind === 'ad' ? { pathname: '/ads/[id]', params: { id: item.id } } : item.kind === 'product' ? { pathname: '/products/[id]', params: { id: item.id } } : { pathname: '/stores/[id]', params: { id: item.id } }), []);
   const renderItem = useCallback(({ item }: { item: SavedOfflineItem }) => <SavedRow item={item} onOpen={open} onRemove={remove} />, [open, remove]);
   return <PageList

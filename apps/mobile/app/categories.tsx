@@ -50,9 +50,9 @@ export default function CategoriesScreen() {
   });
 
   const { data, loading, error, reload } = resource;
-  const ads = data?.ads ?? [];
-  const products = data?.products ?? [];
-  const services = data?.services ?? [];
+  const ads = useMemo(() => data?.ads ?? [], [data?.ads]);
+  const products = useMemo(() => data?.products ?? [], [data?.products]);
+  const services = useMemo(() => data?.services ?? [], [data?.services]);
   const hasCategories = ads.length + products.length + services.length > 0;
 
   const productItems = useMemo(() => products, [products]);
@@ -131,8 +131,6 @@ export default function CategoriesScreen() {
     </PageShell>
   );
 }
-
-const CATEGORY_GLYPHS: Record<string, string> = { 'books-education': '📚', electronics: '💻', fashion: '👗', furniture: '🛋️', 'kids-toys': '🧸', other: '🏷️', phones: '📱', 'real-estate': '🏠', 'sports-hobbies': '⚽', vehicles: '🚗' };
 
 function adsafeProducts(items: ProductCategory[]): ProductCategory[] {
   return items.filter((item) => item && typeof item.id === 'string' && item.isActive !== false);

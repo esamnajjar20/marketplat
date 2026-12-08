@@ -77,7 +77,7 @@ export default function StoriesScreen() {
         return () => {
             seq.current += 1;
         };
-    }, [load, accessToken]));
+    }, [load]));
     const publishImageStory = async (visibility: 'FOLLOWERS' | 'PUBLIC') => {
         setBusy(true);
         setError('');

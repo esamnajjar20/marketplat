@@ -64,8 +64,9 @@ export default function RequestsScreen() {
     mapError: (error) => error instanceof Error && error.message ? error.message : 'تعذر تحميل الطلبات.',
   });
 
-  const retryInitial = useCallback(() => void list.retry(), [list.retry]);
-  const retryMore = useCallback(() => void list.retry(), [list.retry]);
+  const { retry: retryList } = list;
+  const retryInitial = useCallback(() => void retryList(), [retryList]);
+  const retryMore = useCallback(() => void retryList(), [retryList]);
 
   return (
     <PageShell title="طلبات السوق" scroll={false}>

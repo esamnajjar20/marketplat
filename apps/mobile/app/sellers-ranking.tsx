@@ -57,7 +57,6 @@ const SellerRow = memo(function SellerRow({ seller, onOpen }: { seller: RankedSe
 const keyExtractor = (seller: RankedSeller) => seller.sellerProfileId;
 
 export default function SellersRankingScreen() {
-  const { colors } = useAppTheme();
   const { data, loading, refreshing, error, reload } = useAsyncResource<RankedSeller[]>(
     (signal) => fetchSellerRanking(30, signal),
     { key: 'seller-ranking:30', tag: 'seller-ranking' },
