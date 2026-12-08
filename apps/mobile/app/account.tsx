@@ -272,14 +272,13 @@ export default function AccountScreen() {
         <View style={styles.group}>
           <SectionHeader title="الأساسيات" subtitle="ملفك وإعداداتك" />
           <View style={styles.listCard}>
-            {ESSENTIALS.map((item, index) => (
+            {ESSENTIALS.map((item) => (
               <View key={item.path}>
                 <ListRow
                   title={item.title}
                   description={item.description}
                   onPress={() => open(item.path)}
                 />
-                {index < ESSENTIALS.length - 1 ? <View style={styles.rowDivider} /> : null}
               </View>
             ))}
           </View>
@@ -297,16 +296,13 @@ export default function AccountScreen() {
               <View key={group.title} style={styles.group}>
                 <SectionHeader title={group.title} subtitle={group.subtitle} />
                 <View style={styles.listCard}>
-                  {remainingItems.map((item, index) => (
+                  {remainingItems.map((item) => (
                     <View key={item.path}>
                       <ListRow
                         title={item.title}
                         description={item.description}
                         onPress={() => open(item.path)}
                       />
-                      {index < remainingItems.length - 1 ? (
-                        <View style={styles.rowDivider} />
-                      ) : null}
                     </View>
                   ))}
                 </View>
@@ -458,17 +454,7 @@ const createThemeStyles = (colors: ColorPalette) => StyleSheet.create({
     gap: spacing.md,
   },
   listCard: {
-    backgroundColor: colors.surface,
-    borderRadius: radius.card ?? radius.lg,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.border,
-    overflow: 'hidden',
-    ...elevation.sm,
-  },
-  rowDivider: {
-    height: StyleSheet.hairlineWidth,
-    backgroundColor: colors.border,
-    marginHorizontal: spacing.md,
+    gap: spacing.sm,
   },
   pressed: {
     opacity: ux.pressedOpacity,
