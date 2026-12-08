@@ -20,6 +20,7 @@ import { RatingStars } from '@/components/ui/RatingStars';
 import { ShareButton } from '@/components/ui/ShareButton';
 import { telUrl, whatsappUrl } from '@/lib/contact-links';
 import { serviceAvailabilityLabel } from '@/features/services/service-availability';
+import { domainLabel } from '@/lib/status-labels';
 function price(value: ServiceListing['price'], type?: string): string {
     if (type === 'NEGOTIABLE' || value == null)
         return 'السعر عند التواصل';
@@ -38,6 +39,13 @@ const ServiceRow = memo(function ServiceRow({ s }: { s: ServiceListing }) {
         <Text tone="ink" strong size={16}>{s.title}</Text>
         <Text tone="muted" numberOfLines={2}>{s.description}</Text>
         <Text tone="brand" strong>{price(s.price, s.pricingType)}</Text>
+        {s.durationEstimate || s.serviceLocation ? (
+          <Text tone="muted" size={12}>
+            {s.durationEstimate ? `المدة التقريبية: ${s.durationEstimate}` : ''}
+            {s.durationEstimate && s.serviceLocation ? ' · ' : ''}
+            {s.serviceLocation ? domainLabel('serviceLocation', s.serviceLocation, s.serviceLocation) : ''}
+          </Text>
+        ) : null}
       </View>
     </View></SectionCard></Pressable>;
 });
@@ -73,12 +81,13 @@ export default function ServiceProviderDetailScreen() {
       <Text tone="ink" strong size={20}>{provider.businessName || provider.sellerProfile?.displayName || 'مقدم خدمة'}</Text>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs }}>
         {provider.sellerProfile?.verified ? <Badge label="موثّق" tone="success" /> : undefined}
+        {provider.businessType ? <Badge label={provider.businessType === 'SMALL_BUSINESS' ? 'منشأة صغيرة' : 'فرد'} tone="muted" /> : undefined}
         <Badge label={serviceAvailabilityLabel(provider.availabilityStatus)} tone={provider.availabilityStatus === 'AVAILABLE' ? 'success' : provider.availabilityStatus === 'BUSY' ? 'accent' : 'muted'} />
       </View>
     </View>
   </View><Text style={{
             textAlign: 'right', color: colors.muted, lineHeight: 22
-        }}>{provider.description || 'لا يوجد وصف.'}</Text><RatingStars score={provider.sellerProfile?.averageRating} count={provider.sellerProfile?.totalRatings}/>{provider.sellerProfile?.id ? <Pressable accessibilityRole="link" onPress={() => pushOnce({
+        }}>{provider.description || 'لا يوجد وصف.'}</Text>{provider._count?.serviceListings != null ? <Text tone="muted" size={12}>عدد الخدمات المنشورة: {provider._count.serviceListings}</Text> : null}<RatingStars score={provider.sellerProfile?.averageRating} count={provider.sellerProfile?.totalRatings}/>{provider.sellerProfile?.id ? <Pressable accessibilityRole="link" onPress={() => pushOnce({
             pathname: '/service-reviews', params: { sellerProfileId: provider.sellerProfile?.id }
         })}><View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs }}><Text tone="brand" strong>قراءة التقييمات وإضافة تقييم</Text><AppIcon name="forward" size={15} color={colors.brand} /></View></Pressable> : null}<Text tone="muted">مناطق الخدمة: {provider.serviceAreaCities?.join('، ') || 'غير محددة'}</Text>{provider.contactPhone ? <><Text tone="ink">رقم التواصل: {provider.contactPhone}</Text><View style={{
             flexDirection: 'row', gap: spacing.sm
