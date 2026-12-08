@@ -296,7 +296,6 @@ export default function ServicesScreen() {
         ListHeaderComponent={
           <View style={styles.listHeader}>
             <Text style={styles.subtitle}>{categoryId ? 'تصفح الخدمات ضمن التصنيف المحدد' : 'اعثر على مقدم الخدمة المناسب'}</Text>
-            <SecondaryButton label="مقدمو الخدمة" onPress={() => pushOnce('/service-providers')} />
             <SearchBar
               value={query}
               onChangeText={setQuery}
@@ -305,6 +304,7 @@ export default function ServicesScreen() {
               placeholder="ابحث عن خدمة…"
               accessibilityLabel="ابحث عن خدمة"
             />
+            <SecondaryButton label="مقدمو الخدمة" onPress={() => pushOnce('/service-providers')} />
             <SecondaryButton
               label={filtersOpen ? 'إخفاء التصفية' : `تصفية وترتيب${activeFilterCount ? ` (${activeFilterCount})` : ''}`}
               onPress={() => setFiltersOpen((value) => !value)}

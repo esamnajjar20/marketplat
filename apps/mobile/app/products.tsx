@@ -181,6 +181,7 @@ export default function ProductsScreen() {
         ListHeaderComponent={
           <View style={styles.listHeader}>
             <Text style={styles.subtitle}>{subtitle}</Text>
+            {user && hasStore === true ? <PrimaryButton label="+ إضافة منتج" onPress={() => router.push('/product-editor')} /> : null}
             <SearchBar
               value={query}
               onChangeText={setQuery}
@@ -192,7 +193,6 @@ export default function ProductsScreen() {
             <View style={styles.actions}>
               <SecondaryButton label="المتاجر" onPress={() => router.push('/stores')} />
               {storeId ? <SecondaryButton label="العودة للمتجر" onPress={() => router.push({ pathname: '/stores/[id]', params: { id: storeId } })} /> : null}
-              {user && hasStore === true ? <PrimaryButton label="+ إضافة منتج" onPress={() => router.push('/product-editor')} /> : null}
             </View>
             {!storeId ? (
               <SecondaryButton
