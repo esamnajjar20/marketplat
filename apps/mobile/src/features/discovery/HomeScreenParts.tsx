@@ -12,7 +12,7 @@ import { CategoryIcon } from '@/components/CategoryIcon';
 import { fetchPublicCategories } from '@/features/categories/categories.api';
 import { useAsyncResource } from '@/hooks/useAsyncResource';
 
-import { Spinner, EmptyState, ErrorState, SectionHeader, SkeletonList } from '@/components/ui';
+import { Chip, Spinner, EmptyState, ErrorState, SectionHeader, SkeletonList } from '@/components/ui';
 
 import { DrawerMenuButton } from '@/components/MobileDrawer';
 
@@ -344,30 +344,9 @@ export const HomeAdsHeader = memo(function HomeAdsHeader({
         ) : null}
         <View style={styles.sortRow}>
           <Text style={styles.filterCaption}>الترتيب:</Text>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityState={{ selected: sortBy === 'createdAt' }}
-            onPress={() => { setSortBy('createdAt'); setSortOrder('desc'); }}
-            style={[styles.filterChip, sortBy === 'createdAt' && styles.filterChipSelected]}
-          >
-            <Text style={[styles.filterText, sortBy === 'createdAt' && styles.filterTextSelected]}>الأحدث</Text>
-          </Pressable>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityState={{ selected: sortBy === 'price' }}
-            onPress={() => { setSortBy('price'); setSortOrder('asc'); }}
-            style={[styles.filterChip, sortBy === 'price' && styles.filterChipSelected]}
-          >
-            <Text style={[styles.filterText, sortBy === 'price' && styles.filterTextSelected]}>الأقل سعرًا</Text>
-          </Pressable>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityState={{ selected: sortBy === 'views' }}
-            onPress={() => { setSortBy('views'); setSortOrder('desc'); }}
-            style={[styles.filterChip, sortBy === 'views' && styles.filterChipSelected]}
-          >
-            <Text style={[styles.filterText, sortBy === 'views' && styles.filterTextSelected]}>الأكثر مشاهدة</Text>
-          </Pressable>
+          <Chip label="الأحدث" selected={sortBy === 'createdAt'} onPress={() => { setSortBy('createdAt'); setSortOrder('desc'); }} />
+          <Chip label="الأقل سعرًا" selected={sortBy === 'price'} onPress={() => { setSortBy('price'); setSortOrder('asc'); }} />
+          <Chip label="الأكثر مشاهدة" selected={sortBy === 'views'} onPress={() => { setSortBy('views'); setSortOrder('desc'); }} />
         </View>
         <View style={styles.filterActions}>
           <Pressable
@@ -763,28 +742,6 @@ export const createThemeStyles = (colors: ColorPalette) => StyleSheet.create({
     color: colors.muted,
     fontSize: fontSizes[12],
     fontWeight: fontWeights.semibold,
-  },
-  filterChip: {
-    minHeight: sizes.chipHeight,
-    paddingHorizontal: spacing.md,
-    borderRadius: radius.pill,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  filterChipSelected: {
-    backgroundColor: colors.brandSoft,
-    borderColor: colors.brand,
-  },
-  filterText: {
-    color: colors.muted,
-    fontSize: fontSizes[12],
-    fontWeight: fontWeights.semibold,
-  },
-  filterTextSelected: {
-    color: colors.brandOnSoft,
   },
   filterActions: {
     flexDirection: 'row',
