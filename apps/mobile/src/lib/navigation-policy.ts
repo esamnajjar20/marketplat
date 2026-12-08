@@ -75,7 +75,7 @@ export const MAIN_TABS: ReadonlyArray<{
   { id: 'home', label: 'الرئيسية', path: '/', glyph: 'home', matches: ['/'] },
   { id: 'explore', label: 'استكشف', path: '/explore', glyph: 'search', matches: [
     '/explore', '/ads', '/profile/', '/categories', '/products', '/stores', '/services', '/requests', '/search',
-    '/stories', '/trending', '/suggestions', '/sellers-ranking', '/service-providers',
+    '/stories', '/trending', '/suggestions', '/sellers-ranking', '/service-providers', '/service-reviews',
     '/promoted', '/product-categories', '/store-collections-public', '/for-you', '/following-feed',
   ] },
   { id: 'add', label: 'إضافة', path: '/add', glyph: 'add', matches: ['/add'] },
@@ -85,7 +85,7 @@ export const MAIN_TABS: ReadonlyArray<{
     '/activity', '/saved-searches', '/followed-stores', '/offline-queue', '/blocked-users',
     '/storage', '/saved-offline', '/seller-orders', '/customers', '/debts', '/installments', '/sales-costs', '/sales-insights', '/appointments',
     '/service-requests', '/service-provider-profile', '/service-provider-analytics',
-    '/service-provider-hours', '/service-reviews', '/service-types', '/store-collections',
+    '/service-provider-hours', '/service-types', '/store-collections',
     '/store-hours', '/store-invites', '/store-promotions', '/store-team', '/store-settings', '/store/', '/my-reports',
     '/my-offers', '/my-sales', '/my-products', '/my-services', '/my-requests', '/my-stores',
   ] },

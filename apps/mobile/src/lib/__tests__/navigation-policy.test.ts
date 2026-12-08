@@ -25,6 +25,7 @@ describe('central navigation policy', () => {
     expect(getActiveMainTab('/profile')).toBe('account');
     expect(getActiveMainTab('/seller-dashboard')).toBe('account');
     expect(getActiveMainTab('/service-types')).toBe('account');
+    expect(getActiveMainTab('/service-reviews')).toBe('explore');
     expect(getActiveMainTab('/following')).toBe('account');
     expect(getActiveMainTab('/store/main/stats')).toBe('account');
     expect(getActiveMainTab('/store-settings')).toBe('account');
