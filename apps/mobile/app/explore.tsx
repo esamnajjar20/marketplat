@@ -6,7 +6,7 @@ import { useMemo } from 'react';
 
 import { pushOnce } from '@/lib/navigation';
 import { toAppHref } from '@/lib/typed-navigation';
-import { PageShell } from '@/components/ui';
+import { PageShell, SectionHeader } from '@/components/ui';
 import { AppIcon, type GlyphName } from '@/components/Icons';
 import { AppImage } from '@/components/AppImage';
 import { elevation, fontSizes, fontWeights, radius, spacing, typography } from '@/theme/tokens';
@@ -61,12 +61,7 @@ function ExploreTrendingStrip() {
   if (rows.length === 0) return null;
   return (
     <View style={{ gap: spacing.sm }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-        <Text style={{ color: colors.ink, ...typography.bodyStrong }}>الرائج الآن</Text>
-        <Pressable accessibilityRole="button" accessibilityLabel="عرض كل الرائج" onPress={() => pushOnce(toAppHref('/trending'))}>
-          <Text style={{ color: colors.brand, ...typography.caption, fontWeight: fontWeights.bold }}>عرض الكل</Text>
-        </Pressable>
-      </View>
+      <SectionHeader title="الرائج الآن" actionLabel="عرض الكل" onAction={() => pushOnce(toAppHref('/trending'))} />
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: spacing.md, paddingHorizontal: 2, paddingVertical: spacing.xs }}>
         {rows.map(({ item, kind }) => {
           const title = item.title || item.name || 'عنصر في MarketPlat';

@@ -287,7 +287,7 @@ export const HomeAdsHeader = memo(function HomeAdsHeader({
     <View style={styles.adsHeaderBlock}>
       <View style={styles.adsHeaderRow}>
         <View style={styles.adsHeaderText}>
-          <SectionHeader title="أحدث الإعلانات" subtitle="من السوق المحلي" />
+          <SectionHeader title="أحدث الإعلانات" subtitle="من السوق المحلي" actionLabel="عرض الكل" onAction={() => pushOnce('/ads')} />
         </View>
         <View style={styles.sectionActions}>
           <Pressable
@@ -298,13 +298,6 @@ export const HomeAdsHeader = memo(function HomeAdsHeader({
         >
           <Text style={styles.link}>{showFilters ? 'إخفاء الفلاتر' : 'فلاتر'}</Text>
         </Pressable>
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => pushOnce('/ads')}
-            style={({ pressed }) => [styles.filterToggle, pressed && styles.pressed]}
-          >
-            <Text style={styles.link}>عرض الكل</Text>
-          </Pressable>
         </View>
       </View>
     {showFilters ? (
