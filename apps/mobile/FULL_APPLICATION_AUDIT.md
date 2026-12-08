@@ -1,0 +1,211 @@
+# FULL_APPLICATION_AUDIT
+
+Persistent progress record for the full application walkthrough (apps/mobile). Updated per batch.
+
+## Environment limits (stated up front)
+
+- No Android emulator, iOS simulator or physical device. Visual and interaction checks use the **web build of apps/mobile (React Native Web) in headless Chrome at 412px, RTL**. This is the same JS code, not the native binary: native-only behavior (safe areas, status bar, native keyboard, haptics, file/camera pickers, Android/iOS builds, FPS/UI-thread metrics) is **BLOCKED** unless noted.
+- Real public API (read-only, no writes) for public screens. Logged-in, seller, checkout and write flows run only against the **mock harness** (mock auth + stubbed responses), and no production accounts are used. Anything that needs real data in those states is marked accordingly.
+- Status vocabulary: NOT_STARTED, CODE_INSPECTED, VISUALLY_INSPECTED, INTERACTION_TESTED, ISSUES_FOUND, FIXED, REGRESSION_TESTED, VERIFIED, BLOCKED. VERIFIED requires code + visual + interaction + retest. Nothing is VERIFIED yet.
+
+## Screen inventory (auto-generated from app/ routes; 106 route files)
+
+Source: expo-router file routes under apps/mobile/app. Columns "components" and "api calls" are static import scans (not hand verification). Layout/registration is in app/_layout.tsx (not yet inspected, see Open items).
+
+| # | route | file | lines | access (static guess) | states referenced in code | status | notes |
+|---|---|---|---|---|---|---|---|
+| 1 | `/account` | `app/account.tsx` | 463 | auth | loading, error | NOT_STARTED |  |
+| 2 | `/activity` | `app/activity.tsx` | 160 | auth | loading, error, empty | NOT_STARTED |  |
+| 3 | `/ad-editor` | `app/ad-editor.tsx` | 535 | auth | loading, error, empty | NOT_STARTED |  |
+| 4 | `/add` | `app/add.tsx` | 114 | auth | error | NOT_STARTED |  |
+| 5 | `/ads` | `app/ads.tsx` | 253 | public? | loading, error, empty | VISUALLY_INSPECTED | web build 412px, real public API; scroll to bottom, no console/API errors (batch 0, playwright-core+chrome). Code not inspected. |
+| 6 | `/ads/[id]` | `app/ads/[id].tsx` | 432 | auth | loading, error, empty | NOT_STARTED |  |
+| 7 | `/appointment-create` | `app/appointment-create.tsx` | 263 | auth | loading, error, empty | NOT_STARTED |  |
+| 8 | `/appointments` | `app/appointments.tsx` | 145 | auth | loading, error, empty | NOT_STARTED |  |
+| 9 | `/blocked-users` | `app/blocked-users.tsx` | 138 | auth | loading, error | NOT_STARTED |  |
+| 10 | `/categories` | `app/categories.tsx` | 138 | public? | loading, error, empty | VISUALLY_INSPECTED | web build 412px, real public API; scroll to bottom, no console/API errors (batch 0, playwright-core+chrome). Code not inspected. |
+| 11 | `/categories/[id]` | `app/categories/[id].tsx` | 65 | public? | loading, error | NOT_STARTED |  |
+| 12 | `/collections/[id]` | `app/collections/[id].tsx` | 96 | public? | loading, error, empty | NOT_STARTED |  |
+| 13 | `/complete-profile` | `app/complete-profile.tsx` | 64 | auth | loading, error | NOT_STARTED |  |
+| 14 | `/customers` | `app/customers.tsx` | 316 | auth | loading, error, empty | NOT_STARTED |  |
+| 15 | `/debts` | `app/debts.tsx` | 181 | auth | loading, error, empty | NOT_STARTED |  |
+| 16 | `/delete-account` | `app/delete-account.tsx` | 93 | auth | error | NOT_STARTED |  |
+| 17 | `/explore` | `app/explore.tsx` | 143 | public? | error, empty | VISUALLY_INSPECTED | web build 412px, real public API; scroll to bottom, no console/API errors (batch 0, playwright-core+chrome). Code not inspected. |
+| 18 | `/favorites` | `app/favorites.tsx` | 435 | auth | loading, error, empty | NOT_STARTED |  |
+| 19 | `/followed-stores` | `app/followed-stores.tsx` | 133 | auth | loading, error, empty | NOT_STARTED |  |
+| 20 | `/following-feed` | `app/following-feed.tsx` | 106 | auth | loading, error, empty | NOT_STARTED |  |
+| 21 | `/following` | `app/following.tsx` | 72 | auth | loading, error, empty | NOT_STARTED |  |
+| 22 | `/for-you` | `app/for-you.tsx` | 7 | public? | - | NOT_STARTED |  |
+| 23 | `/forgot-password` | `app/forgot-password.tsx` | 30 | public? | error | NOT_STARTED |  |
+| 24 | `/` | `app/index.tsx` | 281 | auth | loading, error | VISUALLY_INSPECTED | first viewport only, real public API, 412px web build (2026-12-08). Not scrolled to bottom, no interaction, code not reviewed. |
+| 25 | `/installments` | `app/installments.tsx` | 240 | auth | loading, error, empty | NOT_STARTED |  |
+| 26 | `/login` | `app/login.tsx` | 361 | public? | error | VISUALLY_INSPECTED | first viewport only, real public API, 412px web build (2026-12-08). Not scrolled to bottom, no interaction, code not reviewed. |
+| 27 | `/messages` | `app/messages.tsx` | 382 | auth | loading, error, empty | NOT_STARTED |  |
+| 28 | `/messages/[id]` | `app/messages/[id].tsx` | 629 | auth | loading, error, empty | NOT_STARTED |  |
+| 29 | `/my-ads` | `app/my-ads.tsx` | 427 | auth | loading, error, empty | NOT_STARTED |  |
+| 30 | `/my-offers` | `app/my-offers.tsx` | 73 | auth | loading, error, empty | NOT_STARTED |  |
+| 31 | `/my-products` | `app/my-products.tsx` | 143 | auth | loading, error, empty | NOT_STARTED |  |
+| 32 | `/my-reports` | `app/my-reports.tsx` | 76 | auth | loading, error, empty | NOT_STARTED |  |
+| 33 | `/my-requests` | `app/my-requests.tsx` | 78 | auth | loading, error, empty | NOT_STARTED |  |
+| 34 | `/my-sales` | `app/my-sales.tsx` | 276 | auth | loading, error, empty | NOT_STARTED |  |
+| 35 | `/my-services` | `app/my-services.tsx` | 133 | auth | loading, error, empty | NOT_STARTED |  |
+| 36 | `/my-store-analytics` | `app/my-store-analytics.tsx` | 156 | auth | loading, error, empty | NOT_STARTED |  |
+| 37 | `/my-store` | `app/my-store.tsx` | 221 | auth | loading, error, empty | NOT_STARTED |  |
+| 38 | `/my-stores` | `app/my-stores.tsx` | 63 | auth | loading, error, empty | NOT_STARTED |  |
+| 39 | `/notifications` | `app/notifications.tsx` | 344 | auth | loading, error, empty | NOT_STARTED |  |
+| 40 | `/offline-queue` | `app/offline-queue.tsx` | 545 | auth | loading, error, empty | NOT_STARTED |  |
+| 41 | `/order-checkout` | `app/order-checkout.tsx` | 195 | auth | loading, error | NOT_STARTED |  |
+| 42 | `/order-confirmation` | `app/order-confirmation.tsx` | 67 | public? | - | NOT_STARTED |  |
+| 43 | `/orders` | `app/orders.tsx` | 192 | auth | loading, error, empty | NOT_STARTED |  |
+| 44 | `/orders/[id]` | `app/orders/[id].tsx` | 288 | auth | loading, error | NOT_STARTED |  |
+| 45 | `/product-categories` | `app/product-categories.tsx` | 38 | public? | loading, error, empty | NOT_STARTED |  |
+| 46 | `/product-editor` | `app/product-editor.tsx` | 371 | auth | loading, error, empty | NOT_STARTED |  |
+| 47 | `/products` | `app/products.tsx` | 284 | auth | loading, error, empty | INTERACTION_TESTED | typed search, toggled filter panel, scrolled; real API; code not inspected so not VERIFIED |
+| 48 | `/products/[id]` | `app/products/[id].tsx` | 270 | auth | loading, error, empty | NOT_STARTED |  |
+| 49 | `/profile` | `app/profile.tsx` | 174 | auth | loading, error | NOT_STARTED |  |
+| 50 | `/profile/[id]` | `app/profile/[id].tsx` | 409 | auth | loading, error, empty | NOT_STARTED |  |
+| 51 | `/profile/[id]/followers` | `app/profile/[id]/followers.tsx` | 77 | public? | loading, error, empty | NOT_STARTED |  |
+| 52 | `/profile/[id]/following` | `app/profile/[id]/following.tsx` | 80 | public? | loading, error, empty | NOT_STARTED |  |
+| 53 | `/promoted` | `app/promoted.tsx` | 93 | public? | loading, error, empty | NOT_STARTED |  |
+| 54 | `/register` | `app/register.tsx` | 302 | public? | error | NOT_STARTED |  |
+| 55 | `/report/[targetType]/[targetId]` | `app/report/[targetType]/[targetId].tsx` | 72 | auth | error | NOT_STARTED |  |
+| 56 | `/request-create` | `app/request-create.tsx` | 155 | auth | error, empty | NOT_STARTED |  |
+| 57 | `/requests` | `app/requests.tsx` | 168 | public? | loading, error, empty | NOT_STARTED |  |
+| 58 | `/requests/[id]` | `app/requests/[id].tsx` | 250 | auth | loading, error, empty | NOT_STARTED |  |
+| 59 | `/reset-password` | `app/reset-password.tsx` | 47 | public? | error | NOT_STARTED |  |
+| 60 | `/sale-create` | `app/sale-create.tsx` | 337 | auth | error, empty | NOT_STARTED |  |
+| 61 | `/sales-costs` | `app/sales-costs.tsx` | 287 | auth | loading, error, empty | NOT_STARTED |  |
+| 62 | `/sales-insights` | `app/sales-insights.tsx` | 238 | auth | loading, error, empty | NOT_STARTED |  |
+| 63 | `/sales/[id]` | `app/sales/[id].tsx` | 234 | auth | loading, error | NOT_STARTED |  |
+| 64 | `/sales/[id]/receipt` | `app/sales/[id]/receipt.tsx` | 93 | auth | loading, error | NOT_STARTED |  |
+| 65 | `/saved-offline` | `app/saved-offline.tsx` | 75 | public? | loading, error, empty | NOT_STARTED |  |
+| 66 | `/saved-payments` | `app/saved-payments.tsx` | 207 | auth | loading, error, empty | NOT_STARTED |  |
+| 67 | `/saved-searches` | `app/saved-searches.tsx` | 295 | auth | loading, error, empty | NOT_STARTED |  |
+| 68 | `/search` | `app/search.tsx` | 1083 | public? | loading, error, empty | INTERACTION_TESTED | typed query "منتج", pressed search: 2 results (product+store) rendered; code not inspected |
+| 69 | `/security` | `app/security.tsx` | 24 | public? | - | NOT_STARTED |  |
+| 70 | `/seller-dashboard` | `app/seller-dashboard.tsx` | 120 | auth | loading, error, empty | NOT_STARTED |  |
+| 71 | `/seller-orders` | `app/seller-orders.tsx` | 187 | auth | loading, error, empty | NOT_STARTED |  |
+| 72 | `/seller-profile` | `app/seller-profile.tsx` | 87 | auth | loading, error | NOT_STARTED |  |
+| 73 | `/sellers-ranking` | `app/sellers-ranking.tsx` | 93 | public? | loading, error, empty | NOT_STARTED |  |
+| 74 | `/service-editor` | `app/service-editor.tsx` | 247 | auth | loading, error, empty | NOT_STARTED |  |
+| 75 | `/service-images` | `app/service-images.tsx` | 119 | auth | loading, error, empty | NOT_STARTED |  |
+| 76 | `/service-provider-analytics` | `app/service-provider-analytics.tsx` | 58 | auth | loading, error, empty | NOT_STARTED |  |
+| 77 | `/service-provider-hours` | `app/service-provider-hours.tsx` | 83 | auth | loading, error, empty | NOT_STARTED |  |
+| 78 | `/service-provider-profile` | `app/service-provider-profile.tsx` | 143 | auth | loading, error, empty | NOT_STARTED |  |
+| 79 | `/service-providers` | `app/service-providers.tsx` | 121 | public? | loading, error, empty | NOT_STARTED |  |
+| 80 | `/service-providers/[id]` | `app/service-providers/[id].tsx` | 110 | public? | loading, error, empty | NOT_STARTED |  |
+| 81 | `/service-requests` | `app/service-requests.tsx` | 275 | auth | loading, error, empty | NOT_STARTED |  |
+| 82 | `/service-requests/[id]` | `app/service-requests/[id].tsx` | 209 | auth | loading, error | NOT_STARTED |  |
+| 83 | `/service-reviews` | `app/service-reviews.tsx` | 92 | auth | loading, error, empty | NOT_STARTED |  |
+| 84 | `/service-types` | `app/service-types.tsx` | 203 | auth | loading, error, empty | NOT_STARTED |  |
+| 85 | `/services` | `app/services.tsx` | 450 | public? | loading, error, empty | VISUALLY_INSPECTED | web build 412px, real public API; scroll to bottom, no console/API errors (batch 0, playwright-core+chrome). Code not inspected. |
+| 86 | `/services/[id]` | `app/services/[id].tsx` | 253 | auth | loading, error, empty | NOT_STARTED |  |
+| 87 | `/sessions` | `app/sessions.tsx` | 145 | auth | loading, error, empty | NOT_STARTED |  |
+| 88 | `/settings` | `app/settings.tsx` | 233 | auth | loading, error | NOT_STARTED |  |
+| 89 | `/shared` | `app/shared.tsx` | 57 | public? | loading, empty | NOT_STARTED |  |
+| 90 | `/storage` | `app/storage.tsx` | 149 | auth | loading, error, empty | NOT_STARTED |  |
+| 91 | `/store-collections-public` | `app/store-collections-public.tsx` | 54 | public? | loading, error | NOT_STARTED |  |
+| 92 | `/store-collections` | `app/store-collections.tsx` | 186 | auth | loading, error, empty | NOT_STARTED |  |
+| 93 | `/store-hours` | `app/store-hours.tsx` | 83 | auth | loading, error, empty | NOT_STARTED |  |
+| 94 | `/store-invites` | `app/store-invites.tsx` | 114 | auth | loading, error, empty | NOT_STARTED |  |
+| 95 | `/store-promotions` | `app/store-promotions.tsx` | 214 | auth | loading, error, empty | NOT_STARTED |  |
+| 96 | `/store-settings` | `app/store-settings.tsx` | 88 | auth | loading, error | NOT_STARTED |  |
+| 97 | `/store-team` | `app/store-team.tsx` | 168 | auth | loading, error, empty | NOT_STARTED |  |
+| 98 | `/store/[slug]/stats` | `app/store/[slug]/stats.tsx` | 62 | public? | loading, error, empty | NOT_STARTED |  |
+| 99 | `/stores` | `app/stores.tsx` | 148 | public? | loading, error, empty | VISUALLY_INSPECTED | web build 412px, real public API; scroll to bottom, no console/API errors (batch 0, playwright-core+chrome). Code not inspected. |
+| 100 | `/stores/[id]` | `app/stores/[id].tsx` | 500 | auth | loading, error, empty | NOT_STARTED |  |
+| 101 | `/stories` | `app/stories.tsx` | 217 | auth | loading, error, empty | NOT_STARTED |  |
+| 102 | `/stories/[id]` | `app/stories/[id].tsx` | 225 | auth | loading, error | NOT_STARTED |  |
+| 103 | `/story-create` | `app/story-create.tsx` | 82 | auth | error | NOT_STARTED |  |
+| 104 | `/suggestions` | `app/suggestions.tsx` | 6 | public? | - | NOT_STARTED |  |
+| 105 | `/trending` | `app/trending.tsx` | 6 | public? | - | NOT_STARTED |  |
+| 106 | `/verify-email` | `app/verify-email.tsx` | 60 | auth | error | NOT_STARTED |  |
+
+Dynamic-route screens with real-data first-viewport shots taken but not otherwise inspected: `/products/[id]` (a real product), `/stores/[id]` (a real store). Their rows stay NOT_STARTED until code and interaction checks exist.
+
+## Shared components (44 files in src/components)
+
+| component file | files referencing its name | status |
+|---|---|---|
+| `src/components/AccessiblePressable.tsx` | 91 | NOT_STARTED |
+| `src/components/ActionSheet.tsx` | 2 | NOT_STARTED |
+| `src/components/AppImage.tsx` | 42 | NOT_STARTED |
+| `src/components/BottomNavigation.tsx` | 2 | NOT_STARTED |
+| `src/components/CategoryIcon.tsx` | 2 | NOT_STARTED |
+| `src/components/ConfirmHost.tsx` | 1 | NOT_STARTED |
+| `src/components/DeferredMount.tsx` | 1 | NOT_STARTED |
+| `src/components/Icons.tsx` | 50 | NOT_STARTED |
+| `src/components/MarketCards.tsx` | 6 | NOT_STARTED |
+| `src/components/MobileDrawer.tsx` | 3 | NOT_STARTED |
+| `src/components/MobileUI.tsx` | 0 | NOT_STARTED |
+| `src/components/OfflineCacheNotice.tsx` | 1 | NOT_STARTED |
+| `src/components/ToastHost.tsx` | 1 | NOT_STARTED |
+| `src/components/navigation/WorkspaceTabs.tsx` | 1 | NOT_STARTED |
+| `src/components/ui/AccountSecuritySection.tsx` | 1 | NOT_STARTED |
+| `src/components/ui/AppFlashList.tsx` | 37 | NOT_STARTED |
+| `src/components/ui/AppHeader.tsx` | 21 | NOT_STARTED |
+| `src/components/ui/AppText.tsx` | 135 | NOT_STARTED |
+| `src/components/ui/Avatar.tsx` | 15 | NOT_STARTED |
+| `src/components/ui/BrandRefreshControl.tsx` | 50 | NOT_STARTED |
+| `src/components/ui/Button.tsx` | 104 | NOT_STARTED |
+| `src/components/ui/DatePickerField.tsx` | 1 | NOT_STARTED |
+| `src/components/ui/DetailScaffold.tsx` | 5 | NOT_STARTED |
+| `src/components/ui/FavoriteButton.tsx` | 3 | NOT_STARTED |
+| `src/components/ui/Feedback.tsx` | 2 | NOT_STARTED |
+| `src/components/ui/Field.tsx` | 47 | NOT_STARTED |
+| `src/components/ui/FilterChip.tsx` | 3 | NOT_STARTED |
+| `src/components/ui/IconButton.tsx` | 0 | NOT_STARTED |
+| `src/components/ui/ListSeparator.tsx` | 31 | NOT_STARTED |
+| `src/components/ui/ListStates.tsx` | 0 | NOT_STARTED |
+| `src/components/ui/MediaGallery.tsx` | 5 | NOT_STARTED |
+| `src/components/ui/PageList.tsx` | 9 | NOT_STARTED |
+| `src/components/ui/PageShell.tsx` | 73 | NOT_STARTED |
+| `src/components/ui/ProductAttributeList.tsx` | 1 | NOT_STARTED |
+| `src/components/ui/ProductCard.tsx` | 2 | NOT_STARTED |
+| `src/components/ui/RatingStars.tsx` | 8 | NOT_STARTED |
+| `src/components/ui/SaveOfflineButton.tsx` | 3 | NOT_STARTED |
+| `src/components/ui/ScreenFrame.tsx` | 24 | NOT_STARTED |
+| `src/components/ui/SearchBar.tsx` | 11 | NOT_STARTED |
+| `src/components/ui/Section.tsx` | 85 | NOT_STARTED |
+| `src/components/ui/ServiceRequestTimeline.tsx` | 1 | NOT_STARTED |
+| `src/components/ui/ShareButton.tsx` | 6 | NOT_STARTED |
+| `src/components/ui/Spinner.tsx` | 23 | NOT_STARTED |
+| `src/components/ui/StoryAvatar.tsx` | 2 | NOT_STARTED |
+
+## Feature modules (src/features)
+
+Listed for the code phase; none inspected yet.
+
+- `src/features/account` (7 files)
+- `src/features/ads` (13 files)
+- `src/features/appointments` (3 files)
+- `src/features/auth` (12 files)
+- `src/features/categories` (1 files)
+- `src/features/commerce` (5 files)
+- `src/features/discovery` (11 files)
+- `src/features/hours` (3 files)
+- `src/features/media` (1 files)
+- `src/features/messaging` (14 files)
+- `src/features/notifications` (5 files)
+- `src/features/requests` (1 files)
+- `src/features/sales` (4 files)
+- `src/features/services` (5 files)
+- `src/features/settings` (6 files)
+- `src/features/sharing` (4 files)
+- `src/features/stories` (1 files)
+
+## Open items / to discover
+
+- app/_layout.tsx and navigation components (tabs, drawer, deep links in app.json/app.config) not yet read: dynamically registered screens and deep links still to be enumerated.
+- Android/iOS native configuration, assets, tests: not inspected.
+- Performance measurement (FPS, memory, startup) cannot be done without a device; only web-level request counts/payload sizes can be measured.
+
+## Batch log
+
+- Batch 0 (2026-12-08): inventory created. Zero screens code-inspected, zero interaction-tested.
+
+## Batch 0 findings (browser-driven, real public API, 412px)
+- Interaction harness works: node playwright-core + system Chrome with real click/fill/scroll. Evidence: /downloads/audit1 (not committed).
+- /products: back arrow shown on a bottom-tab root screen; "المتاجر" and "إخفاء التصفية" render as full-width heavy buttons; hint text and chips are cramped. Candidate ISSUES_FOUND, not yet root-caused.
+- /search: works for a real query; counter says "2 نتيجة" correctly.
+- Zero screens are VERIFIED. Native-only behavior, builds and device performance stay BLOCKED (no emulator).
