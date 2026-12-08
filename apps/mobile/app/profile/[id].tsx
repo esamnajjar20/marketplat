@@ -325,7 +325,14 @@ export default function PublicProfileScreen() {
         <View style={{ alignItems: 'center', gap: spacing.md, paddingVertical: spacing.sm }}>
           <Avatar uri={profile.avatarUrl} name={profile.name} size="hero" />
           <Text style={{ fontSize: fontSizes[22], fontWeight: fontWeights.bold, color: colors.ink, textAlign: 'center' }}>{profile.name || 'مستخدم'}</Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs }}>
+            {sellerProfile?.verified ? <Badge label="موثّق" tone="brand" /> : null}
+            {sellerProfile && (sellerProfile.totalRatings ?? 0) > 0 && typeof sellerProfile.averageRating === 'number' ? (
+              <Text style={{ color: colors.muted }}>★ {sellerProfile.averageRating.toFixed(1)} ({sellerProfile.totalRatings})</Text>
+            ) : null}
+          </View>
           {profile.city ? <Text style={{ color: colors.muted }}>{profile.city}</Text> : null}
+          {profile.createdAt ? <Text style={{ color: colors.muted, fontSize: fontSizes[13] }}>انضم في {formatSafeDate(profile.createdAt, 'date', '—')}</Text> : null}
           {profile.bio ? <Text style={{ color: colors.ink, textAlign: 'center', lineHeight: 22 }}>{profile.bio}</Text> : null}
           <Text style={{ color: colors.muted }}>الإعلانات النشطة: {profile._count?.ads ?? ads.length}</Text>
           <View style={{ flexDirection: 'row', gap: spacing.xl, paddingVertical: spacing.sm }}>
