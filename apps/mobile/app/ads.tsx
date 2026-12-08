@@ -1,5 +1,6 @@
 import { useAppTheme } from '@/theme/ThemeProvider';
 import { formatMoney } from '@/lib/formatters';
+import { formatRelativeTime } from '@/lib/date-format';
 import { AppImage } from '@/components/AppImage';
 import { AppText as Text } from '@/components/ui/AppText';
 import { AccessiblePressable as Pressable } from '@/components/AccessiblePressable';
@@ -71,6 +72,15 @@ const AdRow = memo(function AdRow({ ad, onOpen }: { ad: AdListItem; onOpen: (id:
               <Text tone="brand" size={11}>{conditionLabel(ad.condition)}</Text>
             </View>
           ) : null}
+          {ad.isFeatured ? (
+            <View style={{ backgroundColor: colors.accentSoft, borderRadius: 999, paddingHorizontal: spacing.sm, paddingVertical: 2 }}>
+              <Text style={{ color: colors.accent, fontSize: fontSizes[11], fontWeight: fontWeights.bold }}>مميز</Text>
+            </View>
+          ) : null}
+        </View>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
+          {ad.isNegotiable ? <Text tone="muted" size={11}>قابل للتفاوض</Text> : null}
+          {ad.createdAt ? <Text tone="muted" size={11}>{formatRelativeTime(ad.createdAt)}</Text> : null}
         </View>
       </View>
     </Pressable>
