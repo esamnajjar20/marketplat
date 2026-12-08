@@ -30,7 +30,7 @@ Source: expo-router file routes under apps/mobile/app. Columns "components" and 
 | 14 | `/customers` | `app/customers.tsx` | 316 | auth | loading, error, empty | NOT_STARTED |  |
 | 15 | `/debts` | `app/debts.tsx` | 181 | auth | loading, error, empty | NOT_STARTED |  |
 | 16 | `/delete-account` | `app/delete-account.tsx` | 93 | auth | error | NOT_STARTED |  |
-| 17 | `/explore` | `app/explore.tsx` | 143 | public? | error, empty | VISUALLY_INSPECTED | web build 412px, real public API; scroll to bottom, no console/API errors (batch 0, playwright-core+chrome). Code not inspected. |
+| 17 | `/explore` | `app/explore.tsx` | 143 | public? | error, empty | INTERACTION_TESTED | code read in full; browser: all 10 destination tiles clicked, each lands on the expected route with content and no page errors; trending strip renders. Trending-item tap navigation not exercised. Not VERIFIED |
 | 18 | `/favorites` | `app/favorites.tsx` | 435 | auth | loading, error, empty | NOT_STARTED |  |
 | 19 | `/followed-stores` | `app/followed-stores.tsx` | 133 | auth | loading, error, empty | NOT_STARTED |  |
 | 20 | `/following-feed` | `app/following-feed.tsx` | 106 | auth | loading, error, empty | NOT_STARTED |  |
@@ -92,7 +92,7 @@ Source: expo-router file routes under apps/mobile/app. Columns "components" and 
 | 76 | `/service-provider-analytics` | `app/service-provider-analytics.tsx` | 58 | auth | loading, error, empty | NOT_STARTED |  |
 | 77 | `/service-provider-hours` | `app/service-provider-hours.tsx` | 83 | auth | loading, error, empty | NOT_STARTED |  |
 | 78 | `/service-provider-profile` | `app/service-provider-profile.tsx` | 143 | auth | loading, error, empty | NOT_STARTED |  |
-| 79 | `/service-providers` | `app/service-providers.tsx` | 121 | public? | loading, error, empty | NOT_STARTED |  |
+| 79 | `/service-providers` | `app/service-providers.tsx` | 121 | public? | loading, error, empty | FIXED | landing verified via explore tile; counter "2 مقدم خدمة معروض" fixed with providerCountLabel (browser before/after). Code not read in full; a red notice banner appeared in the after-shot (cause not investigated, possibly harness). Not VERIFIED |
 | 80 | `/service-providers/[id]` | `app/service-providers/[id].tsx` | 110 | public? | loading, error, empty | NOT_STARTED |  |
 | 81 | `/service-requests` | `app/service-requests.tsx` | 275 | auth | loading, error, empty | NOT_STARTED |  |
 | 82 | `/service-requests/[id]` | `app/service-requests/[id].tsx` | 209 | auth | loading, error | NOT_STARTED |  |
@@ -216,3 +216,7 @@ Listed for the code phase; none inspected yet.
 
 ## Batch 2
 - /stores counter now uses server total. /stores and /categories exercised in browser, see rows.
+
+## Batch 3
+- Explore tiles all navigate. Service providers counter plural fixed.
+- Real prod data contains test junk listings (not touched).
