@@ -17,6 +17,7 @@ import {
 import { Field, Notice, PageShell, PrimaryButton, SectionCard } from '@/components/ui';
 import { spacing, fontWeights, radius } from '@/theme/tokens';
 import { normalizeNumericInput } from '@/lib/normalize-numeric-input';
+import { formatRelativeTime } from '@/lib/date-format';
 import type { AdCondition } from '@marketplat/contracts';
 import { fetchPublicCategories, flattenPublicCategories } from '@/features/categories/categories.api';
 import { fetchProductCategories } from '@/features/commerce/commerce.api';
@@ -264,6 +265,7 @@ export default function SavedSearchesScreen() {
           renderItem={({ item: i }) => (
             <SectionCard>
               <Text tone="ink" strong>{i.label}</Text>
+              {i.createdAt ? <Text tone="muted" size={12}>حُفظ {formatRelativeTime(i.createdAt)}</Text> : null}
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs }}>
                 {savedSearchFilterLabels(i, categoryLabels).map((filterLabel) => (
                   <View key={filterLabel} style={{ borderRadius: radius.pill, paddingHorizontal: spacing.sm, paddingVertical: spacing.xs, backgroundColor: colors.surfaceSecondary, borderWidth: 1, borderColor: colors.borderSubtle }}>
