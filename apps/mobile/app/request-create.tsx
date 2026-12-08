@@ -7,8 +7,7 @@ import { router } from 'expo-router';
 import { useAppTheme } from '@/theme/ThemeProvider';
 import { AppImage } from '@/components/AppImage';
 import { AppText as Text } from '@/components/ui/AppText';
-import { AccessiblePressable as Pressable } from '@/components/AccessiblePressable';
-import { Field, Notice, PageShell, PrimaryButton } from '@/components/ui';
+import { Chip, Field, Notice, PageShell, PrimaryButton } from '@/components/ui';
 import { pushOnce } from '@/lib/navigation';
 import { useAuthSession, useAuthUser } from '@/features/auth/AuthContext';
 import { ApiError } from '@/api/client';
@@ -19,7 +18,7 @@ import { enqueueMarketplaceRequest } from '@/storage/outbox-manager';
 import { persistSelectedAdImage } from '@/storage/persist-ad-image';
 import { saveEntityFormDraft, loadEntityFormDraft, clearEntityFormDraft } from '@/storage/entity-form-draft-store';
 import { showToast } from '@/lib/toast';
-import { fontWeights, spacing, radius, sizes } from '@/theme/tokens';
+import { spacing, radius } from '@/theme/tokens';
 
 type Kind = 'SERVICE' | 'PRODUCT' | 'RENTAL';
 type LocalImage = RequestImageUpload & { sizeBytes: number };
@@ -139,17 +138,16 @@ export default function RequestCreateScreen() {
     finally { setBusy(false); }
   };
 
-  const chipStyle = (active: boolean) => ({ minHeight: sizes.touchTarget, justifyContent: 'center' as const, paddingHorizontal: spacing.lg, paddingVertical: spacing.md, borderRadius: radius.control, backgroundColor: active ? colors.brandSoft : colors.surface, borderWidth: 1, borderColor: active ? colors.brand : colors.border });
   return <PageShell title="إنشاء طلب">
-    <View style={{ flexDirection: 'row', gap: spacing.sm }}>{([['SERVICE', 'خدمة'], ['PRODUCT', 'منتج'], ['RENTAL', 'تأجير']] as [Kind, string][]).map(([value, label]) => <Pressable accessibilityRole="button" key={value} accessibilityState={{ selected: type === value }} onPress={() => { setType(value); setCategoryId(''); }} style={{ flex: 1, ...chipStyle(type === value) }}><Text style={{ textAlign: 'center', color: type === value ? colors.brand : colors.ink, fontWeight: fontWeights.bold }}>{label}</Text></Pressable>)}</View>
-    <Text tone="ink" strong>التصنيف</Text><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>{categories.map(category => <Pressable accessibilityRole="button" key={category.id} accessibilityState={{ selected: categoryId === category.id }} onPress={() => setCategoryId(category.id)} style={chipStyle(categoryId === category.id)}><Text style={{ color: colors.ink }}>{category.name}</Text></Pressable>)}</View>
+    <View style={{ flexDirection: 'row', gap: spacing.sm }}>{([['SERVICE', 'خدمة'], ['PRODUCT', 'منتج'], ['RENTAL', 'تأجير']] as [Kind, string][]).map(([value, label]) => <Chip key={value} label={label} selected={type === value} onPress={() => { setType(value); setCategoryId(''); }} />)}</View>
+    <Text tone="ink" strong>التصنيف</Text><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>{categories.map(category => <Chip key={category.id} label={category.name} selected={categoryId === category.id} onPress={() => setCategoryId(category.id)} />)}</View>
     {!catLoading && categories.length === 0 ? <Notice tone="muted">لا توجد تصنيفات متاحة لهذا النوع أو تعذر تحميلها.</Notice> : null}
     <Field label="عنوان الطلب" value={title} onChangeText={setTitle} placeholder="مثال: أحتاج إلى إصلاح مكيف" maxLength={150} />
     <Field label="وصف الطلب" value={description} onChangeText={setDescription} multiline maxLength={1000} placeholder="اشرح المطلوب والمواصفات والموعد المتوقع…" />
     <Field label="المدينة (اختياري)" value={city} onChangeText={setCity} placeholder="المدينة" />
     <View style={{ flexDirection: 'row', gap: spacing.md }}><View style={{ flex: 1 }}><Field label="أقل ميزانية (شيكل)" value={min} onChangeText={value => setMin(normalizeNumericInput(value))} keyboardType="numeric" placeholder="اختياري" /></View><View style={{ flex: 1 }}><Field label="أعلى ميزانية (شيكل)" value={max} onChangeText={value => setMax(normalizeNumericInput(value))} keyboardType="numeric" placeholder="اختياري" /></View></View>
-    <Text tone="ink" strong>مدة ظهور الطلب</Text><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>{[7, 14, 30, 60].map(days => <Pressable accessibilityRole="button" key={days} accessibilityState={{ selected: expiresInDays === String(days) }} onPress={() => setExpiresInDays(String(days))} style={chipStyle(expiresInDays === String(days))}><Text style={{ color: colors.ink }}>{days} أيام</Text></Pressable>)}</View>
-    <Text tone="ink" strong>صور مرفقة (اختياري، حتى 5)</Text>{images.map((image, index) => <View key={`${image.uri}-${index}`} style={{ gap: spacing.xs }}><AppImage uri={image.uri} style={{ width: '100%', height: 150, borderRadius: radius.md, backgroundColor: colors.surface }} /><Pressable accessibilityRole="button" onPress={() => setImages(current => current.filter((_, i) => i !== index))} style={chipStyle(false)}><Text tone="danger">إزالة الصورة</Text></Pressable></View>)}<PrimaryButton label={pickingImages ? 'جارٍ حفظ الصور…' : `اختيار صور (${images.length}/5)`} variant="secondary" busy={pickingImages} disabled={images.length >= 5} onPress={() => void chooseImages()} />
+    <Text tone="ink" strong>مدة ظهور الطلب</Text><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>{[7, 14, 30, 60].map(days => <Chip key={days} label={`${days} أيام`} selected={expiresInDays === String(days)} onPress={() => setExpiresInDays(String(days))} />)}</View>
+    <Text tone="ink" strong>صور مرفقة (اختياري، حتى 5)</Text>{images.map((image, index) => <View key={`${image.uri}-${index}`} style={{ gap: spacing.xs }}><AppImage uri={image.uri} style={{ width: '100%', height: 150, borderRadius: radius.md, backgroundColor: colors.surface }} /><Chip label="إزالة الصورة" onPress={() => setImages(current => current.filter((_, i) => i !== index))} /></View>)}<PrimaryButton label={pickingImages ? 'جارٍ حفظ الصور…' : `اختيار صور (${images.length}/5)`} variant="secondary" busy={pickingImages} disabled={images.length >= 5} onPress={() => void chooseImages()} />
     {error ? <Notice>{error}</Notice> : null}
     <PrimaryButton label="نشر الطلب" onPress={() => void submit()} busy={busy} />
   </PageShell>;
