@@ -29,7 +29,7 @@ const ProviderRow = memo(function ProviderRow({ provider: p }: { provider: Provi
     <Pressable accessibilityRole="button" onPress={onPress}>
             <SectionCard>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
-                {p.logoUrl ? <AppImage uri={p.logoUrl} variant="list" style={{ width: 56, height: 56, borderRadius: radius.md, backgroundColor: colors.border }} /> : <View style={{ width: 56, height: 56, borderRadius: radius.md, backgroundColor: colors.brandSoft, alignItems: 'center', justifyContent: 'center' }}><AppIcon name="service" size={26} color={colors.brandOnSoft} /></View>}
+                {p.logoUrl ? <AppImage uri={p.logoUrl} variant="list" style={{ width: 56, height: 56, borderRadius: radius.md, backgroundColor: colors.border }} fallback={<View style={{ width: 56, height: 56, borderRadius: radius.md, backgroundColor: colors.brandSoft, alignItems: 'center', justifyContent: 'center' }}><AppIcon name="service" size={26} color={colors.brandOnSoft} /></View>} /> : <View style={{ width: 56, height: 56, borderRadius: radius.md, backgroundColor: colors.brandSoft, alignItems: 'center', justifyContent: 'center' }}><AppIcon name="service" size={26} color={colors.brandOnSoft} /></View>}
                 <View style={{ flex: 1, gap: spacing.xs }}>
                   <Text tone="ink" strong size={17}>
                     {p.businessName || p.sellerProfile?.displayName || 'مقدم خدمة'}

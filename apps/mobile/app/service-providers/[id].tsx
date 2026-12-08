@@ -33,7 +33,7 @@ const ServiceRow = memo(function ServiceRow({ s }: { s: ServiceListing }) {
     const { colors } = useAppTheme();
     const onPress = useCallback(() => router.push({ pathname: '/services/[id]', params: { id: s.id } }), [s.id]);
     return <Pressable accessibilityRole="link" onPress={onPress}><SectionCard><View style={{ flexDirection: 'row', gap: spacing.md }}>
-      {s.images?.[0] ? <AppImage uri={s.images[0]} variant="list" style={{ width: 56, height: 56, borderRadius: radius.md }} /> : <View style={{ width: 56, height: 56, borderRadius: radius.md, backgroundColor: colors.brandSoft, alignItems: 'center', justifyContent: 'center' }}><AppIcon name="service" size={24} color={colors.brandOnSoft} /></View>}
+      {s.images?.[0] ? <AppImage uri={s.images[0]} variant="list" style={{ width: 56, height: 56, borderRadius: radius.md }} fallback={<View style={{ width: 56, height: 56, borderRadius: radius.md, backgroundColor: colors.brandSoft, alignItems: 'center', justifyContent: 'center' }}><AppIcon name="service" size={24} color={colors.brandOnSoft} /></View>} /> : <View style={{ width: 56, height: 56, borderRadius: radius.md, backgroundColor: colors.brandSoft, alignItems: 'center', justifyContent: 'center' }}><AppIcon name="service" size={24} color={colors.brandOnSoft} /></View>}
       <View style={{ flex: 1, gap: 2 }}>
         <Text tone="ink" strong size={16}>{s.title}</Text>
         <Text tone="muted" numberOfLines={2}>{s.description}</Text>
@@ -68,7 +68,7 @@ export default function ServiceProviderDetailScreen() {
     const phoneValid = /^\+?[0-9]{7,15}$/.test(phone);
     const header = loading ? <Spinner color={colors.brand}/> : error && !provider ? <Notice>{error}</Notice> : provider ? <>
   <SectionCard><View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
-    {provider.logoUrl ? <AppImage uri={provider.logoUrl} variant="list" style={{ width: 64, height: 64, borderRadius: radius.md, backgroundColor: colors.border }} /> : <View style={{ width: 64, height: 64, borderRadius: radius.md, backgroundColor: colors.brandSoft, alignItems: 'center', justifyContent: 'center' }}><AppIcon name="service" size={30} color={colors.brandOnSoft} /></View>}
+    {provider.logoUrl ? <AppImage uri={provider.logoUrl} variant="list" style={{ width: 64, height: 64, borderRadius: radius.md, backgroundColor: colors.border }} fallback={<View style={{ width: 64, height: 64, borderRadius: radius.md, backgroundColor: colors.brandSoft, alignItems: 'center', justifyContent: 'center' }}><AppIcon name="service" size={30} color={colors.brandOnSoft} /></View>} /> : <View style={{ width: 64, height: 64, borderRadius: radius.md, backgroundColor: colors.brandSoft, alignItems: 'center', justifyContent: 'center' }}><AppIcon name="service" size={30} color={colors.brandOnSoft} /></View>}
     <View style={{ flex: 1, gap: spacing.xs }}>
       <Text tone="ink" strong size={20}>{provider.businessName || provider.sellerProfile?.displayName || 'مقدم خدمة'}</Text>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs }}>

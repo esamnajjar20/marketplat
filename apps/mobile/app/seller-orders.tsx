@@ -117,6 +117,7 @@ export default function SellerOrdersScreen() {
                     uri={first.productImage}
                     style={{ width: 76, height: 76, borderRadius: radius.md, backgroundColor: colors.border }}
                     resizeMode="cover"
+                    fallback={<View style={{ width: 76, height: 76, borderRadius: radius.md, backgroundColor: colors.brandSoft, alignItems: 'center', justifyContent: 'center' }}><AppIcon name="orders" size={28} color={colors.brandOnSoft} /></View>}
                   />
                 ) : (
                   <View

@@ -39,7 +39,7 @@ export default function PublicStoreCollectionsScreen() {
         renderItem={({ item }) => (
           <Pressable accessibilityRole="button" onPress={() => pushOnce({ pathname: '/collections/[id]', params: { id: item.id } })}>
             <SectionCard>
-              {item.imageUrl ? <AppImage uri={item.imageUrl} style={{ width: '100%', height: 140, borderRadius: radius.control }} resizeMode="cover" /> : null}
+              {item.imageUrl ? <AppImage uri={item.imageUrl} style={{ width: '100%', height: 140, borderRadius: radius.control }} resizeMode="cover" fallback={null} /> : null}
               <Text tone="ink" strong size={17}>{item.name}</Text>
               <Text tone="muted">{item.description || 'مجموعة منتجات'} · {item._count?.products ?? 0} منتج</Text>
               <Text tone="brand" strong>عرض المنتجات ←</Text>
