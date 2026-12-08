@@ -9,6 +9,7 @@ import { pushOnce } from '@/lib/navigation';
 import { useAuthActions, useAuthUser } from '@/features/auth/AuthContext';
 import { fetchMyOffers, type RequestOffer } from '@/features/requests/requests.api';
 import { domainLabel } from '@/lib/status-labels';
+import { formatRelativeTime } from '@/lib/date-format';
 import { spacing } from '@/theme/tokens';
 import { usePaginatedList } from '@/hooks/usePaginatedList';
 import { AppFlashList } from '@/components/ui/AppFlashList';
@@ -55,6 +56,7 @@ export default function MyOffersScreen() {
               <Text tone="brand" strong size={20}>{formatMoney(item.price)}</Text>
               <Text tone="muted">{item.message || 'بدون رسالة'}</Text>
               <Text tone="muted" size={12}>الحالة: {domainLabel('offer', item.status || 'PENDING', 'محدّثة')}</Text>
+              {item.createdAt ? <Text tone="muted" size={12}>{formatRelativeTime(item.createdAt)}</Text> : null}
             </SectionCard>
           </Pressable>
         )}
