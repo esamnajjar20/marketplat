@@ -33,6 +33,7 @@ import ConversationMessageRow from '@/features/messaging/ConversationMessageRow'
 import { Avatar } from '@/components/ui/Avatar';
 import { isAllowedMediaUrl } from '@/lib/safe-media-url';
 import { showToast } from '@/lib/toast';
+import { formatRelativeTime } from '@/lib/date-format';
 import { ActionSheet } from '@/components/ActionSheet';
 
 import { type ScreenMessage, DEFAULT_QUICK_REPLIES, mergeFetchedMessages, replaceOptimisticMessage, createThemeStyles } from '@/features/messaging/conversation-screen-parts';
@@ -512,7 +513,7 @@ export default function ConversationScreen() {
   const presenceLabel = otherPresence?.online
     ? 'متصل الآن'
     : otherPresence?.lastSeenAt
-      ? `آخر ظهور ${new Date(otherPresence.lastSeenAt).toLocaleString('ar-PS', { dateStyle: 'short', timeStyle: 'short' })}`
+      ? `آخر ظهور ${formatRelativeTime(otherPresence.lastSeenAt)}`
       : otherPresence
         ? 'غير متصل'
         : '';
