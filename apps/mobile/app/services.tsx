@@ -62,14 +62,32 @@ function priceLabel(item: ServiceListing) {
 }
 
 /** صف خدمة — memo: يعتمد على id + دالة فتح ثابتة. */
+const SERVICE_AVAILABILITY_LABELS: Record<string, string> = { AVAILABLE: 'متاح', BUSY: 'مشغول', UNAVAILABLE: 'غير متاح' };
+
+/** صف خدمة — memo: يعتمد على id + دالة فتح ثابتة. */
 const ServiceRow = memo(function ServiceRow({ item, onOpen }: { item: ServiceListing; onOpen: (id: string) => void }) {
+  // إشارات الثقة لمقدم الخدمة (التوثيق، التقييم، حالة التوفر) — نفس معيار صفوف المتاجر.
+  const seller = item.provider?.sellerProfile;
+  const rating = seller?.averageRating;
+  const totalRatings = seller?.totalRatings ?? 0;
+  const meta = [
+    item.category?.nameAr || item.category?.name || null,
+    totalRatings > 0 && rating != null && Number.isFinite(Number(rating)) ? `★${Number(rating).toFixed(1)}` : null,
+    item.durationEstimate || null,
+  ].filter(Boolean).join(' · ') || undefined;
+  const badge = seller?.verified
+    ? 'موثّق'
+    : item.provider?.availabilityStatus
+      ? SERVICE_AVAILABILITY_LABELS[item.provider.availabilityStatus] ?? item.provider.availabilityStatus
+      : undefined;
   return (
     <CatalogCard
       id={item.id}
       title={item.title}
       subtitle={`${item.provider?.businessName || item.provider?.sellerProfile?.displayName || 'مقدم خدمة'}`}
       price={priceLabel(item)}
-      meta={item.category?.nameAr || item.category?.name || undefined}
+      meta={meta}
+      badge={badge}
       imageUri={pickRemoteImageUri(item.images)}
       icon="service"
       onPressItem={onOpen}
