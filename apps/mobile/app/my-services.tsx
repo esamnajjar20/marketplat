@@ -14,6 +14,7 @@ import { useAuthSession, useAuthStatus, useAuthUser } from '@/features/auth/Auth
 import { deleteMyServiceListing, fetchMyServiceListingsPage, type ServiceListing } from '@/features/services/services.api';
 import { onlineOnlyBlockReason } from '@/lib/offline-support';
 import { statusLabel } from '@/lib/status-labels';
+import { formatRelativeTime } from '@/lib/date-format';
 import { fontSizes, radius, spacing } from '@/theme/tokens';
 import { usePaginatedList } from '@/hooks/usePaginatedList';
 import { showToast } from '@/lib/toast';
@@ -108,7 +109,7 @@ export default function MyServicesScreen() {
                   : <View style={{ width: 72, height: 72, borderRadius: radius.md, backgroundColor: colors.brandSoft, alignItems: 'center', justifyContent: 'center' }}><AppIcon name="service" size={26} color={colors.brandOnSoft} /></View>}
                 <View style={{ flex: 1, gap: 2 }}>
                   <Text tone="ink" strong size={16}>{item.title}</Text>
-                  <Text tone="muted">{item.category?.nameAr || item.category?.name || 'بدون تصنيف'}</Text>
+                  <Text tone="muted">{item.category?.nameAr || item.category?.name || 'بدون تصنيف'}{item.createdAt ? ` · ${formatRelativeTime(item.createdAt)}` : ''}</Text>
                   <Text tone="brand" strong>{item.pricingType === 'NEGOTIABLE' ? 'السعر قابل للتفاوض' : formatMoney(item.price)}</Text>
                   <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs }}>
                     <Badge label={statusLabel(item.status || 'ACTIVE')} tone={statusTone(item.status)} />
