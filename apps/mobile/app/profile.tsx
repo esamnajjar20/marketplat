@@ -65,6 +65,10 @@ export default function ProfileScreen() {
       setPhoneError('أدخل 9 إلى 15 رقمًا، ويمكن أن يبدأ الرقم بعلامة +.');
       return;
     }
+    if (name.trim().length < 2) {
+      setActionError('الاسم يجب أن يتكون من حرفين على الأقل.');
+      return;
+    }
     setBusy(true);
     setActionError('');
     setMessage('');
@@ -157,7 +161,7 @@ export default function ProfileScreen() {
             <Field label="رقم الهاتف" value={phone} onChangeText={(value) => { setPhone(value); if (phoneError) setPhoneError(''); }} keyboardType="phone-pad" maxLength={16} editable={!busy} error={phoneError} hint="تُقبل الأرقام العربية والفارسية؛ مثال: +972591234567" />
             <Field label="المدينة" value={city} onChangeText={setCity} editable={!busy} />
             <Field label="نبذة عنك" value={bio} onChangeText={setBio} multiline maxLength={500} editable={!busy} />
-            <PrimaryButton label="حفظ الملف الشخصي" onPress={() => void save()} busy={busy} disabled={busy || avatarBusy} />
+            <PrimaryButton label="حفظ الملف الشخصي" onPress={() => void save()} busy={busy} disabled={busy || avatarBusy || !profile} />
           </SectionCard>
           <SectionCard>
             <Text style={{ textAlign: 'right', fontSize: fontSizes[17], fontWeight: fontWeights.bold, color: colors.ink, marginBottom: spacing.xs }}>أمان الحساب</Text>
