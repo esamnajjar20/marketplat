@@ -163,7 +163,8 @@ export default function DiscoveryFeedScreen({ trending = false, forYou = false }
   } else if (error && rows.length === 0) {
     body = <ErrorState description={error} onAction={() => void load()} />;
   } else if (rows.length === 0) {
-    body = <EmptyState title="لا يوجد محتوى متاح حاليًا" description="جرّب التحديث بعد قليل." />;
+    body = <EmptyState title="لا يوجد محتوى متاح حاليًا" description="جرّب التحديث بعد قليل."
+      {...(mode === 'forYou' ? { actionLabel: 'تصفّح الرائج الآن', onAction: () => router.push(toAppHref('/trending')) } : {})} />;
   } else {
     body = (
       <>
