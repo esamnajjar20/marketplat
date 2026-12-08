@@ -21,6 +21,7 @@ export default function ProfileScreen() {
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [phoneError, setPhoneError] = useState('');
+  const [nameError, setNameError] = useState('');
   const [city, setCity] = useState('');
   const [bio, setBio] = useState('');
   const [busy, setBusy] = useState(false);
@@ -65,7 +66,10 @@ export default function ProfileScreen() {
       setPhoneError('أدخل 9 إلى 15 رقمًا، ويمكن أن يبدأ الرقم بعلامة +.');
       return;
     }
+    setNameError('');
+    setActionError('');
     if (name.trim().length < 2) {
+      setNameError('الاسم يجب أن يتكون من حرفين على الأقل.');
       setActionError('الاسم يجب أن يتكون من حرفين على الأقل.');
       return;
     }
@@ -157,7 +161,7 @@ export default function ProfileScreen() {
             </View>
             <Notice tone="muted">{profile.emailVerified ? 'البريد الإلكتروني مؤكد.' : `البريد ${user?.email || ''} غير مؤكد بعد.`}</Notice>
             {profile.emailVerified === false ? <PrimaryButton label="إعادة إرسال رسالة التحقق" variant="secondary" busy={resendBusy} onPress={() => void resendEmailVerification()} /> : null}
-            <Field label="الاسم" value={name} onChangeText={setName} editable={!busy} />
+            <Field label="الاسم" value={name} onChangeText={(value) => { setName(value); if (nameError) { setNameError(''); setActionError(''); } }} editable={!busy} error={nameError} />
             <Field label="رقم الهاتف" value={phone} onChangeText={(value) => { setPhone(value); if (phoneError) setPhoneError(''); }} keyboardType="phone-pad" maxLength={16} editable={!busy} error={phoneError} hint="تُقبل الأرقام العربية والفارسية؛ مثال: +972591234567" />
             <Field label="المدينة" value={city} onChangeText={setCity} editable={!busy} />
             <Field label="نبذة عنك" value={bio} onChangeText={setBio} multiline maxLength={500} editable={!busy} />
