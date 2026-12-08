@@ -75,11 +75,11 @@ export default function PromotedScreen() {
                 )}
                 <View style={{ flex: 1, alignItems: 'flex-start', gap: spacing.sm, paddingVertical: spacing.xs }}>
                   <Text tone="ink" strong size={15} numberOfLines={2}>{item.name}</Text>
-                  <Text tone="muted" size={12}>{item.store?.name || 'متجر'}</Text>
+                  <Text tone="muted" size={12}>{[item.store?.name || 'متجر', item.store?.city].filter(Boolean).join(' · ')}</Text>
                   <Text style={{ color: colors.brand, fontWeight: fontWeights.bold }}>{price(item)}</Text>
                   {getProductPricing(item).hasDiscount ? <Text style={{ color: colors.muted, fontSize: fontSizes[12], textDecorationLine: 'line-through' }}>{formatMoney(Number(getProductPricing(item).originalPrice))}</Text> : null}
                   {getProductPricing(item).discountPercentage != null ? <Text style={{ color: colors.brand, fontSize: fontSizes[12], fontWeight: fontWeights.bold }}>خصم {getProductPricing(item).discountPercentage}%</Text> : null}
-                  <Text style={{ color: colors.muted, fontSize: fontSizes[12] }}>{item.availability === 'OUT_OF_STOCK' ? 'غير متوفر' : 'عرض ترويجي'}</Text>
+                  <Text style={{ color: colors.muted, fontSize: fontSizes[12] }}>{item.availability === 'OUT_OF_STOCK' ? 'غير متوفر' : item.availability === 'LIMITED' ? 'كمية محدودة' : 'عرض ترويجي'}</Text>
                 </View>
               </View>
             </SectionCard>
