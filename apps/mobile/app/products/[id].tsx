@@ -223,7 +223,7 @@ export default function ProductDetailScreen() {
             <View style={styles.storeInfo}>
               <Text style={styles.storeName}>{store.name}</Text>
               <Text style={styles.meta}>{store.city || 'الموقع غير محدد'}</Text>
-              {storeRating !== null ? <View style={styles.ratingLine}><RatingStars score={storeRating} count={store.sellerProfile?.totalRatings} />{store.sellerProfile?.totalRatings ? <Text style={styles.meta}>({store.sellerProfile.totalRatings})</Text> : null}</View> : null}
+              {storeRating !== null ? <View style={styles.ratingLine}><RatingStars score={storeRating} count={store.sellerProfile?.totalRatings} /></View> : null}
             </View>
             <AppIcon name="forward" size={20} color={colors.mutedSoft} />
           </Pressable>
