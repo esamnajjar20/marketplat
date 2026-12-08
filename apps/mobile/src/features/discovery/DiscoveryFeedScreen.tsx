@@ -86,7 +86,7 @@ function FeedRowCard({ row }: { row: FeedRow }) {
       }}
     >
       {imageUri ? (
-        <AppImage variant="list" uri={imageUri} style={{ width: THUMB_SIZE, height: THUMB_SIZE, borderRadius: radius.md, backgroundColor: colors.border }} />
+        <AppImage variant="list" uri={imageUri} style={{ width: THUMB_SIZE, height: THUMB_SIZE, borderRadius: radius.md, backgroundColor: colors.border }} fallback={<View style={{ width: THUMB_SIZE, height: THUMB_SIZE, borderRadius: radius.md, backgroundColor: colors.brandSoft, alignItems: 'center', justifyContent: 'center' }}><Text size={28} style={{ color: colors.brandOnSoft }}>{KIND_GLYPH[row.kind]}</Text></View>} />
       ) : (
         <View
           style={{
@@ -113,7 +113,6 @@ function FeedRowCard({ row }: { row: FeedRow }) {
 }
 
 export default function DiscoveryFeedScreen({ trending = false, forYou = false }: { trending?: boolean; forYou?: boolean }) {
-  const { colors } = useAppTheme();
   const { user } = useAuthUser();
   const { accessToken } = useAuthSession();
   const { isRestoring } = useAuthStatus();

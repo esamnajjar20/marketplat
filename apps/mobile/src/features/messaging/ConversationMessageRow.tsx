@@ -126,6 +126,11 @@ const ConversationMessageRow = memo(function ConversationMessageRow({
               placeholderColor="transparent"
               style={styles.messageImage}
               accessibilityLabel="صورة مرفقة في المحادثة"
+              fallback={
+                <View style={[styles.messageImage, styles.messageImageFallback]}>
+                  <Text style={styles.messageImageFallbackText}>تعذّر تحميل الصورة</Text>
+                </View>
+              }
             />
           </Pressable>
         ) : null}
@@ -385,6 +390,16 @@ function createStyles(colors: import('@/theme/tokens').ColorPalette) {
     height: 160,
     borderRadius: radius.control,
     backgroundColor: 'transparent',
+  },
+  messageImageFallback: {
+    backgroundColor: colors.brandSoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  messageImageFallbackText: {
+    color: colors.brandOnSoft,
+    fontSize: fontSizes[13],
+    textAlign: 'center',
   },
   audioPlayer: {
     width: 236,
