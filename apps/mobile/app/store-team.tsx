@@ -14,6 +14,7 @@ import { AppIcon } from '@/components/Icons';
 import { AppImage } from '@/components/AppImage';
 import { fontSizes, spacing, fontWeights, radius } from '@/theme/tokens';
 import { roleLabel, domainLabel } from '@/lib/status-labels';
+import { formatRelativeTime } from '@/lib/date-format';
 import { DOMAIN_STATUS_LABELS, STORE_MEMBER_ROLES } from '@marketplat/contracts';
 
 const roles = STORE_MEMBER_ROLES.map((value) => [value, DOMAIN_STATUS_LABELS.storeMemberRole[value]] as const);
@@ -150,7 +151,7 @@ export default function StoreTeamScreen() {
           <View style={{ flex: 1, gap: spacing.xs }}>
             <Text tone="ink" strong size={15}>{member.user?.name || member.user?.email || 'عضو فريق'}</Text>
             <Text tone="muted" size={12}>{member.user?.email || '—'}</Text>
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs }}><Badge label={roleLabel(member.role)} tone="brand" /><Badge label={domainLabel('storeMember', member.status, 'مزال')} tone={memberStatusTone(member.status)} /></View>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs }}><Badge label={roleLabel(member.role)} tone="brand" /><Badge label={domainLabel('storeMember', member.status, 'مزال')} tone={memberStatusTone(member.status)} /></View>{member.status === 'PENDING' && member.invitedAt ? <Text tone="muted" size={12}>دُعي {formatRelativeTime(member.invitedAt)}</Text> : member.status === 'ACTIVE' && member.acceptedAt ? <Text tone="muted" size={12}>انضم {formatRelativeTime(member.acceptedAt)}</Text> : null}
           </View>
         </View>
         {canManage && member.status !== 'REMOVED' && member.user?.id !== user?.id ? <>
