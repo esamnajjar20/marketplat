@@ -35,6 +35,14 @@ export default function OrderConfirmationScreen() {
             : 'استلم المتجر طلبك. يمكنك متابعة حالته وتفاصيله من صفحة الطلب.'}
         </AppText>
         {queued ? <Notice tone="warning">قد يتغير السعر أو المخزون قبل المزامنة. راجع حالة العملية بعد عودة الاتصال.</Notice> : orderId ? <AppText style={styles.orderRef}>رقم الطلب: {orderId.slice(-8).toUpperCase()}</AppText> : null}
+        {!queued ? (
+          <View style={styles.steps}>
+            <AppText style={styles.stepsTitle}>ماذا بعد؟</AppText>
+            <AppText style={styles.step}>١. يراجع المتجر طلبك ويؤكد توفر المنتج.</AppText>
+            <AppText style={styles.step}>٢. يتواصل معك المتجر لتنسيق التسليم.</AppText>
+            <AppText style={styles.step}>٣. تدفع عند الاستلام بعد فحص المنتج.</AppText>
+          </View>
+        ) : null}
         {queued ? (
           <PrimaryButton label="عرض العمليات بانتظار المزامنة" onPress={() => router.replace('/offline-queue')} />
         ) : orderId ? (
@@ -52,4 +60,7 @@ const createThemeStyles = (colors: ColorPalette) => ({
   title: { color: colors.ink, ...typography.title, textAlign: 'center' as const },
   body: { color: colors.muted, ...typography.body, textAlign: 'center' as const, lineHeight: 24 },
   orderRef: { color: colors.brandOnSoft, ...typography.captionStrong, textAlign: 'center' as const, padding: spacing.sm, backgroundColor: colors.brandSoft, borderRadius: radius.sm },
+  steps: { gap: spacing.xs, alignSelf: 'stretch' as const },
+  stepsTitle: { color: colors.ink, ...typography.bodyStrong, textAlign: 'right' as const },
+  step: { color: colors.muted, ...typography.body, textAlign: 'right' as const },
 });
