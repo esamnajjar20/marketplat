@@ -9,7 +9,7 @@ import { BrandRefreshControl } from '@/components/ui/BrandRefreshControl';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useAuthSession, useAuthStatus, useAuthUser } from '@/features/auth/AuthContext';
 import { fetchMyServiceProvider } from '@/features/services/providers.api';
-import { EmptyState, ErrorState, LoadingState, Notice, PageShell } from '@/components/ui';
+import { Chip, EmptyState, ErrorState, LoadingState, Notice, PageShell } from '@/components/ui';
 import { createServiceRequest, fetchServiceRequests, type ServiceRequest } from '@/features/services/services.api';
 import { fontSizes, radius, spacing, fontWeights } from '@/theme/tokens';
 import { showToast } from '@/lib/toast';
@@ -218,8 +218,8 @@ export default function ServiceRequestsScreen() {
               {needsLogin && !listingId ? <EmptyState title="سجّل الدخول لمتابعة طلبات الخدمات" description="يمكنك إرسال طلباتك ومتابعة ردود مقدمي الخدمات بعد تسجيل الدخول." actionLabel="تسجيل الدخول" onAction={() => router.push('/login')} /> : undefined}
               {isRestoring || loading ? <LoadingState message="جاري تحميل الطلبات…" /> : undefined}
               {user && (canReceiveIncoming || checkingProvider) ? <View style={styles.switchRow}>
-                <Pressable accessibilityRole="button" accessibilityState={{ selected: !incoming }} onPress={() => changeIncoming(false)} style={[styles.switchChip, !incoming && styles.switchChipActive]}><Text style={[styles.switchText, !incoming && styles.switchTextActive]}>طلباتي</Text></Pressable>
-                {canReceiveIncoming ? <Pressable accessibilityRole="button" accessibilityState={{ selected: incoming }} onPress={() => changeIncoming(true)} style={[styles.switchChip, incoming && styles.switchChipActive]}><Text style={[styles.switchText, incoming && styles.switchTextActive]}>الطلبات الواردة</Text></Pressable> : checkingProvider ? <Text style={styles.hint}>جارٍ التحقق من صلاحية استقبال الطلبات…</Text> : undefined}
+                <Chip label="طلباتي" selected={!incoming} onPress={() => changeIncoming(false)} />
+                {canReceiveIncoming ? <Chip label="الطلبات الواردة" selected={incoming} onPress={() => changeIncoming(true)} /> : checkingProvider ? <Text style={styles.hint}>جارٍ التحقق من صلاحية استقبال الطلبات…</Text> : undefined}
               </View> : undefined}
               <View style={styles.sectionHeader}>
                 <Text style={styles.sectionTitle}>{incoming ? 'طلبات العملاء الواردة' : user ? 'طلباتي السابقة' : 'طلبات الخدمات'}</Text>
@@ -258,11 +258,7 @@ const createThemeStyles = (colors: ColorPalette) => StyleSheet.create({
   primary: { backgroundColor: colors.brand, borderRadius: radius.md, minHeight: 52, alignItems: 'center', justifyContent: 'center', paddingHorizontal: spacing.lg },
   primaryText: { color: colors.onBrand, fontSize: fontSizes[14], fontWeight: fontWeights.bold },
   disabled: { opacity: 0.6 },
-  switchRow: { flexDirection: 'row', backgroundColor: colors.border, padding: spacing.xs, borderRadius: radius.md, gap: spacing.xs },
-  switchChip: { flex: 1, paddingVertical: spacing.sm, alignItems: 'center', borderRadius: radius.sm },
-  switchChipActive: { backgroundColor: colors.surface },
-  switchText: { color: colors.muted, fontSize: fontSizes[13], fontWeight: fontWeights.bold },
-  switchTextActive: { color: colors.brand },
+  switchRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   acceptButton: { backgroundColor: colors.brand, borderRadius: radius.sm, paddingHorizontal: spacing.md, paddingVertical: spacing.md, minHeight: 44, justifyContent: 'center' },
   acceptText: { color: colors.onBrand, fontSize: fontSizes[12], fontWeight: fontWeights.bold },
   sectionHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
