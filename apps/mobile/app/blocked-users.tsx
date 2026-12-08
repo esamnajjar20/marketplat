@@ -39,7 +39,8 @@ export default function BlockedUsersScreen() {
   });
   const error = actionError || list.error || '';
   const items = list.items.filter((item) => item.blocked);
-  const refreshList = useCallback(() => { void list.refresh(); }, [list.refresh]);
+  const { refresh: refreshBlocked } = list;
+  const refreshList = useCallback(() => { void refreshBlocked(); }, [refreshBlocked]);
 
   const unblock = (item: BlockedUserItem) => {
     const person = item.blocked;

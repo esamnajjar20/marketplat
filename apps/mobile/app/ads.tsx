@@ -138,11 +138,12 @@ export default function AllAdsScreen() {
     mapError: () => 'تعذر تحميل الإعلانات. تحقق من الاتصال ثم حاول مرة أخرى.',
   });
 
+  const { refresh: refreshList } = list;
   const applySearch = useCallback(() => {
     const nextQuery = search.trim();
-    if (nextQuery === query) void list.refresh();
+    if (nextQuery === query) void refreshList();
     else setQuery(nextQuery);
-  }, [search, query, list.refresh]);
+  }, [search, query, refreshList]);
 
   const applyFilters = useCallback(() => {
     const min = minPriceInput.trim() ? Number(normalizeNumericInput(minPriceInput)) : undefined;
