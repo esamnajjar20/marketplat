@@ -216,7 +216,7 @@ const ConversationMessageRow = memo(function ConversationMessageRow({
               name={message.readAt ? 'checkDouble' : 'check'}
               size={12}
               color={imageOnly ? colors.brandOnSoft : message.readAt ? colors.brandOnSoft : (isMine ? colors.onBrand : colors.muted)}
-              style={{ marginLeft: 2 }}
+              style={{ marginStart: 2 }}
             />
           ) : null}
           {pending ? (
@@ -334,15 +334,15 @@ function createStyles(colors: import('@/theme/tokens').ColorPalette) {
     ...elevation.xs,
   },
   replyPreview: {
-    borderLeftWidth: 3,
-    borderLeftColor: colors.brandOnSoft,
+    borderStartWidth: 3,
+    borderStartColor: colors.brandOnSoft,
     borderRadius: radius.xs,
     paddingHorizontal: spacing.sm,
     paddingVertical: spacing.xs,
     backgroundColor: messageOverlays.quoteTintDark,
     gap: 2,
   },
-  replyPreviewMine: { borderLeftColor: colors.onBrand },
+  replyPreviewMine: { borderStartColor: colors.onBrand },
   // Image-only bubbles are transparent, so the quote needs its own surface.
   replyPreviewOnMedia: { backgroundColor: colors.surface, marginBottom: spacing.xs },
   replyLabel: { color: colors.brandOnSoft, fontSize: fontSizes[10], fontWeight: fontWeights.bold, textAlign: 'right' },
