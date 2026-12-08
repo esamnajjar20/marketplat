@@ -27,7 +27,7 @@ import { QUICK_ACTIONS, ESSENTIALS, groups, canShowStoreItem } from '@/features/
 import { Avatar } from '@/components/ui/Avatar';
 import { isAllowedMediaUrl } from '@/lib/safe-media-url';
 import { AppIcon } from '@/components/Icons';
-import { fontSizes, elevation, radius, sizes, spacing, typography, ux } from '@/theme/tokens';
+import { fontSizes, fontWeights, elevation, radius, sizes, spacing, typography, ux } from '@/theme/tokens';
 
 type AccountActivityStats = {
   activeAds: number | null;
@@ -421,7 +421,7 @@ const createThemeStyles = (colors: ColorPalette) => StyleSheet.create({
   statQuickValue: {
     color: colors.ink,
     fontSize: fontSizes[20],
-    fontWeight: '700' as const,
+    fontWeight: fontWeights.bold,
     fontVariant: ['tabular-nums'],
   },
   quickItem: {
