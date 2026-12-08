@@ -19,6 +19,7 @@ import { Field } from '@/components/ui/Field';
 import { PrimaryButton, SecondaryButton, SearchBar, Notice, EmptyState, ErrorState, SkeletonList } from '@/components/ui';
 import { normalizeNumericInput } from '@/lib/normalize-numeric-input';
 import type { AdCondition } from '@marketplat/contracts';
+import { resultCountLabel } from '@/lib/result-count';
 
 type Condition = AdCondition;
 type AdSort = 'newest' | 'price_asc' | 'price_desc' | 'views';
@@ -182,7 +183,7 @@ export default function AllAdsScreen() {
       />
       <View style={styles.rowBetween}>
         <Text style={styles.label}>حالة الإعلان</Text>
-        <Text style={styles.count}>{list.totalCount} نتيجة</Text>
+        <Text style={styles.count}>{resultCountLabel(list.totalCount)}</Text>
       </View>
       <View style={styles.chips}>
         {CONDITIONS.map((option) => <FilterChip key={option.value || 'all'} label={option.label} selected={condition === option.value} onPress={() => setCondition(option.value)} />)}

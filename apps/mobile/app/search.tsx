@@ -23,6 +23,7 @@ import { goBack, pushOnce } from '@/lib/navigation';
 import { types, conditions, sorts, firstParam, routeFor, typeLabel, type SearchCategoryOption, type SearchFilters } from '@/features/discovery/search-options';
 import { recordRecentSearch, readRecentSearches, clearRecentSearches, type RecentSearch } from '@/features/discovery/recent-searches';
 import { COPY } from '@/lib/copy';
+import { resultCountLabel } from '@/lib/result-count';
 
 function Chip({
   label,
@@ -639,7 +640,7 @@ export default function SearchScreen() {
       ) : null}
       {items.length > 0 ? (
         <Text style={styles.resultsMeta}>
-          {total} نتيجة · الصفحة {page} من {totalPages}
+          {resultCountLabel(total)} · الصفحة {page} من {totalPages}
         </Text>
       ) : null}
     </View>

@@ -18,7 +18,7 @@ Source: expo-router file routes under apps/mobile/app. Columns "components" and 
 | 2 | `/activity` | `app/activity.tsx` | 160 | auth | loading, error, empty | NOT_STARTED |  |
 | 3 | `/ad-editor` | `app/ad-editor.tsx` | 535 | auth | loading, error, empty | NOT_STARTED |  |
 | 4 | `/add` | `app/add.tsx` | 114 | auth | error | NOT_STARTED |  |
-| 5 | `/ads` | `app/ads.tsx` | 253 | public? | loading, error, empty | VISUALLY_INSPECTED | web build 412px, real public API; scroll to bottom, no console/API errors (batch 0, playwright-core+chrome). Code not inspected. |
+| 5 | `/ads` | `app/ads.tsx` | 253 | public? | loading, error, empty | FIXED | counter plural fixed (code-only, not browser-rendered with counts) |
 | 6 | `/ads/[id]` | `app/ads/[id].tsx` | 432 | auth | loading, error, empty | NOT_STARTED |  |
 | 7 | `/appointment-create` | `app/appointment-create.tsx` | 263 | auth | loading, error, empty | NOT_STARTED |  |
 | 8 | `/appointments` | `app/appointments.tsx` | 145 | auth | loading, error, empty | NOT_STARTED |  |
@@ -60,7 +60,7 @@ Source: expo-router file routes under apps/mobile/app. Columns "components" and 
 | 44 | `/orders/[id]` | `app/orders/[id].tsx` | 288 | auth | loading, error | NOT_STARTED |  |
 | 45 | `/product-categories` | `app/product-categories.tsx` | 38 | public? | loading, error, empty | NOT_STARTED |  |
 | 46 | `/product-editor` | `app/product-editor.tsx` | 371 | auth | loading, error, empty | NOT_STARTED |  |
-| 47 | `/products` | `app/products.tsx` | 284 | auth | loading, error, empty | INTERACTION_TESTED | typed search, toggled filter panel, scrolled; real API; code not inspected so not VERIFIED |
+| 47 | `/products` | `app/products.tsx` | 284 | auth | loading, error, empty | FIXED | code read in full (app/products.tsx); issue: result counter ungrammatical; fixed batch 1 (resultCountLabel), vitest 428 pass, tsc clean, browser retest of /search only. Open: city/price need Apply but category/sort apply instantly (gated decision, untouched). Not VERIFIED: no regression run on /products counter states 0/1/3+ |
 | 48 | `/products/[id]` | `app/products/[id].tsx` | 270 | auth | loading, error, empty | NOT_STARTED |  |
 | 49 | `/profile` | `app/profile.tsx` | 174 | auth | loading, error | NOT_STARTED |  |
 | 50 | `/profile/[id]` | `app/profile/[id].tsx` | 409 | auth | loading, error, empty | NOT_STARTED |  |
@@ -81,7 +81,7 @@ Source: expo-router file routes under apps/mobile/app. Columns "components" and 
 | 65 | `/saved-offline` | `app/saved-offline.tsx` | 75 | public? | loading, error, empty | NOT_STARTED |  |
 | 66 | `/saved-payments` | `app/saved-payments.tsx` | 207 | auth | loading, error, empty | NOT_STARTED |  |
 | 67 | `/saved-searches` | `app/saved-searches.tsx` | 295 | auth | loading, error, empty | NOT_STARTED |  |
-| 68 | `/search` | `app/search.tsx` | 1083 | public? | loading, error, empty | INTERACTION_TESTED | typed query "منتج", pressed search: 2 results (product+store) rendered; code not inspected |
+| 68 | `/search` | `app/search.tsx` | 1083 | public? | loading, error, empty | FIXED | typed query, counter "2 نتيجة" -> "نتيجتان" after fix (browser retest, before/after shot). Code not read; not VERIFIED |
 | 69 | `/security` | `app/security.tsx` | 24 | public? | - | NOT_STARTED |  |
 | 70 | `/seller-dashboard` | `app/seller-dashboard.tsx` | 120 | auth | loading, error, empty | NOT_STARTED |  |
 | 71 | `/seller-orders` | `app/seller-orders.tsx` | 187 | auth | loading, error, empty | NOT_STARTED |  |
@@ -98,7 +98,7 @@ Source: expo-router file routes under apps/mobile/app. Columns "components" and 
 | 82 | `/service-requests/[id]` | `app/service-requests/[id].tsx` | 209 | auth | loading, error | NOT_STARTED |  |
 | 83 | `/service-reviews` | `app/service-reviews.tsx` | 92 | auth | loading, error, empty | NOT_STARTED |  |
 | 84 | `/service-types` | `app/service-types.tsx` | 203 | auth | loading, error, empty | NOT_STARTED |  |
-| 85 | `/services` | `app/services.tsx` | 450 | public? | loading, error, empty | VISUALLY_INSPECTED | web build 412px, real public API; scroll to bottom, no console/API errors (batch 0, playwright-core+chrome). Code not inspected. |
+| 85 | `/services` | `app/services.tsx` | 450 | public? | loading, error, empty | FIXED | counter plural fixed (code-only) |
 | 86 | `/services/[id]` | `app/services/[id].tsx` | 253 | auth | loading, error, empty | NOT_STARTED |  |
 | 87 | `/sessions` | `app/sessions.tsx` | 145 | auth | loading, error, empty | NOT_STARTED |  |
 | 88 | `/settings` | `app/settings.tsx` | 233 | auth | loading, error | NOT_STARTED |  |
@@ -112,7 +112,7 @@ Source: expo-router file routes under apps/mobile/app. Columns "components" and 
 | 96 | `/store-settings` | `app/store-settings.tsx` | 88 | auth | loading, error | NOT_STARTED |  |
 | 97 | `/store-team` | `app/store-team.tsx` | 168 | auth | loading, error, empty | NOT_STARTED |  |
 | 98 | `/store/[slug]/stats` | `app/store/[slug]/stats.tsx` | 62 | public? | loading, error, empty | NOT_STARTED |  |
-| 99 | `/stores` | `app/stores.tsx` | 148 | public? | loading, error, empty | VISUALLY_INSPECTED | web build 412px, real public API; scroll to bottom, no console/API errors (batch 0, playwright-core+chrome). Code not inspected. |
+| 99 | `/stores` | `app/stores.tsx` | 148 | public? | loading, error, empty | FIXED | counter plural fixed (code-only) |
 | 100 | `/stores/[id]` | `app/stores/[id].tsx` | 500 | auth | loading, error, empty | NOT_STARTED |  |
 | 101 | `/stories` | `app/stories.tsx` | 217 | auth | loading, error, empty | NOT_STARTED |  |
 | 102 | `/stories/[id]` | `app/stories/[id].tsx` | 225 | auth | loading, error | NOT_STARTED |  |
@@ -206,6 +206,10 @@ Listed for the code phase; none inspected yet.
 
 ## Batch 0 findings (browser-driven, real public API, 412px)
 - Interaction harness works: node playwright-core + system Chrome with real click/fill/scroll. Evidence: /downloads/audit1 (not committed).
-- /products: back arrow shown on a bottom-tab root screen; "المتاجر" and "إخفاء التصفية" render as full-width heavy buttons; hint text and chips are cramped. Candidate ISSUES_FOUND, not yet root-caused.
+- /products back arrow: retracted. AppHeader showBack defaults true and goBack falls back to "/", same on every list page; not a bug.
 - /search: works for a real query; counter says "2 نتيجة" correctly.
 - Zero screens are VERIFIED. Native-only behavior, builds and device performance stay BLOCKED (no emulator).
+
+
+## Batch 1
+- Issue: result counters printed "N نتيجة" for every N (e.g. "2 نتيجة"). Fix: src/lib/result-count.ts, used in products, ads, services, stores, search. Evidence: before/after crop of /search.
