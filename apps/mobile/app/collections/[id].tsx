@@ -10,7 +10,7 @@ import { useLocalSearchParams } from 'expo-router';
 import { pushOnce } from '@/lib/navigation';
 import { fetchPublicCollectionProducts } from '@/features/commerce/store-management.api';
 import type { ProductSummary } from '@/features/commerce/commerce.api';
-import { Notice, Badge, PageShell, SectionCard } from '@/components/ui';
+import { ErrorState, Notice, Badge, PageShell, SectionCard } from '@/components/ui';
 import { AppIcon } from '@/components/Icons';
 import { spacing, radius } from '@/theme/tokens';
 import { AppImage } from '@/components/AppImage';
@@ -53,7 +53,7 @@ export default function CollectionProductsScreen() {
         ListHeaderComponent={
           <View style={{ gap: spacing.sm, marginBottom: spacing.sm }}>
             {loading ? <Notice tone="muted">جارٍ تحميل المنتجات…</Notice> : null}
-            {error ? <Notice>{error}</Notice> : null}
+            {error ? <ErrorState title="تعذر تحميل المنتجات" description={error} onAction={() => void reload()} /> : null}
           </View>
         }
         ListEmptyComponent={

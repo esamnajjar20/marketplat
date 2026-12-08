@@ -14,7 +14,7 @@ import {
   fetchSavedSearches,
   type SavedSearch,
 } from '@/features/account/saved-searches.api';
-import { Field, Notice, PageShell, PrimaryButton, SectionCard } from '@/components/ui';
+import { ErrorState, Field, Notice, PageShell, PrimaryButton, SectionCard } from '@/components/ui';
 import { spacing, fontWeights, radius } from '@/theme/tokens';
 import { normalizeNumericInput } from '@/lib/normalize-numeric-input';
 import { formatRelativeTime } from '@/lib/date-format';
@@ -258,10 +258,10 @@ export default function SavedSearchesScreen() {
               </Text>
               {loading ? <Notice tone="muted">جارٍ تحميل عمليات البحث…</Notice> : null}
               {message ? <Notice tone="success">{message}</Notice> : null}
-              {error ? <Notice>{error}</Notice> : null}
+              {(!resource.error || resource.data) && error ? <Notice>{error}</Notice> : null}
             </View>
           }
-          ListEmptyComponent={!loading ? <Notice tone="muted">لا توجد عمليات بحث محفوظة.</Notice> : undefined}
+          ListEmptyComponent={resource.error && !resource.data ? <ErrorState title="تعذر تحميل عمليات البحث المحفوظة" description={resource.error} onAction={() => void reload()} /> : !loading ? <Notice tone="muted">لا توجد عمليات بحث محفوظة.</Notice> : undefined}
           renderItem={({ item: i }) => (
             <SectionCard>
               <Text tone="ink" strong>{i.label}</Text>
