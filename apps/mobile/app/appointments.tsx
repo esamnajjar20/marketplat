@@ -12,6 +12,7 @@ import { fetchMyServiceProvider } from '@/features/services/providers.api';
 import { ApiError } from '@/api/client';
 import { spacing } from '@/theme/tokens';
 import { formatDate } from '@/lib/formatters';
+import { formatRelativeTime } from '@/lib/date-format';
 import { usePaginatedList } from '@/hooks/usePaginatedList';
 import { AppFlashList } from '@/components/ui/AppFlashList';
 import { ListGapMd } from '@/components/ui/ListSeparator';
@@ -85,6 +86,7 @@ export default function AppointmentsScreen() {
   };
 
   const formatted = (value: string) => formatDate(value, 'dateTime');
+  const relative = (value: string) => formatRelativeTime(value);
   const needsLogin = !isRestoring && (!accessToken || !user);
   const showInitialState = isRestoring || list.loading || needsLogin || (!!list.error && list.items.length === 0);
 
@@ -96,8 +98,10 @@ export default function AppointmentsScreen() {
       <SectionCard>
         <Text tone="ink" strong size={17}>{item.request?.listing?.title || 'موعد خدمة'}</Text>
         <Text tone="brand" strong>{domainLabel('appointment', item.status, item.status || 'مجدول')}</Text>
-        <Text tone="ink">البداية: {formatted(item.scheduledStart)}</Text>
+        <Text tone="ink">البداية: {formatted(item.scheduledStart)} ({relative(item.scheduledStart)})</Text>
         <Text tone="ink">النهاية: {formatted(item.scheduledEnd)}</Text>
+        {isProvider && item.request?.customer?.name ? <Text tone="muted">مع العميل: {item.request.customer.name}</Text> : undefined}
+        {!isProvider && item.provider?.businessName ? <Text tone="muted">مقدّم الخدمة: {item.provider.businessName}</Text> : undefined}
         {item.notes ? <Text tone="muted">{item.notes}</Text> : undefined}
         {scheduled && (isCustomer || isProvider) ? (
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
