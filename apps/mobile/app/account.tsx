@@ -24,6 +24,8 @@ import {
   SectionHeader,
 } from '@/components/ui';
 import { QUICK_ACTIONS, ESSENTIALS, groups, canShowStoreItem } from '@/features/account/account-destinations';
+import { Avatar } from '@/components/ui/Avatar';
+import { isAllowedMediaUrl } from '@/lib/safe-media-url';
 import { AppIcon } from '@/components/Icons';
 import { fontSizes, elevation, radius, sizes, spacing, typography, ux } from '@/theme/tokens';
 
@@ -161,9 +163,13 @@ export default function AccountScreen() {
       >
         <View style={styles.profileAccent} />
         <View style={styles.profileRow}>
-          <View style={styles.avatar}>
-            {user ? <Text style={styles.avatarText}>{displayName.charAt(0).toUpperCase()}</Text> : <AppIcon name="user" size={30} color={colors.brand} />}
-          </View>
+          {user ? (
+            <Avatar uri={isAllowedMediaUrl(user.avatarUrl) ? user.avatarUrl : null} name={displayName} size="lg" style={styles.avatar} />
+          ) : (
+            <View style={styles.avatar}>
+              <AppIcon name="user" size={30} color={colors.brand} />
+            </View>
+          )}
           <View style={styles.profileInfo}>
             <Text style={styles.profileName} numberOfLines={1}>
               {user ? displayName : 'مرحبًا بك في سوق غزة'}
@@ -364,11 +370,6 @@ const createThemeStyles = (colors: ColorPalette) => StyleSheet.create({
     justifyContent: 'center',
     borderWidth: 2,
     borderColor: colors.brandSoftActive ?? colors.border,
-  },
-  avatarText: {
-    ...typography.title,
-    color: colors.brandOnSoft,
-    fontSize: fontSizes[24],
   },
   profileInfo: {
     flex: 1,
