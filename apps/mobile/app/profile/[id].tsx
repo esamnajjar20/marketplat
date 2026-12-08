@@ -11,6 +11,7 @@ import { Avatar, Spinner, Notice, Badge, PrimaryButton, SectionCard } from '@/co
 import { AppIcon } from '@/components/Icons';
 import { AppImage } from '@/components/AppImage';
 import { PageList } from '@/components/ui/PageList';
+import { ShareButton } from '@/components/ui/ShareButton';
 import { confirmAlert } from '@/lib/confirm';
 import { router, useLocalSearchParams } from 'expo-router';
 import { pushOnce } from '@/lib/navigation';
@@ -396,5 +397,5 @@ export default function PublicProfileScreen() {
       {adsError ? <PrimaryButton label="إعادة المحاولة" variant="secondary" onPress={() => void loadMoreAds()} busy={adsLoading} /> : null}
       <PrimaryButton label="تحديث الصفحة" variant="secondary" onPress={() => void load()} />
   </> : null;
-  return <PageList title="الملف العام" data={activeProfileTab === 'ads' ? ads : []} keyExtractor={profileAdKey} renderItem={renderProfileAd} header={header} footer={activeProfileTab === 'ads' ? footer : undefined} />;
+  return <PageList title="الملف العام" right={profile ? <ShareButton resource="profile" id={profile.id} title={profile.name || 'ملف مستخدم'} iconOnly /> : undefined} data={activeProfileTab === 'ads' ? ads : []} keyExtractor={profileAdKey} renderItem={renderProfileAd} header={header} footer={activeProfileTab === 'ads' ? footer : undefined} />;
 }
