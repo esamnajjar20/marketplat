@@ -68,9 +68,20 @@ export default function CollectionProductsScreen() {
                 <View style={{ width: '100%', height: 160, borderRadius: radius.control, backgroundColor: colors.brandSoft, alignItems: 'center', justifyContent: 'center' }}><AppIcon name="product" size={36} color={colors.brandOnSoft} /></View>
               )}
               <Text tone="ink" strong size={16}>{item.name}</Text>
-              <Text tone="brand" strong>
-                {(() => { const value = Number(getProductPricing(item).currentPrice ?? item.price); return Number.isFinite(value) ? formatMoney(value) : 'السعر غير متاح'; })()}
-              </Text>
+              {item.store?.name ? <Text tone="muted" size={12}>{item.store.name}</Text> : null}
+              {(() => { const pricing = getProductPricing(item); const value = Number(pricing.currentPrice ?? item.price); return (
+                <>
+                  <Text tone="brand" strong>
+                    {Number.isFinite(value) ? formatMoney(value) : 'السعر غير متاح'}
+                  </Text>
+                  {pricing.hasDiscount && pricing.originalPrice != null ? (
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs }}>
+                      <Text tone="muted" size={12} style={{ textDecorationLine: 'line-through' }}>{formatMoney(pricing.originalPrice)}</Text>
+                      {pricing.discountPercentage != null ? <Badge label={`خصم ${pricing.discountPercentage}%`} tone="brand" /> : null}
+                    </View>
+                  ) : null}
+                </>
+              ); })()}
               <View style={{ flexDirection: 'row' }}>
                 <Badge label={availabilityLabel(item.availability)} tone={availabilityTone(item.availability)} />
               </View>
