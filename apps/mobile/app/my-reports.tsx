@@ -8,7 +8,7 @@ import { pushOnce } from '@/lib/navigation';
 import { useAuthActions, useAuthUser } from '@/features/auth/AuthContext';
 import { fetchMyReports, type MyReport } from '@/features/account/social.api';
 import { fontSizes, spacing, fontWeights } from '@/theme/tokens';
-import { formatSafeDate } from '@/lib/date-format';
+import { formatSafeDate, formatRelativeTime } from '@/lib/date-format';
 import { domainLabel } from '@/lib/status-labels';
 import { usePaginatedList } from '@/hooks/usePaginatedList';
 import { AppFlashList } from '@/components/ui/AppFlashList';
@@ -56,10 +56,10 @@ export default function MyReportsScreen() {
               <Text style={{ textAlign: 'right', fontWeight: fontWeights.bold, fontSize: fontSizes[15], lineHeight: 22, color: colors.ink }}>
                 {domainLabel('reportTarget', item.targetType, item.targetType || 'بلاغ')} · {domainLabel('reportReason', item.reason, item.reason || 'سبب غير محدد')}
               </Text>
-              <Text style={{ textAlign: 'right', color: colors.muted, fontSize: fontSizes[13], lineHeight: 20 }}>
+              <Text tone={item.status === 'RESOLVED' ? 'brand' : item.status === 'DISMISSED' ? 'danger' : 'muted'} size={13} style={{ textAlign: 'right' }}>
                 الحالة: {domainLabel('report', item.status, item.status || 'غير معروفة')}
               </Text>
-              {item.createdAt ? <Text tone="muted">التاريخ: {formatSafeDate(item.createdAt, 'date')}</Text> : null}
+              {item.createdAt ? <Text tone="muted">التاريخ: {formatSafeDate(item.createdAt, 'date')} · {formatRelativeTime(item.createdAt)}</Text> : null}
               {item.notes ? <Text style={{ textAlign: 'right', color: colors.ink, lineHeight: 22 }}>{item.notes}</Text> : null}
             </SectionCard>
           )}
