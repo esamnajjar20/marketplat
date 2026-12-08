@@ -3,6 +3,7 @@ import { apiRequest } from '@/api/client';
 import { readPublicCache, writePublicCache } from '@/storage/public-cache';
 import { canUseStaleCacheAfterReadFailure } from '@/lib/offline-cache-policy';
 import { CATEGORY_MEMORY_TTL_MS } from '@/lib/cache-ttl';
+import { otherLast } from '@/lib/other-last';
 
 export type PublicCategory = {
   id: string;
@@ -42,7 +43,7 @@ export async function fetchPublicCategories(options: { forceRefresh?: boolean } 
       throw new Error('استجابة الأقسام من الخادم غير متوقعة.');
     }
 
-    const categories = response.data
+    const categories = otherLast(response.data
       .filter((category) => Boolean(
         category && typeof category.id === 'string' &&
         typeof category.name === 'string' && typeof category.nameAr === 'string' &&
@@ -56,7 +57,7 @@ export async function fetchPublicCategories(options: { forceRefresh?: boolean } 
             typeof child.name === 'string' && typeof child.slug === 'string',
           ))
           : [],
-      }));
+      })));
     memoryCache = { items: categories, savedAt: Date.now() };
     await writePublicCache('categories', categories);
     return categories;

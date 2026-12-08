@@ -18,7 +18,7 @@ Source: expo-router file routes under apps/mobile/app. Columns "components" and 
 | 2 | `/activity` | `app/activity.tsx` | 160 | auth | loading, error, empty | NOT_STARTED |  |
 | 3 | `/ad-editor` | `app/ad-editor.tsx` | 535 | auth | loading, error, empty | NOT_STARTED |  |
 | 4 | `/add` | `app/add.tsx` | 114 | auth | error | NOT_STARTED |  |
-| 5 | `/ads` | `app/ads.tsx` | 253 | public? | loading, error, empty | FIXED | counter plural fixed (code-only, not browser-rendered with counts) |
+| 5 | `/ads` | `app/ads.tsx` | 253 | public? | loading, error, empty | FIXED | browser: status chip "مستعمل" filter -> 0 results + EmptyState; filter panel opens with categories; counter plural fixed; "أخرى" category now last (otherLast in categories.api). Code not read in full. Pagination/detail not exercised. Not VERIFIED |
 | 6 | `/ads/[id]` | `app/ads/[id].tsx` | 432 | auth | loading, error, empty | NOT_STARTED |  |
 | 7 | `/appointment-create` | `app/appointment-create.tsx` | 263 | auth | loading, error, empty | NOT_STARTED |  |
 | 8 | `/appointments` | `app/appointments.tsx` | 145 | auth | loading, error, empty | NOT_STARTED |  |
@@ -92,13 +92,13 @@ Source: expo-router file routes under apps/mobile/app. Columns "components" and 
 | 76 | `/service-provider-analytics` | `app/service-provider-analytics.tsx` | 58 | auth | loading, error, empty | NOT_STARTED |  |
 | 77 | `/service-provider-hours` | `app/service-provider-hours.tsx` | 83 | auth | loading, error, empty | NOT_STARTED |  |
 | 78 | `/service-provider-profile` | `app/service-provider-profile.tsx` | 143 | auth | loading, error, empty | NOT_STARTED |  |
-| 79 | `/service-providers` | `app/service-providers.tsx` | 121 | public? | loading, error, empty | FIXED | landing verified via explore tile; counter "2 مقدم خدمة معروض" fixed with providerCountLabel (browser before/after). Code not read in full; a red notice banner appeared in the after-shot (cause not investigated, possibly harness). Not VERIFIED |
+| 79 | `/service-providers` | `app/service-providers.tsx` | 121 | public? | loading, error, empty | FIXED | landing verified via explore tile; counter "2 مقدم خدمة معروض" fixed with providerCountLabel (browser before/after). Code not read in full; a red banner seen once in an after-shot; not reproduced on 3 reloads (likely harness). Not VERIFIED |
 | 80 | `/service-providers/[id]` | `app/service-providers/[id].tsx` | 110 | public? | loading, error, empty | NOT_STARTED |  |
 | 81 | `/service-requests` | `app/service-requests.tsx` | 275 | auth | loading, error, empty | NOT_STARTED |  |
 | 82 | `/service-requests/[id]` | `app/service-requests/[id].tsx` | 209 | auth | loading, error | NOT_STARTED |  |
 | 83 | `/service-reviews` | `app/service-reviews.tsx` | 92 | auth | loading, error, empty | NOT_STARTED |  |
 | 84 | `/service-types` | `app/service-types.tsx` | 203 | auth | loading, error, empty | NOT_STARTED |  |
-| 85 | `/services` | `app/services.tsx` | 450 | public? | loading, error, empty | FIXED | counter plural fixed (code-only) |
+| 85 | `/services` | `app/services.tsx` | 450 | public? | loading, error, empty | INTERACTION_TESTED | browser: search "كهرباء" -> 1 result; tap result opens /services/<id> detail with content. Code not read in full. Not VERIFIED |
 | 86 | `/services/[id]` | `app/services/[id].tsx` | 253 | auth | loading, error, empty | NOT_STARTED |  |
 | 87 | `/sessions` | `app/sessions.tsx` | 145 | auth | loading, error, empty | NOT_STARTED |  |
 | 88 | `/settings` | `app/settings.tsx` | 233 | auth | loading, error | NOT_STARTED |  |
@@ -220,3 +220,6 @@ Listed for the code phase; none inspected yet.
 ## Batch 3
 - Explore tiles all navigate. Service providers counter plural fixed.
 - Real prod data contains test junk listings (not touched).
+
+## Batch 4
+- "أخرى" category sorted last for ads and product categories (src/lib/other-last.ts). Unreproduced banner noted. /services detail opened from list.

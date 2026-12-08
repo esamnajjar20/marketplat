@@ -5,6 +5,7 @@ import { cacheOfflineCreationReferenceData, readOfflineCreationReferenceData } f
 import { ApiError, apiRequest } from '@/api/client';
 import { uploadMobileImagesDirect } from '../media/direct-upload.api';
 import { deletePublicCacheEntriesByPrefix, deletePublicCacheEntry } from '@/storage/public-cache';
+import { otherLast } from '@/lib/other-last';
 
 type Envelope<T> = SharedApiEnvelope<T>;
 
@@ -120,7 +121,7 @@ export async function fetchProductCategories() {
     if (!Array.isArray(categories)) throw new Error('استجابة التصنيفات غير صالحة.');
     const flattened: ProductCategory[] = []; const visit = (nodes: ProductCategory[]) => { for (const category of nodes) { if (!category || typeof category.id !== 'string' || category.isActive === false) continue; flattened.push(category); if (Array.isArray(category.children)) visit(category.children); } }; visit(categories);
     await cacheOfflineCreationReferenceData('product-categories', flattened).catch(() => undefined);
-    return flattened;
+    return otherLast(flattened);
   } catch (error) {
     const cached = await readOfflineCreationReferenceData<ProductCategory[]>('product-categories').catch(() => null);
     if (Array.isArray(cached) && cached.length) return cached.filter((item) => item && typeof item.id === 'string' && item.isActive !== false);
