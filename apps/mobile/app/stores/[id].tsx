@@ -61,6 +61,9 @@ export default function StoreDetailScreen() {
   const { isRestoring } = useAuthStatus();
   const { getAccessToken } = useAuthActions();
   const [store, setStore] = useState<StoreSummary | null>(null);
+  // عند فشل تحميل الغلاف أو الشعار يظهر العنصر البديل بدل مساحة فارغة.
+  const [coverFailed, setCoverFailed] = useState(false);
+  const [logoFailed, setLogoFailed] = useState(false);
   const [products, setProducts] = useState<ProductSummary[]>([]);
   const [reviews, setReviews] = useState<StoreReview[]>([]);
   const [promotedProducts, setPromotedProducts] = useState<ProductSummary[]>([]);
@@ -318,9 +321,9 @@ export default function StoreDetailScreen() {
   <View style={s.content}>
   {loading ? <LoadingState message="جاري تحميل المتجر…"/> : error ? <ErrorState title={error.startsWith('هذا الحساب محظور') ? 'هذا الحساب محظور' : 'تعذر تحميل المتجر'} description={error} onAction={() => void load()}/> : store ? <>
    <View style={s.hero}>
-    {store.coverImageUrl ? <AppImage uri={store.coverImageUrl} style={s.cover} resizeMode="cover"/> : <View style={[s.cover, s.coverFallback]}><Text style={s.coverMark}>MARKETPLAT</Text></View>}
+    {store.coverImageUrl && !coverFailed ? <AppImage uri={store.coverImageUrl} style={s.cover} resizeMode="cover" onError={() => setCoverFailed(true)}/> : <View style={[s.cover, s.coverFallback]}><Text style={s.coverMark}>MARKETPLAT</Text></View>}
     <View style={s.storeCard}>
-     {store.logoUrl ? <AppImage uri={store.logoUrl} style={s.logo}/> : <View style={s.logoPlaceholder}><AppIcon name="store" size={34} color={colors.brandOnSoft} /></View>}
+     {store.logoUrl && !logoFailed ? <AppImage uri={store.logoUrl} style={s.logo} onError={() => setLogoFailed(true)}/> : <View style={s.logoPlaceholder}><AppIcon name="store" size={34} color={colors.brandOnSoft} /></View>}
      <Text style={s.heading}>{store.name}</Text>
      {store.sellerProfile?.verified ? <View style={s.centerBadge}><Badge label="متجر موثّق" tone="success" /></View> : null}
      {totalRatings > 0 ? <RatingStars score={avgRating} count={totalRatings} /> : null}
