@@ -573,7 +573,7 @@ const createThemeHStyles = (colors: ColorPalette) => StyleSheet.create({
     ...elevation.sm,
   },
   pressed: { opacity: ux.pressedOpacity },
-  favoriteButton: { position: 'absolute', top: spacing.sm, start: spacing.sm, zIndex: 3, width: 36, height: 36, borderRadius: 18, backgroundColor: 'rgba(255,255,255,0.94)', borderWidth: 0, alignItems: 'center', justifyContent: 'center', ...elevation.sm },
+  favoriteButton: { position: 'absolute', top: spacing.sm, start: spacing.sm, zIndex: 3, width: 36, height: 36, borderRadius: radius.pill, backgroundColor: colors.mediaControlOverlay, borderWidth: 0, alignItems: 'center', justifyContent: 'center', ...elevation.sm },
   image: {
     width: '100%',
     aspectRatio: 1.2,
