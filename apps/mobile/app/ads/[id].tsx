@@ -396,7 +396,7 @@ function formatAdListPrice(price: AdListItem['price']): string {
 }
 
 const createThemeStyles = (colors: ColorPalette) => StyleSheet.create({  pad: { gap: spacing.lg, marginTop: -28 },
-  hero: { backgroundColor: colors.surface, borderRadius: 24, padding: spacing.lg, gap: spacing.md, ...elevation.md },
+  hero: { backgroundColor: colors.surface, borderRadius: radius.hero, padding: spacing.lg, gap: spacing.md, ...elevation.md },
   factRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   badgeRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   sellerRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },

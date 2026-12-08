@@ -244,7 +244,7 @@ export default function ProductDetailScreen() {
 
 const createThemeStyles = (colors: ColorPalette) => StyleSheet.create({
   pad: { paddingHorizontal: spacing.lg, gap: spacing.lg, marginTop: -28 },
-  hero: { backgroundColor: colors.surface, borderRadius: 24, padding: spacing.lg, gap: spacing.md, ...elevation.md },
+  hero: { backgroundColor: colors.surface, borderRadius: radius.hero, padding: spacing.lg, gap: spacing.md, ...elevation.md },
   headerActions: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   priceRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flexWrap: 'wrap' },
   price: { color: colors.brandDark, fontSize: fontSizes[30], fontWeight: '800', textAlign: 'right', letterSpacing: -0.3 },

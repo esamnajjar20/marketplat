@@ -22,7 +22,7 @@ import { fetchServiceReviews, type ServiceReview } from '@/features/services/ser
 import type { ServiceListing } from '@/features/services/services.api';
 import { serviceAvailabilityLabel } from '@/features/services/service-availability';
 import { startConversationWithUser } from '@/features/messaging/messaging.api';
-import { fontSizes, spacing, fontWeights } from '@/theme/tokens';
+import { fontSizes, radius, spacing, fontWeights } from '@/theme/tokens';
 
 function price(value: PublicAd['price']) { if (value === null || value === undefined || value === '') return 'السعر عند التواصل'; const n = Number(value); return Number.isFinite(n) ? formatMoney(n) : 'السعر غير متاح'; }
 const ProfileAdRow = memo(function ProfileAdRow({ ad, onOpen }: { ad: PublicAd; onOpen: (id: string) => void }) {
@@ -351,7 +351,7 @@ export default function PublicProfileScreen() {
       </SectionCard>
       {!ownProfile && interactionError ? <><Notice>{interactionError}</Notice><PrimaryButton label="إعادة التحقق من المتابعة والحظر" variant="secondary" onPress={() => void retryInteractionState()} busy={busy}/></> : null}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs, marginTop: spacing.md }}>
-        {[{ key: 'ads' as const, label: 'الإعلانات', show: true }, { key: 'store' as const, label: 'المتجر', show: hasStore }, { key: 'services' as const, label: 'الخدمات', show: hasServices }, { key: 'ratings' as const, label: 'التقييمات', show: hasRatings }].filter((tab) => tab.show).map((tab) => <Pressable key={tab.key} accessibilityRole="tab" accessibilityState={{ selected: activeProfileTab === tab.key }} onPress={() => selectProfileTab(tab.key)} style={{ minHeight: 44, flexGrow: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: spacing.md, borderRadius: 12, backgroundColor: activeProfileTab === tab.key ? colors.brandSoft : colors.surface, borderWidth: 1, borderColor: activeProfileTab === tab.key ? colors.brand : colors.border }}><Text style={{ fontSize: fontSizes[13], fontWeight: fontWeights.bold, color: activeProfileTab === tab.key ? colors.brand : colors.muted }}>{tab.label}</Text></Pressable>)}
+        {[{ key: 'ads' as const, label: 'الإعلانات', show: true }, { key: 'store' as const, label: 'المتجر', show: hasStore }, { key: 'services' as const, label: 'الخدمات', show: hasServices }, { key: 'ratings' as const, label: 'التقييمات', show: hasRatings }].filter((tab) => tab.show).map((tab) => <Pressable key={tab.key} accessibilityRole="tab" accessibilityState={{ selected: activeProfileTab === tab.key }} onPress={() => selectProfileTab(tab.key)} style={{ minHeight: 44, flexGrow: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: spacing.md, borderRadius: radius.sm, backgroundColor: activeProfileTab === tab.key ? colors.brandSoft : colors.surface, borderWidth: 1, borderColor: activeProfileTab === tab.key ? colors.brand : colors.border }}><Text style={{ fontSize: fontSizes[13], fontWeight: fontWeights.bold, color: activeProfileTab === tab.key ? colors.brand : colors.muted }}>{tab.label}</Text></Pressable>)}
       </View>
       {activeProfileTab === 'ads' ? <Text style={{ textAlign: 'right', fontWeight: fontWeights.bold, fontSize: fontSizes[18], color: colors.ink, marginTop: spacing.md, marginBottom: spacing.md }}>إعلانات المستخدم</Text> : null}
       {activeProfileTab === 'store' && storeDetails ? <SectionCard>

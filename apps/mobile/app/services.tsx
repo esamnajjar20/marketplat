@@ -36,7 +36,7 @@ import {
 } from '@/components/ui';
 import { FilterChip } from '@/components/ui/FilterChip';
 import { normalizeNumericInput } from '@/lib/normalize-numeric-input';
-import { spacing, typography } from '@/theme/tokens';
+import { radius, spacing, typography } from '@/theme/tokens';
 
 type ServiceSort = 'newest' | 'price_asc' | 'price_desc' | 'views';
 type ServiceLocation = 'AT_CUSTOMER' | 'AT_PROVIDER' | 'REMOTE';
@@ -433,7 +433,7 @@ const createThemeStyles = (colors: ColorPalette) => StyleSheet.create({
   content: { padding: spacing.lg, paddingBottom: spacing.x4l },
   listHeader: { gap: spacing.md, marginBottom: spacing.md },
   listFooter: { gap: spacing.sm, marginTop: spacing.md },
-  filterPanel: { gap: spacing.md, padding: spacing.md, borderRadius: 18, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border, backgroundColor: colors.surface },
+  filterPanel: { gap: spacing.md, padding: spacing.md, borderRadius: radius.md, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border, backgroundColor: colors.surface },
   filterLabel: { ...typography.label, color: colors.ink, textAlign: 'right' },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   dynamicFields: { gap: spacing.md, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border, paddingTop: spacing.md },

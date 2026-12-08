@@ -8,7 +8,7 @@ import { fetchPublicCategories, type PublicCategory } from '@/features/categorie
 import { fetchProductCategories, type ProductCategory } from '@/features/commerce/commerce.api';
 import { fetchServiceCategoryOptions, type ServiceCategoryOption } from '@/features/services/services.api';
 import { EmptyState, ErrorState, LoadingState, Notice, PageShell, SectionHeader } from '@/components/ui';
-import { spacing, fontSizes, fontWeights, elevation } from '@/theme/tokens';
+import { spacing, fontSizes, fontWeights, elevation, radius } from '@/theme/tokens';
 import { useAsyncResource } from '@/hooks/useAsyncResource';
 
 type MarketCategoryCatalog = {
@@ -79,7 +79,7 @@ export default function CategoriesScreen() {
                 accessibilityRole="button"
                 accessibilityLabel={category.nameAr || category.name}
                 onPress={() => pushOnce({ pathname: '/categories/[id]', params: { id: category.id } })}
-                style={({ pressed }) => [{ width: '31.5%', backgroundColor: colors.surface, borderRadius: 20, paddingVertical: spacing.lg, paddingHorizontal: spacing.xs, alignItems: 'center', gap: spacing.sm, ...elevation.sm }, pressed && { opacity: 0.75 }]}
+                style={({ pressed }) => [{ width: '31.5%', backgroundColor: colors.surface, borderRadius: radius.card, paddingVertical: spacing.lg, paddingHorizontal: spacing.xs, alignItems: 'center', gap: spacing.sm, ...elevation.sm }, pressed && { opacity: 0.75 }]}
               >
                 <CategoryIcon slug={category.slug} size={60} />
                 <Text numberOfLines={2} style={{ color: colors.ink, fontSize: fontSizes[13], fontWeight: fontWeights.semibold, textAlign: 'center' }}>{category.nameAr || category.name}</Text>
@@ -99,7 +99,7 @@ export default function CategoriesScreen() {
                 accessibilityRole="button"
                 accessibilityLabel={category.nameAr || category.name}
                 onPress={() => pushOnce({ pathname: '/products', params: { categoryId: category.id } })}
-                style={({ pressed }) => [{ width: '31.5%', backgroundColor: colors.surface, borderRadius: 20, paddingVertical: spacing.lg, paddingHorizontal: spacing.xs, alignItems: 'center', gap: spacing.sm, ...elevation.sm }, pressed && { opacity: 0.75 }]}
+                style={({ pressed }) => [{ width: '31.5%', backgroundColor: colors.surface, borderRadius: radius.card, paddingVertical: spacing.lg, paddingHorizontal: spacing.xs, alignItems: 'center', gap: spacing.sm, ...elevation.sm }, pressed && { opacity: 0.75 }]}
               >
                 <CategoryIcon slug={category.slug} size={60} />
                 <Text numberOfLines={2} style={{ color: colors.ink, fontSize: fontSizes[13], fontWeight: fontWeights.semibold, textAlign: 'center' }}>{category.nameAr || category.name}</Text>
@@ -119,7 +119,7 @@ export default function CategoriesScreen() {
                 accessibilityRole="button"
                 accessibilityLabel={category.nameAr || category.name}
                 onPress={() => pushOnce({ pathname: '/services', params: { categoryId: category.id } })}
-                style={({ pressed }) => [{ width: '31.5%', backgroundColor: colors.surface, borderRadius: 20, paddingVertical: spacing.lg, paddingHorizontal: spacing.xs, alignItems: 'center', gap: spacing.sm, ...elevation.sm }, pressed && { opacity: 0.75 }]}
+                style={({ pressed }) => [{ width: '31.5%', backgroundColor: colors.surface, borderRadius: radius.card, paddingVertical: spacing.lg, paddingHorizontal: spacing.xs, alignItems: 'center', gap: spacing.sm, ...elevation.sm }, pressed && { opacity: 0.75 }]}
               >
                 <CategoryIcon size={60} />
                 <Text numberOfLines={2} style={{ color: colors.ink, fontSize: fontSizes[13], fontWeight: fontWeights.semibold, textAlign: 'center' }}>{category.nameAr || category.name}</Text>
