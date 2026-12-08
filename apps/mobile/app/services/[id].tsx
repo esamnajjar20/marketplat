@@ -12,7 +12,7 @@ import { useAuthUser } from '@/features/auth/AuthContext';
 import { Badge, DetailScaffold, PrimaryButton, SectionCard } from '@/components/ui';
 import { ShareButton } from '@/components/ui/ShareButton';
 import { AppIcon, type GlyphName } from '@/components/Icons';
-import { fontSizes, elevation, spacing, typography, fontWeights } from '@/theme/tokens';
+import { fontSizes, elevation, radius, spacing, typography, fontWeights } from '@/theme/tokens';
 import { MediaGallery } from '@/components/ui/MediaGallery';
 import { FavoriteButton } from '@/components/ui/FavoriteButton';
 import { RatingStars } from '@/components/ui/RatingStars';
@@ -61,7 +61,7 @@ function locationLabel(value?: string | null): string | null {
 
 function Fact({ icon, text, colors }: { icon: GlyphName; text: string; colors: ColorPalette }) {
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: colors.surfaceSecondary, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 7 }}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: colors.surfaceSecondary, borderRadius: radius.pill, paddingHorizontal: spacing.md, paddingVertical: 7 }}>
       <AppIcon name={icon} size={14} color={colors.muted} />
       <Text style={{ color: colors.inkSecondary, fontSize: fontSizes[12], fontWeight: fontWeights.medium }}>{text}</Text>
     </View>

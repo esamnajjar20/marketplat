@@ -63,7 +63,7 @@ function displayPayments(value: unknown): string[] {
 
 function Fact({ icon, text, colors }: { icon: GlyphName; text: string; colors: ColorPalette }) {
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: colors.surfaceSecondary, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 7 }}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: colors.surfaceSecondary, borderRadius: radius.pill, paddingHorizontal: spacing.md, paddingVertical: 7 }}>
       <AppIcon name={icon} size={14} color={colors.muted} />
       <Text style={{ color: colors.inkSecondary, fontSize: fontSizes[12], fontWeight: fontWeights.medium }}>{text}</Text>
     </View>

@@ -725,7 +725,7 @@ export const createThemeStyles = (colors: ColorPalette) => StyleSheet.create({
     minHeight: sizes.touchTarget,
     justifyContent: 'center',
     paddingHorizontal: spacing.md,
-    borderRadius: 999,
+    borderRadius: radius.pill,
     backgroundColor: colors.brandSoft,
   },
   link: {

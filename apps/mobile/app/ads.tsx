@@ -68,12 +68,12 @@ const AdRow = memo(function AdRow({ ad, onOpen }: { ad: AdListItem; onOpen: (id:
           <AppIcon name="pin" size={14} color={colors.muted} />
           <Text tone="muted" size={12} numberOfLines={1} style={{ flexShrink: 1 }}>{ad.city || ad.user?.city || 'الموقع غير محدد'}</Text>
           {conditionLabel(ad.condition) ? (
-            <View style={{ backgroundColor: colors.brandSoft, borderRadius: 999, paddingHorizontal: spacing.sm, paddingVertical: 2 }}>
+            <View style={{ backgroundColor: colors.brandSoft, borderRadius: radius.pill, paddingHorizontal: spacing.sm, paddingVertical: spacing.xxs }}>
               <Text tone="brand" size={11}>{conditionLabel(ad.condition)}</Text>
             </View>
           ) : null}
           {ad.isFeatured ? (
-            <View style={{ backgroundColor: colors.accentSoft, borderRadius: 999, paddingHorizontal: spacing.sm, paddingVertical: 2 }}>
+            <View style={{ backgroundColor: colors.accentSoft, borderRadius: radius.pill, paddingHorizontal: spacing.sm, paddingVertical: spacing.xxs }}>
               <Text style={{ color: colors.accent, fontSize: fontSizes[11], fontWeight: fontWeights.bold }}>مميز</Text>
             </View>
           ) : null}
