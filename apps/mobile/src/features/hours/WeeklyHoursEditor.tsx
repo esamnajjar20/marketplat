@@ -2,6 +2,7 @@ import { View } from 'react-native';
 import { AccessiblePressable as Pressable } from '@/components/AccessiblePressable';
 import { AppText as Text } from '@/components/ui/AppText';
 import { Field, SectionCard } from '@/components/ui';
+import { AppIcon } from '@/components/Icons';
 import { useAppTheme } from '@/theme/ThemeProvider';
 import { fontSizes, fontWeights, radius, sizes, spacing } from '@/theme/tokens';
 import { WEEK_DAYS, setDayTime, toggleDay, type WeeklyHours } from './weekly-hours';
@@ -16,7 +17,10 @@ export function WeeklyHoursEditor({ hours, onChange }: { hours: WeeklyHours; onC
         return (
           <SectionCard key={day.key}>
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-              <Text style={{ fontSize: fontSizes[16], fontWeight: fontWeights.bold, color: colors.ink }}>{day.label}</Text>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
+                <AppIcon name="time" size={18} color={colors.brand} />
+                <Text style={{ fontSize: fontSizes[16], fontWeight: fontWeights.bold, color: colors.ink }}>{day.label}</Text>
+              </View>
               <Pressable
                 accessibilityRole="switch"
                 accessibilityLabel={`${day.label}: ${value ? 'مفتوح' : 'مغلق'}`}
@@ -25,10 +29,10 @@ export function WeeklyHoursEditor({ hours, onChange }: { hours: WeeklyHours; onC
                 style={{
                   minWidth: 82, minHeight: sizes.touchTarget, alignItems: 'center', justifyContent: 'center',
                   paddingHorizontal: spacing.lg, borderRadius: radius.sm, borderWidth: 1,
-                  backgroundColor: value ? colors.brandSoft : colors.surface, borderColor: colors.controlBorder,
+                  backgroundColor: value ? colors.brandSoft : colors.surface, borderColor: value ? colors.brand : colors.controlBorder,
                 }}
               >
-                <Text style={{ color: colors.brandOnSoft, fontWeight: fontWeights.bold }}>{value ? 'مفتوح' : 'مغلق'}</Text>
+                <Text style={{ color: value ? colors.brandOnSoft : colors.muted, fontWeight: fontWeights.bold }}>{value ? 'مفتوح' : 'مغلق'}</Text>
               </Pressable>
             </View>
             {value ? (

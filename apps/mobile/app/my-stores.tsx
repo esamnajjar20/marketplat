@@ -6,9 +6,10 @@ import { View } from 'react-native';
 import { router } from 'expo-router';
 import { useAuthSession } from '@/features/auth/AuthContext';
 import { fetchMyActiveStoreMemberships, type StoreMembership } from '@/features/commerce/store-management.api';
-import { Notice, PrimaryButton, SectionCard } from '@/components/ui';
+import { Notice, Badge, PrimaryButton, SectionCard } from '@/components/ui';
+import { AppIcon } from '@/components/Icons';
 import { PageList } from '@/components/ui/PageList';
-import { spacing, fontWeights, radius } from '@/theme/tokens';
+import { spacing, radius } from '@/theme/tokens';
 import { roleLabel, statusLabel } from '@/lib/status-labels';
 import { useAsyncResource } from '@/hooks/useAsyncResource';
 
@@ -18,8 +19,8 @@ const MyStoreRow = memo(function MyStoreRow({ item }: { item: StoreMembership })
   const { colors } = useAppTheme();
   return <SectionCard>
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
-      {item.store.logoUrl ? <AppImage uri={item.store.logoUrl} variant="list" style={{ width: 52, height: 52, borderRadius: radius.control, backgroundColor: colors.border }} /> : <View style={{ width: 52, height: 52, borderRadius: radius.control, backgroundColor: colors.brandSoft, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: colors.brand, fontWeight: fontWeights.bold }}>م</Text></View>}
-      <View style={{ flex: 1, gap: spacing.xs }}><Text tone="ink" strong size={16}>{item.store.name}</Text><Text tone="muted" size={12}>{roleLabel(item.role)} · {statusLabel(item.store.status)}</Text>{item.store.city ? <Text tone="muted" size={12}>{item.store.city}</Text> : null}</View>
+      {item.store.logoUrl ? <AppImage uri={item.store.logoUrl} variant="list" style={{ width: 52, height: 52, borderRadius: radius.control, backgroundColor: colors.border }} /> : <View style={{ width: 52, height: 52, borderRadius: radius.control, backgroundColor: colors.brandSoft, alignItems: 'center', justifyContent: 'center' }}><AppIcon name="store" size={24} color={colors.brandOnSoft} /></View>}
+      <View style={{ flex: 1, gap: spacing.xs }}><Text tone="ink" strong size={16}>{item.store.name}</Text><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs }}><Badge label={roleLabel(item.role)} tone="brand" /><Badge label={statusLabel(item.store.status)} tone={item.store.status === 'ACTIVE' ? 'success' : 'muted'} /></View>{item.store.city ? <Text tone="muted" size={12}>{item.store.city}</Text> : null}</View>
     </View>
     <PrimaryButton label="فتح صفحة المتجر" variant="secondary" onPress={() => router.push(`/stores/${encodeURIComponent(item.store.id)}`)} />
     {item.role === 'MANAGER' || item.role === 'EDITOR' ? <PrimaryButton label="إدارة المنتجات" onPress={() => router.push({ pathname: '/my-products', params: { storeId: item.store.id } })} /> : null}

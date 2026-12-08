@@ -4,11 +4,13 @@ import { AccessiblePressable as Pressable } from '@/components/AccessiblePressab
 import { memo, useCallback, useState } from 'react';
 import { View } from 'react-native';
 import { BrandRefreshControl } from '@/components/ui/BrandRefreshControl';
-import { Spinner, Field, Notice, PageShell, PrimaryButton, SectionCard } from '@/components/ui';
+import { Spinner, Field, Notice, Badge, PageShell, PrimaryButton, SectionCard } from '@/components/ui';
+import { AppIcon } from '@/components/Icons';
+import { AppImage } from '@/components/AppImage';
 
 import { pushOnce } from '@/lib/navigation';
 import { fetchServiceProviders, type ProviderSummary } from '@/features/services/providers.api';
-import { spacing } from '@/theme/tokens';
+import { radius, spacing } from '@/theme/tokens';
 import { ListGapMd } from '@/components/ui/ListSeparator';
 import { usePaginatedList } from '@/hooks/usePaginatedList';
 import { toPaginatedResponse } from '@/lib/pagination';
@@ -16,6 +18,8 @@ import { RatingStars } from '@/components/ui/RatingStars';
 import { AppFlashList } from '@/components/ui/AppFlashList';
 
 const providerKey = (item: ProviderSummary) => item.id;
+const AVAILABILITY_LABELS: Record<string, string> = { AVAILABLE: 'متاح', BUSY: 'مشغول', UNAVAILABLE: 'غير متاح' };
+const availabilityTone = (status?: string): 'success' | 'accent' | 'muted' => (status === 'AVAILABLE' ? 'success' : status === 'BUSY' ? 'accent' : 'muted');
 
 /** صف مقدم خدمة — memo حتى لا يُعاد رسمه عند تغيّر حالة الشاشة (تحميل/خطأ/فلتر). */
 const ProviderRow = memo(function ProviderRow({ provider: p }: { provider: ProviderSummary }) {
@@ -24,9 +28,19 @@ const ProviderRow = memo(function ProviderRow({ provider: p }: { provider: Provi
   return (
     <Pressable accessibilityRole="button" onPress={onPress}>
             <SectionCard>
-              <Text tone="ink" strong size={18}>
-                {p.businessName || p.sellerProfile?.displayName || 'مقدم خدمة'}
-              </Text>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
+                {p.logoUrl ? <AppImage uri={p.logoUrl} variant="list" style={{ width: 56, height: 56, borderRadius: radius.md, backgroundColor: colors.border }} /> : <View style={{ width: 56, height: 56, borderRadius: radius.md, backgroundColor: colors.brandSoft, alignItems: 'center', justifyContent: 'center' }}><AppIcon name="service" size={26} color={colors.brandOnSoft} /></View>}
+                <View style={{ flex: 1, gap: spacing.xs }}>
+                  <Text tone="ink" strong size={17}>
+                    {p.businessName || p.sellerProfile?.displayName || 'مقدم خدمة'}
+                  </Text>
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs }}>
+                    {p.sellerProfile?.verified ? <Badge label="موثّق" tone="success" /> : undefined}
+                    {p.availabilityStatus ? <Badge label={AVAILABILITY_LABELS[p.availabilityStatus] ?? p.availabilityStatus} tone={availabilityTone(p.availabilityStatus)} /> : undefined}
+                    {typeof p._count?.serviceListings === 'number' ? <Badge label={`${p._count.serviceListings} خدمة`} tone="muted" /> : undefined}
+                  </View>
+                </View>
+              </View>
               <Text style={{ textAlign: 'right', color: colors.muted, lineHeight: 21 }} numberOfLines={3}>
                 {p.description || 'لا يوجد وصف.'}
               </Text>
@@ -34,7 +48,7 @@ const ProviderRow = memo(function ProviderRow({ provider: p }: { provider: Provi
               <Text tone="muted" size={13}>
                 مناطق الخدمة: {p.serviceAreaCities?.join('، ') || 'غير محددة'}
               </Text>
-              <Text tone="brand" strong>عرض الملف والخدمات ←</Text>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs }}><Text tone="brand" strong>عرض الملف والخدمات</Text><AppIcon name="forward" size={15} color={colors.brand} /></View>
             </SectionCard>
           </Pressable>
   );

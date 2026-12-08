@@ -10,17 +10,22 @@ import { useLocalSearchParams } from 'expo-router';
 import { pushOnce } from '@/lib/navigation';
 import { fetchPublicCollectionProducts } from '@/features/commerce/store-management.api';
 import type { ProductSummary } from '@/features/commerce/commerce.api';
-import { Notice, PageShell, SectionCard } from '@/components/ui';
+import { Notice, Badge, PageShell, SectionCard } from '@/components/ui';
+import { AppIcon } from '@/components/Icons';
 import { spacing, radius } from '@/theme/tokens';
 import { AppImage } from '@/components/AppImage';
 import { AppFlashList } from '@/components/ui/AppFlashList';
 import { ListGapMd } from '@/components/ui/ListSeparator';
 import { useAsyncResource } from '@/hooks/useAsyncResource';
+import { useAppTheme } from '@/theme/ThemeProvider';
 
 const EMPTY_PRODUCTS: ProductSummary[] = [];
+const availabilityTone = (availability?: string): 'danger' | 'accent' | 'muted' => (availability === 'OUT_OF_STOCK' ? 'danger' : availability === 'LIMITED' ? 'accent' : 'muted');
+const availabilityLabel = (availability?: string) => (availability === 'OUT_OF_STOCK' ? 'غير متوفر' : availability === 'LIMITED' ? 'كمية محدودة' : availability === 'IN_STOCK' ? 'متوفر' : 'حالة التوفر غير محددة');
 
 
 export default function CollectionProductsScreen() {
+  const { colors } = useAppTheme();
 
   const p = useLocalSearchParams<{ id: string | string[] }>();
   const id = Array.isArray(p.id) ? p.id[0] : p.id;
@@ -59,14 +64,16 @@ export default function CollectionProductsScreen() {
             <SectionCard>
               {item.images?.[0] ? (
                 <AppImage uri={item.images[0]} style={{ width: '100%', height: 160, borderRadius: radius.control }} resizeMode="cover" />
-              ) : null}
+              ) : (
+                <View style={{ width: '100%', height: 160, borderRadius: radius.control, backgroundColor: colors.brandSoft, alignItems: 'center', justifyContent: 'center' }}><AppIcon name="product" size={36} color={colors.brandOnSoft} /></View>
+              )}
               <Text tone="ink" strong size={16}>{item.name}</Text>
               <Text tone="brand" strong>
                 {(() => { const value = Number(getProductPricing(item).currentPrice ?? item.price); return Number.isFinite(value) ? formatMoney(value) : 'السعر غير متاح'; })()}
               </Text>
-              <Text tone="muted">
-                {item.availability === 'OUT_OF_STOCK' ? 'غير متوفر' : item.availability === 'LIMITED' ? 'كمية محدودة' : item.availability === 'IN_STOCK' ? 'متوفر' : 'حالة التوفر غير محددة'}
-              </Text>
+              <View style={{ flexDirection: 'row' }}>
+                <Badge label={availabilityLabel(item.availability)} tone={availabilityTone(item.availability)} />
+              </View>
             </SectionCard>
           </Pressable>
         )}

@@ -105,7 +105,10 @@ export default function SellerOrdersScreen() {
               onPress={() => pushOnce(`/orders/${encodeURIComponent(order.id)}`)}
             >
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: spacing.sm }}>
-                <Text style={{ ...typography.title, color: colors.brand }}>{formatMoney(order.total)}</Text>
+                <View style={{ gap: 2 }}>
+                  <Text style={{ ...typography.title, color: colors.brand }}>{formatMoney(order.total)}</Text>
+                  <Text tone="muted" size={12}>طلب #{order.id.slice(-8).toUpperCase()}</Text>
+                </View>
                 <Badge label={status.label} tone={status.tone} />
               </View>
               <View style={{ flexDirection: 'row', gap: spacing.md }}>
@@ -126,7 +129,7 @@ export default function SellerOrdersScreen() {
                       justifyContent: 'center',
                     }}
                   >
-                    <Text style={{ color: colors.brand }}>◇</Text>
+                    <AppIcon name="orders" size={28} color={colors.brandOnSoft} />
                   </View>
                 )}
                 <View style={{ flex: 1, gap: spacing.xs, justifyContent: 'center' }}>

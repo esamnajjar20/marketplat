@@ -34,7 +34,7 @@ const StoreRow = memo(function StoreRow({ store, onOpen }: { store: StoreSummary
         typeof store._count?.products === 'number' ? ` · ${store._count.products} منتج` : ''
       }`}
       imageUri={store.logoUrl}
-      glyph="▣"
+      icon="store"
       onPressItem={onOpen}
     />
   );

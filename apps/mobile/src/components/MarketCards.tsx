@@ -5,7 +5,7 @@ import { AccessiblePressable as Pressable } from '@/components/AccessiblePressab
 import { memo, useCallback, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { AppImage } from '@/components/AppImage';
-import { AppIcon } from '@/components/Icons';
+import { AppIcon, type GlyphName } from '@/components/Icons';
 import { fontSizes, elevation, radius, sizes, spacing, typography, ux, fontWeights } from '@/theme/tokens';
 
 type CatalogCardProps = {
@@ -15,6 +15,13 @@ type CatalogCardProps = {
   price?: string;
   imageUri?: string | null;
   glyph?: string;
+  /** أيقونة حقيقية لعنصر الصورة البديل — تتفوق على glyph النصي عند تمريرها. */
+  icon?: GlyphName;
+  isFavorite?: boolean;
+  /** يخفي زر المفضلة مؤقتًا أثناء طلب الإزالة (نفس دلالة AdCard). */
+  favoriteBusy?: boolean;
+  onToggleFavoriteItem?: (id: string) => void;
+  onToggleFavorite?: () => void;
   /**
    * مفضّل داخل القوائم: مرّر `id` + `onPressItem` (دالة ثابتة عبر useCallback)
    * بدل `onPress` المنشأة داخل renderItem، حتى لا ينكسر React.memo.
@@ -38,6 +45,11 @@ function CatalogCardComponent({
   price,
   imageUri,
   glyph = '◇',
+  icon,
+  isFavorite,
+  favoriteBusy,
+  onToggleFavoriteItem,
+  onToggleFavorite,
   id,
   onPressItem,
   onPress,
@@ -49,44 +61,63 @@ function CatalogCardComponent({
     if (onPressItem && id !== undefined) onPressItem(id);
     else onPress?.();
   }, [id, onPress, onPressItem]);
+  const hasFavoriteAction = Boolean(onToggleFavoriteItem || onToggleFavorite) && !favoriteBusy;
+  const handleToggleFavorite = useCallback(() => {
+    if (onToggleFavoriteItem && id !== undefined) onToggleFavoriteItem(id);
+    else onToggleFavorite?.();
+  }, [id, onToggleFavorite, onToggleFavoriteItem]);
 
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={title}
-      onPress={handlePress}
-      style={({ pressed }) => [styles.card, pressed && styles.pressed]}
-    >
-      {imageUri ? (
-        <AppImage uri={imageUri} style={styles.image} resizeMode="cover" variant="list" />
-      ) : (
-        <View style={styles.imagePlaceholder}>
-          <Text style={styles.glyph}>{glyph}</Text>
-        </View>
-      )}
-      <View style={styles.body}>
-        <Text style={styles.title} numberOfLines={2}>
-          {title}
-        </Text>
-        {subtitle ? (
-          <Text style={styles.subtitle} numberOfLines={1}>
-            {subtitle}
-          </Text>
-        ) : null}
-        {price ? <Text style={styles.price}>{price}</Text> : null}
-        {meta ? (
-          <Text style={styles.meta} numberOfLines={1}>
-            {meta}
-          </Text>
-        ) : null}
-        {badge ? (
-          <View style={styles.badge}>
-            <Text style={styles.badgeText}>{badge}</Text>
+    <View style={styles.catalogShell}>
+      {hasFavoriteAction ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={isFavorite ? 'إزالة من المفضلة' : 'إضافة إلى المفضلة'}
+          accessibilityState={{ selected: Boolean(isFavorite) }}
+          onPress={handleToggleFavorite}
+          hitSlop={8}
+          style={({ pressed }) => [styles.favoriteBtn, pressed && styles.pressed]}
+        >
+          <AppIcon name={isFavorite ? 'favoriteActive' : 'favorite'} size={16} color={isFavorite ? colors.danger : colors.muted} />
+        </Pressable>
+      ) : null}
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={title}
+        onPress={handlePress}
+        style={({ pressed }) => [styles.card, pressed && styles.pressed]}
+      >
+        {imageUri ? (
+          <AppImage uri={imageUri} style={styles.image} resizeMode="cover" variant="list" />
+        ) : (
+          <View style={styles.imagePlaceholder}>
+            {icon ? <AppIcon name={icon} size={26} color={colors.brandOnSoft} /> : <Text style={styles.glyph}>{glyph}</Text>}
           </View>
-        ) : null}
-      </View>
-      <AppIcon name="forward" size={18} color={colors.muted} />
-    </Pressable>
+        )}
+        <View style={styles.body}>
+          <Text style={styles.title} numberOfLines={2}>
+            {title}
+          </Text>
+          {subtitle ? (
+            <Text style={styles.subtitle} numberOfLines={1}>
+              {subtitle}
+            </Text>
+          ) : null}
+          {price ? <Text style={styles.price}>{price}</Text> : null}
+          {meta ? (
+            <Text style={styles.meta} numberOfLines={1}>
+              {meta}
+            </Text>
+          ) : null}
+          {badge ? (
+            <View style={styles.badge}>
+              <Text style={styles.badgeText}>{badge}</Text>
+            </View>
+          ) : null}
+        </View>
+        <AppIcon name="forward" size={18} color={colors.muted} />
+      </Pressable>
+    </View>
   );
 }
 
@@ -98,6 +129,11 @@ export const CatalogCard = memo(CatalogCardComponent, (prev, next) => {
     prev.price === next.price &&
     prev.imageUri === next.imageUri &&
     prev.glyph === next.glyph &&
+    prev.icon === next.icon &&
+    prev.isFavorite === next.isFavorite &&
+    prev.favoriteBusy === next.favoriteBusy &&
+    prev.onToggleFavoriteItem === next.onToggleFavoriteItem &&
+    prev.onToggleFavorite === next.onToggleFavorite &&
     prev.badge === next.badge &&
     prev.id === next.id &&
     prev.onPressItem === next.onPressItem &&
@@ -175,9 +211,7 @@ function AdCardComponent({
           hitSlop={8}
           style={({ pressed }) => [styles.favoriteBtn, pressed && styles.pressed]}
         >
-          <Text style={[styles.favoriteIcon, isFavorite && styles.favoriteActive]}>
-            {isFavorite ? '♥' : '♡'}
-          </Text>
+          <AppIcon name={isFavorite ? 'favoriteActive' : 'favorite'} size={16} color={isFavorite ? colors.danger : colors.muted} />
         </Pressable>
       ) : null}
       <Pressable
@@ -241,6 +275,9 @@ export const AdCard = memo(AdCardComponent, (prev, next) => {
 AdCard.displayName = 'AdCard';
 
 const createThemeStyles = (colors: ColorPalette) => StyleSheet.create({
+  catalogShell: {
+    position: 'relative',
+  },
   card: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -330,8 +367,6 @@ const createThemeStyles = (colors: ColorPalette) => StyleSheet.create({
     justifyContent: 'center',
     ...elevation.sm,
   },
-  favoriteIcon: { color: colors.muted, fontSize: fontSizes[16] },
-  favoriteActive: { color: colors.danger },
   adMain: { flexDirection: 'row', minHeight: 128 },
   adImage: {
     width: sizes.adImageWidth,
@@ -380,7 +415,7 @@ type HorizontalMarketCardProps = {
   /** يبقى مدعومًا للاستعمال خارج القوائم. */
   onPress?: () => void;
   onImageError?: () => void;
-  width?: number;
+  width?: number | `${number}%`;
 };
 
 /**
@@ -429,18 +464,21 @@ function HorizontalMarketCardComponent({
         </View>
       )}
       <View style={hStyles.body}>
-        <Text numberOfLines={2} style={hStyles.title}>
-          {title}
-        </Text>
-        {subtitle ? (
-          <Text numberOfLines={1} style={hStyles.subtitle}>
-            {subtitle}
-          </Text>
-        ) : null}
         {price ? (
           <Text numberOfLines={1} style={hStyles.price}>
             {price}
           </Text>
+        ) : null}
+        <Text numberOfLines={2} style={hStyles.title}>
+          {title}
+        </Text>
+        {subtitle ? (
+          <View style={hStyles.metaRow}>
+            <AppIcon name="pin" size={13} color={colors.mutedSoft} />
+            <Text numberOfLines={1} style={hStyles.subtitle}>
+              {subtitle}
+            </Text>
+          </View>
         ) : null}
       </View>
     </Pressable>
@@ -460,6 +498,8 @@ type HorizontalAdCardProps = {
   imageUri?: string | null;
   isFavorite: boolean;
   isNegotiable?: boolean;
+  /** يملأ عرض الحاوية (شبكة العمودين) بدل العرض الثابت. */
+  fluid?: boolean;
   /** داخل القوائم: id + دوال *Item ثابتة (useCallback) للحفاظ على React.memo. */
   id?: string;
   onPressItem?: (id: string) => void;
@@ -472,7 +512,7 @@ type HorizontalAdCardProps = {
 
 /** Ad tile uses the same vertical dimensions as the other home-section cards. */
 function HorizontalAdCardComponent({
-  title, price, meta, imageUri, isFavorite, isNegotiable,
+  title, price, meta, imageUri, isFavorite, isNegotiable, fluid,
   id, onPressItem, onToggleFavoriteItem, onImageErrorItem,
   onPress, onToggleFavorite, onImageError,
 }: HorizontalAdCardProps) {
@@ -495,7 +535,7 @@ function HorizontalAdCardComponent({
     else onImageError?.();
   }, [id, onImageError, onImageErrorItem]);
   return (
-    <View style={{ width: HORIZONTAL_AD_CARD_WIDTH, position: 'relative' }}>
+    <View style={{ width: fluid ? '100%' : HORIZONTAL_AD_CARD_WIDTH, position: 'relative' }}>
       <HorizontalMarketCard
         title={title}
         subtitle={subtitle || undefined}
@@ -503,7 +543,7 @@ function HorizontalAdCardComponent({
         imageUri={imageUri}
         onImageError={handleImageError}
         onPress={handlePress}
-        width={HORIZONTAL_AD_CARD_WIDTH}
+        width={fluid ? '100%' : HORIZONTAL_AD_CARD_WIDTH}
       />
       <Pressable
         accessibilityRole="button"
@@ -513,9 +553,7 @@ function HorizontalAdCardComponent({
         hitSlop={8}
         style={({ pressed }) => [hStyles.favoriteButton, pressed && hStyles.pressed]}
       >
-        <Text style={{ color: isFavorite ? colors.danger : colors.muted, fontSize: fontSizes[17], fontWeight: fontWeights.bold }}>
-          {isFavorite ? '♥' : '♡'}
-        </Text>
+        <AppIcon name={isFavorite ? 'favoriteActive' : 'favorite'} size={19} color={isFavorite ? colors.danger : colors.inkSecondary} />
       </Pressable>
     </View>
   );
@@ -526,19 +564,17 @@ HorizontalAdCard.displayName = 'HorizontalAdCard';
 
 const createThemeHStyles = (colors: ColorPalette) => StyleSheet.create({
   card: {
-    minHeight: 196,
-    borderWidth: 1,
-    borderColor: colors.border,
+    borderWidth: 0,
     borderRadius: radius.card,
     backgroundColor: colors.surface,
     overflow: 'hidden',
     ...elevation.sm,
   },
   pressed: { opacity: ux.pressedOpacity },
-  favoriteButton: { position: 'absolute', top: spacing.sm, start: spacing.sm, zIndex: 3, width: 34, height: 34, borderRadius: radius.md, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center', ...elevation.sm },
+  favoriteButton: { position: 'absolute', top: spacing.sm, start: spacing.sm, zIndex: 3, width: 36, height: 36, borderRadius: 18, backgroundColor: 'rgba(255,255,255,0.94)', borderWidth: 0, alignItems: 'center', justifyContent: 'center', ...elevation.sm },
   image: {
     width: '100%',
-    height: 132,
+    aspectRatio: 1.2,
     backgroundColor: colors.border,
   },
   placeholder: {
@@ -553,21 +589,24 @@ const createThemeHStyles = (colors: ColorPalette) => StyleSheet.create({
   },
   body: {
     flex: 1,
-    padding: spacing.md,
+    paddingHorizontal: spacing.md,
+    paddingTop: spacing.sm + 2,
+    paddingBottom: spacing.md,
     gap: spacing.xs,
     alignItems: 'flex-start',
   },
+  metaRow: { flexDirection: 'row', alignItems: 'center', gap: 4, width: '100%' },
   title: {
     width: '100%',
-    minHeight: sizes.iconButtonSm,
-    ...typography.bodyStrong,
+    minHeight: 38,
     fontSize: fontSizes[13],
-    lineHeight: 18,
-    color: colors.ink,
+    fontWeight: fontWeights.medium,
+    lineHeight: 19,
+    color: colors.inkSecondary,
     textAlign: 'right',
   },
   subtitle: {
-    width: '100%',
+    flex: 1,
     ...typography.caption,
     fontSize: fontSizes[11],
     color: colors.muted,
@@ -575,10 +614,10 @@ const createThemeHStyles = (colors: ColorPalette) => StyleSheet.create({
   },
   price: {
     ...typography.bodyStrong,
-    fontSize: fontSizes[13],
-    color: colors.brand,
+    fontSize: fontSizes[18],
+    fontWeight: '800',
+    color: colors.ink,
     textAlign: 'right',
-    marginTop: spacing.xxs,
   },
 });
 

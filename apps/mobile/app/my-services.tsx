@@ -5,14 +5,16 @@ import { AccessiblePressable as Press } from '@/components/AccessiblePressable';
 import { useCallback, useState } from 'react';
 import { View } from 'react-native';
 import { BrandRefreshControl } from '@/components/ui/BrandRefreshControl';
-import { ListEmpty, ListStaleError, PaginatedFooter, Notice, PageShell, PrimaryButton, SectionCard, LoadingState } from '@/components/ui';
+import { Badge, ListEmpty, ListStaleError, PaginatedFooter, Notice, PageShell, PrimaryButton, SectionCard, LoadingState } from '@/components/ui';
+import { AppIcon } from '@/components/Icons';
+import { AppImage } from '@/components/AppImage';
 import { confirmAlert } from '@/lib/confirm';
 import { router } from 'expo-router';
 import { useAuthSession, useAuthStatus, useAuthUser } from '@/features/auth/AuthContext';
 import { deleteMyServiceListing, fetchMyServiceListingsPage, type ServiceListing } from '@/features/services/services.api';
 import { onlineOnlyBlockReason } from '@/lib/offline-support';
 import { statusLabel } from '@/lib/status-labels';
-import { fontSizes, spacing } from '@/theme/tokens';
+import { fontSizes, radius, spacing } from '@/theme/tokens';
 import { usePaginatedList } from '@/hooks/usePaginatedList';
 import { showToast } from '@/lib/toast';
 import { AppFlashList } from '@/components/ui/AppFlashList';
@@ -77,6 +79,7 @@ export default function MyServicesScreen() {
 
   const needsLogin = !isRestoring && (!accessToken || !user);
   const initialLoading = isRestoring || (list.loading && list.items.length === 0);
+  const statusTone = (status?: string): 'success' | 'muted' => (status === 'ACTIVE' ? 'success' : 'muted');
 
   return (
     <PageShell title="خدماتي" scroll={false}>
@@ -99,15 +102,25 @@ export default function MyServicesScreen() {
         renderItem={({ item }) => (
           <SectionCard>
             <Press accessibilityRole="button" onPress={() => router.push({ pathname: '/services/[id]', params: { id: item.id } })}>
-              <Text tone="ink" strong size={16}>{item.title}</Text>
+              <View style={{ flexDirection: 'row', gap: spacing.md }}>
+                {item.images?.[0]
+                  ? <AppImage variant="list" uri={item.images[0]} style={{ width: 72, height: 72, borderRadius: radius.md }} />
+                  : <View style={{ width: 72, height: 72, borderRadius: radius.md, backgroundColor: colors.brandSoft, alignItems: 'center', justifyContent: 'center' }}><AppIcon name="service" size={26} color={colors.brandOnSoft} /></View>}
+                <View style={{ flex: 1, gap: 2 }}>
+                  <Text tone="ink" strong size={16}>{item.title}</Text>
+                  <Text tone="muted">{item.category?.nameAr || item.category?.name || 'بدون تصنيف'}</Text>
+                  <Text tone="brand" strong>{item.pricingType === 'NEGOTIABLE' ? 'السعر قابل للتفاوض' : formatMoney(item.price)}</Text>
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs }}>
+                    <Badge label={statusLabel(item.status || 'ACTIVE')} tone={statusTone(item.status)} />
+                    {item.durationEstimate ? <Badge label={item.durationEstimate} tone="muted" /> : undefined}
+                  </View>
+                </View>
+              </View>
             </Press>
-            <Text tone="muted">{item.category?.nameAr || item.category?.name || 'بدون تصنيف'}</Text>
-            <Text tone="brand" strong>{item.pricingType === 'NEGOTIABLE' ? 'السعر قابل للتفاوض' : formatMoney(item.price)}</Text>
             <View style={{ flexDirection: 'row', gap: spacing.sm }}>
               <View style={{ flex: 1 }}><PrimaryButton label="تعديل" variant="secondary" onPress={() => router.push({ pathname: '/service-editor', params: { id: item.id } })} /></View>
               <View style={{ flex: 1 }}><PrimaryButton label="حذف" variant="danger" busy={deletingId === item.id} disabled={Boolean(deletingId)} onPress={() => void remove(item.id)} /></View>
             </View>
-            <Text tone="muted" size={12}>الحالة: {statusLabel(item.status || 'ACTIVE')}</Text>
           </SectionCard>
         )}
         ItemSeparatorComponent={ListGapMd}

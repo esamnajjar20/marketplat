@@ -25,7 +25,7 @@ import {
   LoadingState,
 } from '@/components/ui';
 import { fontSizes, radius, spacing, typography } from '@/theme/tokens';
-import { formatSafeDate } from '@/lib/date-format';
+import { formatRelativeTime } from '@/lib/date-format';
 import { toAppHref } from '@/lib/typed-navigation';
 import { usePaginatedList } from '@/hooks/usePaginatedList';
 import { showToast } from '@/lib/toast';
@@ -120,7 +120,7 @@ const NotificationRow = memo(function NotificationRow({
         <Text style={styles.itemTitle}>{item.title}</Text>
         <Text style={styles.body}>{item.body}</Text>
         <Text style={styles.time}>
-          {formatSafeDate(item.createdAt, 'dateTime')}
+          {formatRelativeTime(item.createdAt)}
         </Text>
       </View>
       {!read ? <View style={styles.dot} /> : null}
@@ -258,7 +258,7 @@ export default function NotificationsScreen() {
         <ErrorState title="تعذر تحميل الإشعارات" description={list.error || undefined} onAction={() => void list.retry()} />
       ) : (
         <View style={{ flex: 1 }}>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: spacing.md, paddingTop: spacing.sm, gap: spacing.xs }}>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0 }} contentContainerStyle={{ paddingHorizontal: spacing.md, paddingTop: spacing.sm, paddingBottom: spacing.sm, gap: spacing.xs }}>
           {NOTIFICATION_CATEGORIES.map(category => {
             const selected = activeCategory === category.id;
             return (

@@ -21,6 +21,7 @@ import {
 } from '@/components/ui';
 import { fontSizes, radius, spacing, typography, fontWeights } from '@/theme/tokens';
 import { AppImage } from '@/components/AppImage';
+import { AppIcon } from '@/components/Icons';
 import { formatMoney , formatDate} from '@/lib/formatters';
 import { useAsyncResource } from '@/hooks/useAsyncResource';
 import { domainLabel } from '@/lib/status-labels';
@@ -33,6 +34,57 @@ const nextStatus: Partial<Record<MarketplaceOrderStatus, MarketplaceOrderStatus>
   PROCESSING: 'SHIPPED',
   SHIPPED: 'DELIVERED',
 };
+
+const STATUS_TONE: Record<MarketplaceOrderStatus, 'brand' | 'danger' | 'success' | 'muted' | 'accent'> = {
+  PENDING: 'accent',
+  CONFIRMED: 'brand',
+  PROCESSING: 'brand',
+  SHIPPED: 'brand',
+  DELIVERED: 'success',
+  CANCELLED: 'danger',
+};
+
+const ORDER_FLOW: MarketplaceOrderStatus[] = ['PENDING', 'CONFIRMED', 'PROCESSING', 'SHIPPED', 'DELIVERED'];
+const STEP_LABELS: Record<MarketplaceOrderStatus, string> = {
+  PENDING: 'الطلب',
+  CONFIRMED: 'التأكيد',
+  PROCESSING: 'التحضير',
+  SHIPPED: 'الشحن',
+  DELIVERED: 'التسليم',
+  CANCELLED: 'ملغي',
+};
+
+function StatusStepper({ status, colors }: { status: MarketplaceOrderStatus; colors: ColorPalette }) {
+  if (status === 'CANCELLED') return null;
+  const currentIdx = ORDER_FLOW.indexOf(status);
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'flex-start', paddingVertical: spacing.xs }}>
+      {ORDER_FLOW.map((step, i) => {
+        const done = i < currentIdx;
+        const current = i === currentIdx;
+        const reached = i <= currentIdx;
+        return (
+          <View key={step} style={{ flex: 1, alignItems: 'center', gap: 6 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', alignSelf: 'stretch' }}>
+              <View style={{ flex: 1, height: 2, backgroundColor: i === 0 ? 'transparent' : reached ? colors.brand : colors.border }} />
+              <View style={{
+                width: 22, height: 22, borderRadius: 11, alignItems: 'center', justifyContent: 'center',
+                backgroundColor: done || current ? colors.brand : colors.surfaceSecondary,
+                borderWidth: current ? 2 : 0, borderColor: colors.brand,
+              }}>
+                {done ? <AppIcon name="check" size={12} color={colors.onBrand} /> : null}
+              </View>
+              <View style={{ flex: 1, height: 2, backgroundColor: i === ORDER_FLOW.length - 1 ? 'transparent' : done ? colors.brand : colors.border }} />
+            </View>
+            <Text style={{ fontSize: fontSizes[10], color: current ? colors.brand : colors.muted, fontWeight: current ? fontWeights.bold : fontWeights.medium, textAlign: 'center' }} numberOfLines={1}>
+              {STEP_LABELS[step] ?? step}
+            </Text>
+          </View>
+        );
+      })}
+    </View>
+  );
+}
 
 export default function OrderDetailScreen() {
   const { colors } = useAppTheme();
@@ -124,11 +176,12 @@ export default function OrderDetailScreen() {
           <SectionCard>
             <View style={styles.statusRow}>
               <Text style={styles.orderId}>#{order.id.slice(-8).toUpperCase()}</Text>
-              <Badge label={domainLabel('order', order.status, order.status)} tone="brand" />
+              <Badge label={domainLabel('order', order.status, order.status)} tone={STATUS_TONE[order.status] ?? 'muted'} />
             </View>
             <Text style={styles.muted}>
               تاريخ الطلب: {formatDate(order.createdAt)}
             </Text>
+            <StatusStepper status={order.status} colors={colors} />
             <Text style={styles.storeName}>{order.store?.name || 'المتجر'}</Text>
 
             {order.items.map((item) => (
@@ -137,7 +190,7 @@ export default function OrderDetailScreen() {
                   <AppImage variant="list" uri={item.productImage} style={styles.image} resizeMode="cover" />
                 ) : (
                   <View style={styles.imagePlaceholder}>
-                    <Text>◇</Text>
+                    <AppIcon name="product" size={26} color={colors.brandOnSoft} />
                   </View>
                 )}
                 <View style={styles.itemInfo}>
