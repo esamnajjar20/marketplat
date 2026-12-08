@@ -19,7 +19,7 @@ Source: expo-router file routes under apps/mobile/app. Columns "components" and 
 | 3 | `/ad-editor` | `app/ad-editor.tsx` | 535 | auth | loading, error, empty | NOT_STARTED |  |
 | 4 | `/add` | `app/add.tsx` | 114 | auth | error | NOT_STARTED |  |
 | 5 | `/ads` | `app/ads.tsx` | 253 | public? | loading, error, empty | FIXED | browser: status chip "مستعمل" filter -> 0 results + EmptyState; filter panel opens with categories; counter plural fixed; "أخرى" category now last (otherLast in categories.api). Code not read in full. Pagination/detail not exercised. Not VERIFIED |
-| 6 | `/ads/[id]` | `app/ads/[id].tsx` | 432 | auth | loading, error, empty | NOT_STARTED |  |
+| 6 | `/ads/[id]` | `app/ads/[id].tsx` | 432 | auth | loading, error, empty | INTERACTION_TESTED | browser: real ad opens, content/scroll bottom ok, no errors. Seller message/report/save flows not exercised (need login). Code not read. Not VERIFIED |
 | 7 | `/appointment-create` | `app/appointment-create.tsx` | 263 | auth | loading, error, empty | NOT_STARTED |  |
 | 8 | `/appointments` | `app/appointments.tsx` | 145 | auth | loading, error, empty | NOT_STARTED |  |
 | 9 | `/blocked-users` | `app/blocked-users.tsx` | 138 | auth | loading, error | NOT_STARTED |  |
@@ -61,7 +61,7 @@ Source: expo-router file routes under apps/mobile/app. Columns "components" and 
 | 45 | `/product-categories` | `app/product-categories.tsx` | 38 | public? | loading, error, empty | NOT_STARTED |  |
 | 46 | `/product-editor` | `app/product-editor.tsx` | 371 | auth | loading, error, empty | NOT_STARTED |  |
 | 47 | `/products` | `app/products.tsx` | 284 | auth | loading, error, empty | FIXED | code read in full (app/products.tsx); issue: result counter ungrammatical; fixed batch 1 (resultCountLabel), vitest 428 pass, tsc clean, browser retest of /search only. Open: city/price need Apply but category/sort apply instantly (gated decision, untouched). Not VERIFIED: no regression run on /products counter states 0/1/3+ |
-| 48 | `/products/[id]` | `app/products/[id].tsx` | 270 | auth | loading, error, empty | NOT_STARTED |  |
+| 48 | `/products/[id]` | `app/products/[id].tsx` | 270 | auth | loading, error, empty | FIXED | browser: real product opens, content+scroll bottom, no console/API errors; empty "من المتجر نفسه" and empty "قد يعجبك" cards now hidden. Logged-out state only; order/message/report flows and WhatsApp/call (plan item 2) NOT tested/built. Code not read in full. Not VERIFIED |
 | 49 | `/profile` | `app/profile.tsx` | 174 | auth | loading, error | NOT_STARTED |  |
 | 50 | `/profile/[id]` | `app/profile/[id].tsx` | 409 | auth | loading, error, empty | NOT_STARTED |  |
 | 51 | `/profile/[id]/followers` | `app/profile/[id]/followers.tsx` | 77 | public? | loading, error, empty | NOT_STARTED |  |
@@ -113,7 +113,7 @@ Source: expo-router file routes under apps/mobile/app. Columns "components" and 
 | 97 | `/store-team` | `app/store-team.tsx` | 168 | auth | loading, error, empty | NOT_STARTED |  |
 | 98 | `/store/[slug]/stats` | `app/store/[slug]/stats.tsx` | 62 | public? | loading, error, empty | NOT_STARTED |  |
 | 99 | `/stores` | `app/stores.tsx` | 148 | public? | loading, error, empty | FIXED | code read in full; browser: list, search no-results (EmptyState), clear (x) restores 5 stores. Issue: counter used loaded items.length not server total; now list.totalCount (identical with 5 stores, so effect not observable on real data). Detail page not covered. Not VERIFIED |
-| 100 | `/stores/[id]` | `app/stores/[id].tsx` | 500 | auth | loading, error, empty | NOT_STARTED |  |
+| 100 | `/stores/[id]` | `app/stores/[id].tsx` | 500 | auth | loading, error, empty | FIXED | browser: real store opens, stats/tabs/scroll bottom ok, no errors; "تصفح جميع منتجات" button hidden when store has 0 products. Other tabs, follow action not exercised. Code not read in full. Not VERIFIED |
 | 101 | `/stories` | `app/stories.tsx` | 217 | auth | loading, error, empty | NOT_STARTED |  |
 | 102 | `/stories/[id]` | `app/stories/[id].tsx` | 225 | auth | loading, error | NOT_STARTED |  |
 | 103 | `/story-create` | `app/story-create.tsx` | 82 | auth | error | NOT_STARTED |  |
@@ -223,3 +223,6 @@ Listed for the code phase; none inspected yet.
 
 ## Batch 4
 - "أخرى" category sorted last for ads and product categories (src/lib/other-last.ts). Unreproduced banner noted. /services detail opened from list.
+
+## Batch 5
+- Detail pages (product/store/ad) opened with real data; two empty-section fixes.
