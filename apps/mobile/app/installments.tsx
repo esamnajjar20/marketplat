@@ -5,7 +5,7 @@ import { AccessiblePressable as Pressable } from '@/components/AccessiblePressab
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { TextInput, View } from 'react-native';
 import { BrandRefreshControl } from '@/components/ui/BrandRefreshControl';
-import { Spinner, Notice, PageShell, PrimaryButton, SectionCard, SkeletonList } from '@/components/ui';
+import { Chip, Spinner, Notice, PageShell, PrimaryButton, SectionCard, SkeletonList } from '@/components/ui';
 import { confirmAlert } from '@/lib/confirm';
 
 import { pushOnce } from '@/lib/navigation';
@@ -139,21 +139,9 @@ export default function InstallmentsScreen() {
             <Notice tone="muted">
               تعرض الصفحة الأقساط المرتبطة بمبيعاتك. سجّل فقط المبلغ الذي استلمته فعليًا من العميل.
             </Notice>
-            <View style={{ flexDirection: 'row', gap: spacing.md }}>
-              <View style={{ flex: 1 }}>
-                <PrimaryButton
-                  label="القادمة"
-                  variant={kind === 'upcoming' ? 'primary' : 'secondary'}
-                  onPress={() => setKind('upcoming')}
-                />
-              </View>
-              <View style={{ flex: 1 }}>
-                <PrimaryButton
-                  label="المتأخرة"
-                  variant={kind === 'overdue' ? 'primary' : 'secondary'}
-                  onPress={() => setKind('overdue')}
-                />
-              </View>
+            <View style={{ flexDirection: 'row', gap: spacing.sm }}>
+              <Chip label="القادمة" selected={kind === 'upcoming'} onPress={() => setKind('upcoming')} />
+              <Chip label="المتأخرة" selected={kind === 'overdue'} onPress={() => setKind('overdue')} />
             </View>
             {message ? <Notice tone="success">{message}</Notice> : null}
             {error ? <Notice>{error}</Notice> : null}
