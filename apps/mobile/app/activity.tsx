@@ -1,16 +1,15 @@
 import { useAppTheme } from '@/theme/ThemeProvider';
 import { formatDate } from '@/lib/formatters';
 import { AppText as Text } from '@/components/ui/AppText';
-import { AccessiblePressable as Pressable } from '@/components/AccessiblePressable';
 import { useCallback, useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { BrandRefreshControl } from '@/components/ui/BrandRefreshControl';
-import { Spinner, Field, Notice, PageShell, PrimaryButton, SectionCard, SkeletonList } from '@/components/ui';
+import { Chip, SearchBar, Spinner, Notice, PageShell, PrimaryButton, SectionCard, SkeletonList } from '@/components/ui';
 
 import { pushOnce } from '@/lib/navigation';
 import { useAuthSession, useAuthStatus, useAuthUser } from '@/features/auth/AuthContext';
 import { fetchMyActivity, type ActivityRow } from '@/features/sales/sales-extra.api';
-import { fontSizes, spacing, fontWeights, radius } from '@/theme/tokens';
+import { spacing } from '@/theme/tokens';
 import { usePaginatedList } from '@/hooks/usePaginatedList';
 import { AppFlashList } from '@/components/ui/AppFlashList';
 
@@ -112,28 +111,19 @@ export default function ActivityScreen() {
             <Notice tone="muted">
               هذا السجل خاص بحسابك ويعرض الإجراءات التي سجّلها الخادم، وليس سجلًا عامًا للآخرين.
             </Notice>
-            <Field label="بحث في النشاط" value={q} onChangeText={setQ} placeholder="ابحث في العنوان أو التفاصيل" />
+            <SearchBar
+              value={q}
+              onChangeText={setQ}
+              onSubmit={applySearch}
+              onClear={() => setQApplied('')}
+              placeholder="ابحث في العنوان أو التفاصيل"
+              accessibilityLabel="بحث في النشاط"
+            />
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
               {groups.map(([v, label]) => (
-                <Pressable accessibilityRole="button"
-                  key={v}
-                  onPress={() => setGroup(v)}
-                  style={{
-                    paddingHorizontal: spacing.lg,
-                    paddingVertical: spacing.md,
-                    borderRadius: radius.pill,
-                    backgroundColor: group === v ? colors.brand : colors.surface,
-                    borderWidth: 1,
-                    borderColor: group === v ? colors.brand : colors.border,
-                  }}
-                >
-                  <Text style={{ color: group === v ? colors.white : colors.ink, fontSize: fontSizes[13], fontWeight: fontWeights.bold }}>
-                    {label}
-                  </Text>
-                </Pressable>
+                <Chip key={v} label={label} selected={group === v} onPress={() => setGroup(v)} />
               ))}
             </View>
-            <PrimaryButton label="تطبيق البحث" onPress={applySearch} variant="secondary" />
             {error ? <Notice>{error}</Notice> : null}
             {loading && items.length > 0 ? <Spinner color={colors.brand} /> : null}
           </View>
