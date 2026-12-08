@@ -4,12 +4,12 @@ import { AppText as Text } from '@/components/ui/AppText';
 import { AccessiblePressable as Pressable } from '@/components/AccessiblePressable';
 import { useState, useMemo } from 'react';
 import { router } from 'expo-router';
-import { goBack } from '@/lib/navigation';
 import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { ScreenFrame } from '@/components/ui/ScreenFrame';
+import { AppHeader } from '@/components/ui';
 import { useAuthSession } from '@/features/auth/AuthContext';
 import { createStory } from '@/features/stories/stories.api';
-import { fontSizes, radius, spacing, fontWeights } from '@/theme/tokens';
+import { fontSizes, radius, spacing, fontWeights, typography } from '@/theme/tokens';
 export default function StoryCreateScreen() {
   const { colors } = useAppTheme();
   const styles = useMemo(() => createThemeStyles(colors), [colors]);
@@ -46,15 +46,11 @@ export default function StoryCreateScreen() {
       setBusy(false);
     }
   };
-  return <ScreenFrame keyboardAvoiding><View style={styles.header}><Pressable accessibilityRole="button" onPress={() => goBack()}><Text style={styles.link}>إلغاء</Text></Pressable><Text style={styles.heading}>قصة نصية</Text><Pressable accessibilityRole="button" accessibilityLabel="نشر القصة" accessibilityState={{ disabled: busy }} disabled={busy} onPress={() => void submit()}><Text style={[styles.link, busy && { opacity: .5 }]}>{busy ? 'جارٍ النشر…' : 'نشر'}</Text></Pressable></View><ScrollView contentContainerStyle={styles.content}><View style={styles.preview}><TextInput allowFontScaling maxFontSizeMultiplier={1.3} accessibilityLabel="نص القصة" value={text} onChangeText={setText} maxLength={500} multiline placeholder="ماذا تريد أن تشارك؟" placeholderTextColor={colors.borderStrong} style={styles.input} textAlign="center"/><Text style={styles.counter}>{text.length}/500</Text></View><Text style={styles.label}>من يستطيع مشاهدة القصة؟</Text><View style={styles.row}><Pressable accessibilityRole="button" onPress={() => setVisibility('FOLLOWERS')} style={[styles.option, visibility === 'FOLLOWERS' && styles.selected]}><Text style={[styles.optionText, visibility === 'FOLLOWERS' && styles.selectedText]}>المتابعون</Text></Pressable><Pressable accessibilityRole="button" onPress={() => setVisibility('PUBLIC')} style={[styles.option, visibility === 'PUBLIC' && styles.selected]}><Text style={[styles.optionText, visibility === 'PUBLIC' && styles.selectedText]}>الجميع</Text></Pressable></View><Text style={styles.hint}>تنتهي صلاحية القصة تلقائيًا بعد 24 ساعة، ويمكن حذفها قبل ذلك.</Text>{error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}<Pressable accessibilityRole="button" disabled={busy} onPress={() => void submit()} style={[styles.primary, busy && { opacity: .6 }]}><Text style={styles.primaryText}>{busy ? 'جارٍ النشر…' : 'نشر القصة'}</Text></Pressable></ScrollView></ScreenFrame>;
+  return <ScreenFrame keyboardAvoiding><AppHeader title="قصة نصية" right={<Pressable accessibilityRole="button" accessibilityLabel="نشر القصة" accessibilityState={{ disabled: busy }} disabled={busy} hitSlop={8} onPress={() => void submit()}><Text style={[styles.link, busy && { opacity: .5 }]}>{busy ? 'جارٍ النشر…' : 'نشر'}</Text></Pressable>} /><ScrollView contentContainerStyle={styles.content}><View style={styles.preview}><TextInput allowFontScaling maxFontSizeMultiplier={1.3} accessibilityLabel="نص القصة" value={text} onChangeText={setText} maxLength={500} multiline placeholder="ماذا تريد أن تشارك؟" placeholderTextColor={colors.borderStrong} style={styles.input} textAlign="center"/><Text style={styles.counter}>{text.length}/500</Text></View><Text style={styles.label}>من يستطيع مشاهدة القصة؟</Text><View style={styles.row}><Pressable accessibilityRole="button" onPress={() => setVisibility('FOLLOWERS')} style={[styles.option, visibility === 'FOLLOWERS' && styles.selected]}><Text style={[styles.optionText, visibility === 'FOLLOWERS' && styles.selectedText]}>المتابعون</Text></Pressable><Pressable accessibilityRole="button" onPress={() => setVisibility('PUBLIC')} style={[styles.option, visibility === 'PUBLIC' && styles.selected]}><Text style={[styles.optionText, visibility === 'PUBLIC' && styles.selectedText]}>الجميع</Text></Pressable></View><Text style={styles.hint}>تنتهي صلاحية القصة تلقائيًا بعد 24 ساعة، ويمكن حذفها قبل ذلك.</Text>{error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}<Pressable accessibilityRole="button" disabled={busy} onPress={() => void submit()} style={[styles.primary, busy && { opacity: .6 }]}><Text style={styles.primaryText}>{busy ? 'جارٍ النشر…' : 'نشر القصة'}</Text></Pressable></ScrollView></ScreenFrame>;
 }
 const createThemeStyles = (colors: ColorPalette) => StyleSheet.create({
-  header: {
-    minHeight: 60, paddingHorizontal: spacing.md, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: colors.surface, borderBottomWidth: 1, borderBottomColor: colors.border
-  }, heading: {
-    fontSize: fontSizes[18], fontWeight: fontWeights.bold, color: colors.ink
-  }, link: {
-    color: colors.brand, fontWeight: fontWeights.bold, padding: spacing.sm
+  link: {
+    color: colors.brand, ...typography.captionStrong, padding: spacing.sm
   }, content: {
     padding: spacing.md, gap: spacing.lg, paddingBottom: spacing.xl
   }, preview: {

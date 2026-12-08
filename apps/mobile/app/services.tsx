@@ -36,7 +36,7 @@ import {
 } from '@/components/ui';
 import { FilterChip } from '@/components/ui/FilterChip';
 import { normalizeNumericInput } from '@/lib/normalize-numeric-input';
-import { spacing, typography } from '@/theme/tokens';
+import { radius, spacing, typography } from '@/theme/tokens';
 
 type ServiceSort = 'newest' | 'price_asc' | 'price_desc' | 'views';
 type ServiceLocation = 'AT_CUSTOMER' | 'AT_PROVIDER' | 'REMOTE';
@@ -62,14 +62,32 @@ function priceLabel(item: ServiceListing) {
 }
 
 /** صف خدمة — memo: يعتمد على id + دالة فتح ثابتة. */
+const SERVICE_AVAILABILITY_LABELS: Record<string, string> = { AVAILABLE: 'متاح', BUSY: 'مشغول', UNAVAILABLE: 'غير متاح' };
+
+/** صف خدمة — memo: يعتمد على id + دالة فتح ثابتة. */
 const ServiceRow = memo(function ServiceRow({ item, onOpen }: { item: ServiceListing; onOpen: (id: string) => void }) {
+  // إشارات الثقة لمقدم الخدمة (التوثيق، التقييم، حالة التوفر) — نفس معيار صفوف المتاجر.
+  const seller = item.provider?.sellerProfile;
+  const rating = seller?.averageRating;
+  const totalRatings = seller?.totalRatings ?? 0;
+  const meta = [
+    item.category?.nameAr || item.category?.name || null,
+    totalRatings > 0 && rating != null && Number.isFinite(Number(rating)) ? `★${Number(rating).toFixed(1)}` : null,
+    item.durationEstimate || null,
+  ].filter(Boolean).join(' · ') || undefined;
+  const badge = seller?.verified
+    ? 'موثّق'
+    : item.provider?.availabilityStatus
+      ? SERVICE_AVAILABILITY_LABELS[item.provider.availabilityStatus] ?? item.provider.availabilityStatus
+      : undefined;
   return (
     <CatalogCard
       id={item.id}
       title={item.title}
       subtitle={`${item.provider?.businessName || item.provider?.sellerProfile?.displayName || 'مقدم خدمة'}`}
       price={priceLabel(item)}
-      meta={item.category?.nameAr || item.category?.name || undefined}
+      meta={meta}
+      badge={badge}
       imageUri={pickRemoteImageUri(item.images)}
       icon="service"
       onPressItem={onOpen}
@@ -278,7 +296,6 @@ export default function ServicesScreen() {
         ListHeaderComponent={
           <View style={styles.listHeader}>
             <Text style={styles.subtitle}>{categoryId ? 'تصفح الخدمات ضمن التصنيف المحدد' : 'اعثر على مقدم الخدمة المناسب'}</Text>
-            <SecondaryButton label="مقدمو الخدمة" onPress={() => pushOnce('/service-providers')} />
             <SearchBar
               value={query}
               onChangeText={setQuery}
@@ -287,6 +304,7 @@ export default function ServicesScreen() {
               placeholder="ابحث عن خدمة…"
               accessibilityLabel="ابحث عن خدمة"
             />
+            <SecondaryButton label="مقدمو الخدمة" onPress={() => pushOnce('/service-providers')} />
             <SecondaryButton
               label={filtersOpen ? 'إخفاء التصفية' : `تصفية وترتيب${activeFilterCount ? ` (${activeFilterCount})` : ''}`}
               onPress={() => setFiltersOpen((value) => !value)}
@@ -415,7 +433,7 @@ const createThemeStyles = (colors: ColorPalette) => StyleSheet.create({
   content: { padding: spacing.lg, paddingBottom: spacing.x4l },
   listHeader: { gap: spacing.md, marginBottom: spacing.md },
   listFooter: { gap: spacing.sm, marginTop: spacing.md },
-  filterPanel: { gap: spacing.md, padding: spacing.md, borderRadius: 18, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border, backgroundColor: colors.surface },
+  filterPanel: { gap: spacing.md, padding: spacing.md, borderRadius: radius.md, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border, backgroundColor: colors.surface },
   filterLabel: { ...typography.label, color: colors.ink, textAlign: 'right' },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   dynamicFields: { gap: spacing.md, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border, paddingTop: spacing.md },

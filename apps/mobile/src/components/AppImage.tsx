@@ -25,6 +25,8 @@ type AppImageProps = {
    * detail (الافتراضي): صور الصفحات المفردة، مع انتقال ناعم.
    */
   variant?: 'list' | 'detail';
+  /** يُعرَض بدل المربع الفارغ عند فشل التحميل النهائي (بعد تجربة الأصل)، ويُصفَّر تلقائيًا عند تغيّر الرابط. */
+  fallback?: React.ReactNode;
 } & Omit<ImageProps, 'source' | 'style' | 'contentFit' | 'onError'>;
 
 const contentFitMap = {
@@ -42,15 +44,19 @@ export function AppImage({
   placeholderColor,
   accessibilityLabel,
   variant = 'detail',
+  fallback,
   ...rest
 }: AppImageProps) {
   const { colors } = useAppTheme();
   const backgroundColor = placeholderColor ?? colors.border;
   // الرابط الذي فشلت نسخته المصغّرة (يُقارَن بالرابط الحالي فيُعاد تلقائيًا عند إعادة تدوير الخلية).
   const [thumbFailedFor, setThumbFailedFor] = useState<string | null>(null);
+  // الرابط الذي فشل تحميله نهائيًا (تظهر قيمة fallback بدله).
+  const [finalFailedFor, setFinalFailedFor] = useState<string | null>(null);
   if (!uri) return null;
 
   const sourceUri = variant === 'list' && thumbFailedFor !== uri ? listThumbnailUri(uri) : uri;
+  if (finalFailedFor === uri) return <>{fallback}</>;
 
   return (
     <Image
@@ -66,6 +72,7 @@ export function AppImage({
           setThumbFailedFor(uri);
           return;
         }
+        setFinalFailedFor(uri);
         onError?.();
       }}
       accessibilityLabel={accessibilityLabel}

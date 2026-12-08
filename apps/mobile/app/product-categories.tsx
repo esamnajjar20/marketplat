@@ -3,7 +3,7 @@ import { AppIcon } from '@/components/Icons';
 import { AppText as Text } from '@/components/ui/AppText';
 import { AccessiblePressable as Pressable } from '@/components/AccessiblePressable';
 import { View } from 'react-native';
-import { Spinner, Notice, ErrorState, PageShell, SectionCard } from '@/components/ui';
+import { Notice, ErrorState, PageShell, SectionCard, SkeletonList } from '@/components/ui';
 import { router } from 'expo-router';
 import { fetchProductCategories, type ProductCategory } from '@/features/commerce/commerce.api';
 import { fontWeights, spacing } from '@/theme/tokens';
@@ -26,7 +26,7 @@ export default function ProductCategoriesScreen() {
   <Pressable accessibilityRole="button" accessibilityLabel="عرض جميع المنتجات" onPress={() => router.push('/products')}><SectionCard><Text style={{
     textAlign: 'right', fontWeight: fontWeights.bold, color: colors.brand, minHeight: 44, textAlignVertical: 'center'
   }}>جميع المنتجات ←</Text></SectionCard></Pressable>
-  {loading ? <Spinner color={colors.brand}/> : error ? <ErrorState title="تعذر تحميل التصنيفات" description={error} onAction={() => void load()} /> : items.length === 0 ? <Notice tone="muted">لا توجد تصنيفات نشطة حاليًا.</Notice> : <View style={{ gap: spacing.lg }}>{items.map(category => <Pressable key={category.id} accessibilityRole="button" accessibilityLabel={`عرض منتجات تصنيف ${category.nameAr || category.name}`} onPress={() => router.push({
+  {loading ? <SkeletonList count={4}/> : error ? <ErrorState title="تعذر تحميل التصنيفات" description={error} onAction={() => void load()} /> : items.length === 0 ? <Notice tone="muted">لا توجد تصنيفات نشطة حاليًا.</Notice> : <View style={{ gap: spacing.lg }}>{items.map(category => <Pressable key={category.id} accessibilityRole="button" accessibilityLabel={`عرض منتجات تصنيف ${category.nameAr || category.name}`} onPress={() => router.push({
     pathname: '/products', params: { categoryId: category.id }
   })}><SectionCard><View style={{
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md

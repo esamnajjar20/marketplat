@@ -3,21 +3,23 @@ import { useAppTheme } from '@/theme/ThemeProvider';
 import { formatDate } from '@/lib/formatters';
 import { AppText as Text } from '@/components/ui/AppText';
 import { AccessiblePressable as Pressable } from '@/components/AccessiblePressable';
-import { memo, useCallback, useMemo, type Dispatch, type SetStateAction } from 'react';
+import { memo, useCallback, useMemo, useState, type Dispatch, type SetStateAction } from 'react';
 
 import { pushOnce } from '@/lib/navigation';
+import { useFocusEffect } from 'expo-router';
 import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { CategoryIcon } from '@/components/CategoryIcon';
 import { fetchPublicCategories } from '@/features/categories/categories.api';
 import { useAsyncResource } from '@/hooks/useAsyncResource';
 
-import { Spinner, EmptyState, ErrorState, SectionHeader, SkeletonList } from '@/components/ui';
+import { Chip, Spinner, EmptyState, ErrorState, SectionHeader, SkeletonList } from '@/components/ui';
 
 import { DrawerMenuButton } from '@/components/MobileDrawer';
 
 import { fontSizes, radius, sizes, spacing, ux, fontWeights, elevation } from '@/theme/tokens';
 import { AppIcon } from '@/components/Icons';
 import { HorizontalAdCard } from '@/components/MarketCards';
+import { AppImage } from '@/components/AppImage';
 import { useAuthUser } from '@/features/auth/AuthContext';
 
 import { formatPrice } from '@/features/discovery/homeFormatters';
@@ -28,10 +30,12 @@ import { pickAnyImageUri } from '@/lib/list-image';
 import { normalizeNumericInput } from '@/lib/normalize-numeric-input';
 
 import type { AdListItem } from '@/features/ads/ads.api';
+import { readRecentlyViewedAds, type RecentlyViewedAd } from '@/features/ads/recently-viewed';
 
 /** مكونات الشاشة الرئيسية وأنماطها (مفصولة عن app/index.tsx لتقليل حجمها). */
 export type HomeListRow =
   | { type: 'header' }
+  | { type: 'recentlyViewed' }
   | { type: 'adsHeader' }
   | { type: 'adsCarousel' }
   | { type: 'sections' }
@@ -183,6 +187,65 @@ const HomeCategoryStrip = memo(function HomeCategoryStrip() {
   );
 });
 
+/* ───────────────────────── واصل التصفح (شوهد مؤخرًا) ───────────────────────── */
+
+export type HomeRecentlyViewedProps = {
+  onOpenAd: (id: string) => void;
+};
+
+/** شريط «واصل التصفح»: آخر الإعلانات التي فتحها المستخدم (نمط Recently viewed في Facebook Marketplace / Mudah).
+ *  يختفي تمامًا عندما لا يوجد سجل بعد. */
+export const HomeRecentlyViewed = memo(function HomeRecentlyViewed({ onOpenAd }: HomeRecentlyViewedProps) {
+  const { colors } = useAppTheme();
+  const styles = useMemo(() => createThemeStyles(colors), [colors]);
+  const [items, setItems] = useState<RecentlyViewedAd[]>([]);
+  // إعادة القراءة عند كل عودة للشاشة حتى يظهر الإعلان الذي فُتح للتو.
+  useFocusEffect(
+    useCallback(() => {
+      let active = true;
+      void readRecentlyViewedAds().then((rows) => { if (active) setItems(rows); });
+      return () => { active = false; };
+    }, []),
+  );
+  if (items.length === 0) return null;
+  return (
+    <View style={styles.recentBlock}>
+      <SectionHeader title="واصل التصفح" subtitle="إعلانات شاهدتها مؤخرًا" />
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.recentRow}>
+        {items.map((item) => (
+          <Pressable
+            key={item.id}
+            accessibilityRole="button"
+            accessibilityLabel={item.title}
+            onPress={() => onOpenAd(item.id)}
+            style={({ pressed }) => [styles.recentCard, pressed && styles.pressed]}
+          >
+            {item.image ? (
+              <AppImage
+                uri={item.image}
+                variant="list"
+                style={styles.recentImage}
+                accessibilityLabel={item.title}
+                fallback={
+                  <View style={[styles.recentImage, styles.recentImageFallback]}>
+                    <AppIcon name="image" size={22} color={colors.brandOnSoft} />
+                  </View>
+                }
+              />
+            ) : (
+              <View style={[styles.recentImage, styles.recentImageFallback]}>
+                <AppIcon name="image" size={22} color={colors.brandOnSoft} />
+              </View>
+            )}
+            <Text numberOfLines={2} style={styles.recentTitle}>{item.title}</Text>
+            <Text numberOfLines={1} style={styles.recentPrice}>{formatPrice(item.price)}</Text>
+          </Pressable>
+        ))}
+      </ScrollView>
+    </View>
+  );
+});
+
 /* ───────────────────────── عنوان الإعلانات + الفلاتر ───────────────────────── */
 
 export type HomeAdsHeaderProps = {
@@ -224,7 +287,7 @@ export const HomeAdsHeader = memo(function HomeAdsHeader({
     <View style={styles.adsHeaderBlock}>
       <View style={styles.adsHeaderRow}>
         <View style={styles.adsHeaderText}>
-          <SectionHeader title="أحدث الإعلانات" subtitle="من السوق المحلي" />
+          <SectionHeader title="أحدث الإعلانات" subtitle="من السوق المحلي" actionLabel="عرض الكل" onAction={() => pushOnce('/ads')} />
         </View>
         <View style={styles.sectionActions}>
           <Pressable
@@ -235,13 +298,6 @@ export const HomeAdsHeader = memo(function HomeAdsHeader({
         >
           <Text style={styles.link}>{showFilters ? 'إخفاء الفلاتر' : 'فلاتر'}</Text>
         </Pressable>
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => pushOnce('/ads')}
-            style={({ pressed }) => [styles.filterToggle, pressed && styles.pressed]}
-          >
-            <Text style={styles.link}>عرض الكل</Text>
-          </Pressable>
         </View>
       </View>
     {showFilters ? (
@@ -288,30 +344,9 @@ export const HomeAdsHeader = memo(function HomeAdsHeader({
         ) : null}
         <View style={styles.sortRow}>
           <Text style={styles.filterCaption}>الترتيب:</Text>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityState={{ selected: sortBy === 'createdAt' }}
-            onPress={() => { setSortBy('createdAt'); setSortOrder('desc'); }}
-            style={[styles.filterChip, sortBy === 'createdAt' && styles.filterChipSelected]}
-          >
-            <Text style={[styles.filterText, sortBy === 'createdAt' && styles.filterTextSelected]}>الأحدث</Text>
-          </Pressable>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityState={{ selected: sortBy === 'price' }}
-            onPress={() => { setSortBy('price'); setSortOrder('asc'); }}
-            style={[styles.filterChip, sortBy === 'price' && styles.filterChipSelected]}
-          >
-            <Text style={[styles.filterText, sortBy === 'price' && styles.filterTextSelected]}>الأقل سعرًا</Text>
-          </Pressable>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityState={{ selected: sortBy === 'views' }}
-            onPress={() => { setSortBy('views'); setSortOrder('desc'); }}
-            style={[styles.filterChip, sortBy === 'views' && styles.filterChipSelected]}
-          >
-            <Text style={[styles.filterText, sortBy === 'views' && styles.filterTextSelected]}>الأكثر مشاهدة</Text>
-          </Pressable>
+          <Chip label="الأحدث" selected={sortBy === 'createdAt'} onPress={() => { setSortBy('createdAt'); setSortOrder('desc'); }} />
+          <Chip label="الأقل سعرًا" selected={sortBy === 'price'} onPress={() => { setSortBy('price'); setSortOrder('asc'); }} />
+          <Chip label="الأكثر مشاهدة" selected={sortBy === 'views'} onPress={() => { setSortBy('views'); setSortOrder('desc'); }} />
         </View>
         <View style={styles.filterActions}>
           <Pressable
@@ -473,6 +508,7 @@ export function HomeRowSeparator({ leadingItem }: { leadingItem?: unknown }) {
 
 export const HOME_LIST_ROWS: HomeListRow[] = [
   { type: 'header' },
+  { type: 'recentlyViewed' },
   { type: 'adsHeader' },
   { type: 'adsCarousel' },
   { type: 'footer' },
@@ -617,6 +653,15 @@ export const createThemeStyles = (colors: ColorPalette) => StyleSheet.create({
     fontWeight: fontWeights.semibold,
   },
   catStrip: { gap: spacing.md, paddingVertical: spacing.xs, paddingHorizontal: 2 },
+
+  // واصل التصفح (شوهد مؤخرًا)
+  recentBlock: { gap: spacing.sm, marginTop: spacing.md },
+  recentRow: { gap: spacing.md, paddingHorizontal: 2, paddingVertical: spacing.xs },
+  recentCard: { width: 132, gap: spacing.xs },
+  recentImage: { width: 132, height: 96, borderRadius: radius.md, backgroundColor: colors.surface },
+  recentImageFallback: { backgroundColor: colors.brandSoft, alignItems: 'center', justifyContent: 'center' },
+  recentTitle: { color: colors.ink, fontSize: fontSizes[12], fontWeight: fontWeights.medium, lineHeight: 17 },
+  recentPrice: { color: colors.brand, fontSize: fontSizes[12], fontWeight: fontWeights.bold },
   catItem: { width: 66, alignItems: 'center', gap: 6 },
   catAll: { width: 58, height: 58, borderRadius: 19, backgroundColor: colors.brand, alignItems: 'center', justifyContent: 'center' },
   catLabel: { color: colors.inkSecondary, fontSize: fontSizes[12], fontWeight: fontWeights.medium, textAlign: 'center', width: 66 },
@@ -652,7 +697,7 @@ export const createThemeStyles = (colors: ColorPalette) => StyleSheet.create({
     minHeight: sizes.touchTarget,
     justifyContent: 'center',
     paddingHorizontal: spacing.md,
-    borderRadius: 999,
+    borderRadius: radius.pill,
     backgroundColor: colors.brandSoft,
   },
   link: {
@@ -697,28 +742,6 @@ export const createThemeStyles = (colors: ColorPalette) => StyleSheet.create({
     color: colors.muted,
     fontSize: fontSizes[12],
     fontWeight: fontWeights.semibold,
-  },
-  filterChip: {
-    minHeight: sizes.chipHeight,
-    paddingHorizontal: spacing.md,
-    borderRadius: radius.pill,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  filterChipSelected: {
-    backgroundColor: colors.brandSoft,
-    borderColor: colors.brand,
-  },
-  filterText: {
-    color: colors.muted,
-    fontSize: fontSizes[12],
-    fontWeight: fontWeights.semibold,
-  },
-  filterTextSelected: {
-    color: colors.brandOnSoft,
   },
   filterActions: {
     flexDirection: 'row',

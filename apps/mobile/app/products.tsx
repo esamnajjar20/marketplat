@@ -22,7 +22,7 @@ import { AppHeader, EmptyState, ErrorState, SkeletonList, PrimaryButton, Seconda
 import { FilterChip } from '@/components/ui/FilterChip';
 import { ProductCard } from '@/components/ui/ProductCard';
 import { normalizeNumericInput } from '@/lib/normalize-numeric-input';
-import { spacing, typography } from '@/theme/tokens';
+import { radius, spacing, typography } from '@/theme/tokens';
 
 type ProductSort = 'newest' | 'price_asc' | 'price_desc' | 'views';
 const PRODUCT_SORTS: { value: ProductSort; label: string }[] = [
@@ -42,6 +42,7 @@ const ProductRow = memo(function ProductRow({ item, onOpen }: { item: ProductSum
     effectivePrice: item.effectivePrice,
     images: item.images,
     category: item.category,
+    availability: item.availability,
   }), [item]);
   const handlePress = useCallback(() => onOpen(item.id), [item.id, onOpen]);
   return <ProductCard product={product} layout="row" onPress={handlePress} />;
@@ -180,6 +181,7 @@ export default function ProductsScreen() {
         ListHeaderComponent={
           <View style={styles.listHeader}>
             <Text style={styles.subtitle}>{subtitle}</Text>
+            {user && hasStore === true ? <PrimaryButton label="+ إضافة منتج" onPress={() => router.push('/product-editor')} /> : null}
             <SearchBar
               value={query}
               onChangeText={setQuery}
@@ -191,7 +193,6 @@ export default function ProductsScreen() {
             <View style={styles.actions}>
               <SecondaryButton label="المتاجر" onPress={() => router.push('/stores')} />
               {storeId ? <SecondaryButton label="العودة للمتجر" onPress={() => router.push({ pathname: '/stores/[id]', params: { id: storeId } })} /> : null}
-              {user && hasStore === true ? <PrimaryButton label="+ إضافة منتج" onPress={() => router.push('/product-editor')} /> : null}
             </View>
             {!storeId ? (
               <SecondaryButton
@@ -267,7 +268,7 @@ const createThemeStyles = (colors: ColorPalette) => StyleSheet.create({
   content: { padding: spacing.lg, paddingBottom: spacing.x4l },
   listHeader: { gap: spacing.md, marginBottom: spacing.md },
   listFooter: { gap: spacing.sm, marginTop: spacing.md },
-  filterPanel: { gap: spacing.md, padding: spacing.md, borderRadius: 18, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border, backgroundColor: colors.surface },
+  filterPanel: { gap: spacing.md, padding: spacing.md, borderRadius: radius.md, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border, backgroundColor: colors.surface },
   filterLabel: { ...typography.label, color: colors.ink, textAlign: 'right' },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   priceFields: { flexDirection: 'row', gap: spacing.md },

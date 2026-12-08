@@ -20,6 +20,7 @@ import {
 import { useUnreadCounts } from '@/features/messaging/useUnreadCounts';
 import {
   AppHeader,
+  Chip,
   EmptyState,
   ErrorState,
   LoadingState,
@@ -258,20 +259,10 @@ export default function NotificationsScreen() {
         <ErrorState title="تعذر تحميل الإشعارات" description={list.error || undefined} onAction={() => void list.retry()} />
       ) : (
         <View style={{ flex: 1 }}>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0 }} contentContainerStyle={{ paddingHorizontal: spacing.md, paddingTop: spacing.sm, paddingBottom: spacing.sm, gap: spacing.xs }}>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0, flexShrink: 0 }} contentContainerStyle={{ paddingHorizontal: spacing.md, paddingTop: spacing.sm, paddingBottom: spacing.sm, gap: spacing.xs, alignItems: 'center' }}>
           {NOTIFICATION_CATEGORIES.map(category => {
             const selected = activeCategory === category.id;
-            return (
-              <Pressable
-                key={category.id}
-                accessibilityRole="button"
-                accessibilityState={{ selected }}
-                onPress={() => setActiveCategory(category.id)}
-                style={{ minHeight: 38, paddingHorizontal: spacing.md, borderRadius: radius.pill, borderWidth: 1, borderColor: selected ? colors.brand : colors.border, backgroundColor: selected ? colors.brand : colors.surface, justifyContent: 'center' }}
-              >
-                <Text style={{ ...typography.captionStrong, color: selected ? colors.onBrand : colors.muted }}>{category.label}</Text>
-              </Pressable>
-            );
+            return <Chip key={category.id} label={category.label} selected={selected} onPress={() => setActiveCategory(category.id)} />;
           })}
         </ScrollView>
         <AppFlashList

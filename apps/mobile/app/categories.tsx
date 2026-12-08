@@ -7,8 +7,8 @@ import { pushOnce } from '@/lib/navigation';
 import { fetchPublicCategories, type PublicCategory } from '@/features/categories/categories.api';
 import { fetchProductCategories, type ProductCategory } from '@/features/commerce/commerce.api';
 import { fetchServiceCategoryOptions, type ServiceCategoryOption } from '@/features/services/services.api';
-import { EmptyState, ErrorState, ListRow, LoadingState, Notice, PageShell, SectionHeader } from '@/components/ui';
-import { spacing, fontSizes, fontWeights, elevation } from '@/theme/tokens';
+import { EmptyState, ErrorState, LoadingState, Notice, PageShell, SectionHeader } from '@/components/ui';
+import { spacing, fontSizes, fontWeights, elevation, radius } from '@/theme/tokens';
 import { useAsyncResource } from '@/hooks/useAsyncResource';
 
 type MarketCategoryCatalog = {
@@ -50,9 +50,9 @@ export default function CategoriesScreen() {
   });
 
   const { data, loading, error, reload } = resource;
-  const ads = data?.ads ?? [];
-  const products = data?.products ?? [];
-  const services = data?.services ?? [];
+  const ads = useMemo(() => data?.ads ?? [], [data?.ads]);
+  const products = useMemo(() => data?.products ?? [], [data?.products]);
+  const services = useMemo(() => data?.services ?? [], [data?.services]);
   const hasCategories = ads.length + products.length + services.length > 0;
 
   const productItems = useMemo(() => products, [products]);
@@ -79,7 +79,7 @@ export default function CategoriesScreen() {
                 accessibilityRole="button"
                 accessibilityLabel={category.nameAr || category.name}
                 onPress={() => pushOnce({ pathname: '/categories/[id]', params: { id: category.id } })}
-                style={({ pressed }) => [{ width: '31.5%', backgroundColor: colors.surface, borderRadius: 20, paddingVertical: spacing.lg, paddingHorizontal: spacing.xs, alignItems: 'center', gap: spacing.sm, ...elevation.sm }, pressed && { opacity: 0.75 }]}
+                style={({ pressed }) => [{ width: '31.5%', backgroundColor: colors.surface, borderRadius: radius.card, paddingVertical: spacing.lg, paddingHorizontal: spacing.xs, alignItems: 'center', gap: spacing.sm, ...elevation.sm }, pressed && { opacity: 0.75 }]}
               >
                 <CategoryIcon slug={category.slug} size={60} />
                 <Text numberOfLines={2} style={{ color: colors.ink, fontSize: fontSizes[13], fontWeight: fontWeights.semibold, textAlign: 'center' }}>{category.nameAr || category.name}</Text>
@@ -92,35 +92,45 @@ export default function CategoriesScreen() {
       {productItems.length ? (
         <View style={{ gap: spacing.sm, marginTop: spacing.lg }}>
           <SectionHeader title="تصنيفات المنتجات" subtitle="اكتشف المنتجات المعروضة في المتاجر." actionLabel="عرض الكل" onAction={() => pushOnce('/products')} />
-          {productItems.map((category) => (
-            <ListRow
-              key={`product-${category.id}`}
-              title={category.nameAr || category.name}
-              description={category.parentId ? 'تصنيف فرعي للمنتجات' : category.children?.length ? `${category.children.length} تصنيف فرعي` : 'تصفح منتجات هذا التصنيف'}
-              onPress={() => pushOnce({ pathname: '/products', params: { categoryId: category.id } })}
-            />
-          ))}
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: spacing.md }}>
+            {productItems.map((category) => (
+              <Pressable
+                key={`product-${category.id}`}
+                accessibilityRole="button"
+                accessibilityLabel={category.nameAr || category.name}
+                onPress={() => pushOnce({ pathname: '/products', params: { categoryId: category.id } })}
+                style={({ pressed }) => [{ width: '31.5%', backgroundColor: colors.surface, borderRadius: radius.card, paddingVertical: spacing.lg, paddingHorizontal: spacing.xs, alignItems: 'center', gap: spacing.sm, ...elevation.sm }, pressed && { opacity: 0.75 }]}
+              >
+                <CategoryIcon slug={category.slug} size={60} />
+                <Text numberOfLines={2} style={{ color: colors.ink, fontSize: fontSizes[13], fontWeight: fontWeights.semibold, textAlign: 'center' }}>{category.nameAr || category.name}</Text>
+              </Pressable>
+            ))}
+          </View>
         </View>
       ) : null}
 
       {serviceItems.length ? (
         <View style={{ gap: spacing.sm, marginTop: spacing.lg }}>
           <SectionHeader title="تصنيفات الخدمات" subtitle="اعثر على الخدمات ومقدميها حسب التخصص." actionLabel="عرض الكل" onAction={() => pushOnce('/services')} />
-          {serviceItems.map((category) => (
-            <ListRow
-              key={`service-${category.id}`}
-              title={category.nameAr || category.name}
-              description={category.parentId ? 'تصنيف فرعي للخدمات' : 'تصفح الخدمات ضمن هذا التخصص'}
-              onPress={() => pushOnce({ pathname: '/services', params: { categoryId: category.id } })}
-            />
-          ))}
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: spacing.md }}>
+            {serviceItems.map((category) => (
+              <Pressable
+                key={`service-${category.id}`}
+                accessibilityRole="button"
+                accessibilityLabel={category.nameAr || category.name}
+                onPress={() => pushOnce({ pathname: '/services', params: { categoryId: category.id } })}
+                style={({ pressed }) => [{ width: '31.5%', backgroundColor: colors.surface, borderRadius: radius.card, paddingVertical: spacing.lg, paddingHorizontal: spacing.xs, alignItems: 'center', gap: spacing.sm, ...elevation.sm }, pressed && { opacity: 0.75 }]}
+              >
+                <CategoryIcon size={60} />
+                <Text numberOfLines={2} style={{ color: colors.ink, fontSize: fontSizes[13], fontWeight: fontWeights.semibold, textAlign: 'center' }}>{category.nameAr || category.name}</Text>
+              </Pressable>
+            ))}
+          </View>
         </View>
       ) : null}
     </PageShell>
   );
 }
-
-const CATEGORY_GLYPHS: Record<string, string> = { 'books-education': '📚', electronics: '💻', fashion: '👗', furniture: '🛋️', 'kids-toys': '🧸', other: '🏷️', phones: '📱', 'real-estate': '🏠', 'sports-hobbies': '⚽', vehicles: '🚗' };
 
 function adsafeProducts(items: ProductCategory[]): ProductCategory[] {
   return items.filter((item) => item && typeof item.id === 'string' && item.isActive !== false);

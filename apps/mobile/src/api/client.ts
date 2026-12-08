@@ -1,4 +1,4 @@
-import { clearPrivateCacheForPrefix, deletePublicCacheEntry, deletePublicCacheEntriesByPrefix, readPublicCacheEntry, writePublicCache } from '@/storage/public-cache';
+import { clearPrivateCacheForPrefix, deletePublicCacheEntriesByPrefix, readPublicCacheEntry, writePublicCache } from '@/storage/public-cache';
 import type { ZodType } from 'zod';
 import { parseApiResponse } from '@/api/response-validation';
 import { API_BASE_URL_ERROR, getConfiguredApiBaseUrl } from '@/lib/api-base-url';
@@ -132,7 +132,6 @@ export function setAuthFailureHandler(handler: ((error: ApiError) => void) | nul
   authFailureHandler = handler;
 }
 
-const DEFAULT_TIMEOUT_MS = 25_000;
 export const UPLOAD_TIMEOUT_MS = 10 * 60_000;
 
 const MOBILE_UPLOAD_MIN_BPS: Record<ReturnType<typeof getMobileNetworkTier>, number> = {

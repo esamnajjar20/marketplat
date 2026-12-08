@@ -14,6 +14,14 @@ import { useAsyncResource } from '@/hooks/useAsyncResource';
 
 const MEDALS = ['🥇', '🥈', '🥉'];
 
+/** مدة رد مقروءة: دقائق تحت الساعة، ساعات تحت اليوم، ثم أيام. */
+const formatResponseTime = (minutes?: number | null): string | null => {
+  if (minutes == null || minutes <= 0) return null;
+  if (minutes < 60) return `${Math.round(minutes)} د`;
+  if (minutes < 1440) return `${Math.round(minutes / 60)} س`;
+  return `${Math.round(minutes / 1440)} يوم`;
+};
+
 const SellerRow = memo(function SellerRow({ seller, onOpen }: { seller: RankedSeller; onOpen: (userId: string) => void }) {
   const { colors } = useAppTheme();
   return (
@@ -37,6 +45,10 @@ const SellerRow = memo(function SellerRow({ seller, onOpen }: { seller: RankedSe
           {seller.city || 'الموقع غير محدد'} · {seller.activeAds} إعلان نشط
         </Text>
         <RatingStars score={seller.averageRating} count={seller.totalRatings} />
+        <Text tone="muted" size={12}>
+          الثقة {Math.round(seller.trustScore)}
+          {formatResponseTime(seller.responseTimeMinutes) ? ` · يرد خلال ~${formatResponseTime(seller.responseTimeMinutes)}` : ''}
+        </Text>
       </View>
     </SectionCard>
   );
@@ -45,7 +57,6 @@ const SellerRow = memo(function SellerRow({ seller, onOpen }: { seller: RankedSe
 const keyExtractor = (seller: RankedSeller) => seller.sellerProfileId;
 
 export default function SellersRankingScreen() {
-  const { colors } = useAppTheme();
   const { data, loading, refreshing, error, reload } = useAsyncResource<RankedSeller[]>(
     (signal) => fetchSellerRanking(30, signal),
     { key: 'seller-ranking:30', tag: 'seller-ranking' },

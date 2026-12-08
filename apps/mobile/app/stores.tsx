@@ -25,14 +25,23 @@ import { spacing, typography } from '@/theme/tokens';
 
 /** صف متجر — memo: يعتمد على id + دالة فتح ثابتة. */
 const StoreRow = memo(function StoreRow({ store, onOpen }: { store: StoreSummary; onOpen: (id: string) => void }) {
+  // إشارات الثقة كما في أدلة المتاجر (معدّل التقييم، المتابعون، التوثيق، الحالة الآن).
+  const rating = store.sellerProfile?.averageRating;
+  const totalRatings = store.sellerProfile?.totalRatings ?? 0;
+  const meta = [
+    store.city || 'الموقع غير محدد',
+    typeof store._count?.products === 'number' ? `${store._count.products} منتج` : null,
+    typeof store._count?.followers === 'number' && store._count.followers > 0 ? `${store._count.followers} متابع` : null,
+    totalRatings > 0 && rating != null && Number.isFinite(Number(rating)) ? `★${Number(rating).toFixed(1)}` : null,
+  ].filter(Boolean).join(' · ');
+  const badge = store.sellerProfile?.verified ? 'موثّق' : store.isOpen === true ? 'مفتوح الآن' : undefined;
   return (
     <CatalogCard
       id={store.id}
       title={store.name}
       subtitle={store.description || 'متجر محلي على MarketPlat'}
-      meta={`${store.city || 'الموقع غير محدد'}${
-        typeof store._count?.products === 'number' ? ` · ${store._count.products} منتج` : ''
-      }`}
+      meta={meta}
+      badge={badge}
       imageUri={store.logoUrl}
       icon="store"
       onPressItem={onOpen}

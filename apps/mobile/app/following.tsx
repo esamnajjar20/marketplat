@@ -12,6 +12,7 @@ import { EmptyState, Notice, PrimaryButton, SectionCard } from '@/components/ui'
 import { PageList } from '@/components/ui/PageList';
 import { fontSizes, radius, spacing, typography, fontWeights } from '@/theme/tokens';
 import { usePaginatedList } from '@/hooks/usePaginatedList';
+import { BrandRefreshControl } from '@/components/ui/BrandRefreshControl';
 
 const FollowingRow = memo(function FollowingRow({ entry, onOpen }: { entry: FollowListItem; onOpen: (userId: string) => void }) {
   const { colors } = useAppTheme();
@@ -58,6 +59,7 @@ export default function FollowingScreen() {
   </>;
 
   return <PageList
+    refreshControl={<BrandRefreshControl refreshing={list.refreshing} onRefresh={() => void list.refresh()} />}
     title="الأشخاص الذين أتابعهم"
     right={<Pressable accessibilityRole="button" onPress={() => void list.refresh()} style={{ minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: colors.brand, ...typography.captionStrong }}>تحديث</Text></Pressable>}
     data={list.items}

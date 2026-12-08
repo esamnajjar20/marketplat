@@ -1,10 +1,11 @@
 import { useAppTheme } from '@/theme/ThemeProvider';
 import { formatMoney } from '@/lib/formatters';
+import { formatRelativeTime } from '@/lib/date-format';
 import { AppImage } from '@/components/AppImage';
 import { AppText as Text } from '@/components/ui/AppText';
 import { AccessiblePressable as Pressable } from '@/components/AccessiblePressable';
 import { memo, useCallback, useEffect, useMemo, useState } from 'react';
-import { StyleSheet, TextInput, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { BrandRefreshControl } from '@/components/ui/BrandRefreshControl';
 import { PageList } from '@/components/ui/PageList';
 import { pushOnce } from '@/lib/navigation';
@@ -15,7 +16,7 @@ import { elevation, fontSizes, radius, spacing, fontWeights, typography, type Co
 import { AppIcon } from '@/components/Icons';
 import { usePaginatedList } from '@/hooks/usePaginatedList';
 import { Field } from '@/components/ui/Field';
-import { PrimaryButton, SecondaryButton, Notice, EmptyState, ErrorState, SkeletonList } from '@/components/ui';
+import { PrimaryButton, SecondaryButton, SearchBar, Notice, EmptyState, ErrorState, SkeletonList } from '@/components/ui';
 import { normalizeNumericInput } from '@/lib/normalize-numeric-input';
 import type { AdCondition } from '@marketplat/contracts';
 
@@ -67,10 +68,19 @@ const AdRow = memo(function AdRow({ ad, onOpen }: { ad: AdListItem; onOpen: (id:
           <AppIcon name="pin" size={14} color={colors.muted} />
           <Text tone="muted" size={12} numberOfLines={1} style={{ flexShrink: 1 }}>{ad.city || ad.user?.city || 'الموقع غير محدد'}</Text>
           {conditionLabel(ad.condition) ? (
-            <View style={{ backgroundColor: colors.brandSoft, borderRadius: 999, paddingHorizontal: spacing.sm, paddingVertical: 2 }}>
+            <View style={{ backgroundColor: colors.brandSoft, borderRadius: radius.pill, paddingHorizontal: spacing.sm, paddingVertical: spacing.xxs }}>
               <Text tone="brand" size={11}>{conditionLabel(ad.condition)}</Text>
             </View>
           ) : null}
+          {ad.isFeatured ? (
+            <View style={{ backgroundColor: colors.accentSoft, borderRadius: radius.pill, paddingHorizontal: spacing.sm, paddingVertical: spacing.xxs }}>
+              <Text style={{ color: colors.accent, fontSize: fontSizes[11], fontWeight: fontWeights.bold }}>مميز</Text>
+            </View>
+          ) : null}
+        </View>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
+          {ad.isNegotiable ? <Text tone="muted" size={11}>قابل للتفاوض</Text> : null}
+          {ad.createdAt ? <Text tone="muted" size={11}>{formatRelativeTime(ad.createdAt)}</Text> : null}
         </View>
       </View>
     </Pressable>
@@ -128,11 +138,12 @@ export default function AllAdsScreen() {
     mapError: () => 'تعذر تحميل الإعلانات. تحقق من الاتصال ثم حاول مرة أخرى.',
   });
 
+  const { refresh: refreshList } = list;
   const applySearch = useCallback(() => {
     const nextQuery = search.trim();
-    if (nextQuery === query) void list.refresh();
+    if (nextQuery === query) void refreshList();
     else setQuery(nextQuery);
-  }, [search, query, list.refresh]);
+  }, [search, query, refreshList]);
 
   const applyFilters = useCallback(() => {
     const min = minPriceInput.trim() ? Number(normalizeNumericInput(minPriceInput)) : undefined;
@@ -161,21 +172,14 @@ export default function AllAdsScreen() {
   const activeFilterCount = [condition, categoryId, appliedFilters.city, appliedFilters.minPrice, appliedFilters.maxPrice, appliedFilters.sort !== 'newest' ? appliedFilters.sort : ''].filter(Boolean).length;
   const header = (
     <View style={styles.listHeader}>
-      <View style={styles.searchRow}>
-        <TextInput
-          allowFontScaling
-          maxFontSizeMultiplier={1.3}
-          accessibilityLabel="ابحث في كل الإعلانات"
-          placeholder="ابحث عن إعلان…"
-          placeholderTextColor={colors.muted}
-          value={search}
-          onChangeText={setSearch}
-          onSubmitEditing={applySearch}
-          returnKeyType="search"
-          style={styles.searchInput}
-        />
-        <PrimaryButton label="بحث" onPress={applySearch} />
-      </View>
+      <SearchBar
+        value={search}
+        onChangeText={setSearch}
+        onSubmit={applySearch}
+        onClear={() => { setSearch(''); setQuery(''); }}
+        placeholder="ابحث عن إعلان…"
+        accessibilityLabel="ابحث في كل الإعلانات"
+      />
       <View style={styles.rowBetween}>
         <Text style={styles.label}>حالة الإعلان</Text>
         <Text style={styles.count}>{list.totalCount} نتيجة</Text>
@@ -233,8 +237,6 @@ export default function AllAdsScreen() {
 const createStyles = (colors: ColorPalette) => StyleSheet.create({
   listHeader: { gap: spacing.md },
   listFooter: { gap: spacing.md },
-  searchRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  searchInput: { flex: 1, minHeight: 48, borderWidth: 1, borderColor: colors.border, borderRadius: radius.control, paddingHorizontal: spacing.md, color: colors.ink, textAlign: 'right', backgroundColor: colors.surface },
   rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   label: { ...typography.label, color: colors.ink, textAlign: 'right' },
   count: { ...typography.caption, color: colors.muted },

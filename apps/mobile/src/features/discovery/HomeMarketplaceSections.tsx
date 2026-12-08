@@ -123,7 +123,7 @@ export default function HomeMarketplaceSections({ refreshKey = 0 }: { refreshKey
 
   const { user } = useAuthUser();
   const [data, setData] = useState<SectionData>(EMPTY);
-  const [loaded, setLoaded] = useState<Record<SectionKey, boolean>>({
+  const [, setLoaded] = useState<Record<SectionKey, boolean>>({
     products: false,
     services: false,
     requests: false,

@@ -11,7 +11,9 @@ import { AppIcon } from '@/components/Icons';
 import { PageList } from '@/components/ui/PageList';
 import { spacing, radius } from '@/theme/tokens';
 import { roleLabel, statusLabel } from '@/lib/status-labels';
+import { formatRelativeTime } from '@/lib/date-format';
 import { useAsyncResource } from '@/hooks/useAsyncResource';
+import { BrandRefreshControl } from '@/components/ui/BrandRefreshControl';
 
 const EMPTY_STORES: StoreMembership[] = [];
 
@@ -20,7 +22,7 @@ const MyStoreRow = memo(function MyStoreRow({ item }: { item: StoreMembership })
   return <SectionCard>
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
       {item.store.logoUrl ? <AppImage uri={item.store.logoUrl} variant="list" style={{ width: 52, height: 52, borderRadius: radius.control, backgroundColor: colors.border }} /> : <View style={{ width: 52, height: 52, borderRadius: radius.control, backgroundColor: colors.brandSoft, alignItems: 'center', justifyContent: 'center' }}><AppIcon name="store" size={24} color={colors.brandOnSoft} /></View>}
-      <View style={{ flex: 1, gap: spacing.xs }}><Text tone="ink" strong size={16}>{item.store.name}</Text><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs }}><Badge label={roleLabel(item.role)} tone="brand" /><Badge label={statusLabel(item.store.status)} tone={item.store.status === 'ACTIVE' ? 'success' : 'muted'} /></View>{item.store.city ? <Text tone="muted" size={12}>{item.store.city}</Text> : null}</View>
+      <View style={{ flex: 1, gap: spacing.xs }}><Text tone="ink" strong size={16}>{item.store.name}</Text><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs }}><Badge label={roleLabel(item.role)} tone="brand" /><Badge label={statusLabel(item.store.status)} tone={item.store.status === 'ACTIVE' ? 'success' : 'muted'} /></View>{item.store.city ? <Text tone="muted" size={12}>{item.store.city}</Text> : null}{item.acceptedAt ? <Text tone="muted" size={12}>انضممت {formatRelativeTime(item.acceptedAt)}</Text> : null}</View>
     </View>
     <PrimaryButton label="فتح صفحة المتجر" variant="secondary" onPress={() => router.push(`/stores/${encodeURIComponent(item.store.id)}`)} />
     {item.role === 'MANAGER' || item.role === 'EDITOR' ? <PrimaryButton label="إدارة المنتجات" onPress={() => router.push({ pathname: '/my-products', params: { storeId: item.store.id } })} /> : null}
@@ -56,5 +58,5 @@ export default function MyStoresScreen() {
     {error ? <><Notice>{error}</Notice><PrimaryButton label="إعادة المحاولة" variant="secondary" onPress={() => void load()} /></> : null}
     {!loading && !error && accessToken && items.length === 0 ? <SectionCard><Notice tone="muted">لا توجد متاجر مرتبطة بعضوية نشطة. ستظهر هنا المتاجر التي تقبل دعواتها.</Notice><PrimaryButton label="عرض دعوات المتاجر" onPress={() => router.push('/store-invites')} /><PrimaryButton label="إعداد ملف البائع" variant="secondary" onPress={() => router.push('/seller-profile')} /></SectionCard> : null}
   </>;
-  return <PageList title="المتاجر التي أعمل بها" data={items} keyExtractor={storeKey} renderItem={renderStore} header={header} />;
+  return <PageList title="المتاجر التي أعمل بها" refreshControl={<BrandRefreshControl refreshing={resource.refreshing} onRefresh={() => void resource.reload({ soft: true })} />} data={items} keyExtractor={storeKey} renderItem={renderStore} header={header} />;
 }

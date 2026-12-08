@@ -25,7 +25,7 @@ import { useHomeAds } from '@/features/discovery/useHomeAds';
 import { useHomeScreenState } from '@/features/discovery/useHomeScreenState';
 import { useOnlineResync } from '@/lib/useOnlineResync';
 
-import { type HomeListRow, HOME_LIST_ROWS, HomeSearchHeader, HomeAdsHeader, HomeAdsCarousel, HomeAdsFooter, HomeRowSeparator, createThemeStyles } from '@/features/discovery/HomeScreenParts';
+import { type HomeListRow, HOME_LIST_ROWS, HomeSearchHeader, HomeAdsHeader, HomeAdsCarousel, HomeAdsFooter, HomeRowSeparator, HomeRecentlyViewed, createThemeStyles } from '@/features/discovery/HomeScreenParts';
 const HOME_VIEWABILITY_CONFIG = { itemVisiblePercentThreshold: 1 } as const;
 
 /** تأخير بسيط بعد استقرار الإعلانات قبل تركيب الأقسام الثانوية (بعد أول رسم + تفاعلات). */
@@ -170,6 +170,10 @@ export default function HomeScreen() {
           onClear={clearSearch}
         />
       );
+    }
+
+    if (item.type === 'recentlyViewed') {
+      return <HomeRecentlyViewed onOpenAd={openAd} />;
     }
 
     if (item.type === 'adsHeader') {

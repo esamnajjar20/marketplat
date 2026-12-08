@@ -2,15 +2,15 @@ import type { ColorPalette } from '@/theme/tokens';
 import { useAppTheme } from '@/theme/ThemeProvider';
 import { AppText as Text } from '@/components/ui/AppText';
 import { AccessiblePressable as Pressable } from '@/components/AccessiblePressable';
-import { AppHeader, EmptyState, ErrorState, LoadingState, PageShell } from '@/components/ui';
+import { AppHeader, Chip, SearchBar, EmptyState, ErrorState, LoadingState, PageShell } from '@/components/ui';
 import { useCallback, useEffect, useRef, useState, useMemo } from 'react';
-import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { BrandRefreshControl } from '@/components/ui/BrandRefreshControl';
 import { ScreenFrame } from '@/components/ui/ScreenFrame';
 
 import { useLocalSearchParams } from 'expo-router';
 import { pushOnce } from '@/lib/navigation';
-import { fontSizes, radius, spacing, fontWeights, insets } from '@/theme/tokens';
+import { fontSizes, radius, spacing, fontWeights, insets, typography } from '@/theme/tokens';
 import { useAuthSession, useAuthStatus, useAuthUser } from '@/features/auth/AuthContext';
 import { fetchSales, fetchSalesSummary, type SalePaymentStatus, type SaleRecord, type SalesPeriod, type SalesSummary } from '@/features/sales/sales.api';
 import { usePaginatedList } from '@/hooks/usePaginatedList';
@@ -57,6 +57,7 @@ const statusOptions: {
     },
 ];
 const statusLabel: Record<SalePaymentStatus, string> = DOMAIN_STATUS_LABELS.salePayment;
+const entityTypeLabel: Record<string, string> = { PRODUCT: 'منتج', AD: 'إعلان', SERVICE: 'خدمة', FREE: 'مجاني' };
 const money = (value: unknown, currency = 'ILS') => formatMoney(value, currency);
 const dateLabel = (value: string) => formatDate(value, 'date');
 export default function MySalesScreen() {
@@ -158,8 +159,8 @@ export default function MySalesScreen() {
         <View style={s.metric}><Text style={s.metricLabel}>المبالغ المستردة</Text><Text style={s.metricValue}>{money(visibleSummary.totalRefunded)}</Text></View>
       </View> : null}
       <View style={s.listHeading}><Text style={s.sectionTitle}>سجل عمليات البيع</Text><Text style={s.count}>{list.items.length ? `المعروض ${list.items.length}` : 'لا توجد نتائج'}</Text></View>
-      <TextInput accessibilityLabel="بحث في المبيعات" value={searchInput} onChangeText={setSearchInput} placeholder="ابحث بالاسم أو الهاتف أو العنوان أو رقم الفاتورة" placeholderTextColor={colors.muted} returnKeyType="search" style={s.search} />
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.filterRow}>{statusOptions.map(option => <Pressable key={option.value} accessibilityRole="button" accessibilityLabel={`فلتر الحالة: ${option.label}`} accessibilityState={{ selected: status === option.value }} onPress={() => setStatus(option.value)} style={[s.filter, status === option.value && s.filterActive]}><Text style={[s.filterText, status === option.value && s.filterTextActive]}>{option.label}</Text></Pressable>)}</ScrollView>
+      <SearchBar value={searchInput} onChangeText={setSearchInput} onSubmit={() => setSearch(searchInput.trim())} onClear={() => setSearch('')} placeholder="اسم، هاتف، أو رقم فاتورة…" accessibilityLabel="بحث في المبيعات بالاسم أو الهاتف أو العنوان أو رقم الفاتورة" />
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.filterRow}>{statusOptions.map(option => <Chip key={option.value} label={option.label} selected={status === option.value} onPress={() => setStatus(option.value)} />)}</ScrollView>
       {summaryError ? <Text style={s.error}>{summaryError}</Text> : null}{list.error ? <Pressable accessibilityRole="button" onPress={() => void list.retry()}><Text style={s.error}>{list.error} — إعادة المحاولة</Text></Pressable> : null}
       </>}
     </>}
@@ -170,8 +171,10 @@ renderItem={({ item: sale }: {
         <View style={s.saleTop}><Text style={s.saleTotal}>{money(sale.totalPrice, sale.currency)}</Text><Text style={[s.status, sale.paymentStatus === 'OVERDUE' && s.statusDanger, sale.paymentStatus === 'PAID' && s.statusPaid]}>{statusLabel[sale.paymentStatus] || sale.paymentStatus}</Text></View>
         <Text style={s.saleName}>{sale.entityTitle}</Text>
         <Text style={s.saleMeta}>العميل: {sale.buyerName}{sale.invoiceNumber ? ` · فاتورة ${sale.invoiceNumber}` : ''}</Text>
-        <Text style={s.saleMeta}>التاريخ: {dateLabel(sale.soldAt)} · الكمية: {sale.quantity}</Text>
+        <Text style={s.saleMeta}>التاريخ: {dateLabel(sale.soldAt)} · الكمية: {sale.quantity} · {entityTypeLabel[sale.entityType] || sale.entityType}</Text>
         <View style={s.amountRow}><Text style={s.amountLabel}>المحصّل: {money(sale.paidAmount, sale.currency)}</Text><Text style={[s.amountLabel, Number(sale.dueAmount) > 0 && s.dueValue]}>المتبقي: {money(sale.dueAmount, sale.currency)}</Text></View>
+        {sale.dueDate && sale.paymentStatus !== 'PAID' ? <Text style={s.saleMeta}>الاستحقاق: {dateLabel(sale.dueDate)}</Text> : null}
+        {Number(sale.refundedAmount) > 0 ? <Text style={s.saleMeta}>المسترجع: {money(sale.refundedAmount, sale.currency)}</Text> : null}
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-start', gap: spacing.xs }}><Text style={{ color: colors.brand, fontSize: fontSizes[12], fontWeight: fontWeights.bold }}>عرض التفاصيل والفاتورة</Text><AppIcon name="forward" size={14} color={colors.brand} /></View>
       </Pressable>)}
 ListFooterComponent={<>
@@ -223,13 +226,7 @@ const createThemeS = (colors: ColorPalette) => StyleSheet.create({ content: {
         fontSize: fontSizes[12], color: colors.muted
     }, filterRow: {
         flexDirection: 'row', gap: spacing.sm, paddingVertical: spacing.xxs
-    }, filter: {
-        minHeight: 44, minWidth: 44, justifyContent: 'center', borderWidth: 1, borderColor: colors.controlBorder, borderRadius: radius.pill, backgroundColor: colors.surface, paddingHorizontal: 13, paddingVertical: spacing.sm
-    }, filterActive: {
-        backgroundColor: colors.brandSoft, borderColor: colors.brand
-    }, filterText: {
-        color: colors.muted, fontSize: fontSizes[12], fontWeight: fontWeights.bold
-    }, filterTextActive: { color: colors.brandOnSoft },
+    },
     saleCard: {
         backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: radius.lg, padding: spacing.lg, gap: spacing.md
     }, saleTop: {
@@ -252,11 +249,9 @@ const createThemeS = (colors: ColorPalette) => StyleSheet.create({ content: {
         color: colors.muted, fontSize: fontSizes[12], fontWeight: fontWeights.bold
     },
     newSale: {
-        minHeight: 44, justifyContent: 'center', paddingHorizontal: spacing.md, borderRadius: radius.md, backgroundColor: colors.brand
+        minHeight: 44, justifyContent: 'center', paddingHorizontal: spacing.md
     }, newSaleText: {
-        color: colors.onBrand, fontWeight: fontWeights.bold, fontSize: fontSizes[13]
-    }, search: {
-        minHeight: 44, borderWidth: 1, borderColor: colors.controlBorder, borderRadius: radius.md, backgroundColor: colors.surface, color: colors.ink, paddingHorizontal: spacing.md, textAlign: 'right'
+        color: colors.brand, ...typography.captionStrong
     },
     state: {
         alignItems: 'center', justifyContent: 'center', gap: spacing.md, padding: spacing.xl, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: radius.lg

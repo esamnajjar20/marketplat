@@ -18,6 +18,7 @@ import {
   SectionCard,
 } from '@/components/ui';
 import { spacing, typography } from '@/theme/tokens';
+import { formatRelativeTime } from '@/lib/date-format';
 import { AppFlashList } from '@/components/ui/AppFlashList';
 import { DOMAIN_STATUS_LABELS } from '@marketplat/contracts';
 
@@ -63,8 +64,9 @@ export default function RequestsScreen() {
     mapError: (error) => error instanceof Error && error.message ? error.message : 'تعذر تحميل الطلبات.',
   });
 
-  const retryInitial = useCallback(() => void list.retry(), [list.retry]);
-  const retryMore = useCallback(() => void list.retry(), [list.retry]);
+  const { retry: retryList } = list;
+  const retryInitial = useCallback(() => void retryList(), [retryList]);
+  const retryMore = useCallback(() => void retryList(), [retryList]);
 
   return (
     <PageShell title="طلبات السوق" scroll={false}>
@@ -123,6 +125,16 @@ export default function RequestsScreen() {
             {typeof item._count?.offers === 'number' ? (
               <Text style={{ textAlign: 'right', ...typography.caption, color: colors.brand }}>
                 {item._count.offers} عرض
+              </Text>
+            ) : null}
+            {item.budgetMin != null || item.budgetMax != null ? (
+              <Text style={{ textAlign: 'right', ...typography.caption, color: colors.ink }}>
+                الميزانية: {item.budgetMin ?? '—'} – {item.budgetMax ?? '—'}
+              </Text>
+            ) : null}
+            {item.createdAt ? (
+              <Text style={{ textAlign: 'right', ...typography.caption, color: colors.muted }}>
+                {formatRelativeTime(item.createdAt)}
               </Text>
             ) : null}
           </SectionCard>

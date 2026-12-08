@@ -11,7 +11,7 @@ import { useAuthSession, useAuthStatus, useAuthUser } from '@/features/auth/Auth
 import { fetchDebtSummary, fetchDebts, type DebtSummary } from '@/features/sales/sales-extra.api';
 import type { SaleRecord } from '@/features/sales/sales.api';
 import { fontSizes, spacing, fontWeights } from '@/theme/tokens';
-import { formatSafeDate } from '@/lib/date-format';
+import { formatSafeDate, formatRelativeTime } from '@/lib/date-format';
 import { formatMoney } from '@/lib/formatters';
 import { telUrl, whatsappUrl } from '@/lib/contact-links';
 import { usePaginatedList } from '@/hooks/usePaginatedList';
@@ -151,6 +151,12 @@ export default function DebtsScreen() {
               <Text tone="muted">
                 تاريخ الاستحقاق:{' '}
                 {sale.dueDate ? formatSafeDate(sale.dueDate, 'date') : 'غير محدد'}
+              </Text>
+              {sale.dueDate && Number(sale.dueAmount) > 0 && new Date(sale.dueDate).getTime() < Date.now() ? (
+                <Text tone="danger" size={12}>متأخر منذ {formatRelativeTime(sale.dueDate)}</Text>
+              ) : null}
+              <Text tone="muted" size={12}>
+                المحصّل: {money(sale.paidAmount, sale.currency)} من إجمالي {money(sale.totalPrice, sale.currency)}
               </Text>
               <Text tone="brand" strong>عرض تفاصيل البيع ←</Text>
             </Pressable>

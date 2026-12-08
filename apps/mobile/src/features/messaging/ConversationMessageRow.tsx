@@ -126,6 +126,11 @@ const ConversationMessageRow = memo(function ConversationMessageRow({
               placeholderColor="transparent"
               style={styles.messageImage}
               accessibilityLabel="صورة مرفقة في المحادثة"
+              fallback={
+                <View style={[styles.messageImage, styles.messageImageFallback]}>
+                  <Text style={styles.messageImageFallbackText}>تعذّر تحميل الصورة</Text>
+                </View>
+              }
             />
           </Pressable>
         ) : null}
@@ -211,7 +216,7 @@ const ConversationMessageRow = memo(function ConversationMessageRow({
               name={message.readAt ? 'checkDouble' : 'check'}
               size={12}
               color={imageOnly ? colors.brandOnSoft : message.readAt ? colors.brandOnSoft : (isMine ? colors.onBrand : colors.muted)}
-              style={{ marginLeft: 2 }}
+              style={{ marginStart: 2 }}
             />
           ) : null}
           {pending ? (
@@ -329,15 +334,15 @@ function createStyles(colors: import('@/theme/tokens').ColorPalette) {
     ...elevation.xs,
   },
   replyPreview: {
-    borderLeftWidth: 3,
-    borderLeftColor: colors.brandOnSoft,
+    borderStartWidth: 3,
+    borderStartColor: colors.brandOnSoft,
     borderRadius: radius.xs,
     paddingHorizontal: spacing.sm,
     paddingVertical: spacing.xs,
     backgroundColor: messageOverlays.quoteTintDark,
-    gap: 2,
+    gap: spacing.xxs,
   },
-  replyPreviewMine: { borderLeftColor: colors.onBrand },
+  replyPreviewMine: { borderStartColor: colors.onBrand },
   // Image-only bubbles are transparent, so the quote needs its own surface.
   replyPreviewOnMedia: { backgroundColor: colors.surface, marginBottom: spacing.xs },
   replyLabel: { color: colors.brandOnSoft, fontSize: fontSizes[10], fontWeight: fontWeights.bold, textAlign: 'right' },
@@ -366,7 +371,7 @@ function createStyles(colors: import('@/theme/tokens').ColorPalette) {
   imageOnlyMetadata: {
     alignSelf: 'flex-end',
     paddingHorizontal: spacing.sm,
-    paddingVertical: 2,
+    paddingVertical: spacing.xxs,
     marginTop: spacing.xxs,
     borderRadius: radius.pill,
     backgroundColor: colors.surface,
@@ -385,6 +390,16 @@ function createStyles(colors: import('@/theme/tokens').ColorPalette) {
     height: 160,
     borderRadius: radius.control,
     backgroundColor: 'transparent',
+  },
+  messageImageFallback: {
+    backgroundColor: colors.brandSoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  messageImageFallbackText: {
+    color: colors.brandOnSoft,
+    fontSize: fontSizes[13],
+    textAlign: 'center',
   },
   audioPlayer: {
     width: 236,
@@ -422,7 +437,7 @@ function createStyles(colors: import('@/theme/tokens').ColorPalette) {
   audioLabelRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
+    gap: spacing.xs,
   },
   audioLabel: {
     flex: 1,
@@ -440,7 +455,7 @@ function createStyles(colors: import('@/theme/tokens').ColorPalette) {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: 2,
+    gap: spacing.xxs,
   },
   audioWaveBar: {
     width: 3,

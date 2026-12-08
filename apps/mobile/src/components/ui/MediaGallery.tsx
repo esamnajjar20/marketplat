@@ -13,30 +13,35 @@ export function MediaGallery({ images, title }: {
     const { width: WINDOW_WIDTH } = useWindowDimensions();
     const { colors } = useAppTheme();
     const styles = useMemo(() => createStyles(colors), [colors]);
-    const validImages = (images ?? []).filter((uri): uri is string => typeof uri === 'string' && uri.trim().length > 0);
+    const allImages = (images ?? []).filter((uri): uri is string => typeof uri === 'string' && uri.trim().length > 0);
+    // روابط فشل تحميلها تُستبعد من المعرض حتى لا يبقى مكانها مستطيلًا فارغًا.
+    const [failedUris, setFailedUris] = useState<string[]>([]);
+    const markFailed = (uri: string) => setFailedUris((prev) => (prev.includes(uri) ? prev : [...prev, uri]));
+    const validImages = allImages.filter((uri) => !failedUris.includes(uri));
     const [index, setIndex] = useState(0);
     const [fullscreen, setFullscreen] = useState(false);
     const fullList = useRef<FlatList<string>>(null);
     if (!validImages.length) {
-        return <View style={styles.empty}><Text style={styles.emptyMark}>◇</Text><Text style={styles.emptyText}>لا توجد صور متاحة</Text></View>;
+        return <View style={styles.empty}><Text style={styles.emptyMark}>◇</Text><Text style={styles.emptyText}>{allImages.length ? 'تعذّر تحميل الصور' : 'لا توجد صور متاحة'}</Text></View>;
     }
+    const currentIndex = Math.min(index, validImages.length - 1);
     return <View style={styles.container}>
     <Pressable accessibilityRole="button" accessibilityLabel={`عرض صور ${title} بملء الشاشة`} onPress={() => setFullscreen(true)}>
-      <AppImage uri={validImages[Math.min(index, validImages.length - 1)]} style={styles.hero} resizeMode="cover" accessibilityLabel={`${title} — الصورة ${index + 1}`}/>
+      <AppImage uri={validImages[currentIndex]} style={styles.hero} resizeMode="cover" onError={() => markFailed(validImages[currentIndex])} accessibilityLabel={`${title} — الصورة ${currentIndex + 1}`}/>
     </Pressable>
-    <View style={styles.counter}><Text style={styles.counterText}>{index + 1} / {validImages.length}</Text></View>
+    {validImages.length > 1 ? <View style={styles.counter}><Text style={styles.counterText}>{currentIndex + 1} / {validImages.length}</Text></View> : null}
     {validImages.length > 1 ? <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.thumbs}>
-      {validImages.map((uri, i) => <Pressable key={`${uri}-${i}`} accessibilityRole="button" accessibilityLabel={`الصورة ${i + 1}`} accessibilityState={{ selected: index === i }} onPress={() => setIndex(i)} style={[styles.thumbWrap, index === i && styles.thumbActive]}><AppImage uri={uri} style={styles.thumb} resizeMode="cover"/></Pressable>)}
+      {validImages.map((uri, i) => <Pressable key={`${uri}-${i}`} accessibilityRole="button" accessibilityLabel={`الصورة ${i + 1}`} accessibilityState={{ selected: i === currentIndex }} onPress={() => setIndex(i)} style={[styles.thumbWrap, i === currentIndex && styles.thumbActive]}><AppImage uri={uri} variant="list" style={styles.thumb} resizeMode="cover" onError={() => markFailed(uri)}/></Pressable>)}
     </ScrollView> : null}
     <Modal visible={fullscreen} animationType="fade" onRequestClose={() => setFullscreen(false)} onShow={() => fullList.current?.scrollToIndex({
-        index, animated: false
+        index: currentIndex, animated: false
     })} statusBarTranslucent>
       <View style={styles.modal}>
         <View style={styles.modalHeader}><Text style={styles.modalTitle} numberOfLines={1}>{title}</Text><Pressable accessibilityRole="button" accessibilityLabel="إغلاق معرض الصور" onPress={() => setFullscreen(false)} style={styles.close}><Text style={styles.closeText}>×</Text></Pressable></View>
-        <FlatList ref={fullList} data={validImages} horizontal pagingEnabled initialScrollIndex={index} keyExtractor={(uri, i) => `${uri}-${i}`} getItemLayout={(_, i) => ({
+        <FlatList ref={fullList} data={validImages} horizontal pagingEnabled initialScrollIndex={currentIndex} keyExtractor={(uri, i) => `${uri}-${i}`} getItemLayout={(_, i) => ({
         length: WINDOW_WIDTH, offset: WINDOW_WIDTH * i, index: i
-    })} onMomentumScrollEnd={(event) => setIndex(Math.round(event.nativeEvent.contentOffset.x / WINDOW_WIDTH))} renderItem={({ item: uri, index: i }) => <View style={[styles.fullSlide, { width: WINDOW_WIDTH }]}><AppImage uri={uri} style={styles.fullImage} resizeMode="contain" accessibilityLabel={`${title} — الصورة ${i + 1}`}/></View>}/>
-        <Text style={styles.fullCounter}>{index + 1} / {validImages.length}</Text>
+    })} onMomentumScrollEnd={(event) => setIndex(Math.round(event.nativeEvent.contentOffset.x / WINDOW_WIDTH))} renderItem={({ item: uri, index: i }) => <View style={[styles.fullSlide, { width: WINDOW_WIDTH }]}><AppImage uri={uri} style={styles.fullImage} resizeMode="contain" onError={() => markFailed(uri)} accessibilityLabel={`${title} — الصورة ${i + 1}`}/></View>}/>
+        {validImages.length > 1 ? <Text style={styles.fullCounter}>{currentIndex + 1} / {validImages.length}</Text> : null}
       </View>
     </Modal>
   </View>;

@@ -16,7 +16,7 @@ import { ApiError } from '@/api/client';
 import { createMobileOperationId } from '@/lib/operation-id';
 import { normalizeNumericInput } from '@/lib/normalize-numeric-input';
 import { enqueueOfflineCreate } from '@/storage/outbox-manager';
-import { Field, Notice, PageShell, PrimaryButton } from '@/components/ui';
+import { Chip, Field, Notice, PageShell, PrimaryButton } from '@/components/ui';
 import { fontSizes, radius, spacing, fontWeights } from '@/theme/tokens';
 import { formatMoney } from '@/lib/formatters';
 import { showToast } from '@/lib/toast';
@@ -294,7 +294,7 @@ export default function SaleCreateScreen() {
     finally { setBusy(false); }
   };
 
-  const chip = (label: string, selected: boolean, onPress: () => void, key: string) => <Pressable key={key} accessibilityRole="button" accessibilityState={{ selected }} onPress={onPress} style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: spacing.md, paddingVertical: spacing.sm, borderRadius: radius.md, borderWidth: 1, borderColor: selected ? colors.brand : colors.border, backgroundColor: selected ? colors.brandSoft : colors.surface }}><Text style={{ color: selected ? colors.brand : colors.ink, fontWeight: selected ? fontWeights.bold : fontWeights.regular }}>{label}</Text></Pressable>;
+  const chip = (label: string, selected: boolean, onPress: () => void, key: string) => <Chip key={key} label={label} selected={selected} onPress={onPress} />;
   return <PageShell title="تسجيل عملية بيع">
     <Notice tone="muted">يمكنك تسجيل بيع يدوي أو ربطه بمنتج أو إعلان أو خدمة، مع اختيار عميل مسجل وتسجيل وسيلة دفع واحدة أو أكثر وجدولة الأقساط.</Notice>
     <View style={{ flexDirection: 'row', gap: spacing.md }}>{([{ value: 'single', label: 'بيع أحادي' }, { value: 'multiple', label: 'بيع متعدد الأصناف' }] as const).map(option => chip(option.label, mode === option.value, () => { setMode(option.value); setError(''); }, option.value))}</View>

@@ -33,6 +33,7 @@ import ConversationMessageRow from '@/features/messaging/ConversationMessageRow'
 import { Avatar } from '@/components/ui/Avatar';
 import { isAllowedMediaUrl } from '@/lib/safe-media-url';
 import { showToast } from '@/lib/toast';
+import { formatRelativeTime } from '@/lib/date-format';
 import { ActionSheet } from '@/components/ActionSheet';
 
 import { type ScreenMessage, DEFAULT_QUICK_REPLIES, mergeFetchedMessages, replaceOptimisticMessage, createThemeStyles } from '@/features/messaging/conversation-screen-parts';
@@ -241,7 +242,7 @@ export default function ConversationScreen() {
   useEffect(() => { if (previousConnectivity.current === false && isOnline) void load(false); previousConnectivity.current = isOnline; }, [isOnline, load]);
   const refreshMediaOutbox = useCallback(async () => { if (!user?.id) { setPendingMediaCount(0); return; } const items = await listChatMediaOutbox(user.id); setPendingMediaCount(items.length); }, [user?.id]);
   useEffect(() => subscribeChatMediaOutboxSent((item) => { if (item.conversationId !== id) return; setMessages(current => mergeFetchedMessages([item.message], current)); void refreshMediaOutbox(); }), [id, refreshMediaOutbox]);
-  const flushMediaOutbox = useCallback(async () => { if (!accessToken || !user?.id) return; if (!isOnline) { await refreshMediaOutbox(); return; } try { const result = await syncChatMediaOutbox({ isOnline: true, token: accessToken, csrfToken, ownerId: user.id, signal: sessionAbort.current.signal }); setPendingMediaCount(result.pending); } catch { await refreshMediaOutbox(); } }, [accessToken, csrfToken, id, isOnline, refreshMediaOutbox, user?.id]);
+  const flushMediaOutbox = useCallback(async () => { if (!accessToken || !user?.id) return; if (!isOnline) { await refreshMediaOutbox(); return; } try { const result = await syncChatMediaOutbox({ isOnline: true, token: accessToken, csrfToken, ownerId: user.id, signal: sessionAbort.current.signal }); setPendingMediaCount(result.pending); } catch { await refreshMediaOutbox(); } }, [accessToken, csrfToken, isOnline, refreshMediaOutbox, user?.id]);
   useChatMediaOutboxLifecycle(refreshMediaOutbox, flushMediaOutbox);
   const playChatAudio = useCallback((url: string) => {
     if (!isAllowedMediaUrl(url)) {
@@ -512,7 +513,7 @@ export default function ConversationScreen() {
   const presenceLabel = otherPresence?.online
     ? 'متصل الآن'
     : otherPresence?.lastSeenAt
-      ? `آخر ظهور ${new Date(otherPresence.lastSeenAt).toLocaleString('ar-PS', { dateStyle: 'short', timeStyle: 'short' })}`
+      ? `آخر ظهور ${formatRelativeTime(otherPresence.lastSeenAt)}`
       : otherPresence
         ? 'غير متصل'
         : '';

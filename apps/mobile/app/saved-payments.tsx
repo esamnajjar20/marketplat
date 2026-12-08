@@ -6,7 +6,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { pushOnce } from '@/lib/navigation';
 import { View } from 'react-native';
 import { confirmAlert } from '@/lib/confirm';
-import { Field, Notice, PageShell, PrimaryButton, SectionCard } from '@/components/ui';
+import { Chip, Field, Notice, PageShell, PrimaryButton, SectionCard } from '@/components/ui';
 import { radius, spacing, typography, fontWeights } from '@/theme/tokens';
 import { useAuthUser } from '@/features/auth/AuthContext';
 import { deleteSavedNetCard, deleteSavedPayee, listSavedNetCards, listSavedPayees, saveNetCard, savePayee, updateSavedNetCard, updateSavedPayee, type SavedNetCard, type SavedPayee } from '@/storage/saved-payments.store';
@@ -145,17 +145,10 @@ export default function SavedPaymentsScreen() {
         return <PageShell title="المحفوظات المحلية"><Notice tone="muted">سجّل الدخول للوصول إلى محفوظات الدفع المرتبطة بحسابك. لا تُنشأ محفوظات عامة للضيف حتى لا تختلط بيانات المستخدمين على الجهاز نفسه.</Notice><PrimaryButton label="تسجيل الدخول" onPress={() => pushOnce('/login')}/></PageShell>;
     return <PageShell title="المحفوظات المحلية">
     <Notice tone="muted">تُحفظ البيانات محليًا داخل قاعدة مشفّرة ومربوطة بحسابك. لا تحفظ كلمات مرور أو CVV. أرقام الحسابات والمعرّفات التي تدخلها تبقى مخزنة مشفّرة ويُخفى معظمها أثناء العرض.</Notice>
-    <View style={{
-        flexDirection: 'row', gap: spacing.sm
-    }}>{([{
-            key: 'payees', label: 'جهات الدفع'
-        }, {
-            key: 'cards', label: 'بطاقات الإنترنت'
-        }] as const).map(x => <Pressable key={x.key} accessibilityRole="tab" accessibilityState={{ selected: tab === x.key }} onPress={() => setTab(x.key)} style={{
-        flex: 1, minHeight: 46, alignItems: 'center', justifyContent: 'center', borderRadius: radius.control, backgroundColor: tab === x.key ? colors.brand : colors.surface, borderWidth: 1, borderColor: colors.border
-    }}><Text style={{
-        color: tab === x.key ? colors.white : colors.ink, fontWeight: fontWeights.bold
-    }}>{x.label}</Text></Pressable>)}</View>
+    <View style={{ flexDirection: 'row', gap: spacing.sm }}>
+      <Chip label="جهات الدفع" selected={tab === 'payees'} onPress={() => setTab('payees')}/>
+      <Chip label="بطاقات الإنترنت" selected={tab === 'cards'} onPress={() => setTab('cards')}/>
+    </View>
     <Field label="بحث في المحفوظات" value={query} onChangeText={setQuery} placeholder="الاسم أو الرقم"/>
     {tab === 'payees' ? <SectionCard><Text style={{
         ...typography.subtitle, color: colors.ink, textAlign: 'right'
@@ -177,7 +170,7 @@ export default function SavedPaymentsScreen() {
         setLabel('');
         setUsername('');
     }}/> : null}</SectionCard>}
-    {error ? <Notice>{error}</Notice> : null}
+    {error ? <><Notice>{error}</Notice><PrimaryButton label="إعادة المحاولة" variant="secondary" onPress={() => void refresh()}/></> : null}
     {loading ? <Notice tone="muted">جارٍ تحميل المحفوظات…</Notice> : tab === 'payees' ? filteredPayees.map(p => <SectionCard key={p.id}><View style={{
         flexDirection: 'row', alignItems: 'center', gap: spacing.sm
     }}><View style={{ flex: 1 }}><Text tone="ink" strong>{p.name}</Text><Text tone="muted">{maskIdentifier(p.number)} · {methods.find(m => m.value === p.method)?.label}</Text></View><Pressable accessibilityRole="button" accessibilityLabel={`تعديل ${p.name}`} onPress={() => {

@@ -61,6 +61,9 @@ export default function StoreDetailScreen() {
   const { isRestoring } = useAuthStatus();
   const { getAccessToken } = useAuthActions();
   const [store, setStore] = useState<StoreSummary | null>(null);
+  // عند فشل تحميل الغلاف أو الشعار يظهر العنصر البديل بدل مساحة فارغة.
+  const [coverFailed, setCoverFailed] = useState(false);
+  const [logoFailed, setLogoFailed] = useState(false);
   const [products, setProducts] = useState<ProductSummary[]>([]);
   const [reviews, setReviews] = useState<StoreReview[]>([]);
   const [promotedProducts, setPromotedProducts] = useState<ProductSummary[]>([]);
@@ -318,11 +321,14 @@ export default function StoreDetailScreen() {
   <View style={s.content}>
   {loading ? <LoadingState message="جاري تحميل المتجر…"/> : error ? <ErrorState title={error.startsWith('هذا الحساب محظور') ? 'هذا الحساب محظور' : 'تعذر تحميل المتجر'} description={error} onAction={() => void load()}/> : store ? <>
    <View style={s.hero}>
-    {store.coverImageUrl ? <AppImage uri={store.coverImageUrl} style={s.cover} resizeMode="cover"/> : <View style={[s.cover, s.coverFallback]}><Text style={s.coverMark}>MARKETPLAT</Text></View>}
+    {store.coverImageUrl && !coverFailed ? <AppImage uri={store.coverImageUrl} style={s.cover} resizeMode="cover" onError={() => setCoverFailed(true)}/> : <View style={[s.cover, s.coverFallback]}><Text style={s.coverMark}>MARKETPLAT</Text></View>}
     <View style={s.storeCard}>
-     {store.logoUrl ? <AppImage uri={store.logoUrl} style={s.logo}/> : <View style={s.logoPlaceholder}><AppIcon name="store" size={34} color={colors.brandOnSoft} /></View>}
+     {store.logoUrl && !logoFailed ? <AppImage uri={store.logoUrl} style={s.logo} onError={() => setLogoFailed(true)}/> : <View style={s.logoPlaceholder}><AppIcon name="store" size={34} color={colors.brandOnSoft} /></View>}
      <Text style={s.heading}>{store.name}</Text>
-     {store.sellerProfile?.verified ? <View style={s.centerBadge}><Badge label="متجر موثّق" tone="success" /></View> : null}
+     {store.sellerProfile?.verified || store.isOpen !== null && store.isOpen !== undefined ? <View style={[s.centerBadge, { flexDirection: 'row', gap: spacing.xs }]}>
+      {store.sellerProfile?.verified ? <Badge label="متجر موثّق" tone="success" /> : null}
+      {store.isOpen === true ? <Badge label="مفتوح الآن" tone="brand" /> : store.isOpen === false ? <Badge label="مغلق الآن" tone="muted" /> : null}
+     </View> : null}
      {totalRatings > 0 ? <RatingStars score={avgRating} count={totalRatings} /> : null}
      <Text style={s.mutedCenter}>{store.description || 'متجر محلي على MarketPlat'}</Text>
      <View style={s.locationRow}><AppIcon name="pin" size={14} color={colors.brand} /><Text style={s.location}>{[store.city, store.address].filter(Boolean).join(' · ') || 'الموقع غير محدد'}</Text></View>
@@ -366,7 +372,7 @@ export default function StoreDetailScreen() {
    </> : null}
    {tab === 'collections' ? <>
      <View style={s.section}><Text style={s.sectionTitle}>مجموعات المنتجات</Text><Text style={s.muted}>{collections.length} مجموعة</Text></View>
-     {tabLoading ? <Spinner color={colors.brand}/> : tabError ? <Notice>{tabError}</Notice> : collections.length === 0 ? <View style={s.state}><Text style={s.muted}>لم ينشر المتجر مجموعات منتجات بعد.</Text></View> : collections.map(collection => <Pressable key={collection.id} accessibilityRole="button" onPress={() => router.push({ pathname: '/collections/[id]', params: { id: collection.id } })} style={s.productCard}>{collection.imageUrl ? <AppImage uri={collection.imageUrl} style={s.productImage}/> : <View style={s.productPlaceholder}><AppIcon name="clipboard" size={26} color={colors.brandOnSoft} /></View>}<View style={s.productBody}><Text style={s.productTitle}>{collection.name}</Text><Text style={s.muted}>{collection.description || 'مجموعة منتجات'} · {collection._count?.products ?? 0} منتج</Text></View></Pressable>)}
+     {tabLoading ? <Spinner color={colors.brand}/> : tabError ? <Notice>{tabError}</Notice> : collections.length === 0 ? <View style={s.state}><Text style={s.muted}>لم ينشر المتجر مجموعات منتجات بعد.</Text></View> : collections.map(collection => <Pressable key={collection.id} accessibilityRole="button" onPress={() => router.push({ pathname: '/collections/[id]', params: { id: collection.id } })} style={s.productCard}>{collection.imageUrl ? <AppImage variant="list" uri={collection.imageUrl} style={s.productImage}/> : <View style={s.productPlaceholder}><AppIcon name="clipboard" size={26} color={colors.brandOnSoft} /></View>}<View style={s.productBody}><Text style={s.productTitle}>{collection.name}</Text><Text style={s.muted}>{collection.description || 'مجموعة منتجات'} · {collection._count?.products ?? 0} منتج</Text></View></Pressable>)}
      {tabError ? <Pressable accessibilityRole="button" onPress={() => void loadTab('collections', true)} style={s.secondary}><Text style={s.secondaryText}>إعادة المحاولة</Text></Pressable> : null}
    </> : null}
    {tab === 'ads' ? <>

@@ -1,3 +1,4 @@
+import { normalizeNumericInput } from '@/lib/normalize-numeric-input';
 import type { ColorPalette } from '@/theme/tokens';
 import { useAppTheme } from '@/theme/ThemeProvider';
 import { formatMoney, formatDate } from '@/lib/formatters';
@@ -73,7 +74,7 @@ export default function ServiceRequestDetailScreen() {
             disputeReason?: string;
         } = {};
         if (action === 'ACCEPTED' && role.provider && needsQuote) {
-            const value = Number(quote);
+            const value = Number(normalizeNumericInput(quote));
             if (!quote.trim() || !Number.isFinite(value) || value <= 0) {
                 showToast('السعر المقترح مطلوب', 'أدخل سعرًا صحيحًا أكبر من صفر.', 'info');
                 return;
@@ -158,7 +159,7 @@ export default function ServiceRequestDetailScreen() {
 const createThemeS = (colors: ColorPalette) => StyleSheet.create({ refresh: {
         minWidth: 48, minHeight: 44, alignItems: 'center', justifyContent: 'center'
     }, refreshText: {
-        color: colors.brand, fontWeight: fontWeights.bold
+        color: colors.brand, ...typography.captionStrong
     },
     content: {
         padding: spacing.lg, gap: spacing.md, paddingBottom: spacing.x4l

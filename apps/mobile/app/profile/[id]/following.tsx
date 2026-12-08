@@ -46,6 +46,7 @@ export default function FollowingScreen() {
         ListHeaderComponent={
           <View style={{ gap: spacing.md, marginBottom: spacing.sm }}>
             <ListStaleError list={list} />
+            {list.totalCount > 0 ? <Text tone="muted" size={12}>{list.totalCount} حساب</Text> : null}
           </View>
         }
         ListEmptyComponent={id ? <ListEmpty list={list} loadingMessage="جاري تحميل الحسابات…" errorTitle="تعذر تحميل الحسابات" emptyTitle="لا توجد حسابات يتابعها هذا المستخدم" /> : undefined}
@@ -58,7 +59,7 @@ export default function FollowingScreen() {
                   <Avatar uri={person.avatarUrl} name={person.name} size="md" />
                   <View style={{ flex: 1 }}>
                     <Text tone="ink" strong size={15}>{person.name || 'مستخدم'}</Text>
-                    <Text tone="muted">{person.city || ''}</Text>
+                    {person.city ? <Text tone="muted">{person.city}</Text> : null}
                   </View>
                   <Text style={{ color: colors.brand }}>عرض ←</Text>
                 </View>

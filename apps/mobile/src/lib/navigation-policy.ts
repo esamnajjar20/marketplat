@@ -74,8 +74,8 @@ export const MAIN_TABS: ReadonlyArray<{
 }> = [
   { id: 'home', label: 'الرئيسية', path: '/', glyph: 'home', matches: ['/'] },
   { id: 'explore', label: 'استكشف', path: '/explore', glyph: 'search', matches: [
-    '/explore', '/ads', '/profile/', '/categories', '/products', '/stores', '/services', '/requests', '/search', '/service-types',
-    '/stories', '/trending', '/suggestions', '/sellers-ranking', '/service-providers',
+    '/explore', '/ads', '/profile/', '/categories', '/products', '/stores', '/services', '/requests', '/search',
+    '/stories', '/trending', '/suggestions', '/sellers-ranking', '/service-providers', '/service-reviews',
     '/promoted', '/product-categories', '/store-collections-public', '/for-you', '/following-feed',
   ] },
   { id: 'add', label: 'إضافة', path: '/add', glyph: 'add', matches: ['/add'] },
@@ -85,8 +85,8 @@ export const MAIN_TABS: ReadonlyArray<{
     '/activity', '/saved-searches', '/followed-stores', '/offline-queue', '/blocked-users',
     '/storage', '/saved-offline', '/seller-orders', '/customers', '/debts', '/installments', '/sales-costs', '/sales-insights', '/appointments',
     '/service-requests', '/service-provider-profile', '/service-provider-analytics',
-    '/service-provider-hours', '/service-reviews', '/store-collections',
-    '/store-hours', '/store-invites', '/store-promotions', '/store-team', '/store/', '/my-reports',
+    '/service-provider-hours', '/service-types', '/store-collections',
+    '/store-hours', '/store-invites', '/store-promotions', '/store-team', '/store-settings', '/store/', '/my-reports',
     '/my-offers', '/my-sales', '/my-products', '/my-services', '/my-requests', '/my-stores',
   ] },
 ];
@@ -162,8 +162,8 @@ const AUTH_ONLY_EXACT = new Set([
   '/saved-searches', '/security', '/sessions', '/seller-dashboard', '/seller-profile',
   '/my-store-analytics', '/service-requests', '/offline-queue', '/saved-payments',
   '/followed-stores', '/storage', '/settings', '/activity', '/delete-account',
-  '/service-provider-profile', '/service-provider-analytics', '/service-provider-hours',
-  '/store-collections', '/store-hours', '/store-invites', '/store-promotions', '/store-team',
+  '/service-provider-profile', '/service-provider-analytics', '/service-provider-hours', '/service-types',
+  '/store-collections', '/store-hours', '/store-invites', '/store-promotions', '/store-team', '/store-settings',
   '/order-checkout', '/order-confirmation', '/appointment-create', '/request-create',
   '/sale-create', '/story-create', '/ad-editor', '/product-editor', '/service-editor',
   '/service-images', '/report',
@@ -179,7 +179,7 @@ const HIDDEN_TAB_PREFIXES = [
   '/ads/', '/products/', '/stores/', '/services/', '/requests/', '/stories/', '/orders/',
   '/sales/', '/profile/', '/service-providers/', '/report/', '/collections/', '/categories/',
   '/ad-editor', '/product-editor', '/service-editor', '/sale-create', '/request-create',
-  '/story-create', '/appointment-create', '/order-checkout', '/service-images', '/store/',
+  '/story-create', '/appointment-create', '/order-checkout', '/order-confirmation', '/service-images', '/store/',
   '/service-requests/', '/appointments/', '/my-sales/', '/my-requests/', '/my-offers/',
 ];
 

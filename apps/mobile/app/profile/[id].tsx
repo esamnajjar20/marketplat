@@ -11,6 +11,7 @@ import { Avatar, Spinner, Notice, Badge, PrimaryButton, SectionCard } from '@/co
 import { AppIcon } from '@/components/Icons';
 import { AppImage } from '@/components/AppImage';
 import { PageList } from '@/components/ui/PageList';
+import { ShareButton } from '@/components/ui/ShareButton';
 import { confirmAlert } from '@/lib/confirm';
 import { router, useLocalSearchParams } from 'expo-router';
 import { pushOnce } from '@/lib/navigation';
@@ -21,7 +22,7 @@ import { fetchServiceReviews, type ServiceReview } from '@/features/services/ser
 import type { ServiceListing } from '@/features/services/services.api';
 import { serviceAvailabilityLabel } from '@/features/services/service-availability';
 import { startConversationWithUser } from '@/features/messaging/messaging.api';
-import { fontSizes, spacing, fontWeights } from '@/theme/tokens';
+import { fontSizes, radius, spacing, fontWeights } from '@/theme/tokens';
 
 function price(value: PublicAd['price']) { if (value === null || value === undefined || value === '') return 'السعر عند التواصل'; const n = Number(value); return Number.isFinite(n) ? formatMoney(n) : 'السعر غير متاح'; }
 const ProfileAdRow = memo(function ProfileAdRow({ ad, onOpen }: { ad: PublicAd; onOpen: (id: string) => void }) {
@@ -324,7 +325,14 @@ export default function PublicProfileScreen() {
         <View style={{ alignItems: 'center', gap: spacing.md, paddingVertical: spacing.sm }}>
           <Avatar uri={profile.avatarUrl} name={profile.name} size="hero" />
           <Text style={{ fontSize: fontSizes[22], fontWeight: fontWeights.bold, color: colors.ink, textAlign: 'center' }}>{profile.name || 'مستخدم'}</Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs }}>
+            {sellerProfile?.verified ? <Badge label="موثّق" tone="brand" /> : null}
+            {sellerProfile && (sellerProfile.totalRatings ?? 0) > 0 && typeof sellerProfile.averageRating === 'number' ? (
+              <Text style={{ color: colors.muted }}>★ {sellerProfile.averageRating.toFixed(1)} ({sellerProfile.totalRatings})</Text>
+            ) : null}
+          </View>
           {profile.city ? <Text style={{ color: colors.muted }}>{profile.city}</Text> : null}
+          {profile.createdAt ? <Text style={{ color: colors.muted, fontSize: fontSizes[13] }}>انضم في {formatSafeDate(profile.createdAt, 'date', '—')}</Text> : null}
           {profile.bio ? <Text style={{ color: colors.ink, textAlign: 'center', lineHeight: 22 }}>{profile.bio}</Text> : null}
           <Text style={{ color: colors.muted }}>الإعلانات النشطة: {profile._count?.ads ?? ads.length}</Text>
           <View style={{ flexDirection: 'row', gap: spacing.xl, paddingVertical: spacing.sm }}>
@@ -342,13 +350,13 @@ export default function PublicProfileScreen() {
         </> : <PrimaryButton label="تعديل ملفي الشخصي" onPress={() => router.push('/profile')} variant="secondary" />}
       </SectionCard>
       {!ownProfile && interactionError ? <><Notice>{interactionError}</Notice><PrimaryButton label="إعادة التحقق من المتابعة والحظر" variant="secondary" onPress={() => void retryInteractionState()} busy={busy}/></> : null}
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs, marginTop: spacing.md }}>
-        {[{ key: 'ads' as const, label: 'الإعلانات', show: true }, { key: 'store' as const, label: 'المتجر', show: hasStore }, { key: 'services' as const, label: 'الخدمات', show: hasServices }, { key: 'ratings' as const, label: 'التقييمات', show: hasRatings }].filter((tab) => tab.show).map((tab) => <Pressable key={tab.key} accessibilityRole="tab" accessibilityState={{ selected: activeProfileTab === tab.key }} onPress={() => selectProfileTab(tab.key)} style={{ minHeight: 44, flexGrow: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: spacing.md, borderRadius: 12, backgroundColor: activeProfileTab === tab.key ? colors.brandSoft : colors.surface, borderWidth: 1, borderColor: activeProfileTab === tab.key ? colors.brand : colors.border }}><Text style={{ fontSize: fontSizes[13], fontWeight: fontWeights.bold, color: activeProfileTab === tab.key ? colors.brand : colors.muted }}>{tab.label}</Text></Pressable>)}
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs, marginTop: spacing.md, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: radius.md, padding: spacing.xs }}>
+        {[{ key: 'ads' as const, label: 'الإعلانات', show: true }, { key: 'store' as const, label: 'المتجر', show: hasStore }, { key: 'services' as const, label: 'الخدمات', show: hasServices }, { key: 'ratings' as const, label: 'التقييمات', show: hasRatings }].filter((tab) => tab.show).map((tab) => <Pressable key={tab.key} accessibilityRole="tab" accessibilityState={{ selected: activeProfileTab === tab.key }} onPress={() => selectProfileTab(tab.key)} style={{ minHeight: 44, flexGrow: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: spacing.md, borderRadius: radius.sm, backgroundColor: activeProfileTab === tab.key ? colors.brandSoft : 'transparent' }}><Text style={{ fontSize: fontSizes[13], fontWeight: fontWeights.bold, color: activeProfileTab === tab.key ? colors.brand : colors.muted }}>{tab.label}</Text></Pressable>)}
       </View>
       {activeProfileTab === 'ads' ? <Text style={{ textAlign: 'right', fontWeight: fontWeights.bold, fontSize: fontSizes[18], color: colors.ink, marginTop: spacing.md, marginBottom: spacing.md }}>إعلانات المستخدم</Text> : null}
       {activeProfileTab === 'store' && storeDetails ? <SectionCard>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
-          {storeDetails.logoUrl ? <AppImage uri={storeDetails.logoUrl} style={{ width: 64, height: 64, borderRadius: 14 }}/> : <View style={{ width: 64, height: 64, borderRadius: 14, backgroundColor: colors.brandSoft, alignItems: 'center', justifyContent: 'center' }}><AppIcon name="store" size={28} color={colors.brandOnSoft} /></View>}
+          {storeDetails.logoUrl ? <AppImage uri={storeDetails.logoUrl} style={{ width: 64, height: 64, borderRadius: 14 }} fallback={<View style={{ width: 64, height: 64, borderRadius: 14, backgroundColor: colors.brandSoft, alignItems: 'center', justifyContent: 'center' }}><AppIcon name="store" size={28} color={colors.brandOnSoft} /></View>}/> : <View style={{ width: 64, height: 64, borderRadius: 14, backgroundColor: colors.brandSoft, alignItems: 'center', justifyContent: 'center' }}><AppIcon name="store" size={28} color={colors.brandOnSoft} /></View>}
           <View style={{ flex: 1, gap: spacing.xs }}><Text tone="ink" strong size={17}>{storeDetails.name}</Text><Text tone="muted">{storeDetails.city || 'متجر على MarketPlat'}</Text></View>
         </View>
         {storeDetails.description ? <Text>{storeDetails.description}</Text> : null}
@@ -358,7 +366,7 @@ export default function PublicProfileScreen() {
       {activeProfileTab === 'services' && serviceProvider ? <>
         <SectionCard>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
-            {serviceProvider.logoUrl ? <AppImage uri={serviceProvider.logoUrl} style={{ width: 64, height: 64, borderRadius: 32 }}/> : null}
+            {serviceProvider.logoUrl ? <AppImage uri={serviceProvider.logoUrl} style={{ width: 64, height: 64, borderRadius: 32 }} fallback={null}/> : null}
             <View style={{ flex: 1, gap: spacing.xs }}><Text tone="ink" strong size={17}>{serviceProvider.businessName}</Text><Text tone="muted">{serviceAvailabilityLabel(serviceProvider.availabilityStatus)}</Text></View>
           </View>
           {serviceProvider.description ? <Text>{serviceProvider.description}</Text> : null}
@@ -396,5 +404,5 @@ export default function PublicProfileScreen() {
       {adsError ? <PrimaryButton label="إعادة المحاولة" variant="secondary" onPress={() => void loadMoreAds()} busy={adsLoading} /> : null}
       <PrimaryButton label="تحديث الصفحة" variant="secondary" onPress={() => void load()} />
   </> : null;
-  return <PageList title="الملف العام" data={activeProfileTab === 'ads' ? ads : []} keyExtractor={profileAdKey} renderItem={renderProfileAd} header={header} footer={activeProfileTab === 'ads' ? footer : undefined} />;
+  return <PageList title="الملف العام" right={profile ? <ShareButton resource="profile" id={profile.id} title={profile.name || 'ملف مستخدم'} iconOnly /> : undefined} data={activeProfileTab === 'ads' ? ads : []} keyExtractor={profileAdKey} renderItem={renderProfileAd} header={header} footer={activeProfileTab === 'ads' ? footer : undefined} />;
 }

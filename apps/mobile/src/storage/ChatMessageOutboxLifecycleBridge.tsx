@@ -24,12 +24,10 @@ export function ChatMessageOutboxLifecycleBridge() {
   useEffect(() => {
     if (isRestoring || !isOnline) return;
     let stopped = false;
-    let generation = 0;
     const sessionController = new AbortController();
 
     const trigger = async () => {
       if (stopped || AppState.currentState !== 'active') return;
-      const current = ++generation;
       try {
         if (!latest.current.isOnline) return;
         await syncChatMessageOutbox({ ...latest.current, signal: sessionController.signal });
@@ -49,7 +47,7 @@ export function ChatMessageOutboxLifecycleBridge() {
     const appSubscription = AppState.addEventListener('change', (state) => { if (state === 'active') void trigger(); });
     void trigger();
 
-    return () => { stopped = true; generation += 1; sessionController.abort(); appSubscription.remove(); };
+    return () => { stopped = true; sessionController.abort(); appSubscription.remove(); };
   }, [isRestoring, isOnline, accessToken, csrfToken, user?.id]);
 
   return null;

@@ -86,7 +86,7 @@ export default function SaleReceiptScreen() {
     textAlign: 'right', color: colors.muted, marginTop: spacing.sm
   }}>ملاحظات: {sale.note}</Text> : null}<Text style={{
     textAlign: 'center', fontSize: fontSizes[11], color: colors.muted, marginTop: spacing.md
-  }}>نسخة عرض داخل التطبيق. لا تمثل مستندًا ضريبيًا معتمدًا.</Text></SectionCard><Notice tone="muted">هذه فاتورة عرض داخل التطبيق وليست مستندًا ضريبيًا معتمدًا. تتوفر المشاركة النصية، أما PDF والطباعة فلم يُفعّلا بعد.</Notice><PrimaryButton label="مشاركة ملخص الفاتورة" variant="secondary" onPress={() => void shareText(`سوق غزة — فاتورة بيع\nرقم الفاتورة: ${invoice || 'غير محدد'}\nالعنصر: ${sale.entityTitle}\nالعميل: ${sale.buyerName}\nالإجمالي: ${formatMoney(sale.totalPrice, sale.currency)}\nالمدفوع: ${formatMoney(sale.paidAmount, sale.currency)}\nالمتبقي: ${formatMoney(sale.dueAmount, sale.currency)}\nالتاريخ: ${formatDate(sale.soldAt, 'date')}`)}/><PrimaryButton label="العودة إلى تفاصيل البيع" onPress={() => router.replace({
+  }}>نسخة عرض داخل التطبيق. لا تمثل مستندًا ضريبيًا معتمدًا.</Text></SectionCard><Notice tone="muted">تتوفر المشاركة النصية فقط حاليًا؛ PDF والطباعة لم يُفعّلا بعد.</Notice><PrimaryButton label="مشاركة ملخص الفاتورة" variant="secondary" onPress={() => void shareText(`سوق غزة — فاتورة بيع\nرقم الفاتورة: ${invoice || 'غير محدد'}\nالعنصر: ${sale.entityTitle}\nالعميل: ${sale.buyerName}\nالإجمالي: ${formatMoney(sale.totalPrice, sale.currency)}\nالمدفوع: ${formatMoney(sale.paidAmount, sale.currency)}\nالمتبقي: ${formatMoney(sale.dueAmount, sale.currency)}\nالتاريخ: ${formatDate(sale.soldAt, 'date')}`)}/><PrimaryButton label="العودة إلى تفاصيل البيع" onPress={() => router.replace({
     pathname: '/sales/[id]', params: { id }
   })}/></> : null}</PageShell>;
 }

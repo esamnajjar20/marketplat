@@ -18,6 +18,7 @@ import { createMarketplaceOrder } from '@/features/commerce/orders.api';
 import { enqueueMarketplaceOrder } from '@/storage/outbox-manager';
 import { formatMoney } from '@/lib/formatters';
 import { getProductPricing } from '@/features/commerce/product-pricing';
+import { domainLabel } from '@/lib/status-labels';
 
 const money = (value: unknown) => formatMoney(value);
 function makeKey() { return `mob-order-${Date.now()}-${secureRandomToken(8)}`; }
@@ -125,6 +126,12 @@ export default function OrderCheckoutScreen() {
                 <AppText style={styles.productName}>{product.name}</AppText>
                 <AppText style={styles.muted}>{product.store?.name ?? 'المتجر'}</AppText>
                 <AppText style={styles.price}>{validPrice ? money(unitPrice) : 'السعر غير متاح'}</AppText>
+                {product.availability && !outOfStock ? (
+                  <AppText style={styles.muted}>
+                    التوفر: {domainLabel('productAvailability', product.availability, product.availability)}
+                    {product.stockQuantity != null && product.stockQuantity > 0 ? ` · المتبقي ${product.stockQuantity}` : ''}
+                  </AppText>
+                ) : null}
                 {outOfStock ? <Notice>نفدت الكمية</Notice> : null}
                 <View style={styles.qty}>
                   <Pressable accessibilityRole="button" accessibilityLabel="زيادة الكمية" accessibilityState={{ disabled: outOfStock || quantity >= maxQuantity }} disabled={outOfStock || quantity >= maxQuantity} onPress={() => setQuantity((q) => Math.min(q + 1, maxQuantity))} style={[styles.qtyButton, (outOfStock || quantity >= maxQuantity) && styles.disabled]}><AppText style={styles.qtyText}>+</AppText></Pressable>
@@ -147,7 +154,7 @@ export default function OrderCheckoutScreen() {
           <SectionCard>
             <AppText style={styles.sectionTitle}>ملخص الطلب</AppText>
             <View style={styles.summaryRow}><AppText style={styles.muted}>طريقة الدفع</AppText><AppText style={styles.value}>الدفع عند الاستلام</AppText></View>
-            <View style={styles.summaryRow}><AppText style={styles.muted}>قيمة المنتجات</AppText><AppText style={styles.value}>{money(total)}</AppText></View>
+            <View style={styles.summaryRow}><AppText style={styles.muted}>قيمة المنتجات</AppText><AppText style={styles.value}>{money(unitPrice)} × {quantity} = {money(total)}</AppText></View>
             <View style={styles.summaryRow}><AppText style={styles.muted}>التوصيل</AppText><AppText style={styles.value}>مجاني حاليًا</AppText></View>
             <View style={styles.divider}/>
             <View style={styles.summaryRow}><AppText style={styles.totalLabel}>الإجمالي النهائي</AppText><AppText style={styles.total}>{money(total)}</AppText></View>

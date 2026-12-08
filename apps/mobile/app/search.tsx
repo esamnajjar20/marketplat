@@ -18,9 +18,10 @@ import { KeyboardAvoidingView, Platform, StyleSheet, TextInput, View } from 'rea
 import { BrandRefreshControl } from '@/components/ui/BrandRefreshControl';
 import { AppFlashList } from '@/components/ui/AppFlashList';
 import { ScreenFrame } from '@/components/ui/ScreenFrame';
-import { useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams, useFocusEffect } from 'expo-router';
 import { goBack, pushOnce } from '@/lib/navigation';
 import { types, conditions, sorts, firstParam, routeFor, typeLabel, type SearchCategoryOption, type SearchFilters } from '@/features/discovery/search-options';
+import { recordRecentSearch, readRecentSearches, clearRecentSearches, type RecentSearch } from '@/features/discovery/recent-searches';
 import { COPY } from '@/lib/copy';
 
 function Chip({
@@ -175,6 +176,28 @@ export default function SearchScreen() {
   const [categoryRetry, setCategoryRetry] = useState(0);
   const [submittedFilters, setSubmittedFilters] = useState<SearchFilters | null>(null);
   const [validationError, setValidationError] = useState('');
+  const [recentSearches, setRecentSearches] = useState<RecentSearch[]>([]);
+  // إعادة قراءة السجل عند كل عودة للشاشة لالتقاط ما سُجّل في جلسات البحث الأخيرة.
+  useFocusEffect(
+    useCallback(() => {
+      let active = true;
+      void readRecentSearches().then((rows) => { if (active) setRecentSearches(rows); });
+      return () => { active = false; };
+    }, []),
+  );
+  const applyRecentSearch = useCallback((f: SearchFilters) => {
+    setQuery(f.query);
+    setType(f.type);
+    setSort(f.sort);
+    setCity(f.city);
+    setCategoryId(f.categoryId);
+    setMinPrice(f.minPrice);
+    setMaxPrice(f.maxPrice);
+    setCondition(f.condition);
+    setValidationError('');
+    setHasSearched(true);
+    setSubmittedFilters(f);
+  }, []);
   const initialSearchTriggered = useRef(false);
 
   const searchList = usePaginatedList<SearchResult>({
@@ -297,6 +320,8 @@ export default function SearchScreen() {
     }
     setValidationError('');
     setHasSearched(true);
+    // مزامنة الحالة فورًا حتى تظهر العملية في السجل إذا عاد المستخدم للحالة الفارغة بلا مغادرة الشاشة.
+    void recordRecentSearch(filters).then(() => readRecentSearches().then(setRecentSearches));
     if (JSON.stringify(filters) === JSON.stringify(submittedFilters)) {
       void refreshSearchList();
     } else {
@@ -629,10 +654,49 @@ export default function SearchScreen() {
         onAction={clearFilters}
       />
     ) : !loading && !error && !hasSearched ? (
-      <EmptyState
-        title="ابدأ البحث في السوق"
-        description="أدخل كلمة أو اختر نوع النتيجة، ثم اضغط «بحث»."
-      />
+      <View style={{ gap: spacing.lg }}>
+        {recentSearches.length > 0 ? (
+          <View style={styles.recentBlock}>
+            <View style={styles.recentHeader}>
+              <Text style={styles.recentTitle}>عمليات البحث الأخيرة</Text>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="مسح سجل البحث"
+                onPress={() => { void clearRecentSearches().then(() => setRecentSearches([])); }}
+                style={({ pressed }) => pressed && styles.pressed}
+              >
+                <Text style={styles.recentClear}>مسح</Text>
+              </Pressable>
+            </View>
+            {recentSearches.map((entry) => {
+              const f = entry.filters;
+              const parts: string[] = [];
+              if (f.query.trim()) parts.push(f.query.trim());
+              const typeEntry = types.find((candidate) => candidate.value === f.type);
+              if (typeEntry && f.type !== 'all') parts.push(typeEntry.label);
+              if (f.city.trim()) parts.push(f.city.trim());
+              const label = parts.join(' · ') || 'بحث عام';
+              return (
+                <Pressable
+                  key={`${entry.searchedAt}-${label}`}
+                  accessibilityRole="button"
+                  accessibilityLabel={`إعادة البحث: ${label}`}
+                  onPress={() => applyRecentSearch(f)}
+                  style={({ pressed }) => [styles.recentRow, pressed && styles.pressed]}
+                >
+                  <AppIcon name="time" size={18} color={colors.muted} />
+                  <Text numberOfLines={1} style={styles.recentRowText}>{label}</Text>
+                  <AppIcon name="forward" size={18} color={colors.muted} />
+                </Pressable>
+              );
+            })}
+          </View>
+        ) : null}
+        <EmptyState
+          title="ابدأ البحث في السوق"
+          description="أدخل كلمة أو اختر نوع النتيجة، ثم اضغط «بحث»."
+        />
+      </View>
     ) : null;
 
   const listFooter =
@@ -695,6 +759,19 @@ const createThemeStyles = (colors: ColorPalette) => StyleSheet.create({
     paddingBottom: insets.listBottom,
   },
   pressed: { opacity: ux.pressedOpacity },
+  // عمليات البحث الأخيرة (حالة البحث الفارغة)
+  recentBlock: {
+    backgroundColor: colors.surface,
+    borderRadius: radius.card,
+    padding: spacing.md,
+    gap: spacing.xs,
+    ...elevation.sm,
+  },
+  recentHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: spacing.xs },
+  recentTitle: { color: colors.ink, ...typography.bodyStrong },
+  recentClear: { color: colors.brand, ...typography.caption, fontWeight: fontWeights.bold },
+  recentRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingVertical: spacing.sm },
+  recentRowText: { flex: 1, color: colors.ink, ...typography.body },
 
   headerBlock: {
     gap: spacing.md,

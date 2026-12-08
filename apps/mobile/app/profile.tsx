@@ -24,6 +24,7 @@ export default function ProfileScreen() {
   const [city, setCity] = useState('');
   const [bio, setBio] = useState('');
   const [busy, setBusy] = useState(false);
+  const [resendBusy, setResendBusy] = useState(false);
   const [message, setMessage] = useState('');
   const [actionError, setActionError] = useState('');
   const [avatarBusy, setAvatarBusy] = useState(false);
@@ -121,7 +122,8 @@ export default function ProfileScreen() {
   };
 
   const resendEmailVerification = async () => {
-    if (!accessToken) return;
+    if (!accessToken || resendBusy) return;
+    setResendBusy(true);
     setActionError('');
     setMessage('');
     try {
@@ -129,6 +131,8 @@ export default function ProfileScreen() {
       setMessage('إذا كان مسموحًا، ستصل رسالة التحقق إلى بريدك.');
     } catch (cause) {
       setActionError(cause instanceof Error ? cause.message : 'تعذر الإرسال.');
+    } finally {
+      setResendBusy(false);
     }
   };
 
@@ -148,7 +152,7 @@ export default function ProfileScreen() {
               <PrimaryButton label={avatarBusy ? 'جارٍ رفع الصورة…' : 'تغيير الصورة الشخصية'} variant="secondary" onPress={() => void chooseAvatar()} busy={avatarBusy} />
             </View>
             <Notice tone="muted">{profile.emailVerified ? 'البريد الإلكتروني مؤكد.' : `البريد ${user?.email || ''} غير مؤكد بعد.`}</Notice>
-            {profile.emailVerified === false ? <PrimaryButton label="إعادة إرسال رسالة التحقق" variant="secondary" onPress={() => void resendEmailVerification()} /> : null}
+            {profile.emailVerified === false ? <PrimaryButton label="إعادة إرسال رسالة التحقق" variant="secondary" busy={resendBusy} onPress={() => void resendEmailVerification()} /> : null}
             <Field label="الاسم" value={name} onChangeText={setName} editable={!busy} />
             <Field label="رقم الهاتف" value={phone} onChangeText={(value) => { setPhone(value); if (phoneError) setPhoneError(''); }} keyboardType="phone-pad" maxLength={16} editable={!busy} error={phoneError} hint="تُقبل الأرقام العربية والفارسية؛ مثال: +972591234567" />
             <Field label="المدينة" value={city} onChangeText={setCity} editable={!busy} />

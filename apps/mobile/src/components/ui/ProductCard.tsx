@@ -2,7 +2,7 @@ import { AppImage } from '@/components/AppImage';
 import { AppIcon } from '@/components/Icons';
 import { AppText as Text } from '@/components/ui/AppText';
 import { AccessiblePressable as Pressable } from '@/components/AccessiblePressable';
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { StyleSheet, View, type ViewStyle } from 'react-native';
 import { elevation, radius, sizes, spacing, typography, ux, type ColorPalette } from '@/theme/tokens';
 import { useAppTheme } from '@/theme/ThemeProvider';
@@ -17,6 +17,8 @@ export type ProductCardData = {
   effectivePrice?: { price?: number | string | null; amount?: number | string | null; originalPrice?: number | string | null; discountPrice?: number | string | null; discountPercentage?: number | null; hasActivePromotion?: boolean } | null;
   images?: string[] | null;
   category?: { name?: string; nameAr?: string | null } | null;
+  /** حالة التوفر — تُظهر شارة «نفد المخزون» / «كمية محدودة» عند تمريرها. */
+  availability?: 'IN_STOCK' | 'LIMITED' | 'OUT_OF_STOCK' | null;
 };
 
 function priceLabel(value: unknown): string {
@@ -39,6 +41,8 @@ export function ProductCard({
 }) {
   const { colors } = useAppTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
+  // عند فشل تحميل الصورة يظهر العنصر البديل بدل مربع فارغ؛ يُصفَّر تلقائيًا عند تغيّر الرابط.
+  const [failedUri, setFailedUri] = useState<string | null>(null);
   const image = Array.isArray(product.images)
     ? product.images.find((url) => typeof url === 'string' && /^https?:/i.test(url))
     : undefined;
@@ -58,11 +62,13 @@ export function ProductCard({
         style,
       ]}
     >
-      {image ? (
+      {image && failedUri !== image ? (
         <AppImage
           uri={image}
+          variant="list"
           style={grid ? styles.gridImage : styles.rowImage}
           resizeMode="cover"
+          onError={() => setFailedUri(image)}
         />
       ) : (
         <View style={[grid ? styles.gridImage : styles.rowImage, styles.placeholder]}>
@@ -83,6 +89,15 @@ export function ProductCard({
           {hasDiscount ? (
             <View style={styles.discountBadge}>
               <Text style={styles.discountText}>خصم</Text>
+            </View>
+          ) : null}
+          {product.availability === 'OUT_OF_STOCK' ? (
+            <View style={styles.stockBadge}>
+              <Text style={styles.stockBadgeText}>نفد المخزون</Text>
+            </View>
+          ) : product.availability === 'LIMITED' ? (
+            <View style={styles.limitedBadge}>
+              <Text style={styles.limitedBadgeText}>كمية محدودة</Text>
             </View>
           ) : null}
         </View>
@@ -167,6 +182,26 @@ function createStyles(palette: ColorPalette) {
   discountText: {
     ...typography.overline,
     color: palette.accent,
+  },
+  stockBadge: {
+    backgroundColor: palette.dangerSoft,
+    borderRadius: radius.sm,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.xs,
+  },
+  stockBadgeText: {
+    ...typography.overline,
+    color: palette.dangerText,
+  },
+  limitedBadge: {
+    backgroundColor: palette.warningSoft,
+    borderRadius: radius.sm,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.xs,
+  },
+  limitedBadgeText: {
+    ...typography.overline,
+    color: palette.warningText,
   },
 });
 }

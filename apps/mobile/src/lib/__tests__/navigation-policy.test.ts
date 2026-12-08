@@ -24,9 +24,11 @@ describe('central navigation policy', () => {
     expect(getActiveMainTab('/profile/seller-1')).toBe('explore');
     expect(getActiveMainTab('/profile')).toBe('account');
     expect(getActiveMainTab('/seller-dashboard')).toBe('account');
-    expect(getActiveMainTab('/service-types')).toBe('explore');
+    expect(getActiveMainTab('/service-types')).toBe('account');
+    expect(getActiveMainTab('/service-reviews')).toBe('explore');
     expect(getActiveMainTab('/following')).toBe('account');
     expect(getActiveMainTab('/store/main/stats')).toBe('account');
+    expect(getActiveMainTab('/store-settings')).toBe('account');
     expect(getActiveMainTab('/sessions')).toBe('account');
     expect(getActiveMainTab('/saved-payments')).toBe('account');
   });
@@ -151,6 +153,8 @@ describe('central navigation policy', () => {
     expect(getRouteAccess('/orders/order-1')).toBe('authenticated');
     expect(getRouteAccess('/sales/sale-1/receipt')).toBe('authenticated');
     expect(getRouteAccess('/store/example/stats')).toBe('authenticated');
+    expect(getRouteAccess('/store-settings')).toBe('authenticated');
+    expect(getRouteAccess('/service-types')).toBe('authenticated');
     expect(getRouteAccess('/following-feed')).toBe('authenticated');
     expect(getRouteAccess('/profile')).toBe('authenticated');
     for (const path of ['/favorites', '/appointments', '/blocked-users', '/customers', '/debts', '/installments', '/saved-searches', '/sessions']) {
@@ -163,5 +167,6 @@ describe('central navigation policy', () => {
   it('normalizes query strings and trailing slashes before applying route rules', () => {
     expect(getRouteAccess('/messages/thread-1/?from=push')).toBe('authenticated');
     expect(shouldHideBottomNavigation('/products/123?source=feed')).toBe(true);
+    expect(shouldHideBottomNavigation('/order-confirmation?orderId=o-1&status=created')).toBe(true);
   });
 });

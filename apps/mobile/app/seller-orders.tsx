@@ -105,7 +105,7 @@ export default function SellerOrdersScreen() {
               onPress={() => pushOnce(`/orders/${encodeURIComponent(order.id)}`)}
             >
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: spacing.sm }}>
-                <View style={{ gap: 2 }}>
+                <View style={{ gap: spacing.xxs }}>
                   <Text style={{ ...typography.title, color: colors.brand }}>{formatMoney(order.total)}</Text>
                   <Text tone="muted" size={12}>طلب #{order.id.slice(-8).toUpperCase()}</Text>
                 </View>
@@ -117,6 +117,7 @@ export default function SellerOrdersScreen() {
                     uri={first.productImage}
                     style={{ width: 76, height: 76, borderRadius: radius.md, backgroundColor: colors.border }}
                     resizeMode="cover"
+                    fallback={<View style={{ width: 76, height: 76, borderRadius: radius.md, backgroundColor: colors.brandSoft, alignItems: 'center', justifyContent: 'center' }}><AppIcon name="orders" size={28} color={colors.brandOnSoft} /></View>}
                   />
                 ) : (
                   <View

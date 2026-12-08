@@ -1,3 +1,4 @@
+import { normalizeNumericInput } from '@/lib/normalize-numeric-input';
 import { getMobileImagePickerQuality } from '@/lib/connectivity-state';
 import { secureRandomToken } from '@/lib/operation-id';
 import type { ColorPalette } from '@/theme/tokens';
@@ -27,7 +28,7 @@ import { enqueueMutation } from '@/storage/outbox-manager';
 import { fontSizes, radius, spacing, fontWeights, insets, sizes } from '@/theme/tokens';
 import { adEditorSchema, validate } from '@/lib/validation';
 import { createMobileOperationId } from '@/lib/operation-id';
-import { AppHeader, Notice, PrimaryButton, LoadingState } from '@/components/ui';
+import { AppHeader, Chip, Notice, PrimaryButton, LoadingState } from '@/components/ui';
 import { Field } from '@/components/ui/Field';
 import { showToast } from '@/lib/toast';
 const emptyDraft: AdDraft = {
@@ -261,7 +262,7 @@ export default function AdEditorScreen() {
                         idempotencyKey: operationId,
                         payload: {
                             title: draft.title.trim(), description: draft.description.trim(), city: draft.city.trim(),
-                            price: draft.price.trim() ? Number(draft.price) : null,
+                            price: draft.price.trim() ? Number(normalizeNumericInput(draft.price)) : null,
                             categoryId: draft.categoryId.trim() || null,
                             isNegotiable: draft.isNegotiable,
                             ...(draft.condition ? { condition: draft.condition } : {}),
@@ -418,9 +419,9 @@ export default function AdEditorScreen() {
       <Field label="المدينة *" value={draft.city} onChangeText={(v) => set('city', v)} maxLength={100} placeholder="المدينة" labelStyle={styles.label} inputStyle={styles.input} />
       <Text style={styles.label}>التصنيف</Text>
       {categoriesError ? <Text style={styles.error}>{categoriesError}</Text> : null}
-      <View style={styles.categoryWrap}>{categories.map((category) => <Pressable key={category.id} accessibilityRole="button" accessibilityLabel={category.nameAr || category.name} accessibilityState={{ selected: draft.categoryId === category.id }} onPress={() => set('categoryId', category.id)} style={[styles.categoryChip, draft.categoryId === category.id && styles.categoryChipSelected]}><Text style={[styles.categoryText, draft.categoryId === category.id && styles.categoryTextSelected]}>{category.nameAr || category.name}</Text></Pressable>)}</View>
-      <Text style={styles.label}>حالة المنتج</Text><View style={styles.categoryWrap}>{([{ value: '', label: 'غير محدد' }, { value: 'NEW', label: 'جديد' }, { value: 'USED', label: 'مستعمل' }, { value: 'REFURBISHED', label: 'مجدّد' }] as const).map((option) => <Pressable key={option.value || 'unspecified'} accessibilityRole="button" accessibilityState={{ selected: (draft.condition || '') === option.value }} onPress={() => set('condition', option.value)} style={[styles.categoryChip, (draft.condition || '') === option.value && styles.categoryChipSelected]}><Text style={[styles.categoryText, (draft.condition || '') === option.value && styles.categoryTextSelected]}>{option.label}</Text></Pressable>)}</View>
-      {!id ? <><Text style={styles.label}>النشر باسم</Text><View style={styles.categoryWrap}><Pressable accessibilityRole="button" accessibilityState={{ selected: !draft.storeId }} onPress={() => setDraft((current) => ({ ...current, storeId: null }))} style={[styles.categoryChip, !draft.storeId && styles.categoryChipSelected]}><Text style={[styles.categoryText, !draft.storeId && styles.categoryTextSelected]}>حسابي الشخصي</Text></Pressable>{publisherStores.map((store) => <Pressable key={store.id} accessibilityRole="button" accessibilityState={{ selected: draft.storeId === store.id }} onPress={() => setDraft((current) => ({ ...current, storeId: store.id }))} style={[styles.categoryChip, draft.storeId === store.id && styles.categoryChipSelected]}><Text style={[styles.categoryText, draft.storeId === store.id && styles.categoryTextSelected]}>{store.name}</Text></Pressable>)}</View>{publisherStoresError ? <Text style={styles.note}>{publisherStoresError}</Text> : null}</> : null}
+      <View style={styles.categoryWrap}>{categories.map((category) => <Chip key={category.id} label={category.nameAr || category.name} selected={draft.categoryId === category.id} onPress={() => set('categoryId', category.id)} />)}</View>
+      <Text style={styles.label}>حالة المنتج</Text><View style={styles.categoryWrap}>{([{ value: '', label: 'غير محدد' }, { value: 'NEW', label: 'جديد' }, { value: 'USED', label: 'مستعمل' }, { value: 'REFURBISHED', label: 'مجدّد' }] as const).map((option) => <Chip key={option.value || 'unspecified'} label={option.label} selected={(draft.condition || '') === option.value} onPress={() => set('condition', option.value)} />)}</View>
+      {!id ? <><Text style={styles.label}>النشر باسم</Text><View style={styles.categoryWrap}><Chip label="حسابي الشخصي" selected={!draft.storeId} onPress={() => setDraft((current) => ({ ...current, storeId: null }))} />{publisherStores.map((store) => <Chip key={store.id} label={store.name} selected={draft.storeId === store.id} onPress={() => setDraft((current) => ({ ...current, storeId: store.id }))} />)}</View>{publisherStoresError ? <Text style={styles.note}>{publisherStoresError}</Text> : null}</> : null}
       <Text style={styles.sectionLabel}>2) الصور</Text><Text style={styles.sectionHint}>صورة واحدة على الأقل عند النشر الجديد · حتى 10 صور</Text><Text style={styles.label}>صور الإعلان * (بحد أقصى 10، وحجم 5MB لكل صورة)</Text>
       <Pressable accessibilityRole="button" accessibilityLabel="اختيار صور للإعلان" disabled={pickingImages || draft.images.length >= 10} style={[styles.secondary, (pickingImages || draft.images.length >= 10) && styles.disabled]} onPress={() => void (async () => {
         setPickingImages(true);
@@ -511,13 +512,7 @@ const createThemeStyles = (colors: ColorPalette) => StyleSheet.create({
         flex: 1, alignItems: 'center', justifyContent: 'center', padding: spacing.xl, gap: spacing.md
     }, categoryWrap: {
         flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm
-    }, categoryChip: {
-        minHeight: 44, justifyContent: 'center', paddingHorizontal: spacing.lg, paddingVertical: spacing.md, borderWidth: 1, borderColor: colors.controlBorder, borderRadius: radius.lg, backgroundColor: colors.surface
-    }, categoryChipSelected: {
-        backgroundColor: colors.brand, borderColor: colors.brand
-    }, categoryText: {
-        color: colors.ink, fontSize: fontSizes[12], fontWeight: fontWeights.bold
-    }, categoryTextSelected: { color: colors.onBrand }, secondary: {
+    }, secondary: {
         alignItems: 'center', borderWidth: 1, borderColor: colors.brand, borderRadius: radius.md, padding: spacing.md, marginTop: spacing.sm
     }, secondaryText: {
         color: colors.brand, fontWeight: fontWeights.bold

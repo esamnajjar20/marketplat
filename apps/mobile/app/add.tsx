@@ -70,7 +70,7 @@ export default function AddScreen() {
       onPress={() => void open(item.path)}
       style={({ pressed }) => ({ width: '48.5%', backgroundColor: colors.surface, borderRadius: radius.card, padding: spacing.lg, gap: spacing.sm, alignItems: 'flex-start', opacity: pressed ? 0.85 : 1, ...elevation.md })}
     >
-      <View style={{ width: 44, height: 44, borderRadius: 14, backgroundColor: colors.brandSoft, alignItems: 'center', justifyContent: 'center' }}>
+      <View style={{ width: 44, height: 44, borderRadius: radius.control, backgroundColor: colors.brandSoft, alignItems: 'center', justifyContent: 'center' }}>
         <AppIcon name={item.icon} size={22} color={colors.brand} />
       </View>
       <Text numberOfLines={2} style={{ color: colors.ink, ...typography.bodyStrong }}>{item.title}</Text>

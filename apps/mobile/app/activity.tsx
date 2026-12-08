@@ -1,16 +1,15 @@
 import { useAppTheme } from '@/theme/ThemeProvider';
 import { formatDate } from '@/lib/formatters';
 import { AppText as Text } from '@/components/ui/AppText';
-import { AccessiblePressable as Pressable } from '@/components/AccessiblePressable';
 import { useCallback, useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { BrandRefreshControl } from '@/components/ui/BrandRefreshControl';
-import { Spinner, Field, Notice, PageShell, PrimaryButton, SectionCard } from '@/components/ui';
+import { Chip, SearchBar, Spinner, Notice, PageShell, PrimaryButton, SectionCard, SkeletonList } from '@/components/ui';
 
 import { pushOnce } from '@/lib/navigation';
 import { useAuthSession, useAuthStatus, useAuthUser } from '@/features/auth/AuthContext';
 import { fetchMyActivity, type ActivityRow } from '@/features/sales/sales-extra.api';
-import { fontSizes, spacing, fontWeights, radius } from '@/theme/tokens';
+import { spacing } from '@/theme/tokens';
 import { usePaginatedList } from '@/hooks/usePaginatedList';
 import { AppFlashList } from '@/components/ui/AppFlashList';
 
@@ -35,11 +34,15 @@ const activityLabels: Record<string, string> = {
   ORDER_CREATED: 'إنشاء طلب شراء', ORDER_CANCELLED: 'إلغاء طلب شراء',
   SALE_CREATED: 'تسجيل عملية بيع', PAYMENT_RECORDED: 'تسجيل دفعة',
   APPOINTMENT_CANCELLED: 'إلغاء موعد', LOGIN: 'تسجيل دخول', PROFILE_UPDATED: 'تحديث الحساب',
+  APPOINTMENT_BOOKED: 'حجز موعد', FAVORITE_ADDED: 'إضافة إلى المفضلة', FAVORITE_REMOVED: 'إزالة من المفضلة',
+  PASSWORD_CHANGED: 'تغيير كلمة المرور', SERVICE_REQUEST_CREATED: 'إنشاء طلب خدمة',
+  SERVICE_REQUEST_STATUS_CHANGED: 'تحديث حالة طلب خدمة', STORE_FOLLOWED: 'متابعة متجر', STORE_UNFOLLOWED: 'إلغاء متابعة متجر',
 };
 const entityLabels: Record<string, string> = {
   AD: 'إعلان', PRODUCT: 'منتج', SERVICE: 'خدمة', STORE: 'متجر',
   REQUEST: 'طلب', ORDER: 'طلب شراء', SALE: 'عملية بيع', USER: 'حساب',
   APPOINTMENT: 'موعد', CONVERSATION: 'محادثة', MESSAGE: 'رسالة',
+  SERVICE_LISTING: 'خدمة', SERVICE_REQUEST: 'طلب خدمة',
 };
 
 const dateLabel = (s: string) => {
@@ -108,34 +111,25 @@ export default function ActivityScreen() {
             <Notice tone="muted">
               هذا السجل خاص بحسابك ويعرض الإجراءات التي سجّلها الخادم، وليس سجلًا عامًا للآخرين.
             </Notice>
-            <Field label="بحث في النشاط" value={q} onChangeText={setQ} placeholder="ابحث في العنوان أو التفاصيل" />
+            <SearchBar
+              value={q}
+              onChangeText={setQ}
+              onSubmit={applySearch}
+              onClear={() => setQApplied('')}
+              placeholder="ابحث في العنوان أو التفاصيل"
+              accessibilityLabel="بحث في النشاط"
+            />
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
               {groups.map(([v, label]) => (
-                <Pressable accessibilityRole="button"
-                  key={v}
-                  onPress={() => setGroup(v)}
-                  style={{
-                    paddingHorizontal: spacing.lg,
-                    paddingVertical: spacing.md,
-                    borderRadius: radius.pill,
-                    backgroundColor: group === v ? colors.brand : colors.surface,
-                    borderWidth: 1,
-                    borderColor: group === v ? colors.brand : colors.border,
-                  }}
-                >
-                  <Text style={{ color: group === v ? colors.white : colors.ink, fontSize: fontSizes[13], fontWeight: fontWeights.bold }}>
-                    {label}
-                  </Text>
-                </Pressable>
+                <Chip key={v} label={label} selected={group === v} onPress={() => setGroup(v)} />
               ))}
             </View>
-            <PrimaryButton label="تطبيق البحث" onPress={applySearch} variant="secondary" />
             {error ? <Notice>{error}</Notice> : null}
-            {loading ? <Spinner color={colors.brand} /> : null}
+            {loading && items.length > 0 ? <Spinner color={colors.brand} /> : null}
           </View>
         }
         ListEmptyComponent={
-          !loading ? <Notice tone="muted">لا توجد أحداث مطابقة.</Notice> : undefined
+          loading ? <SkeletonList count={4} /> : <Notice tone="muted">لا توجد أحداث مطابقة.</Notice>
         }
         renderItem={({ item }) => (
           <SectionCard>

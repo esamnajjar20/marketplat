@@ -4,7 +4,7 @@ import { AppText as Text } from '@/components/ui/AppText';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { BrandRefreshControl } from '@/components/ui/BrandRefreshControl';
-import { Spinner, ListEmpty, ListStaleError, PaginatedFooter, Field, Notice, PageShell, PrimaryButton, SectionCard } from '@/components/ui';
+import { Spinner, ListEmpty, ListStaleError, PaginatedFooter, Field, Notice, PageShell, PrimaryButton, SearchBar, SectionCard } from '@/components/ui';
 
 import { pushOnce } from '@/lib/navigation';
 import { useAuthActions, useAuthSession, useAuthStatus, useAuthUser } from '@/features/auth/AuthContext';
@@ -13,6 +13,7 @@ import { spacing } from '@/theme/tokens';
 import { confirmAlert } from '@/lib/confirm';
 import { usePaginatedList } from '@/hooks/usePaginatedList';
 import { formatMoney } from '@/lib/formatters';
+import { formatRelativeTime } from '@/lib/date-format';
 import { AppFlashList } from '@/components/ui/AppFlashList';
 import { ListGapMd } from '@/components/ui/ListSeparator';
 
@@ -231,8 +232,6 @@ export default function CustomersScreen() {
                 </SectionCard>
               </View>
             ) : null}
-            <Field label="بحث بالاسم أو الهاتف" value={q} onChangeText={setQ} placeholder="ابحث…" />
-            <PrimaryButton label="تطبيق البحث" variant="secondary" onPress={() => { const next = q.trim(); if (next === debouncedQ) void list.refresh(); else setDebouncedQ(next); }} />
             <PrimaryButton
               label={showForm ? 'إخفاء نموذج الإضافة' : '+ إضافة عميل'}
               onPress={() => setShowForm((v) => !v)}
@@ -248,6 +247,14 @@ export default function CustomersScreen() {
                 <PrimaryButton label="حفظ العميل" onPress={() => void save()} busy={busy} />
               </SectionCard>
             ) : null}
+            <SearchBar
+              value={q}
+              onChangeText={setQ}
+              onSubmit={() => { const next = q.trim(); if (next === debouncedQ) void list.refresh(); else setDebouncedQ(next); }}
+              onClear={() => setDebouncedQ('')}
+              placeholder="ابحث بالاسم أو الهاتف…"
+              accessibilityLabel="بحث بالاسم أو الهاتف"
+            />
             {message ? <Notice tone="success">{message}</Notice> : null}
             {error ? <Notice>{error}</Notice> : null}
             {summaryError ? <View style={{ gap: spacing.xs }}><Notice>{summaryError}</Notice><PrimaryButton label="إعادة تحميل الملخص" variant="secondary" onPress={() => void loadSummary()} /></View> : null}
@@ -270,6 +277,14 @@ export default function CustomersScreen() {
             {item.totalSpent != null ? <Text tone="brand" strong>إجمالي المشتريات: {formatMoney(item.totalSpent)}</Text> : null}
             {item.totalDue != null ? <Text tone="muted">المبلغ المستحق: {formatMoney(item.totalDue)}</Text> : null}
             {item.purchaseCount != null ? <Text tone="muted" size={12}>عدد المشتريات: {item.purchaseCount}</Text> : null}
+            {item.lastPurchaseAt ? <Text tone="muted" size={12}>آخر شراء: {formatRelativeTime(item.lastPurchaseAt)}</Text> : null}
+            {item.tags && item.tags.length > 0 ? (
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs }}>
+                {item.tags.map((tag) => (
+                  <Text key={tag} tone="muted" size={12}>#{tag}</Text>
+                ))}
+              </View>
+            ) : null}
             {editing?.id !== item.id ? <View style={{ flexDirection: 'row', gap: spacing.sm }}>
               <View style={{ flex: 1 }}><PrimaryButton label="مبيعاته" size="sm" variant="secondary" onPress={() => pushOnce({ pathname: '/my-sales', params: { q: item.phone || item.name } })} /></View>
               <View style={{ flex: 1 }}><PrimaryButton label="بيع جديد" size="sm" onPress={() => pushOnce({ pathname: '/sale-create', params: { customerId: item.id, customerName: item.name, customerPhone: item.phone ?? '' } })} /></View>

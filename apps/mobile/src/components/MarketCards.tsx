@@ -57,6 +57,8 @@ function CatalogCardComponent({
 }: CatalogCardProps) {
   const { colors } = useAppTheme();
   const styles = useMemo(() => createThemeStyles(colors), [colors]);
+  // عند فشل تحميل الصورة يظهر العنصر البديل بدل مربع فارغ؛ يُقارَن بالرابط فيُصفَّر تلقائيًا عند تغيّره.
+  const [failedUri, setFailedUri] = useState<string | null>(null);
   const handlePress = useCallback(() => {
     if (onPressItem && id !== undefined) onPressItem(id);
     else onPress?.();
@@ -87,8 +89,8 @@ function CatalogCardComponent({
         onPress={handlePress}
         style={({ pressed }) => [styles.card, pressed && styles.pressed]}
       >
-        {imageUri ? (
-          <AppImage uri={imageUri} style={styles.image} resizeMode="cover" variant="list" />
+        {imageUri && failedUri !== imageUri ? (
+          <AppImage uri={imageUri} style={styles.image} resizeMode="cover" variant="list" onError={() => setFailedUri(imageUri)} />
         ) : (
           <View style={styles.imagePlaceholder}>
             {icon ? <AppIcon name={icon} size={26} color={colors.brandOnSoft} /> : <Text style={styles.glyph}>{glyph}</Text>}
@@ -571,7 +573,7 @@ const createThemeHStyles = (colors: ColorPalette) => StyleSheet.create({
     ...elevation.sm,
   },
   pressed: { opacity: ux.pressedOpacity },
-  favoriteButton: { position: 'absolute', top: spacing.sm, start: spacing.sm, zIndex: 3, width: 36, height: 36, borderRadius: 18, backgroundColor: 'rgba(255,255,255,0.94)', borderWidth: 0, alignItems: 'center', justifyContent: 'center', ...elevation.sm },
+  favoriteButton: { position: 'absolute', top: spacing.sm, start: spacing.sm, zIndex: 3, width: 36, height: 36, borderRadius: radius.pill, backgroundColor: colors.mediaControlOverlay, borderWidth: 0, alignItems: 'center', justifyContent: 'center', ...elevation.sm },
   image: {
     width: '100%',
     aspectRatio: 1.2,
@@ -595,7 +597,7 @@ const createThemeHStyles = (colors: ColorPalette) => StyleSheet.create({
     gap: spacing.xs,
     alignItems: 'flex-start',
   },
-  metaRow: { flexDirection: 'row', alignItems: 'center', gap: 4, width: '100%' },
+  metaRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, width: '100%' },
   title: {
     width: '100%',
     minHeight: 38,

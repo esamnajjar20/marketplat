@@ -22,7 +22,7 @@ import { usePaginatedList } from '@/hooks/usePaginatedList';
 import { useAuthSession, useAuthStatus, useAuthUser } from '@/features/auth/AuthContext';
 import { AppFlashList } from '@/components/ui/AppFlashList';
 import { ListGapMd } from '@/components/ui/ListSeparator';
-import { DOMAIN_STATUS_LABELS, type MarketplaceOrderStatus } from '@marketplat/contracts';
+import { DOMAIN_STATUS_LABELS, domainStatusLabel, type MarketplaceOrderStatus } from '@marketplat/contracts';
 
 const STATUS_TONE: Record<MarketplaceOrderStatus, 'brand' | 'danger' | 'success' | 'muted' | 'accent'> = {
   PENDING: 'accent',
@@ -110,7 +110,7 @@ export default function MyOrdersScreen() {
               onPress={() => pushOnce(`/orders/${encodeURIComponent(order.id)}`)}
             >
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: spacing.sm }}>
-                <View style={{ gap: 2 }}>
+                <View style={{ gap: spacing.xxs }}>
                   <Text style={{ ...typography.title, color: colors.brand }}>{formatMoney(order.total)}</Text>
                   <Text style={{ fontSize: fontSizes[11], color: colors.muted }}>طلب #{order.id.slice(-8)}</Text>
                 </View>
@@ -163,7 +163,7 @@ export default function MyOrdersScreen() {
                   <Text style={{ fontSize: fontSizes[13], fontWeight: fontWeights.bold, color: colors.brand }}>تفاصيل الطلب</Text>
                   <AppIcon name="forward" size={16} color={colors.brand} />
                 </View>
-                <Text style={{ fontSize: fontSizes[12], color: colors.muted }}>الدفع عند الاستلام</Text>
+                <Text style={{ fontSize: fontSizes[12], color: colors.muted }}>{domainStatusLabel('paymentMethod', order.paymentMethod, 'الدفع عند الاستلام')}</Text>
               </View>
             </SectionCard>
           );

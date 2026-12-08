@@ -142,7 +142,7 @@ export default function MessagesScreen() {
     }
 
     return false;
-  }, [items, filter, sourceFilter, debouncedSearch, user?.id, adjustMessageCount]);
+  }, [items, filter, user?.id, adjustMessageCount]);
   useChatInboxLiveStream({
     userId: user?.id,
     getToken: getAccessToken,
@@ -266,7 +266,7 @@ export default function MessagesScreen() {
       </View>
       {error ? <Text style={styles.moreError}>{error}</Text> : null}
     </View>
-  ), [error, filter, search, sourceFilter]);
+  ), [error, filter, search, sourceFilter, styles.filters, styles.headerContent, styles.moreError]);
   const listFooter = useMemo(() => (
     <View style={styles.footer}>
       {hasMore ? (
@@ -280,7 +280,7 @@ export default function MessagesScreen() {
       {loadingMore ? <Text style={styles.footerStatus} accessibilityLiveRegion="polite">جارٍ تحميل المحادثات…</Text> : null}
       {loadMoreError ? <Text style={styles.moreError}>{loadMoreError}</Text> : null}
     </View>
-  ), [hasMore, loadMore, loadMoreError, loadingMore]);
+  ), [hasMore, loadMore, loadMoreError, loadingMore, styles.footer, styles.footerStatus, styles.moreError]);
   const listEmpty = useMemo(() => (
     debouncedSearch.length > 0 && debouncedSearch.length < 3
       ? <EmptyState title="اكتب ثلاثة أحرف على الأقل" description="يبدأ البحث من ثلاثة أحرف لتقليل الاستعلامات الواسعة." />

@@ -15,14 +15,24 @@ import { FlatList, ScrollView, StyleSheet, View } from 'react-native';
 import { BrandRefreshControl } from '@/components/ui/BrandRefreshControl';
 import * as ImagePicker from 'expo-image-picker';
 import { EmptyState, ErrorState, LoadingState, PageShell, StoryAvatar } from '@/components/ui';
-import { useAuthActions, useAuthSession, useAuthUser } from '@/features/auth/AuthContext';
+import { useAuthActions, useAuthSession } from '@/features/auth/AuthContext';
 import { createStory, fetchStoryFeed, type StoryGroup } from '@/features/stories/stories.api';
-import { fontSizes, radius, spacing, fontWeights } from '@/theme/tokens';
+import { fontSizes, radius, spacing, fontWeights, typography } from '@/theme/tokens';
+/** صورة البلاطة مع رجوع للبلاطة النصية عند فشل التحميل بدل بلاطة فارغة. */
+function StoryTileMedia({ story, styles, brandColor }: { story: StoryGroup['stories'][number]; styles: ReturnType<typeof createThemeStyles>; brandColor: string }) {
+  const [failed, setFailed] = useState(false);
+  if (story.mediaUrl && !failed) {
+    return <AppImage variant="list" uri={story.mediaUrl} style={styles.tileImage} onError={() => setFailed(true)} />;
+  }
+  return (<View style={[styles.tileImage, styles.textTile, { backgroundColor: story.background || brandColor }]}>
+    <Text numberOfLines={3} style={styles.tileText}>{story.text || 'قصة نصية'}</Text>
+  </View>);
+}
+
 export default function StoriesScreen() {
     const { colors } = useAppTheme();
     const styles = useMemo(() => createThemeStyles(colors), [colors]);
-    const { user } = useAuthUser();
-    const { csrfToken } = useAuthSession();
+    const { accessToken, csrfToken } = useAuthSession();
     const { getAccessToken } = useAuthActions();
     const [groups, setGroups] = useState<StoryGroup[]>([]);
     const [loading, setLoading] = useState(true);
@@ -60,6 +70,8 @@ export default function StoriesScreen() {
         }
     }, [getAccessToken]);
   const { refreshing: pullRefreshing, onRefresh: onPullRefresh } = usePullRefresh(() => load());
+    // يعاد التحميل عند وصول الجلسة أيضًا: عند فتح الصفحة قبل اكتمال تهيئة الدخول
+    // كان التحميل الأول يرى غياب الرمز ويعرض حالة فارغة لا تُحدَّث.
     useFocusEffect(useCallback(() => {
         void load();
         return () => {
@@ -123,7 +135,7 @@ export default function StoriesScreen() {
                 key: 'public', label: 'صورة عامة', onPress: () => void publishImageStory('PUBLIC')
             },
         ]}/>
-      {!getAccessToken() ? (<EmptyState title="سجّل الدخول لمشاهدة القصص" description="يمكنك فتح القصص العامة عبر رابط مشاركة مباشر." actionLabel="تسجيل الدخول" onAction={() => pushOnce('/login')}/>) : loading && groups.length === 0 ? (<LoadingState message="جارٍ تحميل القصص…"/>) : error && groups.length === 0 ? (<ErrorState description={error} onAction={() => void load()}/>) : (<FlatList refreshControl={<BrandRefreshControl refreshing={pullRefreshing} onRefresh={() => void onPullRefresh()} />} data={groups} keyExtractor={(group) => group.user.id} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false} initialNumToRender={6} maxToRenderPerBatch={6} windowSize={7} ListHeaderComponent={(<View style={{ gap: spacing.lg }}>
+      {!accessToken ? (<EmptyState title="سجّل الدخول لمشاهدة القصص" description="يمكنك فتح القصص العامة عبر رابط مشاركة مباشر." actionLabel="تسجيل الدخول" onAction={() => pushOnce('/login')}/>) : loading && groups.length === 0 ? (<LoadingState message="جارٍ تحميل القصص…"/>) : error && groups.length === 0 ? (<ErrorState description={error} onAction={() => void load()}/>) : (<FlatList refreshControl={<BrandRefreshControl refreshing={pullRefreshing} onRefresh={() => void onPullRefresh()} />} data={groups} keyExtractor={(group) => group.user.id} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false} initialNumToRender={6} maxToRenderPerBatch={6} windowSize={7} ListHeaderComponent={(<View style={{ gap: spacing.lg }}>
               {error ? (<View style={styles.error}>
                   <Text style={styles.errorText}>{error}</Text>
                   <Pressable accessibilityRole="button" onPress={() => void load()}>
@@ -158,9 +170,7 @@ export default function StoriesScreen() {
                         id: story.id, userId: story.userId
                     }
                 })}>
-                    {story.mediaUrl ? (<AppImage variant="list" uri={story.mediaUrl} style={styles.tileImage}/>) : (<View style={[styles.tileImage, styles.textTile, { backgroundColor: story.background || colors.brand }]}>
-                        <Text numberOfLines={3} style={styles.tileText}>{story.text || 'قصة نصية'}</Text>
-                      </View>)}
+                    <StoryTileMedia story={story} styles={styles} brandColor={colors.brand} />
                     <Text numberOfLines={1} style={styles.tileCaption}>{story.text || (story.viewed ? 'تمت المشاهدة' : 'قصة جديدة')}</Text>
                   </Pressable>))}
               </ScrollView>
@@ -169,7 +179,7 @@ export default function StoriesScreen() {
 }
 const createThemeStyles = (colors: ColorPalette) => StyleSheet.create({
     link: {
-        color: colors.brand, fontWeight: fontWeights.bold, padding: spacing.sm
+        color: colors.brand, ...typography.captionStrong, padding: spacing.sm
     }, content: {
         gap: spacing.lg, paddingBottom: spacing.xl
     }, muted: {

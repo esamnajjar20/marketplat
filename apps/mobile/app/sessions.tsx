@@ -1,5 +1,6 @@
 import { useAppTheme } from '@/theme/ThemeProvider';
 import { formatDate } from '@/lib/formatters';
+import { formatRelativeTime } from '@/lib/date-format';
 import { AppText as Text } from '@/components/ui/AppText';
 import { AccessiblePressable as Pressable } from '@/components/AccessiblePressable';
 import { memo, useState } from 'react';
@@ -16,6 +17,7 @@ import { PageList } from '@/components/ui/PageList';
 import { fontSizes, radius, spacing, typography, fontWeights } from '@/theme/tokens';
 import { showToast } from '@/lib/toast';
 import { useAsyncResource } from '@/hooks/useAsyncResource';
+import { BrandRefreshControl } from '@/components/ui/BrandRefreshControl';
 
 const EMPTY_SESSIONS: ActiveSession[] = [];
 
@@ -32,7 +34,7 @@ const SessionRow = memo(function SessionRow({ session, busyId, onRevoke }: { ses
         <Text style={{ textAlign: 'right', color: colors.muted, fontSize: fontSizes[12], lineHeight: 19 }}>{session.userAgent || 'جهاز غير معروف'}</Text>
         <Text tone="muted" size={12}>عنوان IP: {session.ip || 'غير متوفر'}</Text>
         <Text tone="muted" size={12}>تسجيل الدخول: {dateLabel(session.createdAt)}</Text>
-        <Text tone="muted" size={12}>آخر نشاط: {dateLabel(session.lastSeen)}</Text>
+        <Text tone="muted" size={12}>آخر نشاط: {formatRelativeTime(session.lastSeen)} · {dateLabel(session.lastSeen)}</Text>
       </View>
       <View style={{ borderRadius: radius.pill, backgroundColor: session.isCurrent ? colors.successSoft : colors.brandSoft, paddingHorizontal: spacing.md, paddingVertical: spacing.sm }}><Text style={{ color: colors.brand, fontSize: fontSizes[11], fontWeight: fontWeights.bold }}>{session.isCurrent ? 'حالي' : 'نشط'}</Text></View>
     </View>
@@ -129,6 +131,7 @@ export default function SessionsScreen() {
   </>;
   const footer = <PrimaryButton label="العودة للإعدادات" variant="secondary" onPress={() => pushOnce('/settings')} />;
   return <PageList
+    refreshControl={<BrandRefreshControl refreshing={resource.refreshing} onRefresh={() => void resource.reload({ soft: true })} />}
     title="الأجهزة والجلسات"
     right={<Pressable accessibilityRole="button" onPress={() => void load()} style={{ minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: colors.brand, ...typography.captionStrong }}>تحديث</Text></Pressable>}
     data={sessions}

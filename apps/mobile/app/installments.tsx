@@ -5,7 +5,7 @@ import { AccessiblePressable as Pressable } from '@/components/AccessiblePressab
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { TextInput, View } from 'react-native';
 import { BrandRefreshControl } from '@/components/ui/BrandRefreshControl';
-import { Spinner, Notice, PageShell, PrimaryButton, SectionCard } from '@/components/ui';
+import { Chip, Spinner, Notice, PageShell, PrimaryButton, SectionCard, SkeletonList } from '@/components/ui';
 import { confirmAlert } from '@/lib/confirm';
 
 import { pushOnce } from '@/lib/navigation';
@@ -15,7 +15,8 @@ import { fontSizes, spacing, fontWeights, radius } from '@/theme/tokens';
 import { ApiError } from '@/api/client';
 import { createMobileOperationId } from '@/lib/operation-id';
 import { normalizeNumericInput } from '@/lib/normalize-numeric-input';
-import { formatSafeDate } from '@/lib/date-format';
+import { formatSafeDate, formatRelativeTime } from '@/lib/date-format';
+import { domainLabel } from '@/lib/status-labels';
 
 import { useAsyncResource } from '@/hooks/useAsyncResource';
 import { AppFlashList } from '@/components/ui/AppFlashList';
@@ -138,31 +139,21 @@ export default function InstallmentsScreen() {
             <Notice tone="muted">
               تعرض الصفحة الأقساط المرتبطة بمبيعاتك. سجّل فقط المبلغ الذي استلمته فعليًا من العميل.
             </Notice>
-            <View style={{ flexDirection: 'row', gap: spacing.md }}>
-              <View style={{ flex: 1 }}>
-                <PrimaryButton
-                  label="القادمة"
-                  variant={kind === 'upcoming' ? 'primary' : 'secondary'}
-                  onPress={() => setKind('upcoming')}
-                />
-              </View>
-              <View style={{ flex: 1 }}>
-                <PrimaryButton
-                  label="المتأخرة"
-                  variant={kind === 'overdue' ? 'primary' : 'secondary'}
-                  onPress={() => setKind('overdue')}
-                />
-              </View>
+            <View style={{ flexDirection: 'row', gap: spacing.sm }}>
+              <Chip label="القادمة" selected={kind === 'upcoming'} onPress={() => setKind('upcoming')} />
+              <Chip label="المتأخرة" selected={kind === 'overdue'} onPress={() => setKind('overdue')} />
             </View>
             {message ? <Notice tone="success">{message}</Notice> : null}
             {error ? <Notice>{error}</Notice> : null}
-            {loading ? <Spinner color={colors.brand} /> : null}
+            {loading && visibleItems.length > 0 ? <Spinner color={colors.brand} /> : null}
           </View>
         }
         ListEmptyComponent={
-          !loading ? (
+          loading ? (
+            <SkeletonList count={4} />
+          ) : (
             <Notice tone="muted">لا توجد أقساط {kind === 'overdue' ? 'متأخرة' : 'قادمة'}.</Notice>
-          ) : undefined
+          )
         }
         renderItem={({ item }) => {
           const remaining = Math.max(0, Number(item.amount) - Number(item.paidAmount));
@@ -185,7 +176,10 @@ export default function InstallmentsScreen() {
                 العميل: {item.sale?.customer?.name || item.sale?.buyerName || 'غير محدد'}
               </Text>
               <Text tone="muted">
-                القسط رقم {item.installmentNo} · الاستحقاق {formatSafeDate(item.dueDate, 'date')}
+                القسط رقم {item.installmentNo} · الاستحقاق {formatSafeDate(item.dueDate, 'date')} · {formatRelativeTime(item.dueDate)}
+              </Text>
+              <Text tone={item.status === 'OVERDUE' ? 'danger' : item.status === 'PAID' ? 'brand' : 'muted'} size={12}>
+                الحالة: {domainLabel('installment', item.status, item.status)}
               </Text>
               <Text tone="muted">
                 قيمة القسط: {money(item.amount)} · المدفوع: {money(item.paidAmount)}

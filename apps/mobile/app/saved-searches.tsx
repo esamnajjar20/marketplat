@@ -14,9 +14,11 @@ import {
   fetchSavedSearches,
   type SavedSearch,
 } from '@/features/account/saved-searches.api';
-import { Field, Notice, PageShell, PrimaryButton, SectionCard } from '@/components/ui';
+import { Chip, ErrorState, Field, Notice, PageShell, PrimaryButton, SectionCard } from '@/components/ui';
 import { spacing, fontWeights, radius } from '@/theme/tokens';
+import { confirmAlert } from '@/lib/confirm';
 import { normalizeNumericInput } from '@/lib/normalize-numeric-input';
+import { formatRelativeTime } from '@/lib/date-format';
 import type { AdCondition } from '@marketplat/contracts';
 import { fetchPublicCategories, flattenPublicCategories } from '@/features/categories/categories.api';
 import { fetchProductCategories } from '@/features/commerce/commerce.api';
@@ -152,12 +154,18 @@ export default function SavedSearchesScreen() {
 
   const remove = (id: string) => {
     if (!accessToken) return;
-    void deleteSavedSearch(id, accessToken, csrfToken)
-      .then(async () => {
-        await load();
-        showToast('تم حذف البحث المحفوظ', 'يمكنك إنشاء عملية بحث جديدة في أي وقت.', 'success');
-      })
-      .catch((e) => showToast('تعذر حذف البحث', e instanceof Error ? e.message : 'حاول مرة أخرى.', 'error'));
+    const run = () => {
+      void deleteSavedSearch(id, accessToken, csrfToken)
+        .then(async () => {
+          await load();
+          showToast('تم حذف البحث المحفوظ', 'يمكنك إنشاء عملية بحث جديدة في أي وقت.', 'success');
+        })
+        .catch((e) => showToast('تعذر حذف البحث', e instanceof Error ? e.message : 'حاول مرة أخرى.', 'error'));
+    };
+    confirmAlert('حذف البحث المحفوظ', 'سيُحذف هذا البحث بفلاتره ولن تصلك تنبيهاته الجديدة. هل تريد المتابعة؟', [
+      { text: 'إلغاء', style: 'cancel' },
+      { text: 'حذف', style: 'destructive', onPress: run },
+    ]);
   };
 
   return (
@@ -232,9 +240,7 @@ export default function SavedSearchesScreen() {
                       <Text tone="muted" strong>حالة الإعلان</Text>
                       <View style={{ flexDirection: 'row', gap: spacing.sm, flexWrap: 'wrap' }}>
                         {([['', 'الكل'], ['NEW', 'جديد'], ['USED', 'مستعمل'], ['REFURBISHED', 'مجدد']] as const).map(([value, title]) => (
-                          <Pressable key={value || 'all'} accessibilityRole="button" accessibilityState={{ selected: condition === value }} onPress={() => setCondition(value)} style={{ minHeight: 40, justifyContent: 'center', paddingHorizontal: spacing.md, borderRadius: radius.pill, borderWidth: 1, borderColor: condition === value ? colors.brand : colors.border, backgroundColor: condition === value ? colors.brandSoft : colors.surface }}>
-                            <Text tone={condition === value ? 'brand' : 'ink'} strong>{title}</Text>
-                          </Pressable>
+                          <Chip key={value || 'all'} label={title} selected={condition === value} onPress={() => setCondition(value)} />
                         ))}
                       </View>
                     </View>
@@ -257,13 +263,14 @@ export default function SavedSearchesScreen() {
               </Text>
               {loading ? <Notice tone="muted">جارٍ تحميل عمليات البحث…</Notice> : null}
               {message ? <Notice tone="success">{message}</Notice> : null}
-              {error ? <Notice>{error}</Notice> : null}
+              {(!resource.error || resource.data) && error ? <Notice>{error}</Notice> : null}
             </View>
           }
-          ListEmptyComponent={!loading ? <Notice tone="muted">لا توجد عمليات بحث محفوظة.</Notice> : undefined}
+          ListEmptyComponent={resource.error && !resource.data ? <ErrorState title="تعذر تحميل عمليات البحث المحفوظة" description={resource.error} onAction={() => void reload()} /> : !loading ? <Notice tone="muted">لا توجد عمليات بحث محفوظة.</Notice> : undefined}
           renderItem={({ item: i }) => (
             <SectionCard>
               <Text tone="ink" strong>{i.label}</Text>
+              {i.createdAt ? <Text tone="muted" size={12}>حُفظ {formatRelativeTime(i.createdAt)}</Text> : null}
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs }}>
                 {savedSearchFilterLabels(i, categoryLabels).map((filterLabel) => (
                   <View key={filterLabel} style={{ borderRadius: radius.pill, paddingHorizontal: spacing.sm, paddingVertical: spacing.xs, backgroundColor: colors.surfaceSecondary, borderWidth: 1, borderColor: colors.borderSubtle }}>

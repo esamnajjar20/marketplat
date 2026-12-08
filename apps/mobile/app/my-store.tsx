@@ -213,7 +213,7 @@ const createThemeS = (colors: ColorPalette) => StyleSheet.create({
   }, quickIcon: {
     width: 40, height: 40, borderRadius: 20, backgroundColor: colors.brandSoft, alignItems: 'center', justifyContent: 'center'
   }, quickBody: {
-    flex: 1, gap: 2
+    flex: 1, gap: spacing.xxs
   }, quickTitle: {
     fontSize: fontSizes[14], fontWeight: fontWeights.bold, color: colors.ink, textAlign: 'right'
   }

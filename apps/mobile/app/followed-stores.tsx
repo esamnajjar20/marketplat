@@ -10,7 +10,7 @@ import { pushOnce } from '@/lib/navigation';
 import { useAuthActions, useAuthSession, useAuthStatus, useAuthUser } from '@/features/auth/AuthContext';
 import { usePaginatedList } from '@/hooks/usePaginatedList';
 import { fetchMyFollowedStores, toggleStoreFollow, type FollowedStoreRow } from '@/features/commerce/commerce.api';
-import { AppHeader, EmptyState, ErrorState, LoadingState, PrimaryButton, SearchBar } from '@/components/ui';
+import { AppHeader, Badge, EmptyState, ErrorState, LoadingState, PrimaryButton, SearchBar } from '@/components/ui';
 import { AppImage } from '@/components/AppImage';
 import { fontSizes, radius, spacing } from '@/theme/tokens';
 import { AppFlashList } from '@/components/ui/AppFlashList';
@@ -109,6 +109,12 @@ export default function FollowedStoresScreen() {
                   <Text tone="ink" strong>{item.store.name}</Text>
                   <Text numberOfLines={2} tone="muted">{item.store.description || 'متجر محلي'}</Text>
                   <Text style={{ color: colors.brand, fontSize: fontSizes[12] }}>{item.store.city || 'الموقع غير محدد'}</Text>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs, flexWrap: 'wrap' }}>
+                    {item.store.sellerProfile?.verified ? <Badge label="موثّق" tone="success" /> : null}
+                    {item.store.isOpen === true ? <Badge label="مفتوح الآن" tone="brand" /> : item.store.isOpen === false ? <Badge label="مغلق الآن" tone="muted" /> : null}
+                    {typeof item.store.sellerProfile?.averageRating === 'number' && (item.store.sellerProfile?.totalRatings ?? 0) > 0 ? <Text tone="muted" style={{ fontSize: fontSizes[12] }}>★ {Number(item.store.sellerProfile.averageRating).toFixed(1)} ({item.store.sellerProfile.totalRatings})</Text> : null}
+                    {typeof item.store._count?.followers === 'number' ? <Text tone="muted" style={{ fontSize: fontSizes[12] }}>{item.store._count.followers} متابع</Text> : null}
+                  </View>
                 </View>
               </Pressable>
               <PrimaryButton label={busyId === item.store.id ? '…' : 'إلغاء المتابعة'} variant="secondary" disabled={Boolean(busyId)} busy={busyId === item.store.id} onPress={() => void unfollow(item)} />

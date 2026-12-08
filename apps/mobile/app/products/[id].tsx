@@ -63,7 +63,7 @@ function displayPayments(value: unknown): string[] {
 
 function Fact({ icon, text, colors }: { icon: GlyphName; text: string; colors: ColorPalette }) {
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: colors.surfaceSecondary, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 7 }}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: colors.surfaceSecondary, borderRadius: radius.pill, paddingHorizontal: spacing.md, paddingVertical: 7 }}>
       <AppIcon name={icon} size={14} color={colors.muted} />
       <Text style={{ color: colors.inkSecondary, fontSize: fontSizes[12], fontWeight: fontWeights.medium }}>{text}</Text>
     </View>
@@ -192,6 +192,7 @@ export default function ProductDetailScreen() {
           <View style={styles.factRow}>
             {item.category?.nameAr || item.category?.name ? <Fact icon="tag" text={item.category?.nameAr || item.category?.name || ''} colors={colors} /> : null}
             <Fact icon={item.availability === 'OUT_OF_STOCK' || item.availability === 'LIMITED' ? 'warning' : 'check'} text={availabilityLabel(item.availability)} colors={colors} />
+            {item.availability === 'LIMITED' && typeof item.stockQuantity === 'number' && item.stockQuantity > 0 ? <Fact icon="warning" text={`بقي ${item.stockQuantity} فقط`} colors={colors} /> : null}
             {typeof item.views === 'number' ? <Fact icon="star" text={`${formatNumber(item.views)} مشاهدة`} colors={colors} /> : null}
             {dateLabel(item.createdAt) ? <Fact icon="calendar" text={dateLabel(item.createdAt) || ''} colors={colors} /> : null}
           </View>
@@ -222,7 +223,7 @@ export default function ProductDetailScreen() {
             <View style={styles.storeInfo}>
               <Text style={styles.storeName}>{store.name}</Text>
               <Text style={styles.meta}>{store.city || 'الموقع غير محدد'}</Text>
-              {storeRating !== null ? <View style={styles.ratingLine}><RatingStars score={storeRating} count={store.sellerProfile?.totalRatings} />{store.sellerProfile?.totalRatings ? <Text style={styles.meta}>({store.sellerProfile.totalRatings})</Text> : null}</View> : null}
+              {storeRating !== null ? <View style={styles.ratingLine}><RatingStars score={storeRating} count={store.sellerProfile?.totalRatings} /></View> : null}
             </View>
             <AppIcon name="forward" size={20} color={colors.mutedSoft} />
           </Pressable>
@@ -243,7 +244,7 @@ export default function ProductDetailScreen() {
 
 const createThemeStyles = (colors: ColorPalette) => StyleSheet.create({
   pad: { paddingHorizontal: spacing.lg, gap: spacing.lg, marginTop: -28 },
-  hero: { backgroundColor: colors.surface, borderRadius: 24, padding: spacing.lg, gap: spacing.md, ...elevation.md },
+  hero: { backgroundColor: colors.surface, borderRadius: radius.hero, padding: spacing.lg, gap: spacing.md, ...elevation.md },
   headerActions: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   priceRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flexWrap: 'wrap' },
   price: { color: colors.brandDark, fontSize: fontSizes[30], fontWeight: '800', textAlign: 'right', letterSpacing: -0.3 },
@@ -256,7 +257,7 @@ const createThemeStyles = (colors: ColorPalette) => StyleSheet.create({
   meta: { ...typography.caption, color: colors.muted, textAlign: 'right' },
   storeRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   storeLogo: { width: 52, height: 52, borderRadius: 26, backgroundColor: colors.brandSoft, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
-  storeInfo: { flex: 1, gap: 2 },
+  storeInfo: { flex: 1, gap: spacing.xxs },
   storeName: { color: colors.ink, ...typography.bodyStrong, textAlign: 'right' },
   ratingLine: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
   pills: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },

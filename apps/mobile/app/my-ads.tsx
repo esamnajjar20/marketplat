@@ -33,6 +33,7 @@ import {
 import { elevation, radius, spacing, typography } from '@/theme/tokens';
 import { COPY } from '@/lib/copy';
 import { domainLabel } from '@/lib/status-labels';
+import { formatRelativeTime } from '@/lib/date-format';
 
 type MyAdRowProps = {
   ad: ManagedAd;
@@ -104,6 +105,7 @@ const MyAdRow = memo(function MyAdRow({ ad, failedDelete, pendingDelete, busy, o
                 <Text numberOfLines={1} style={[styles.meta, { flexShrink: 1 }]}>{ad.city}</Text>
               </View>
             ) : null}
+            {ad.createdAt ? <Text style={styles.meta}>{formatRelativeTime(ad.createdAt)}</Text> : null}
           </View>
         </View>
       </View>

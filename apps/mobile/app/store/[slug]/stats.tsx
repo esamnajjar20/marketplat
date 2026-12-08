@@ -5,7 +5,7 @@ import { View } from 'react-native';
 import { Spinner, PageShell, Notice, PrimaryButton, SectionCard } from '@/components/ui';
 import { useLocalSearchParams } from 'expo-router';
 import { pushOnce } from '@/lib/navigation';
-import { apiRequest } from '@/api/client';
+import { apiRequest, ApiError } from '@/api/client';
 import { RatingStars } from '@/components/ui/RatingStars';
 import { spacing, typography } from '@/theme/tokens';
 import { formatSafeDate } from '@/lib/date-format';
@@ -42,7 +42,11 @@ export default function PublicStoreStatsScreen() {
         {
             key: slug ?? '',
             tag: 'public-store-stats',
-            mapError: (e) => (e instanceof Error && e.message ? e.message : 'تعذر تحميل الإحصاءات.'),
+            mapError: (e) => {
+            if (e instanceof ApiError && (e.code === 'STORE_NOT_FOUND' || e.status === 404))
+                return 'لم يتم العثور على المتجر المطلوب.';
+            return e instanceof Error && e.message ? e.message : 'تعذر تحميل الإحصاءات.';
+        },
         },
     );
     const { data, loading, reload: load } = resource;

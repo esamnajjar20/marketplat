@@ -6,14 +6,28 @@ import { View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useAuthSession } from '@/features/auth/AuthContext';
 import { createServiceReview, fetchServiceReviews, type ServiceReview } from '@/features/services/service-management.api';
-import { Field, Notice, PrimaryButton, SectionCard } from '@/components/ui';
+import { Avatar, Field, Notice, PrimaryButton, SectionCard } from '@/components/ui';
+import { RatingStars } from '@/components/ui/RatingStars';
 import { PageList } from '@/components/ui/PageList';
 import { usePaginatedList } from '@/hooks/usePaginatedList';
 import { toPaginatedResponse } from '@/lib/pagination';
 import { fontSizes, spacing } from '@/theme/tokens';
-import { formatSafeDate } from '@/lib/date-format';
+import { formatSafeDate, formatRelativeTime } from '@/lib/date-format';
+import { BrandRefreshControl } from '@/components/ui/BrandRefreshControl';
 const reviewKey = (item: ServiceReview) => item.id;
-const renderReview = ({ item }: { item: ServiceReview }) => <SectionCard><Text tone="ink" strong>{item.reviewer?.name || item.rater?.name || 'عميل'} · {'★'.repeat(item.score)}{'☆'.repeat(5 - item.score)}</Text><Text tone="muted">{item.comment || 'بدون تعليق'}</Text><Text tone="muted" size={11}>{formatSafeDate(item.createdAt, 'date')}</Text></SectionCard>;
+const renderReview = ({ item }: { item: ServiceReview }) => (
+  <SectionCard>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
+      <Avatar uri={item.reviewer?.avatarUrl} name={item.reviewer?.name || item.rater?.name || 'عميل'} size="md" />
+      <View style={{ flex: 1, alignItems: 'flex-start', gap: spacing.xxs }}>
+        <Text tone="ink" strong>{item.reviewer?.name || item.rater?.name || 'عميل'}</Text>
+        <RatingStars score={item.score} size={14} />
+      </View>
+    </View>
+    <Text tone="muted">{item.comment || 'بدون تعليق'}</Text>
+    <Text tone="muted" size={11}>{formatSafeDate(item.createdAt, 'date')} · {formatRelativeTime(item.createdAt)}</Text>
+  </SectionCard>
+);
 export default function ServiceReviewsScreen() {
   const { colors } = useAppTheme();
   const p = useLocalSearchParams<{
@@ -73,5 +87,5 @@ export default function ServiceReviewsScreen() {
   }}><Text style={{
     fontSize: fontSizes[30], color: n <= score ? colors.accent : colors.muted
   }}>★</Text></Pressable>)}</View><Field label="التعليق (اختياري)" value={comment} onChangeText={setComment} multiline maxLength={500} placeholder="شارك تجربتك"/><PrimaryButton label="إرسال التقييم" onPress={() => void submit()} busy={busy}/></SectionCard> : <PrimaryButton label="تسجيل الدخول لإضافة تقييم" onPress={() => router.push('/login')}/>}{error ? <Notice>{error}</Notice> : null}{message ? <Notice tone="success">{message}</Notice> : null}</>;
-  return <PageList title="تقييمات مقدم الخدمة" data={items} keyExtractor={reviewKey} renderItem={renderReview} header={header} footer={footer}/>;
+  return <PageList title="تقييمات مقدم الخدمة" refreshControl={<BrandRefreshControl refreshing={list.refreshing} onRefresh={() => void list.refresh()} />} data={items} keyExtractor={reviewKey} renderItem={renderReview} header={header} footer={footer}/>;
 }

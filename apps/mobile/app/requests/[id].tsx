@@ -13,7 +13,7 @@ import { createMobileOperationId } from '@/lib/operation-id';
 import { normalizeNumericInput } from '@/lib/normalize-numeric-input';
 import { ApiError } from '@/api/client';
 import { startConversationWithUser } from '@/features/messaging/messaging.api';
-import { formatSafeDate } from '@/lib/date-format';
+import { formatSafeDate, formatRelativeTime } from '@/lib/date-format';
 import { domainLabel } from '@/lib/status-labels';
 import { showToast } from '@/lib/toast';
 import { useAsyncResource } from '@/hooks/useAsyncResource';
@@ -204,6 +204,7 @@ export default function RequestDetailScreen() {
         <Text style={{ textAlign: 'right', lineHeight: 23, color: colors.ink }}>{item.description}</Text>
         {item.attachedImages?.length ? <MediaGallery images={item.attachedImages} title={`صور طلب ${item.title}`}/> : null}
         <Text tone="muted">المدينة: {item.city || 'غير محددة'}</Text>
+        {!owner && item.customer?.name ? <Text tone="muted">الناشر: {item.customer.name}</Text> : null}
         <Text tone="ink" strong>الميزانية: {item.budgetMin == null ? '—' : formatMoney(item.budgetMin)} – {item.budgetMax == null ? '—' : formatMoney(item.budgetMax)}</Text>
         <Text tone="muted" size={12}>تاريخ النشر: {formatSafeDate(item.createdAt, 'date', '—')}</Text>
         {item.expiresAt ? <>
@@ -217,13 +218,14 @@ export default function RequestDetailScreen() {
           <Text tone="ink" strong>{o.offerer?.sellerProfile?.displayName || o.offerer?.displayName || o.offerer?.name || 'مقدم العرض'}</Text>
           <Text tone="brand" strong size={18}>{formatMoney(o.price)}</Text>
           <Text tone="muted">{o.message || 'بدون رسالة'}</Text>
+          {o.createdAt ? <Text tone="muted" size={12}>{formatRelativeTime(o.createdAt)}</Text> : null}
           {o.status === 'PENDING' && item.status === 'OPEN' ? <PrimaryButton label="قبول العرض" onPress={() => accept(o.id)} busy={busy}/> : <Text tone="muted">الحالة: {domainLabel('offer', o.status, 'محدّثة')}</Text>}
         </SectionCard>)}
         {item.status === 'ACCEPTED' && acceptedContactId ? <PrimaryButton label="مراسلة الطرف المقبول" variant="secondary" onPress={() => void messageAcceptedParty()} busy={busy}/> : null}
         {item.status === 'OPEN' ? <PrimaryButton label="إلغاء الطلب" variant="danger" onPress={cancel} busy={busy}/> : null}
       </> : item.status === 'ACCEPTED' && acceptedContactId ? <PrimaryButton label="مراسلة الطرف المقبول" variant="secondary" onPress={() => void messageAcceptedParty()} busy={busy}/> : item.status === 'OPEN' ? <SectionCard>
         <Text tone="ink" strong size={17}>{myOffer ? 'عرضك على هذا الطلب' : 'تقديم عرض'}</Text>
-        {myOffer ? <Text tone="muted" size={12}>حالة عرضك: {domainLabel('offer', myOffer.status, myOffer.status === 'WITHDRAWN' ? 'مسحوب' : 'محدّثة')}</Text> : null}
+        {myOffer ? <Text tone="muted" size={12}>حالة عرضك: {domainLabel('offer', myOffer.status, myOffer.status === 'WITHDRAWN' ? 'مسحوب' : 'محدّثة')}{myOffer.createdAt ? ` · ${formatRelativeTime(myOffer.createdAt)}` : ''}</Text> : null}
         {offerEditable ? <>
           <Field label="السعر المقترح (شيكل)" value={price} onChangeText={setPrice} keyboardType="numeric" placeholder="0.00"/>
           <Field label="رسالة لصاحب الطلب (اختياري)" value={message} onChangeText={setMessage} multiline maxLength={1000} placeholder="وضح ما ستقدمه ومدة التنفيذ…"/>
