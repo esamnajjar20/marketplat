@@ -1,6 +1,6 @@
 import { useState } from 'react';
 
-import { Notice, PageShell, PrimaryButton } from '@/components/ui';
+import { ErrorState, Notice, PageShell, PrimaryButton } from '@/components/ui';
 import { fetchMyStore, type StoreSummary } from '@/features/commerce/commerce.api';
 import { saveStoreHours } from '@/features/commerce/store-management.api';
 import { useAuthActions, useAuthSession, useAuthUser } from '@/features/auth/AuthContext';
@@ -64,6 +64,8 @@ export default function StoreHoursScreen() {
         </>
       ) : loading ? (
         <Notice tone="muted">جارٍ تحميل ساعات العمل…</Notice>
+      ) : resource.error && !store ? (
+        <ErrorState title="تعذر تحميل ساعات العمل" description={resource.error} onAction={() => void resource.reload()} />
       ) : !store ? (
         <Notice>أنشئ متجرك أولًا.</Notice>
       ) : (
@@ -73,7 +75,7 @@ export default function StoreHoursScreen() {
           <PrimaryButton label="حفظ ساعات العمل" onPress={() => void save()} busy={busy} />
         </>
       )}
-      {error ? <Notice>{error}</Notice> : null}
+      {store && error ? <Notice>{error}</Notice> : null}
       {message ? <Notice tone="success">{message}</Notice> : null}
     </PageShell>
   );

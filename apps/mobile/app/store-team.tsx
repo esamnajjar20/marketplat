@@ -9,7 +9,7 @@ import { pushOnce } from '@/lib/navigation';
 import { useAuthSession, useAuthUser } from '@/features/auth/AuthContext';
 import { fetchMyStore } from '@/features/commerce/commerce.api';
 import { fetchMyActiveStoreMemberships, fetchStoreMembers, inviteStoreMember, removeStoreMember, updateStoreMemberRole, type StoreMember } from '@/features/commerce/store-management.api';
-import { Field, Notice, Badge, PageShell, PrimaryButton, SectionCard } from '@/components/ui';
+import { ErrorState, Field, Notice, Badge, PageShell, PrimaryButton, SectionCard } from '@/components/ui';
 import { AppIcon } from '@/components/Icons';
 import { AppImage } from '@/components/AppImage';
 import { fontSizes, spacing, fontWeights, radius } from '@/theme/tokens';
@@ -131,7 +131,8 @@ export default function StoreTeamScreen() {
   return <PageShell title="فريق المتجر">
     {!accessToken ? <><Notice>سجّل الدخول لعرض فريق المتجر.</Notice><PrimaryButton label="تسجيل الدخول" onPress={() => router.push('/login')} /></> : null}
     {accessToken && loading ? <Notice tone="muted">جارٍ تحميل أعضاء الفريق…</Notice> : null}
-    {accessToken && !loading && !storeId ? <SectionCard><Notice tone="muted">لا يوجد متجر تملكه أو عضوية متجر نشطة مرتبطة بحسابك.</Notice><PrimaryButton label="المتاجر التي أعمل بها" variant="secondary" onPress={() => router.push('/my-stores')} /><PrimaryButton label="إنشاء متجر" onPress={() => router.push('/my-store')} /></SectionCard> : null}
+    {accessToken && !loading && !storeId && !resource.error ? <SectionCard><Notice tone="muted">لا يوجد متجر تملكه أو عضوية متجر نشطة مرتبطة بحسابك.</Notice><PrimaryButton label="المتاجر التي أعمل بها" variant="secondary" onPress={() => router.push('/my-stores')} /><PrimaryButton label="إنشاء متجر" onPress={() => router.push('/my-store')} /></SectionCard> : null}
+    {accessToken && !loading && resource.error && !data ? <ErrorState title="تعذر تحميل فريق المتجر" description={resource.error} onAction={() => void reload()} /> : null}
     {accessToken && !loading && storeId ? <>
       <SectionCard>
         <Text tone="ink" strong size={17}>{storeName || 'فريق المتجر'}</Text>
@@ -162,6 +163,6 @@ export default function StoreTeamScreen() {
       {memberPage < memberTotalPages ? <PrimaryButton label={moreBusy ? 'جارٍ تحميل المزيد…' : 'تحميل المزيد من الأعضاء'} variant="secondary" busy={moreBusy} onPress={() => void loadMoreMembers()} /> : null}
       <Text tone="muted">عرض {items.length} من {data?.total ?? items.length} عضو</Text>
     </> : null}
-    {error ? <Notice>{error}</Notice> : null}
+    {(!resource.error || data) && error ? <Notice>{error}</Notice> : null}
   </PageShell>;
 }

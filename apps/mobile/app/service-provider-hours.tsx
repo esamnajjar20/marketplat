@@ -1,6 +1,6 @@
 import { useState } from 'react';
 
-import { Notice, PageShell, PrimaryButton } from '@/components/ui';
+import { ErrorState, Notice, PageShell, PrimaryButton } from '@/components/ui';
 import { useAuthActions, useAuthSession, useAuthUser } from '@/features/auth/AuthContext';
 import { WeeklyHoursEditor } from '@/features/hours/WeeklyHoursEditor';
 import { emptyWeeklyHours, normalizeWeeklyHours, validateWeeklyHours, type WeeklyHours } from '@/features/hours/weekly-hours';
@@ -64,6 +64,8 @@ export default function ServiceProviderHoursScreen() {
         </>
       ) : loading ? (
         <Notice tone="muted">جارٍ تحميل ساعات العمل…</Notice>
+      ) : resource.error && !resource.data ? (
+        <ErrorState title="تعذر تحميل ساعات العمل" description={resource.error} onAction={() => void resource.reload()} />
       ) : noProfile ? (
         <Notice>أنشئ ملف مقدم الخدمة أولًا من صفحة «ملف مقدم الخدمة» قبل ضبط ساعات العمل.</Notice>
       ) : (
@@ -73,7 +75,7 @@ export default function ServiceProviderHoursScreen() {
           <PrimaryButton label="حفظ ساعات العمل" onPress={() => void save()} busy={busy} />
         </>
       )}
-      {error ? <Notice>{error}</Notice> : null}
+      {resource.data && error ? <Notice>{error}</Notice> : null}
       {message ? <Notice tone="success">{message}</Notice> : null}
     </PageShell>
   );
