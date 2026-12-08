@@ -8,6 +8,7 @@ import { Avatar, Spinner, Notice, PageShell, PrimaryButton, SectionCard } from '
 import { confirmAlert } from '@/lib/confirm';
 
 import { pushOnce } from '@/lib/navigation';
+import { formatRelativeTime } from '@/lib/date-format';
 import { useAuthSession } from '@/features/auth/AuthContext';
 import { fetchBlockedUsers, unblockUser, type BlockedUserItem } from '@/features/account/social.api';
 import { spacing } from '@/theme/tokens';
@@ -103,6 +104,11 @@ export default function BlockedUsersScreen() {
                     <Text tone="ink" strong>
                       {person.name || 'مستخدم'}
                     </Text>
+                    {item.createdAt ? (
+                      <Text tone="muted" style={{ fontSize: 12 }}>
+                        حُظر {formatRelativeTime(item.createdAt)}
+                      </Text>
+                    ) : null}
                   </View>
                   <PrimaryButton
                     label={busyId === person.id ? '…' : 'إلغاء الحظر'}
