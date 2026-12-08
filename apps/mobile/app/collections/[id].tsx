@@ -63,7 +63,7 @@ export default function CollectionProductsScreen() {
           <Pressable accessibilityRole="button" onPress={() => pushOnce({ pathname: '/products/[id]', params: { id: item.id } })}>
             <SectionCard>
               {item.images?.[0] ? (
-                <AppImage uri={item.images[0]} style={{ width: '100%', height: 160, borderRadius: radius.control }} resizeMode="cover" />
+                <AppImage variant="list" uri={item.images[0]} style={{ width: '100%', height: 160, borderRadius: radius.control }} resizeMode="cover" />
               ) : (
                 <View style={{ width: '100%', height: 160, borderRadius: radius.control, backgroundColor: colors.brandSoft, alignItems: 'center', justifyContent: 'center' }}><AppIcon name="product" size={36} color={colors.brandOnSoft} /></View>
               )}

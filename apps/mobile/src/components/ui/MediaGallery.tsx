@@ -31,7 +31,7 @@ export function MediaGallery({ images, title }: {
     </Pressable>
     {validImages.length > 1 ? <View style={styles.counter}><Text style={styles.counterText}>{currentIndex + 1} / {validImages.length}</Text></View> : null}
     {validImages.length > 1 ? <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.thumbs}>
-      {validImages.map((uri, i) => <Pressable key={`${uri}-${i}`} accessibilityRole="button" accessibilityLabel={`الصورة ${i + 1}`} accessibilityState={{ selected: i === currentIndex }} onPress={() => setIndex(i)} style={[styles.thumbWrap, i === currentIndex && styles.thumbActive]}><AppImage uri={uri} style={styles.thumb} resizeMode="cover" onError={() => markFailed(uri)}/></Pressable>)}
+      {validImages.map((uri, i) => <Pressable key={`${uri}-${i}`} accessibilityRole="button" accessibilityLabel={`الصورة ${i + 1}`} accessibilityState={{ selected: i === currentIndex }} onPress={() => setIndex(i)} style={[styles.thumbWrap, i === currentIndex && styles.thumbActive]}><AppImage uri={uri} variant="list" style={styles.thumb} resizeMode="cover" onError={() => markFailed(uri)}/></Pressable>)}
     </ScrollView> : null}
     <Modal visible={fullscreen} animationType="fade" onRequestClose={() => setFullscreen(false)} onShow={() => fullList.current?.scrollToIndex({
         index: currentIndex, animated: false

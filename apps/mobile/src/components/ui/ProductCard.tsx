@@ -65,6 +65,7 @@ export function ProductCard({
       {image && failedUri !== image ? (
         <AppImage
           uri={image}
+          variant="list"
           style={grid ? styles.gridImage : styles.rowImage}
           resizeMode="cover"
           onError={() => setFailedUri(image)}

@@ -66,6 +66,7 @@ export function Avatar({
       {uri && !failed ? (
         <AppImage
           uri={uri}
+          variant="list"
           placeholderColor={colors.brandSoft}
           style={{ width: dimension, height: dimension }}
           onError={() => setFailed(true)}
