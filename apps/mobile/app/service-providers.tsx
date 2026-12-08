@@ -4,7 +4,7 @@ import { AccessiblePressable as Pressable } from '@/components/AccessiblePressab
 import { memo, useCallback, useState } from 'react';
 import { View } from 'react-native';
 import { BrandRefreshControl } from '@/components/ui/BrandRefreshControl';
-import { Spinner, Field, Notice, Badge, PageShell, PrimaryButton, SectionCard } from '@/components/ui';
+import { Spinner, Field, Notice, Badge, PageShell, PrimaryButton, SectionCard, SkeletonList } from '@/components/ui';
 import { AppIcon } from '@/components/Icons';
 import { AppImage } from '@/components/AppImage';
 
@@ -84,7 +84,7 @@ export default function ServiceProvidersScreen() {
           <View style={{ gap: spacing.md, marginBottom: spacing.sm }}>
             <Field label="تصفية حسب المدينة" value={city} onChangeText={setCity} placeholder="اسم المدينة" />
             <PrimaryButton label="تطبيق الفلتر" onPress={() => setAppliedCity(city.trim())} />
-            {loading && items.length === 0 ? <Spinner color={colors.brand} /> : null}
+            {loading && items.length > 0 ? <Spinner color={colors.brand} /> : null}
             {error && items.length === 0 ? (
               <>
                 <Notice>{error}</Notice>
@@ -97,7 +97,7 @@ export default function ServiceProvidersScreen() {
           </View>
         }
         ListEmptyComponent={
-          !loading && !error ? <Notice tone="muted">لا توجد ملفات مقدمي خدمات مطابقة.</Notice> : undefined
+          loading ? <SkeletonList count={4} /> : !error ? <Notice tone="muted">لا توجد ملفات مقدمي خدمات مطابقة.</Notice> : undefined
         }
         renderItem={renderItem}
         ItemSeparatorComponent={ListGapMd}

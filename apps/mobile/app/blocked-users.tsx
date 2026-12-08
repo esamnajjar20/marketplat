@@ -4,7 +4,7 @@ import { AppText as Text } from '@/components/ui/AppText';
 import { useCallback, useState } from 'react';
 import { View } from 'react-native';
 import { BrandRefreshControl } from '@/components/ui/BrandRefreshControl';
-import { Avatar, Spinner, Notice, PageShell, PrimaryButton, SectionCard } from '@/components/ui';
+import { Avatar, Spinner, Notice, PageShell, PrimaryButton, SectionCard, SkeletonList } from '@/components/ui';
 import { confirmAlert } from '@/lib/confirm';
 
 import { pushOnce } from '@/lib/navigation';
@@ -87,12 +87,12 @@ export default function BlockedUsersScreen() {
           contentContainerStyle={{ paddingBottom: spacing.x4l }}
           ListHeaderComponent={
             <View style={{ gap: spacing.md, marginBottom: spacing.sm }}>
-              {list.loading ? <Spinner color={colors.brand} /> : null}
+              {list.loading && items.length > 0 ? <Spinner color={colors.brand} /> : null}
               {error ? <Notice>{error}</Notice> : null}
             </View>
           }
           ListEmptyComponent={
-            !list.loading && !list.error ? <Notice tone="muted">لا يوجد مستخدمون محظورون حاليًا.</Notice> : undefined
+            list.loading && !list.error ? <SkeletonList count={3} /> : !list.error ? <Notice tone="muted">لا يوجد مستخدمون محظورون حاليًا.</Notice> : undefined
           }
           renderItem={({ item }) => {
             const person = item.blocked!;

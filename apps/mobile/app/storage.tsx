@@ -5,7 +5,7 @@ import { AppText as Text } from '@/components/ui/AppText';
 import { AccessiblePressable as Pressable } from '@/components/AccessiblePressable';
 import { useCallback, useState , useMemo} from 'react';
 import { StyleSheet, View } from 'react-native';
-import { Spinner, PageShell, Notice, PrimaryButton, SectionCard } from '@/components/ui';
+import { PageShell, Notice, PrimaryButton, SectionCard, SkeletonList } from '@/components/ui';
 import { confirmAlert } from '@/lib/confirm';
 import { router, useFocusEffect } from 'expo-router';
 import { useAuthUser } from '@/features/auth/AuthContext';
@@ -112,7 +112,7 @@ export default function StorageScreen() {
     <Text style={styles.intro}>إدارة البيانات المحلية في هذا الجهاز. الحجم هو عدد بايتات UTF-8 لنصوص JSON المخزنة، ويستثني فهارس SQLite ومساحة قاعدة البيانات الإضافية؛ لذلك هو تقدير لحجم المحتوى لا لحجم الملفات على القرص.</Text>
     <Notice tone="muted">قاعدة البيانات المحلية مشفرة باستخدام SQLCipher. أما الصور والوسائط المحفوظة كملفات داخل مساحة التطبيق الخاصة فلا تُشفّر بواسطة SQLCipher نفسه.</Notice>
     {error ? <Notice>{error}</Notice> : null}{message ? <Notice tone="success">{message}</Notice> : null}
-    {loading ? <SectionCard><Spinner color={colors.brand}/><Text style={styles.loading}>جارٍ قراءة التخزين…</Text></SectionCard> : error ? <SectionCard><Text style={styles.loading}>تعذر قراءة الإحصاءات؛ لم نعرض أرقامًا افتراضية حتى لا تبدو كأن التخزين فارغ.</Text><PrimaryButton label="إعادة المحاولة" variant="secondary" onPress={() => void refresh()} />{resetAvailable ? <><Notice tone="warning">تأكدنا من وجود قاعدة مشفرة دون مفتاحها. لا تستخدم إعادة الضبط إلا بعد فهم أن البيانات المشفرة الحالية لن تكون قابلة للاسترجاع.</Notice><PrimaryButton label="إعادة ضبط التخزين المحلي المشفر" variant="danger" busy={resetting} onPress={confirmResetLocalStorage} /></> : null}</SectionCard> : <>
+    {loading ? <SectionCard><SkeletonList message="جارٍ قراءة التخزين…" count={2}/></SectionCard> : error ? <SectionCard><Text style={styles.loading}>تعذر قراءة الإحصاءات؛ لم نعرض أرقامًا افتراضية حتى لا تبدو كأن التخزين فارغ.</Text><PrimaryButton label="إعادة المحاولة" variant="secondary" onPress={() => void refresh()} />{resetAvailable ? <><Notice tone="warning">تأكدنا من وجود قاعدة مشفرة دون مفتاحها. لا تستخدم إعادة الضبط إلا بعد فهم أن البيانات المشفرة الحالية لن تكون قابلة للاسترجاع.</Notice><PrimaryButton label="إعادة ضبط التخزين المحلي المشفر" variant="danger" busy={resetting} onPress={confirmResetLocalStorage} /></> : null}</SectionCard> : <>
       <SectionCard>
         <Text style={styles.sectionTitle}>الذاكرة المؤقتة العامة</Text>
         <StatRow label="عناصر مخزنة" value={String(cache.entries)} />

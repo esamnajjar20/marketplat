@@ -5,7 +5,7 @@ import { AccessiblePressable as Pressable } from '@/components/AccessiblePressab
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { TextInput, View } from 'react-native';
 import { BrandRefreshControl } from '@/components/ui/BrandRefreshControl';
-import { Spinner, Notice, PageShell, PrimaryButton, SectionCard } from '@/components/ui';
+import { Spinner, Notice, PageShell, PrimaryButton, SectionCard, SkeletonList } from '@/components/ui';
 import { confirmAlert } from '@/lib/confirm';
 
 import { pushOnce } from '@/lib/navigation';
@@ -157,13 +157,15 @@ export default function InstallmentsScreen() {
             </View>
             {message ? <Notice tone="success">{message}</Notice> : null}
             {error ? <Notice>{error}</Notice> : null}
-            {loading ? <Spinner color={colors.brand} /> : null}
+            {loading && visibleItems.length > 0 ? <Spinner color={colors.brand} /> : null}
           </View>
         }
         ListEmptyComponent={
-          !loading ? (
+          loading ? (
+            <SkeletonList count={4} />
+          ) : (
             <Notice tone="muted">لا توجد أقساط {kind === 'overdue' ? 'متأخرة' : 'قادمة'}.</Notice>
-          ) : undefined
+          )
         }
         renderItem={({ item }) => {
           const remaining = Math.max(0, Number(item.amount) - Number(item.paidAmount));
