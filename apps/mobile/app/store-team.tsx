@@ -146,7 +146,7 @@ export default function StoreTeamScreen() {
       </SectionCard>
       {items.length === 0 ? <Notice tone="muted">لا يوجد أعضاء آخرون في الفريق حاليًا.</Notice> : items.map((member) => <SectionCard key={member.id}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
-          {member.user?.avatarUrl ? <AppImage uri={member.user.avatarUrl} variant="list" style={{ width: 44, height: 44, borderRadius: radius.pill, backgroundColor: colors.border }} /> : <View style={{ width: 44, height: 44, borderRadius: radius.pill, backgroundColor: colors.brandSoft, alignItems: 'center', justifyContent: 'center' }}><AppIcon name="user" size={22} color={colors.brandOnSoft} /></View>}
+          {member.user?.avatarUrl ? <AppImage uri={member.user.avatarUrl} variant="list" style={{ width: 44, height: 44, borderRadius: radius.pill, backgroundColor: colors.border }} fallback={<View style={{ width: 44, height: 44, borderRadius: radius.pill, backgroundColor: colors.brandSoft, alignItems: 'center', justifyContent: 'center' }}><AppIcon name="user" size={22} color={colors.brandOnSoft} /></View>} /> : <View style={{ width: 44, height: 44, borderRadius: radius.pill, backgroundColor: colors.brandSoft, alignItems: 'center', justifyContent: 'center' }}><AppIcon name="user" size={22} color={colors.brandOnSoft} /></View>}
           <View style={{ flex: 1, gap: spacing.xs }}>
             <Text tone="ink" strong size={15}>{member.user?.name || member.user?.email || 'عضو فريق'}</Text>
             <Text tone="muted" size={12}>{member.user?.email || '—'}</Text>

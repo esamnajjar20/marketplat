@@ -348,7 +348,7 @@ export default function PublicProfileScreen() {
       {activeProfileTab === 'ads' ? <Text style={{ textAlign: 'right', fontWeight: fontWeights.bold, fontSize: fontSizes[18], color: colors.ink, marginTop: spacing.md, marginBottom: spacing.md }}>إعلانات المستخدم</Text> : null}
       {activeProfileTab === 'store' && storeDetails ? <SectionCard>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
-          {storeDetails.logoUrl ? <AppImage uri={storeDetails.logoUrl} style={{ width: 64, height: 64, borderRadius: 14 }}/> : <View style={{ width: 64, height: 64, borderRadius: 14, backgroundColor: colors.brandSoft, alignItems: 'center', justifyContent: 'center' }}><AppIcon name="store" size={28} color={colors.brandOnSoft} /></View>}
+          {storeDetails.logoUrl ? <AppImage uri={storeDetails.logoUrl} style={{ width: 64, height: 64, borderRadius: 14 }} fallback={<View style={{ width: 64, height: 64, borderRadius: 14, backgroundColor: colors.brandSoft, alignItems: 'center', justifyContent: 'center' }}><AppIcon name="store" size={28} color={colors.brandOnSoft} /></View>}/> : <View style={{ width: 64, height: 64, borderRadius: 14, backgroundColor: colors.brandSoft, alignItems: 'center', justifyContent: 'center' }}><AppIcon name="store" size={28} color={colors.brandOnSoft} /></View>}
           <View style={{ flex: 1, gap: spacing.xs }}><Text tone="ink" strong size={17}>{storeDetails.name}</Text><Text tone="muted">{storeDetails.city || 'متجر على MarketPlat'}</Text></View>
         </View>
         {storeDetails.description ? <Text>{storeDetails.description}</Text> : null}
@@ -358,7 +358,7 @@ export default function PublicProfileScreen() {
       {activeProfileTab === 'services' && serviceProvider ? <>
         <SectionCard>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
-            {serviceProvider.logoUrl ? <AppImage uri={serviceProvider.logoUrl} style={{ width: 64, height: 64, borderRadius: 32 }}/> : null}
+            {serviceProvider.logoUrl ? <AppImage uri={serviceProvider.logoUrl} style={{ width: 64, height: 64, borderRadius: 32 }} fallback={null}/> : null}
             <View style={{ flex: 1, gap: spacing.xs }}><Text tone="ink" strong size={17}>{serviceProvider.businessName}</Text><Text tone="muted">{serviceAvailabilityLabel(serviceProvider.availabilityStatus)}</Text></View>
           </View>
           {serviceProvider.description ? <Text>{serviceProvider.description}</Text> : null}
