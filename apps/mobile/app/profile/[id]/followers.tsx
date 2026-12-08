@@ -43,6 +43,7 @@ export default function FollowersScreen() {
         ListHeaderComponent={
           <View style={{ gap: spacing.md, marginBottom: spacing.sm }}>
             <ListStaleError list={list} />
+            {list.totalCount > 0 ? <Text tone="muted" size={12}>{list.totalCount} متابع</Text> : null}
           </View>
         }
         ListEmptyComponent={id ? <ListEmpty list={list} loadingMessage="جاري تحميل المتابعين…" errorTitle="تعذر تحميل المتابعين" emptyTitle="لا يوجد متابعون بعد" /> : undefined}
@@ -55,7 +56,7 @@ export default function FollowersScreen() {
                   <Avatar uri={person.avatarUrl} name={person.name} size="md" />
                   <View style={{ flex: 1 }}>
                     <Text tone="ink" strong size={15}>{person.name || 'مستخدم'}</Text>
-                    <Text tone="muted">{person.city || ''}</Text>
+                    {person.city ? <Text tone="muted">{person.city}</Text> : null}
                   </View>
                   <Text style={{ color: colors.brand }}>عرض ←</Text>
                 </View>
