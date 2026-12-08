@@ -37,7 +37,8 @@ export default function EditProductPage({ params }: Props) {
   const { data: product, isLoading, isError } = useProduct(id);
   const { data: mine, isLoading: isLoadingMine } = useMyProducts({ limit: 100 });
 
-  const isOwner = !!product && !!mine && mine.items.some((p) => p.id === product.id);
+  const ownEntry = product && mine ? mine.items.find((p) => p.id === product.id) : undefined;
+  const isOwner = !!ownEntry;
   const isLoadingOwnership = isLoading || isLoadingMine;
   const isRedirecting = useOwnershipGuard({
     isLoading: isLoadingOwnership,
@@ -56,7 +57,8 @@ export default function EditProductPage({ params }: Props) {
     // renders CreateFormLayout's form+preview split at lg+.
     <div className="container mx-auto px-4 py-6 max-w-5xl">
       <EditPageHeader backTo={ROUTES.myStoreProducts} backLabel="المنتجات" title="تعديل المنتج" />
-      <ProductForm mode="edit" product={product} />
+      {/* The public product read no longer carries costPrice; take it from the owner's own list entry. */}
+      <ProductForm mode="edit" product={{ ...product, costPrice: ownEntry?.costPrice ?? null }} />
     </div>
   );
 }

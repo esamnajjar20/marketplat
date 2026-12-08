@@ -81,6 +81,11 @@ export async function fetchProducts(options: { page?: number; limit?: number; se
   const response = await apiRequest<Envelope<ProductSummary[]>>(`/api/v1/products?${params}`, { signal: options.signal });
   return pageFrom(response, 'تعذر تحميل المنتجات.', page);
 }
+/** Owner read of one product, including private fields (costPrice). */
+export async function fetchMyProduct(token: string, id: string) {
+  return dataOf(await apiRequest<Envelope<ProductSummary>>(`/api/v1/products/${encodeURIComponent(id)}/owner`, { token }), 'تعذر تحميل تفاصيل المنتج.');
+}
+
 export async function fetchProduct(id: string) {
   const path = `/api/v1/products/${encodeURIComponent(id)}`;
   try {
