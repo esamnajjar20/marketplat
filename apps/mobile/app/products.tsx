@@ -42,6 +42,7 @@ const ProductRow = memo(function ProductRow({ item, onOpen }: { item: ProductSum
     effectivePrice: item.effectivePrice,
     images: item.images,
     category: item.category,
+    availability: item.availability,
   }), [item]);
   const handlePress = useCallback(() => onOpen(item.id), [item.id, onOpen]);
   return <ProductCard product={product} layout="row" onPress={handlePress} />;
