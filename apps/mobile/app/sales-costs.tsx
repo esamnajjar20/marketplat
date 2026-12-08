@@ -6,7 +6,7 @@ import { AccessiblePressable as Pressable } from '@/components/AccessiblePressab
 import { useAuthActions, useAuthSession, useAuthStatus, useAuthUser } from '@/features/auth/AuthContext';
 import { fetchSalesCostProducts, fetchSalesCostSettings, updateSalesCostSettings, updateSalesProductCost, type SalesCostProduct } from '@/features/sales/sales-extra.api';
 import { formatMoney } from '@/lib/formatters';
-import { AppHeader, EmptyState, ErrorState, LoadingState, PrimaryButton, SectionCard } from '@/components/ui';
+import { AppHeader, EmptyState, ErrorState, LoadingState, PrimaryButton, SearchBar, SectionCard } from '@/components/ui';
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
 import { BrandRefreshControl } from '@/components/ui/BrandRefreshControl';
@@ -266,7 +266,7 @@ export default function SalesCostsScreen() {
           </View>
         </SectionCard>
         {loading ? <LoadingState message="جاري تحميل تكاليف المنتجات…" /> : error && !settingsLoaded ? <ErrorState title="تعذر تحميل التكاليف" description={error} onAction={() => void load()} /> : !enabled ? <EmptyState title="التكلفة الحقيقية متوقفة" description="لن تُعرض تكاليف المنتجات أو الأرباح حتى تعيد تفعيل الميزة." actionLabel="تفعيل الميزة" onAction={() => void toggle(true)} /> : <>
-          <View style={styles.searchWrap}><TextInput accessibilityLabel="ابحث عن منتج أو متجر" value={query} onChangeText={setQuery} placeholder="ابحث عن منتج أو متجر" maxLength={100} placeholderTextColor={colors.muted} style={styles.search} returnKeyType="search" /></View>
+          <SearchBar value={query} onChangeText={(value) => setQuery(value.slice(0, 100))} onSubmit={() => undefined} placeholder="ابحث عن منتج أو متجر" accessibilityLabel="ابحث عن منتج أو متجر" />
           {error ? <ErrorState title="تعذر تنفيذ العملية" description={error} onAction={() => setActionError('')} /> : null}
           {searchLoading ? <Text style={styles.meta}>جارٍ البحث…</Text> : null}
           {products.length === 0 && !searchLoading ? <EmptyState title="لا توجد منتجات مطابقة" description="أضف منتجات إلى متجرك أو غيّر عبارة البحث." actionLabel="إدارة المنتجات" onAction={() => pushOnce('/my-products')} /> : null}
@@ -282,6 +282,5 @@ export default function SalesCostsScreen() {
 const createStyles = (colors: ColorPalette) => StyleSheet.create({ content: { padding: spacing.lg, paddingBottom: spacing.x4l }, listHeader: { gap: spacing.md, marginBottom: spacing.md },
   heading: { color: colors.ink, fontSize: fontSizes[17], fontWeight: fontWeights.bold, textAlign: 'right' }, description: { color: colors.muted, fontSize: fontSizes[13], lineHeight: 21, textAlign: 'right' },
   toggleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: spacing.sm }, toggleLabel: { color: colors.ink, fontWeight: fontWeights.bold }, toggle: { minWidth: 78, minHeight: sizes.touchTarget, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center', paddingHorizontal: spacing.md }, toggleOn: { backgroundColor: colors.brandSoft, borderColor: colors.brand }, toggleText: { color: colors.muted, fontWeight: fontWeights.bold }, toggleTextOn: { color: colors.brand },
-  searchWrap: { backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1, borderRadius: radius.md, paddingHorizontal: spacing.md }, search: { minHeight: 46, color: colors.ink, textAlign: 'right' },
   productCard: { flexDirection: 'row', gap: spacing.md, padding: spacing.md, backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1, borderRadius: radius.lg }, image: { width: 76, height: 82, borderRadius: radius.md, backgroundColor: colors.border }, imagePlaceholder: { width: 76, height: 82, borderRadius: radius.md, backgroundColor: colors.brandSoft }, productBody: { flex: 1, gap: spacing.xs, alignItems: 'flex-start' }, productName: { color: colors.ink, fontSize: fontSizes[14], fontWeight: fontWeights.bold, textAlign: 'right' }, meta: { color: colors.muted, fontSize: fontSizes[11], textAlign: 'right' }, editRow: { width: '100%', flexDirection: 'row', alignItems: 'center', gap: spacing.sm }, costInput: { flex: 1, minHeight: sizes.inputHeight, borderWidth: 1, borderColor: colors.controlBorder, borderRadius: radius.input, paddingHorizontal: spacing.sm, color: colors.ink, textAlign: 'left' },
 });
