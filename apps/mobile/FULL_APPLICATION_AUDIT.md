@@ -16,7 +16,7 @@ Source: expo-router file routes under apps/mobile/app. Columns "components" and 
 |---|---|---|---|---|---|---|---|
 | 1 | `/account` | `app/account.tsx` | 463 | auth | loading, error | VISUALLY_INSPECTED | mock auth (fake session; list/profile endpoints return empty or fail); browser load + screenshot, no console errors; empty states only, real data states NOT seen. tiles and stat placeholders render; stats show "—" and a warning banner because API calls fail under mock. Not VERIFIED |
 | 2 | `/activity` | `app/activity.tsx` | 160 | auth | loading, error, empty | NOT_STARTED |  |
-| 3 | `/ad-editor` | `app/ad-editor.tsx` | 535 | auth | loading, error, empty | NOT_STARTED |  |
+| 3 | `/ad-editor` | `app/ad-editor.tsx` | 535 | auth | loading, error, empty | INTERACTION_TESTED | mock auth, writes aborted (0 sent): create mode renders; tapping publish with no image shows specific "أضف صورة واحدة على الأقل للإعلان." next to the button; other field errors come from the shared schema, only the image-first case was exercised. "أخرى" category now last. A "could not save draft on device" notice shows (web storage stub, harness). Publishing and image picking not tested (write / BLOCKED native). Not VERIFIED |
 | 4 | `/add` | `app/add.tsx` | 114 | auth | error | NOT_STARTED |  |
 | 5 | `/ads` | `app/ads.tsx` | 253 | public? | loading, error, empty | FIXED | browser: status chip "مستعمل" filter -> 0 results + EmptyState; filter panel opens with categories; counter plural fixed; "أخرى" category now last (otherLast in categories.api). Code not read in full. Pagination/detail not exercised. Not VERIFIED |
 | 6 | `/ads/[id]` | `app/ads/[id].tsx` | 432 | auth | loading, error, empty | INTERACTION_TESTED | browser: real ad opens, content/scroll bottom ok, no errors. Seller message/report/save flows not exercised (need login). Code not read. Not VERIFIED |
@@ -243,3 +243,6 @@ Listed for the code phase; none inspected yet.
 
 ## Batch 10
 - product-editor validation toasts made specific.
+
+## Batch 11
+- /ad-editor checked; no defect confirmed. Generic-message grep: my-store and store-settings list all rules in one message (informative, left as is).
