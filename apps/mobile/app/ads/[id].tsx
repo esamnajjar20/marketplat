@@ -13,6 +13,7 @@ import { enqueueFavoriteState, listPendingFavoriteStates, readFavoriteAdIds, upd
 import { setFavoriteAdState } from '@/features/ads/favorites.api';
 import { ApiError } from '@/api/client';
 import { fetchAdDetail, getCachedAdDetail, type AdDetail } from '@/features/ads/ads.api';
+import { recordRecentlyViewedAd } from '@/features/ads/recently-viewed';
 import { startConversationFromAd } from '@/features/messaging/messaging.api';
 import { ShareButton } from '@/components/ui/ShareButton';
 import { AppIcon, type GlyphName } from '@/components/Icons';
@@ -113,6 +114,11 @@ export default function AdDetailScreen() {
     void load();
     return () => { loadSequence.current += 1; };
   }, [load]);
+
+  // تسجيل الإعلان في سجل «شوهد مؤخرًا» لقسم «واصل التصفح» في الرئيسية.
+  useEffect(() => {
+    if (ad) void recordRecentlyViewedAd(ad);
+  }, [ad]);
 
   useEffect(() => {
     let active = true;
