@@ -86,7 +86,7 @@ export const MAIN_TABS: ReadonlyArray<{
     '/storage', '/saved-offline', '/seller-orders', '/customers', '/debts', '/installments', '/sales-costs', '/sales-insights', '/appointments',
     '/service-requests', '/service-provider-profile', '/service-provider-analytics',
     '/service-provider-hours', '/service-reviews', '/store-collections',
-    '/store-hours', '/store-invites', '/store-promotions', '/store-team', '/store/', '/my-reports',
+    '/store-hours', '/store-invites', '/store-promotions', '/store-team', '/store-settings', '/store/', '/my-reports',
     '/my-offers', '/my-sales', '/my-products', '/my-services', '/my-requests', '/my-stores',
   ] },
 ];
@@ -163,7 +163,7 @@ const AUTH_ONLY_EXACT = new Set([
   '/my-store-analytics', '/service-requests', '/offline-queue', '/saved-payments',
   '/followed-stores', '/storage', '/settings', '/activity', '/delete-account',
   '/service-provider-profile', '/service-provider-analytics', '/service-provider-hours',
-  '/store-collections', '/store-hours', '/store-invites', '/store-promotions', '/store-team',
+  '/store-collections', '/store-hours', '/store-invites', '/store-promotions', '/store-team', '/store-settings',
   '/order-checkout', '/order-confirmation', '/appointment-create', '/request-create',
   '/sale-create', '/story-create', '/ad-editor', '/product-editor', '/service-editor',
   '/service-images', '/report',
