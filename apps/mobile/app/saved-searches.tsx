@@ -14,7 +14,7 @@ import {
   fetchSavedSearches,
   type SavedSearch,
 } from '@/features/account/saved-searches.api';
-import { ErrorState, Field, Notice, PageShell, PrimaryButton, SectionCard } from '@/components/ui';
+import { Chip, ErrorState, Field, Notice, PageShell, PrimaryButton, SectionCard } from '@/components/ui';
 import { spacing, fontWeights, radius } from '@/theme/tokens';
 import { confirmAlert } from '@/lib/confirm';
 import { normalizeNumericInput } from '@/lib/normalize-numeric-input';
@@ -240,9 +240,7 @@ export default function SavedSearchesScreen() {
                       <Text tone="muted" strong>حالة الإعلان</Text>
                       <View style={{ flexDirection: 'row', gap: spacing.sm, flexWrap: 'wrap' }}>
                         {([['', 'الكل'], ['NEW', 'جديد'], ['USED', 'مستعمل'], ['REFURBISHED', 'مجدد']] as const).map(([value, title]) => (
-                          <Pressable key={value || 'all'} accessibilityRole="button" accessibilityState={{ selected: condition === value }} onPress={() => setCondition(value)} style={{ minHeight: 40, justifyContent: 'center', paddingHorizontal: spacing.md, borderRadius: radius.pill, borderWidth: 1, borderColor: condition === value ? colors.brand : colors.border, backgroundColor: condition === value ? colors.brandSoft : colors.surface }}>
-                            <Text tone={condition === value ? 'brand' : 'ink'} strong>{title}</Text>
-                          </Pressable>
+                          <Chip key={value || 'all'} label={title} selected={condition === value} onPress={() => setCondition(value)} />
                         ))}
                       </View>
                     </View>
