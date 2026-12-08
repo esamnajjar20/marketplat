@@ -11,6 +11,7 @@ import { AppIcon } from '@/components/Icons';
 import { PageList } from '@/components/ui/PageList';
 import { spacing, radius } from '@/theme/tokens';
 import { roleLabel, statusLabel } from '@/lib/status-labels';
+import { formatRelativeTime } from '@/lib/date-format';
 import { useAsyncResource } from '@/hooks/useAsyncResource';
 
 const EMPTY_STORES: StoreMembership[] = [];
@@ -20,7 +21,7 @@ const MyStoreRow = memo(function MyStoreRow({ item }: { item: StoreMembership })
   return <SectionCard>
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
       {item.store.logoUrl ? <AppImage uri={item.store.logoUrl} variant="list" style={{ width: 52, height: 52, borderRadius: radius.control, backgroundColor: colors.border }} /> : <View style={{ width: 52, height: 52, borderRadius: radius.control, backgroundColor: colors.brandSoft, alignItems: 'center', justifyContent: 'center' }}><AppIcon name="store" size={24} color={colors.brandOnSoft} /></View>}
-      <View style={{ flex: 1, gap: spacing.xs }}><Text tone="ink" strong size={16}>{item.store.name}</Text><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs }}><Badge label={roleLabel(item.role)} tone="brand" /><Badge label={statusLabel(item.store.status)} tone={item.store.status === 'ACTIVE' ? 'success' : 'muted'} /></View>{item.store.city ? <Text tone="muted" size={12}>{item.store.city}</Text> : null}</View>
+      <View style={{ flex: 1, gap: spacing.xs }}><Text tone="ink" strong size={16}>{item.store.name}</Text><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs }}><Badge label={roleLabel(item.role)} tone="brand" /><Badge label={statusLabel(item.store.status)} tone={item.store.status === 'ACTIVE' ? 'success' : 'muted'} /></View>{item.store.city ? <Text tone="muted" size={12}>{item.store.city}</Text> : null}{item.acceptedAt ? <Text tone="muted" size={12}>انضممت {formatRelativeTime(item.acceptedAt)}</Text> : null}</View>
     </View>
     <PrimaryButton label="فتح صفحة المتجر" variant="secondary" onPress={() => router.push(`/stores/${encodeURIComponent(item.store.id)}`)} />
     {item.role === 'MANAGER' || item.role === 'EDITOR' ? <PrimaryButton label="إدارة المنتجات" onPress={() => router.push({ pathname: '/my-products', params: { storeId: item.store.id } })} /> : null}
