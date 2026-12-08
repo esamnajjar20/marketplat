@@ -179,7 +179,7 @@ const HIDDEN_TAB_PREFIXES = [
   '/ads/', '/products/', '/stores/', '/services/', '/requests/', '/stories/', '/orders/',
   '/sales/', '/profile/', '/service-providers/', '/report/', '/collections/', '/categories/',
   '/ad-editor', '/product-editor', '/service-editor', '/sale-create', '/request-create',
-  '/story-create', '/appointment-create', '/order-checkout', '/service-images', '/store/',
+  '/story-create', '/appointment-create', '/order-checkout', '/order-confirmation', '/service-images', '/store/',
   '/service-requests/', '/appointments/', '/my-sales/', '/my-requests/', '/my-offers/',
 ];
 

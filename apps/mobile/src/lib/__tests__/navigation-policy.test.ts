@@ -166,5 +166,6 @@ describe('central navigation policy', () => {
   it('normalizes query strings and trailing slashes before applying route rules', () => {
     expect(getRouteAccess('/messages/thread-1/?from=push')).toBe('authenticated');
     expect(shouldHideBottomNavigation('/products/123?source=feed')).toBe(true);
+    expect(shouldHideBottomNavigation('/order-confirmation?orderId=o-1&status=created')).toBe(true);
   });
 });
