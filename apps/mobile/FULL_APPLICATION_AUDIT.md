@@ -76,8 +76,8 @@ Source: expo-router file routes under apps/mobile/app. Columns "components" and 
 | 60 | `/sale-create` | `app/sale-create.tsx` | 337 | auth | error, empty | INTERACTION_TESTED | mock auth + every non-GET request aborted (0 writes attempted); tapping save with empty form shows "أدخل اسم السلعة وكمية صحيحة وسعر وحدة صالحًا." and sends nothing; successful sale NOT tested (write). Not VERIFIED |
 | 61 | `/sales-costs` | `app/sales-costs.tsx` | 287 | auth | loading, error, empty | NOT_STARTED |  |
 | 62 | `/sales-insights` | `app/sales-insights.tsx` | 238 | auth | loading, error, empty | NOT_STARTED |  |
-| 63 | `/sales/[id]` | `app/sales/[id].tsx` | 234 | auth | loading, error | NOT_STARTED |  |
-| 64 | `/sales/[id]/receipt` | `app/sales/[id]/receipt.tsx` | 93 | auth | loading, error | NOT_STARTED |  |
+| 63 | `/sales/[id]` | `app/sales/[id].tsx` | 234 | auth | loading, error | INTERACTION_TESTED | mock auth + MOCK sale detail, all non-GET aborted (0 writes): renders summary, items, payments, installments, actions; unknown id shows a raw JS message only because the harness mock returned an empty receipt (real 404 rejects both calls, so likely not reachable; code-only reasoning, not verified). No fix. |
+| 64 | `/sales/[id]/receipt` | `app/sales/[id]/receipt.tsx` | 93 | auth | loading, error | VISUALLY_INSPECTED | mock auth + mock receipt, 0 writes: renders invoice, totals, text-share-only notice. Share action not tapped (native sheet). No defect found. |
 | 65 | `/saved-offline` | `app/saved-offline.tsx` | 75 | public? | loading, error, empty | NOT_STARTED |  |
 | 66 | `/saved-payments` | `app/saved-payments.tsx` | 207 | auth | loading, error, empty | NOT_STARTED |  |
 | 67 | `/saved-searches` | `app/saved-searches.tsx` | 295 | auth | loading, error, empty | INTERACTION_TESTED | mock auth + every non-GET request aborted (0 writes attempted); empty Save shows "أدخل اسمًا للبحث." (earlier suspicion was a truncated-text artifact of mine; retracted). Code note: action errors are hidden when the list load failed (code-only suspicion, not reproduced, no change made). Not VERIFIED |
