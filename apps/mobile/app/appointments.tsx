@@ -9,6 +9,7 @@ import { pushOnce } from '@/lib/navigation';
 import { useAuthActions, useAuthSession, useAuthStatus, useAuthUser } from '@/features/auth/AuthContext';
 import { fetchMyAppointments, updateAppointmentStatus, type AppointmentRow } from '@/features/appointments/appointments.api';
 import { fetchMyServiceProvider } from '@/features/services/providers.api';
+import { ApiError } from '@/api/client';
 import { spacing } from '@/theme/tokens';
 import { formatDate } from '@/lib/formatters';
 import { usePaginatedList } from '@/hooks/usePaginatedList';
@@ -55,7 +56,10 @@ export default function AppointmentsScreen() {
       .catch((cause) => {
         if (active) {
           setProviderId(null);
-          setProviderError(cause instanceof Error ? cause.message : 'تعذر تحميل ملف مقدم الخدمة.');
+          const notAProvider = cause instanceof ApiError && (cause.code === 'SELLER_NOT_FOUND' || cause.code === 'SERVICE_PROVIDER_NOT_FOUND');
+          if (!notAProvider) {
+            setProviderError(cause instanceof Error ? cause.message : 'تعذر تحميل ملف مقدم الخدمة.');
+          }
         }
       })
       .finally(() => { if (active) setProviderLoading(false); });
