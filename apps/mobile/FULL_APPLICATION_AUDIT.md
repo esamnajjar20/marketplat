@@ -59,7 +59,7 @@ Source: expo-router file routes under apps/mobile/app. Columns "components" and 
 | 43 | `/orders` | `app/orders.tsx` | 192 | auth | loading, error, empty | VISUALLY_INSPECTED | mock auth (fake session; list/profile endpoints return empty or fail); browser load + screenshot, no console errors; empty states only, real data states NOT seen. empty state. Not VERIFIED |
 | 44 | `/orders/[id]` | `app/orders/[id].tsx` | 288 | auth | loading, error | NOT_STARTED |  |
 | 45 | `/product-categories` | `app/product-categories.tsx` | 38 | public? | loading, error, empty | NOT_STARTED |  |
-| 46 | `/product-editor` | `app/product-editor.tsx` | 371 | auth | loading, error, empty | INTERACTION_TESTED | mock auth + every non-GET request aborted (0 writes attempted); form renders; tapping create with empty form shows toast "تعذر تحميل خصائص المتجر" and a session notice; field-level validation not observable under mock. Image picking BLOCKED (native). Not VERIFIED |
+| 46 | `/product-editor` | `app/product-editor.tsx` | 371 | auth | loading, error, empty | FIXED | read-only mock + all writes aborted: edit mode (?id=pm-0) prefills name/description/price/stock correctly. Defect: saving with short name/description/missing category showed a generic "review price, discount, wholesale..." toast that never mentioned the real problem. Fix: specific toasts for name, description, category, price (browser retest: name and description cases; category/price cases code-only). Create mode, image picking BLOCKED (native), actual save NOT tested (write). type-check, lint 0 errors, no vitest covers it. Not VERIFIED |
 | 47 | `/products` | `app/products.tsx` | 284 | auth | loading, error, empty | FIXED | code read in full (app/products.tsx); issue: result counter ungrammatical; fixed batch 1 (resultCountLabel), vitest 428 pass, tsc clean, browser retest of /search only. Open: city/price need Apply but category/sort apply instantly (gated decision, untouched). Not VERIFIED: no regression run on /products counter states 0/1/3+ |
 | 48 | `/products/[id]` | `app/products/[id].tsx` | 270 | auth | loading, error, empty | FIXED | browser: real product opens, content+scroll bottom, no console/API errors; empty "من المتجر نفسه" and empty "قد يعجبك" cards now hidden. Logged-out state only; order/message/report flows and WhatsApp/call (plan item 2) NOT tested/built. Code not read in full. Not VERIFIED |
 | 49 | `/profile` | `app/profile.tsx` | 174 | auth | loading, error | FIXED | with loaded profile (mock) in browser: name of 1 char -> red field + message under the name and a banner at the page bottom, nothing sent; error clears on typing (REGRESSION-style retest of the earlier fix, not a full regression). Avatar upload BLOCKED (native). type-check, lint (0 errors), vitest related: no test files cover it. Not VERIFIED |
@@ -240,3 +240,6 @@ Listed for the code phase; none inspected yet.
 ## Batch 9
 - Seller mock (MOCK_SELLER, outside repo). Profile name error placed under the field plus page banner.
 - Local checks per Esam rule: type-check, lint, vitest related. No CI use.
+
+## Batch 10
+- product-editor validation toasts made specific.
