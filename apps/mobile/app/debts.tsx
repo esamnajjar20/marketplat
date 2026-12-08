@@ -105,7 +105,7 @@ export default function DebtsScreen() {
                     ['إجمالي المستحق', money(visibleSummary.totalDue)],
                     ['متأخر', money(visibleSummary.overdueDue)],
                     ['مستحق اليوم', money(visibleSummary.dueToday)],
-                    ['عدد المبيعات المدينة', String(visibleSummary.debtorCount)],
+                    ['عدد المبيعات المدينة', visibleSummary.debtorCount == null ? 'غير متاح' : String(visibleSummary.debtorCount)],
                   ] as const
                 ).map(([l, v]) => (
                   <SectionCard key={l}>
