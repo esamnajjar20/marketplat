@@ -107,7 +107,7 @@ export default function MyServicesScreen() {
                 {item.images?.[0]
                   ? <AppImage variant="list" uri={item.images[0]} style={{ width: 72, height: 72, borderRadius: radius.md }} />
                   : <View style={{ width: 72, height: 72, borderRadius: radius.md, backgroundColor: colors.brandSoft, alignItems: 'center', justifyContent: 'center' }}><AppIcon name="service" size={26} color={colors.brandOnSoft} /></View>}
-                <View style={{ flex: 1, gap: 2 }}>
+                <View style={{ flex: 1, gap: spacing.xxs }}>
                   <Text tone="ink" strong size={16}>{item.title}</Text>
                   <Text tone="muted">{item.category?.nameAr || item.category?.name || 'بدون تصنيف'}{item.createdAt ? ` · ${formatRelativeTime(item.createdAt)}` : ''}</Text>
                   <Text tone="brand" strong>{item.pricingType === 'NEGOTIABLE' ? 'السعر قابل للتفاوض' : formatMoney(item.price)}</Text>

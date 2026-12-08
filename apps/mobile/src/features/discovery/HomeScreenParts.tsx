@@ -685,7 +685,7 @@ export const createThemeStyles = (colors: ColorPalette) => StyleSheet.create({
   // واصل التصفح (شوهد مؤخرًا)
   recentBlock: { gap: spacing.sm, marginTop: spacing.md },
   recentRow: { gap: spacing.md, paddingHorizontal: 2, paddingVertical: spacing.xs },
-  recentCard: { width: 132, gap: 4 },
+  recentCard: { width: 132, gap: spacing.xs },
   recentImage: { width: 132, height: 96, borderRadius: radius.md, backgroundColor: colors.surface },
   recentImageFallback: { backgroundColor: colors.brandSoft, alignItems: 'center', justifyContent: 'center' },
   recentTitle: { color: colors.ink, fontSize: fontSizes[12], fontWeight: fontWeights.medium, lineHeight: 17 },

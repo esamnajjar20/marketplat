@@ -35,7 +35,7 @@ const ServiceRow = memo(function ServiceRow({ s }: { s: ServiceListing }) {
     const onPress = useCallback(() => router.push({ pathname: '/services/[id]', params: { id: s.id } }), [s.id]);
     return <Pressable accessibilityRole="link" onPress={onPress}><SectionCard><View style={{ flexDirection: 'row', gap: spacing.md }}>
       {s.images?.[0] ? <AppImage uri={s.images[0]} variant="list" style={{ width: 56, height: 56, borderRadius: radius.md }} fallback={<View style={{ width: 56, height: 56, borderRadius: radius.md, backgroundColor: colors.brandSoft, alignItems: 'center', justifyContent: 'center' }}><AppIcon name="service" size={24} color={colors.brandOnSoft} /></View>} /> : <View style={{ width: 56, height: 56, borderRadius: radius.md, backgroundColor: colors.brandSoft, alignItems: 'center', justifyContent: 'center' }}><AppIcon name="service" size={24} color={colors.brandOnSoft} /></View>}
-      <View style={{ flex: 1, gap: 2 }}>
+      <View style={{ flex: 1, gap: spacing.xxs }}>
         <Text tone="ink" strong size={16}>{s.title}</Text>
         <Text tone="muted" numberOfLines={2}>{s.description}</Text>
         <Text tone="brand" strong>{price(s.price, s.pricingType)}</Text>

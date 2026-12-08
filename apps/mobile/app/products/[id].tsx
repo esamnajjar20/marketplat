@@ -257,7 +257,7 @@ const createThemeStyles = (colors: ColorPalette) => StyleSheet.create({
   meta: { ...typography.caption, color: colors.muted, textAlign: 'right' },
   storeRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   storeLogo: { width: 52, height: 52, borderRadius: 26, backgroundColor: colors.brandSoft, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
-  storeInfo: { flex: 1, gap: 2 },
+  storeInfo: { flex: 1, gap: spacing.xxs },
   storeName: { color: colors.ink, ...typography.bodyStrong, textAlign: 'right' },
   ratingLine: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
   pills: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },

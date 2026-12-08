@@ -77,7 +77,7 @@ function ExploreTrendingStrip() {
               accessibilityRole="button"
               accessibilityLabel={`${KIND_LABEL[kind]}: ${title}`}
               onPress={() => pushOnce(`${KIND_ROUTE[kind]}/${encodeURIComponent(item.id)}`)}
-              style={({ pressed }) => ({ width: 132, gap: 4, opacity: pressed ? 0.85 : 1 })}
+              style={({ pressed }) => ({ width: 132, gap: spacing.xs, opacity: pressed ? 0.85 : 1 })}
             >
               {imageUri ? (
                 <AppImage

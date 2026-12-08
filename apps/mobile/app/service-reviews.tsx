@@ -19,7 +19,7 @@ const renderReview = ({ item }: { item: ServiceReview }) => (
   <SectionCard>
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
       <Avatar uri={item.reviewer?.avatarUrl} name={item.reviewer?.name || item.rater?.name || 'عميل'} size="md" />
-      <View style={{ flex: 1, alignItems: 'flex-start', gap: 2 }}>
+      <View style={{ flex: 1, alignItems: 'flex-start', gap: spacing.xxs }}>
         <Text tone="ink" strong>{item.reviewer?.name || item.rater?.name || 'عميل'}</Text>
         <RatingStars score={item.score} size={14} />
       </View>

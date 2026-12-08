@@ -236,7 +236,7 @@ const createThemeStyles = (colors: ColorPalette) => StyleSheet.create({
   providerRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   providerAvatar: { width: 52, height: 52, borderRadius: 26, backgroundColor: colors.brandSoft, alignItems: 'center', justifyContent: 'center' },
   providerAvatarText: { color: colors.brandDark, fontSize: fontSizes[20], fontWeight: fontWeights.bold },
-  providerInfo: { flex: 1, gap: 2 },
+  providerInfo: { flex: 1, gap: spacing.xxs },
   providerName: { color: colors.ink, ...typography.bodyStrong, textAlign: 'right' },
   reviewsLink: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
   reviewsLinkText: { color: colors.brand, ...typography.bodyStrong, textAlign: 'right' },

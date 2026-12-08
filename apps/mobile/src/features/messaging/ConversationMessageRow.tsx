@@ -340,7 +340,7 @@ function createStyles(colors: import('@/theme/tokens').ColorPalette) {
     paddingHorizontal: spacing.sm,
     paddingVertical: spacing.xs,
     backgroundColor: messageOverlays.quoteTintDark,
-    gap: 2,
+    gap: spacing.xxs,
   },
   replyPreviewMine: { borderStartColor: colors.onBrand },
   // Image-only bubbles are transparent, so the quote needs its own surface.
@@ -371,7 +371,7 @@ function createStyles(colors: import('@/theme/tokens').ColorPalette) {
   imageOnlyMetadata: {
     alignSelf: 'flex-end',
     paddingHorizontal: spacing.sm,
-    paddingVertical: 2,
+    paddingVertical: spacing.xxs,
     marginTop: spacing.xxs,
     borderRadius: radius.pill,
     backgroundColor: colors.surface,
@@ -437,7 +437,7 @@ function createStyles(colors: import('@/theme/tokens').ColorPalette) {
   audioLabelRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
+    gap: spacing.xs,
   },
   audioLabel: {
     flex: 1,
@@ -455,7 +455,7 @@ function createStyles(colors: import('@/theme/tokens').ColorPalette) {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: 2,
+    gap: spacing.xxs,
   },
   audioWaveBar: {
     width: 3,

@@ -597,7 +597,7 @@ const createThemeHStyles = (colors: ColorPalette) => StyleSheet.create({
     gap: spacing.xs,
     alignItems: 'flex-start',
   },
-  metaRow: { flexDirection: 'row', alignItems: 'center', gap: 4, width: '100%' },
+  metaRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, width: '100%' },
   title: {
     width: '100%',
     minHeight: 38,
