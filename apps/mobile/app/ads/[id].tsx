@@ -12,15 +12,20 @@ import { useAuthSession, useAuthUser } from '@/features/auth/AuthContext';
 import { enqueueFavoriteState, listPendingFavoriteStates, readFavoriteAdIds, updateFavoriteAdId } from '@/features/ads/favorites.store';
 import { setFavoriteAdState } from '@/features/ads/favorites.api';
 import { ApiError } from '@/api/client';
-import { fetchAdDetail, getCachedAdDetail, type AdDetail } from '@/features/ads/ads.api';
+import { fetchAdDetail, fetchPublicAds, getCachedAdDetail, type AdDetail, type AdListItem } from '@/features/ads/ads.api';
 import { recordRecentlyViewedAd } from '@/features/ads/recently-viewed';
+import { Avatar } from '@/components/ui/Avatar';
+import { AppImage } from '@/components/AppImage';
+import { isAllowedMediaUrl } from '@/lib/safe-media-url';
+import { useAsyncResource } from '@/hooks/useAsyncResource';
+import { ScrollView } from 'react-native';
 import { startConversationFromAd } from '@/features/messaging/messaging.api';
 import { ShareButton } from '@/components/ui/ShareButton';
 import { AppIcon, type GlyphName } from '@/components/Icons';
 import { MediaGallery } from '@/components/ui/MediaGallery';
 import { SaveOfflineButton } from '@/components/ui/SaveOfflineButton';
 import { Badge, DetailScaffold, Notice, PrimaryButton, SectionCard } from '@/components/ui';
-import { fontSizes, spacing, typography, fontWeights, radius, elevation } from '@/theme/tokens';
+import { fontSizes, spacing, typography, fontWeights, radius, elevation, ux } from '@/theme/tokens';
 import { domainLabel } from '@/lib/status-labels';
 
 function formatPrice(price: AdDetail['price']): string {
@@ -295,9 +300,12 @@ export default function AdDetailScreen() {
                 }}
                 style={styles.sellerRow}
               >
-                <View style={styles.sellerAvatar}>
-                  <Text style={styles.sellerAvatarText}>{(ad.user?.name?.trim() || 'ب').charAt(0)}</Text>
-                </View>
+                <Avatar
+                  uri={isAllowedMediaUrl(ad.user?.avatarUrl) ? ad.user?.avatarUrl : null}
+                  name={ad.user?.name?.trim() || 'بائع'}
+                  size="md"
+                  style={styles.sellerAvatar}
+                />
                 <View style={styles.sellerInfo}>
                   <Text style={styles.sellerName}>{ad.user?.name?.trim() || 'بائع على MarketPlat'}</Text>
                   <Text style={styles.meta}>{ad.user?.city || ad.city || 'الموقع غير محدد'}</Text>
@@ -321,6 +329,8 @@ export default function AdDetailScreen() {
                 />
               ) : null}
             </SectionCard>
+
+            <SimilarAdsSection ad={ad} styles={styles} />
           </View>
         </>
       ) : null}
@@ -328,13 +338,76 @@ export default function AdDetailScreen() {
   );
 }
 
+type DetailStyles = ReturnType<typeof createThemeStyles>;
+
+/** «إعلانات مشابهة»: نفس التصنيف، يستثني الإعلان الحالي (نمط OLX/dubizzle أسفل صفحة الإعلان).
+ *  يختفي القسم عند التعذّر أو غياب نتائج. */
+function SimilarAdsSection({ ad, styles }: { ad: AdDetail; styles: DetailStyles }) {
+  const { colors } = useAppTheme();
+  const categoryId = ad.category?.id ?? '';
+  const { data } = useAsyncResource(
+    async () => (categoryId ? fetchPublicAds({ categoryId, limit: 8 }) : { items: [] as AdListItem[] }),
+    { key: `similar-ads:${ad.id}:${categoryId}`, tag: 'similar-ads', mapError: () => 'تعذر تحميل إعلانات مشابهة.' },
+  );
+  const items = (data?.items ?? []).filter((item) => item.id !== ad.id).slice(0, 6);
+  if (items.length === 0) return null;
+  return (
+    <SectionCard>
+      <Text style={styles.sectionTitle}>إعلانات مشابهة</Text>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.similarRow}>
+        {items.map((item) => {
+          const imageUri = isAllowedMediaUrl(item.images?.[0]) ? item.images[0] : null;
+          return (
+            <Pressable
+              key={item.id}
+              accessibilityRole="button"
+              accessibilityLabel={item.title}
+              onPress={() => pushOnce(`/ads/${encodeURIComponent(item.id)}`)}
+              style={({ pressed }) => [styles.similarCard, pressed && styles.pressed]}
+            >
+              {imageUri ? (
+                <AppImage
+                  uri={imageUri}
+                  variant="list"
+                  style={styles.similarImage}
+                  accessibilityLabel={item.title}
+                  fallback={<View style={[styles.similarImage, styles.similarImageFallback]}><AppIcon name="image" size={22} color={colors.brandOnSoft} /></View>}
+                />
+              ) : (
+                <View style={[styles.similarImage, styles.similarImageFallback]}>
+                  <AppIcon name="image" size={22} color={colors.brandOnSoft} />
+                </View>
+              )}
+              <Text numberOfLines={2} style={styles.similarTitle}>{item.title}</Text>
+              <Text numberOfLines={1} style={styles.similarPrice}>{formatAdListPrice(item.price)}</Text>
+            </Pressable>
+          );
+        })}
+      </ScrollView>
+    </SectionCard>
+  );
+}
+
+function formatAdListPrice(price: AdListItem['price']): string {
+  if (price === null || price === undefined || price === '') return 'السعر عند التواصل';
+  const numericPrice = Number(price);
+  if (!Number.isFinite(numericPrice)) return String(price);
+  return formatMoney(numericPrice);
+}
+
 const createThemeStyles = (colors: ColorPalette) => StyleSheet.create({  pad: { gap: spacing.lg, marginTop: -28 },
   hero: { backgroundColor: colors.surface, borderRadius: 24, padding: spacing.lg, gap: spacing.md, ...elevation.md },
   factRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   badgeRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   sellerRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  pressed: { opacity: ux.pressedOpacity },
+  similarRow: { gap: spacing.md, paddingHorizontal: 2, paddingVertical: spacing.xs },
+  similarCard: { width: 132, gap: 4 },
+  similarImage: { width: 132, height: 96, borderRadius: radius.md, backgroundColor: colors.surface },
+  similarImageFallback: { backgroundColor: colors.brandSoft, alignItems: 'center', justifyContent: 'center' },
+  similarTitle: { color: colors.ink, ...typography.caption },
+  similarPrice: { color: colors.brand, ...typography.caption, fontWeight: fontWeights.bold },
   sellerAvatar: { width: 52, height: 52, borderRadius: 26, backgroundColor: colors.brandSoft, alignItems: 'center', justifyContent: 'center' },
-  sellerAvatarText: { color: colors.brandDark, fontSize: fontSizes[20], fontWeight: fontWeights.bold },
   sellerInfo: { flex: 1, gap: 2 },
   price: { color: colors.brandDark, fontSize: fontSizes[30], fontWeight: '800', textAlign: 'right', letterSpacing: -0.3 },
   title: {
