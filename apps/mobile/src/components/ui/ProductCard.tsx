@@ -2,7 +2,7 @@ import { AppImage } from '@/components/AppImage';
 import { AppIcon } from '@/components/Icons';
 import { AppText as Text } from '@/components/ui/AppText';
 import { AccessiblePressable as Pressable } from '@/components/AccessiblePressable';
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { StyleSheet, View, type ViewStyle } from 'react-native';
 import { elevation, radius, sizes, spacing, typography, ux, type ColorPalette } from '@/theme/tokens';
 import { useAppTheme } from '@/theme/ThemeProvider';
@@ -39,6 +39,8 @@ export function ProductCard({
 }) {
   const { colors } = useAppTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
+  // عند فشل تحميل الصورة يظهر العنصر البديل بدل مربع فارغ؛ يُصفَّر تلقائيًا عند تغيّر الرابط.
+  const [failedUri, setFailedUri] = useState<string | null>(null);
   const image = Array.isArray(product.images)
     ? product.images.find((url) => typeof url === 'string' && /^https?:/i.test(url))
     : undefined;
@@ -58,11 +60,12 @@ export function ProductCard({
         style,
       ]}
     >
-      {image ? (
+      {image && failedUri !== image ? (
         <AppImage
           uri={image}
           style={grid ? styles.gridImage : styles.rowImage}
           resizeMode="cover"
+          onError={() => setFailedUri(image)}
         />
       ) : (
         <View style={[grid ? styles.gridImage : styles.rowImage, styles.placeholder]}>

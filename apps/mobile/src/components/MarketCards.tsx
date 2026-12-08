@@ -57,6 +57,8 @@ function CatalogCardComponent({
 }: CatalogCardProps) {
   const { colors } = useAppTheme();
   const styles = useMemo(() => createThemeStyles(colors), [colors]);
+  // عند فشل تحميل الصورة يظهر العنصر البديل بدل مربع فارغ؛ يُقارَن بالرابط فيُصفَّر تلقائيًا عند تغيّره.
+  const [failedUri, setFailedUri] = useState<string | null>(null);
   const handlePress = useCallback(() => {
     if (onPressItem && id !== undefined) onPressItem(id);
     else onPress?.();
@@ -87,8 +89,8 @@ function CatalogCardComponent({
         onPress={handlePress}
         style={({ pressed }) => [styles.card, pressed && styles.pressed]}
       >
-        {imageUri ? (
-          <AppImage uri={imageUri} style={styles.image} resizeMode="cover" variant="list" />
+        {imageUri && failedUri !== imageUri ? (
+          <AppImage uri={imageUri} style={styles.image} resizeMode="cover" variant="list" onError={() => setFailedUri(imageUri)} />
         ) : (
           <View style={styles.imagePlaceholder}>
             {icon ? <AppIcon name={icon} size={26} color={colors.brandOnSoft} /> : <Text style={styles.glyph}>{glyph}</Text>}
