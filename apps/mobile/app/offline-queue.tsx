@@ -22,6 +22,7 @@ import { fetchFavoriteAdIds, setFavoriteAdState } from '@/features/ads/favorites
 import { useNetInfo } from '@react-native-community/netinfo';
 import { showToast } from '@/lib/toast';
 import { syncChatMediaOutbox } from '@/features/messaging/chat-media-outbox-sync';
+import { BrandRefreshControl } from '@/components/ui/BrandRefreshControl';
 type QueueRow =
     | { key: string; kind: 'favorite'; item: PendingFavoriteState }
     | { key: string; kind: 'request'; item: PendingRequestOutboxItem }
@@ -489,6 +490,7 @@ export default function OfflineQueueScreen() {
             : loading ? <LoadingState message="جاري قراءة العمليات…"/>
                 : error && items.length === 0 && favoriteItems.length === 0 && requestItems.length === 0 && offerItems.length === 0 && orderItems.length === 0 && createItems.length === 0 && chatMessages.length === 0 && chatMedia.length === 0 ? <ErrorState title="تعذر تحميل القائمة" description={error ?? undefined} onAction={() => void refresh()}/>
                     : <AppFlashList
+                    refreshControl={<BrandRefreshControl refreshing={loading} onRefresh={() => void refresh()} />}
                         style={{ flex: 1 }}
                         data={rows}
                         extraData={listExtraData}

@@ -17,6 +17,7 @@ import { PageList } from '@/components/ui/PageList';
 import { fontSizes, radius, spacing, typography, fontWeights } from '@/theme/tokens';
 import { showToast } from '@/lib/toast';
 import { useAsyncResource } from '@/hooks/useAsyncResource';
+import { BrandRefreshControl } from '@/components/ui/BrandRefreshControl';
 
 const EMPTY_SESSIONS: ActiveSession[] = [];
 
@@ -130,6 +131,7 @@ export default function SessionsScreen() {
   </>;
   const footer = <PrimaryButton label="العودة للإعدادات" variant="secondary" onPress={() => pushOnce('/settings')} />;
   return <PageList
+    refreshControl={<BrandRefreshControl refreshing={resource.refreshing} onRefresh={() => void resource.reload({ soft: true })} />}
     title="الأجهزة والجلسات"
     right={<Pressable accessibilityRole="button" onPress={() => void load()} style={{ minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: colors.brand, ...typography.captionStrong }}>تحديث</Text></Pressable>}
     data={sessions}

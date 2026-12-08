@@ -15,6 +15,7 @@ import { PageList } from '@/components/ui/PageList';
 import { pickRemoteImageUri } from '@/lib/list-image';
 import { fontSizes, radius, spacing, typography } from '@/theme/tokens';
 import { formatSafeDate } from '@/lib/date-format';
+import { BrandRefreshControl } from '@/components/ui/BrandRefreshControl';
 
 const kindName = (kind: SavedOfflineItem['kind']) => kind === 'ad' ? 'إعلان' : kind === 'product' ? 'منتج' : 'متجر';
 const dateLabel = (value: number) => formatSafeDate(value, 'dateTime');
@@ -57,6 +58,7 @@ export default function SavedOfflineScreen() {
   const open = useCallback((item: SavedOfflineItem) => pushOnce(item.kind === 'ad' ? { pathname: '/ads/[id]', params: { id: item.id } } : item.kind === 'product' ? { pathname: '/products/[id]', params: { id: item.id } } : { pathname: '/stores/[id]', params: { id: item.id } }), []);
   const renderItem = useCallback(({ item }: { item: SavedOfflineItem }) => <SavedRow item={item} onOpen={open} onRemove={remove} />, [open, remove]);
   return <PageList
+    refreshControl={<BrandRefreshControl refreshing={resource.refreshing} onRefresh={() => void resource.reload({ soft: true })} />}
     title="المحتوى المحفوظ دون اتصال"
     right={<Pressable accessibilityRole="button" onPress={() => void load()} style={{ minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: colors.brand, ...typography.captionStrong }}>تحديث</Text></Pressable>}
     data={items}

@@ -13,6 +13,7 @@ import { spacing, radius } from '@/theme/tokens';
 import { roleLabel, statusLabel } from '@/lib/status-labels';
 import { formatRelativeTime } from '@/lib/date-format';
 import { useAsyncResource } from '@/hooks/useAsyncResource';
+import { BrandRefreshControl } from '@/components/ui/BrandRefreshControl';
 
 const EMPTY_STORES: StoreMembership[] = [];
 
@@ -57,5 +58,5 @@ export default function MyStoresScreen() {
     {error ? <><Notice>{error}</Notice><PrimaryButton label="إعادة المحاولة" variant="secondary" onPress={() => void load()} /></> : null}
     {!loading && !error && accessToken && items.length === 0 ? <SectionCard><Notice tone="muted">لا توجد متاجر مرتبطة بعضوية نشطة. ستظهر هنا المتاجر التي تقبل دعواتها.</Notice><PrimaryButton label="عرض دعوات المتاجر" onPress={() => router.push('/store-invites')} /><PrimaryButton label="إعداد ملف البائع" variant="secondary" onPress={() => router.push('/seller-profile')} /></SectionCard> : null}
   </>;
-  return <PageList title="المتاجر التي أعمل بها" data={items} keyExtractor={storeKey} renderItem={renderStore} header={header} />;
+  return <PageList title="المتاجر التي أعمل بها" refreshControl={<BrandRefreshControl refreshing={resource.refreshing} onRefresh={() => void resource.reload({ soft: true })} />} data={items} keyExtractor={storeKey} renderItem={renderStore} header={header} />;
 }

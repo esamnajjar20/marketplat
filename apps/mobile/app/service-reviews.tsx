@@ -13,6 +13,7 @@ import { usePaginatedList } from '@/hooks/usePaginatedList';
 import { toPaginatedResponse } from '@/lib/pagination';
 import { fontSizes, spacing } from '@/theme/tokens';
 import { formatSafeDate, formatRelativeTime } from '@/lib/date-format';
+import { BrandRefreshControl } from '@/components/ui/BrandRefreshControl';
 const reviewKey = (item: ServiceReview) => item.id;
 const renderReview = ({ item }: { item: ServiceReview }) => (
   <SectionCard>
@@ -86,5 +87,5 @@ export default function ServiceReviewsScreen() {
   }}><Text style={{
     fontSize: fontSizes[30], color: n <= score ? colors.accent : colors.muted
   }}>★</Text></Pressable>)}</View><Field label="التعليق (اختياري)" value={comment} onChangeText={setComment} multiline maxLength={500} placeholder="شارك تجربتك"/><PrimaryButton label="إرسال التقييم" onPress={() => void submit()} busy={busy}/></SectionCard> : <PrimaryButton label="تسجيل الدخول لإضافة تقييم" onPress={() => router.push('/login')}/>}{error ? <Notice>{error}</Notice> : null}{message ? <Notice tone="success">{message}</Notice> : null}</>;
-  return <PageList title="تقييمات مقدم الخدمة" data={items} keyExtractor={reviewKey} renderItem={renderReview} header={header} footer={footer}/>;
+  return <PageList title="تقييمات مقدم الخدمة" refreshControl={<BrandRefreshControl refreshing={list.refreshing} onRefresh={() => void list.refresh()} />} data={items} keyExtractor={reviewKey} renderItem={renderReview} header={header} footer={footer}/>;
 }
