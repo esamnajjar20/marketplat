@@ -44,13 +44,13 @@ Source: expo-router file routes under apps/mobile/app. Columns "components" and 
 | 28 | `/messages/[id]` | `app/messages/[id].tsx` | 629 | auth | loading, error, empty | NOT_STARTED |  |
 | 29 | `/my-ads` | `app/my-ads.tsx` | 427 | auth | loading, error, empty | VISUALLY_INSPECTED | mock auth (fake session; list/profile endpoints return empty or fail); browser load + screenshot, no console errors; empty states only, real data states NOT seen. empty state; a "deletion status unreadable" warning shows (harness SecureStore stub). Not VERIFIED |
 | 30 | `/my-offers` | `app/my-offers.tsx` | 73 | auth | loading, error, empty | NOT_STARTED |  |
-| 31 | `/my-products` | `app/my-products.tsx` | 143 | auth | loading, error, empty | NOT_STARTED |  |
+| 31 | `/my-products` | `app/my-products.tsx` | 143 | auth | loading, error, empty | VISUALLY_INSPECTED | mock auth + every non-GET request aborted (0 writes attempted); error state with retry only. Not VERIFIED |
 | 32 | `/my-reports` | `app/my-reports.tsx` | 76 | auth | loading, error, empty | NOT_STARTED |  |
 | 33 | `/my-requests` | `app/my-requests.tsx` | 78 | auth | loading, error, empty | NOT_STARTED |  |
-| 34 | `/my-sales` | `app/my-sales.tsx` | 276 | auth | loading, error, empty | NOT_STARTED |  |
+| 34 | `/my-sales` | `app/my-sales.tsx` | 276 | auth | loading, error, empty | VISUALLY_INSPECTED | mock auth + every non-GET request aborted (0 writes attempted); empty summary shows "غير متاح" placeholders. Not VERIFIED |
 | 35 | `/my-services` | `app/my-services.tsx` | 133 | auth | loading, error, empty | NOT_STARTED |  |
 | 36 | `/my-store-analytics` | `app/my-store-analytics.tsx` | 156 | auth | loading, error, empty | NOT_STARTED |  |
-| 37 | `/my-store` | `app/my-store.tsx` | 221 | auth | loading, error, empty | NOT_STARTED |  |
+| 37 | `/my-store` | `app/my-store.tsx` | 221 | auth | loading, error, empty | VISUALLY_INSPECTED | mock auth + every non-GET request aborted (0 writes attempted); session-expired error state with retry renders; real store data states NOT seen. Not VERIFIED |
 | 38 | `/my-stores` | `app/my-stores.tsx` | 63 | auth | loading, error, empty | NOT_STARTED |  |
 | 39 | `/notifications` | `app/notifications.tsx` | 344 | auth | loading, error, empty | INTERACTION_TESTED | mock auth (fake session; list/profile endpoints return empty or fail); browser load + screenshot, no console errors; empty states only, real data states NOT seen. filter chips tapped, empty state. Not VERIFIED |
 | 40 | `/offline-queue` | `app/offline-queue.tsx` | 545 | auth | loading, error, empty | NOT_STARTED |  |
@@ -59,7 +59,7 @@ Source: expo-router file routes under apps/mobile/app. Columns "components" and 
 | 43 | `/orders` | `app/orders.tsx` | 192 | auth | loading, error, empty | VISUALLY_INSPECTED | mock auth (fake session; list/profile endpoints return empty or fail); browser load + screenshot, no console errors; empty states only, real data states NOT seen. empty state. Not VERIFIED |
 | 44 | `/orders/[id]` | `app/orders/[id].tsx` | 288 | auth | loading, error | NOT_STARTED |  |
 | 45 | `/product-categories` | `app/product-categories.tsx` | 38 | public? | loading, error, empty | NOT_STARTED |  |
-| 46 | `/product-editor` | `app/product-editor.tsx` | 371 | auth | loading, error, empty | NOT_STARTED |  |
+| 46 | `/product-editor` | `app/product-editor.tsx` | 371 | auth | loading, error, empty | INTERACTION_TESTED | mock auth + every non-GET request aborted (0 writes attempted); form renders; tapping create with empty form shows toast "تعذر تحميل خصائص المتجر" and a session notice; field-level validation not observable under mock. Image picking BLOCKED (native). Not VERIFIED |
 | 47 | `/products` | `app/products.tsx` | 284 | auth | loading, error, empty | FIXED | code read in full (app/products.tsx); issue: result counter ungrammatical; fixed batch 1 (resultCountLabel), vitest 428 pass, tsc clean, browser retest of /search only. Open: city/price need Apply but category/sort apply instantly (gated decision, untouched). Not VERIFIED: no regression run on /products counter states 0/1/3+ |
 | 48 | `/products/[id]` | `app/products/[id].tsx` | 270 | auth | loading, error, empty | FIXED | browser: real product opens, content+scroll bottom, no console/API errors; empty "من المتجر نفسه" and empty "قد يعجبك" cards now hidden. Logged-out state only; order/message/report flows and WhatsApp/call (plan item 2) NOT tested/built. Code not read in full. Not VERIFIED |
 | 49 | `/profile` | `app/profile.tsx` | 174 | auth | loading, error | FIXED | mock-auth browser: Save was enabled with an empty form (profile fetch failed) and sent PATCH users/me with blank fields (data-wipe risk, write was blocked by my route filter). Fix: Save disabled until profile loaded; name < 2 chars blocked client-side (code-only, needs loaded profile). After fix: no write attempted. Avatar upload BLOCKED (native picker). Not VERIFIED |
@@ -73,17 +73,17 @@ Source: expo-router file routes under apps/mobile/app. Columns "components" and 
 | 57 | `/requests` | `app/requests.tsx` | 168 | public? | loading, error, empty | NOT_STARTED |  |
 | 58 | `/requests/[id]` | `app/requests/[id].tsx` | 250 | auth | loading, error, empty | NOT_STARTED |  |
 | 59 | `/reset-password` | `app/reset-password.tsx` | 47 | public? | error | NOT_STARTED |  |
-| 60 | `/sale-create` | `app/sale-create.tsx` | 337 | auth | error, empty | NOT_STARTED |  |
+| 60 | `/sale-create` | `app/sale-create.tsx` | 337 | auth | error, empty | INTERACTION_TESTED | mock auth + every non-GET request aborted (0 writes attempted); tapping save with empty form shows "أدخل اسم السلعة وكمية صحيحة وسعر وحدة صالحًا." and sends nothing; successful sale NOT tested (write). Not VERIFIED |
 | 61 | `/sales-costs` | `app/sales-costs.tsx` | 287 | auth | loading, error, empty | NOT_STARTED |  |
 | 62 | `/sales-insights` | `app/sales-insights.tsx` | 238 | auth | loading, error, empty | NOT_STARTED |  |
 | 63 | `/sales/[id]` | `app/sales/[id].tsx` | 234 | auth | loading, error | NOT_STARTED |  |
 | 64 | `/sales/[id]/receipt` | `app/sales/[id]/receipt.tsx` | 93 | auth | loading, error | NOT_STARTED |  |
 | 65 | `/saved-offline` | `app/saved-offline.tsx` | 75 | public? | loading, error, empty | NOT_STARTED |  |
 | 66 | `/saved-payments` | `app/saved-payments.tsx` | 207 | auth | loading, error, empty | NOT_STARTED |  |
-| 67 | `/saved-searches` | `app/saved-searches.tsx` | 295 | auth | loading, error, empty | INTERACTION_TESTED | mock auth (fake session; list/profile endpoints return empty or fail); browser load + screenshot, no console errors; empty states only, real data states NOT seen. tapped Save with empty form: no write sent, no validation message visible in captured text (possible issue, not confirmed). Not VERIFIED |
+| 67 | `/saved-searches` | `app/saved-searches.tsx` | 295 | auth | loading, error, empty | INTERACTION_TESTED | mock auth + every non-GET request aborted (0 writes attempted); empty Save shows "أدخل اسمًا للبحث." (earlier suspicion was a truncated-text artifact of mine; retracted). Code note: action errors are hidden when the list load failed (code-only suspicion, not reproduced, no change made). Not VERIFIED |
 | 68 | `/search` | `app/search.tsx` | 1083 | public? | loading, error, empty | FIXED | typed query, counter "2 نتيجة" -> "نتيجتان" after fix (browser retest, before/after shot). Code not read; not VERIFIED |
 | 69 | `/security` | `app/security.tsx` | 24 | public? | - | VISUALLY_INSPECTED | mock auth (fake session; list/profile endpoints return empty or fail); browser load + screenshot, no console errors; empty states only, real data states NOT seen. Change-password submit not tested (writes). Not VERIFIED |
-| 70 | `/seller-dashboard` | `app/seller-dashboard.tsx` | 120 | auth | loading, error, empty | NOT_STARTED |  |
+| 70 | `/seller-dashboard` | `app/seller-dashboard.tsx` | 120 | auth | loading, error, empty | VISUALLY_INSPECTED | mock auth + every non-GET request aborted (0 writes attempted); session-expired error state only. Not VERIFIED |
 | 71 | `/seller-orders` | `app/seller-orders.tsx` | 187 | auth | loading, error, empty | NOT_STARTED |  |
 | 72 | `/seller-profile` | `app/seller-profile.tsx` | 87 | auth | loading, error | NOT_STARTED |  |
 | 73 | `/sellers-ranking` | `app/sellers-ranking.tsx` | 93 | public? | loading, error, empty | NOT_STARTED |  |
@@ -109,7 +109,7 @@ Source: expo-router file routes under apps/mobile/app. Columns "components" and 
 | 93 | `/store-hours` | `app/store-hours.tsx` | 83 | auth | loading, error, empty | NOT_STARTED |  |
 | 94 | `/store-invites` | `app/store-invites.tsx` | 114 | auth | loading, error, empty | NOT_STARTED |  |
 | 95 | `/store-promotions` | `app/store-promotions.tsx` | 214 | auth | loading, error, empty | NOT_STARTED |  |
-| 96 | `/store-settings` | `app/store-settings.tsx` | 88 | auth | loading, error | NOT_STARTED |  |
+| 96 | `/store-settings` | `app/store-settings.tsx` | 88 | auth | loading, error | VISUALLY_INSPECTED | mock auth + every non-GET request aborted (0 writes attempted); "no store selected" state when opened directly. Not VERIFIED |
 | 97 | `/store-team` | `app/store-team.tsx` | 168 | auth | loading, error, empty | NOT_STARTED |  |
 | 98 | `/store/[slug]/stats` | `app/store/[slug]/stats.tsx` | 62 | public? | loading, error, empty | NOT_STARTED |  |
 | 99 | `/stores` | `app/stores.tsx` | 148 | public? | loading, error, empty | FIXED | code read in full; browser: list, search no-results (EmptyState), clear (x) restores 5 stores. Issue: counter used loaded items.length not server total; now list.totalCount (identical with 5 stores, so effect not observable on real data). Detail page not covered. Not VERIFIED |
@@ -233,3 +233,6 @@ Listed for the code phase; none inspected yet.
 ## Batch 7
 - Logged-in pages under mock auth. Only empty/failed-data states observable. /profile write-safety fix.
 - Open: /saved-searches empty save gives no visible feedback (to verify next).
+
+## Batch 8
+- Seller flows under mock with writes blocked. No new confirmed defects. One earlier suspicion (saved-searches) retracted after retest.
