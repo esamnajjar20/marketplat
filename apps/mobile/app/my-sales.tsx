@@ -10,7 +10,7 @@ import { ScreenFrame } from '@/components/ui/ScreenFrame';
 
 import { useLocalSearchParams } from 'expo-router';
 import { pushOnce } from '@/lib/navigation';
-import { fontSizes, radius, spacing, fontWeights, insets } from '@/theme/tokens';
+import { fontSizes, radius, spacing, fontWeights, insets, typography } from '@/theme/tokens';
 import { useAuthSession, useAuthStatus, useAuthUser } from '@/features/auth/AuthContext';
 import { fetchSales, fetchSalesSummary, type SalePaymentStatus, type SaleRecord, type SalesPeriod, type SalesSummary } from '@/features/sales/sales.api';
 import { usePaginatedList } from '@/hooks/usePaginatedList';
@@ -255,9 +255,9 @@ const createThemeS = (colors: ColorPalette) => StyleSheet.create({ content: {
         color: colors.muted, fontSize: fontSizes[12], fontWeight: fontWeights.bold
     },
     newSale: {
-        minHeight: 44, justifyContent: 'center', paddingHorizontal: spacing.md, borderRadius: radius.md, backgroundColor: colors.brand
+        minHeight: 44, justifyContent: 'center', paddingHorizontal: spacing.md
     }, newSaleText: {
-        color: colors.onBrand, fontWeight: fontWeights.bold, fontSize: fontSizes[13]
+        color: colors.brand, ...typography.captionStrong
     }, search: {
         minHeight: 44, borderWidth: 1, borderColor: colors.controlBorder, borderRadius: radius.md, backgroundColor: colors.surface, color: colors.ink, paddingHorizontal: spacing.md, textAlign: 'right'
     },

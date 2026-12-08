@@ -17,7 +17,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { EmptyState, ErrorState, LoadingState, PageShell, StoryAvatar } from '@/components/ui';
 import { useAuthActions, useAuthSession } from '@/features/auth/AuthContext';
 import { createStory, fetchStoryFeed, type StoryGroup } from '@/features/stories/stories.api';
-import { fontSizes, radius, spacing, fontWeights } from '@/theme/tokens';
+import { fontSizes, radius, spacing, fontWeights, typography } from '@/theme/tokens';
 /** صورة البلاطة مع رجوع للبلاطة النصية عند فشل التحميل بدل بلاطة فارغة. */
 function StoryTileMedia({ story, styles, brandColor }: { story: StoryGroup['stories'][number]; styles: ReturnType<typeof createThemeStyles>; brandColor: string }) {
   const [failed, setFailed] = useState(false);
@@ -179,7 +179,7 @@ export default function StoriesScreen() {
 }
 const createThemeStyles = (colors: ColorPalette) => StyleSheet.create({
     link: {
-        color: colors.brand, fontWeight: fontWeights.bold, padding: spacing.sm
+        color: colors.brand, ...typography.captionStrong, padding: spacing.sm
     }, content: {
         gap: spacing.lg, paddingBottom: spacing.xl
     }, muted: {

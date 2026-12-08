@@ -13,7 +13,7 @@ import { pushOnce } from '@/lib/navigation';
 import { EmptyState, ErrorState, LoadingState, PageShell } from '@/components/ui';
 import { useAuthSession, useAuthUser } from '@/features/auth/AuthContext';
 import { formatSafeDate } from '@/lib/date-format';
-import { fontSizes, radius, spacing, fontWeights } from '@/theme/tokens';
+import { fontSizes, radius, spacing, fontWeights, typography } from '@/theme/tokens';
 import { OUTBOX_MAX_ATTEMPTS } from '@/storage/outbox';
 import { operationLabel, stateLabel, titleFromPayload } from '@/features/ads/outbox-labels';
 import { countUnownedOutboxMutations, discardOutboxMutation, listAllOutboxMutations, retryExhaustedMutation, syncOutboxIfReady, discardMarketplaceRequest, listPendingMarketplaceRequests, retryMarketplaceRequest, type PendingRequestOutboxItem, discardMarketplaceOrder, listPendingMarketplaceOrders, retryMarketplaceOrder, syncNextMarketplaceOrder, type PendingOrderOutboxItem, discardRequestOffer, listPendingRequestOffers, retryRequestOffer, syncNextRequestOffer, type PendingRequestOfferItem, discardOfflineCreate, listOfflineCreates, retryOfflineCreate, syncNextOfflineCreate, type OfflineCreateItem, listChatMessagesForOwner, listChatMediaOutbox, retryChatMedia, discardChatMedia, type ChatMessageOutboxItem, type ChatMediaOutboxItem, type OutboxItem, } from '@/storage/outbox-manager';
@@ -507,7 +507,7 @@ export default function OfflineQueueScreen() {
 }
 const createThemeStyles = (colors: ColorPalette) => StyleSheet.create({
     link: {
-        color: colors.brand, fontWeight: fontWeights.bold, padding: spacing.sm
+        color: colors.brand, ...typography.captionStrong, padding: spacing.sm
     }, notice: {
         padding: spacing.md, backgroundColor: colors.warningSoft, borderBottomWidth: 1, borderBottomColor: colors.warningBorder
     }, noticeText: {
