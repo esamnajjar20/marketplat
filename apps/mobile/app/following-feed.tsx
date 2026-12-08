@@ -1,5 +1,6 @@
 import { useAppTheme } from '@/theme/ThemeProvider';
 import { formatMoney } from '@/lib/formatters';
+import { formatRelativeTime } from '@/lib/date-format';
 import { AppIcon } from '@/components/Icons';
 import { AppImage } from '@/components/AppImage';
 import { AppText as Text } from '@/components/ui/AppText';
@@ -83,6 +84,7 @@ export default function FollowingFeedScreen() {
                 <Text numberOfLines={2} tone="ink" strong>{item.title}</Text>
                 <Text style={{ color: colors.brand, fontWeight: fontWeights.bold }}>{price(item.price)}</Text>
                 <Text style={{ color: colors.muted, fontSize: fontSizes[12] }}>{item.type === 'AD' ? 'إعلان' : item.type === 'PRODUCT' ? 'منتج' : 'خدمة'}{item.city ? ` · ${item.city}` : ''}</Text>
+                {item.createdAt ? <Text style={{ color: colors.muted, fontSize: fontSizes[12] }}>{formatRelativeTime(item.createdAt)}</Text> : null}
               </View>
               <AppIcon name="forward" size={20} color={colors.brand} />
             </Pressable>
