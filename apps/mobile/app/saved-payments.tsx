@@ -177,7 +177,7 @@ export default function SavedPaymentsScreen() {
         setLabel('');
         setUsername('');
     }}/> : null}</SectionCard>}
-    {error ? <Notice>{error}</Notice> : null}
+    {error ? <><Notice>{error}</Notice><PrimaryButton label="إعادة المحاولة" variant="secondary" onPress={() => void refresh()}/></> : null}
     {loading ? <Notice tone="muted">جارٍ تحميل المحفوظات…</Notice> : tab === 'payees' ? filteredPayees.map(p => <SectionCard key={p.id}><View style={{
         flexDirection: 'row', alignItems: 'center', gap: spacing.sm
     }}><View style={{ flex: 1 }}><Text tone="ink" strong>{p.name}</Text><Text tone="muted">{maskIdentifier(p.number)} · {methods.find(m => m.value === p.method)?.label}</Text></View><Pressable accessibilityRole="button" accessibilityLabel={`تعديل ${p.name}`} onPress={() => {

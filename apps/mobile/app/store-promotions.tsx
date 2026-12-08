@@ -208,5 +208,5 @@ export default function StorePromotionsScreen() {
           setError(e instanceof Error ? e.message : 'تعذر إلغاء العرض.');
         }
       }
-    }])}/> : null}</SectionCard>)}{promotionsPage < promotionsTotalPages ? <PrimaryButton label={loadingMorePromotions ? 'جارٍ تحميل العروض…' : 'تحميل المزيد من العروض'} variant="secondary" busy={loadingMorePromotions} disabled={loadingMorePromotions} onPress={() => void loadMorePromotions()}/> : null}</>}{error ? <Notice>{error}</Notice> : null}</PageShell>;
+    }])}/> : null}</SectionCard>)}{promotionsPage < promotionsTotalPages ? <PrimaryButton label={loadingMorePromotions ? 'جارٍ تحميل العروض…' : 'تحميل المزيد من العروض'} variant="secondary" busy={loadingMorePromotions} disabled={loadingMorePromotions} onPress={() => void loadMorePromotions()}/> : null}</>}{error ? <><Notice>{error}</Notice><PrimaryButton label="إعادة المحاولة" variant="secondary" onPress={() => void load()}/></> : null}</PageShell>;
 }
