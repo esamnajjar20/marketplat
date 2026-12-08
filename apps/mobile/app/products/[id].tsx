@@ -192,6 +192,7 @@ export default function ProductDetailScreen() {
           <View style={styles.factRow}>
             {item.category?.nameAr || item.category?.name ? <Fact icon="tag" text={item.category?.nameAr || item.category?.name || ''} colors={colors} /> : null}
             <Fact icon={item.availability === 'OUT_OF_STOCK' || item.availability === 'LIMITED' ? 'warning' : 'check'} text={availabilityLabel(item.availability)} colors={colors} />
+            {item.availability === 'LIMITED' && typeof item.stockQuantity === 'number' && item.stockQuantity > 0 ? <Fact icon="warning" text={`بقي ${item.stockQuantity} فقط`} colors={colors} /> : null}
             {typeof item.views === 'number' ? <Fact icon="star" text={`${formatNumber(item.views)} مشاهدة`} colors={colors} /> : null}
             {dateLabel(item.createdAt) ? <Fact icon="calendar" text={dateLabel(item.createdAt) || ''} colors={colors} /> : null}
           </View>
