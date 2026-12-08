@@ -116,11 +116,16 @@ export function ProductDetail({ product, related = [] }: Props) {
             discountPercentage={hasDiscount ? effectivePrice.discountPercentage : null}
           />
 
-          {/* Title + meta (mobile) */}
+          {/* Title + meta — one responsive h1 for every viewport, matching
+              the ads/services detail pattern. */}
+          <header className="space-y-3">
+            <h1 className="text-xl font-bold leading-snug sm:text-2xl">{product.name}</h1>
+            <MetaRow product={product} />
+          </header>
+
+          {/* Price + actions (mobile) */}
           <div className="space-y-3 lg:hidden">
             <PriceBlock product={product} displayPrice={displayPrice} hasDiscount={hasDiscount} />
-            <h1 className="text-xl font-bold leading-snug">{product.name}</h1>
-            <MetaRow product={product} />
             <ActionRow product={product} shareUrl={shareUrl} />
           </div>
 
@@ -163,8 +168,6 @@ export function ProductDetail({ product, related = [] }: Props) {
         <aside className="hidden w-full shrink-0 space-y-4 lg:block lg:w-1/3">
           <div className={cn(DETAIL_PRICE_PANEL, 'space-y-3')}>
             <PriceBlock product={product} displayPrice={displayPrice} hasDiscount={hasDiscount} />
-            <p className="text-xl font-bold leading-snug">{product.name}</p>
-            <MetaRow product={product} />
             <ActionRow product={product} shareUrl={shareUrl} />
           </div>
         </aside>
