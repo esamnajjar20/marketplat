@@ -15,7 +15,8 @@ import { fontSizes, spacing, fontWeights, radius } from '@/theme/tokens';
 import { ApiError } from '@/api/client';
 import { createMobileOperationId } from '@/lib/operation-id';
 import { normalizeNumericInput } from '@/lib/normalize-numeric-input';
-import { formatSafeDate } from '@/lib/date-format';
+import { formatSafeDate, formatRelativeTime } from '@/lib/date-format';
+import { domainLabel } from '@/lib/status-labels';
 
 import { useAsyncResource } from '@/hooks/useAsyncResource';
 import { AppFlashList } from '@/components/ui/AppFlashList';
@@ -185,7 +186,10 @@ export default function InstallmentsScreen() {
                 العميل: {item.sale?.customer?.name || item.sale?.buyerName || 'غير محدد'}
               </Text>
               <Text tone="muted">
-                القسط رقم {item.installmentNo} · الاستحقاق {formatSafeDate(item.dueDate, 'date')}
+                القسط رقم {item.installmentNo} · الاستحقاق {formatSafeDate(item.dueDate, 'date')} · {formatRelativeTime(item.dueDate)}
+              </Text>
+              <Text tone={item.status === 'OVERDUE' ? 'danger' : item.status === 'PAID' ? 'brand' : 'muted'} size={12}>
+                الحالة: {domainLabel('installment', item.status, item.status)}
               </Text>
               <Text tone="muted">
                 قيمة القسط: {money(item.amount)} · المدفوع: {money(item.paidAmount)}
