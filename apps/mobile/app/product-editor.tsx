@@ -106,8 +106,7 @@ export default function ProductEditorScreen() {
                 setStoreTypeFieldsError(fieldError instanceof Error ? fieldError.message : 'تعذر تحميل خصائص نوع المتجر.');
             }
             if (user?.id) {
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any -- TODO: replace with proper type
-                const saved = await loadEntityFormDraft<Record<string, any>>(String(user.id), 'product-form', id || 'new').catch(() => null);
+                const saved = await loadEntityFormDraft<Record<string, unknown>>(String(user.id), 'product-form', id || 'new').catch(() => null);
                 const d = saved?.draft;
                 if (d && d.version === 1) {
                     setName(typeof d.name === 'string' ? d.name : '');
@@ -121,7 +120,7 @@ export default function ProductEditorScreen() {
                     setWholesalePrice(typeof d.wholesalePrice === 'string' ? d.wholesalePrice : '');
                     setWholesaleMinQty(typeof d.wholesaleMinQty === 'string' ? d.wholesaleMinQty : '');
                     setCostPrice(typeof d.costPrice === 'string' ? d.costPrice : '');
-                    setAttributes(d.attributes && typeof d.attributes === 'object' ? d.attributes : {});
+                    setAttributes(d.attributes && typeof d.attributes === 'object' ? (d.attributes as Record<string, string | number | boolean>) : {});
                     setSelectedImages(Array.isArray(d.selectedImages) ? d.selectedImages : []);
                     setRemovedImages(Array.isArray(d.removedImages) ? d.removedImages : []);
                     if (Array.isArray(d.existingImages)) setExistingImages(d.existingImages);
