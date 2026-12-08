@@ -325,7 +325,10 @@ export default function StoreDetailScreen() {
     <View style={s.storeCard}>
      {store.logoUrl && !logoFailed ? <AppImage uri={store.logoUrl} style={s.logo} onError={() => setLogoFailed(true)}/> : <View style={s.logoPlaceholder}><AppIcon name="store" size={34} color={colors.brandOnSoft} /></View>}
      <Text style={s.heading}>{store.name}</Text>
-     {store.sellerProfile?.verified ? <View style={s.centerBadge}><Badge label="متجر موثّق" tone="success" /></View> : null}
+     {store.sellerProfile?.verified || store.isOpen !== null && store.isOpen !== undefined ? <View style={[s.centerBadge, { flexDirection: 'row', gap: spacing.xs }]}>
+      {store.sellerProfile?.verified ? <Badge label="متجر موثّق" tone="success" /> : null}
+      {store.isOpen === true ? <Badge label="مفتوح الآن" tone="brand" /> : store.isOpen === false ? <Badge label="مغلق الآن" tone="muted" /> : null}
+     </View> : null}
      {totalRatings > 0 ? <RatingStars score={avgRating} count={totalRatings} /> : null}
      <Text style={s.mutedCenter}>{store.description || 'متجر محلي على MarketPlat'}</Text>
      <View style={s.locationRow}><AppIcon name="pin" size={14} color={colors.brand} /><Text style={s.location}>{[store.city, store.address].filter(Boolean).join(' · ') || 'الموقع غير محدد'}</Text></View>
