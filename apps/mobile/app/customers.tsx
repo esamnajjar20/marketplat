@@ -13,6 +13,7 @@ import { spacing } from '@/theme/tokens';
 import { confirmAlert } from '@/lib/confirm';
 import { usePaginatedList } from '@/hooks/usePaginatedList';
 import { formatMoney } from '@/lib/formatters';
+import { formatRelativeTime } from '@/lib/date-format';
 import { AppFlashList } from '@/components/ui/AppFlashList';
 import { ListGapMd } from '@/components/ui/ListSeparator';
 
@@ -270,6 +271,14 @@ export default function CustomersScreen() {
             {item.totalSpent != null ? <Text tone="brand" strong>إجمالي المشتريات: {formatMoney(item.totalSpent)}</Text> : null}
             {item.totalDue != null ? <Text tone="muted">المبلغ المستحق: {formatMoney(item.totalDue)}</Text> : null}
             {item.purchaseCount != null ? <Text tone="muted" size={12}>عدد المشتريات: {item.purchaseCount}</Text> : null}
+            {item.lastPurchaseAt ? <Text tone="muted" size={12}>آخر شراء: {formatRelativeTime(item.lastPurchaseAt)}</Text> : null}
+            {item.tags && item.tags.length > 0 ? (
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs }}>
+                {item.tags.map((tag) => (
+                  <Text key={tag} tone="muted" size={12}>#{tag}</Text>
+                ))}
+              </View>
+            ) : null}
             {editing?.id !== item.id ? <View style={{ flexDirection: 'row', gap: spacing.sm }}>
               <View style={{ flex: 1 }}><PrimaryButton label="مبيعاته" size="sm" variant="secondary" onPress={() => pushOnce({ pathname: '/my-sales', params: { q: item.phone || item.name } })} /></View>
               <View style={{ flex: 1 }}><PrimaryButton label="بيع جديد" size="sm" onPress={() => pushOnce({ pathname: '/sale-create', params: { customerId: item.id, customerName: item.name, customerPhone: item.phone ?? '' } })} /></View>
