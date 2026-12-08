@@ -16,7 +16,7 @@ export const colors = {
   // نص — هوية سوق غزة الدافئة
   ink: '#0F172A',
   inkSecondary: '#334155',
-  muted: '#64748B',
+  muted: '#5A6A80',
   mutedSoft: '#94A3B8',
 
   // علامة تجارية: زيتوني غني
@@ -55,7 +55,7 @@ export const colors = {
   storyNavigationOverlay: 'rgba(0, 0, 0, 0.28)',
 
   // تمييز: تيراكوتا دافئة
-  accent: '#E8590C',
+  accent: '#C2410C',
   accentSoft: '#FFF1E6',
   accentBorder: '#FFD8B8',
 
