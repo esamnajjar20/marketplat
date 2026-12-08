@@ -74,7 +74,7 @@ export const MAIN_TABS: ReadonlyArray<{
 }> = [
   { id: 'home', label: 'الرئيسية', path: '/', glyph: 'home', matches: ['/'] },
   { id: 'explore', label: 'استكشف', path: '/explore', glyph: 'search', matches: [
-    '/explore', '/ads', '/profile/', '/categories', '/products', '/stores', '/services', '/requests', '/search', '/service-types',
+    '/explore', '/ads', '/profile/', '/categories', '/products', '/stores', '/services', '/requests', '/search',
     '/stories', '/trending', '/suggestions', '/sellers-ranking', '/service-providers',
     '/promoted', '/product-categories', '/store-collections-public', '/for-you', '/following-feed',
   ] },
@@ -85,7 +85,7 @@ export const MAIN_TABS: ReadonlyArray<{
     '/activity', '/saved-searches', '/followed-stores', '/offline-queue', '/blocked-users',
     '/storage', '/saved-offline', '/seller-orders', '/customers', '/debts', '/installments', '/sales-costs', '/sales-insights', '/appointments',
     '/service-requests', '/service-provider-profile', '/service-provider-analytics',
-    '/service-provider-hours', '/service-reviews', '/store-collections',
+    '/service-provider-hours', '/service-reviews', '/service-types', '/store-collections',
     '/store-hours', '/store-invites', '/store-promotions', '/store-team', '/store-settings', '/store/', '/my-reports',
     '/my-offers', '/my-sales', '/my-products', '/my-services', '/my-requests', '/my-stores',
   ] },
@@ -162,7 +162,7 @@ const AUTH_ONLY_EXACT = new Set([
   '/saved-searches', '/security', '/sessions', '/seller-dashboard', '/seller-profile',
   '/my-store-analytics', '/service-requests', '/offline-queue', '/saved-payments',
   '/followed-stores', '/storage', '/settings', '/activity', '/delete-account',
-  '/service-provider-profile', '/service-provider-analytics', '/service-provider-hours',
+  '/service-provider-profile', '/service-provider-analytics', '/service-provider-hours', '/service-types',
   '/store-collections', '/store-hours', '/store-invites', '/store-promotions', '/store-team', '/store-settings',
   '/order-checkout', '/order-confirmation', '/appointment-create', '/request-create',
   '/sale-create', '/story-create', '/ad-editor', '/product-editor', '/service-editor',
