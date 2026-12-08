@@ -60,7 +60,9 @@ export type SalesSmartInsightsData = {
   insights: Array<{ id: string; severity: 'info' | 'warning' | 'critical'; category: string; title: string; body: string; metric: number; unit: string }>;
 };
 export async function fetchSalesDashboard(token: string, signal?: AbortSignal, ownerId?: string | null): Promise<SalesDashboardData> {
-  return unwrap(await apiRequest<Envelope<SalesDashboardData>>('/api/v1/sales/dashboard', { token, signal, cacheOwnerId: ownerId ?? undefined }), 'تعذر تحميل لوحة المبيعات.');
+  const data = unwrap(await apiRequest<Envelope<SalesDashboardData>>('/api/v1/sales/dashboard', { token, signal, cacheOwnerId: ownerId ?? undefined }), 'تعذر تحميل لوحة المبيعات.');
+  if (!data || !data.summary || !data.compare?.current || !data.compare?.previous || !data.debt || !Array.isArray(data.topProducts) || !Array.isArray(data.lowStock)) throw new Error('استجابة لوحة المبيعات غير صالحة.');
+  return data;
 }
 export async function fetchSalesReport(token: string, filters: { from?: string; to?: string; status?: SalePaymentStatus; page?: number; limit?: number } = {}, signal?: AbortSignal, ownerId?: string | null): Promise<SalesReportData> {
   const params = buildFilterParams({
@@ -70,10 +72,14 @@ export async function fetchSalesReport(token: string, filters: { from?: string; 
     to: filters.to,
     status: filters.status,
   }, { profile: 'salesReports' });
-  return unwrap(await apiRequest<Envelope<SalesReportData>>(`/api/v1/sales/reports?${params}`, { token, signal, cacheOwnerId: ownerId ?? undefined }), 'تعذر تحميل تقرير المبيعات.');
+  const data = unwrap(await apiRequest<Envelope<SalesReportData>>(`/api/v1/sales/reports?${params}`, { token, signal, cacheOwnerId: ownerId ?? undefined }), 'تعذر تحميل تقرير المبيعات.');
+  if (!data || !Array.isArray(data.rows) || !data.totals) throw new Error('استجابة تقرير المبيعات غير صالحة.');
+  return data;
 }
 export async function fetchSalesSmartInsights(token: string, signal?: AbortSignal, ownerId?: string | null): Promise<SalesSmartInsightsData> {
-  return unwrap(await apiRequest<Envelope<SalesSmartInsightsData>>('/api/v1/sales/smart-insights', { token, signal, cacheOwnerId: ownerId ?? undefined }), 'تعذر تحميل التحليلات الذكية.');
+  const data = unwrap(await apiRequest<Envelope<SalesSmartInsightsData>>('/api/v1/sales/smart-insights', { token, signal, cacheOwnerId: ownerId ?? undefined }), 'تعذر تحميل التحليلات الذكية.');
+  if (!data || !data.kpis || !data.forecast || !Array.isArray(data.topProducts) || !Array.isArray(data.insights)) throw new Error('استجابة التحليلات الذكية غير صالحة.');
+  return data;
 }
 
 // ── Corrections with a mandatory audit reason (server writes an append-only log) ──
