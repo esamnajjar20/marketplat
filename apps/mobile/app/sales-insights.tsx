@@ -6,7 +6,7 @@ import { useLocalSearchParams } from 'expo-router';
 import { pushOnce } from '@/lib/navigation';
 import { AppText as Text } from '@/components/ui/AppText';
 import { AccessiblePressable as Pressable } from '@/components/AccessiblePressable';
-import { AppHeader, EmptyState, ErrorState, LoadingState, SectionCard } from '@/components/ui';
+import { AppHeader, Chip, EmptyState, ErrorState, LoadingState, SectionCard } from '@/components/ui';
 import { useAppTheme } from '@/theme/ThemeProvider';
 import { useAuthActions, useAuthStatus, useAuthUser } from '@/features/auth/AuthContext';
 import { fetchSalesDashboard, fetchSalesReport, fetchSalesSmartInsights, type SalesDashboardData, type SalesReportData, type SalesSmartInsightsData } from '@/features/sales/sales-extra.api';
@@ -158,7 +158,7 @@ export default function SalesInsightsScreen() {
     <SectionCard><Text style={styles.heading}>المنتجات منخفضة المخزون حاليًا</Text>{dashboard.lowStock.length ? dashboard.lowStock.slice(0, 8).map(item => <View key={item.id} style={styles.row}><Text style={styles.rowMain}>{item.name}</Text><Text style={styles.danger}>{item.stockQuantity ?? 'غير محدد'}</Text></View>) : <Text style={styles.muted}>لا توجد منتجات منخفضة المخزون.</Text>}</SectionCard>
    </> : null}
    {!loading && !error && mode === 'reports' ? <>
-    <SectionCard><Text style={styles.heading}>تصفية التقرير</Text><DatePickerField label="من تاريخ" value={from} onChange={setFrom} /><DatePickerField label="إلى تاريخ" value={to} onChange={setTo} /><Text style={styles.label}>حالة الدفع</Text><ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filters}>{STATUS.map(item => <Pressable accessibilityRole="button" key={item.value || 'all'} onPress={() => setStatus(item.value)} style={[styles.filter, status === item.value && styles.filterActive]}><Text style={[styles.filterText, status === item.value && styles.filterTextActive]}>{item.label}</Text></Pressable>)}</ScrollView><Pressable accessibilityRole="button" onPress={() => {
+    <SectionCard><Text style={styles.heading}>تصفية التقرير</Text><DatePickerField label="من تاريخ" value={from} onChange={setFrom} /><DatePickerField label="إلى تاريخ" value={to} onChange={setTo} /><Text style={styles.label}>حالة الدفع</Text><ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filters}>{STATUS.map(item => <Chip key={item.value || 'all'} label={item.label} selected={status === item.value} onPress={() => setStatus(item.value)} />)}</ScrollView><Pressable accessibilityRole="button" onPress={() => {
         const validDate = (value: string) => {
           if (!value)
             return true;

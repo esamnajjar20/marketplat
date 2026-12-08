@@ -2,7 +2,7 @@ import type { ColorPalette } from '@/theme/tokens';
 import { useAppTheme } from '@/theme/ThemeProvider';
 import { AppText as Text } from '@/components/ui/AppText';
 import { AccessiblePressable as Pressable } from '@/components/AccessiblePressable';
-import { AppHeader, EmptyState, ErrorState, LoadingState, PageShell } from '@/components/ui';
+import { AppHeader, Chip, EmptyState, ErrorState, LoadingState, PageShell } from '@/components/ui';
 import { useCallback, useEffect, useRef, useState, useMemo } from 'react';
 import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { BrandRefreshControl } from '@/components/ui/BrandRefreshControl';
@@ -160,7 +160,7 @@ export default function MySalesScreen() {
       </View> : null}
       <View style={s.listHeading}><Text style={s.sectionTitle}>سجل عمليات البيع</Text><Text style={s.count}>{list.items.length ? `المعروض ${list.items.length}` : 'لا توجد نتائج'}</Text></View>
       <TextInput accessibilityLabel="بحث في المبيعات" value={searchInput} onChangeText={setSearchInput} placeholder="ابحث بالاسم أو الهاتف أو العنوان أو رقم الفاتورة" placeholderTextColor={colors.muted} returnKeyType="search" style={s.search} />
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.filterRow}>{statusOptions.map(option => <Pressable key={option.value} accessibilityRole="button" accessibilityLabel={`فلتر الحالة: ${option.label}`} accessibilityState={{ selected: status === option.value }} onPress={() => setStatus(option.value)} style={[s.filter, status === option.value && s.filterActive]}><Text style={[s.filterText, status === option.value && s.filterTextActive]}>{option.label}</Text></Pressable>)}</ScrollView>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.filterRow}>{statusOptions.map(option => <Chip key={option.value} label={option.label} selected={status === option.value} onPress={() => setStatus(option.value)} />)}</ScrollView>
       {summaryError ? <Text style={s.error}>{summaryError}</Text> : null}{list.error ? <Pressable accessibilityRole="button" onPress={() => void list.retry()}><Text style={s.error}>{list.error} — إعادة المحاولة</Text></Pressable> : null}
       </>}
     </>}
@@ -226,13 +226,7 @@ const createThemeS = (colors: ColorPalette) => StyleSheet.create({ content: {
         fontSize: fontSizes[12], color: colors.muted
     }, filterRow: {
         flexDirection: 'row', gap: spacing.sm, paddingVertical: spacing.xxs
-    }, filter: {
-        minHeight: 44, minWidth: 44, justifyContent: 'center', borderWidth: 1, borderColor: colors.controlBorder, borderRadius: radius.pill, backgroundColor: colors.surface, paddingHorizontal: 13, paddingVertical: spacing.sm
-    }, filterActive: {
-        backgroundColor: colors.brandSoft, borderColor: colors.brand
-    }, filterText: {
-        color: colors.muted, fontSize: fontSizes[12], fontWeight: fontWeights.bold
-    }, filterTextActive: { color: colors.brandOnSoft },
+    },
     saleCard: {
         backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: radius.lg, padding: spacing.lg, gap: spacing.md
     }, saleTop: {
