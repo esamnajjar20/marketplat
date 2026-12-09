@@ -22,6 +22,7 @@ export const auditLogsRepository = {
       limit = 20,
       event,
       userId,
+      includeRefresh = false,
       from,
       to,
       sortBy = 'createdAt',
@@ -30,7 +31,9 @@ export const auditLogsRepository = {
     const { skip, take } = getPaginationParams(page, limit);
 
     const where: Prisma.AuditLogWhereInput = {
-      ...(event && { event }),
+      ...(event
+        ? { event }
+        : !includeRefresh && { event: { not: 'TOKEN_REFRESHED' as const } }),
       ...(userId && { userId }),
       ...((from || to) && {
         createdAt: {

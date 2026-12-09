@@ -277,6 +277,7 @@ export type AuditLogSortField = 'createdAt' | 'event';
 export interface AdminGetAuditLogsParams extends PaginationParams {
   event?: AuditEventType;
   userId?: string;
+  includeRefresh?: 'true' | 'false';
   from?: string;
   to?: string;
   sortBy?: AuditLogSortField;

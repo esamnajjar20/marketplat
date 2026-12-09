@@ -32,6 +32,22 @@ describe('auditLogsRepository', () => {
     );
   });
 
+  it('findMany hides TOKEN_REFRESHED by default, shows it with includeRefresh or an explicit event', async () => {
+    (prisma.auditLog.findMany as jest.Mock).mockResolvedValue([]);
+    (prisma.auditLog.count as jest.Mock).mockResolvedValue(0);
+    const whereOfLastCall = () =>
+      (prisma.auditLog.findMany as jest.Mock).mock.calls.at(-1)[0].where;
+
+    await auditLogsRepository.findMany({ page: 1, limit: 10 } as any);
+    expect(whereOfLastCall()).toEqual({ event: { not: 'TOKEN_REFRESHED' } });
+
+    await auditLogsRepository.findMany({ page: 1, limit: 10, includeRefresh: true } as any);
+    expect(whereOfLastCall().event).toBeUndefined();
+
+    await auditLogsRepository.findMany({ page: 1, limit: 10, event: 'TOKEN_REFRESHED' } as any);
+    expect(whereOfLastCall()).toEqual({ event: 'TOKEN_REFRESHED' });
+  });
+
   it('findMany supports date range filters', async () => {
     (prisma.auditLog.findMany as jest.Mock).mockResolvedValue([]);
     (prisma.auditLog.count as jest.Mock).mockResolvedValue(0);
