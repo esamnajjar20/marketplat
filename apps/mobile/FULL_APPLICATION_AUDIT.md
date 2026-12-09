@@ -764,3 +764,8 @@ C1: recipient name is seeded once (initial state or first time the user is known
 - resend text unified (browser-confirmed, one local POST). complete-profile: retry button when GET /users/me fails (before/after shots).
 - Open (owner decisions taken, needs server change): city optional + "later" button. Server clears needsProfileCompletion only with a non-empty city (users.service.ts:277) and auth.middleware.ts:131-136 returns 403 PROFILE_COMPLETION_REQUIRED while set, so client-only would break the app.
 - type-check 0, lint 0 errors/22 warnings.
+
+## Note: /followers, /following, /stories, /stories/[id], /shared INTERACTION_TESTED (per agent 13, head 310201e355, web, 0 writes, no patch)
+- followers/following (profile and own): 45 rows 20/page, auto-load p1-p3 once each; empty/500/404 with retry; malformed rows filtered (header count from server may differ from rows, label only); dblclick on a row = one navigation (pushOnce); no follow buttons here (on /profile/[id]). Own following: p1->p2, 500 on p1 retry works, 500 on p2 keeps p1 rows.
+- stories: feed groups with new/viewed labels, dblclick one navigation, viewer 1/2 nav/close/share, empty/500+retry/404+retry+back OK; "+ story" opens sheet. Publishing a story (native picker, write) BLOCKED. Pull-to-refresh CODE_INSPECTED.
+- shared: valid payload shows "unverified/forgeable" warning + unverified price + button to /explore (replace); missing hash / invalid base64 / v:2 clear messages; <script> in title rendered as text (no XSS); non-numeric price no crash.
