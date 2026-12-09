@@ -669,3 +669,7 @@ C1: recipient name is seeded once (initial state or first time the user is known
 - patch 40 ad-editor.tsx: delete-image button moved out of absolute imageControls (was unreachable under move arrow). Untested: last-image lock, reorder after patch. Noted, unfixed: no saving guard in submit(), misleading PartialAdUpdateError text, draft.images not cleared, leave-guard bypassed by router.replace.
 - patch 41 my-store-analytics/commerce.api: formatMoney amounts; AbortSignal passed through (cancel not exercised). "No store" case not done (server 400 without code; Part 2).
 - type-check 0, lint 0 errors/22 warnings.
+
+## Batch 116 (patch 42, categories/[id])
+- "عرض إعلانات التصنيف" now pushes /search with type:'ads' (was type=all, hiding category chips and applying an ads category id to other types). Verified by playwright-route per agent, 0 writes. type-check 0, lint 0 errors.
+- Documented, unfixed: depth-3 categories unreachable (flattenPublicCategories flattens 2 levels; mock-only), /product-categories flat list with English subtitle, duplicated category name in PageShell and SectionHeader.
