@@ -842,3 +842,7 @@ INTERACTION_TESTED PASS: /, /following-feed, /categories/[id], /collections/[id]
 - Batch 136 ConfirmHost/ActionSheet: INTERACTION_TESTED PASS: /orders/[id] buyer cancel, /blocked-users, /sessions, each with tap / cancel / backdrop / two clicks in the same tick = one request; ActionSheet in /stories = one navigation.
 - /register (patch 46) double click = one POST; /store-collections one POST; numeric patch 55 on /search, /product-editor, /request-create PASS. 14 pages: no pageerror, no horizontal scroll at 412 and 320 widths. No regression, no patch.
 - Not covered: confirmAlert for deleting a favorite / account / store / member (same host, CODE_INSPECTED). /customers, /store-promotions, /stores/[id], /service-providers: load-only smoke (status stays FIXED, not REGRESSION_TESTED).
+
+## Group B interaction pass (per agent 5, head eb604020, web route-mocked, 0 real writes, no defects, no patch)
+9 INTERACTION_TESTED PASS: /orders, /appointments (cancel with confirm, 3 clicks = one PATCH), /service-requests, /service-requests/[id] (accept without price blocked, Arabic digits, one write), /requests (pagination, search, 500), /requests/[id] (accept/cancel/offer, 404), /order-confirmation (does not claim success for a missing order), /sales/[id]/receipt, /seller-dashboard.
+BLOCKED on web: MediaGallery images, offline view path, invoice share, token refresh. Missing fields come from mock examples, not the app.
