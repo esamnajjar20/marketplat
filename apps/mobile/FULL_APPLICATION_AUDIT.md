@@ -746,3 +746,9 @@ C1: recipient name is seeded once (initial state or first time the user is known
 - Fixed: invalid createdAt showed "التاريخ غير متاح · التاريخ غير متاح" twice; now one message (formatDate check). Before/after shots per agent.
 - Documented, not fixed: form visible without sellerProfileId (submit needs requestId only); no client ownership check (server enforces); "2.0" number beside stars (shared component, cosmetic).
 - type-check 0, lint 0 errors/22 warnings; no matching vitest (app/ excluded).
+
+## Batch 129 (patch 57, /add pushOnce)
+- /add (per agent 2, web, 0 writes): seven buttons and permissions OK; 500 banner + retry via card. Defect: double-click pushed twice on sale-create/request-create/my-store cards (history +2, one back not enough) because add.tsx L45 used router.push. Fixed: 4 router.push -> pushOnce (L45/50/53/61); /login at L42 untouched.
+- Proof: before/after builds, double-click then single back: before stays on same screen, after returns to /add (4 destinations tested; product card unchanged +1). history.length reading was unreliable in some "after" cards (earlier goBack artifact); decisive evidence is single-back-returns-/add. Not tested after fix: ad-editor, service-provider-profile (CODE_INSPECTED). No screenshots (non-visual).
+- Not fixed: guest Notice at L88 and !user branches effectively dead (route guard), top error banner may be off-screen after scroll, other cards not disabled during checkingPath.
+- type-check 0, lint 0 errors/22 warnings.

@@ -42,15 +42,15 @@ export default function AddScreen() {
     if (!user || !accessToken) { router.push('/login'); return; }
     if (checkingPath) return;
     setError('');
-    if (path !== '/product-editor' && path !== '/service-editor') { router.push(path); return; }
+    if (path !== '/product-editor' && path !== '/service-editor') { pushOnce(path); return; }
     setCheckingPath(path);
     try {
       if (path === '/product-editor') {
         const ownedStore = await fetchMyStore(accessToken);
-        if (ownedStore) { router.push('/product-editor'); return; }
+        if (ownedStore) { pushOnce('/product-editor'); return; }
         const memberships = await fetchMyActiveStoreMemberships(accessToken);
         const canPublish = memberships.some((membership) => membership.role === 'MANAGER' || membership.role === 'EDITOR');
-        router.push(canPublish ? '/product-editor' : '/my-store');
+        pushOnce(canPublish ? '/product-editor' : '/my-store');
         return;
       }
       // الخادم يردّ 404 عند عدم وجود ملف مقدم خدمة: هذا يعني "لا ملف بعد" وليس فشلًا.
@@ -58,7 +58,7 @@ export default function AddScreen() {
         if (e instanceof ApiError && (e.status === 404 || e.code === 'SELLER_NOT_FOUND' || e.code === 'SERVICE_PROVIDER_NOT_FOUND')) return null;
         throw e;
       });
-      router.push(provider ? '/service-editor' : '/service-provider-profile');
+      pushOnce(provider ? '/service-editor' : '/service-provider-profile');
     } catch (e) {
       setError(e instanceof Error ? e.message : 'تعذر التحقق من صلاحية الإضافة. حاول مرة أخرى.');
     } finally {
