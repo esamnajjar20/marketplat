@@ -34,10 +34,11 @@ function forward(env: Env, request: Request): Promise<Response> {
 }
 
 export default {
-  async fetch(request: Request, env: Env): Promise<Response> {
+  async fetch(request: Request, env: Env, ctx: { waitUntil(p: Promise<unknown>): void }): Promise<Response> {
     return handle(request, env, {
       withDb: fn => withDb(env, fn),
       forward: r => forward(env, r),
+      afterResponse: w => ctx.waitUntil(w),
     });
   },
 };
