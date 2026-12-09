@@ -141,6 +141,8 @@ export default function ConversationScreen() {
           if (!hasLoadedOlder.current) setNextCursor(pageR.value.nextCursor);
           if (user?.id) void saveCachedChatMessages(user.id, id, pageR.value.items);
         }
+        // Messages failed while the header loaded: with nothing to show, surface the error (and retry) instead of a fake empty conversation.
+        if (pageR.status === 'rejected' && !hasLocalSnapshot && !hasRenderableMessages.current) throw pageR.reason;
         if (detailR.status === 'rejected' && pageR.status === 'rejected') {
           // Both failed — fall through to catch for consistent error handling
           throw detailR.reason;
@@ -516,7 +518,7 @@ export default function ConversationScreen() {
       setSavingConversationFlags(false);
     }
   }, [id, csrfToken, savingConversationFlags]);
-  const visibleMessages = normalizedSearch ? messages.filter(message => (message.body || '').toLocaleLowerCase().includes(normalizedSearch)) : messages;
+  const visibleMessages = searchOpen && normalizedSearch ? messages.filter(message => (message.body || '').toLocaleLowerCase().includes(normalizedSearch)) : messages;
   const other = conversation && user ? (conversation.buyerId === user.id ? conversation.seller : conversation.buyer) : null;
   const contextTitle = conversation?.context?.title || conversation?.ad?.title || conversation?.serviceRequest?.listing?.title;
   const mutedUntil = conversation?.mySettings?.mutedUntil;
