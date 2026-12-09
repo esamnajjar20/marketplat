@@ -63,7 +63,7 @@ function CatalogCardComponent({
     if (onPressItem && id !== undefined) onPressItem(id);
     else onPress?.();
   }, [id, onPress, onPressItem]);
-  const hasFavoriteAction = Boolean(onToggleFavoriteItem || onToggleFavorite) && !favoriteBusy;
+  const hasFavoriteAction = Boolean(onToggleFavoriteItem || onToggleFavorite);
   const handleToggleFavorite = useCallback(() => {
     if (onToggleFavoriteItem && id !== undefined) onToggleFavoriteItem(id);
     else onToggleFavorite?.();
@@ -76,9 +76,10 @@ function CatalogCardComponent({
           accessibilityRole="button"
           accessibilityLabel={isFavorite ? 'إزالة من المفضلة' : 'إضافة إلى المفضلة'}
           accessibilityState={{ selected: Boolean(isFavorite) }}
+          disabled={Boolean(favoriteBusy)}
           onPress={handleToggleFavorite}
           hitSlop={8}
-          style={({ pressed }) => [styles.favoriteBtn, pressed && styles.pressed]}
+          style={({ pressed }) => [styles.favoriteBtn, (pressed || favoriteBusy) && styles.pressed]}
         >
           <AppIcon name={isFavorite ? 'favoriteActive' : 'favorite'} size={16} color={isFavorite ? colors.danger : colors.muted} />
         </Pressable>
@@ -192,15 +193,18 @@ function AdCardComponent({
     if (onPressItem && id !== undefined) onPressItem(id);
     else onPress?.();
   }, [id, onPress, onPressItem]);
-  const hasFavoriteAction = Boolean(onToggleFavoriteItem || onToggleFavorite) && !favoriteBusy;
+  const hasFavoriteAction = Boolean(onToggleFavoriteItem || onToggleFavorite);
   const handleToggleFavorite = useCallback(() => {
     if (onToggleFavoriteItem && id !== undefined) onToggleFavoriteItem(id);
     else onToggleFavorite?.();
   }, [id, onToggleFavorite, onToggleFavoriteItem]);
+  // عند فشل تحميل الصورة يظهر العنصر البديل (كما في CatalogCard) حتى لو لم يمرّر المستدعي onImageError.
+  const [failedUri, setFailedUri] = useState<string | null>(null);
   const handleImageError = useCallback(() => {
+    if (imageUri) setFailedUri(imageUri);
     if (onImageErrorItem && id !== undefined) onImageErrorItem(id);
     else onImageError?.();
-  }, [id, onImageError, onImageErrorItem]);
+  }, [id, imageUri, onImageError, onImageErrorItem]);
 
   return (
     <View style={styles.adCard}>
@@ -209,9 +213,10 @@ function AdCardComponent({
           accessibilityRole="button"
           accessibilityLabel={isFavorite ? 'إزالة من المفضلة' : 'إضافة إلى المفضلة'}
           accessibilityState={{ selected: Boolean(isFavorite) }}
+          disabled={Boolean(favoriteBusy)}
           onPress={handleToggleFavorite}
           hitSlop={8}
-          style={({ pressed }) => [styles.favoriteBtn, pressed && styles.pressed]}
+          style={({ pressed }) => [styles.favoriteBtn, (pressed || favoriteBusy) && styles.pressed]}
         >
           <AppIcon name={isFavorite ? 'favoriteActive' : 'favorite'} size={16} color={isFavorite ? colors.danger : colors.muted} />
         </Pressable>
@@ -222,7 +227,7 @@ function AdCardComponent({
         onPress={handlePress}
         style={({ pressed }) => [styles.adMain, pressed && styles.pressed]}
       >
-        {imageUri ? (
+        {imageUri && failedUri !== imageUri ? (
           <AppImage
             uri={imageUri}
             style={styles.adImage}

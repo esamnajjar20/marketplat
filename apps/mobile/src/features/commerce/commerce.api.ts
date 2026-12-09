@@ -5,6 +5,7 @@ import { cacheOfflineCreationReferenceData, readOfflineCreationReferenceData } f
 import { ApiError, apiRequest } from '@/api/client';
 import { uploadMobileImagesDirect } from '../media/direct-upload.api';
 import { deletePublicCacheEntriesByPrefix, deletePublicCacheEntry } from '@/storage/public-cache';
+import { otherLast } from '@/lib/other-last';
 
 type Envelope<T> = SharedApiEnvelope<T>;
 
@@ -81,6 +82,11 @@ export async function fetchProducts(options: { page?: number; limit?: number; se
   const response = await apiRequest<Envelope<ProductSummary[]>>(`/api/v1/products?${params}`, { signal: options.signal });
   return pageFrom(response, 'تعذر تحميل المنتجات.', page);
 }
+/** Owner read of one product, including private fields (costPrice). */
+export async function fetchMyProduct(token: string, id: string) {
+  return dataOf(await apiRequest<Envelope<ProductSummary>>(`/api/v1/products/${encodeURIComponent(id)}/owner`, { token }), 'تعذر تحميل تفاصيل المنتج.');
+}
+
 export async function fetchProduct(id: string) {
   const path = `/api/v1/products/${encodeURIComponent(id)}`;
   try {
@@ -120,7 +126,7 @@ export async function fetchProductCategories() {
     if (!Array.isArray(categories)) throw new Error('استجابة التصنيفات غير صالحة.');
     const flattened: ProductCategory[] = []; const visit = (nodes: ProductCategory[]) => { for (const category of nodes) { if (!category || typeof category.id !== 'string' || category.isActive === false) continue; flattened.push(category); if (Array.isArray(category.children)) visit(category.children); } }; visit(categories);
     await cacheOfflineCreationReferenceData('product-categories', flattened).catch(() => undefined);
-    return flattened;
+    return otherLast(flattened);
   } catch (error) {
     const cached = await readOfflineCreationReferenceData<ProductCategory[]>('product-categories').catch(() => null);
     if (Array.isArray(cached) && cached.length) return cached.filter((item) => item && typeof item.id === 'string' && item.isActive !== false);
@@ -210,8 +216,8 @@ export async function uploadMyStoreImage(kind: 'logo' | 'cover', asset: { uri: s
   form.append('image', { uri: asset.uri, name: asset.fileName || `store-${kind}-${Date.now()}.jpg`, type: asset.mimeType || 'image/jpeg' } as unknown as Blob);
   return dataOf(await apiRequest<Envelope<StoreSummary>>(`/api/v1/stores/me/${kind}`, { method: 'POST', token, headers: csrfToken ? { 'X-CSRF-Token': csrfToken } : undefined, body: form }), `تعذر تحديث ${kind === 'logo' ? 'شعار' : 'غلاف'} المتجر.`);
 }
-export async function fetchMyStoreAnalytics(token: string) {
-  return dataOf(await apiRequest<Envelope<StoreAnalytics>>('/api/v1/stores/me/analytics', { token }), 'تعذر تحميل إحصاءات المتجر.');
+export async function fetchMyStoreAnalytics(token: string, signal?: AbortSignal) {
+  return dataOf(await apiRequest<Envelope<StoreAnalytics>>('/api/v1/stores/me/analytics', { token, signal }), 'تعذر تحميل إحصاءات المتجر.');
 }
 export async function fetchMyFollowedStores(token: string, page = 1, limit = 20, signal?: AbortSignal) {
   const params = buildFilterParams({ page, limit }, { profile: 'followedStores' });

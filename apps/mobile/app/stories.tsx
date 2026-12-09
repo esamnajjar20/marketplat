@@ -40,9 +40,12 @@ export default function StoriesScreen() {
     const [showAddStorySheet, setShowAddStorySheet] = useState(false);
     const [error, setError] = useState('');
     const seq = useRef(0);
+    const publishingRef = useRef(false);
     const hasGroupsRef = useRef(false);
     const load = useCallback(async () => {
-        const token = getAccessToken();
+        // نعتمد قيمة الجلسة التفاعلية (وليس ref عبر getAccessToken الثابت) حتى يتغير
+        // تعريف load عند وصول الجلسة فيعيد useFocusEffect التشغيل تلقائيًا.
+        const token = accessToken ?? getAccessToken();
         if (!token) {
             setGroups([]);
             hasGroupsRef.current = false;
@@ -68,7 +71,7 @@ export default function StoriesScreen() {
             if (current === seq.current)
                 setLoading(false);
         }
-    }, [getAccessToken]);
+    }, [accessToken, getAccessToken]);
   const { refreshing: pullRefreshing, onRefresh: onPullRefresh } = usePullRefresh(() => load());
     // يعاد التحميل عند وصول الجلسة أيضًا: عند فتح الصفحة قبل اكتمال تهيئة الدخول
     // كان التحميل الأول يرى غياب الرمز ويعرض حالة فارغة لا تُحدَّث.
@@ -79,6 +82,9 @@ export default function StoriesScreen() {
         };
     }, [load]));
     const publishImageStory = async (visibility: 'FOLLOWERS' | 'PUBLIC') => {
+        if (publishingRef.current)
+            return;
+        publishingRef.current = true;
         setBusy(true);
         setError('');
         try {
@@ -111,10 +117,13 @@ export default function StoriesScreen() {
             setError(e instanceof Error ? e.message : 'تعذر نشر القصة.');
         }
         finally {
+            publishingRef.current = false;
             setBusy(false);
         }
     };
     const addStory = () => {
+        if (publishingRef.current)
+            return;
         if (!getAccessToken()) {
             pushOnce('/login');
             return;

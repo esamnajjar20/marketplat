@@ -187,15 +187,21 @@ export default function MessagesScreen() {
     const tokenSnapshot = getAccessToken();
     if (!tokenSnapshot || busyFlagId) return;
     setBusyFlagId(item.id);
+    setError(null);
     try {
       await setConversationFlags(item.id, flags, tokenSnapshot, csrfToken);
       // Abort state update if the session changed while the request was in-flight.
       // The ref reflects the latest session; don't apply stale request results after a session change.
       if (accessTokenRef.current !== tokenSnapshot) return;
+      // الأرشفة/إلغاؤها تنقل المحادثة بين العرضين: أزلها من القائمة الحالية بدل تركها ظاهرة.
+      if (flags.archived !== undefined && (filter === 'archived') === !flags.archived) {
+        setItems(current => current.filter(row => row.id !== item.id));
+        return;
+      }
       setItems(current => current.map(row => row.id !== item.id ? row : { ...row, mySettings: { ...(row.mySettings || {}), ...(flags.pinned !== undefined ? { pinnedAt: flags.pinned ? new Date().toISOString() : null } : {}), ...(flags.archived !== undefined ? { archivedAt: flags.archived ? new Date().toISOString() : null } : {}), ...(flags.mutedUntil !== undefined ? { mutedUntil: flags.mutedUntil } : {}) } }));
     } catch (e) { setError(e instanceof Error ? e.message : 'تعذر تحديث إعدادات المحادثة.'); }
     finally { setBusyFlagId(null); }
-  }, [getAccessToken, csrfToken, busyFlagId]);
+  }, [getAccessToken, csrfToken, busyFlagId, filter]);
 
   const openConversation = useCallback((conversationId: string) => {
     pushOnce({ pathname: '/messages/[id]', params: { id: conversationId } });

@@ -306,6 +306,7 @@ function createUIStyles(palette: ColorPalette) {
   searchIcon: { color: palette.muted, fontSize: fontSizes[18], fontWeight: fontWeights.semibold },
   searchInput: {
     flex: 1,
+    minWidth: 0,
     color: palette.ink,
     fontSize: typography.body.fontSize,
     paddingVertical: spacing.sm,

@@ -1,0 +1,22 @@
+// Copy to wrangler.jsonc. Nothing here is deployed by CI; deploy only with the owner's approval.
+{
+  "name": "marketplat-hot-api",
+  "main": "worker.ts",
+  "compatibility_date": "2026-11-26",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": true,
+  "vars": {
+    // Existing public API origin (gateway worker or Render). Every request the hot path
+    // cannot or should not serve is forwarded here unchanged.
+    "UPSTREAM_ORIGIN": "https://marketplat-api.esamnajjar6.workers.dev",
+    "FRONTEND_ORIGIN": "https://marketplat.esamnajjar6.workers.dev",
+    // Kill switch. Anything other than "true" makes the Worker a pure pass-through.
+    "HOT_API_ENABLED": "false",
+    // Comma-separated route ids to serve from the database: categories,categoryBySlug
+    "HOT_API_ROUTES": "categories,categoryBySlug,adDetail"
+  },
+  // Created with: wrangler hyperdrive create marketplat-hot --connection-string=<from vault, never typed in chat>
+  //               --origin-connection-limit=5 --caching-disabled
+  "services": [{ "binding": "UPSTREAM_SERVICE", "service": "marketplat-api" }],
+  "hyperdrive": [{ "binding": "HYPERDRIVE", "id": "0a50491a8a5f417fb4c63c4243c4d0eb" }]
+}

@@ -36,26 +36,32 @@ export default function LoginScreen() {
     ? { redirect: Array.isArray(redirect) ? redirect[0] : redirect }
     : undefined;
 
+  const submittingRef = useRef(false);
   const submit = async () => {
+    if (submittingRef.current) return;
     const checked = validate(loginSchema, { email, password });
     if (!checked.ok) {
       setErrorMessage(checked.message);
       return;
     }
     setErrorMessage(null);
+    submittingRef.current = true;
     try {
       await login(checked.data.email, checked.data.password);
       setPassword('');
       const target = getSafeAuthRedirect(redirect);
-      if (target) router.replace(toAppHref(target));
-      else if (router.canGoBack()) router.back();
-      else router.replace('/');
+      // replace دائمًا: back() قد يعيد المستخدم المسجَّل إلى /register أو /login.
+      router.replace(target ? toAppHref(target) : '/');
     } catch (error) {
       setErrorMessage(
-        error instanceof ApiError || error instanceof Error
-          ? error.message
-          : 'تعذر تسجيل الدخول. حاول مرة أخرى.',
+        error instanceof ApiError && error.status === 401
+          ? 'البريد أو كلمة المرور غير صحيحة.'
+          : error instanceof ApiError || error instanceof Error
+            ? error.message
+            : 'تعذر تسجيل الدخول. حاول مرة أخرى.',
       );
+    } finally {
+      submittingRef.current = false;
     }
   };
 
@@ -66,7 +72,7 @@ export default function LoginScreen() {
       const signedInUser = await loginWithGoogle();
       setPassword('');
       if (signedInUser.needsProfileCompletion) {
-        router.replace('/complete-profile');
+        router.replace(redirectParam ? { pathname: '/complete-profile', params: redirectParam } : '/complete-profile');
         return;
       }
       const target = getSafeAuthRedirect(redirect);

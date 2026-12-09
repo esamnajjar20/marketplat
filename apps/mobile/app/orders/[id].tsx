@@ -1,9 +1,10 @@
 import type { ColorPalette } from '@/theme/tokens';
 import { useAppTheme } from '@/theme/ThemeProvider';
 import { AppText as Text } from '@/components/ui/AppText';
-import { useRef, useState , useMemo} from 'react';
+import { useEffect, useRef, useState , useMemo} from 'react';
 import { StyleSheet, View } from 'react-native';
 import { confirmAlert } from '@/lib/confirm';
+import { showToast } from '@/lib/toast';
 import { useLocalSearchParams } from 'expo-router';
 import { pushOnce } from '@/lib/navigation';
 import {
@@ -120,6 +121,9 @@ export default function OrderDetailScreen() {
   // manual يتحول إلى false بعد الاستعادة؛ اللحظة قبل أول جلب تُعدّ تحميلًا لا فراغًا.
   const loading = !isRestoring && (resource.loading || (!resource.data && !resource.error));
 
+  // The status buttons live in a fixed footer; the inline error sits at the end of the scrolled body and can be off-screen.
+  useEffect(() => { if (actionError) showToast('تعذّر تحديث الطلب', actionError, 'error'); }, [actionError]);
+
   const changeStatus = async (status: MarketplaceOrderStatus, sellerNote?: string) => {
     const token = tokenRef.current;
     if (!order || !token) return;
@@ -227,6 +231,9 @@ export default function OrderDetailScreen() {
             </Text>
             {order.buyerNote ? (
               <Text style={styles.muted}>ملاحظة المشتري: {order.buyerNote}</Text>
+            ) : null}
+            {order.sellerNote ? (
+              <Text style={styles.muted}>ملاحظة المتجر: {order.sellerNote}</Text>
             ) : null}
             <Text style={styles.muted}>
               {domainLabel('paymentMethod', order.paymentMethod, 'الدفع عند الاستلام')} · {order.paymentStatus === 'PAID' ? 'مدفوع' : 'غير مدفوع'}

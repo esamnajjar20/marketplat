@@ -13,6 +13,7 @@ import { usePaginatedList } from '@/hooks/usePaginatedList';
 import { toPaginatedResponse } from '@/lib/pagination';
 import { fontSizes, spacing } from '@/theme/tokens';
 import { formatSafeDate, formatRelativeTime } from '@/lib/date-format';
+import { formatDate } from '@/lib/formatters';
 import { BrandRefreshControl } from '@/components/ui/BrandRefreshControl';
 const reviewKey = (item: ServiceReview) => item.id;
 const renderReview = ({ item }: { item: ServiceReview }) => (
@@ -25,7 +26,7 @@ const renderReview = ({ item }: { item: ServiceReview }) => (
       </View>
     </View>
     <Text tone="muted">{item.comment || 'بدون تعليق'}</Text>
-    <Text tone="muted" size={11}>{formatSafeDate(item.createdAt, 'date')} · {formatRelativeTime(item.createdAt)}</Text>
+    <Text tone="muted" size={11}>{formatDate(item.createdAt, 'date') === '—' ? 'التاريخ غير متاح' : `${formatSafeDate(item.createdAt, 'date')} · ${formatRelativeTime(item.createdAt)}`}</Text>
   </SectionCard>
 );
 export default function ServiceReviewsScreen() {
@@ -43,6 +44,7 @@ export default function ServiceReviewsScreen() {
   const [busy, setBusy] = useState(false);
   const [formError, setFormError] = useState('');
   const [message, setMessage] = useState('');
+  const [reviewed, setReviewed] = useState(false);
   const list = usePaginatedList<ServiceReview>({
     key: `service-reviews:${sellerProfileId ?? ''}`,
     pageSize: 10,
@@ -52,7 +54,6 @@ export default function ServiceReviewsScreen() {
     mapError: (e) => (e instanceof Error && e.message ? e.message : 'تعذر تحميل التقييمات.'),
   });
   const { items, loading, loadingMore, hasNextPage, loadMoreError: moreError } = list;
-  const error = formError || list.error || '';
   const submit = async () => {
     if (!accessToken)
       return router.push('/login');
@@ -67,7 +68,8 @@ export default function ServiceReviewsScreen() {
       await createServiceReview({
         requestId: requestId.trim(), score, comment: comment.trim() || undefined
       }, accessToken, csrfToken);
-      setRequestId('');
+      // A prefilled request id has no input to retype it into: hide the form instead of keeping a hidden empty field.
+      if (initialRequestId) setReviewed(true); else setRequestId('');
       setComment('');
       setMessage('تم إرسال التقييم.');
       await list.refresh();
@@ -79,13 +81,13 @@ export default function ServiceReviewsScreen() {
       setBusy(false);
     }
   };
-  const header = !sellerProfileId ? <Notice>معرّف ملف البائع غير متوفر في الرابط.</Notice> : loading && items.length === 0 ? <Notice tone="muted">جارٍ تحميل التقييمات…</Notice> : error && items.length === 0 ? <><Notice>{error}</Notice><PrimaryButton label="إعادة المحاولة" variant="secondary" onPress={() => void list.refresh()}/></> : items.length === 0 ? <Notice tone="muted">لا توجد تقييمات منشورة بعد.</Notice> : null;
-  const footer = <>{error && items.length > 0 ? <Notice>{error}</Notice> : null}{!loading && hasNextPage ? <><PrimaryButton label={loadingMore ? 'جارٍ التحميل…' : moreError ? 'إعادة المحاولة' : 'تحميل تقييمات إضافية'} variant="secondary" busy={loadingMore} onPress={() => void list.loadMore()}/>{moreError ? <Notice>{moreError}</Notice> : null}</> : null}{accessToken ? <SectionCard><Text tone="ink" strong size={17}>أضف تقييمًا بعد إتمام الخدمة</Text><Notice tone="muted">تمت تعبئة رقم الطلب المكتمل تلقائيًا من الشاشة السابقة.</Notice>{!initialRequestId ? <Field label="رقم طلب الخدمة" value={requestId} onChangeText={setRequestId} placeholder="معرّف الطلب المكتمل"/> : <Text tone="muted">رقم الطلب: {initialRequestId}</Text>}<View style={{
+  const header = !sellerProfileId ? <Notice>معرّف ملف البائع غير متوفر في الرابط.</Notice> : loading && items.length === 0 ? <Notice tone="muted">جارٍ تحميل التقييمات…</Notice> : list.error && items.length === 0 ? <><Notice>{list.error}</Notice><PrimaryButton label="إعادة المحاولة" variant="secondary" onPress={() => void list.refresh()}/></> : items.length === 0 ? <Notice tone="muted">لا توجد تقييمات منشورة بعد.</Notice> : null;
+  const footer = <>{list.error && items.length > 0 ? <Notice>{list.error}</Notice> : null}{!loading && hasNextPage ? <><PrimaryButton label={loadingMore ? 'جارٍ التحميل…' : moreError ? 'إعادة المحاولة' : 'تحميل تقييمات إضافية'} variant="secondary" busy={loadingMore} onPress={() => void list.loadMore()}/>{moreError ? <Notice>{moreError}</Notice> : null}</> : null}{accessToken ? reviewed ? null : <SectionCard><Text tone="ink" strong size={17}>أضف تقييمًا بعد إتمام الخدمة</Text>{initialRequestId ? <Notice tone="muted">تمت تعبئة رقم الطلب المكتمل تلقائيًا من الشاشة السابقة.</Notice> : null}{!initialRequestId ? <Field label="رقم طلب الخدمة" value={requestId} onChangeText={setRequestId} placeholder="معرّف الطلب المكتمل"/> : <Text tone="muted">رقم الطلب: {initialRequestId}</Text>}<View style={{
     flexDirection: 'row', justifyContent: 'center', gap: spacing.md
   }}>{[1, 2, 3, 4, 5].map(n => <Pressable key={n} accessibilityRole="button" accessibilityLabel={`التقييم ${n} من 5 نجوم`} accessibilityState={{ selected: score === n }} onPress={() => setScore(n)} style={{
     width: 44, height: 44, alignItems: 'center', justifyContent: 'center'
   }}><Text style={{
     fontSize: fontSizes[30], color: n <= score ? colors.accent : colors.muted
-  }}>★</Text></Pressable>)}</View><Field label="التعليق (اختياري)" value={comment} onChangeText={setComment} multiline maxLength={500} placeholder="شارك تجربتك"/><PrimaryButton label="إرسال التقييم" onPress={() => void submit()} busy={busy}/></SectionCard> : <PrimaryButton label="تسجيل الدخول لإضافة تقييم" onPress={() => router.push('/login')}/>}{error ? <Notice>{error}</Notice> : null}{message ? <Notice tone="success">{message}</Notice> : null}</>;
+  }}>★</Text></Pressable>)}</View><Field label="التعليق (اختياري)" value={comment} onChangeText={setComment} multiline maxLength={500} placeholder="شارك تجربتك"/><PrimaryButton label="إرسال التقييم" onPress={() => void submit()} busy={busy}/></SectionCard> : <PrimaryButton label="تسجيل الدخول لإضافة تقييم" onPress={() => router.push('/login')}/>}{formError ? <Notice>{formError}</Notice> : null}{message ? <Notice tone="success">{message}</Notice> : null}</>;
   return <PageList title="تقييمات مقدم الخدمة" refreshControl={<BrandRefreshControl refreshing={list.refreshing} onRefresh={() => void list.refresh()} />} data={items} keyExtractor={reviewKey} renderItem={renderReview} header={header} footer={footer}/>;
 }

@@ -324,6 +324,9 @@ export interface Env {
   REFERENCE_CACHE_PURGE_READY?: string;
   GATEWAY_HEALTH?: DurableObjectNamespaceLike;
   CACHE_METRICS?: AnalyticsDatasetLike;
+  /** Optional Hyperdrive-backed hot API Worker (service binding). Used only when HOT_API_ENABLED is "true". */
+  HOT_API?: { fetch(request: Request): Promise<Response> };
+  HOT_API_ENABLED?: string;
 }
 
 export interface CloudflareRequest extends Request {

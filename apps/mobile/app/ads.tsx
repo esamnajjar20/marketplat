@@ -19,6 +19,7 @@ import { Field } from '@/components/ui/Field';
 import { PrimaryButton, SecondaryButton, SearchBar, Notice, EmptyState, ErrorState, SkeletonList } from '@/components/ui';
 import { normalizeNumericInput } from '@/lib/normalize-numeric-input';
 import type { AdCondition } from '@marketplat/contracts';
+import { resultCountLabel } from '@/lib/result-count';
 
 type Condition = AdCondition;
 type AdSort = 'newest' | 'price_asc' | 'price_desc' | 'views';
@@ -47,6 +48,11 @@ function conditionLabel(c: AdListItem['condition']) {
 
 const AdRow = memo(function AdRow({ ad, onOpen }: { ad: AdListItem; onOpen: (id: string) => void }) {
   const { colors } = useAppTheme();
+  const noImage = (
+    <View style={{ width: 104, height: 104, borderRadius: radius.md, backgroundColor: colors.brandSoft, alignItems: 'center', justifyContent: 'center' }}>
+      <Text style={{ color: colors.brandOnSoft, fontSize: fontSizes[12], fontWeight: fontWeights.bold }}>بدون صورة</Text>
+    </View>
+  );
   return (
     <Pressable
       accessibilityRole="button"
@@ -55,12 +61,8 @@ const AdRow = memo(function AdRow({ ad, onOpen }: { ad: AdListItem; onOpen: (id:
       style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: spacing.md, borderRadius: radius.card, backgroundColor: colors.surface, minHeight: 112, ...elevation.md }}
     >
       {ad.images?.[0] ? (
-        <AppImage uri={ad.images[0]} variant="list" style={{ width: 104, height: 104, borderRadius: radius.md, backgroundColor: colors.border }} resizeMode="cover" accessibilityLabel={`صورة ${ad.title}`} />
-      ) : (
-        <View style={{ width: 104, height: 104, borderRadius: radius.md, backgroundColor: colors.brandSoft, alignItems: 'center', justifyContent: 'center' }}>
-          <Text style={{ color: colors.brandOnSoft, fontSize: fontSizes[12], fontWeight: fontWeights.bold }}>بدون صورة</Text>
-        </View>
-      )}
+        <AppImage uri={ad.images[0]} variant="list" style={{ width: 104, height: 104, borderRadius: radius.md, backgroundColor: colors.border }} resizeMode="cover" accessibilityLabel={`صورة ${ad.title}`} fallback={noImage} />
+      ) : noImage}
       <View style={{ flex: 1, minWidth: 0, gap: spacing.xs, justifyContent: 'center' }}>
         <Text tone="brand" strong size={18}>{adPrice(ad.price)}</Text>
         <Text numberOfLines={2} tone="ink" strong size={15}>{ad.title}</Text>
@@ -182,7 +184,7 @@ export default function AllAdsScreen() {
       />
       <View style={styles.rowBetween}>
         <Text style={styles.label}>حالة الإعلان</Text>
-        <Text style={styles.count}>{list.totalCount} نتيجة</Text>
+        <Text style={styles.count}>{resultCountLabel(list.totalCount)}</Text>
       </View>
       <View style={styles.chips}>
         {CONDITIONS.map((option) => <FilterChip key={option.value || 'all'} label={option.label} selected={condition === option.value} onPress={() => setCondition(option.value)} />)}

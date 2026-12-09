@@ -9,13 +9,13 @@ import { pushOnce } from '@/lib/navigation';
 import { useAuthActions, useAuthSession, useAuthStatus, useAuthUser } from '@/features/auth/AuthContext';
 
 import { fetchMyProfile, updateNotificationPreferences } from '@/features/account/account.api';
-import { Notice, PageShell, PrimaryButton, SectionCard } from '@/components/ui';
+import { LoadingState, Notice, PageShell, PrimaryButton, SectionCard } from '@/components/ui';
 import { createSettingsStyles } from '@/features/settings/settings.styles';
 import { ThemeSection } from '@/features/settings/ThemeSection';
 import { NotificationPreferencesSection } from '@/features/settings/NotificationPreferencesSection';
 import { AccountLinksSection } from '@/features/settings/AccountLinksSection';
 import { HelpSection } from '@/features/settings/HelpSection';
-import { DEFAULT_PREFS, getDeviceTimeZone, validTime, type Preferences } from '@/features/settings/preferences';
+import { DEFAULT_PREFS, getDeviceTimeZone, normalizeTimeInput, validTime, type Preferences } from '@/features/settings/preferences';
 import { sizes, spacing } from '@/theme/tokens';
 import { isAndroidPushEnabled, requestAndRegisterAndroidPush, unregisterAndroidFcmToken } from '@/features/notifications/native-push';
 
@@ -27,20 +27,24 @@ export default function SettingsScreen() {
 
   const { user } = useAuthUser();
   const { accessToken, csrfToken } = useAuthSession();
-  const { isBusy } = useAuthStatus();
+  const { isBusy, isRestoring } = useAuthStatus();
   const { getAccessToken, logout } = useAuthActions();
   const [prefs, setPrefs] = useState<Preferences>(DEFAULT_PREFS);
   const [loadingPreferences, setLoadingPreferences] = useState(true);
   const [preferencesLoaded, setPreferencesLoaded] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const [message, setMessage] = useState('');
+  const [saveError, setSaveError] = useState('');
+  const [saveMessage, setSaveMessage] = useState('');
+  const [pushMessage, setPushMessage] = useState('');
+  const [pushError, setPushError] = useState('');
   const [pushBusy, setPushBusy] = useState(false);
   const [pushEnabled, setPushEnabled] = useState(false);
   const [showNotificationSettings, setShowNotificationSettings] = useState(false);
   const deviceTimeZone = useMemo(() => getDeviceTimeZone(), []);
 
   const load = useCallback(async () => {
+    if (isRestoring) return;
     const token = getAccessToken();
     if (!token) {
       setLoadingPreferences(false);
@@ -50,7 +54,7 @@ export default function SettingsScreen() {
     setLoadingPreferences(true);
     setPreferencesLoaded(false);
     setError('');
-    setMessage('');
+    setSaveMessage('');
     try {
       const profile = await fetchMyProfile(token, user?.id);
       const saved = profile.notificationPreferences ?? {};
@@ -76,7 +80,7 @@ export default function SettingsScreen() {
     } finally {
       setLoadingPreferences(false);
     }
-  }, [getAccessToken, user?.id]);
+  }, [getAccessToken, isRestoring, user?.id]);
 
   useEffect(() => {
     if (showNotificationSettings) void load();
@@ -96,25 +100,33 @@ export default function SettingsScreen() {
   const toggle = (key: string, value: boolean) => setPrefs((p) => ({ ...p, [key]: value }));
 
   const save = async () => {
-    if (!accessToken || !preferencesLoaded || loadingPreferences) return;
-    if (!validTime(String(prefs.quietHoursStart)) || !validTime(String(prefs.quietHoursEnd))) {
-      setError('أدخل وقتًا صحيحًا بصيغة 24 ساعة مثل 22:00.');
+    if (isRestoring || !accessToken || !preferencesLoaded || loadingPreferences || busy) return;
+    // أخطاء الحفظ تُعرض داخل القسم فوق زر الحفظ: زر الحفظ عميق داخل الصفحة
+    // والتنبيه العام أعلى الشاشة خارج الرؤية عند الضغط.
+    // Read the latest prefs and normalize the quiet-hours times (Arabic digits, missing colon) before validating and sending.
+    const payload: Preferences = {
+      ...prefs,
+      quietHoursStart: normalizeTimeInput(String(prefs.quietHoursStart ?? '')),
+      quietHoursEnd: normalizeTimeInput(String(prefs.quietHoursEnd ?? '')),
+    };
+    if (!validTime(String(payload.quietHoursStart)) || !validTime(String(payload.quietHoursEnd))) {
+      setSaveError('أدخل وقتًا صحيحًا بصيغة 24 ساعة مثل 22:00.');
       return;
     }
     setBusy(true);
-    setError('');
-    setMessage('');
+    setSaveError('');
+    setSaveMessage('');
     try {
       const token = getAccessToken();
       if (!token) {
         pushOnce('/login');
         return;
       }
-      const saved = await updateNotificationPreferences(prefs, token, csrfToken, user?.id);
+      const saved = await updateNotificationPreferences(payload, token, csrfToken, user?.id);
       setPrefs((current) => ({ ...current, ...(saved.notificationPreferences ?? {}) }));
-      setMessage('تم حفظ تفضيلات الإشعارات.');
+      setSaveMessage('تم حفظ تفضيلات الإشعارات.');
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'تعذر حفظ الإعدادات.');
+      setSaveError(e instanceof Error ? e.message : 'تعذر حفظ الإعدادات.');
     } finally {
       setBusy(false);
     }
@@ -126,15 +138,16 @@ export default function SettingsScreen() {
       pushOnce('/login');
       return;
     }
+    if (pushBusy) return;
     setPushBusy(true);
-    setError('');
-    setMessage('');
+    setPushError('');
+    setPushMessage('');
     try {
       await requestAndRegisterAndroidPush(token, csrfToken);
       setPushEnabled(true);
-      setMessage('تم تفعيل إشعارات الجهاز وربطه بحسابك.');
+      setPushMessage('تم تفعيل إشعارات الجهاز وربطه بحسابك.');
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'تعذر تفعيل إشعارات الجهاز.');
+      setPushError(e instanceof Error ? e.message : 'تعذر تفعيل إشعارات الجهاز.');
     } finally {
       setPushBusy(false);
     }
@@ -146,15 +159,16 @@ export default function SettingsScreen() {
       pushOnce('/login');
       return;
     }
+    if (pushBusy) return;
     setPushBusy(true);
-    setError('');
-    setMessage('');
+    setPushError('');
+    setPushMessage('');
     try {
       await unregisterAndroidFcmToken(token, csrfToken);
       setPushEnabled(false);
-      setMessage('تم إيقاف إشعارات الجهاز لهذا الحساب.');
+      setPushMessage('تم إيقاف إشعارات الجهاز لهذا الحساب.');
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'تعذر إيقاف إشعارات الجهاز.');
+      setPushError(e instanceof Error ? e.message : 'تعذر إيقاف إشعارات الجهاز.');
     } finally {
       setPushBusy(false);
     }
@@ -172,10 +186,9 @@ export default function SettingsScreen() {
   return (
     <PageShell title="الإعدادات">
       {/* التغذية الراجعة أعلى الصفحة: كانت تظهر أسفل زر الخروج خارج الشاشة. */}
-      {message ? <Notice tone="success">{message}</Notice> : null}
       {error ? <Notice>{error}</Notice> : null}
       <ThemeSection />
-      {!accessToken ? (
+      {isRestoring ? <LoadingState message="جاري التحقق من الحساب…" /> : !accessToken ? (
         <>
           <Notice>سجّل الدخول لإدارة إعدادات الحساب.</Notice>
           <PrimaryButton label="تسجيل الدخول" onPress={() => pushOnce('/login')} />
@@ -211,6 +224,10 @@ export default function SettingsScreen() {
             enableDevicePush={enableDevicePush}
             disableDevicePush={disableDevicePush}
             save={save}
+            saveError={saveError}
+            saveMessage={saveMessage}
+            pushMessage={pushMessage}
+            pushError={pushError}
           />
           </> : null}
 

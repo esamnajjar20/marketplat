@@ -73,6 +73,17 @@ export const productsController = {
     }
   },
 
+  getMyProductById: async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const user = requireUser(req);
+      const { params } = productIdSchema.parse({ params: req.params });
+      const product = await productsService.getMyProductById(user.userId, params.id);
+      res.status(200).json(successResponse('Product fetched', product));
+    } catch (error) {
+      next(error);
+    }
+  },
+
   getProductById: async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
       const { params } = productIdSchema.parse({ params: req.params });

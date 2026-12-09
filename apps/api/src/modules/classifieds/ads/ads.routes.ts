@@ -21,6 +21,9 @@ adsRouter.get('/me/stats', authenticate, CACHE.NONE, adsController.getMyStats);
 adsRouter.get('/search', CACHE.ADS_LIST, adsController.searchAds); // A-05: replaces /search module
 adsRouter.get('/:id', CACHE.ADS_DETAIL, adsController.getAdById); // 30s + 30s swr (edge: purge-aware)
 adsRouter.get('/:id/related', CACHE.ADS_LIST, adsController.getRelatedAds);
+// View count write for the Workers read path (workers/cf-hot-api): that Worker serves GET /:id from
+// Postgres and calls this after responding, so the Redis-deduped counter stays in Express.
+adsRouter.post('/:id/view', CACHE.NONE, adsController.recordView);
 
 // Protected
 adsRouter.post(

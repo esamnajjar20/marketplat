@@ -4,7 +4,7 @@ import { showToast } from '@/lib/toast';
 import { AppImage } from '@/components/AppImage';
 import { AppText as Text } from '@/components/ui/AppText';
 import { AccessiblePressable as Pressable } from '@/components/AccessiblePressable';
-import { memo, useCallback } from 'react';
+import { memo, useCallback, useRef } from 'react';
 import { View } from 'react-native';
 
 import { pushOnce } from '@/lib/navigation';
@@ -26,7 +26,9 @@ const SavedRow = memo(function SavedRow({ item, onOpen, onRemove }: { item: Save
   const __rawImages = Array.isArray(item.payload.images) ? item.payload.images : undefined;
   const firstImage = pickRemoteImageUri(__rawImages) ?? __rawImages?.find((value): value is string => typeof value === 'string');
   const description = typeof item.payload.description === 'string' ? item.payload.description : '';
-  const price = item.payload.price === null || item.payload.price === undefined ? '' : String(item.payload.price);
+  const rawPrice = item.payload.price;
+  const priceNumber = typeof rawPrice === 'number' ? rawPrice : typeof rawPrice === 'string' && rawPrice.trim() !== '' ? Number(rawPrice) : NaN;
+  const price = Number.isFinite(priceNumber) ? String(priceNumber) : '';
   return (
     <SectionCard>
       <View style={{ flexDirection: 'row', gap: spacing.md, alignItems: 'flex-start' }}>
@@ -54,7 +56,8 @@ export default function SavedOfflineScreen() {
   const loading = resource.loading;
   const error = resource.error ?? '';
   const load = useCallback(() => reload(), [reload]);
-  const remove = useCallback((item: SavedOfflineItem) => { void removeSavedOfflineResource(item.kind, item.id).then(() => { setItems((current) => (current ?? []).filter((row) => row.id !== item.id || row.kind !== item.kind)); showToast('تمت إزالة النسخة المحفوظة', 'يمكنك حفظ المحتوى دون اتصال مرة أخرى من صفحة التفاصيل.', 'success'); }).catch((e) => showToast('تعذر الإزالة', e instanceof Error ? e.message : 'حاول مرة أخرى.', 'error')); }, [setItems]);
+  const removing = useRef(new Set<string>());
+  const remove = useCallback((item: SavedOfflineItem) => { const key = savedKey(item); if (removing.current.has(key)) return; removing.current.add(key); void removeSavedOfflineResource(item.kind, item.id).then(() => { setItems((current) => (current ?? []).filter((row) => row.id !== item.id || row.kind !== item.kind)); void reload({ soft: true }); showToast('تمت إزالة النسخة المحفوظة', 'يمكنك حفظ المحتوى دون اتصال مرة أخرى من صفحة التفاصيل.', 'success'); }).catch((e) => showToast('تعذر الإزالة', e instanceof Error ? e.message : 'حاول مرة أخرى.', 'error')).finally(() => { removing.current.delete(key); }); }, [setItems, reload]);
   const open = useCallback((item: SavedOfflineItem) => pushOnce(item.kind === 'ad' ? { pathname: '/ads/[id]', params: { id: item.id } } : item.kind === 'product' ? { pathname: '/products/[id]', params: { id: item.id } } : { pathname: '/stores/[id]', params: { id: item.id } }), []);
   const renderItem = useCallback(({ item }: { item: SavedOfflineItem }) => <SavedRow item={item} onOpen={open} onRemove={remove} />, [open, remove]);
   return <PageList

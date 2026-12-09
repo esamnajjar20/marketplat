@@ -81,7 +81,6 @@ export default function ActivityScreen() {
     mapError: (e) => (e instanceof Error && e.message ? e.message : 'تعذر تحميل سجل النشاط.'),
   });
   const { items, loading, refreshing, loadingMore: more, hasNextPage: hasMore } = list;
-  const error = list.error || list.loadMoreError || '';
   const { refresh, loadMore: loadMoreItems } = list;
   const applySearch = useCallback(() => {
     if (q === qApplied) void refresh();
@@ -124,7 +123,7 @@ export default function ActivityScreen() {
                 <Chip key={v} label={label} selected={group === v} onPress={() => setGroup(v)} />
               ))}
             </View>
-            {error ? <Notice>{error}</Notice> : null}
+            {list.error ? <Notice>{list.error}</Notice> : null}
             {loading && items.length > 0 ? <Spinner color={colors.brand} /> : null}
           </View>
         }
@@ -150,7 +149,10 @@ export default function ActivityScreen() {
         ItemSeparatorComponent={ActivitySeparator}
         ListFooterComponent={
           hasMore ? (
-            <PrimaryButton label="تحميل المزيد" onPress={loadMore} busy={more} variant="secondary" />
+            <View style={{ gap: spacing.sm }}>
+              {list.loadMoreError ? <Notice>{list.loadMoreError}</Notice> : null}
+              <PrimaryButton label={list.loadMoreError ? 'إعادة المحاولة' : 'تحميل المزيد'} onPress={loadMore} busy={more} variant="secondary" />
+            </View>
           ) : undefined
         }
       />

@@ -78,9 +78,13 @@ export default function StoreDetailScreen() {
   const [following, setFollowing] = useState<boolean | null>(null);
   const [productsError, setProductsError] = useState<string | null>(null);
   const [followLoading, setFollowLoading] = useState(false);
+  // أقفال متزامنة: نقرتان في نفس الـtick تسبقان إعادة الرسم بـ followLoading/reviewSaving.
+  const followBusyRef = useRef(false);
+  const reviewBusyRef = useRef(false);
   const [reviewPage, setReviewPage] = useState(1);
   const [reviewPages, setReviewPages] = useState(1);
   const [reviewsLoading, setReviewsLoading] = useState(false);
+  const [reviewsError, setReviewsError] = useState<string | null>(null);
   const [score, setScore] = useState(5);
   const [comment, setComment] = useState('');
   const [reviewSaving, setReviewSaving] = useState(false);
@@ -170,6 +174,7 @@ export default function StoreDetailScreen() {
       return;
     const current = ++reviewsSequence.current;
     setReviewsLoading(true);
+    setReviewsError(null);
     try {
       const result = await fetchStoreReviews(id, {
         page, limit: 10
@@ -181,8 +186,10 @@ export default function StoreDetailScreen() {
       setReviewPages(result.totalPages);
     }
     catch (e) {
-      if (current === reviewsSequence.current)
+      if (current === reviewsSequence.current) {
+        setReviewsError(e instanceof Error ? e.message : COPY.tryAgain);
         showToast('تعذر تحميل التقييمات', e instanceof Error ? e.message : COPY.tryAgain, 'error');
+      }
     }
     finally {
       if (current === reviewsSequence.current)
@@ -271,8 +278,9 @@ export default function StoreDetailScreen() {
       router.push('/login');
       return;
     }
-    if (!id || followLoading || following === null)
+    if (!id || followLoading || followBusyRef.current || following === null)
       return;
+    followBusyRef.current = true;
     const old = following;
     setFollowing(!old);
     setFollowLoading(true);
@@ -285,6 +293,7 @@ export default function StoreDetailScreen() {
       showToast('تعذر تحديث المتابعة', e instanceof Error ? e.message : COPY.tryAgain, 'error');
     }
     finally {
+      followBusyRef.current = false;
       setFollowLoading(false);
     }
   };
@@ -294,8 +303,9 @@ export default function StoreDetailScreen() {
       router.push('/login');
       return;
     }
-    if (!id || reviewSaving)
+    if (!id || reviewSaving || reviewBusyRef.current)
       return;
+    reviewBusyRef.current = true;
     setReviewSaving(true);
     try {
       await createStoreReview(id, {
@@ -310,6 +320,7 @@ export default function StoreDetailScreen() {
       showToast('تعذر إرسال التقييم', e instanceof Error ? e.message : 'قد تكون قيّمت هذا المتجر من قبل.', 'error');
     }
     finally {
+      reviewBusyRef.current = false;
       setReviewSaving(false);
     }
   };
@@ -352,9 +363,9 @@ export default function StoreDetailScreen() {
       }
     })} style={s.reportLink}><Text style={s.reportLinkText}>الإبلاغ عن المتجر</Text></Pressable> : null}
    <View style={s.tabs}>{([{ key: 'products', label: 'المنتجات' }, { key: 'offers', label: 'العروض' }, { key: 'collections', label: 'المجموعات' }, { key: 'ads', label: 'الإعلانات' }, { key: 'reviews', label: 'التقييمات' }, { key: 'about', label: 'عن المتجر' }] as const).map(item => <Pressable key={item.key} accessibilityRole="tab" accessibilityLabel={item.label} accessibilityState={{ selected: tab === item.key }} onPress={() => setTab(item.key)} style={[s.tab, tab === item.key && s.activeTab]}><Text style={[s.tabText, tab === item.key && s.activeTabText]}>{item.label}</Text></Pressable>)}</View>
-   {tab === 'products' ? <><View style={s.section}><Text style={s.sectionTitle}>منتجات المتجر</Text><Text style={s.muted}>عرض {products.length} من أصل {store._count?.products ?? products.length} منتج</Text></View>{productsError ? <Notice>{productsError}</Notice> : products.length === 0 ? <View style={s.state}><Text style={s.muted}>لا توجد منتجات منشورة لهذا المتجر حاليًا.</Text></View> : products.map(item => <Pressable key={item.id} accessibilityRole="button" onPress={() => router.push(`/products/${encodeURIComponent(item.id)}`)} style={s.productCard}>{item.images?.[0] ? <AppImage variant="list" uri={item.images[0]} style={s.productImage}/> : <View style={s.productPlaceholder}><AppIcon name="product" size={26} color={colors.brandOnSoft} /></View>}<View style={s.productBody}><Text style={s.productTitle} numberOfLines={2}>{item.name}</Text><Text style={s.price}>{price(getProductPricing(item).currentPrice)}</Text>{getProductPricing(item).hasDiscount ? <Text style={s.oldPrice}>{price(getProductPricing(item).originalPrice)}</Text> : null}<Text style={s.muted}>{item.availability === 'OUT_OF_STOCK' ? 'غير متوفر' : item.availability === 'LIMITED' ? 'كمية محدودة' : 'متوفر'}</Text></View><AppIcon name="forward" size={18} color={colors.muted}/></Pressable>)}<Pressable accessibilityRole="button" onPress={() => router.push({
+   {tab === 'products' ? <><View style={s.section}><Text style={s.sectionTitle}>منتجات المتجر</Text><Text style={s.muted}>عرض {products.length} من أصل {store._count?.products ?? products.length} منتج</Text></View>{productsError ? <><Notice>{productsError}</Notice><Pressable accessibilityRole="button" onPress={() => void load(true)} style={s.secondary}><Text style={s.secondaryText}>إعادة المحاولة</Text></Pressable></> : products.length === 0 ? <View style={s.state}><Text style={s.muted}>لا توجد منتجات منشورة لهذا المتجر حاليًا.</Text></View> : products.map(item => <Pressable key={item.id} accessibilityRole="button" onPress={() => router.push(`/products/${encodeURIComponent(item.id)}`)} style={s.productCard}>{item.images?.[0] ? <AppImage variant="list" uri={item.images[0]} style={s.productImage}/> : <View style={s.productPlaceholder}><AppIcon name="product" size={26} color={colors.brandOnSoft} /></View>}<View style={s.productBody}><Text style={s.productTitle} numberOfLines={2}>{item.name}</Text><Text style={s.price}>{price(getProductPricing(item).currentPrice)}</Text>{getProductPricing(item).hasDiscount ? <Text style={s.oldPrice}>{price(getProductPricing(item).originalPrice)}</Text> : null}<Text style={s.muted}>{item.availability === 'OUT_OF_STOCK' ? 'غير متوفر' : item.availability === 'LIMITED' ? 'كمية محدودة' : 'متوفر'}</Text></View><AppIcon name="forward" size={18} color={colors.muted}/></Pressable>)}{products.length > 0 ? <Pressable accessibilityRole="button" onPress={() => router.push({
       pathname: '/products', params: { storeId: id }
-    })} style={s.secondary}><Text style={s.secondaryText}>تصفح جميع منتجات هذا المتجر</Text></Pressable></> : null}
+    })} style={s.secondary}><Text style={s.secondaryText}>تصفح جميع منتجات هذا المتجر</Text></Pressable> : null}</> : null}
    {tab === 'about' ? <View style={s.aboutCard}>
      <Text style={s.sectionTitle}>نبذة عن المتجر</Text><Text style={s.aboutText}>{store.description || 'لم يضف المتجر نبذة تعريفية بعد.'}</Text>
      <View style={s.aboutRow}><Text style={s.aboutLabel}>المدينة</Text><Text style={s.aboutValue}>{store.city || 'غير محددة'}</Text></View>
@@ -380,7 +391,7 @@ export default function StoreDetailScreen() {
      {tabLoading ? <Spinner color={colors.brand}/> : tabError ? <Notice>{tabError}</Notice> : storeAds.length === 0 ? <View style={s.state}><Text style={s.muted}>لا توجد إعلانات منشورة لهذا المتجر حاليًا.</Text></View> : storeAds.map(ad => <Pressable key={ad.id} accessibilityRole="button" onPress={() => router.push({ pathname: '/ads/[id]', params: { id: ad.id } })} style={s.productCard}>{ad.images?.[0] ? <AppImage variant="list" uri={ad.images[0]} style={s.productImage}/> : <View style={s.productPlaceholder}><AppIcon name="ads" size={26} color={colors.brandOnSoft} /></View>}<View style={s.productBody}><Text style={s.productTitle} numberOfLines={2}>{ad.title}</Text><Text style={s.price}>{price(ad.price)}</Text><Text style={s.muted}>{ad.city || ''}</Text></View></Pressable>)}
      {tabError ? <Pressable accessibilityRole="button" onPress={() => void loadTab('ads', true)} style={s.secondary}><Text style={s.secondaryText}>إعادة المحاولة</Text></Pressable> : null}
    </> : null}
-   {tab === 'reviews' ? <><View style={s.section}><Text style={s.sectionTitle}>تقييمات المشترين</Text><Text style={s.muted}>{reviews.length} تقييم معروض</Text></View>{reviews.length === 0 && !reviewsLoading ? <View style={s.state}><Text style={s.muted}>لا توجد تقييمات لهذا المتجر حتى الآن.</Text></View> : reviews.map(review => <View key={review.id} style={s.reviewCard}><View style={s.reviewHeader}><Text style={s.reviewName}>{review.rater?.name || 'مستخدم'}</Text><RatingStars score={review.score} size={15} /></View>{review.comment ? <Text style={s.aboutText}>{review.comment}</Text> : <Text style={s.muted}>لم يضف تعليقًا.</Text>}<Text style={s.date}>{dateLabel(review.createdAt)}</Text></View>)}{reviewsLoading ? <Spinner color={colors.brand}/> : reviewPage < reviewPages ? <Pressable accessibilityRole="button" onPress={() => void loadReviews(reviewPage + 1, true)} style={s.secondary}><Text style={s.secondaryText}>تحميل تقييمات إضافية</Text></Pressable> : null}
+   {tab === 'reviews' ? <><View style={s.section}><Text style={s.sectionTitle}>تقييمات المشترين</Text><Text style={s.muted}>{reviews.length} تقييم معروض</Text></View>{reviewsError && reviews.length === 0 ? <><Notice>{reviewsError}</Notice><Pressable accessibilityRole="button" onPress={() => void loadReviews(1)} style={s.secondary}><Text style={s.secondaryText}>إعادة المحاولة</Text></Pressable></> : reviews.length === 0 && !reviewsLoading ? <View style={s.state}><Text style={s.muted}>لا توجد تقييمات لهذا المتجر حتى الآن.</Text></View> : reviews.map(review => <View key={review.id} style={s.reviewCard}><View style={s.reviewHeader}><Text style={s.reviewName}>{review.rater?.name || 'مستخدم'}</Text><RatingStars score={review.score} size={15} /></View>{review.comment ? <Text style={s.aboutText}>{review.comment}</Text> : <Text style={s.muted}>لم يضف تعليقًا.</Text>}<Text style={s.date}>{dateLabel(review.createdAt)}</Text></View>)}{reviewsLoading ? <Spinner color={colors.brand}/> : reviewPage < reviewPages ? <Pressable accessibilityRole="button" onPress={() => void loadReviews(reviewPage + 1, true)} style={s.secondary}><Text style={s.secondaryText}>تحميل تقييمات إضافية</Text></Pressable> : null}
     {!isOwnStore && !reviewSent ? <View style={s.reviewForm}><Text style={s.sectionTitle}>أضف تقييمك</Text><Text style={s.muted}>اختر تقييمًا من نجمة إلى خمس نجوم.</Text><View style={s.ratingChoices}>{[1, 2, 3, 4, 5].map(n => <Pressable key={n} accessibilityRole="button" accessibilityLabel={`التقييم ${n} من 5 نجوم`} accessibilityState={{ selected: score === n }} onPress={() => setScore(n)} style={{
         minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center'
       }}><Text style={[s.ratingStar, n <= score && s.ratingSelected]}>★</Text></Pressable>)}</View><TextInput allowFontScaling maxFontSizeMultiplier={1.3} accessibilityLabel="تعليق على المتجر" value={comment} onChangeText={setComment} maxLength={500} multiline placeholder="اكتب تعليقك (اختياري)…" placeholderTextColor={colors.muted} style={s.commentInput} textAlign="right"/><Text style={s.muted}>{comment.length}/500</Text><Pressable accessibilityRole="button" disabled={reviewSaving} onPress={() => void submitReview()} style={[s.primary, reviewSaving && s.disabled]}><Text style={s.primaryText}>{reviewSaving ? 'جاري الإرسال…' : 'إرسال التقييم'}</Text></Pressable></View> : null}

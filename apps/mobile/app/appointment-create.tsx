@@ -47,6 +47,8 @@ export default function AppointmentCreateScreen() {
   const [loadingProvider, setLoadingProvider] = useState(true);
   const [loadingAvailability, setLoadingAvailability] = useState(false);
   const [busy, setBusy] = useState(false);
+  const submittingRef = useRef(false);
+  const [providerReload, setProviderReload] = useState(0);
   const [providerError, setProviderError] = useState('');
   const [availabilityError, setAvailabilityError] = useState('');
   const availabilityRequestRef = useRef(0);
@@ -89,7 +91,7 @@ export default function AppointmentCreateScreen() {
     };
     void loadProvider();
     return () => { active = false; controller.abort(); };
-  }, [requestId, getAccessToken, isRestoring, user?.id]);
+  }, [requestId, getAccessToken, isRestoring, user?.id, providerReload]);
 
   const loadAvailability = useCallback(async () => {
     availabilityAbortRef.current?.abort();
@@ -149,35 +151,41 @@ export default function AppointmentCreateScreen() {
     }
     if (!requestId) { setProviderError('رقم طلب الخدمة غير موجود.'); return; }
     if (!selectedSlot) { setAvailabilityError('اختر فترة متاحة قبل تأكيد الحجز.'); return; }
-    // Booking needs the server to confirm availability: say so before sending, instead of a raw network error.
-    const blocked = await onlineOnlyBlockReason('create-appointment');
-    if (blocked) {
-      setAvailabilityError(blocked.message);
-      showToast(blocked.title, blocked.message, 'info');
-      return;
-    }
-    const from = new Date(selectedSlot.start);
-    const to = new Date(selectedSlot.end);
-    if (!Number.isFinite(from.getTime()) || !Number.isFinite(to.getTime()) || from.getTime() <= Date.now() || to <= from) {
-      const message = 'انتهت صلاحية الفترة المختارة. حدّث الأوقات واختر فترة أخرى.';
-      setAvailabilityError(message);
-      setSelectedSlot(null);
-      await loadAvailability();
-      setAvailabilityError((current) => current || message);
-      return;
-    }
+    // Claim the in-flight slot before the first await so a fast double tap cannot start two bookings.
+    if (submittingRef.current) return;
+    submittingRef.current = true;
     setBusy(true);
-    setAvailabilityError('');
     try {
-      await createAppointment({ requestId, scheduledStart: from.toISOString(), scheduledEnd: to.toISOString(), notes: notes.trim() || undefined }, token, csrfToken);
-      router.replace('/appointments');
-    } catch (error) {
-      const message = error instanceof Error ? error.message : 'تعذر حجز الموعد. حدّث الأوقات المتاحة وحاول مرة أخرى.';
-      setAvailabilityError(message);
-      setSelectedSlot(null);
-      await loadAvailability();
-      setAvailabilityError((current) => current || message);
+      // Booking needs the server to confirm availability: say so before sending, instead of a raw network error.
+      const blocked = await onlineOnlyBlockReason('create-appointment');
+      if (blocked) {
+        setAvailabilityError(blocked.message);
+        showToast(blocked.title, blocked.message, 'info');
+        return;
+      }
+      const from = new Date(selectedSlot.start);
+      const to = new Date(selectedSlot.end);
+      if (!Number.isFinite(from.getTime()) || !Number.isFinite(to.getTime()) || from.getTime() <= Date.now() || to <= from) {
+        const message = 'انتهت صلاحية الفترة المختارة. حدّث الأوقات واختر فترة أخرى.';
+        setAvailabilityError(message);
+        setSelectedSlot(null);
+        await loadAvailability();
+        setAvailabilityError((current) => current || message);
+        return;
+      }
+      setAvailabilityError('');
+      try {
+        await createAppointment({ requestId, scheduledStart: from.toISOString(), scheduledEnd: to.toISOString(), notes: notes.trim() || undefined }, token, csrfToken);
+        router.replace('/appointments');
+      } catch (error) {
+        const message = error instanceof Error ? error.message : 'تعذر حجز الموعد. حدّث الأوقات المتاحة وحاول مرة أخرى.';
+        setAvailabilityError(message);
+        setSelectedSlot(null);
+        await loadAvailability();
+        setAvailabilityError((current) => current || message);
+      }
     } finally {
+      submittingRef.current = false;
       setBusy(false);
     }
   };
@@ -188,6 +196,7 @@ export default function AppointmentCreateScreen() {
       {loadingProvider ? <Notice tone="muted">جارٍ تحميل بيانات طلب الخدمة…</Notice> : null}
       {!user && !isRestoring ? <View style={{ gap: spacing.sm }}><Notice>سجّل الدخول لحجز الموعد.</Notice><PrimaryButton label="تسجيل الدخول" onPress={() => pushOnce({ pathname: '/login', params: { redirect: `/appointment-create?requestId=${encodeURIComponent(requestId ?? '')}` } })} /></View> : null}
       {providerError ? <Notice tone="error">{providerError}</Notice> : null}
+      {providerError && requestId && user && !loadingProvider ? <PrimaryButton label="إعادة المحاولة" variant="secondary" onPress={() => setProviderReload((n) => n + 1)} /> : null}
       {providerId ? (
         <SectionCard>
           <Text tone="ink" strong size={16}>اختر تاريخ الموعد</Text>

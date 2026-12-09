@@ -37,6 +37,7 @@ import {
 import { FilterChip } from '@/components/ui/FilterChip';
 import { normalizeNumericInput } from '@/lib/normalize-numeric-input';
 import { radius, spacing, typography } from '@/theme/tokens';
+import { resultCountLabel } from '@/lib/result-count';
 
 type ServiceSort = 'newest' | 'price_asc' | 'price_desc' | 'views';
 type ServiceLocation = 'AT_CUSTOMER' | 'AT_PROVIDER' | 'REMOTE';
@@ -405,7 +406,7 @@ export default function ServicesScreen() {
             ) : (
               <View style={styles.sectionRow}>
                 <Text style={styles.sectionTitle}>خدمات متاحة</Text>
-                <Text style={styles.count}>{list.totalCount} نتيجة</Text>
+                <Text style={styles.count}>{resultCountLabel(list.totalCount)}</Text>
               </View>
             )}
             {list.error && list.items.length > 0 ? <ErrorState title="تعذر تحديث الخدمات" description={list.error} onAction={() => void list.retry()} /> : null}

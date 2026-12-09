@@ -1,7 +1,8 @@
 import { useAppTheme } from '@/theme/ThemeProvider';
 import { AppText as Text } from '@/components/ui/AppText';
 import { AccessiblePressable as Pressable } from '@/components/AccessiblePressable';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { showToast } from '@/lib/toast';
 import { View } from 'react-native';
 import { BrandRefreshControl } from '@/components/ui/BrandRefreshControl';
 import { ScreenFrame } from '@/components/ui/ScreenFrame';
@@ -25,6 +26,8 @@ export default function FollowedStoresScreen() {
   const [query, setQuery] = useState('');
   const [busyId, setBusyId] = useState<string | null>(null);
   const [actionError, setActionError] = useState('');
+  // يظهر خطأ الإجراء في رأس القائمة؛ يُعرض كتوست أيضًا لمن ضغط زرًا في بطاقة بعيدة.
+  useEffect(() => { if (actionError) showToast('تعذّر إلغاء المتابعة', actionError, 'error'); }, [actionError]);
   const {
     items,
     loading,
@@ -87,16 +90,16 @@ export default function FollowedStoresScreen() {
           keyboardShouldPersistTaps="handled"
           refreshControl={<BrandRefreshControl refreshing={refreshing} onRefresh={() => void refresh()} />}
           ListHeaderComponent={(
-            <View style={{ gap: spacing.md }}>
+            <View style={{ gap: spacing.md, marginBottom: spacing.md }}>
               <SearchBar value={query} onChangeText={setQuery} onSubmit={() => undefined} onClear={() => setQuery('')} placeholder="ابحث باسم المتجر أو المدينة…" />
               {error ? <ErrorState title="تعذر تحديث القائمة" description={error} onAction={() => void refresh()} /> : null}
-              {actionError ? <ErrorState title="تعذر إلغاء المتابعة" description={actionError} onAction={() => setActionError('')} /> : null}
+              {actionError ? <ErrorState title="تعذر إلغاء المتابعة" description={actionError} actionLabel="إغلاق" onAction={() => setActionError('')} /> : null}
             </View>
           )}
           ListEmptyComponent={(
             <EmptyState
               title={query ? 'لا توجد متاجر مطابقة' : 'لم تتابع أي متجر بعد'}
-              description={query ? 'جرّب اسمًا آخر.' : 'اكتشف المتاجر وتابع ما يهمك.'}
+              description={query ? (hasNextPage ? 'البحث يشمل المتاجر المحمّلة فقط. اضغط «تحميل المزيد» للبحث في الباقي.' : 'جرّب اسمًا آخر.') : 'اكتشف المتاجر وتابع ما يهمك.'}
               actionLabel="اكتشاف المتاجر"
               onAction={() => router.push('/stores')}
             />
@@ -121,7 +124,7 @@ export default function FollowedStoresScreen() {
             </View>
           )}
           ListFooterComponent={hasNextPage || loadMoreError ? (
-            <View style={{ gap: spacing.sm }}>
+            <View style={{ gap: spacing.sm, marginTop: spacing.md }}>
               {loadMoreError ? <ErrorState title="تعذر تحميل المزيد" description={loadMoreError} onAction={() => void loadMore()} /> : null}
               {hasNextPage ? <PrimaryButton label={loadingMore ? 'جارٍ التحميل…' : loadMoreError ? 'إعادة المحاولة' : 'تحميل المزيد'} variant="secondary" busy={loadingMore} onPress={() => void loadMore()} /> : null}
             </View>

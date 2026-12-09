@@ -110,7 +110,7 @@ export default function MyServicesScreen() {
                 <View style={{ flex: 1, gap: spacing.xxs }}>
                   <Text tone="ink" strong size={16}>{item.title}</Text>
                   <Text tone="muted">{item.category?.nameAr || item.category?.name || 'بدون تصنيف'}{item.createdAt ? ` · ${formatRelativeTime(item.createdAt)}` : ''}</Text>
-                  <Text tone="brand" strong>{item.pricingType === 'NEGOTIABLE' ? 'السعر قابل للتفاوض' : formatMoney(item.price)}</Text>
+                  <Text tone="brand" strong>{item.pricingType === 'NEGOTIABLE' ? 'السعر قابل للتفاوض' : `${formatMoney(item.price)}${item.pricingType === 'STARTING_FROM' ? ' وما فوق' : ''}`}</Text>
                   <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs }}>
                     <Badge label={statusLabel(item.status || 'ACTIVE')} tone={statusTone(item.status)} />
                     {item.durationEstimate ? <Badge label={item.durationEstimate} tone="muted" /> : undefined}

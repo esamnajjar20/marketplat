@@ -11,6 +11,7 @@ import { useAuthActions, useAuthSession, useAuthStatus, useAuthUser } from '@/fe
 import { createCustomer, fetchCustomerSummary, fetchCustomers, updateCustomer, deleteCustomer, type CustomerRow, type CustomerSummary } from '@/features/sales/sales-extra.api';
 import { spacing } from '@/theme/tokens';
 import { confirmAlert } from '@/lib/confirm';
+import { showToast } from '@/lib/toast';
 import { usePaginatedList } from '@/hooks/usePaginatedList';
 import { formatMoney } from '@/lib/formatters';
 import { formatRelativeTime } from '@/lib/date-format';
@@ -82,6 +83,10 @@ export default function CustomersScreen() {
       }
     }
   }, [getAccessToken, isRestoring, userId]);
+
+  // الإشعارات الداخلية تظهر أعلى قائمة طويلة، فيفوّتها من ضغط زرًا في بطاقة بعيدة؛ لذا تُعرض أيضًا كتوست.
+  useEffect(() => { if (error) showToast('تعذّر تنفيذ الإجراء', error, 'error'); }, [error]);
+  useEffect(() => { if (message) showToast('تم', message, 'success'); }, [message]);
 
   useEffect(() => {
     const timer = setTimeout(() => setDebouncedQ(q.trim()), 350);

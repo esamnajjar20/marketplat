@@ -14,7 +14,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { router, useLocalSearchParams } from 'expo-router';
 import { pushOnce } from '@/lib/navigation';
 import { useAuthSession, useAuthUser } from '@/features/auth/AuthContext';
-import { addProductImages, createProduct, fetchProduct, fetchProductCategories, fetchMyStore, fetchStoreTypeFields, removeProductImage, updateProduct, type ProductCategory, type ProductSummary, type StoreTypeFieldSummary } from '@/features/commerce/commerce.api';
+import { addProductImages, createProduct, fetchMyProduct, fetchProduct, fetchProductCategories, fetchMyStore, fetchStoreTypeFields, removeProductImage, updateProduct, type ProductCategory, type ProductSummary, type StoreTypeFieldSummary } from '@/features/commerce/commerce.api';
 import { fontSizes, radius, spacing, fontWeights, sizes } from '@/theme/tokens';
 import { enqueueOfflineCreate } from '@/storage/outbox-manager';
 import { persistSelectedAdImage } from '@/storage/persist-ad-image';
@@ -76,7 +76,7 @@ export default function ProductEditorScreen() {
             setCategoryId(current => current || cats[0]?.id || '');
             let loadedProduct: ProductSummary | null = null;
             if (id) {
-                const p = await fetchProduct(id);
+                const p = accessToken ? await fetchMyProduct(accessToken, id).catch(() => fetchProduct(id)) : await fetchProduct(id);
                 loadedProduct = p;
                 setName(p.name);
                 setDescription(p.description || '');
@@ -171,6 +171,19 @@ export default function ProductEditorScreen() {
         const numericCost = parseOptional(costPrice);
         const missingRequired = storeTypeFields.filter(field => field.required && (attributes[field.key] === undefined || attributes[field.key] === null || attributes[field.key] === ''));
         const invalidNumberAttr = storeTypeFields.some(field => field.type === 'NUMBER' && attributes[field.key] !== undefined && !Number.isFinite(Number(attributes[field.key])));
+        const fieldProblem = name.trim().length < 2
+            ? 'اسم المنتج يجب أن يتكون من حرفين على الأقل.'
+            : description.trim().length < 10
+                ? 'وصف المنتج يجب ألا يقل عن 10 أحرف.'
+                : !categoryId
+                    ? 'اختر تصنيف المنتج.'
+                    : !Number.isFinite(numericPrice) || numericPrice <= 0
+                        ? 'أدخل سعرًا صحيحًا أكبر من صفر.'
+                        : null;
+        if (fieldProblem) {
+            showToast('تحقق من البيانات', fieldProblem, 'warning');
+            return;
+        }
         if (name.trim().length < 2 || description.trim().length < 10 || !categoryId || !Number.isFinite(numericPrice) || numericPrice <= 0 || (numericStock !== null && (!Number.isInteger(numericStock) || numericStock < 0)) ||
             [numericDiscount, numericWholesale, numericWholesaleMin, numericCost].some(v => v !== undefined && !Number.isFinite(v)) ||
             (numericDiscount !== undefined && (numericDiscount <= 0 || numericDiscount >= numericPrice)) ||

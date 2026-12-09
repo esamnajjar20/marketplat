@@ -3,14 +3,15 @@ import { formatDate } from '@/lib/formatters';
 import { formatRelativeTime } from '@/lib/date-format';
 import { AppText as Text } from '@/components/ui/AppText';
 import { AccessiblePressable as Pressable } from '@/components/AccessiblePressable';
-import { memo, useState } from 'react';
+import { memo, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { router } from 'expo-router';
 import { confirmAlert } from '@/lib/confirm';
 
 import { pushOnce } from '@/lib/navigation';
+import { ApiError } from '@/api/client';
 import { useAuthActions, useAuthSession } from '@/features/auth/AuthContext';
-import { unregisterAndroidFcmToken } from '@/features/notifications/native-push';
+import { getRegisteredAndroidFcmToken, restoreAndroidPushRegistration, unregisterAndroidFcmToken } from '@/features/notifications/native-push';
 import { fetchActiveSessions, revokeActiveSession, logoutAllSessions, type ActiveSession } from '@/features/auth/sessions.api';
 import { Notice, PrimaryButton, SectionCard } from '@/components/ui';
 import { PageList } from '@/components/ui/PageList';
@@ -50,6 +51,7 @@ export default function SessionsScreen() {
   const { accessToken, csrfToken } = useAuthSession();
   const { forceLocalSignOut } = useAuthActions();
   const [busyId, setBusyId] = useState('');
+  const busyRef = useRef(false);
   const resource = useAsyncResource<ActiveSession[]>(
     () => fetchActiveSessions(accessToken as string),
     {
@@ -68,25 +70,39 @@ export default function SessionsScreen() {
     confirmAlert('إنهاء الجلسة', 'سيتم إلغاء صلاحية هذا الجهاز في التجديد التالي للجلسة.', [
       { text: 'إلغاء', style: 'cancel' },
       { text: 'إنهاء الجلسة', style: 'destructive', onPress: () => {
-        if (!accessToken || busyId) return;
+        if (!accessToken || busyRef.current) return;
+        busyRef.current = true;
         setBusyId(session.sessionId);
+        const drop = () => setSessionsData((items) => (items ? items.filter((item) => item.sessionId !== session.sessionId) : items));
         void revokeActiveSession(session.sessionId, accessToken, csrfToken)
-          .then(() => setSessionsData((items) => (items ? items.filter((item) => item.sessionId !== session.sessionId) : items)))
-          .catch((e) => showToast('تعذر إنهاء الجلسة', e instanceof Error ? e.message : 'حاول مرة أخرى.', 'error'))
-          .finally(() => setBusyId(''));
+          .then(drop)
+          .catch((e) => {
+            // 404: الجلسة انتهت أصلا (من جهاز آخر أو بانتهاء الصلاحية)؛ احذف الصف بدل تركه قديما.
+            if (e instanceof ApiError && e.status === 404) { drop(); showToast('الجلسة منتهية', 'هذه الجلسة منتهية بالفعل.', 'info'); return; }
+            showToast('تعذر إنهاء الجلسة', e instanceof Error ? e.message : 'حاول مرة أخرى.', 'error');
+          })
+          .finally(() => { busyRef.current = false; setBusyId(''); });
       } },
     ]);
   };
   const logoutEverywhere = () => {
-    if (!accessToken || busyId) return;
+    if (!accessToken || busyRef.current) return;
     confirmAlert('تسجيل الخروج من جميع الأجهزة', 'سيتم إنهاء جميع جلسات هذا الحساب، بما فيها الجلسة الحالية. ستحتاج إلى تسجيل الدخول من جديد.', [
       { text: 'إلغاء', style: 'cancel' },
       { text: 'تسجيل الخروج من الكل', style: 'destructive', onPress: () => {
+        if (busyRef.current) return;
+        busyRef.current = true;
         setBusyId('all');
         void (async () => {
           // Best-effort cleanup for this device. Session revocation must not be
           // blocked by a stale/unreadable local FCM registration.
           let pushUnregisterFailed = false;
+          let previousFcmToken: string | null = null;
+          try {
+            previousFcmToken = await getRegisteredAndroidFcmToken();
+          } catch {
+            previousFcmToken = null;
+          }
           try {
             await unregisterAndroidFcmToken(accessToken, csrfToken);
           } catch {
@@ -95,7 +111,15 @@ export default function SessionsScreen() {
 
           // The server call is authoritative: after it succeeds, always clear
           // local credentials and leave this screen, even if local storage warns.
-          await logoutAllSessions(accessToken, csrfToken);
+          try {
+            await logoutAllSessions(accessToken, csrfToken);
+          } catch (serverError) {
+            // The server refused: this session is still valid, so give this device its push registration back.
+            if (!pushUnregisterFailed && previousFcmToken) {
+              await restoreAndroidPushRegistration(accessToken, csrfToken, previousFcmToken).catch(() => undefined);
+            }
+            throw serverError;
+          }
           let localSessionRemoved = false;
           try {
             const result = await forceLocalSignOut();
@@ -116,7 +140,7 @@ export default function SessionsScreen() {
           );
         })()
           .catch((cause) => showToast('تعذر تسجيل الخروج من جميع الأجهزة', cause instanceof Error ? cause.message : 'حاول مرة أخرى.', 'error'))
-          .finally(() => setBusyId(''));
+          .finally(() => { busyRef.current = false; setBusyId(''); });
       } },
     ]);
   };
@@ -126,7 +150,9 @@ export default function SessionsScreen() {
     <Notice tone="muted">تعرض هذه القائمة الجلسات النشطة التي سجّلها الخادم. عنوان IP معروض بصيغته المحجوبة من الخادم.</Notice>
     {accessToken ? <PrimaryButton label={busyId === 'all' ? 'جارٍ إنهاء جميع الجلسات…' : 'تسجيل الخروج من جميع الأجهزة'} variant="danger" busy={busyId === 'all'} disabled={!!busyId} onPress={logoutEverywhere} /> : null}
     {loading ? <SectionCard><Text style={{ textAlign: 'center', color: colors.muted }}>جارٍ تحميل الجلسات…</Text></SectionCard> : null}
-    {error ? <SectionCard><Notice>{error}</Notice><PrimaryButton label="إعادة المحاولة" onPress={() => void load()} /></SectionCard> : null}
+    {error ? <SectionCard><Notice>{error}</Notice>{accessToken
+      ? <PrimaryButton label="إعادة المحاولة" onPress={() => void load()} />
+      : <PrimaryButton label="تسجيل الدخول" onPress={() => pushOnce('/login')} />}</SectionCard> : null}
     {!loading && !error && sessions.length === 0 ? <SectionCard><Text style={{ textAlign: 'center', color: colors.muted }}>لا توجد جلسات نشطة مسجّلة.</Text></SectionCard> : null}
   </>;
   const footer = <PrimaryButton label="العودة للإعدادات" variant="secondary" onPress={() => pushOnce('/settings')} />;

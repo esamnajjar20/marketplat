@@ -2,7 +2,7 @@
 import { usePullRefresh } from '@/hooks/usePullRefresh';
 import { invalidateNavigationCapabilities } from '@/lib/navigation-policy';
 import { AppText as Text } from '@/components/ui/AppText';
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { BrandRefreshControl } from '@/components/ui/BrandRefreshControl';
 import { confirmAlert } from '@/lib/confirm';
@@ -14,11 +14,13 @@ import { Notice, PageShell, PrimaryButton, SectionCard } from '@/components/ui';
 import { spacing } from '@/theme/tokens';
 import { useAsyncResource } from '@/hooks/useAsyncResource';
 import { roleLabel } from '@/lib/status-labels';
+import { domainStatusLabel } from '@marketplat/contracts';
 import { formatRelativeTime } from '@/lib/date-format';
 import { showToast } from '@/lib/toast';
 import { AppFlashList } from '@/components/ui/AppFlashList';
 
 const inviteKeyExtractor = (item: StoreMember) => item.id;
+const inviteRoleLabel = (role?: string | null) => (role ? domainStatusLabel('role', role.toUpperCase(), 'غير معروف') : roleLabel(role));
 const InviteSeparator = () => <View style={{ height: spacing.md }} />;
 
 export default function StoreInvitesScreen() {
@@ -26,12 +28,13 @@ export default function StoreInvitesScreen() {
   const { accessToken, csrfToken } = useAuthSession();
   const [busyId, setBusyId] = useState('');
   const [actionError, setActionError] = useState('');
+  const busyRef = useRef(false);
 
   // دورة الجلب الموحّدة: تلغي الطلب القديم وتتجاهل الاستجابة المتأخرة عند تغيّر الحساب.
   const resource = useAsyncResource<StoreMember[]>(
     () => fetchMyStoreInvites(accessToken as string),
     {
-      key: accessToken ?? '',
+      key: accessToken ? '1' : '0', // لا يعتمد على قيمة التوكن: تجديده لا يعيد تحميل الصفحة ويمسح الحالة
       manual: !accessToken,
       tag: 'store-invites',
       mapError: (e) => (e instanceof Error && e.message ? e.message : 'تعذر تحميل الدعوات.'),
@@ -44,32 +47,38 @@ export default function StoreInvitesScreen() {
   const { refreshing: pullRefreshing, onRefresh: onPullRefresh } = usePullRefresh(softReload);
 
   const accept = async (item: StoreMember) => {
-    if (!accessToken) return;
+    if (!accessToken || busyRef.current) return;
+    busyRef.current = true;
     setBusyId(item.id);
     setActionError('');
     try {
       await acceptStoreInvite(item.id, accessToken, csrfToken);
       invalidateNavigationCapabilities();
-      await reload({ soft: true });
+      // تحديث محلي فوري (تختفي الدعوة المقبولة)، ثم مزامنة خلفية لا يعطّلها فشلها.
+      setData((current) => (current ?? []).filter((entry) => entry.id !== item.id));
       showToast('تم قبول الدعوة', 'أصبحت عضوًا في المتجر.', 'success');
+      void reload({ soft: true });
     } catch (e) {
       setActionError(e instanceof Error ? e.message : 'تعذر قبول الدعوة.');
     } finally {
+      busyRef.current = false;
       setBusyId('');
     }
   };
 
   const decline = async (item: StoreMember) => {
-    if (!accessToken || !item.store?.id) return;
+    if (!accessToken || !item.store?.id || busyRef.current) return;
     confirmAlert('رفض دعوة المتجر', `لن تنضم إلى «${item.store.name}». هل تريد رفض الدعوة؟`, [
       { text: 'رجوع', style: 'cancel' },
       { text: 'رفض الدعوة', style: 'destructive', onPress: () => {
+        if (busyRef.current) return;
+        busyRef.current = true;
         setBusyId(item.id);
         setActionError('');
         void removeStoreMember(item.store!.id, item.id, accessToken, csrfToken)
           .then(() => setData((current) => (current ?? []).filter((entry) => entry.id !== item.id)))
           .catch((e) => setActionError(e instanceof Error ? e.message : 'تعذر رفض الدعوة.'))
-          .finally(() => setBusyId(''));
+          .finally(() => { busyRef.current = false; setBusyId(''); });
       } },
     ]);
   };
@@ -92,17 +101,17 @@ export default function StoreInvitesScreen() {
               {error ? <Notice>{error}</Notice> : null}
             </View>
           }
-          ListEmptyComponent={!loading ? <Notice tone="muted">لا توجد دعوات معلقة لحسابك.</Notice> : undefined}
+          ListEmptyComponent={!loading ? (error ? <PrimaryButton label="إعادة المحاولة" variant="secondary" onPress={() => void reload()} /> : <Notice tone="muted">لا توجد دعوات معلقة لحسابك.</Notice>) : undefined}
           renderItem={({ item }) => (
             <SectionCard>
               <Text tone="ink" strong size={16}>
                 {item.store?.name || 'متجر'}
               </Text>
               <Text tone="muted">
-                الداعي: {item.invitedBy?.name || 'صاحب المتجر'} · الدور: {roleLabel(item.role)}
+                الداعي: {item.invitedBy?.name || 'صاحب المتجر'} · الدور: {inviteRoleLabel(item.role)}
               </Text>
-              {item.invitedAt ? <Text tone="muted" size={12}>وصلت {formatRelativeTime(item.invitedAt)}</Text> : null}
-              <PrimaryButton label="قبول الدعوة" busy={busyId === item.id} onPress={() => void accept(item)} /><PrimaryButton label="رفض الدعوة" variant="secondary" disabled={!!busyId} onPress={() => decline(item)} />
+              {item.invitedAt && Number.isFinite(Date.parse(item.invitedAt)) ? <Text tone="muted" size={12}>وصلت {formatRelativeTime(item.invitedAt)}</Text> : null}
+              <PrimaryButton label="قبول الدعوة" busy={busyId === item.id} disabled={!!busyId} onPress={() => void accept(item)} /><PrimaryButton label="رفض الدعوة" variant="secondary" disabled={!!busyId || !item.store?.id} onPress={() => decline(item)} />
             </SectionCard>
           )}
           ItemSeparatorComponent={InviteSeparator}

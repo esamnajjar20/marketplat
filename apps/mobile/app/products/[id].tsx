@@ -127,14 +127,14 @@ export default function ProductDetailScreen() {
 
   const onOrder = useCallback(() => {
     if (!item) return;
-    if (user) router.push({ pathname: '/order-checkout', params: { productId: item.id } });
-    else router.push('/login');
+    if (user) pushOnce({ pathname: '/order-checkout', params: { productId: item.id } });
+    else pushOnce({ pathname: '/login', params: { redirect: `/products/${encodeURIComponent(item.id)}` } });
   }, [item, user]);
 
   const onMessageStore = useCallback(() => {
     if (!item || !sellerUserId) return;
     if (!user || !accessToken) {
-      router.push({ pathname: '/login', params: { redirect: `/products/${encodeURIComponent(item.id)}` } });
+      pushOnce({ pathname: '/login', params: { redirect: `/products/${encodeURIComponent(item.id)}` } });
       return;
     }
     setContacting(true);
@@ -158,7 +158,7 @@ export default function ProductDetailScreen() {
   ) : null;
 
   const renderProductCards = (products: ProductSummary[], labelPrefix: string) => products.length ? <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.recommendationList}>
-    {products.map((product) => <ProductCard key={product.id} product={product} layout="grid" onPress={() => router.push(`/products/${encodeURIComponent(product.id)}`)} />)}
+    {products.map((product) => <ProductCard key={product.id} product={product} layout="grid" onPress={() => pushOnce(`/products/${encodeURIComponent(product.id)}`)} />)}
   </ScrollView> : <Text style={styles.muted}>{labelPrefix === 'store' ? 'لا توجد منتجات أخرى منشورة من هذا المتجر.' : 'ستظهر اقتراحات مناسبة عند توفرها.'}</Text>;
 
   const pricing = item ? getProductPricing(item) : null;
@@ -228,15 +228,15 @@ export default function ProductDetailScreen() {
             <AppIcon name="forward" size={20} color={colors.mutedSoft} />
           </Pressable>
           {store.sellerProfile?.verified ? <Badge label="متجر موثّق" tone="success" /> : null}
-          {!isOwner ? <PrimaryButton label="الإبلاغ عن المنتج" variant="ghost" onPress={() => router.push({ pathname: '/report/[targetType]/[targetId]', params: { targetType: 'products', targetId: item.id } })} /> : null}
+          {!isOwner ? <PrimaryButton label="الإبلاغ عن المنتج" variant="ghost" onPress={() => pushOnce({ pathname: '/report/[targetType]/[targetId]', params: { targetType: 'products', targetId: item.id } })} /> : null}
         </SectionCard> : null}
 
         {paymentMethods.length ? <SectionCard><Text style={styles.sectionTitle}>وسائل الدفع المتاحة</Text><View style={styles.pills}>{paymentMethods.map((method, index) => <View key={`${method}-${index}`} style={styles.paymentPill}><Text style={styles.paymentText}>{method}</Text></View>)}</View><Text style={styles.muted}>تأكد من الاتفاق مع البائع على وسيلة الدفع قبل إتمام الطلب.</Text></SectionCard> : null}
 
         <SectionCard><Text style={styles.sectionTitle}>نصائح السلامة</Text><Text style={styles.description}>افحص المنتج وتأكد من مطابقة المواصفات قبل الدفع. تجنّب إرسال بياناتك البنكية أو رموز التحقق، ولا تحول المال خارج وسائل الدفع التي تثق بها. احتفظ بالمحادثة وإثبات الدفع عند الحاجة.</Text></SectionCard>
 
-        <SectionCard><Text style={styles.sectionTitle}>من المتجر نفسه</Text>{renderProductCards(sameStoreProducts, 'store')}</SectionCard>
-        <SectionCard><Text style={styles.sectionTitle}>قد يعجبك</Text>{renderProductCards(recommendationProducts, 'recommended')}</SectionCard>
+        {sameStoreProducts.length > 0 ? <SectionCard><Text style={styles.sectionTitle}>من المتجر نفسه</Text>{renderProductCards(sameStoreProducts, 'store')}</SectionCard> : null}
+        {recommendationProducts.length > 0 ? <SectionCard><Text style={styles.sectionTitle}>قد يعجبك</Text>{renderProductCards(recommendationProducts, 'recommended')}</SectionCard> : null}
       </View>
     </> : null}
   </DetailScaffold>;

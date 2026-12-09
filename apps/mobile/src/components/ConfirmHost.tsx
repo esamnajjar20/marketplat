@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Modal, Pressable, StyleSheet, View } from 'react-native';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Modal, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { AppText as Text } from '@/components/ui/AppText';
 import { subscribeToConfirmations, type ConfirmButton, type ConfirmRequest } from '@/lib/confirm';
 import { radius, spacing, fontSizes, type ColorPalette, fontWeights } from '@/theme/tokens';
@@ -12,14 +12,38 @@ export function ConfirmHost() {
   const [queue, setQueue] = useState<ConfirmRequest[]>([]);
   const current = queue[0] ?? null;
 
-  useEffect(() => subscribeToConfirmations((request) => setQueue((items) => [...items, request])), []);
+  useEffect(() => subscribeToConfirmations((request) => setQueue((items) => {
+    // نقرتان بنفس الـtick على زر يفتح التأكيد كانتا تكدسان حوارين متطابقين (الثاني يظهر بعد الأول).
+    if (items.some((item) => item.title === request.title && item.message === request.message)) return items;
+    return [...items, request];
+  })), []);
 
+  const handledId = useRef<number | null>(null);
+  // نقرة ثانية سريعة بعد إغلاق الحوار كانت تسقط على العنصر خلف الحوار (مثلا بطاقة الخدمة)؛
+  // نبقي طبقة شفافة تمتص اللمس لوقت قصير بعد الإغلاق.
+  const [shield, setShield] = useState(false);
+  useEffect(() => {
+    if (!shield) return undefined;
+    const timer = setTimeout(() => setShield(false), 300);
+    return () => clearTimeout(timer);
+  }, [shield]);
   const finish = useCallback((request: ConfirmRequest, button?: ConfirmButton) => {
+    // نقرتان بنفس الـtick على زر التأكيد كانتا تنفذان onPress مرتين قبل إعادة الرسم.
+    if (handledId.current === request.id) return;
+    handledId.current = request.id;
     setQueue((items) => items.filter((item) => item.id !== request.id));
+    // الطبقة للويب فقط: على iOS قد يتعارض Modal ثانٍ مع Modal يفتحه onPress (غير مختبر أصليا).
+    if (Platform.OS === 'web') setShield(true);
     button?.onPress?.();
   }, []);
 
-  if (!current) return null;
+  if (!current) {
+    return shield ? (
+      <Modal visible transparent animationType="none" statusBarTranslucent>
+        <View style={StyleSheet.absoluteFill} />
+      </Modal>
+    ) : null;
+  }
   const cancelButton = current.buttons.find((button) => button.style === 'cancel');
   const actions = current.buttons.filter((button) => button !== cancelButton);
 

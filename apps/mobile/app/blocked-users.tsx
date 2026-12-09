@@ -1,7 +1,7 @@
 import { useAppTheme } from '@/theme/ThemeProvider';
 import { AppText as Text } from '@/components/ui/AppText';
 
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { BrandRefreshControl } from '@/components/ui/BrandRefreshControl';
 import { Avatar, Spinner, Notice, PageShell, PrimaryButton, SectionCard, SkeletonList } from '@/components/ui';
@@ -12,6 +12,7 @@ import { formatRelativeTime } from '@/lib/date-format';
 import { useAuthSession } from '@/features/auth/AuthContext';
 import { fetchBlockedUsers, unblockUser, type BlockedUserItem } from '@/features/account/social.api';
 import { spacing } from '@/theme/tokens';
+import { showToast } from '@/lib/toast';
 import { usePaginatedList } from '@/hooks/usePaginatedList';
 import { ListGapMd } from '@/components/ui/ListSeparator';
 import { AppFlashList } from '@/components/ui/AppFlashList';
@@ -37,6 +38,7 @@ export default function BlockedUsersScreen() {
     getItemKey: (item) => item.id,
     mapError: (e) => (e instanceof Error && e.message ? e.message : 'تعذر تحميل قائمة الحظر.'),
   });
+  useEffect(() => { if (actionError) showToast('تعذّر إلغاء الحظر', actionError, 'error'); }, [actionError]);
   const error = actionError || list.error || '';
   const items = list.items.filter((item) => item.blocked);
   const { refresh: refreshBlocked } = list;
@@ -93,7 +95,7 @@ export default function BlockedUsersScreen() {
             </View>
           }
           ListEmptyComponent={
-            list.loading && !list.error ? <SkeletonList count={3} /> : !list.error ? <Notice tone="muted">لا يوجد مستخدمون محظورون حاليًا.</Notice> : undefined
+            list.loading && !list.error ? <SkeletonList count={3} /> : !list.error ? <Notice tone="muted">لا يوجد مستخدمون محظورون حاليًا.</Notice> : items.length === 0 ? <PrimaryButton label="إعادة المحاولة" variant="secondary" onPress={refreshList} /> : undefined
           }
           renderItem={({ item }) => {
             const person = item.blocked!;
@@ -105,7 +107,7 @@ export default function BlockedUsersScreen() {
                     <Text tone="ink" strong>
                       {person.name || 'مستخدم'}
                     </Text>
-                    {item.createdAt ? (
+                    {item.createdAt && Number.isFinite(Date.parse(item.createdAt)) ? (
                       <Text tone="muted" size={12}>
                         حُظر {formatRelativeTime(item.createdAt)}
                       </Text>
@@ -122,7 +124,7 @@ export default function BlockedUsersScreen() {
             );
           }}
           ItemSeparatorComponent={ListGapMd}
-          onEndReached={() => { void list.loadMore(); }}
+          onEndReached={() => { void list.loadMoreAuto(); }}
           onEndReachedThreshold={0.4}
           ListFooterComponent={list.loadingMore ? <Spinner color={colors.brand} /> : list.loadMoreError ? (
             <View style={{ gap: spacing.sm, paddingVertical: spacing.md }}>

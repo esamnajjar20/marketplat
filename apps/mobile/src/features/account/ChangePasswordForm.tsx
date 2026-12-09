@@ -52,20 +52,31 @@ export function ChangePasswordForm() {
     setBusy(true);
     try {
       await changeMyPassword(currentPassword, newPassword, accessToken, csrfToken);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'تعذر تغيير كلمة المرور.');
+      setBusy(false);
+      return;
+    }
+    // From here the server has changed the password and revoked every session:
+    // a local cleanup failure must never be reported as a failed change.
+    try {
       // The API blacklists this access token and revokes every refresh token.
       // Do not leave the app displaying an authenticated session that no longer exists.
-      const local = await forceLocalSignOut();
+      let removed = false;
+      try {
+        removed = (await forceLocalSignOut()).sessionRemoved;
+      } catch {
+        removed = false;
+      }
       setCurrentPassword('');
       setNewPassword('');
       setConfirmPassword('');
-      if (local.sessionRemoved) {
+      if (removed) {
         showToast('تم تغيير كلمة المرور', 'سجّل الدخول مجددًا باستخدام كلمة المرور الجديدة.', 'success');
       } else {
-        showToast('تم تغيير كلمة المرور', 'انتهت الجلسات على الخادم، لكن التخزين الآمن لم يؤكد حذف الجلسة المحلية. تحقق من تسجيل الخروج قبل مشاركة الجهاز.', 'warning');
+        showToast('تم تغيير كلمة المرور', 'انتهت الجلسات على الخادم، لكن تعذر التأكد من حذف الجلسة المحلية. تحقق من تسجيل الخروج قبل مشاركة الجهاز.', 'warning');
       }
       router.replace('/login');
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'تعذر تغيير كلمة المرور.');
     } finally {
       setBusy(false);
     }

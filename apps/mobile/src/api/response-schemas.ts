@@ -47,6 +47,10 @@ export const criticalOrderEnvelopeResponseSchema = apiSuccessResponseSchema.exte
 
 export const criticalOrderListEnvelopeResponseSchema = apiSuccessResponseSchema.extend({ data: z.array(criticalOrderDataSchema) });
 
+/** Buyer order list only: an order with an unknown status must not reject the whole list (screens fall back to a generic label). */
+const lenientOrderListItemSchema = criticalOrderDataSchema.extend({ status: z.string().min(1) });
+export const lenientOrderListEnvelopeResponseSchema = apiSuccessResponseSchema.extend({ data: z.array(lenientOrderListItemSchema) });
+
 const optionalNullableString = z.string().nullable().optional();
 const paginationResponseSchema = paginationMetaSchema;
 const mobileApiMetaSchema = z.object({ pagination: paginationResponseSchema.optional() }).passthrough();

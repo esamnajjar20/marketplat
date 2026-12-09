@@ -49,8 +49,9 @@ export default function RequestCreateScreen() {
   useEffect(() => {
     let active = true;
     setCatLoading(true);
+    setCategories([]);
     void fetchRequestCategories(type).then(items => {
-      if (active) { setCategories(items); setCategoryId(current => current || items[0]?.id || ''); }
+      if (active) { setCategories(items); setCategoryId(current => (items.some(item => item.id === current) ? current : items[0]?.id || '')); }
     }).catch(e => { if (active) setError(e instanceof Error ? e.message : 'تعذر تحميل التصنيفات.'); })
       .finally(() => { if (active) setCatLoading(false); });
     return () => { active = false; };
@@ -144,8 +145,8 @@ export default function RequestCreateScreen() {
     {!catLoading && categories.length === 0 ? <Notice tone="muted">لا توجد تصنيفات متاحة لهذا النوع أو تعذر تحميلها.</Notice> : null}
     <Field label="عنوان الطلب" value={title} onChangeText={setTitle} placeholder="مثال: أحتاج إلى إصلاح مكيف" maxLength={150} />
     <Field label="وصف الطلب" value={description} onChangeText={setDescription} multiline maxLength={1000} placeholder="اشرح المطلوب والمواصفات والموعد المتوقع…" />
-    <Field label="المدينة (اختياري)" value={city} onChangeText={setCity} placeholder="المدينة" />
-    <View style={{ flexDirection: 'row', gap: spacing.md }}><View style={{ flex: 1 }}><Field label="أقل ميزانية (شيكل)" value={min} onChangeText={value => setMin(normalizeNumericInput(value))} keyboardType="numeric" placeholder="اختياري" /></View><View style={{ flex: 1 }}><Field label="أعلى ميزانية (شيكل)" value={max} onChangeText={value => setMax(normalizeNumericInput(value))} keyboardType="numeric" placeholder="اختياري" /></View></View>
+    <Field label="المدينة (اختياري)" value={city} onChangeText={setCity} placeholder="المدينة" maxLength={100} />
+    <View style={{ flexDirection: 'row', gap: spacing.md }}><View style={{ flex: 1 }}><Field label="أقل ميزانية (شيكل)" value={min} onChangeText={setMin} keyboardType="numeric" placeholder="اختياري" /></View><View style={{ flex: 1 }}><Field label="أعلى ميزانية (شيكل)" value={max} onChangeText={setMax} keyboardType="numeric" placeholder="اختياري" /></View></View>
     <Text tone="ink" strong>مدة ظهور الطلب</Text><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>{[7, 14, 30, 60].map(days => <Chip key={days} label={`${days} أيام`} selected={expiresInDays === String(days)} onPress={() => setExpiresInDays(String(days))} />)}</View>
     <Text tone="ink" strong>صور مرفقة (اختياري، حتى 5)</Text>{images.map((image, index) => <View key={`${image.uri}-${index}`} style={{ gap: spacing.xs }}><AppImage uri={image.uri} style={{ width: '100%', height: 150, borderRadius: radius.md, backgroundColor: colors.surface }} /><Chip label="إزالة الصورة" onPress={() => setImages(current => current.filter((_, i) => i !== index))} /></View>)}<PrimaryButton label={pickingImages ? 'جارٍ حفظ الصور…' : `اختيار صور (${images.length}/5)`} variant="secondary" busy={pickingImages} disabled={images.length >= 5} onPress={() => void chooseImages()} />
     {error ? <Notice>{error}</Notice> : null}

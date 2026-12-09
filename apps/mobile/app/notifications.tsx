@@ -159,6 +159,8 @@ export default function NotificationsScreen() {
   });
   const [busy, setBusy] = useState(false);
   const hasFocusedRef = useRef(false);
+  // Ids whose read PATCH is already in flight: two taps in the same frame both see the stale unread row.
+  const markingRef = useRef<Set<string>>(new Set());
   const refreshListRef = useRef(list.refresh);
   const refreshCountsRef = useRef(refreshUnreadCounts);
   refreshListRef.current = list.refresh;
@@ -199,12 +201,14 @@ export default function NotificationsScreen() {
     if (!target) return;
     const unread = !notificationIsRead(item);
     const opensConversation = item.type === 'NEW_MESSAGE' && Boolean(getConversationId(item.data));
-    if (unread && !opensConversation && token) {
+    if (unread && !opensConversation && token && !markingRef.current.has(item.id)) {
+      markingRef.current.add(item.id);
       const readAt = new Date().toISOString();
       list.updateItems((current) => current.map((entry) => entry.id === item.id ? { ...entry, isRead: true, readAt } : entry));
       adjustNotificationCount(-1);
       // Navigation must not wait for a weak mobile connection.
       void markNotificationRead(item.id, token, csrfToken, user?.id).catch(() => {
+        markingRef.current.delete(item.id);
         list.updateItems((current) => current.map((entry) => entry.id === item.id ? { ...entry, isRead: false, readAt: null } : entry));
         adjustNotificationCount(1);
       });
@@ -212,13 +216,23 @@ export default function NotificationsScreen() {
     // Opening a thread fetches its newest message page; the backend marks all
     // NEW_MESSAGE notifications for that conversation read in one updateMany.
     // Avoid a duplicate per-row PATCH and its extra cache/SSE invalidation.
-    pushOnce(toAppHref(target));
+    // A target of this same screen would stack a duplicate notifications screen (badge reset to 0, extra back step).
+    if (target !== '/notifications') pushOnce(toAppHref(target));
   };
 
   // دوال ثابتة: الصف memo و`open` يقرأ آخر نسخة عبر ref.
   const openRef = useRef(open);
   openRef.current = open;
   const onOpen = useCallback((item: AppNotification) => { void openRef.current(item); }, []);
+  const categoryChips = (
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0, flexShrink: 0 }} contentContainerStyle={{ paddingHorizontal: spacing.md, paddingTop: spacing.sm, paddingBottom: spacing.sm, gap: spacing.xs, alignItems: 'center' }}>
+          {NOTIFICATION_CATEGORIES.map(category => {
+            const selected = activeCategory === category.id;
+            return <Chip key={category.id} label={category.label} selected={selected} onPress={() => setActiveCategory(category.id)} />;
+          })}
+        </ScrollView>
+  );
+
   const keyExtractor = useCallback((item: AppNotification) => item.id, []);
   const renderItem = useCallback(
     ({ item }: { item: AppNotification }) => <NotificationRow item={item} onOpen={onOpen} />,
@@ -254,17 +268,15 @@ export default function NotificationsScreen() {
           onAction={() => pushOnce('/login')}
         />
       ) : list.loading ? (
-        <LoadingState message="جاري تحميل الإشعارات…" />
+        <View style={{ flex: 1 }}>
+          {categoryChips}
+          <LoadingState message="جاري تحميل الإشعارات…" />
+        </View>
       ) : list.error && list.items.length === 0 ? (
         <ErrorState title="تعذر تحميل الإشعارات" description={list.error || undefined} onAction={() => void list.retry()} />
       ) : (
         <View style={{ flex: 1 }}>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0, flexShrink: 0 }} contentContainerStyle={{ paddingHorizontal: spacing.md, paddingTop: spacing.sm, paddingBottom: spacing.sm, gap: spacing.xs, alignItems: 'center' }}>
-          {NOTIFICATION_CATEGORIES.map(category => {
-            const selected = activeCategory === category.id;
-            return <Chip key={category.id} label={category.label} selected={selected} onPress={() => setActiveCategory(category.id)} />;
-          })}
-        </ScrollView>
+        {categoryChips}
         <AppFlashList
           data={list.items}
           keyExtractor={keyExtractor}

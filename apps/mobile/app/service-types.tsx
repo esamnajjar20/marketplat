@@ -53,7 +53,7 @@ export default function ServiceTypesScreen() {
       mapError: (e) => (e instanceof Error && e.message ? e.message : 'تعذر تحميل أنواع الخدمات.'),
     },
   );
-  const { loading, setData } = resource;
+  const { loading, setData, reload } = resource;
   const items = resource.data ?? [];
   const error = actionError || resource.error || '';
 
@@ -158,7 +158,7 @@ export default function ServiceTypesScreen() {
     <PageShell title="أنواع الخدمات وخصائصها">
       {!accessToken ? <><Notice>سجّل الدخول لإدارة أنواع الخدمات.</Notice><PrimaryButton label="تسجيل الدخول" onPress={() => pushOnce('/login')} /></> : null}
       {accessToken && loading ? <Notice tone="muted">جارٍ تحميل الأنواع…</Notice> : null}
-      {accessToken && !loading && items.length === 0 ? <Notice tone="muted">لا توجد أنواع خدمات مرتبطة بملفك بعد. أنشئ خدمة لكل نوع تريد إعداده أولًا.</Notice> : null}
+      {accessToken && !loading && !resource.error && items.length === 0 ? <Notice tone="muted">لا توجد أنواع خدمات مرتبطة بملفك بعد. أنشئ خدمة لكل نوع تريد إعداده أولًا.</Notice> : null}
       {accessToken && !loading ? items.map((item) => {
         const fields = item.serviceType.fields ?? [];
         const values = attributes[item.serviceTypeId] ?? {};
@@ -196,6 +196,7 @@ export default function ServiceTypesScreen() {
         );
       }) : null}
       {error ? <Notice>{error}</Notice> : null}
+      {accessToken && !loading && resource.error ? <PrimaryButton label="إعادة المحاولة" onPress={() => void reload()} /> : null}
       {message ? <Notice tone="success">{message}</Notice> : null}
     </PageShell>
   );

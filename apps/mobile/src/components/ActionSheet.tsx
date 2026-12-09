@@ -1,6 +1,6 @@
 import type { ColorPalette } from '@/theme/tokens';
 import { useAppTheme } from '@/theme/ThemeProvider';
-import { useMemo } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { Modal, Pressable, StyleSheet, View } from 'react-native';
 import { AppText as Text } from '@/components/ui/AppText';
 import { radius, spacing, fontSizes, fontWeights } from '@/theme/tokens';
@@ -24,6 +24,8 @@ type Props = {
 export function ActionSheet({ visible, title, description, options, onClose }: Props) {
   const { colors } = useAppTheme();
   const styles = useMemo(() => createThemeStyles(colors), [colors]);
+  const pickedRef = useRef(false);
+  useEffect(() => { if (visible) pickedRef.current = false; }, [visible]);
 
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent>
@@ -38,6 +40,8 @@ export function ActionSheet({ visible, title, description, options, onClose }: P
               key={option.key}
               accessibilityRole="button"
               onPress={() => {
+                if (pickedRef.current) return;
+                pickedRef.current = true;
                 onClose();
                 option.onPress();
               }}

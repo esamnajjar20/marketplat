@@ -1,10 +1,13 @@
 import type { ColorPalette } from '@/theme/tokens';
 import { useAppTheme } from '@/theme/ThemeProvider';
-import { useMemo } from 'react';
+import { useMemo, useRef } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
 import { View } from 'react-native';
 import { AppText } from '@/components/ui/AppText';
-import { PageShell, PrimaryButton, SectionCard, Notice } from '@/components/ui';
+import { PageShell, PrimaryButton, SectionCard, Notice, Spinner } from '@/components/ui';
+import { useAuthSession, useAuthStatus, useAuthUser } from '@/features/auth/AuthContext';
+import { fetchMarketplaceOrder, type MarketplaceOrder } from '@/features/commerce/orders.api';
+import { useAsyncResource } from '@/hooks/useAsyncResource';
 import { fontSizes, spacing, typography, fontWeights, radius } from '@/theme/tokens';
 
 export default function OrderConfirmationScreen() {
@@ -16,13 +19,49 @@ export default function OrderConfirmationScreen() {
   const status = Array.isArray(params.status) ? params.status[0] : params.status;
   const queued = status === 'queued';
   const created = status === 'created' && typeof orderId === 'string' && orderId.trim().length > 0;
-  const invalid = !queued && !created;
+  const { user } = useAuthUser();
+  const { accessToken } = useAuthSession();
+  const { isRestoring } = useAuthStatus();
+  const tokenRef = useRef(accessToken);
+  tokenRef.current = accessToken;
+
+  // نجاح "created" لا يُعرض إلا بعد التحقق من وجود الطلب فعلا لدى الخادم (لا يكفي معرّف في الرابط).
+  const verification = useAsyncResource<MarketplaceOrder>(
+    async () => {
+      const token = tokenRef.current;
+      if (!orderId) throw new Error('معرّف الطلب غير صالح.');
+      if (!token) throw new Error('سجّل الدخول للتحقق من الطلب.');
+      return fetchMarketplaceOrder(orderId, token, user?.id);
+    },
+    {
+      key: `${orderId ?? ''}|${user?.id ?? ''}`,
+      manual: !created || isRestoring,
+      tag: 'order-confirmation',
+      mapError: (e) => (e instanceof Error && e.message ? e.message : 'تعذر التحقق من الطلب.'),
+    },
+  );
+  const verifiedOrder = created ? verification.data : null;
+  const verifying = created && !verifiedOrder && !verification.error && (isRestoring || verification.loading || !verification.data);
+  const unverified = created && !verifiedOrder && !verifying;
+  const invalid = (!queued && !created) || unverified;
+
+  if (verifying) {
+    return (
+      <PageShell title="جارٍ التحقق من الطلب">
+        <SectionCard>
+          <Spinner size="large" color={colors.brand} />
+          <AppText style={styles.body}>جارٍ التحقق من الطلب…</AppText>
+        </SectionCard>
+      </PageShell>
+    );
+  }
 
   return (
     <PageShell title={invalid ? 'حالة الطلب غير متاحة' : queued ? 'الطلب محفوظ' : 'تم إرسال الطلب'}>
       {invalid ? (
         <SectionCard>
-          <Notice>لم نتمكن من التحقق من حالة الطلب من الرابط الحالي. لا يعني فتح هذه الشاشة أن الطلب أُرسل.</Notice>
+          <Notice>{unverified && verification.error ? `${verification.error} ` : ''}لم نتمكن من التحقق من حالة الطلب من الرابط الحالي. لا يعني فتح هذه الشاشة أن الطلب أُرسل.</Notice>
+          {unverified ? <PrimaryButton label="إعادة المحاولة" variant="secondary" onPress={() => void verification.reload()} /> : null}
           <PrimaryButton label="عرض طلباتي" onPress={() => router.replace('/orders')} />
           <PrimaryButton label="العودة إلى السوق" variant="secondary" onPress={() => router.replace('/')} />
         </SectionCard>

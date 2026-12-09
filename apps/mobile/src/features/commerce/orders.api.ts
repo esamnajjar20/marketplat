@@ -2,7 +2,7 @@ import type { ApiEnvelope as SharedApiEnvelope } from '@/api/contracts';
 import type { MarketplaceOrderStatus } from '@marketplat/contracts';
 import { buildFilterParams } from '../../../../../shared/filters';
 import { apiRequest } from '@/api/client';
-import { criticalOrderEnvelopeResponseSchema, criticalOrderListEnvelopeResponseSchema } from '@/api/response-schemas';
+import { criticalOrderEnvelopeResponseSchema, criticalOrderListEnvelopeResponseSchema, lenientOrderListEnvelopeResponseSchema } from '@/api/response-schemas';
 import type { PageResult } from './commerce.api';
 
 export type { MarketplaceOrderStatus } from '@marketplat/contracts';
@@ -32,7 +32,7 @@ export async function createMarketplaceOrder(input: { items: { productId: string
 }
 export async function fetchMyOrders(token: string, pageNo = 1, status?: MarketplaceOrderStatus, ownerId?: string | null, signal?: AbortSignal) {
   const params = buildFilterParams({ page: pageNo, limit: 20, status }, { profile: 'marketplaceOrders' });
-  return page(await apiRequest<Envelope<MarketplaceOrder[]>>(`/api/v1/orders/mine?${params}`, { token, signal, cacheOwnerId: ownerId ?? undefined, responseSchema: criticalOrderListEnvelopeResponseSchema as unknown as import('zod').ZodType<Envelope<MarketplaceOrder[]>> }), 'تعذر تحميل طلباتك.', pageNo);
+  return page(await apiRequest<Envelope<MarketplaceOrder[]>>(`/api/v1/orders/mine?${params}`, { token, signal, cacheOwnerId: ownerId ?? undefined, responseSchema: lenientOrderListEnvelopeResponseSchema as unknown as import('zod').ZodType<Envelope<MarketplaceOrder[]>> }), 'تعذر تحميل طلباتك.', pageNo);
 }
 export async function fetchSellerOrders(token: string, pageNo = 1, status?: MarketplaceOrderStatus, ownerId?: string | null, signal?: AbortSignal) {
   const params = buildFilterParams({ page: pageNo, limit: 20, status }, { profile: 'marketplaceOrders' });

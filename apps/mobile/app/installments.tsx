@@ -7,6 +7,7 @@ import { TextInput, View } from 'react-native';
 import { BrandRefreshControl } from '@/components/ui/BrandRefreshControl';
 import { Chip, Spinner, Notice, PageShell, PrimaryButton, SectionCard, SkeletonList } from '@/components/ui';
 import { confirmAlert } from '@/lib/confirm';
+import { showToast } from '@/lib/toast';
 
 import { pushOnce } from '@/lib/navigation';
 import { useAuthSession, useAuthStatus, useAuthUser } from '@/features/auth/AuthContext';
@@ -65,6 +66,9 @@ export default function InstallmentsScreen() {
   const { loading, reload } = resource;
   const visibleItems = resource.data?.key === listKey ? resource.data.rows : EMPTY_INSTALLMENTS;
   const error = actionError || resource.error || '';
+  // رسائل الإجراء تظهر في رأس القائمة؛ تُعرض كتوست أيضًا حتى لا يفوّتها من ضغط زرًا في بطاقة بعيدة.
+  useEffect(() => { if (actionError) showToast('تعذّر تسجيل الدفعة', actionError, 'error'); }, [actionError]);
+  useEffect(() => { if (message) showToast('تم', message, 'success'); }, [message]);
   const load = useCallback(() => reload({ soft: true }), [reload]);
   const pullReload = useCallback(() => { void reload({ soft: true }); }, [reload]);
 
@@ -78,7 +82,7 @@ export default function InstallmentsScreen() {
   const collect = async (item: InstallmentRow) => {
     if (!accessToken) return;
     const remaining = Math.round((Number(item.amount) - Number(item.paidAmount)) * 100) / 100;
-    const amount = Number(amounts[item.id] ?? String(remaining));
+    const amount = Number(normalizeNumericInput(amounts[item.id] ?? String(remaining)));
     if (!Number.isFinite(amount) || amount <= 0 || amount > remaining) {
       setActionError(`أدخل مبلغًا أكبر من صفر ولا يتجاوز ${money(remaining)}.`);
       return;
@@ -187,7 +191,7 @@ export default function InstallmentsScreen() {
               <TextInput allowFontScaling maxFontSizeMultiplier={1.3}
                 accessibilityLabel={`مبلغ تحصيل القسط ${item.installmentNo}`}
                 value={amounts[item.id] ?? String(remaining)}
-                onChangeText={(v) => setAmounts((old) => ({ ...old, [item.id]: normalizeNumericInput(v) }))}
+                onChangeText={(v) => setAmounts((old) => ({ ...old, [item.id]: v }))}
                 keyboardType="decimal-pad"
                 placeholder="مبلغ التحصيل"
                 textAlign="right"
