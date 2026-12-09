@@ -156,11 +156,10 @@ export default function SearchScreen() {
   const [query, setQuery] = useState(initialQ || '');
   const [hasSearched, setHasSearched] = useState(false);
   const [showAdvanced, setShowAdvanced] = useState(false);
-  const [type, setType] = useState<(typeof types)[number]['value']>(
-    types.some((entry) => entry.value === initialTypeParam)
-      ? (initialTypeParam as (typeof types)[number]['value'])
-      : 'all',
-  );
+  const initialType: (typeof types)[number]['value'] = types.some((entry) => entry.value === initialTypeParam)
+    ? (initialTypeParam as (typeof types)[number]['value'])
+    : 'all';
+  const [type, setType] = useState<(typeof types)[number]['value']>(initialType);
   const [sort, setSort] = useState<(typeof sorts)[number]['value']>('relevance');
   const [city, setCity] = useState(initialCity || '');
   const [minPrice, setMinPrice] = useState(initialMinPrice || '');
@@ -317,6 +316,7 @@ export default function SearchScreen() {
       (min !== undefined && max !== undefined && min > max)
     ) {
       setValidationError('تحقق من نطاق السعر؛ يجب أن يكون السعر الأدنى أقل من الأعلى.');
+      setSubmittedFilters(null);
       return;
     }
     setValidationError('');
@@ -345,7 +345,7 @@ export default function SearchScreen() {
     if (
       !initialSearchTriggered.current &&
       (initialQ?.trim() ||
-        type !== 'all' ||
+        initialType !== 'all' ||
         initialCategoryId ||
         initialCity?.trim() ||
         initialMinPrice?.trim() ||
@@ -358,7 +358,7 @@ export default function SearchScreen() {
   }, [
     runSearch,
     initialQ,
-    type,
+    initialType,
     initialCategoryId,
     initialCity,
     initialMinPrice,
@@ -631,9 +631,13 @@ export default function SearchScreen() {
         <ErrorState
           title="تعذر إكمال البحث"
           description={error}
-          actionLabel="تعديل البيانات"
+          actionLabel={validationError ? 'تعديل البيانات' : 'إعادة المحاولة'}
           onAction={() => {
-            setValidationError('');
+            if (validationError) {
+              if (validationError.includes('السعر')) setShowAdvanced(true);
+              setValidationError('');
+              return;
+            }
             void searchList.retry();
           }}
         />
