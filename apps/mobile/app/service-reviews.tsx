@@ -43,6 +43,7 @@ export default function ServiceReviewsScreen() {
   const [busy, setBusy] = useState(false);
   const [formError, setFormError] = useState('');
   const [message, setMessage] = useState('');
+  const [reviewed, setReviewed] = useState(false);
   const list = usePaginatedList<ServiceReview>({
     key: `service-reviews:${sellerProfileId ?? ''}`,
     pageSize: 10,
@@ -66,7 +67,8 @@ export default function ServiceReviewsScreen() {
       await createServiceReview({
         requestId: requestId.trim(), score, comment: comment.trim() || undefined
       }, accessToken, csrfToken);
-      setRequestId('');
+      // A prefilled request id has no input to retype it into: hide the form instead of keeping a hidden empty field.
+      if (initialRequestId) setReviewed(true); else setRequestId('');
       setComment('');
       setMessage('تم إرسال التقييم.');
       await list.refresh();
@@ -79,7 +81,7 @@ export default function ServiceReviewsScreen() {
     }
   };
   const header = !sellerProfileId ? <Notice>معرّف ملف البائع غير متوفر في الرابط.</Notice> : loading && items.length === 0 ? <Notice tone="muted">جارٍ تحميل التقييمات…</Notice> : list.error && items.length === 0 ? <><Notice>{list.error}</Notice><PrimaryButton label="إعادة المحاولة" variant="secondary" onPress={() => void list.refresh()}/></> : items.length === 0 ? <Notice tone="muted">لا توجد تقييمات منشورة بعد.</Notice> : null;
-  const footer = <>{list.error && items.length > 0 ? <Notice>{list.error}</Notice> : null}{!loading && hasNextPage ? <><PrimaryButton label={loadingMore ? 'جارٍ التحميل…' : moreError ? 'إعادة المحاولة' : 'تحميل تقييمات إضافية'} variant="secondary" busy={loadingMore} onPress={() => void list.loadMore()}/>{moreError ? <Notice>{moreError}</Notice> : null}</> : null}{accessToken ? <SectionCard><Text tone="ink" strong size={17}>أضف تقييمًا بعد إتمام الخدمة</Text>{initialRequestId ? <Notice tone="muted">تمت تعبئة رقم الطلب المكتمل تلقائيًا من الشاشة السابقة.</Notice> : null}{!initialRequestId ? <Field label="رقم طلب الخدمة" value={requestId} onChangeText={setRequestId} placeholder="معرّف الطلب المكتمل"/> : <Text tone="muted">رقم الطلب: {initialRequestId}</Text>}<View style={{
+  const footer = <>{list.error && items.length > 0 ? <Notice>{list.error}</Notice> : null}{!loading && hasNextPage ? <><PrimaryButton label={loadingMore ? 'جارٍ التحميل…' : moreError ? 'إعادة المحاولة' : 'تحميل تقييمات إضافية'} variant="secondary" busy={loadingMore} onPress={() => void list.loadMore()}/>{moreError ? <Notice>{moreError}</Notice> : null}</> : null}{accessToken ? reviewed ? null : <SectionCard><Text tone="ink" strong size={17}>أضف تقييمًا بعد إتمام الخدمة</Text>{initialRequestId ? <Notice tone="muted">تمت تعبئة رقم الطلب المكتمل تلقائيًا من الشاشة السابقة.</Notice> : null}{!initialRequestId ? <Field label="رقم طلب الخدمة" value={requestId} onChangeText={setRequestId} placeholder="معرّف الطلب المكتمل"/> : <Text tone="muted">رقم الطلب: {initialRequestId}</Text>}<View style={{
     flexDirection: 'row', justifyContent: 'center', gap: spacing.md
   }}>{[1, 2, 3, 4, 5].map(n => <Pressable key={n} accessibilityRole="button" accessibilityLabel={`التقييم ${n} من 5 نجوم`} accessibilityState={{ selected: score === n }} onPress={() => setScore(n)} style={{
     width: 44, height: 44, alignItems: 'center', justifyContent: 'center'

@@ -600,3 +600,10 @@ Agent 10 batch from agent 11's code review (9 fixes, 4 files). Per agent: items 
 
 ## Batch 101 (lead)
 - `/requests/[id]` (patch 21, agent B): action errors (accept offer, cancel request, withdraw offer, start chat) now also raise a toast at the top of the screen via `failAction` (the inline error sat at the page bottom, out of view with long offer lists). Evidence per agent B: web, writes blocked by the fence (5 attempts, nothing reached the server); toast at y=25 in the after shots (two distinct md5). Successful write paths not exercised. Unconfirmed agent note: an offer in REJECTED state shows "محدّثة" (possible label fallback; real API enum unchecked).
+
+## Batch 102 (lead)
+- `/followed-stores` (patch 22, agent A): spacing above first card and below load-more, error banner action relabelled "إغلاق" (it only dismisses), empty-search hint says search covers loaded stores only when more pages exist. Web before/after per agent A. `/following-feed` per agent A INTERACTION_TESTED with no defect (not raised by me).
+- `/appointment-create` (patch 23, audit 10): `submittingRef` claimed before the first await and released in `finally` (reviewed: early returns also release); double tap gave 2 POSTs before, 1 after (local mocked route, nothing reached the server). Retry button on request/provider load failure (before/after shots per agent). 
+- `/service-reviews`: with a prefilled `initialRequestId`, the form is hidden after a successful submit (previously the form stayed with an error about a hidden field). Local mocked 200; real successful write not exercised.
+- `/services/[id]` per agent B: INTERACTION_TESTED clean; unfixed [م] notes: 404 retry button useless (shared DetailScaffold), provider row without provider.id shows misleading chevron, `canRequestService(undefined)` true.
+- Toast regression after batch 101 passed on all four paths per agent B (web, mocked).
