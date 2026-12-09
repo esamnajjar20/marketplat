@@ -837,3 +837,8 @@ INTERACTION_TESTED PASS: /, /following-feed, /categories/[id], /collections/[id]
 - Not tested in browser: pull-to-refresh, favorite heart, story rings.
 - Owner note (relayed from agent 9): a test listing ("اختبار UX تحقق - سيتم حذفه") is visible in production data on home trending; deleting it is the owner's decision (no prod writes by this audit).
 - type-check 0, lint 0 errors/22 warnings.
+
+## Regression on head 7fa8241b9d (batch 136 and earlier fixes), per agent 12, web, 0 real writes
+- Batch 136 ConfirmHost/ActionSheet: INTERACTION_TESTED PASS: /orders/[id] buyer cancel, /blocked-users, /sessions, each with tap / cancel / backdrop / two clicks in the same tick = one request; ActionSheet in /stories = one navigation.
+- /register (patch 46) double click = one POST; /store-collections one POST; numeric patch 55 on /search, /product-editor, /request-create PASS. 14 pages: no pageerror, no horizontal scroll at 412 and 320 widths. No regression, no patch.
+- Not covered: confirmAlert for deleting a favorite / account / store / member (same host, CODE_INSPECTED). /customers, /store-promotions, /stores/[id], /service-providers: load-only smoke (status stays FIXED, not REGRESSION_TESTED).
