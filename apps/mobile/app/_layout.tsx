@@ -101,8 +101,10 @@ function RootChrome({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!isPrivateRoute || isRestoring || user) return;
+    // صفحة إجراء هدام لا تصلح وجهة بعد تسجيل الدخول (مثلا بعد حذف الحساب يُمسح المستخدم وهذه الصفحة ما زالت مفتوحة).
+    if (normalizedPath === '/delete-account') { router.replace('/login'); return; }
     router.replace({ pathname: '/login', params: { redirect: pathname } });
-  }, [isPrivateRoute, isRestoring, pathname, user]);
+  }, [isPrivateRoute, isRestoring, normalizedPath, pathname, user]);
 
   // Do not mount private screens while the stored session is being restored,
   // and do not expose marketplace screens before required onboarding completes.

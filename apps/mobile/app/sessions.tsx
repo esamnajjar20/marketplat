@@ -11,7 +11,7 @@ import { confirmAlert } from '@/lib/confirm';
 import { pushOnce } from '@/lib/navigation';
 import { ApiError } from '@/api/client';
 import { useAuthActions, useAuthSession } from '@/features/auth/AuthContext';
-import { unregisterAndroidFcmToken } from '@/features/notifications/native-push';
+import { getRegisteredAndroidFcmToken, restoreAndroidPushRegistration, unregisterAndroidFcmToken } from '@/features/notifications/native-push';
 import { fetchActiveSessions, revokeActiveSession, logoutAllSessions, type ActiveSession } from '@/features/auth/sessions.api';
 import { Notice, PrimaryButton, SectionCard } from '@/components/ui';
 import { PageList } from '@/components/ui/PageList';
@@ -97,6 +97,12 @@ export default function SessionsScreen() {
           // Best-effort cleanup for this device. Session revocation must not be
           // blocked by a stale/unreadable local FCM registration.
           let pushUnregisterFailed = false;
+          let previousFcmToken: string | null = null;
+          try {
+            previousFcmToken = await getRegisteredAndroidFcmToken();
+          } catch {
+            previousFcmToken = null;
+          }
           try {
             await unregisterAndroidFcmToken(accessToken, csrfToken);
           } catch {
@@ -105,7 +111,15 @@ export default function SessionsScreen() {
 
           // The server call is authoritative: after it succeeds, always clear
           // local credentials and leave this screen, even if local storage warns.
-          await logoutAllSessions(accessToken, csrfToken);
+          try {
+            await logoutAllSessions(accessToken, csrfToken);
+          } catch (serverError) {
+            // The server refused: this session is still valid, so give this device its push registration back.
+            if (!pushUnregisterFailed && previousFcmToken) {
+              await restoreAndroidPushRegistration(accessToken, csrfToken, previousFcmToken).catch(() => undefined);
+            }
+            throw serverError;
+          }
           let localSessionRemoved = false;
           try {
             const result = await forceLocalSignOut();
