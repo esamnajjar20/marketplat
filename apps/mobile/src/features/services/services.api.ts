@@ -15,7 +15,7 @@ export type ServiceListing = {
   durationEstimate?: string | null; serviceLocation?: ServiceLocationType;
   serviceTypeId?: string; attributes?: Record<string, unknown> | null;
   serviceType?: { id: string; slug?: string; nameAr?: string | null; fields?: ServiceTypeListingField[] } | null;
-  status?: ServiceListingStatus; createdAt?: string;
+  status?: ServiceListingStatus; createdAt?: string; updatedAt?: string;
   provider?: { id?: string; businessName?: string | null; logoUrl?: string | null; availabilityStatus?: ServiceAvailability; sellerProfile?: { id?: string; userId?: string; displayName?: string | null; verified?: boolean; averageRating?: number | null; totalRatings?: number } | null };
   category?: { id?: string; name?: string; nameAr?: string | null } | null;
 };

@@ -4,9 +4,10 @@ import { getQueryClient } from '@/lib/queryClient';
 import { queryKeys } from '@/lib/queryKeys';
 import { fetchServerApi } from '@/lib/server/serverApiFetch';
 import { buildMetadata } from '@/lib/seo';
-import type { SearchQuery, SearchResult, SearchSort, SearchType } from '@/types/search.types';
+import type { SearchQuery, SearchResult } from '@/types/search.types';
 import type { PaginationMeta } from '@/types/api.types';
 import { SearchPageClient } from '@/components/search/SearchPageClient';
+import { makeSearchQuery } from '@/lib/searchQueryParams';
 import { buildFilterParams } from '../../../../shared/filters';
 
 export const metadata: Metadata = buildMetadata({ title: 'البحث', noIndex: true });
@@ -16,46 +17,6 @@ interface Props {
 }
 
 const INITIAL_SEARCH_PAGE_SIZE = 10;
-
-function first(value: string | string[] | undefined): string | undefined {
-  return Array.isArray(value) ? value[0] : value;
-}
-
-function finiteNumber(value: string | undefined): number | undefined {
-  if (!value || value.trim() === '') return undefined;
-  const parsed = Number(value.trim());
-  return Number.isFinite(parsed) ? parsed : undefined;
-}
-
-function makeSearchQuery(raw: Record<string, string | string[] | undefined>): SearchQuery {
-  const type = (first(raw.type) ?? 'all') as SearchType;
-  const q = first(raw.q);
-  const city = first(raw.city);
-  const categoryId = first(raw.categoryId);
-  const condition = type === 'ads'
-    ? first(raw.condition) as SearchQuery['condition']
-    : undefined;
-  const sort = (first(raw.sort) ?? 'relevance') as SearchSort;
-  const rawLat = finiteNumber(first(raw.lat));
-  const rawLng = finiteNumber(first(raw.lng));
-  // The backend requires coordinates as a pair. Ignore a malformed half-pair
-  // rather than sending a request that can only fail validation.
-  const hasCoordinates = rawLat !== undefined && rawLng !== undefined;
-  const radiusValue = finiteNumber(first(raw.radius));
-
-  return {
-    q,
-    city,
-    type,
-    categoryId,
-    minPrice: finiteNumber(first(raw.minPrice)),
-    maxPrice: finiteNumber(first(raw.maxPrice)),
-    condition,
-    sort: hasCoordinates && (sort === 'relevance' || sort === 'distance') ? 'distance' : sort,
-    ...(hasCoordinates ? { lat: rawLat, lng: rawLng } : {}),
-    radius: radiusValue,
-  };
-}
 
 function toSearchPath(query: SearchQuery): string {
   const params = buildFilterParams(

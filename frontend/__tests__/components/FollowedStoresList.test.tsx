@@ -95,4 +95,16 @@ describe('FollowedStoresList', () => {
 
     expect(screen.getByTestId('pagination')).toHaveTextContent('pages:2');
   });
+
+  it('shows an out-of-range state instead of the empty state when page exceeds totalPages', () => {
+    // A stale link (page beyond totalPages after unfollows) must not render
+    // the misleading "لا تتابع أي متجر بعد" empty state.
+    mockSearchParams = new URLSearchParams('page=5');
+    mockFollowed({ data: { items: [], meta: { totalPages: 2 } } });
+    render(<FollowedStoresList />);
+
+    expect(screen.getByText('هذه الصفحة غير موجودة')).toBeInTheDocument();
+    expect(screen.queryByText('لا تتابع أي متجر بعد')).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'العودة إلى الصفحة الأولى' })).toHaveAttribute('href', ROUTES.myFollowedStores);
+  });
 });

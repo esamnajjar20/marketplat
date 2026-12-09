@@ -65,6 +65,7 @@ export default function PublicProfileScreen() {
   const [loading, setLoading] = useState(true);
   const [profileBlocked, setProfileBlocked] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [messaging, setMessaging] = useState(false);
   const [error, setError] = useState('');
   const seq = useRef(0);
   const actionRef = useRef(false);
@@ -216,32 +217,36 @@ export default function PublicProfileScreen() {
 
   const loadMoreSellerRatings = async () => {
     if (!sellerProfile?.id || contentLoading || sellerRatingsPage >= sellerRatingsPages) return;
+    const current = seq.current;
     setContentLoading(true); setContentError('');
     try {
       const result = await fetchSellerRatings(sellerProfile.id, sellerRatingsPage + 1, 10);
+      if (current !== seq.current) return;
       setSellerRatings((current) => {
         const ids = new Set(current.map((item) => item.id));
         return [...current, ...result.items.filter((item) => !ids.has(item.id))];
       });
       setSellerRatingsPage(result.meta?.page ?? sellerRatingsPage + 1);
       setSellerRatingsPages(result.meta?.totalPages ?? sellerRatingsPages);
-    } catch (e) { setContentError(e instanceof Error ? e.message : 'تعذر تحميل بقية تقييمات البائع.'); }
-    finally { setContentLoading(false); }
+    } catch (e) { if (current === seq.current) setContentError(e instanceof Error ? e.message : 'تعذر تحميل بقية تقييمات البائع.'); }
+    finally { if (current === seq.current) setContentLoading(false); }
   };
 
   const loadMoreServiceReviews = async () => {
     if (!sellerProfile?.id || contentLoading || serviceReviewsPage >= serviceReviewsPages) return;
+    const current = seq.current;
     setContentLoading(true); setContentError('');
     try {
       const result = await fetchServiceReviews(sellerProfile.id, serviceReviewsPage + 1);
+      if (current !== seq.current) return;
       setServiceReviews((current) => {
         const ids = new Set(current.map((item) => item.id));
         return [...current, ...result.items.filter((item) => !ids.has(item.id))];
       });
       setServiceReviewsPage(result.page);
       setServiceReviewsPages(result.totalPages);
-    } catch (e) { setContentError(e instanceof Error ? e.message : 'تعذر تحميل بقية تقييمات الخدمات.'); }
-    finally { setContentLoading(false); }
+    } catch (e) { if (current === seq.current) setContentError(e instanceof Error ? e.message : 'تعذر تحميل بقية تقييمات الخدمات.'); }
+    finally { if (current === seq.current) setContentLoading(false); }
   };
 
   const onFollow = async () => {
@@ -256,12 +261,12 @@ export default function PublicProfileScreen() {
   };
   const onMessage = async () => {
     const token = getAccessToken(); if (!token) { pushOnce('/login'); return; }
-    if (!profile || busy || actionRef.current || ownProfile || (user?.id && interactionRestricted !== false)) return;
+    if (!profile || busy || messaging || actionRef.current || ownProfile || (user?.id && interactionRestricted !== false)) return;
     actionRef.current = true;
-    setBusy(true);
+    setMessaging(true);
     try { const conversation = await startConversationWithUser(profile.id, token, undefined, csrfToken); pushOnce({ pathname: '/messages/[id]', params: { id: conversation.id } }); }
     catch (e) { setError(e instanceof Error ? e.message : 'تعذر بدء المحادثة.'); }
-    finally { actionRef.current = false; setBusy(false); }
+    finally { actionRef.current = false; setMessaging(false); }
   };
   const onBlock = () => {
     const token = getAccessToken(); if (!token) { pushOnce('/login'); return; }
@@ -349,7 +354,7 @@ export default function PublicProfileScreen() {
         {!ownProfile ? <>
           {interactionRestricted ? <Notice>التفاعل مع هذا المستخدم غير متاح.</Notice> : <>
             <PrimaryButton label={following === null ? 'جارٍ التحقق من المتابعة…' : following ? 'إلغاء المتابعة' : 'متابعة'} disabled={following === null || interactionRestricted !== false} onPress={() => void onFollow()} busy={busy} variant={following ? 'secondary' : 'primary'} />
-            <PrimaryButton label="مراسلة المستخدم" disabled={Boolean(user?.id && interactionRestricted !== false)} onPress={() => void onMessage()} busy={busy} variant="secondary" />
+            <PrimaryButton label="مراسلة المستخدم" disabled={Boolean(user?.id && interactionRestricted !== false)} onPress={() => void onMessage()} busy={messaging} variant="secondary" />
           </>}
           <PrimaryButton label={blocked === null ? 'جارٍ التحقق من الحظر…' : blocked ? 'إلغاء حظر' : 'حظر المستخدم'} disabled={blocked === null} onPress={onBlock} variant="danger" />
           <PrimaryButton label="إبلاغ عن المستخدم" onPress={() => pushOnce({ pathname: '/report/[targetType]/[targetId]', params: { targetType: 'users', targetId: profile.id } })} variant="secondary" />

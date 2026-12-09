@@ -3,7 +3,7 @@ import { useAppTheme } from '@/theme/ThemeProvider';
 import { formatDate } from '@/lib/formatters';
 import { AppText as Text } from '@/components/ui/AppText';
 import { AccessiblePressable as Pressable } from '@/components/AccessiblePressable';
-import { memo, useCallback, useMemo, type Dispatch, type SetStateAction } from 'react';
+import { memo, useMemo, type Dispatch, type SetStateAction } from 'react';
 
 import { pushOnce } from '@/lib/navigation';
 import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
@@ -30,14 +30,11 @@ import { pickAnyImageUri } from '@/lib/list-image';
 import type { AdListItem } from '@/features/ads/ads.api';
 import { type RecentlyViewedAd } from '@/features/ads/recently-viewed';
 
-/** مكونات الشاشة الرئيسية وأنماطها (مفصولة عن app/index.tsx لتقليل حجمها). */
-export type HomeListRow =
-  | { type: 'header' }
-  | { type: 'recentlyViewed' }
-  | { type: 'adsHeader' }
-  | { type: 'adsCarousel' }
-  | { type: 'sections' }
-  | { type: 'footer' };
+import { type HomeListRow } from '@/features/discovery/homeListRows';
+
+// يعاد تصديرها من هنا حفاظًا على استيرادات الشاشة القائمة.
+export { HOME_LIST_ROWS, buildHomeListRows, homeRowKey } from '@/features/discovery/homeListRows';
+export type { HomeListRow } from '@/features/discovery/homeListRows';
 
 export type AuthUser = ReturnType<typeof useAuthUser>['user'];
 
@@ -356,58 +353,51 @@ export const HomeAdsHeader = memo(function HomeAdsHeader({
   );
 });
 
-/* ───────────────────────── carousel الإعلانات (أفقي) ───────────────────────── */
+/* ───────────────────────── صف شبكة الإعلانات (عمودان) ───────────────────────── */
 
-export type HomeAdsCarouselProps = {
-  ads: AdListItem[];
+export type HomeAdGridRowProps = {
+  pair: AdListItem[];
   favoriteIds: string[];
   failedImageIds: string[];
   onOpenAd: (id: string) => void;
   onToggleFavorite: (id: string) => void;
   onImageError: (id: string) => void;
-  onEndReached: () => void;
 };
 
-/** FlashList لا يدعم gap: الفاصل بين البطاقات عبر ItemSeparatorComponent. */
-export function CarouselSeparator() {
-  return <View style={carouselSeparatorStyle} />;
-}
-const carouselSeparatorStyle = { width: spacing.md } as const;
-
-export const HomeAdsCarousel = memo(function HomeAdsCarousel({
-  ads,
+/**
+ * صف واحد من شبكة الإعلانات. كل صف خلية مستقلة في FlatList الخارجية للرئيسية
+ * فيبقى العرض virtualized مهما كبرت الصفحات المحمّلة (سابقًا كانت الشبكة كلها
+ * View واحدة داخل خلية وحيدة فتكبر مع كل صفحة).
+ */
+export const HomeAdGridRow = memo(function HomeAdGridRow({
+  pair,
   favoriteIds,
   failedImageIds,
   onOpenAd,
   onToggleFavorite,
   onImageError,
-}: HomeAdsCarouselProps) {
+}: HomeAdGridRowProps) {
   // Set بدل includes: بحث O(1) لكل بطاقة بدل مسح المصفوفة كاملة في كل renderItem.
   const favoriteSet = useMemo(() => new Set(favoriteIds), [favoriteIds]);
   const failedImageSet = useMemo(() => new Set(failedImageIds), [failedImageIds]);
-  const renderItem = useCallback(({ item: ad }: { item: AdListItem }) => {
-    const imageUri = failedImageSet.has(ad.id) ? undefined : pickAnyImageUri(ad.images);
-    return (
-      <HorizontalAdCard
-        id={ad.id}
-        title={ad.title}
-        price={formatPrice(ad.price)}
-        meta={[ad.city, ad.category?.nameAr || ad.category?.name].filter(Boolean).join(' · ') || 'إعلان محلي'}
-        imageUri={imageUri}
-        isFavorite={favoriteSet.has(ad.id)}
-        isNegotiable={Boolean(ad.isNegotiable)}
-        fluid
-        onPressItem={onOpenAd}
-        onToggleFavoriteItem={onToggleFavorite}
-        onImageErrorItem={onImageError}
-      />
-    );
-  }, [failedImageSet, favoriteSet, onOpenAd, onToggleFavorite, onImageError]);
-  const rows = useMemo(() => ads.map((ad) => renderItem({ item: ad })), [ads, renderItem]);
   return (
     <View style={gridStyle}>
-      {ads.map((ad, index) => (
-        <View key={ad.id} style={gridCellStyle}>{rows[index]}</View>
+      {pair.map((ad) => (
+        <View key={ad.id} style={gridCellStyle}>
+          <HorizontalAdCard
+            id={ad.id}
+            title={ad.title}
+            price={formatPrice(ad.price)}
+            meta={[ad.city, ad.category?.nameAr || ad.category?.name].filter(Boolean).join(' · ') || 'إعلان محلي'}
+            imageUri={failedImageSet.has(ad.id) ? undefined : pickAnyImageUri(ad.images)}
+            isFavorite={favoriteSet.has(ad.id)}
+            isNegotiable={Boolean(ad.isNegotiable)}
+            fluid
+            onPressItem={onOpenAd}
+            onToggleFavoriteItem={onToggleFavorite}
+            onImageErrorItem={onImageError}
+          />
+        </View>
       ))}
     </View>
   );
@@ -495,20 +485,11 @@ export const HomeAdsFooter = memo(function HomeAdsFooter({
 /* ───────────────────────── فواصل الصفوف ───────────────────────── */
 
 export function HomeRowSeparator({ leadingItem }: { leadingItem?: unknown }) {
-  const afterCarousel = Boolean(
-    leadingItem && typeof leadingItem === 'object' && 'type' in leadingItem && (leadingItem as HomeListRow).type === 'adsCarousel',
-  );
-  return <View style={{ height: afterCarousel ? spacing.md : spacing.lg }} />;
+  const rowType = leadingItem && typeof leadingItem === 'object' && 'type' in leadingItem ? (leadingItem as HomeListRow).type : null;
+  // بعد صف الشبكة (أو علامته) فاصل أضيق بقدر rowGap الشبكة؛ ما عداه فاصل أوسع.
+  const afterAdsGrid = rowType === 'adsCarousel' || rowType === 'adsRow';
+  return <View style={{ height: afterAdsGrid ? spacing.md : spacing.lg }} />;
 }
-
-export const HOME_LIST_ROWS: HomeListRow[] = [
-  { type: 'header' },
-  { type: 'recentlyViewed' },
-  { type: 'adsHeader' },
-  { type: 'adsCarousel' },
-  { type: 'footer' },
-  { type: 'sections' },
-];
 
 export const createThemeStyles = (colors: ColorPalette) => StyleSheet.create({
   pressed: { opacity: ux.pressedOpacity },

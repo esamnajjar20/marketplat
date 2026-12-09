@@ -13,6 +13,7 @@ import { useAuthStore } from '@/store/auth.store';
 import { formatDateTimeMedium, formatMoney } from '@/lib/formatters';
 import { DOMAIN_STATUS_LABELS } from '@marketplat/contracts/labels';
 import IntentPrefetchLink from '@/components/navigation/IntentPrefetchLink';
+import { getHttpStatus } from '@/lib/authRestoreError';
 import { queryKeys } from '@/lib/queryKeys';
 import { ConfirmDialog } from '@/components/shared/feedback/ConfirmDialog';
 
@@ -30,7 +31,7 @@ export function MarketplaceOrderDetailPage() {
   const user = useAuthStore((state) => state.user);
   const [sellerNote, setSellerNote] = useState('');
   const [cancelOpen, setCancelOpen] = useState(false);
-  const { data: order, isLoading, isError, refetch } = useMarketplaceOrder(id);
+  const { data: order, isLoading, isError, error, refetch } = useMarketplaceOrder(id);
   const update = useMutation({
     mutationFn: (status: MarketplaceOrderStatus) => marketplaceOrdersApi.updateStatus(id, status, sellerNote.trim() || undefined),
     onSuccess: async (response) => {
@@ -48,8 +49,11 @@ export function MarketplaceOrderDetailPage() {
   const nextStatus = useMemo(() => order && isSeller ? transitions[order.status] : undefined, [order, isSeller]);
   const canCancel = Boolean(order && (order.status === 'PENDING' || (isSeller && order.status === 'CONFIRMED')) && (isSeller || isBuyer));
 
+  const loadStatus = getHttpStatus(error);
+  const loadErrorDescription = loadStatus === 403 ? 'ليست لديك صلاحية لعرض هذا الطلب.' : loadStatus === 404 ? 'هذا الطلب غير موجود أو تم حذفه.' : loadStatus >= 500 ? 'حدث خطأ في الخادم، حاول مجددًا بعد قليل.' : 'تحقق من اتصالك بالإنترنت ثم أعد المحاولة.';
+
   if (isLoading) return <div className="mx-auto max-w-3xl loading-pulse space-y-3"><div className="h-24 rounded-2xl bg-muted/50" /><div className="h-64 rounded-2xl bg-muted/50" /></div>;
-  if (isError || !order) return <EmptyState tone="warning" icon={<Package />} title="تعذر تحميل تفاصيل الطلب" description="قد تكون فقدت صلاحية الوصول أو حدث خطأ في الاتصال." action={<><Button variant="outline" onClick={() => void refetch()}>إعادة المحاولة</Button><Button variant="ghost" onClick={() => router.push('/orders')}>العودة إلى الطلبات</Button></>} />;
+  if (isError || !order) return <EmptyState tone="warning" icon={<Package />} title="تعذر تحميل تفاصيل الطلب" description={loadErrorDescription} action={<><Button variant="outline" onClick={() => void refetch()}>إعادة المحاولة</Button><Button variant="ghost" onClick={() => router.push('/orders')}>العودة إلى الطلبات</Button></>} />;
 
   return (
     <div className="mx-auto max-w-4xl space-y-4">

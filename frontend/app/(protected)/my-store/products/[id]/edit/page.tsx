@@ -13,13 +13,14 @@
  * AUDIT-FIX (protected #7): shares useOwnershipGuard with the other
  * three edit pages instead of hand-rolling the same redirect effect.
  */
-import { use } from 'react';
+import { use, useEffect } from 'react';
 import dynamic from 'next/dynamic';
 import { notFound } from 'next/navigation';
 import { Spinner } from '@/components/ui/spinner';
+import { Button } from '@/components/ui/button';
 import { EditPageHeader } from '@/components/shared/EditPageHeader';
 import { LoadingSpinner } from '@/components/shared/feedback/LoadingSpinner';
-import { useProduct, useMyProducts } from '@/hooks/queries/useProducts';
+import { useProduct, useInfiniteMyProducts } from '@/hooks/queries/useProducts';
 import { useOwnershipGuard } from '@/hooks/useOwnershipGuard';
 import { ROUTES } from '@/lib/constants';
 
@@ -34,12 +35,28 @@ interface Props {
 
 export default function EditProductPage({ params }: Props) {
   const { id } = use(params);
-  const { data: product, isLoading, isError } = useProduct(id);
-  const { data: mine, isLoading: isLoadingMine } = useMyProducts({ limit: 100 });
+  const { data: product, isLoading, isError, error, refetch } = useProduct(id);
+  const {
+    data: mine,
+    isLoading: isLoadingMine,
+    isError: isMineError,
+    hasNextPage,
+    isFetchingNextPage,
+    fetchNextPage,
+    refetch: refetchMine,
+  } = useInfiniteMyProducts({ limit: 100 });
 
-  const ownEntry = product && mine ? mine.items.find((p) => p.id === product.id) : undefined;
+  // Ownership = membership in the caller's own list. Walk every page so a
+  // store with more than 100 products is not mistaken for a non-owner.
+  const ownEntry = product && mine
+    ? mine.pages.flatMap((page) => page.items).find((p) => p.id === product.id)
+    : undefined;
   const isOwner = !!ownEntry;
-  const isLoadingOwnership = isLoading || isLoadingMine;
+  const mineExhausted = !hasNextPage;
+  useEffect(() => {
+    if (product && !ownEntry && hasNextPage && !isFetchingNextPage && !isMineError) void fetchNextPage();
+  }, [product, ownEntry, hasNextPage, isFetchingNextPage, isMineError, fetchNextPage]);
+  const isLoadingOwnership = isLoading || isLoadingMine || (!!product && !ownEntry && !mineExhausted && !isMineError);
   const isRedirecting = useOwnershipGuard({
     isLoading: isLoadingOwnership,
     item: product,
@@ -48,6 +65,15 @@ export default function EditProductPage({ params }: Props) {
   });
 
   if (isLoadingOwnership) return <div className="flex justify-center py-20"><LoadingSpinner /></div>;
+  const status = (error as { response?: { status?: number } } | null)?.response?.status;
+  if ((isError && status !== 404) || isMineError) {
+    return (
+      <div role="alert" className="flex min-h-[45vh] flex-col items-center justify-center gap-3 p-6 text-center">
+        <p className="text-sm text-muted-foreground">تعذر تحميل المنتج. تحقق من الاتصال وحاول مرة أخرى.</p>
+        <Button type="button" onClick={() => { void refetch(); void refetchMine(); }}>إعادة المحاولة</Button>
+      </div>
+    );
+  }
   if (isError || !product) return notFound();
   if (isRedirecting) return <div role="status" aria-live="polite" className="flex min-h-[45vh] flex-col items-center justify-center gap-3 p-6 text-center"><Spinner size="lg" /><p className="text-sm text-muted-foreground">جارٍ نقلك إلى الصفحة المناسبة…</p></div>;
 

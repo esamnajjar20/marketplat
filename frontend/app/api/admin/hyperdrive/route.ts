@@ -1,6 +1,4 @@
 import { NextResponse, type NextRequest } from 'next/server';
-import { PRODUCTION_API_ORIGIN } from '@/lib/constants';
-import { getRawApiUrl, getRawServerApiBaseUrl } from '@/lib/env';
 import {
   asRecord,
   callApiWorker,
@@ -91,32 +89,27 @@ async function loadSettings(request: NextRequest): Promise<ProbeSettings | null>
   }
 }
 
-function apiAuthUrl(): URL | null {
-  try {
-    const configured = getRawServerApiBaseUrl()?.trim() || getRawApiUrl()?.trim() || PRODUCTION_API_ORIGIN;
-    const url = new URL(configured);
-    if (process.env.NODE_ENV === 'production' && url.protocol !== 'https:') return null;
-    if (url.protocol !== 'https:' && url.protocol !== 'http:') return null;
-    const basePath = url.pathname.replace(/\/api\/v1\/?$/, '').replace(/\/+$/, '');
-    return new URL(`${basePath}/api/v1/auth/me`, url.origin);
-  } catch {
-    return null;
-  }
-}
-
+/**
+ * Verifies the caller's admin session through the API service binding (same path
+ * as loadSettings): a direct fetch to the public API origin from a Worker hits
+ * Worker-to-Worker error 1042 in production.
+ */
 async function verifyAdmin(request: NextRequest): Promise<boolean> {
   const cookieHeader = request.headers.get('cookie');
-  const url = apiAuthUrl();
-  if (!cookieHeader || !url) return false;
+  if (!cookieHeader) return false;
   try {
-    const response = await fetch(url, {
-      method: 'GET',
-      headers: { Cookie: cookieHeader, Accept: 'application/json' },
-      cache: 'no-store',
-      signal: AbortSignal.timeout(5_000),
-    });
+    const response = await callApiWorker(
+      '/api/v1/auth/me',
+      {
+        method: 'GET',
+        headers: { cookie: cookieHeader, accept: 'application/json' },
+        cache: 'no-store',
+        signal: AbortSignal.timeout(5_000),
+      },
+      runtimeBindings<ProbeEnv>(),
+    );
     if (!response.ok) return false;
-    const role = roleFromPayload(await response.json());
+    const role = roleFromPayload(JSON.parse(await readLimitedText(response, MAX_BODY_BYTES)));
     return role === 'ADMIN' || role === 'SUPER_ADMIN';
   } catch {
     return false;

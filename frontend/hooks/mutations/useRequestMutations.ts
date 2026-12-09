@@ -31,7 +31,8 @@ export function useCreateRequest() {
 
   return useMutation({
     mutationFn: async (input: CreateRequestBody & { files?: File[] }) => {
-      operationIdRef.current = newOfflineOperationId();
+      // إعادة الإرسال بعد 5xx/انقطاع تحتفظ بنفس المعرّف (idempotency)؛ يُصفَّر عند النجاح أو رفض 4xx.
+      operationIdRef.current ??= newOfflineOperationId();
       // Keep the original File[] inside the mutation so failed signed
       // direct uploads can be stored in the offline draft and retried with
       // fresh one-time intents instead of persisting expiring public IDs.
@@ -118,6 +119,11 @@ export function useCreateRequest() {
         }
       }
       toastMutationError(err);
+    },
+    onSettled: (_data, err) => {
+      if (!err) { operationIdRef.current = null; return; }
+      const status = parseApiError(err).statusCode;
+      if (typeof status === 'number' && status >= 400 && status < 500) operationIdRef.current = null;
     },
   });
 }

@@ -75,6 +75,9 @@ export function useHomeAds({ search, filters, sort }: Options) {
     async (isRefresh = false) => {
       const requestSequence = ++sequenceRef.current;
       const isCurrent = () => requestSequence === sequenceRef.current;
+      // جيل جديد: أي loadMore قديم ما زال في الشبكة لم يعد يملك loadingMoreRef،
+      // فبدون هذا التصفير يبقى الزر معطّلًا لحين انتهاء الطلب القديم.
+      loadingMoreRef.current = false;
       if (isRefresh) setRefreshing(true);
       setErrorMessage(null);
       setLoadMoreError(null);
@@ -166,8 +169,11 @@ export function useHomeAds({ search, filters, sort }: Options) {
         message: error instanceof Error ? error.message : String(error),
       });
     } finally {
-      loadingMoreRef.current = false;
-      setLoadingMore(false);
+      // طلب قديم من فلتر سابق لا يصفّر حالة الجيل الحالي (loadAds صفّرها عند بدئه).
+      if (requestSequence === sequenceRef.current) {
+        loadingMoreRef.current = false;
+        setLoadingMore(false);
+      }
     }
   }, [buildOptions]);
 

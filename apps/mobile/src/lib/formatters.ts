@@ -24,3 +24,8 @@ export function formatDate(
 ): string {
   return formatDateValue(value, kind, '—');
 }
+
+/** Rounds a money amount to cents so prefilled inputs never show float noise (0.19999999999999998). */
+export function roundToCents(value: number): number {
+  return Math.round(value * 100) / 100;
+}

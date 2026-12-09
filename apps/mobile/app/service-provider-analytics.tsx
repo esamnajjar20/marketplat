@@ -26,7 +26,7 @@ export default function ServiceProviderAnalyticsScreen() {
   const noProviderRef = useRef(false);
   const [period, setPeriod] = useState<'7d' | '30d' | 'all'>('30d');
   const resource = useAsyncResource<Record<string, unknown>>(
-    () => fetchServiceProviderAnalytics(accessToken as string, period),
+    (signal) => fetchServiceProviderAnalytics(accessToken as string, period, signal),
     {
       key: `${accessToken ? 1 : 0}|${period}`,
       manual: !accessToken,

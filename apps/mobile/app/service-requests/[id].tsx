@@ -9,7 +9,7 @@ import { useCallback, useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { confirmAlert } from '@/lib/confirm';
 import { ScreenFrame } from '@/components/ui/ScreenFrame';
-import { router, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { pushOnce } from '@/lib/navigation';
 import { useAuthSession, useAuthUser } from '@/features/auth/AuthContext';
 import { fetchServiceRequest, respondToServiceRequest, type ServiceRequest } from '@/features/services/services.api';
@@ -142,12 +142,12 @@ export default function ServiceRequestDetailScreen() {
         {(role.customer || role.provider) && ['ACCEPTED', 'IN_PROGRESS'].includes(status) ? actionButton('إلغاء الطلب', 'CANCELLED', 'danger') : null}
         {role.provider && status === 'IN_PROGRESS' ? actionButton('تأكيد اكتمال الخدمة', 'COMPLETED') : null}
         {role.customer && ['IN_PROGRESS', 'COMPLETED'].includes(status) ? <View style={s.dispute}><Field label="سبب الاعتراض (10 أحرف على الأقل)" value={disputeReason} onChangeText={setDisputeReason} multiline maxLength={1000} showCharacterCount placeholder="اشرح سبب الاعتراض…" inputStyle={[s.input, s.multiline]}/><View>{actionButton('فتح اعتراض', 'DISPUTED', 'danger', 'سيتم تحويل الطلب إلى حالة المراجعة.')}</View></View> : null}
-        {role.customer && status === 'COMPLETED' && (request.listing?.provider?.sellerProfile?.id || request.provider?.sellerProfile?.id) ? <Pressable accessibilityRole="button" onPress={() => router.push({
+        {role.customer && status === 'COMPLETED' && (request.listing?.provider?.sellerProfile?.id || request.provider?.sellerProfile?.id) ? <Pressable accessibilityRole="button" onPress={() => pushOnce({
                 pathname: '/service-reviews', params: {
                     sellerProfileId: request.listing?.provider?.sellerProfile?.id || request.provider?.sellerProfile?.id || '', requestId: request.id
                 }
             })} style={[s.action, s.secondary]}><Text style={s.secondaryText}>قيّم الخدمة</Text></Pressable> : null}
-        {role.customer && ['ACCEPTED', 'IN_PROGRESS'].includes(status) ? <Pressable accessibilityRole="button" onPress={() => router.push({
+        {role.customer && ['ACCEPTED', 'IN_PROGRESS'].includes(status) ? <Pressable accessibilityRole="button" onPress={() => request.appointment ? pushOnce('/appointments') : pushOnce({
                 pathname: '/appointment-create', params: { requestId: request.id }
             })} style={[s.action, s.secondary]}><Text style={s.secondaryText}>{request.appointment ? 'إدارة الموعد' : 'حجز موعد'}</Text></Pressable> : null}
       </View></View> : null}

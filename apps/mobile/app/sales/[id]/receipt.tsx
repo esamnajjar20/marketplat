@@ -82,7 +82,13 @@ export default function SaleReceiptScreen() {
     flexDirection: 'row', justifyContent: 'space-between', paddingVertical: spacing.sm
   }}><Text style={{ color: colors.muted }}>{label}</Text><Text style={{
     color: label === 'المتبقي' && Number(value) > 0 ? colors.danger : colors.ink, fontWeight: fontWeights.bold
-  }}>{formatMoney(value, sale.currency)}</Text></View>)}{sale.note ? <Text style={{
+  }}>{formatMoney(value, sale.currency)}</Text></View>)}{sale.payments && sale.payments.length > 0 ? <><Text style={{
+    textAlign: 'right', fontWeight: fontWeights.bold, fontSize: fontSizes[16], color: colors.ink, marginTop: spacing.sm
+  }}>الدفعات</Text>{sale.payments.map((payment) => <View key={payment.id} style={{
+    flexDirection: 'row', justifyContent: 'space-between', paddingVertical: spacing.sm
+  }}><Text style={{ color: colors.muted }}>{formatDate(payment.paidAt, 'date')}{payment.method ? ` · ${domainLabel('paymentMethod', payment.method, payment.method)}` : ''}</Text><Text style={{
+    color: colors.ink, fontWeight: fontWeights.bold
+  }}>{formatMoney(payment.amount, sale.currency)}</Text></View>)}</> : null}{sale.note ? <Text style={{
     textAlign: 'right', color: colors.muted, marginTop: spacing.sm
   }}>ملاحظات: {sale.note}</Text> : null}<Text style={{
     textAlign: 'center', fontSize: fontSizes[11], color: colors.muted, marginTop: spacing.md

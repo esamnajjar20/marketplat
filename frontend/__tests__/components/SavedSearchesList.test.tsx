@@ -139,8 +139,11 @@ describe('SavedSearchesList', () => {
     render(<SavedSearchesList />);
 
     await user.click(screen.getByRole('button', { name: 'حذف البحث المحفوظ شقق في غزة' }));
+    // Delete now asks for confirmation first: nothing is sent until the dialog is confirmed.
+    expect(mockDeleteMutate).not.toHaveBeenCalled();
+    await user.click(await screen.findByRole('button', { name: 'حذف' }));
 
-    expect(mockDeleteMutate).toHaveBeenCalledWith('search-1');
+    expect(mockDeleteMutate).toHaveBeenCalledWith('search-1', expect.anything());
   });
 
   it('disables the delete button while the mutation is pending', () => {

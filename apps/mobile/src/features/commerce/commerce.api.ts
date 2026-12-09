@@ -55,10 +55,10 @@ function pageFrom<T>(response: Envelope<T[]>, fallback: string, page: number): P
   const pagination = response.meta?.pagination;
   return { items, page: pagination?.page ?? page, totalPages: pagination?.totalPages ?? page, total: pagination?.total ?? items.length };
 }
-export async function fetchStores(options: { page?: number; limit?: number; search?: string; city?: string; type?: string } = {}) {
+export async function fetchStores(options: { page?: number; limit?: number; search?: string; city?: string; type?: string; signal?: AbortSignal } = {}) {
   const page = options.page ?? 1;
   const params = buildFilterParams({ page, limit: options.limit ?? 20, sortBy: 'createdAt', sortOrder: 'desc', search: options.search, city: options.city, type: options.type }, { profile: 'storesBrowse' });
-  const response = await apiRequest<Envelope<StoreSummary[]>>(`/api/v1/stores?${params}`);
+  const response = await apiRequest<Envelope<StoreSummary[]>>(`/api/v1/stores?${params}`, { signal: options.signal });
   return pageFrom(response, 'تعذر تحميل المتاجر.', page);
 }
 export async function fetchStore(id: string) {

@@ -59,7 +59,7 @@ export default function StoresScreen() {
   const list = usePaginatedList<StoreSummary>({
     key: `public-stores:${submitted}`,
     pageSize: 30,
-    fetchPage: async (page) => toPaginatedResponse(await fetchStores({ page, limit: 30, search: submitted })),
+    fetchPage: async (page, signal) => toPaginatedResponse(await fetchStores({ page, limit: 30, search: submitted, signal })),
     getItemKey: (item) => item.id,
     mapError: (e) => (e instanceof Error && e.message ? e.message : 'تعذر تحميل المتاجر.'),
   });
@@ -96,7 +96,7 @@ export default function StoresScreen() {
               onChangeText={setQuery}
               onSubmit={() => setSubmitted(query.trim())}
               onClear={() => setSubmitted('')}
-              placeholder="ابحث باسم المتجر أو المدينة…"
+              placeholder="ابحث باسم المتجر أو وصفه…"
               accessibilityLabel="ابحث عن متجر"
             />
             {loading ? (

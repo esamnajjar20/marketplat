@@ -27,7 +27,7 @@ import { useHomeAds } from '@/features/discovery/useHomeAds';
 import { useHomeScreenState } from '@/features/discovery/useHomeScreenState';
 import { useOnlineResync } from '@/lib/useOnlineResync';
 
-import { type HomeListRow, HOME_LIST_ROWS, HomeSearchHeader, HomeAdsHeader, HomeAdsCarousel, HomeAdsFooter, HomeRowSeparator, HomeRecentlyViewed, createThemeStyles } from '@/features/discovery/HomeScreenParts';
+import { type HomeListRow, HomeSearchHeader, HomeAdsHeader, HomeAdGridRow, HomeAdsFooter, HomeRowSeparator, HomeRecentlyViewed, buildHomeListRows, homeRowKey, createThemeStyles } from '@/features/discovery/HomeScreenParts';
 const HOME_VIEWABILITY_CONFIG = { itemVisiblePercentThreshold: 1 } as const;
 
 /** تأخير بسيط بعد استقرار الإعلانات قبل تركيب الأقسام الثانوية (بعد أول رسم + تفاعلات). */
@@ -112,9 +112,10 @@ export default function HomeScreen() {
       return () => { active = false; };
     }, []),
   );
+  // صفوف الشبكة تُبنى من الإعلانات (إعلانان في الصف) حتى تبقى البطاقات virtualized.
   const listRows = useMemo(
-    () => (recentlyViewed.length > 0 ? HOME_LIST_ROWS : HOME_LIST_ROWS.filter((row) => row.type !== 'recentlyViewed')),
-    [recentlyViewed.length],
+    () => buildHomeListRows(ads, recentlyViewed.length > 0),
+    [ads, recentlyViewed.length],
   );
 
   const loadAdsRef = useRef(loadAds);
@@ -151,7 +152,8 @@ export default function HomeScreen() {
   toggleFavoriteRef.current = toggleFavorite;
   const openAd = useCallback((id: string) => pushOnce(`/ads/${encodeURIComponent(id)}`), []);
   const onToggleFavorite = useCallback((id: string) => { void toggleFavoriteRef.current(id); }, []);
-  const onCarouselEndReached = useCallback(() => {
+  // تحميل تلقائي للصفحة التالية عند الاقتراب من نهاية القائمة (كان onEndReached يمرَّر للشبكة ولا يُستعمل).
+  const onAdsEndReached = useCallback(() => {
     if (!loading && !refreshing && !loadingMore && !errorMessage && ads.length > 0 && page < totalPages) {
       void loadMoreAds();
     }
@@ -162,16 +164,15 @@ export default function HomeScreen() {
   }, [sectionsReady, loadAds]);
 
   const renderItem = useCallback(({ item }: { item: HomeListRow }) => {
-    if (item.type === 'adsCarousel') {
+    if (item.type === 'adsRow') {
       return (
-        <HomeAdsCarousel
-          ads={ads}
+        <HomeAdGridRow
+          pair={item.pair}
           favoriteIds={favoriteIds}
           failedImageIds={failedImageIds}
           onOpenAd={openAd}
           onToggleFavorite={onToggleFavorite}
           onImageError={markImageFailed}
-          onEndReached={onCarouselEndReached}
         />
       );
     }
@@ -250,7 +251,7 @@ export default function HomeScreen() {
       />
     );
   }, [
-    ads, favoriteIds, failedImageIds, recentlyViewed, openAd, onToggleFavorite, markImageFailed, onCarouselEndReached,
+    ads, favoriteIds, failedImageIds, recentlyViewed, openAd, onToggleFavorite, markImageFailed,
     user, isRestoring, query, setQuery, submitHomeSearch, clearSearch,
     showFilters, setShowFilters, cityInput, setCityInput, minPriceInput, setMinPriceInput, maxPriceInput, setMaxPriceInput,
     filterError, applyFilters, clearFilters, sortBy, setSortBy, setSortOrder,
@@ -284,13 +285,11 @@ export default function HomeScreen() {
         refreshControl={<BrandRefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
         ItemSeparatorComponent={HomeRowSeparator}
         renderItem={renderItem}
+        onEndReached={onAdsEndReached}
+        onEndReachedThreshold={0.45}
       />
     </ScreenFrame>
   );
-}
-
-function homeRowKey(item: HomeListRow) {
-  return item.type;
 }
 
 /** تتبّع نشاط التمرير للرئيسية (لتأجيل الأعمال الثانوية أثناء الزخم). */

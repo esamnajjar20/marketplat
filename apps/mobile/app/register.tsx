@@ -17,6 +17,9 @@ import { registerSchema, validate } from '@/lib/validation';
 import { getSafeAuthRedirect } from '@/lib/safe-auth-redirect';
 import { toAppHref } from '@/lib/typed-navigation';
 import { normalizeNumericInput } from '@/lib/normalize-numeric-input';
+import * as WebBrowser from 'expo-web-browser';
+import { getConfiguredWebUrl } from '@/lib/web-links';
+import { showToast } from '@/lib/toast';
 
 export default function RegisterScreen() {
   const { colors } = useAppTheme();
@@ -40,6 +43,12 @@ export default function RegisterScreen() {
   const passwordRef = useRef<TextInputHandle>(null);
   const phoneRef = useRef<TextInputHandle>(null);
   const cityRef = useRef<TextInputHandle>(null);
+
+  const openLegalPage = (path: string) => {
+    void WebBrowser.openBrowserAsync(getConfiguredWebUrl(path)).catch(() => {
+      showToast('تعذر فتح الصفحة', 'تحقق من الاتصال وحاول مرة أخرى.', 'error');
+    });
+  };
 
   const redirectParam = redirect
     ? { redirect: Array.isArray(redirect) ? redirect[0] : redirect }
@@ -184,7 +193,7 @@ export default function RegisterScreen() {
               label="رقم الهاتف (اختياري)"
               value={phone}
               inputRef={phoneRef}
-              onChangeText={setPhone}
+              onChangeText={(v) => setPhone(normalizeNumericInput(v))}
               placeholder="+970…"
               keyboardType="phone-pad"
               editable={!isBusy}
@@ -213,6 +222,13 @@ export default function RegisterScreen() {
               }}
               busy={isBusy}
             />
+
+            <Text style={styles.legalText}>
+              بإنشاء حسابك فأنت توافق على{' '}
+              <Text style={styles.legalLink} onPress={() => openLegalPage('/terms')}>شروط الاستخدام</Text>
+              {' '}و{' '}
+              <Text style={styles.legalLink} onPress={() => openLegalPage('/privacy')}>سياسة الخصوصية</Text>.
+            </Text>
           </View>
 
           <Pressable
@@ -318,6 +334,15 @@ const createThemeStyles = (colors: ColorPalette) => StyleSheet.create({
     textAlign: 'center',
   },
   footerTextStrong: {
+    color: colors.brand,
+    fontWeight: fontWeights.bold,
+  },
+  legalText: {
+    color: colors.muted,
+    ...typography.caption,
+    textAlign: 'center',
+  },
+  legalLink: {
     color: colors.brand,
     fontWeight: fontWeights.bold,
   },

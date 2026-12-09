@@ -107,6 +107,7 @@ export default function StorePromotionsScreen() {
     if (!token || loadingMorePromotions || promotionsPage >= promotionsTotalPages) return;
     setLoadingMorePromotions(true);
     setError('');
+    setErrorRetryable(false);
     try {
       const next = await fetchMyPromotions(token, storeId, promotionsPage + 1);
       setItems(current => {

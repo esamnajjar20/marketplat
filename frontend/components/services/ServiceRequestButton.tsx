@@ -1,13 +1,13 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import IntentPrefetchLink from '@/components/navigation/IntentPrefetchLink';
 import { useRouter } from 'next/navigation';
 import { MessageSquarePlus } from 'lucide-react';
 import { Button } from '@/components/shared/ui/Button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/shared/ui/Dialog';
 import { useCreateServiceRequest } from '@/hooks/mutations/useServiceRequestMutations';
-import { useAuthStore, selectIsAuthenticated, selectUser } from '@/store/auth.store';
+import { useAuthStore, selectIsAuthenticated, selectHydratedUser } from '@/store/auth.store';
 import { ROUTES } from '@/lib/constants';
 import { signalNavigationStart } from '@/components/shared/NavigationProgress';
 import { toast } from 'sonner';
@@ -32,11 +32,17 @@ export function ServiceRequestButton({ listingId, providerUserId, providerAvaila
   const [sent, setSent] = useState(false);
   const [details, setDetails] = useState('');
   const isAuthenticated = useAuthStore(selectIsAuthenticated);
-  const user = useAuthStore(selectUser);
+  // HYDRATION-SAFE: mounted gate + selectHydratedUser (same pattern as
+  // MessagesLink/UserMenu) — before mount the persisted session is not
+  // applied, so ownership is unknown and the CTA must not render for anyone.
+  const userRaw = useAuthStore(selectHydratedUser);
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
+  const user = mounted ? userRaw : null;
   const router = useRouter();
   const createRequest = useCreateServiceRequest();
 
-  if (user?.id === providerUserId) return null;
+  if (mounted && user?.id === providerUserId) return null;
 
   if (providerAvailability === 'UNAVAILABLE') {
     return (
@@ -86,6 +92,8 @@ export function ServiceRequestButton({ listingId, providerUserId, providerAvaila
       },
     );
   }
+
+  if (!mounted) return null;
 
   return (
     <>

@@ -101,8 +101,20 @@ export default function ServiceProviderProfileScreen() {
       setActionError('الحد الأقصى 30 مدينة/منطقة خدمة.');
       return;
     }
-    if (name.trim().length < 2 || description.trim().length < 10 || phone.trim().length < 6 || area.length === 0) {
-      setActionError('أدخل اسمًا ووصفًا من 10 أحرف ورقم تواصل ومدينة خدمة واحدة على الأقل.');
+    if (name.trim().length < 2) {
+      setActionError('أدخل اسم النشاط (حرفان على الأقل).');
+      return;
+    }
+    if (description.trim().length < 10) {
+      setActionError('أدخل وصفًا للنشاط من 10 أحرف على الأقل.');
+      return;
+    }
+    if (phone.trim().length < 6) {
+      setActionError('أدخل رقم تواصل صحيحًا (6 أرقام على الأقل).');
+      return;
+    }
+    if (area.length === 0) {
+      setActionError('أدخل مدينة أو منطقة خدمة واحدة على الأقل.');
       return;
     }
     setBusy(true);
