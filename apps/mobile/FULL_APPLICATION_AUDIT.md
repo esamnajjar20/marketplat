@@ -637,3 +637,7 @@ Patch 27 (audit 12): `/requests`: raw `status` code (OPEN) removed from the card
 ## Batch 109 (lead)
 Patch 28 (audit 7) `/order-confirmation`: with status=created the screen now verifies the order through fetchMarketplaceOrder before showing success. A forged deep link (nonexistent id) used to show "وصل طلبك" with the id; now it shows "حالة الطلب غير متاحة" with retry, my-orders and market buttons; a real order shows a spinner, then the success view; queued and no-param states unchanged. Per agent 7 in route mocks, 0 writes. Lead: type-check 0, lint 0 errors. Not verified: logged-out user opening the link (code path says "سجّل الدخول للتحقق", not run), and a real order owned by another user (relies on fetchMarketplaceOrder authorization server-side). Amounts/products on the screen: not added (Part 2, feature).
 Reviews received, not patched: collections (audit 2), storage/store-promotions (audit 9).
+
+## Batch 110 (lead, code-only)
+`/my-requests` full code read (77 lines, status CODE_INSPECTED). Fixed: "+ طلب جديد" and the request card used router.push (double tap stacks two screens); now pushOnce. Not run in a browser (code-only). Noted, not fixed: "N عروض" count grammar for 1 and 2 (shared plural helper pending decision), budget shown as bare numbers with no currency, createdAt only via relative time.
+Reviews received, not patched: categories (audit 7: type=ads missing on "عرض إعلانات التصنيف", depth-3 categories, 4 router.push); order-checkout interaction (audit 11: recipient name refill, phone length-only validation).

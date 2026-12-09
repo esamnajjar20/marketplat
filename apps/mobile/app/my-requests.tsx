@@ -3,7 +3,6 @@ import { AccessiblePressable as Pressable } from '@/components/AccessiblePressab
 import { View } from 'react-native';
 import { BrandRefreshControl } from '@/components/ui/BrandRefreshControl';
 import { ListEmpty, ListStaleError, PaginatedFooter, Notice, PageShell, PrimaryButton, SectionCard } from '@/components/ui';
-import { router } from 'expo-router';
 import { pushOnce } from '@/lib/navigation';
 import { useAuthActions, useAuthUser } from '@/features/auth/AuthContext';
 import { fetchMyRequests, type MarketplaceRequest } from '@/features/requests/requests.api';
@@ -49,13 +48,13 @@ export default function MyRequestsScreen() {
           ListHeaderComponent={
             <View style={{ gap: spacing.md, marginBottom: spacing.sm }}>
               
-              <PrimaryButton label="+ طلب جديد" onPress={() => router.push('/request-create')} />
+              <PrimaryButton label="+ طلب جديد" onPress={() => pushOnce('/request-create')} />
               <ListStaleError list={list} />
             </View>
           }
           ListEmptyComponent={<ListEmpty list={list} loadingMessage="جاري تحميل طلباتك…" errorTitle="تعذر تحميل الطلبات" emptyTitle="لم تنشر أي طلب بعد" />}
           renderItem={({ item }) => (
-            <Pressable accessibilityRole="button" onPress={() => router.push({ pathname: '/requests/[id]', params: { id: item.id } })}>
+            <Pressable accessibilityRole="button" onPress={() => pushOnce({ pathname: '/requests/[id]', params: { id: item.id } })}>
               <SectionCard>
                 <Text tone="ink" strong size={17}>{item.title}</Text>
                 <Text tone="brand" strong>الحالة: {domainLabel('request', item.status || 'OPEN', 'قيد المعالجة')}</Text>
