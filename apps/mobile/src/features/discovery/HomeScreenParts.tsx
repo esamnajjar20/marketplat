@@ -142,7 +142,7 @@ export const HomeSearchHeader = memo(function HomeSearchHeader({
           <AppIcon name="service" size={16} color={colors.info} />
           <Text maxFontSizeMultiplier={1.25} style={styles.quickChipTitle}>مخصص لك</Text>
         </Pressable>
-        <Pressable accessibilityRole="button" accessibilityLabel="استكشاف جميع أقسام السوق" onPress={() => pushOnce('/explore')} style={({ pressed }) => [styles.quickChip, pressed && styles.pressed]}>
+        <Pressable accessibilityRole="button" accessibilityLabel="استعراض المتاجر" onPress={() => pushOnce('/stores')} style={({ pressed }) => [styles.quickChip, pressed && styles.pressed]}>
           <AppIcon name="store" size={16} color={colors.brand} />
           <Text maxFontSizeMultiplier={1.25} style={styles.quickChipTitle}>المتاجر</Text>
         </Pressable>

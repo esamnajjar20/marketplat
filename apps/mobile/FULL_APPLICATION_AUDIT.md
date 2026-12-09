@@ -828,3 +828,12 @@ Not yet regressed: batch 132 (saved-payments) and 133 (complete-profile later/op
 - /services/[id] (double click one navigation, 404/500; images BLOCKED native); /service-provider-profile (after patch 50); /store-collections-public [low: without storeId the retry button does nothing useful]; /store/[slug]/stats (404, zeros).
 - /offline-queue BLOCKED: depends on native SQLite/outbox, needs a device.
 - Low items documented, not fixed (open: Arabic-digit search normalization, experienceYears minimum).
+
+## Batch 137 + Group D interaction pass (patch 63, per agent 9, head eb604020, web route-mocked, 0 writes, 0 pageerror)
+INTERACTION_TESTED PASS: /, /following-feed, /categories/[id], /collections/[id], /product-categories, /store-invites.
+- Fix 1 (navigation destination change, name it in the PR): home quick chip "المتاجر" opened /explore; now opens /stores with label "استعراض المتاجر" (HomeScreenParts.tsx). Before/after shots by agent 9.
+- Fix 2: /categories/[id] leaf category said "or go to sub-categories" with no children; text now mentions them only when children.length > 0.
+- Documented, not fixed (low): /collections/[id] title is generic "منتجات المجموعة" instead of the collection name; retry on not-found is useless and has no parent link; /store-invites error text mentions "API address".
+- Not tested in browser: pull-to-refresh, favorite heart, story rings.
+- Owner note (relayed from agent 9): a test listing ("اختبار UX تحقق - سيتم حذفه") is visible in production data on home trending; deleting it is the owner's decision (no prod writes by this audit).
+- type-check 0, lint 0 errors/22 warnings.

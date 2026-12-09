@@ -41,7 +41,7 @@ export default function CategoryDetailScreen() {
         <ErrorState description={error || undefined} onAction={() => void load()} />
       ) : (
         <>
-          <SectionHeader title={name} subtitle="تصفح الإعلانات ضمن هذا التصنيف أو انتقل إلى التصنيفات الفرعية." />
+          <SectionHeader title={name} subtitle={children.length > 0 ? 'تصفح الإعلانات ضمن هذا التصنيف أو انتقل إلى التصنيفات الفرعية.' : 'تصفح الإعلانات ضمن هذا التصنيف.'} />
           <PrimaryButton
             label="عرض إعلانات التصنيف"
             onPress={() => pushOnce({ pathname: '/search', params: { categoryId: category.id, type: 'ads' } })}
