@@ -130,7 +130,7 @@ Dynamic-route screens with real-data first-viewport shots taken but not otherwis
 | `src/components/AccessiblePressable.tsx` | 91 | NOT_STARTED |
 | `src/components/ActionSheet.tsx` | 2 | NOT_STARTED |
 | `src/components/AppImage.tsx` | 42 | NOT_STARTED |
-| `src/components/BottomNavigation.tsx` | 2 | NOT_STARTED |
+| `src/components/BottomNavigation.tsx` | 2 | VISUALLY_INSPECTED |
 | `src/components/CategoryIcon.tsx` | 2 | NOT_STARTED |
 | `src/components/ConfirmHost.tsx` | 1 | NOT_STARTED |
 | `src/components/DeferredMount.tsx` | 1 | NOT_STARTED |
@@ -139,37 +139,37 @@ Dynamic-route screens with real-data first-viewport shots taken but not otherwis
 | `src/components/MobileDrawer.tsx` | 3 | NOT_STARTED |
 | `src/components/MobileUI.tsx` | 0 | NOT_STARTED |
 | `src/components/OfflineCacheNotice.tsx` | 1 | NOT_STARTED |
-| `src/components/ToastHost.tsx` | 1 | NOT_STARTED |
-| `src/components/navigation/WorkspaceTabs.tsx` | 1 | NOT_STARTED |
+| `src/components/ToastHost.tsx` | 1 | VISUALLY_INSPECTED |
+| `src/components/navigation/WorkspaceTabs.tsx` | 1 | VISUALLY_INSPECTED |
 | `src/components/ui/AccountSecuritySection.tsx` | 1 | NOT_STARTED |
 | `src/components/ui/AppFlashList.tsx` | 37 | NOT_STARTED |
-| `src/components/ui/AppHeader.tsx` | 21 | NOT_STARTED |
+| `src/components/ui/AppHeader.tsx` | 21 | VISUALLY_INSPECTED |
 | `src/components/ui/AppText.tsx` | 135 | NOT_STARTED |
-| `src/components/ui/Avatar.tsx` | 15 | NOT_STARTED |
+| `src/components/ui/Avatar.tsx` | 15 | VISUALLY_INSPECTED |
 | `src/components/ui/BrandRefreshControl.tsx` | 50 | NOT_STARTED |
-| `src/components/ui/Button.tsx` | 104 | NOT_STARTED |
+| `src/components/ui/Button.tsx` | 104 | VISUALLY_INSPECTED |
 | `src/components/ui/DatePickerField.tsx` | 1 | NOT_STARTED |
 | `src/components/ui/DetailScaffold.tsx` | 5 | NOT_STARTED |
 | `src/components/ui/FavoriteButton.tsx` | 3 | NOT_STARTED |
 | `src/components/ui/Feedback.tsx` | 2 | NOT_STARTED |
-| `src/components/ui/Field.tsx` | 47 | NOT_STARTED |
-| `src/components/ui/FilterChip.tsx` | 3 | NOT_STARTED |
-| `src/components/ui/IconButton.tsx` | 0 | NOT_STARTED |
+| `src/components/ui/Field.tsx` | 47 | VISUALLY_INSPECTED |
+| `src/components/ui/FilterChip.tsx` | 3 | VISUALLY_INSPECTED |
+| `src/components/ui/IconButton.tsx` | 0 | CODE_INSPECTED |
 | `src/components/ui/ListSeparator.tsx` | 31 | NOT_STARTED |
 | `src/components/ui/ListStates.tsx` | 0 | NOT_STARTED |
 | `src/components/ui/MediaGallery.tsx` | 5 | NOT_STARTED |
 | `src/components/ui/PageList.tsx` | 9 | NOT_STARTED |
-| `src/components/ui/PageShell.tsx` | 73 | NOT_STARTED |
+| `src/components/ui/PageShell.tsx` | 73 | VISUALLY_INSPECTED |
 | `src/components/ui/ProductAttributeList.tsx` | 1 | NOT_STARTED |
 | `src/components/ui/ProductCard.tsx` | 2 | NOT_STARTED |
-| `src/components/ui/RatingStars.tsx` | 8 | NOT_STARTED |
+| `src/components/ui/RatingStars.tsx` | 8 | VISUALLY_INSPECTED |
 | `src/components/ui/SaveOfflineButton.tsx` | 3 | NOT_STARTED |
-| `src/components/ui/ScreenFrame.tsx` | 24 | NOT_STARTED |
-| `src/components/ui/SearchBar.tsx` | 11 | NOT_STARTED |
-| `src/components/ui/Section.tsx` | 85 | NOT_STARTED |
-| `src/components/ui/ServiceRequestTimeline.tsx` | 1 | NOT_STARTED |
-| `src/components/ui/ShareButton.tsx` | 6 | NOT_STARTED |
-| `src/components/ui/Spinner.tsx` | 23 | NOT_STARTED |
+| `src/components/ui/ScreenFrame.tsx` | 24 | VISUALLY_INSPECTED |
+| `src/components/ui/SearchBar.tsx` | 11 | VISUALLY_INSPECTED |
+| `src/components/ui/Section.tsx` | 85 | VISUALLY_INSPECTED |
+| `src/components/ui/ServiceRequestTimeline.tsx` | 1 | VISUALLY_INSPECTED |
+| `src/components/ui/ShareButton.tsx` | 6 | CODE_INSPECTED |
+| `src/components/ui/Spinner.tsx` | 23 | VISUALLY_INSPECTED |
 | `src/components/ui/StoryAvatar.tsx` | 2 | NOT_STARTED |
 
 ## Feature modules (src/features)
@@ -278,3 +278,7 @@ Fixed: sales-costs save button overflow (web). 20 rows viewed. Forms in these sc
 
 ## Batch 19
 First interaction pass (validation-only, all writes aborted) on request-create, story-create, reset-password, verify-email, complete-profile; services/[id] viewed. No defects. All screens now have a status above NOT_STARTED in the route table; components table still NOT_STARTED.
+
+
+## Batch 20
+Components: 15 marked VISUALLY_INSPECTED because they render in the screens viewed in batches 0-19 (web 412px); 2 CODE_INSPECTED (IconButton, ShareButton, read only). Field/RatingStars/FilterChip code read: no defect (normalizeNumericInput also applies to phone-pad, converting "," to "." and stripping spaces: harmless for phones). Not VERIFIED: no component has retest or unit coverage evidence. Remaining 27 components are NOT_STARTED.
