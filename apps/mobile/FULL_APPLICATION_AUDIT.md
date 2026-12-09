@@ -22,7 +22,7 @@ Source: expo-router file routes under apps/mobile/app. Columns "components" and 
 | 2 | `/activity` | `app/activity.tsx` | 160 | auth | loading, error, empty | REGRESSION_TESTED | mock auth, 0 writes: empty state only (no activity mock rows used). Shared PageShell dead-band fix retested visually. |
 | 3 | `/ad-editor` | `app/ad-editor.tsx` | 535 | auth | loading, error, empty | INTERACTION_TESTED | mock auth, writes aborted (0 sent): create mode renders; tapping publish with no image shows specific "أضف صورة واحدة على الأقل للإعلان." next to the button; other field errors come from the shared schema, only the image-first case was exercised. "أخرى" category now last. A "could not save draft on device" notice shows (web storage stub, harness). Publishing and image picking not tested (write / BLOCKED native). Not VERIFIED |
 | 4 | `/add` | `app/add.tsx` | 114 | auth | error | VISUALLY_INSPECTED | mock auth: cards render; bottom cards sit under the nav until scrolled (not scrolled/tapped). No defect seen. |
-| 5 | `/ads` | `app/ads.tsx` | 253 | public? | loading, error, empty | REGRESSION_TESTED | browser: status chip "مستعمل" filter -> 0 results + EmptyState; filter panel opens with categories; counter plural fixed; "أخرى" category now last (otherLast in categories.api). Code not read in full. Pagination/detail not exercised. Not VERIFIED |
+| 5 | `/ads` | `app/ads.tsx` | 253 | public? | loading, error, empty | FIXED | browser: status chip "مستعمل" filter -> 0 results + EmptyState; filter panel opens with categories; counter plural fixed; "أخرى" category now last (otherLast in categories.api). Code not read in full. Pagination/detail not exercised. Not VERIFIED |
 | 6 | `/ads/[id]` | `app/ads/[id].tsx` | 432 | auth | loading, error, empty | INTERACTION_TESTED | browser: real ad opens, content/scroll bottom ok, no errors. Seller message/report/save flows not exercised (need login). Code not read. Not VERIFIED |
 | 7 | `/appointment-create` | `app/appointment-create.tsx` | 263 | auth | loading, error, empty | VISUALLY_INSPECTED | web 412px, mock auth, 0 writes, 0 JS errors: bare URL: incomplete-link state; slot picker not rendered |
 | 8 | `/appointments` | `app/appointments.tsx` | 145 | auth | loading, error, empty | VISUALLY_INSPECTED | web 412px, mock auth/read-only mocks where available, 0 writes: renders at first viewport; PageShell band fix regression-checked visually (no 100px dead band; DOM check 0). Not scrolled/tapped; no interaction claimed. |
@@ -133,7 +133,7 @@ Dynamic-route screens with real-data first-viewport shots taken but not otherwis
 |---|---|---|
 | `src/components/AccessiblePressable.tsx` | 91 | CODE_INSPECTED |
 | `src/components/ActionSheet.tsx` | 2 | CODE_INSPECTED |
-| `src/components/AppImage.tsx` | 42 | CODE_INSPECTED |
+| `src/components/AppImage.tsx` | 42 | FIXED |
 | `src/components/BottomNavigation.tsx` | 2 | VISUALLY_INSPECTED |
 | `src/components/CategoryIcon.tsx` | 2 | CODE_INSPECTED |
 | `src/components/ConfirmHost.tsx` | 1 | CODE_INSPECTED |
@@ -351,3 +351,7 @@ No defects, no code change. These rows have code + visual + interaction + regres
 
 ## Batch 36
 Label change per main: VERIFIED_WEB added and defined at the top; VERIFIED stays native-only (0). No row is VERIFIED_WEB yet: /products has code read in full but its counter states were not all re-run; /ads code was not read in full; /customers buttons were not exercised. Next: read ads.tsx and customers.tsx in full, then decide per row.
+
+## Batch 37
+Read app/ads.tsx in full. Defect (class bug, confirmed on web by aborting external image requests, 0 writes): AppImage had no default when an image failed and the caller gave no fallback/onError, so it rendered nothing and the image slot vanished (text shifted into the space). Confirmed on /ads (AdRow) and /followed-stores (store logo); /products already had its own handling. Fixes: (1) AppImage now renders a same-size neutral box when no fallback is given (root cause, src/components/AppImage.tsx); (2) AdRow passes the "بدون صورة" placeholder as fallback (app/ads.tsx). Before/after shots taken. Retested: /ads normal render unchanged, /products unchanged. /ads moved REGRESSION_TESTED -> FIXED (changed code since last regression). Callers with their own onError state are unaffected by design. Not run natively; ~40 other AppImage call sites rely on the new default but were not each visited.
+Other /ads findings, no change: city/price need "تطبيق الفلاتر" while category/sort apply instantly (same gated decision as /products). Price-range error path read in code, not yet exercised.

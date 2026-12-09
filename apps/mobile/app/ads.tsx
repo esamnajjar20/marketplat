@@ -48,6 +48,11 @@ function conditionLabel(c: AdListItem['condition']) {
 
 const AdRow = memo(function AdRow({ ad, onOpen }: { ad: AdListItem; onOpen: (id: string) => void }) {
   const { colors } = useAppTheme();
+  const noImage = (
+    <View style={{ width: 104, height: 104, borderRadius: radius.md, backgroundColor: colors.brandSoft, alignItems: 'center', justifyContent: 'center' }}>
+      <Text style={{ color: colors.brandOnSoft, fontSize: fontSizes[12], fontWeight: fontWeights.bold }}>بدون صورة</Text>
+    </View>
+  );
   return (
     <Pressable
       accessibilityRole="button"
@@ -56,12 +61,8 @@ const AdRow = memo(function AdRow({ ad, onOpen }: { ad: AdListItem; onOpen: (id:
       style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: spacing.md, borderRadius: radius.card, backgroundColor: colors.surface, minHeight: 112, ...elevation.md }}
     >
       {ad.images?.[0] ? (
-        <AppImage uri={ad.images[0]} variant="list" style={{ width: 104, height: 104, borderRadius: radius.md, backgroundColor: colors.border }} resizeMode="cover" accessibilityLabel={`صورة ${ad.title}`} />
-      ) : (
-        <View style={{ width: 104, height: 104, borderRadius: radius.md, backgroundColor: colors.brandSoft, alignItems: 'center', justifyContent: 'center' }}>
-          <Text style={{ color: colors.brandOnSoft, fontSize: fontSizes[12], fontWeight: fontWeights.bold }}>بدون صورة</Text>
-        </View>
-      )}
+        <AppImage uri={ad.images[0]} variant="list" style={{ width: 104, height: 104, borderRadius: radius.md, backgroundColor: colors.border }} resizeMode="cover" accessibilityLabel={`صورة ${ad.title}`} fallback={noImage} />
+      ) : noImage}
       <View style={{ flex: 1, minWidth: 0, gap: spacing.xs, justifyContent: 'center' }}>
         <Text tone="brand" strong size={18}>{adPrice(ad.price)}</Text>
         <Text numberOfLines={2} tone="ink" strong size={15}>{ad.title}</Text>

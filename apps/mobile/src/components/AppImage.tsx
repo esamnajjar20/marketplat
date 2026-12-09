@@ -6,7 +6,7 @@
  */
 import { useState } from 'react';
 import { Image, type ImageProps } from 'expo-image';
-import { type StyleProp, type ImageStyle } from 'react-native';
+import { View, type StyleProp, type ImageStyle, type ViewStyle } from 'react-native';
 import { useAppTheme } from '@/theme/ThemeProvider';
 import { listThumbnailUri } from '@/lib/image-variants';
 
@@ -56,7 +56,8 @@ export function AppImage({
   if (!uri) return null;
 
   const sourceUri = variant === 'list' && thumbFailedFor !== uri ? listThumbnailUri(uri) : uri;
-  if (finalFailedFor === uri) return <>{fallback}</>;
+  // بلا fallback من المستدعي يبقى مربع بنفس الأبعاد بدل أن تختفي خانة الصورة وتنهار البطاقة.
+  if (finalFailedFor === uri) return <>{fallback ?? <View accessible={false} style={[{ backgroundColor }, style as StyleProp<ViewStyle>]} />}</>;
 
   return (
     <Image
