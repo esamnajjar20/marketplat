@@ -784,3 +784,8 @@ C1: recipient name is seeded once (initial state or first time the user is known
 - Client complete-profile: city optional (omitted when empty, label "(اختياري)"), "لاحقًا" sends PATCH {name} only through the normal save path (real save, not a bypass), name still required (>=2 chars). Notice and incomplete-profile message text updated.
 - Evidence per agent 6 (web, route-mocked, 0 prod writes): save without city now sends PATCH {name} -> /account (before: "city required", 0 PATCH); later with empty name -> error, no PATCH; double-click -> one PATCH; 500 -> stays on page. Untested: real DB, reopening app for a user whose flag is already true.
 - Dead state: cityError removed. type-check 0, lint 0 errors/22 warnings.
+
+## Regression cycle (per agent 13, head c1b0271c2c, web build webout-9, 0 real writes)
+PASS, no regression: patch 50 SP-profile (31 cities -> 0 PATCH + message; 2 -> one PATCH); 52 searchbar at 320px (/search, /, /ads scrollWidth=320); 53 store-team double tap -> one PATCH; 54 store-invites simultaneous accepts -> one POST; 55+thousands2 (sale-create "1,500"->1500, sales-costs "1,500.5"->1500.5, installments "1,000" rejected above limit, "3,25"->3.25, home/search filters "1,000/٢,٥٠٠" -> minPrice=1000&maxPrice=2500); 57 /add dblclick -> single back to /add; 58 /profile/[id] 500 -> retry; 59 phone "059-123 (4567)" -> PATCH 0591234567, "12-34" rejected, maxLength 30, complete-profile reload button.
+PARTLY: patch 51 ad-editor: publish without image -> 0 POST; savingRef and PartialAdUpdateError stages need native picker (BLOCKED).
+Not yet regressed: batch 132 (saved-payments) and 133 (complete-profile later/optional city).
