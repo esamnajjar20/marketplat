@@ -72,7 +72,14 @@ function MyRequestOffersContent() {
             <RequestOfferCard
               key={o.id}
               offer={o}
-              context="owner"
+              // This page is the OFFERER's list ("عروضي"), not the request
+              // owner's: context="owner" rendered "من: [my own name]", a
+              // message button targeting myself (hidden only by the gate's
+              // self-check), and never the request title/link — so an offer
+              // could not be traced to its request even though the API
+              // returns the request summary. The public branch links the
+              // request and still renders the withdraw action.
+              context="public"
               action={o.status === 'PENDING' ? (
                 <Button size="sm" variant="outline" disabled={withdraw.isPending} onClick={() => setConfirmOffer({ id: o.requestId, offerId: o.id })}>
                   سحب

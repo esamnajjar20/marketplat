@@ -4,7 +4,14 @@ import { useInstallmentsOverview } from '@/hooks/queries/useInstallments';
 import { usePayInstallment } from '@/hooks/mutations/useInstallmentMutations';
 import { Button } from '@/components/shared/ui/Button';
 import { Input } from '@/components/shared/ui/Input';
+import { EmptyState } from '@/components/shared/feedback/EmptyState';
+import { LoadingSpinner } from '@/components/shared/feedback/LoadingSpinner';
 import { formatMoney, formatShortDate } from '@/lib/formatters';
+
+/** Remaining amount rounded to 2 decimals — raw float subtraction leaks values like 0.19999999999999998 into the payment input. */
+function remainingOf(row: any): number {
+  return Math.round((Number(row.amount) - Number(row.paidAmount ?? 0)) * 100) / 100;
+}
 function Group({ title, rows, onPay }: { title: string; rows: any[]; onPay: (id: string, amount: number) => Promise<void> }) {
   return <section className="space-y-3">
     <h2 className="font-semibold">
@@ -14,7 +21,7 @@ function Group({ title, rows, onPay }: { title: string; rows: any[]; onPay: (id:
   </section>
 }
 function InstallmentRow({ row, onPay }: { row: any; onPay: (id: string, amount: number) => Promise<void> }) {
-  const [amount, setAmount] = useState(String(Number(row.amount) - Number(row.paidAmount ?? 0)));
+  const [amount, setAmount] = useState(String(remainingOf(row)));
   return <article className="rounded-xl border bg-card p-4">
     <div className="flex justify-between gap-3">
       <div>
@@ -23,7 +30,7 @@ function InstallmentRow({ row, onPay }: { row: any; onPay: (id: string, amount: 
         </strong>
         <p className="text-sm text-muted-foreground">قسط {row.installmentNo} · استحقاق {formatShortDate(row.dueDate)}</p>
       </div>
-      <strong>{formatMoney((Number(row.amount) - Number(row.paidAmount ?? 0)))}</strong>
+      <strong>{formatMoney(remainingOf(row))}</strong>
     </div>
     <div className="mt-3 flex gap-2">
       <Input type="number" min="0.01" value={amount} onChange={e => setAmount(e.target.value)} />
@@ -42,7 +49,25 @@ export default function InstallmentsPage() {
       <h1 className="text-2xl font-bold">الأقساط</h1>
       <p className="text-sm text-muted-foreground">تابع الأقساط القادمة والمتأخرة وسجّل الدفعات.</p>
     </header>
-    <Group title="متأخرة" rows={overview.data?.overdue ?? []} onPay={onPay} />
-    <Group title="قادمة" rows={overview.data?.upcoming ?? []} onPay={onPay} />
+    {overview.isLoading ? (
+      <div className="flex justify-center py-8">
+        <LoadingSpinner />
+      </div>
+    ) : overview.isError ? (
+      // Without this a failed fetch looked identical to "no installments".
+      <EmptyState
+        title="تعذّر تحميل الأقساط"
+        action={
+          <Button variant="outline" onClick={() => void overview.refetch()}>
+            إعادة المحاولة
+          </Button>
+        }
+      />
+    ) : (
+      <>
+        <Group title="متأخرة" rows={overview.data?.overdue ?? []} onPay={onPay} />
+        <Group title="قادمة" rows={overview.data?.upcoming ?? []} onPay={onPay} />
+      </>
+    )}
   </main>
 }

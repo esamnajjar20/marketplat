@@ -72,7 +72,10 @@ export function NotificationsPage() {
     setPushPerm(getBrowserNotificationPermission());
   }, []);
 
-  const { data: unreadCount = 0 } = useUnreadNotificationCount();
+  // A failed count fetch must not read as "كل شيء مقروء" — same misleading-zero
+  // problem DashboardStats documents for its unread tile. Show '—' instead.
+  const { data: unreadCountData, isError: unreadCountError } = useUnreadNotificationCount();
+  const unreadCount = unreadCountData ?? 0;
 
   // The first page can be seeded from the offline snapshot. Online unread pages
   // are fetched from the server, so older unread rows remain reachable.
@@ -151,7 +154,7 @@ export function NotificationsPage() {
             </div>
           </div>
           <div className="shrink-0 rounded-full border border-border bg-muted/60 px-3 py-1.5 text-xs font-medium text-muted-foreground">
-            {unreadCount > 0 ? `${unreadCount} غير مقروء` : 'كل شيء مقروء'}
+            {unreadCountError ? '—' : unreadCount > 0 ? `${unreadCount} غير مقروء` : 'كل شيء مقروء'}
           </div>
         </div>
       </div>
