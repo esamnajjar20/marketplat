@@ -853,3 +853,10 @@ BLOCKED on web: MediaGallery images, offline view path, invoice share, token ref
 - CODE_INSPECTED: /stories publishing a second story while the first runs via "add your story" card (publishingRef + guard); /add: router.push('/login') for guests -> pushOnce; /shared fine (needs a native link); /stories/[id] no confirmed defect (delete relies on a stories/index closure: note, not fixed).
 - Coordination: agent 3 will send a ConfirmHost 300ms click barrier after finish() (leak of the second click to /my-services); complementary to handledId from batch 136; apply on top.
 - type-check 0, lint 0 errors/22 warnings.
+
+## Batch 139 (patch 65, ConfirmHost click shield, per agent 3, web build clean cache)
+- Defect: /my-services, double-click on the delete confirm: the second click fell on the service card behind the closed dialog and the page ended on /services/svc-1. Fix: after finish() a transparent Modal absorbs touches for 300 ms (on top of handledId from batch 136).
+- Lead change: the shield is enabled on web only (Platform.OS === 'web'), because on iOS a second Modal can conflict with a modal opened by a confirm's own onPress; not testable here (no emulator). Native keeps the leak (UNFIXED on native, BLOCKED to verify).
+- Web result per agent 3: /my-services before ends on /services/svc-1, after stays on /my-services with one DELETE. No break on /my-ads, /blocked-users, /sessions, /orders/[id] (one write, no navigation); cancel works, reopening after 600 ms works. Constraint: a legitimate tap within 300 ms after closing a dialog is swallowed (intended).
+- Lead integration recheck (my-services + sessions) delegated: pending on head after this batch. /my-services status stays INTERACTION_TESTED with this FAIL fixed on web only until recheck.
+- type-check 0, lint 0 errors/22 warnings.
