@@ -268,7 +268,8 @@ export function MyProductsList() {
           }
           action={
             <div className="flex flex-col sm:flex-row gap-2 items-center">
-              <IntentPrefetchLink href={ROUTES.myStoreProductCreate} prefetch={false}>
+              {/* The header already has an add button from sm up; show this one on mobile only to avoid two identical CTAs. */}
+              <IntentPrefetchLink href={ROUTES.myStoreProductCreate} prefetch={false} className="sm:hidden">
                 <Button>إضافة منتج</Button>
               </IntentPrefetchLink>
               {!searchQ && !availability && (
