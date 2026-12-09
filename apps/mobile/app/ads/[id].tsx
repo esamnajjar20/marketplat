@@ -263,7 +263,7 @@ export default function AdDetailScreen() {
                 {ad.category?.nameAr || ad.category?.name ? <Fact icon="tag" text={ad.category?.nameAr || ad.category?.name || ''} colors={colors} /> : null}
                 {ad.condition ? <Fact icon="check" text={domainLabel('adCondition', ad.condition, ad.condition || '')} colors={colors} /> : null}
                 {formatDate(ad.createdAt) ? <Fact icon="calendar" text={formatDate(ad.createdAt) || ''} colors={colors} /> : null}
-                {typeof ad.views === 'number' ? <Fact icon="star" text={`${formatNumber(ad.views)} مشاهدة`} colors={colors} /> : null}
+                {typeof ad.views === 'number' ? <Fact icon="eye" text={`${formatNumber(ad.views)} مشاهدة`} colors={colors} /> : null}
               </View>
               <View style={styles.badgeRow}>
                 {ad.isNegotiable ? <Badge label="السعر قابل للتفاوض" tone="brand" /> : null}
