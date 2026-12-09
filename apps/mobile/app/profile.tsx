@@ -70,7 +70,6 @@ export default function ProfileScreen() {
     setActionError('');
     if (name.trim().length < 2) {
       setNameError('الاسم يجب أن يتكون من حرفين على الأقل.');
-      setActionError('الاسم يجب أن يتكون من حرفين على الأقل.');
       return;
     }
     setBusy(true);
