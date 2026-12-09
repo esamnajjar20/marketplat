@@ -88,12 +88,14 @@ export default function ProductDetailScreen() {
   const [recommendations, setRecommendations] = useState<RecommendationItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [errorPermanent, setErrorPermanent] = useState(false);
 
   const load = useCallback(async () => {
     if (!id) { setLoading(false); setError('معرّف المنتج غير صالح.'); return; }
     const seq = ++loadSeq.current;
     setLoading(true);
     setError(null);
+    setErrorPermanent(false);
     setItem(null);
     setSameStoreProducts([]);
     setRecommendations([]);
@@ -103,6 +105,7 @@ export default function ProductDetailScreen() {
     }
     catch (e) {
       if (seq !== loadSeq.current) return;
+      if (e instanceof ApiError && (e.code === 'PUBLIC_ACCOUNT_BLOCKED' || e.status === 404 || e.status === 403 || e.status === 410)) setErrorPermanent(true);
       if (e instanceof ApiError && e.code === 'PUBLIC_ACCOUNT_BLOCKED') {
         setItem(null);
         setError('هذا الحساب محظور، ولا يمكن عرض المنتج أو محتواه.');
@@ -189,7 +192,7 @@ export default function ProductDetailScreen() {
       <FavoriteButton iconOnly entityType="products" entityId={item.id} label="المنتج" />
       <ShareButton resource="products" id={item.id} title={item.name} iconOnly />
     </View>
-  ) : undefined} loading={loading} loadingMessage="جاري تحميل المنتج…" error={error} onRetry={() => { void load(); }} footer={footer}>
+  ) : undefined} loading={loading} loadingMessage="جاري تحميل المنتج…" error={error} errorRetryable={!errorPermanent} onRetry={() => { void load(); }} footer={footer}>
     {item ? <>
       <MediaGallery images={sanitizeGalleryImages(item.images)} title={item.name} />
       <View style={styles.pad}>

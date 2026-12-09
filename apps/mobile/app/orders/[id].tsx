@@ -25,6 +25,7 @@ import { AppImage } from '@/components/AppImage';
 import { AppIcon } from '@/components/Icons';
 import { formatMoney , formatDate} from '@/lib/formatters';
 import { useAsyncResource } from '@/hooks/useAsyncResource';
+import { ApiError } from '@/api/client';
 import { domainLabel } from '@/lib/status-labels';
 
 const money = (v: unknown) => formatMoney(v);
@@ -102,6 +103,7 @@ export default function OrderDetailScreen() {
   const busyRef = useRef(false);
   const [actionError, setActionError] = useState('');
 
+  const permanentErrorRef = useRef(false);
   const resource = useAsyncResource<MarketplaceOrder>(
     async () => {
       const token = tokenRef.current;
@@ -113,7 +115,10 @@ export default function OrderDetailScreen() {
       key: `${id ?? ''}|${user?.id ?? ''}`,
       manual: isRestoring,
       tag: 'order-detail',
-      mapError: (e) => (e instanceof Error && e.message ? e.message : 'تعذر تحميل الطلب.'),
+      mapError: (e) => {
+        permanentErrorRef.current = e instanceof ApiError && (e.status === 404 || e.status === 403 || e.status === 410);
+        return e instanceof Error && e.message ? e.message : 'تعذر تحميل الطلب.';
+      },
     },
   );
   const { reload: load, setData: setOrder } = resource;
@@ -157,6 +162,7 @@ export default function OrderDetailScreen() {
       loading={loading || isRestoring}
       loadingMessage="جاري تحميل التفاصيل…"
       error={error && !order ? error : null}
+      errorRetryable={!(permanentErrorRef.current && !actionError)}
       onRetry={() => {
         void load();
       }}
