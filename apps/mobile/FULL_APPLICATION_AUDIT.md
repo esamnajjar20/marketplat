@@ -846,3 +846,10 @@ INTERACTION_TESTED PASS: /, /following-feed, /categories/[id], /collections/[id]
 ## Group B interaction pass (per agent 5, head eb604020, web route-mocked, 0 real writes, no defects, no patch)
 9 INTERACTION_TESTED PASS: /orders, /appointments (cancel with confirm, 3 clicks = one PATCH), /service-requests, /service-requests/[id] (accept without price blocked, Arabic digits, one write), /requests (pagination, search, 500), /requests/[id] (accept/cancel/offer, 404), /order-confirmation (does not claim success for a missing order), /sales/[id]/receipt, /seller-dashboard.
 BLOCKED on web: MediaGallery images, offline view path, invoice share, token refresh. Missing fields come from mock examples, not the app.
+
+## Batch 138 + Group E interaction pass (patch 64, per agent 10, head 7548a82999, web route-mocked, before/after builds, 0 writes)
+- INTERACTION_TESTED PASS: /profile/[id] (load, empty, 500+retry), /following (ok/500+retry/empty), /stories (ok/500/empty, story viewer), /profile/[id]/followers.
+- Defects confirmed by same-tick double click and fixed: (1) /profile/[id] follow button sent 2 POST /follows (follow then unfollow) -> 1 (actionRef for onFollow/onMessage/onBlock); (2) the followers/following links added +2 history entries -> +1 (every router.push in the file now pushOnce); (3) /following account row +2 -> +1.
+- CODE_INSPECTED: /stories publishing a second story while the first runs via "add your story" card (publishingRef + guard); /add: router.push('/login') for guests -> pushOnce; /shared fine (needs a native link); /stories/[id] no confirmed defect (delete relies on a stories/index closure: note, not fixed).
+- Coordination: agent 3 will send a ConfirmHost 300ms click barrier after finish() (leak of the second click to /my-services); complementary to handledId from batch 136; apply on top.
+- type-check 0, lint 0 errors/22 warnings.

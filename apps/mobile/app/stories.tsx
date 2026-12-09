@@ -40,6 +40,7 @@ export default function StoriesScreen() {
     const [showAddStorySheet, setShowAddStorySheet] = useState(false);
     const [error, setError] = useState('');
     const seq = useRef(0);
+    const publishingRef = useRef(false);
     const hasGroupsRef = useRef(false);
     const load = useCallback(async () => {
         // نعتمد قيمة الجلسة التفاعلية (وليس ref عبر getAccessToken الثابت) حتى يتغير
@@ -81,6 +82,9 @@ export default function StoriesScreen() {
         };
     }, [load]));
     const publishImageStory = async (visibility: 'FOLLOWERS' | 'PUBLIC') => {
+        if (publishingRef.current)
+            return;
+        publishingRef.current = true;
         setBusy(true);
         setError('');
         try {
@@ -113,10 +117,13 @@ export default function StoriesScreen() {
             setError(e instanceof Error ? e.message : 'تعذر نشر القصة.');
         }
         finally {
+            publishingRef.current = false;
             setBusy(false);
         }
     };
     const addStory = () => {
+        if (publishingRef.current)
+            return;
         if (!getAccessToken()) {
             pushOnce('/login');
             return;

@@ -13,7 +13,7 @@ import { AppImage } from '@/components/AppImage';
 import { PageList } from '@/components/ui/PageList';
 import { ShareButton } from '@/components/ui/ShareButton';
 import { confirmAlert } from '@/lib/confirm';
-import { router, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { pushOnce } from '@/lib/navigation';
 import { useAuthActions, useAuthSession, useAuthStatus, useAuthUser } from '@/features/auth/AuthContext';
 import { fetchProfileInteractionState, fetchPublicUser, fetchPublicUserAds, fetchSellerRatings, toggleBlockUser, toggleUserFollow, unblockUser, type PublicAd, type PublicSellerRating, type PublicUser } from '@/features/account/social.api';
@@ -29,7 +29,7 @@ const ProfileAdRow = memo(function ProfileAdRow({ ad, onOpen }: { ad: PublicAd; 
   return <Pressable accessibilityRole="button" onPress={() => onOpen(ad.id)}><SectionCard><Text tone="ink" strong>{ad.title}</Text><Text tone="brand">{price(ad.price)}</Text><Text tone="muted">{ad.city || ''}</Text></SectionCard></Pressable>;
 });
 const profileAdKey = (ad: PublicAd) => ad.id;
-const openProfileAd = (id: string) => router.push({ pathname: '/ads/[id]', params: { id } });
+const openProfileAd = (id: string) => pushOnce({ pathname: '/ads/[id]', params: { id } });
 const renderProfileAd = ({ item }: { item: PublicAd }) => <ProfileAdRow ad={item} onOpen={openProfileAd} />;
 export default function PublicProfileScreen() {
   const { colors } = useAppTheme();
@@ -67,6 +67,7 @@ export default function PublicProfileScreen() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const seq = useRef(0);
+  const actionRef = useRef(false);
   const ownProfile = Boolean(profile?.id && user?.id === profile.id);
   const sellerProfile = profile?.sellerProfile;
   const storeDetails = sellerProfile?.storeDetails;
@@ -246,27 +247,31 @@ export default function PublicProfileScreen() {
   const onFollow = async () => {
     const token = getAccessToken();
     if (!token) { pushOnce('/login'); return; }
-    if (!profile || busy || following === null || interactionRestricted === true) return;
+    if (!profile || busy || actionRef.current || following === null || interactionRestricted === true) return;
+    actionRef.current = true;
     setBusy(true); setError('');
     try { const action = await toggleUserFollow(profile.id, token, csrfToken); setFollowing(action === 'followed'); setProfile((p) => p ? { ...p, followStats: { followers: Math.max(0, (p.followStats?.followers ?? 0) + (action === 'followed' ? 1 : -1)), following: p.followStats?.following ?? 0 } } : p); }
     catch (e) { setError(e instanceof Error ? e.message : 'تعذر تحديث المتابعة.'); }
-    finally { setBusy(false); }
+    finally { actionRef.current = false; setBusy(false); }
   };
   const onMessage = async () => {
-    const token = getAccessToken(); if (!token) { router.push('/login'); return; }
-    if (!profile || busy || ownProfile || (user?.id && interactionRestricted !== false)) return;
+    const token = getAccessToken(); if (!token) { pushOnce('/login'); return; }
+    if (!profile || busy || actionRef.current || ownProfile || (user?.id && interactionRestricted !== false)) return;
+    actionRef.current = true;
     setBusy(true);
-    try { const conversation = await startConversationWithUser(profile.id, token, undefined, csrfToken); router.push({ pathname: '/messages/[id]', params: { id: conversation.id } }); }
+    try { const conversation = await startConversationWithUser(profile.id, token, undefined, csrfToken); pushOnce({ pathname: '/messages/[id]', params: { id: conversation.id } }); }
     catch (e) { setError(e instanceof Error ? e.message : 'تعذر بدء المحادثة.'); }
-    finally { setBusy(false); }
+    finally { actionRef.current = false; setBusy(false); }
   };
   const onBlock = () => {
-    const token = getAccessToken(); if (!token) { router.push('/login'); return; }
+    const token = getAccessToken(); if (!token) { pushOnce('/login'); return; }
     if (!profile || busy || blocked === null) return;
     const action = blocked ? 'إلغاء حظر' : 'حظر';
     confirmAlert(`${action} المستخدم`, `هل تريد ${action} ${profile.name || 'هذا المستخدم'}؟`, [
       { text: 'إلغاء', style: 'cancel' },
       { text: action, style: 'destructive', onPress: () => { void (async () => {
+        if (actionRef.current) return;
+        actionRef.current = true;
         setBusy(true);
         try {
           if (blocked) {
@@ -292,7 +297,7 @@ export default function PublicProfileScreen() {
             setInteractionError('تعذر التحقق من حالة التفاعل بعد تحديث الحظر. أعد المحاولة.');
           }
         }
-        finally { setBusy(false); }
+        finally { actionRef.current = false; setBusy(false); }
       })(); } },
     ]);
   };
@@ -337,8 +342,8 @@ export default function PublicProfileScreen() {
           {profile.bio ? <Text style={{ color: colors.ink, textAlign: 'center', lineHeight: 22 }}>{profile.bio}</Text> : null}
           <Text style={{ color: colors.muted }}>الإعلانات النشطة: {profile._count?.ads ?? ads.length}</Text>
           <View style={{ flexDirection: 'row', gap: spacing.xl, paddingVertical: spacing.sm }}>
-            <Pressable accessibilityRole="button" onPress={() => router.push({ pathname: '/profile/[id]/followers', params: { id: profile.id } })}><Text style={{ color: colors.brand, fontWeight: fontWeights.bold }}>المتابعون {profile.followStats?.followers ?? '—'}</Text></Pressable>
-            <Pressable accessibilityRole="button" onPress={() => router.push({ pathname: '/profile/[id]/following', params: { id: profile.id } })}><Text style={{ color: colors.brand, fontWeight: fontWeights.bold }}>يتابع {profile.followStats?.following ?? '—'}</Text></Pressable>
+            <Pressable accessibilityRole="button" onPress={() => pushOnce({ pathname: '/profile/[id]/followers', params: { id: profile.id } })}><Text style={{ color: colors.brand, fontWeight: fontWeights.bold }}>المتابعون {profile.followStats?.followers ?? '—'}</Text></Pressable>
+            <Pressable accessibilityRole="button" onPress={() => pushOnce({ pathname: '/profile/[id]/following', params: { id: profile.id } })}><Text style={{ color: colors.brand, fontWeight: fontWeights.bold }}>يتابع {profile.followStats?.following ?? '—'}</Text></Pressable>
           </View>
         </View>
         {!ownProfile ? <>
@@ -347,8 +352,8 @@ export default function PublicProfileScreen() {
             <PrimaryButton label="مراسلة المستخدم" disabled={Boolean(user?.id && interactionRestricted !== false)} onPress={() => void onMessage()} busy={busy} variant="secondary" />
           </>}
           <PrimaryButton label={blocked === null ? 'جارٍ التحقق من الحظر…' : blocked ? 'إلغاء حظر' : 'حظر المستخدم'} disabled={blocked === null} onPress={onBlock} variant="danger" />
-          <PrimaryButton label="إبلاغ عن المستخدم" onPress={() => router.push({ pathname: '/report/[targetType]/[targetId]', params: { targetType: 'users', targetId: profile.id } })} variant="secondary" />
-        </> : <PrimaryButton label="تعديل ملفي الشخصي" onPress={() => router.push('/profile')} variant="secondary" />}
+          <PrimaryButton label="إبلاغ عن المستخدم" onPress={() => pushOnce({ pathname: '/report/[targetType]/[targetId]', params: { targetType: 'users', targetId: profile.id } })} variant="secondary" />
+        </> : <PrimaryButton label="تعديل ملفي الشخصي" onPress={() => pushOnce('/profile')} variant="secondary" />}
       </SectionCard>
       {!ownProfile && interactionError ? <><Notice>{interactionError}</Notice><PrimaryButton label="إعادة التحقق من المتابعة والحظر" variant="secondary" onPress={() => void retryInteractionState()} busy={busy}/></> : null}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs, marginTop: spacing.md, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: radius.md, padding: spacing.xs }}>
@@ -362,7 +367,7 @@ export default function PublicProfileScreen() {
         </View>
         {storeDetails.description ? <Text>{storeDetails.description}</Text> : null}
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs }}><Badge label={`${storeDetails._count?.products ?? 0} منتج`} tone="muted" /><Badge label={`${storeDetails._count?.followers ?? 0} متابع`} tone="muted" /></View>
-        <PrimaryButton label="زيارة المتجر" onPress={() => router.push({ pathname: '/stores/[id]', params: { id: storeDetails!.id } })}/>
+        <PrimaryButton label="زيارة المتجر" onPress={() => pushOnce({ pathname: '/stores/[id]', params: { id: storeDetails!.id } })}/>
       </SectionCard> : null}
       {activeProfileTab === 'services' && serviceProvider ? <>
         <SectionCard>
@@ -373,12 +378,12 @@ export default function PublicProfileScreen() {
           {serviceProvider.description ? <Text>{serviceProvider.description}</Text> : null}
           {serviceProvider.serviceAreaCities?.length ? <Text tone="muted">مناطق الخدمة: {serviceProvider.serviceAreaCities.join('، ')}</Text> : null}
           <Text tone="muted">{serviceProvider.completedRequestsCount ?? 0} طلب مكتمل</Text>
-          <PrimaryButton label="عرض جميع الخدمات" variant="secondary" onPress={() => router.push({ pathname: '/service-providers/[id]', params: { id: serviceProvider!.id } })}/>
+          <PrimaryButton label="عرض جميع الخدمات" variant="secondary" onPress={() => pushOnce({ pathname: '/service-providers/[id]', params: { id: serviceProvider!.id } })}/>
         </SectionCard>
         {contentLoading ? <Spinner color={colors.brand}/> : null}
         {contentError ? <Notice>{contentError}</Notice> : null}
         {!profileServices.length && !contentLoading ? <Notice tone="muted">لا توجد خدمات منشورة لهذا المقدم حاليًا.</Notice> : null}
-        {profileServices.map((service) => <Pressable key={service.id} accessibilityRole="button" onPress={() => router.push({ pathname: '/services/[id]', params: { id: service.id } })}><SectionCard><Text tone="ink" strong>{service.title}</Text><Text tone="muted" size={12}>{service.category?.nameAr || service.category?.name || 'خدمة'}</Text>{service.description ? <Text numberOfLines={3}>{service.description}</Text> : null}<Text tone="brand" strong>{service.price == null ? 'السعر عند الاتفاق' : formatMoney(service.price)}</Text></SectionCard></Pressable>)}
+        {profileServices.map((service) => <Pressable key={service.id} accessibilityRole="button" onPress={() => pushOnce({ pathname: '/services/[id]', params: { id: service.id } })}><SectionCard><Text tone="ink" strong>{service.title}</Text><Text tone="muted" size={12}>{service.category?.nameAr || service.category?.name || 'خدمة'}</Text>{service.description ? <Text numberOfLines={3}>{service.description}</Text> : null}<Text tone="brand" strong>{service.price == null ? 'السعر عند الاتفاق' : formatMoney(service.price)}</Text></SectionCard></Pressable>)}
         {contentError ? <PrimaryButton label="إعادة المحاولة" variant="secondary" onPress={() => void loadProfileTab('services', true)} busy={contentLoading}/> : null}
       </> : null}
       {activeProfileTab === 'ratings' ? <>

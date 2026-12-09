@@ -1,7 +1,6 @@
 import { useAppTheme } from '@/theme/ThemeProvider';
 import { AppText as Text } from '@/components/ui/AppText';
 import { useState } from 'react';
-import { router } from 'expo-router';
 import { pushOnce } from '@/lib/navigation';
 import { View } from 'react-native';
 import { AccessiblePressable as Pressable } from '@/components/AccessiblePressable';
@@ -39,7 +38,7 @@ export default function AddScreen() {
   const [error, setError] = useState('');
 
   const open = async (path: AddDestinationPath) => {
-    if (!user || !accessToken) { router.push('/login'); return; }
+    if (!user || !accessToken) { pushOnce('/login'); return; }
     if (checkingPath) return;
     setError('');
     if (path !== '/product-editor' && path !== '/service-editor') { pushOnce(path); return; }
