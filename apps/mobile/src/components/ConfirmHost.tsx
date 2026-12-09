@@ -12,7 +12,11 @@ export function ConfirmHost() {
   const [queue, setQueue] = useState<ConfirmRequest[]>([]);
   const current = queue[0] ?? null;
 
-  useEffect(() => subscribeToConfirmations((request) => setQueue((items) => [...items, request])), []);
+  useEffect(() => subscribeToConfirmations((request) => setQueue((items) => {
+    // نقرتان بنفس الـtick على زر يفتح التأكيد كانتا تكدسان حوارين متطابقين (الثاني يظهر بعد الأول).
+    if (items.some((item) => item.title === request.title && item.message === request.message)) return items;
+    return [...items, request];
+  })), []);
 
   const handledId = useRef<number | null>(null);
   // نقرة ثانية سريعة بعد إغلاق الحوار كانت تسقط على العنصر خلف الحوار (مثلا بطاقة الخدمة)؛
