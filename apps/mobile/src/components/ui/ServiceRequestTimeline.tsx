@@ -24,25 +24,19 @@ export function ServiceRequestTimeline({ status, createdAt, respondedAt }: {
   const terminal = [
     'REJECTED', 'CANCELLED', 'EXPIRED', 'DISPUTED'
   ].includes(status || '');
-  const events: TimelineEvent[] = [
-    {
-      key: 'PENDING', date: createdAt, label: LABELS.PENDING
-    },
-    ...(respondedAt ? [{
-        key: 'RESPONDED', date: respondedAt, label: LABELS[status || ''] || 'تم تحديث حالة الطلب'
-      }] : []),
-    ...(status === 'IN_PROGRESS' || status === 'COMPLETED' ? [{
-        key: 'IN_PROGRESS', label: LABELS.IN_PROGRESS
-      }] : []),
-    ...(status === 'COMPLETED' ? [{
-        key: 'COMPLETED', label: LABELS.COMPLETED
-      }] : []),
-    ...(terminal ? [{
-        key: status || 'END', label: LABELS[status || ''] || 'تم تحديث حالة الطلب'
-      }] : []),
-  ];
+  // Server stamps respondedAt on every provider transition (it is overwritten, so it is the
+  // date of the LATEST change, not of the first response). Attach it only to the last step and
+  // never emit a second step for the same status.
+  const steps: string[] = terminal
+    ? ['PENDING', status as string]
+    : ORDER.slice(0, Math.max(current, 0) + 1);
+  const events: TimelineEvent[] = steps.map((key, i) => ({
+    key,
+    date: i === 0 ? createdAt : (i === steps.length - 1 ? respondedAt : null),
+    label: LABELS[key] || 'تم تحديث حالة الطلب',
+  }));
   return <View style={{ gap: spacing.md }}><Text tone="ink" strong size={16}>تسلسل حالة الطلب</Text>{events.map((event, i) => {
-    const complete = terminal ? i === events.length - 1 : (event.key === 'PENDING' || (event.key === 'RESPONDED' && current >= 1) || (event.key === 'IN_PROGRESS' && current >= 2) || (event.key === 'COMPLETED' && current >= 3));
+    const complete = terminal ? i === events.length - 1 : true;
     const dateText = event.date ? formatDate(event.date) : '';
     return <View key={`${event.key}-${i}`} style={{
       flexDirection: 'row', gap: spacing.md, alignItems: 'flex-start'

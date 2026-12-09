@@ -59,7 +59,7 @@ export default function MyReportsScreen() {
               <Text tone={item.status === 'RESOLVED' ? 'brand' : item.status === 'DISMISSED' ? 'danger' : 'muted'} size={13} style={{ textAlign: 'right' }}>
                 الحالة: {domainLabel('report', item.status, 'غير معروفة')}
               </Text>
-              {item.createdAt ? <Text tone="muted">التاريخ: {formatSafeDate(item.createdAt, 'date')} · {formatRelativeTime(item.createdAt)}</Text> : null}
+              {item.createdAt && Number.isFinite(Date.parse(item.createdAt)) ? <Text tone="muted">التاريخ: {formatSafeDate(item.createdAt, 'date')} · {formatRelativeTime(item.createdAt)}</Text> : null}
               {item.notes ? <Text style={{ textAlign: 'right', color: colors.ink, lineHeight: 22 }}>{item.notes}</Text> : null}
             </SectionCard>
           )}
