@@ -571,3 +571,7 @@ Gates here: tsc 0, lint 0 errors/22 warnings, no related tests, no test files.
 ## Batch 94 (lead)
 - `/appointments` (patch 11, audit 3): header View gets `paddingBottom: spacing.md` so the notice no longer touches the first card. Web before/after per agent 3 (distinct md5). Agent note, unconfirmed: floating tab bar may cover the bottom of long lists (`paddingBottom: spacing.xl` may be too small); needs data-heavy run, logged as verification item.
 - Agent 11 code review (CODE_INSPECTED only, no fixes) of messages/[id], saved-offline, storage, saved-payments: 35 findings logged in /downloads/audit11-code-review (not in PR). Not runtime-verified.
+
+## Batch 95 (lead)
+- `/product-categories` (patch 12, audit 13): "جميع المنتجات" text wrapped in a View with `minHeight:44, justifyContent:'center'` (textAlignVertical does not work on web). Web before/after per agent 13; native/iOS alignment not verified.
+- `/my-offers` (patch 13, audit 7): request title `numberOfLines={2}`, message `numberOfLines={3}`; card without `request.id` is `disabled` (no dead button). Web before/after per agent 7; not tested: tap navigation with real data.
