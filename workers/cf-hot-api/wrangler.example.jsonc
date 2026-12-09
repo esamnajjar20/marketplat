@@ -17,5 +17,6 @@
   },
   // Created with: wrangler hyperdrive create marketplat-hot --connection-string=<from vault, never typed in chat>
   //               --origin-connection-limit=5 --caching-disabled
+  "services": [{ "binding": "UPSTREAM_SERVICE", "service": "marketplat-api" }],
   "hyperdrive": [{ "binding": "HYPERDRIVE", "id": "<HYPERDRIVE_ID>" }]
 }
