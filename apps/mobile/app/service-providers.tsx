@@ -16,6 +16,7 @@ import { usePaginatedList } from '@/hooks/usePaginatedList';
 import { toPaginatedResponse } from '@/lib/pagination';
 import { RatingStars } from '@/components/ui/RatingStars';
 import { AppFlashList } from '@/components/ui/AppFlashList';
+import { providerCountLabel } from '@/lib/result-count';
 
 const providerKey = (item: ProviderSummary) => item.id;
 const AVAILABILITY_LABELS: Record<string, string> = { AVAILABLE: 'متاح', BUSY: 'مشغول', UNAVAILABLE: 'غير متاح' };
@@ -92,7 +93,7 @@ export default function ServiceProvidersScreen() {
               </>
             ) : null}
             {!loading && items.length > 0 ? (
-              <Text tone="muted">{items.length} مقدم خدمة معروض</Text>
+              <Text tone="muted">{providerCountLabel(items.length)}</Text>
             ) : null}
           </View>
         }

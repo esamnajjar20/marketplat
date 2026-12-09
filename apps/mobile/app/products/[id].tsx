@@ -235,8 +235,8 @@ export default function ProductDetailScreen() {
 
         <SectionCard><Text style={styles.sectionTitle}>نصائح السلامة</Text><Text style={styles.description}>افحص المنتج وتأكد من مطابقة المواصفات قبل الدفع. تجنّب إرسال بياناتك البنكية أو رموز التحقق، ولا تحول المال خارج وسائل الدفع التي تثق بها. احتفظ بالمحادثة وإثبات الدفع عند الحاجة.</Text></SectionCard>
 
-        <SectionCard><Text style={styles.sectionTitle}>من المتجر نفسه</Text>{renderProductCards(sameStoreProducts, 'store')}</SectionCard>
-        <SectionCard><Text style={styles.sectionTitle}>قد يعجبك</Text>{renderProductCards(recommendationProducts, 'recommended')}</SectionCard>
+        {sameStoreProducts.length > 0 ? <SectionCard><Text style={styles.sectionTitle}>من المتجر نفسه</Text>{renderProductCards(sameStoreProducts, 'store')}</SectionCard> : null}
+        {recommendationProducts.length > 0 ? <SectionCard><Text style={styles.sectionTitle}>قد يعجبك</Text>{renderProductCards(recommendationProducts, 'recommended')}</SectionCard> : null}
       </View>
     </> : null}
   </DetailScaffold>;

@@ -80,8 +80,8 @@ export default function MyStoreScreen() {
       router.push('/login');
       return;
     }
-    if (name.trim().length < 2 || description.trim().length < 10 || !city.trim() || phone.trim().length < 7) {
-      showToast('تحقق من البيانات', 'اسم المتجر حرفان على الأقل، والوصف 10 أحرف، والمدينة مطلوبة، ورقم الهاتف 7 أرقام على الأقل.', 'info');
+    if (name.trim().length < 2 || description.trim().length < 10 || description.trim().length > 1000 || !city.trim() || phone.trim().length < 7) {
+      showToast('تحقق من البيانات', 'اسم المتجر حرفان على الأقل، والوصف من 10 إلى 1000 حرف، والمدينة مطلوبة، ورقم الهاتف 7 أرقام على الأقل.', 'info');
       return;
     }
     setSaving(true);
@@ -153,7 +153,7 @@ export default function MyStoreScreen() {
     }} maxLength={100} placeholder="اسم المتجر"/><Field label="وصف المتجر" value={description} onChangeText={(value) => {
       dirtyRef.current = true;
       setDescription(value);
-    }} maxLength={2000} multiline placeholder="عرّف العملاء بمتجرك"/><Text style={s.muted}>{description.length}/2000</Text><Field label="المدينة" value={city} onChangeText={(value) => {
+    }} maxLength={1000} multiline placeholder="عرّف العملاء بمتجرك"/><Text style={s.muted}>{description.length}/1000</Text><Field label="المدينة" value={city} onChangeText={(value) => {
       dirtyRef.current = true;
       setCity(value);
     }} maxLength={100} placeholder="المدينة"/><Field label="العنوان (اختياري)" value={address} onChangeText={(value) => {

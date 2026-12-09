@@ -5,7 +5,7 @@ import { AppText as Text } from '@/components/ui/AppText';
 import { AccessiblePressable as Pressable } from '@/components/AccessiblePressable';
 import { AppIcon } from '@/components/Icons';
 import { AppImage } from '@/components/AppImage';
-import { EmptyState, ErrorState, LoadingState } from '@/components/ui';
+import { EmptyState, ErrorState, LoadingState, Notice } from '@/components/ui';
 import { fetchPublicCategories, flattenPublicCategories } from '@/features/categories/categories.api';
 import { fetchProductCategories } from '@/features/commerce/commerce.api';
 import { fetchServiceCategoryOptions } from '@/features/services/services.api';
@@ -23,6 +23,7 @@ import { goBack, pushOnce } from '@/lib/navigation';
 import { types, conditions, sorts, firstParam, routeFor, typeLabel, type SearchCategoryOption, type SearchFilters } from '@/features/discovery/search-options';
 import { recordRecentSearch, readRecentSearches, clearRecentSearches, type RecentSearch } from '@/features/discovery/recent-searches';
 import { COPY } from '@/lib/copy';
+import { resultCountLabel } from '@/lib/result-count';
 
 function Chip({
   label,
@@ -242,7 +243,7 @@ export default function SearchScreen() {
   const total = searchList.totalCount;
   const loading = searchList.loading || searchList.refreshing;
   const more = searchList.loadingMore;
-  const error = validationError || searchList.error || searchList.loadMoreError || '';
+  const error = validationError || searchList.error || '';
 
   useEffect(() => {
     let active = true;
@@ -639,7 +640,7 @@ export default function SearchScreen() {
       ) : null}
       {items.length > 0 ? (
         <Text style={styles.resultsMeta}>
-          {total} نتيجة · الصفحة {page} من {totalPages}
+          {resultCountLabel(total)} · الصفحة {page} من {totalPages}
         </Text>
       ) : null}
     </View>
@@ -701,6 +702,8 @@ export default function SearchScreen() {
 
   const listFooter =
     !loading && searchList.hasNextPage && items.length > 0 ? (
+      <View style={{ gap: 8 }}>
+      {searchList.loadMoreError ? <Notice>{searchList.loadMoreError}</Notice> : null}
       <Pressable
         accessibilityRole="button"
         accessibilityLabel="تحميل المزيد من نتائج البحث"
@@ -717,6 +720,7 @@ export default function SearchScreen() {
               : 'تحميل المزيد'}
         </Text>
       </Pressable>
+      </View>
     ) : null;
 
   const openResult = useCallback((item: SearchResult) => pushOnce(routeFor(item)), []);

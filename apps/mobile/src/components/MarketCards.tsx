@@ -197,10 +197,13 @@ function AdCardComponent({
     if (onToggleFavoriteItem && id !== undefined) onToggleFavoriteItem(id);
     else onToggleFavorite?.();
   }, [id, onToggleFavorite, onToggleFavoriteItem]);
+  // عند فشل تحميل الصورة يظهر العنصر البديل (كما في CatalogCard) حتى لو لم يمرّر المستدعي onImageError.
+  const [failedUri, setFailedUri] = useState<string | null>(null);
   const handleImageError = useCallback(() => {
+    if (imageUri) setFailedUri(imageUri);
     if (onImageErrorItem && id !== undefined) onImageErrorItem(id);
     else onImageError?.();
-  }, [id, onImageError, onImageErrorItem]);
+  }, [id, imageUri, onImageError, onImageErrorItem]);
 
   return (
     <View style={styles.adCard}>
@@ -222,7 +225,7 @@ function AdCardComponent({
         onPress={handlePress}
         style={({ pressed }) => [styles.adMain, pressed && styles.pressed]}
       >
-        {imageUri ? (
+        {imageUri && failedUri !== imageUri ? (
           <AppImage
             uri={imageUri}
             style={styles.adImage}

@@ -10,6 +10,7 @@ import { AppText as Text } from '@/components/ui/AppText';
 import { Badge, EmptyState, ErrorState, LoadingState, PageShell } from '@/components/ui';
 import { useAuthSession, useAuthStatus, useAuthUser } from '@/features/auth/AuthContext';
 import { formatMoney } from '@/lib/formatters';
+import { showToast } from '@/lib/toast';
 import { toAppHref } from '@/lib/typed-navigation';
 import { useAppTheme } from '@/theme/ThemeProvider';
 import { radius, spacing } from '@/theme/tokens';
@@ -156,6 +157,9 @@ export default function DiscoveryFeedScreen({ trending = false, forYou = false }
       seq.current += 1;
     };
   }, [isRestoring, load]);
+
+  // A failed pull-to-refresh keeps the old rows; without this the error would be swallowed silently.
+  useEffect(() => { if (error && rows.length > 0) showToast('تعذر تحديث المحتوى', error, 'error'); }, [error, rows.length]);
 
   let body;
   if (loading) {

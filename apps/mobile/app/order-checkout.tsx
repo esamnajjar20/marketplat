@@ -144,10 +144,10 @@ export default function OrderCheckoutScreen() {
 
           <SectionCard>
             <AppText style={styles.sectionTitle}>بيانات الاستلام</AppText>
-            <Field label="اسم المستلم" value={recipientName} inputRef={nameRef} onChangeText={setRecipientName} placeholder="الاسم كما سيستلم الطلب" returnKeyType="next" onSubmitEditing={() => phoneRef.current?.focus()} />
-            <Field label="رقم الهاتف" value={recipientPhone} onChangeText={setRecipientPhone} placeholder="05xxxxxxxx" keyboardType="phone-pad" inputRef={phoneRef} returnKeyType="next" onSubmitEditing={() => cityRef.current?.focus()} />
-            <Field label="المدينة" value={shippingCity} onChangeText={setShippingCity} placeholder="المدينة" inputRef={cityRef} returnKeyType="next" onSubmitEditing={() => addressRef.current?.focus()} />
-            <Field label="العنوان بالتفصيل" value={shippingAddress} onChangeText={setShippingAddress} placeholder="الحي والشارع وأقرب معلم" inputRef={addressRef} returnKeyType="next" onSubmitEditing={() => noteRef.current?.focus()} />
+            <Field label="اسم المستلم" maxLength={160} value={recipientName} inputRef={nameRef} onChangeText={setRecipientName} placeholder="الاسم كما سيستلم الطلب" returnKeyType="next" onSubmitEditing={() => phoneRef.current?.focus()} />
+            <Field label="رقم الهاتف" maxLength={40} value={recipientPhone} onChangeText={setRecipientPhone} placeholder="05xxxxxxxx" keyboardType="phone-pad" inputRef={phoneRef} returnKeyType="next" onSubmitEditing={() => cityRef.current?.focus()} />
+            <Field label="المدينة" maxLength={100} value={shippingCity} onChangeText={setShippingCity} placeholder="المدينة" inputRef={cityRef} returnKeyType="next" onSubmitEditing={() => addressRef.current?.focus()} />
+            <Field label="العنوان بالتفصيل" maxLength={500} value={shippingAddress} onChangeText={setShippingAddress} placeholder="الحي والشارع وأقرب معلم" inputRef={addressRef} returnKeyType="next" onSubmitEditing={() => noteRef.current?.focus()} />
             <Field label="ملاحظات للبائع (اختياري)" value={buyerNote} onChangeText={setBuyerNote} placeholder="تفاصيل إضافية للتسليم" multiline maxLength={1000} inputRef={noteRef} returnKeyType="done" />
           </SectionCard>
 

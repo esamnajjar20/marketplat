@@ -23,6 +23,7 @@ import { FilterChip } from '@/components/ui/FilterChip';
 import { ProductCard } from '@/components/ui/ProductCard';
 import { normalizeNumericInput } from '@/lib/normalize-numeric-input';
 import { radius, spacing, typography } from '@/theme/tokens';
+import { resultCountLabel } from '@/lib/result-count';
 
 type ProductSort = 'newest' | 'price_asc' | 'price_desc' | 'views';
 const PRODUCT_SORTS: { value: ProductSort; label: string }[] = [
@@ -239,7 +240,7 @@ export default function ProductsScreen() {
             ) : (
               <View style={styles.sectionRow}>
                 <Text style={styles.sectionTitle}>النتائج</Text>
-                <Text style={styles.count}>{list.totalCount} نتيجة</Text>
+                <Text style={styles.count}>{resultCountLabel(list.totalCount)}</Text>
               </View>
             )}
           </View>

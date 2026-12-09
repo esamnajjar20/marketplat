@@ -22,6 +22,7 @@ import {
 } from '@/components/ui';
 import { CatalogCard } from '@/components/MarketCards';
 import { spacing, typography } from '@/theme/tokens';
+import { resultCountLabel } from '@/lib/result-count';
 
 /** صف متجر — memo: يعتمد على id + دالة فتح ثابتة. */
 const StoreRow = memo(function StoreRow({ store, onOpen }: { store: StoreSummary; onOpen: (id: string) => void }) {
@@ -105,7 +106,7 @@ export default function StoresScreen() {
             ) : (
               <View style={styles.sectionRow}>
                 <Text style={styles.sectionTitle}>متاجر متاحة</Text>
-                <Text style={styles.count}>{items.length} نتيجة</Text>
+                <Text style={styles.count}>{resultCountLabel(list.totalCount)}</Text>
               </View>
             )}
           </View>

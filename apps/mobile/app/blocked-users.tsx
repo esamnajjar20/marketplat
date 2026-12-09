@@ -1,7 +1,7 @@
 import { useAppTheme } from '@/theme/ThemeProvider';
 import { AppText as Text } from '@/components/ui/AppText';
 
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { BrandRefreshControl } from '@/components/ui/BrandRefreshControl';
 import { Avatar, Spinner, Notice, PageShell, PrimaryButton, SectionCard, SkeletonList } from '@/components/ui';
@@ -12,6 +12,7 @@ import { formatRelativeTime } from '@/lib/date-format';
 import { useAuthSession } from '@/features/auth/AuthContext';
 import { fetchBlockedUsers, unblockUser, type BlockedUserItem } from '@/features/account/social.api';
 import { spacing } from '@/theme/tokens';
+import { showToast } from '@/lib/toast';
 import { usePaginatedList } from '@/hooks/usePaginatedList';
 import { ListGapMd } from '@/components/ui/ListSeparator';
 import { AppFlashList } from '@/components/ui/AppFlashList';
@@ -37,6 +38,7 @@ export default function BlockedUsersScreen() {
     getItemKey: (item) => item.id,
     mapError: (e) => (e instanceof Error && e.message ? e.message : 'تعذر تحميل قائمة الحظر.'),
   });
+  useEffect(() => { if (actionError) showToast('تعذّر إلغاء الحظر', actionError, 'error'); }, [actionError]);
   const error = actionError || list.error || '';
   const items = list.items.filter((item) => item.blocked);
   const { refresh: refreshBlocked } = list;
