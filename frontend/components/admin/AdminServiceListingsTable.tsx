@@ -15,6 +15,7 @@ import { AdminFilterBar } from '@/components/admin/AdminFilterBar';
 import { useAdminServiceListings } from '@/hooks/queries/useAdmin';
 import { useAdminSetServiceListingStatus } from '@/hooks/mutations/useAdminMutations';
 import { formatPrice } from '@/lib/formatters';
+import { DOMAIN_STATUS_LABELS } from '@marketplat/contracts/labels';
 import { parseApiError } from '@/lib/errorParser';
 import { AdminServiceListingRow } from './AdminServiceListingRow';
 import { AdminTableFrame, ADMIN_THEAD_CLASS } from '@/components/admin/AdminTableFrame';
@@ -87,7 +88,7 @@ export const AdminServiceListingsTable = memo(function AdminServiceListingsTable
                 {row.price != null ? formatPrice(Number(row.price)) : '—'}
               </span>
               <Badge variant={row.status === 'ACTIVE' ? 'success' : 'secondary'} className="text-xs">
-                {String(row.status)}
+                {(DOMAIN_STATUS_LABELS.serviceListing as Record<string, string>)[String(row.status)] ?? String(row.status)}
               </Badge>
             </div>
           </div>

@@ -73,4 +73,11 @@ describe('AdminServiceListingsTable', () => {
     render(<AdminServiceListingsTable />);
     expect(screen.getAllByText('سباكة').length).toBeGreaterThan(0);
   });
+
+  it('renders the status badge in Arabic, not the raw enum', () => {
+    mockTable({ rows: [{ id: 's2', title: 'كهرباء', price: '80', status: 'DELETED', createdAt: '2026-01-01T00:00:00.000Z' }] });
+    render(<AdminServiceListingsTable />);
+    expect(screen.getAllByText('محذوف').length).toBeGreaterThan(0);
+    expect(screen.queryByText('DELETED')).toBeNull();
+  });
 });
