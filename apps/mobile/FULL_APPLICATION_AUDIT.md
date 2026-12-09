@@ -789,3 +789,9 @@ C1: recipient name is seeded once (initial state or first time the user is known
 PASS, no regression: patch 50 SP-profile (31 cities -> 0 PATCH + message; 2 -> one PATCH); 52 searchbar at 320px (/search, /, /ads scrollWidth=320); 53 store-team double tap -> one PATCH; 54 store-invites simultaneous accepts -> one POST; 55+thousands2 (sale-create "1,500"->1500, sales-costs "1,500.5"->1500.5, installments "1,000" rejected above limit, "3,25"->3.25, home/search filters "1,000/٢,٥٠٠" -> minPrice=1000&maxPrice=2500); 57 /add dblclick -> single back to /add; 58 /profile/[id] 500 -> retry; 59 phone "059-123 (4567)" -> PATCH 0591234567, "12-34" rejected, maxLength 30, complete-profile reload button.
 PARTLY: patch 51 ad-editor: publish without image -> 0 POST; savingRef and PartialAdUpdateError stages need native picker (BLOCKED).
 Not yet regressed: batch 132 (saved-payments) and 133 (complete-profile later/optional city).
+
+## Batch 134 (central component fix: MarketCards favorite heart, by lead; code-only)
+- Finding (agent 13, web, /favorites): AdCard/CatalogCard unmounted the heart while favoriteBusy, so a fast second tap landed on the card and navigated (dblclick -> one PUT + navigation to /ads/a1).
+- Fix: heart stays mounted, disabled while favoriteBusy with dimmed style (both cards). No behavior change otherwise.
+- Status: FIXED code-only (type-check 0, lint 0 errors/22 warnings, no related vitest tests exist). NOT yet browser-verified; needs regression on /favorites dblclick.
+- Documented, not fixed (agent 13 code reads, CODE_INSPECTED): DatePickerField (no min/max, cosmetic; sales-insights only); Icons star -> flame-outline (design decision); MobileDrawer: logout immediate without confirm and `void logout()` with no error handling; on web the closed drawer stays in DOM and its hidden logout button is Tab-reachable (web only); AppImage and FavoriteButton: no defect.
