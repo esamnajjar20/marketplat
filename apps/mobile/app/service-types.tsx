@@ -35,6 +35,8 @@ export default function ServiceTypesScreen() {
   const [actionError, setActionError] = useState('');
   const [message, setMessage] = useState('');
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
+  // Cards with edits not yet saved (attributes or active switch).
+  const [dirty, setDirty] = useState<Record<string, boolean>>({});
 
   // دورة الجلب الموحّدة؛ حالة النموذج المشتقة (attributes/active) تُهيَّأ من الصفوف المُحمَّلة.
   const resource = useAsyncResource<ProviderServiceTypeProfile[]>(
@@ -44,6 +46,7 @@ export default function ServiceTypesScreen() {
       const rows = await fetchMyServiceTypeProfiles(token);
       setAttributes(Object.fromEntries(rows.map((row) => [row.serviceTypeId, { ...(row.attributes ?? {}) }])));
       setActive(Object.fromEntries(rows.map((row) => [row.serviceTypeId, row.isActive])));
+      setDirty({});
       return rows;
     },
     {
@@ -63,6 +66,7 @@ export default function ServiceTypesScreen() {
       [serviceTypeId]: { ...(current[serviceTypeId] ?? {}), [key]: value },
     }));
     setActionError('');
+    setDirty((current) => ({ ...current, [serviceTypeId]: true }));
     setFieldErrors((current) => {
       const next = { ...current };
       delete next[`${serviceTypeId}:${key}`];
@@ -146,6 +150,7 @@ export default function ServiceTypesScreen() {
       setAttributes((current) => ({ ...current, [item.serviceTypeId]: { ...(updated.attributes ?? payload) } }));
       setFieldErrors((current) => Object.fromEntries(Object.entries(current).filter(([key]) => !key.startsWith(`${item.serviceTypeId}:`))));
       setActive((current) => ({ ...current, [item.serviceTypeId]: updated.isActive }));
+      setDirty((current) => ({ ...current, [item.serviceTypeId]: false }));
       setMessage(`تم حفظ «${item.serviceType.nameAr || item.serviceType.name}».`);
     } catch (e) {
       setActionError(e instanceof Error ? e.message : 'تعذر حفظ خصائص نوع الخدمة.');
@@ -157,18 +162,21 @@ export default function ServiceTypesScreen() {
   return (
     <PageShell title="أنواع الخدمات وخصائصها">
       {!accessToken ? <><Notice>سجّل الدخول لإدارة أنواع الخدمات.</Notice><PrimaryButton label="تسجيل الدخول" onPress={() => pushOnce('/login')} /></> : null}
+      {accessToken && error ? <Notice>{error}</Notice> : null}
+      {accessToken && message ? <Notice tone="success">{message}</Notice> : null}
       {accessToken && loading ? <Notice tone="muted">جارٍ تحميل الأنواع…</Notice> : null}
       {accessToken && !loading && !resource.error && items.length === 0 ? <Notice tone="muted">لا توجد أنواع خدمات مرتبطة بملفك بعد. أنشئ خدمة لكل نوع تريد إعداده أولًا.</Notice> : null}
-      {accessToken && !loading ? items.map((item) => {
+      {accessToken ? items.map((item) => {
         const fields = item.serviceType.fields ?? [];
         const values = attributes[item.serviceTypeId] ?? {};
         return (
           <SectionCard key={item.serviceTypeId}>
             <Text tone="ink" strong size={16}>{item.serviceType.nameAr || item.serviceType.name}</Text>
             <Text tone="muted">أدخل تفاصيل ملفك وفق الحقول التي يحددها هذا النوع.</Text>
-            <Pressable accessibilityRole="switch" accessibilityState={{ checked: active[item.serviceTypeId] ?? item.isActive }} onPress={() => setActive((current) => ({ ...current, [item.serviceTypeId]: !(current[item.serviceTypeId] ?? item.isActive) }))} style={{ alignSelf: 'flex-end', padding: spacing.sm, borderRadius: radius.sm, backgroundColor: (active[item.serviceTypeId] ?? item.isActive) ? colors.brandSoft : colors.surface, borderWidth: 1, borderColor: colors.border }}>
+            <Pressable accessibilityRole="switch" accessibilityState={{ checked: active[item.serviceTypeId] ?? item.isActive }} onPress={() => { setDirty((current) => ({ ...current, [item.serviceTypeId]: true })); setActive((current) => ({ ...current, [item.serviceTypeId]: !(current[item.serviceTypeId] ?? item.isActive) })); }} style={{ alignSelf: 'flex-end', padding: spacing.sm, borderRadius: radius.sm, backgroundColor: (active[item.serviceTypeId] ?? item.isActive) ? colors.brandSoft : colors.surface, borderWidth: 1, borderColor: colors.border }}>
               <Text style={{ color: colors.brand, fontWeight: fontWeights.bold }}>{(active[item.serviceTypeId] ?? item.isActive) ? 'مفعّل — اضغط للتعطيل' : 'معطّل — اضغط للتفعيل'}</Text>
             </Pressable>
+            {dirty[item.serviceTypeId] ? <Text tone="danger" size={12}>تغييرات غير محفوظة</Text> : null}
             {fields.length === 0 ? <Notice tone="muted">لا توجد خصائص إضافية قابلة للتحرير لهذا النوع حاليًا.</Notice> : fields.map((field) => {
               const label = field.labelAr || field.label || field.key;
               const type = field.type ?? 'TEXT';
@@ -189,15 +197,13 @@ export default function ServiceTypesScreen() {
                   }} style={{ paddingHorizontal: spacing.md, paddingVertical: spacing.sm, borderRadius: radius.sm, borderWidth: 1, borderColor: isSelected ? colors.brand : colors.border, backgroundColor: isSelected ? colors.brandSoft : colors.surface }}><Text style={{ color: colors.ink, fontSize: fontSizes[12], fontWeight: fontWeights.bold }}>{option.labelAr}</Text></Pressable>;
                 })}</View>{fieldError ? <Text tone="danger">{fieldError}</Text> : null}</View>;
               }
-              return <Field key={field.key} label={`${label}${field.required ? ' *' : ''}`} value={value == null ? '' : String(value)} onChangeText={(next) => setAttribute(item.serviceTypeId, field.key, type === 'NUMBER' ? next : next)} multiline={type === 'TEXTAREA'} keyboardType={type === 'NUMBER' ? 'decimal-pad' : 'default'} placeholder={`أدخل ${label}`} error={fieldError} />;
+              return <Field key={field.key} label={`${label}${field.required ? ' *' : ''}`} value={value == null ? '' : String(value)} onChangeText={(next) => setAttribute(item.serviceTypeId, field.key, next)} multiline={type === 'TEXTAREA'} keyboardType={type === 'NUMBER' ? 'decimal-pad' : 'default'} placeholder={`أدخل ${label}`} error={fieldError} />;
             })}
             <PrimaryButton label="حفظ الخصائص" busy={busyId === item.serviceTypeId} disabled={Boolean(busyId && busyId !== item.serviceTypeId)} onPress={() => void save(item)} />
           </SectionCard>
         );
       }) : null}
-      {error ? <Notice>{error}</Notice> : null}
       {accessToken && !loading && resource.error ? <PrimaryButton label="إعادة المحاولة" onPress={() => void reload()} /> : null}
-      {message ? <Notice tone="success">{message}</Notice> : null}
     </PageShell>
   );
 }

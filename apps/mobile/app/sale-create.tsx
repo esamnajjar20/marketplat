@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { View } from 'react-native';
 import NetInfo from '@react-native-community/netinfo';
-import { router, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { useAppTheme } from '@/theme/ThemeProvider';
 import { AppText as Text } from '@/components/ui/AppText';
 import { AccessiblePressable as Pressable } from '@/components/AccessiblePressable';
-import { pushOnce } from '@/lib/navigation';
+import { pushOnce, replaceOnce } from '@/lib/navigation';
 import { useAuthSession, useAuthUser } from '@/features/auth/AuthContext';
 import { createSale } from '@/features/sales/sales.api';
 import { fetchCustomers, type CustomerRow } from '@/features/sales/sales-extra.api';
@@ -71,6 +71,7 @@ export default function SaleCreateScreen() {
   const [customers, setCustomers] = useState<CustomerRow[]>([]);
   const [referenceLoading, setReferenceLoading] = useState(false);
   const [referenceError, setReferenceError] = useState('');
+  const [referenceReloadKey, setReferenceReloadKey] = useState(0);
   const [customerId, setCustomerId] = useState('');
   const [modeCustomerPicker, setModeCustomerPicker] = useState(false);
   const [title, setTitle] = useState('');
@@ -127,7 +128,7 @@ export default function SaleCreateScreen() {
       if (errors.length) setReferenceError(`تعذر تحميل بعض القوائم: ${errors.join('، ')}. ما زال بإمكانك التسجيل اليدوي.`);
     }).finally(() => { if (active) setReferenceLoading(false); });
     return () => { active = false; };
-  }, [accessToken, user?.id]);
+  }, [accessToken, user?.id, referenceReloadKey]);
 
   useEffect(() => {
     if (!accessToken || !modeCustomerPicker) return;
@@ -236,6 +237,8 @@ export default function SaleCreateScreen() {
         ...(singleEntityType === 'PRODUCT' ? { items: [{ productId: selectedEntityId, quantity: q, unitPrice: price, discount: 0 }], ...(selectedProduct?.store?.id ? { storeId: selectedProduct.store.id } : {}) } : {}),
       };
     } else {
+      // حد الـ 200 صنف يُفرض هنا أيضًا لا بتعطيل زر الإضافة فقط.
+      if (parsedLines.length > 200) { setError('الحد الأقصى 200 صنف في الفاتورة الواحدة. احذف بعض الأصناف أو سجّل فاتورتين.'); return; }
       const invalid = parsedLines.length < 2 || parsedLines.some(line => line.title.length < 1 || line.title.length > 300 || !Number.isInteger(line.quantity) || line.quantity < 1 || !Number.isFinite(line.unitPrice) || line.unitPrice < 0);
       if (invalid || total <= 0 || multipleQuantity < 2) { setError('أكمل اسم وكمية وسعر كل بند في الفاتورة المتعددة.'); return; }
       payload = { entityType: 'FREE', entityTitle: `${parsedLines[0].title} + ${parsedLines.length - 1} أصناف`, quantity: multipleQuantity, unitPrice: roundMoney(total / multipleQuantity), manualItems: parsedLines.map(line => ({ title: line.title, quantity: line.quantity, unitPrice: line.unitPrice })), currency: 'ILS' };
@@ -273,19 +276,19 @@ export default function SaleCreateScreen() {
         await enqueueOfflineCreate(String(user.id), operationId, 'create-sale', payload);
         operationIdRef.current = createMobileOperationId('sale-create');
         resetForm();
-        showToast('حُفظ البيع على الجهاز', 'لم يُسجّل البيع على الخادم بعد. سيُرسل عند عودة الإنترنت؛ لا تعتبره بيعًا مسجلًا حتى تظهر رسالة التأكيد.', 'info', { label: 'عرض العمليات', onPress: () => router.replace('/offline-queue') });
+        showToast('حُفظ البيع على الجهاز', 'لم يُسجّل البيع على الخادم بعد. سيُرسل عند عودة الإنترنت؛ لا تعتبره بيعًا مسجلًا حتى تظهر رسالة التأكيد.', 'info', { label: 'عرض العمليات', onPress: () => replaceOnce('/offline-queue') });
       } else {
         try {
           await createSale(payload, accessToken, csrfToken, operationId, user?.id);
           operationIdRef.current = createMobileOperationId('sale-create');
           resetForm();
-          showToast('تم تسجيل البيع', 'أكد الخادم تسجيل عملية البيع.', 'success', { label: 'عرض المبيعات', onPress: () => router.replace('/my-sales') });
+          showToast('تم تسجيل البيع', 'أكد الخادم تسجيل عملية البيع.', 'success', { label: 'عرض المبيعات', onPress: () => replaceOnce('/my-sales') });
         } catch (requestError) {
           if (requestError instanceof ApiError && requestError.status == null && user?.id) {
             await enqueueOfflineCreate(String(user.id), operationId, 'create-sale', payload);
             operationIdRef.current = createMobileOperationId('sale-create');
             resetForm();
-            showToast('حُفظ البيع للمزامنة', 'انقطع الاتصال قبل تأكيد النتيجة. احتُفظ بالمعرّف نفسه لمنع تكرار البيع، وسيؤكد التطبيق حالته بعد المزامنة.', 'warning', { label: 'عرض العمليات', onPress: () => router.replace('/offline-queue') });
+            showToast('حُفظ البيع للمزامنة', 'انقطع الاتصال قبل تأكيد النتيجة. احتُفظ بالمعرّف نفسه لمنع تكرار البيع، وسيؤكد التطبيق حالته بعد المزامنة.', 'warning', { label: 'عرض العمليات', onPress: () => replaceOnce('/offline-queue') });
             return;
           }
           if (requestError instanceof ApiError && requestError.status !== undefined && requestError.status >= 400 && requestError.status < 500) operationIdRef.current = createMobileOperationId('sale-create');
@@ -331,7 +334,10 @@ export default function SaleCreateScreen() {
     </> : null}
     {dueAmount > 0 ? <><Field label="تاريخ استحقاق الرصيد (اختياري، YYYY-MM-DD)" value={dueDate} onChangeText={setDueDate} placeholder="2026-12-01" /><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>{DATE_SHORTCUTS.map(([label, days]) => chip(label, dueDate === dateAfter(days), () => setDueDate(dateAfter(days)), `due-${days}`))}</View><Field label="عدد الأقساط (0 بدون تقسيط)" value={installmentCount} onChangeText={setInstallmentCount} keyboardType="numeric" placeholder="0" />{num(installmentCount) > 0 ? <><Field label="تاريخ أول قسط (YYYY-MM-DD)" value={firstInstallmentDate} onChangeText={setFirstInstallmentDate} placeholder="2026-12-01" /><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>{DATE_SHORTCUTS.map(([label, days]) => chip(label, firstInstallmentDate === dateAfter(days), () => setFirstInstallmentDate(dateAfter(days)), `first-${days}`))}</View></> : null}<Text tone="muted">الرصيد المتبقي: {money(dueAmount)}{num(installmentCount) > 0 ? ` · قسط تقريبي: ${money(dueAmount / Math.max(1, num(installmentCount)))}` : ''}</Text></> : null}
     <Field label="ملاحظات (اختياري)" value={note} onChangeText={setNote} maxLength={1000} multiline placeholder="ملاحظات البيع" />
-    {referenceError ? <Notice tone="muted">{referenceError}</Notice> : null}
+    {referenceError ? <View style={{ gap: spacing.sm }}>
+      <Notice tone="warning">{referenceError}</Notice>
+      <PrimaryButton label="إعادة تحميل القوائم" variant="secondary" busy={referenceLoading} onPress={() => setReferenceReloadKey(key => key + 1)} />
+    </View> : null}
     {error ? <Text tone="danger">{error}</Text> : null}
     <PrimaryButton label={busy ? 'جارٍ الحفظ…' : mode === 'multiple' ? 'تسجيل الفاتورة المتعددة' : 'تسجيل البيع'} onPress={() => void submit()} busy={busy} />
   </PageShell>;

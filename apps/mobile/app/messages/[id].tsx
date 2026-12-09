@@ -33,6 +33,7 @@ import ConversationMessageRow from '@/features/messaging/ConversationMessageRow'
 import { Avatar } from '@/components/ui/Avatar';
 import { isAllowedMediaUrl } from '@/lib/safe-media-url';
 import { showToast } from '@/lib/toast';
+import { normalizePhoneDigits } from '@/lib/normalize-phone';
 import { formatRelativeTime } from '@/lib/date-format';
 import { ActionSheet } from '@/components/ActionSheet';
 
@@ -42,6 +43,9 @@ const tolerateWebStorageFailure = (error: unknown): never[] => {
   if (Platform.OS === 'web') return [];
   throw error;
 };
+
+type QueuedChatMessage = Awaited<ReturnType<typeof listChatMessagesForConversation>>[number];
+const toQueuedScreenMessage = (item: QueuedChatMessage): ScreenMessage => ({ id: `pending-${item.operationId}`, conversationId: item.conversationId, senderId: item.ownerId, body: item.body, replyToMessageId: item.replyToMessageId, createdAt: new Date(item.createdAt).toISOString(), outboxAttempts: item.attempts, outboxLastError: item.lastError });
 
 export default function ConversationScreen() {
   const { colors } = useAppTheme();
@@ -107,7 +111,7 @@ export default function ConversationScreen() {
         user?.id ? listChatMessagesForConversation(user.id, id).catch(tolerateWebStorageFailure) : Promise.resolve([]),
       ]);
       if (sequence !== loadSequence.current) return;
-      const queuedMessages: ScreenMessage[] = queued.map((item) => ({ id: `pending-${item.operationId}`, conversationId: item.conversationId, senderId: item.ownerId, body: item.body, replyToMessageId: item.replyToMessageId, createdAt: new Date(item.createdAt).toISOString(), outboxAttempts: item.attempts, outboxLastError: item.lastError }));
+      const queuedMessages: ScreenMessage[] = queued.map(toQueuedScreenMessage);
       if (cached.length) {
         hasLocalSnapshot = true;
         hasRenderableMessages.current = true;
@@ -125,12 +129,12 @@ export default function ConversationScreen() {
           result.status === 'rejected' && result.reason instanceof ApiError && result.reason.status === 404,
         );
         if (inaccessible) {
+          // Clear only the server-confirmed cache. Unsent outbox messages and
+          // media are the user's only copy: a transient or mistaken 404 on a
+          // *fetch* must not destroy them. If the conversation is truly gone,
+          // the outbox sync drops them itself when the send attempt gets a 404.
           if (user?.id) {
-            await Promise.all([
-              clearCachedChatMessagesForConversation(user.id, id),
-              discardChatMessagesForConversation(user.id, id),
-              discardChatMediaForConversation(user.id, id),
-            ]).catch(() => undefined);
+            await clearCachedChatMessagesForConversation(user.id, id).catch(() => undefined);
           }
           hasRenderableMessages.current = false;
           setMessages([]);
@@ -140,8 +144,16 @@ export default function ConversationScreen() {
         }
         if (detailR.status === 'fulfilled') setConversation(detailR.value);
         if (pageR.status === 'fulfilled') {
+          // Re-read the outbox instead of reusing the snapshot above: a queued
+          // message sent while this fetch was in flight was already replaced by
+          // its server row (subscribeChatOutboxSent), so merging the stale
+          // pending-* entry would show the same message twice.
+          const freshQueued = user?.id
+            ? await listChatMessagesForConversation(user.id, id).catch(tolerateWebStorageFailure)
+            : [];
+          if (sequence !== loadSequence.current) return;
           hasRenderableMessages.current = true;
-          setMessages((current) => mergeFetchedMessages(pageR.value.items, [...current, ...queuedMessages]));
+          setMessages((current) => mergeFetchedMessages(pageR.value.items, [...current, ...freshQueued.map(toQueuedScreenMessage)]));
           if (!hasLoadedOlder.current) setNextCursor(pageR.value.nextCursor);
           if (user?.id) void saveCachedChatMessages(user.id, id, pageR.value.items);
         }
@@ -174,11 +186,9 @@ export default function ConversationScreen() {
       // A stale 404 from a conversation we already left must not touch the current one.
       if (activeConversationId.current !== id) return;
       if (error instanceof ApiError && error.status === 404) {
-        if (user?.id) void Promise.all([
-          clearCachedChatMessagesForConversation(user.id, id),
-          discardChatMessagesForConversation(user.id, id),
-          discardChatMediaForConversation(user.id, id),
-        ]).catch(() => undefined);
+        // Same rule as load(): a fetch 404 clears the server-confirmed cache
+        // but never the user's unsent outbox messages/media (their only copy).
+        if (user?.id) void clearCachedChatMessagesForConversation(user.id, id).catch(() => undefined);
         hasRenderableMessages.current = false;
         setMessages([]);
         setConversation(null);
@@ -518,7 +528,10 @@ export default function ConversationScreen() {
     if (!accessToken || !id || message.id.startsWith('pending-') || message.deletedAt) return;
     setActionMessage(message);
   }, [accessToken, id]);
-  const normalizedSearch = messageSearch.trim().toLocaleLowerCase();
+  // Match Arabic-Indic/Persian digits too: users type ٠٥٩٩ while message
+  // bodies usually store Latin digits (normalizePhoneDigits converts digits
+  // only, leaving the rest of the text untouched).
+  const normalizedSearch = normalizePhoneDigits(messageSearch.trim()).toLocaleLowerCase();
   const updateConversationFlags = useCallback(async (flags: { pinned?: boolean; archived?: boolean; mutedUntil?: string | null }) => {
     const token = accessTokenRef.current;
     if (!token || !id || savingConversationFlags) return;
@@ -542,7 +555,7 @@ export default function ConversationScreen() {
       setSavingConversationFlags(false);
     }
   }, [id, csrfToken, savingConversationFlags]);
-  const visibleMessages = searchOpen && normalizedSearch ? messages.filter(message => (message.body || '').toLocaleLowerCase().includes(normalizedSearch)) : messages;
+  const visibleMessages = searchOpen && normalizedSearch ? messages.filter(message => normalizePhoneDigits(message.body || '').toLocaleLowerCase().includes(normalizedSearch)) : messages;
   const other = conversation && user ? (conversation.buyerId === user.id ? conversation.seller : conversation.buyer) : null;
   const contextTitle = conversation?.context?.title || conversation?.ad?.title || conversation?.serviceRequest?.listing?.title;
   const mutedUntil = conversation?.mySettings?.mutedUntil;

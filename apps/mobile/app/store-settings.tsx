@@ -44,8 +44,13 @@ export default function ManagedStoreSettingsScreen() {
     const token = getAccessToken();
     if (!token) return router.push('/login');
     if (!storeId) return;
-    if (name.trim().length < 2 || description.trim().length < 10 || description.trim().length > 1000 || !city.trim() || phone.trim().length < 7 || phone.trim().length > 20) {
-      showToast('تحقق من البيانات', 'اسم المتجر حرفان على الأقل، والوصف من 10 إلى 1000 حرف، والمدينة مطلوبة، ورقم الهاتف من 7 إلى 20 خانة.', 'info');
+    const fieldError = name.trim().length < 2 ? 'اسم المتجر حرفان على الأقل.'
+      : description.trim().length < 10 || description.trim().length > 1000 ? 'الوصف يجب أن يكون من 10 إلى 1000 حرف.'
+      : !city.trim() ? 'المدينة مطلوبة.'
+      : phone.trim().length < 7 || phone.trim().length > 20 ? 'رقم الهاتف من 7 إلى 20 خانة.'
+      : '';
+    if (fieldError) {
+      showToast('تحقق من البيانات', fieldError, 'info');
       return;
     }
     setBusy(true);

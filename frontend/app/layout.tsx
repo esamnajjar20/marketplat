@@ -214,8 +214,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             Both scripts carry the per-request CSP nonce — without
             it, proxy.ts's CSP header (script-src 'self') blocks
             inline scripts and these would silently fail to load.
-            Same nonce the app already uses for next-themes' pre-
-            hydration script below in this file. */}
+            Same nonce the app already passes to next-themes' pre-
+            hydration script via AppProviders -> ThemeProvider (see
+            FIX CSP-02 above). */}
         <script
           type="application/ld+json"
           nonce={nonce}
@@ -230,9 +231,6 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             __html: safeJsonLd(buildWebSiteJsonLd()),
           }}
         />
-
-      
-
       </body>
     </html>
   );

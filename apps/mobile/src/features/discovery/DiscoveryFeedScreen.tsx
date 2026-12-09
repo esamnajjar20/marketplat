@@ -31,7 +31,7 @@ function destination(row: FeedRow) {
 }
 
 function title(row: FeedRow) {
-  return row.item.title || row.item.name || 'عنصر في MarketPlat';
+  return row.item.title || row.item.name || 'عنصر في سوق غزة';
 }
 
 function subtitle(row: FeedRow) {
@@ -124,6 +124,10 @@ export default function DiscoveryFeedScreen({ trending = false, forYou = false }
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
   const seq = useRef(0);
+  // Token refreshes must not reload the feed with a full-screen spinner: track the token in a ref and only reload on sign-in/out.
+  const tokenRef = useRef(accessToken);
+  tokenRef.current = accessToken;
+  const signedIn = !!accessToken;
 
   const load = useCallback(
     async (refresh = false) => {
@@ -132,7 +136,7 @@ export default function DiscoveryFeedScreen({ trending = false, forYou = false }
       else setLoading(true);
       setError('');
       try {
-        const data = await fetchMixedRecommendations(FEED_LIMIT, trending ? null : accessToken);
+        const data = await fetchMixedRecommendations(FEED_LIMIT, trending ? null : tokenRef.current);
         if (current !== seq.current) return;
         setRows([
           ...(data.ads ?? []).map((item) => ({ item, kind: 'ad' as const })),
@@ -148,7 +152,7 @@ export default function DiscoveryFeedScreen({ trending = false, forYou = false }
         }
       }
     },
-    [accessToken, trending],
+    [trending],
   );
 
   useEffect(() => {
@@ -156,7 +160,7 @@ export default function DiscoveryFeedScreen({ trending = false, forYou = false }
     return () => {
       seq.current += 1;
     };
-  }, [isRestoring, load]);
+  }, [isRestoring, load, signedIn]);
 
   // A failed pull-to-refresh keeps the old rows; without this the error would be swallowed silently.
   useEffect(() => { if (error && rows.length > 0) showToast('تعذر تحديث المحتوى', error, 'error'); }, [error, rows.length]);

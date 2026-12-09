@@ -2,7 +2,7 @@ import type { ColorPalette } from '@/theme/tokens';
 import { useAppTheme } from '@/theme/ThemeProvider';
 import { AppText as Text } from '@/components/ui/AppText';
 import { AccessiblePressable as Pressable } from '@/components/AccessiblePressable';
-import { router } from 'expo-router';
+import { pushOnce } from '@/lib/navigation';
 import { toAppHref } from '@/lib/typed-navigation';
 import { StyleSheet, View } from 'react-native';
 import { useEffect, useState, useMemo, useSyncExternalStore } from 'react';
@@ -140,10 +140,10 @@ export default function AccountScreen() {
 
   const open = (path: string) => {
     if (getRouteAccess(path) === 'authenticated' && !user) {
-      router.push(toAppHref(`/login?redirect=${encodeURIComponent(path)}`));
+      pushOnce(toAppHref(`/login?redirect=${encodeURIComponent(path)}`));
       return;
     }
-    router.push(toAppHref(path));
+    pushOnce(toAppHref(path));
   };
 
   const displayName =
@@ -195,16 +195,16 @@ export default function AccountScreen() {
           </View>
         ) : null}
         {!user ? (
-          <PrimaryButton label="تسجيل الدخول" onPress={() => router.push('/login')} />
+          <PrimaryButton label="تسجيل الدخول" onPress={() => pushOnce('/login')} />
         ) : null}
         {!user ? (
-          <PrimaryButton label="إنشاء حساب جديد" variant="secondary" onPress={() => router.push('/register')} />
+          <PrimaryButton label="إنشاء حساب جديد" variant="secondary" onPress={() => pushOnce('/register')} />
         ) : null}
         {needsProfile ? (
           <PrimaryButton
             label="أكمل ملفك الشخصي"
             variant="secondary"
-            onPress={() => router.push('/complete-profile')}
+            onPress={() => pushOnce('/complete-profile')}
           />
         ) : null}
       </SectionCard>

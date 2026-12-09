@@ -19,6 +19,8 @@ import {
 } from '@/components/ui';
 import { spacing, typography } from '@/theme/tokens';
 import { formatRelativeTime } from '@/lib/date-format';
+import { formatMoney } from '@/lib/formatters';
+import { formatRequestOffers } from '@/features/requests/requests.format';
 import { AppFlashList } from '@/components/ui/AppFlashList';
 import { DOMAIN_STATUS_LABELS } from '@marketplat/contracts';
 
@@ -83,7 +85,7 @@ export default function RequestsScreen() {
                   ['', 'الكل'],
                   ['SERVICE', 'خدمات'],
                   ['PRODUCT', 'منتجات'],
-                  ['RENTAL', 'تأجير'],
+                  ['RENTAL', typeLabel.RENTAL],
                 ] as const
               ).map(([value, label]) => (
                 <Chip key={value || 'all'} label={label} selected={type === value} onPress={() => setType(value)} />
@@ -123,12 +125,17 @@ export default function RequestsScreen() {
             </Text>
             {typeof item._count?.offers === 'number' ? (
               <Text style={{ textAlign: 'right', ...typography.caption, color: colors.brand }}>
-                {item._count.offers} عرض
+                {formatRequestOffers(item._count.offers)}
               </Text>
             ) : null}
             {item.budgetMin != null || item.budgetMax != null ? (
               <Text style={{ textAlign: 'right', ...typography.caption, color: colors.ink }}>
-                الميزانية: {item.budgetMin ?? '—'} – {item.budgetMax ?? '—'}
+                الميزانية: {item.budgetMin != null ? formatMoney(item.budgetMin) : '—'} – {item.budgetMax != null ? formatMoney(item.budgetMax) : '—'}
+              </Text>
+            ) : null}
+            {sort === 'expiring' && item.expiresAt ? (
+              <Text style={{ textAlign: 'right', ...typography.caption, color: colors.muted }}>
+                ينتهي {formatRelativeTime(item.expiresAt)}
               </Text>
             ) : null}
             {item.createdAt ? (

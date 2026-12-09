@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { cache } from 'react';
 import { headers } from 'next/headers';
+import { notFound } from 'next/navigation';
 import { buildMetadata } from '@/lib/seo';
 import { requestsApi } from '@/api/requests.api';
 import type { RequestDetail } from '@/types/request.types';
@@ -73,12 +74,17 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function RequestDetailLayout({ children, params }: Props) {
   const { id } = await params;
   let request: RequestDetail | null = null;
+  let confirmedMissing = false;
   try {
     const res = await getCachedRequest(id);
     request = res.data.data ?? null;
-  } catch {
-    /* 404 — the page body renders its own empty state */
+  } catch (error) {
+    // Only a confirmed 404 is a missing request; network/5xx failures keep the
+    // client page's own retry UI instead of telling crawlers the page is gone.
+    confirmedMissing = (error as { response?: { status?: number }; statusCode?: number } | null)?.response?.status === 404
+      || (error as { statusCode?: number } | null)?.statusCode === 404;
   }
+  if (confirmedMissing) notFound();
   const nonce = (await headers()).get('x-nonce') ?? undefined;
   const queryClient = getQueryClient();
   if (request) {

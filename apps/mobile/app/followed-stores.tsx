@@ -1,7 +1,7 @@
 import { useAppTheme } from '@/theme/ThemeProvider';
 import { AppText as Text } from '@/components/ui/AppText';
 import { AccessiblePressable as Pressable } from '@/components/AccessiblePressable';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { showToast } from '@/lib/toast';
 import { View } from 'react-native';
 import { BrandRefreshControl } from '@/components/ui/BrandRefreshControl';
@@ -25,9 +25,6 @@ export default function FollowedStoresScreen() {
   const { getAccessToken } = useAuthActions();
   const [query, setQuery] = useState('');
   const [busyId, setBusyId] = useState<string | null>(null);
-  const [actionError, setActionError] = useState('');
-  // يظهر خطأ الإجراء في رأس القائمة؛ يُعرض كتوست أيضًا لمن ضغط زرًا في بطاقة بعيدة.
-  useEffect(() => { if (actionError) showToast('تعذّر إلغاء المتابعة', actionError, 'error'); }, [actionError]);
   const {
     items,
     loading,
@@ -56,12 +53,11 @@ export default function FollowedStoresScreen() {
     const token = getAccessToken();
     if (!token || busyId) return;
     setBusyId(row.store.id);
-    setActionError('');
     try {
       await toggleStoreFollow(row.store.id, token, csrfToken);
       updateItems((current) => current.filter((item) => item.store.id !== row.store.id));
     } catch (error) {
-      setActionError(error instanceof Error ? error.message : 'تعذر إلغاء متابعة المتجر.');
+      showToast('تعذّر إلغاء المتابعة', error instanceof Error ? error.message : 'تعذر إلغاء متابعة المتجر.', 'error');
     } finally {
       setBusyId(null);
     }
@@ -93,7 +89,6 @@ export default function FollowedStoresScreen() {
             <View style={{ gap: spacing.md, marginBottom: spacing.md }}>
               <SearchBar value={query} onChangeText={setQuery} onSubmit={() => undefined} onClear={() => setQuery('')} placeholder="ابحث باسم المتجر أو المدينة…" />
               {error ? <ErrorState title="تعذر تحديث القائمة" description={error} onAction={() => void refresh()} /> : null}
-              {actionError ? <ErrorState title="تعذر إلغاء المتابعة" description={actionError} actionLabel="إغلاق" onAction={() => setActionError('')} /> : null}
             </View>
           )}
           ListEmptyComponent={(

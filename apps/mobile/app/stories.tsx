@@ -15,7 +15,7 @@ import { FlatList, ScrollView, StyleSheet, View } from 'react-native';
 import { BrandRefreshControl } from '@/components/ui/BrandRefreshControl';
 import * as ImagePicker from 'expo-image-picker';
 import { EmptyState, ErrorState, LoadingState, PageShell, StoryAvatar } from '@/components/ui';
-import { useAuthActions, useAuthSession } from '@/features/auth/AuthContext';
+import { useAuthActions, useAuthSession, useAuthStatus } from '@/features/auth/AuthContext';
 import { createStory, fetchStoryFeed, type StoryGroup } from '@/features/stories/stories.api';
 import { fontSizes, radius, spacing, fontWeights, typography } from '@/theme/tokens';
 /** صورة البلاطة مع رجوع للبلاطة النصية عند فشل التحميل بدل بلاطة فارغة. */
@@ -33,6 +33,7 @@ export default function StoriesScreen() {
     const { colors } = useAppTheme();
     const styles = useMemo(() => createThemeStyles(colors), [colors]);
     const { accessToken, csrfToken } = useAuthSession();
+    const { isRestoring } = useAuthStatus();
     const { getAccessToken } = useAuthActions();
     const [groups, setGroups] = useState<StoryGroup[]>([]);
     const [loading, setLoading] = useState(true);
@@ -144,7 +145,7 @@ export default function StoriesScreen() {
                 key: 'public', label: 'صورة عامة', onPress: () => void publishImageStory('PUBLIC')
             },
         ]}/>
-      {!accessToken ? (<EmptyState title="سجّل الدخول لمشاهدة القصص" description="يمكنك فتح القصص العامة عبر رابط مشاركة مباشر." actionLabel="تسجيل الدخول" onAction={() => pushOnce('/login')}/>) : loading && groups.length === 0 ? (<LoadingState message="جارٍ تحميل القصص…"/>) : error && groups.length === 0 ? (<ErrorState description={error} onAction={() => void load()}/>) : (<FlatList refreshControl={<BrandRefreshControl refreshing={pullRefreshing} onRefresh={() => void onPullRefresh()} />} data={groups} keyExtractor={(group) => group.user.id} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false} initialNumToRender={6} maxToRenderPerBatch={6} windowSize={7} ListHeaderComponent={(<View style={{ gap: spacing.lg }}>
+      {!accessToken ? (isRestoring ? (<LoadingState message="جارٍ تحميل القصص…"/>) : (<EmptyState title="سجّل الدخول لمشاهدة القصص" description="يمكنك فتح القصص العامة عبر رابط مشاركة مباشر." actionLabel="تسجيل الدخول" onAction={() => pushOnce('/login')}/>)) : loading && groups.length === 0 ? (<LoadingState message="جارٍ تحميل القصص…"/>) : error && groups.length === 0 ? (<ErrorState description={error} onAction={() => void load()}/>) : (<FlatList refreshControl={<BrandRefreshControl refreshing={pullRefreshing} onRefresh={() => void onPullRefresh()} />} data={groups} keyExtractor={(group) => group.user.id} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false} initialNumToRender={6} maxToRenderPerBatch={6} windowSize={7} ListHeaderComponent={(<View style={{ gap: spacing.lg }}>
               {error ? (<View style={styles.error}>
                   <Text style={styles.errorText}>{error}</Text>
                   <Pressable accessibilityRole="button" onPress={() => void load()}>

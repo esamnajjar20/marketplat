@@ -7,14 +7,14 @@ import { AppIcon, type GlyphName } from '@/components/Icons';
 import { AppImage } from '@/components/AppImage';
 import { AppText as Text } from '@/components/ui/AppText';
 import { AccessiblePressable as Pressable } from '@/components/AccessiblePressable';
-import { useCallback, useEffect, useState , useMemo} from 'react';
+import { useCallback, useEffect, useRef, useState , useMemo} from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
-import { router, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { pushOnce } from '@/lib/navigation';
 import { fetchProduct, fetchProducts, type ProductSummary } from '@/features/commerce/commerce.api';
 import { ApiError } from '@/api/client';
 import { startConversationWithUser } from '@/features/messaging/messaging.api';
-import { useAuthSession, useAuthUser } from '@/features/auth/AuthContext';
+import { useAuthSession, useAuthStatus, useAuthUser } from '@/features/auth/AuthContext';
 import { fetchMixedRecommendations, type RecommendationItem } from '@/features/discovery/discovery.api';
 import { Badge, DetailScaffold, PrimaryButton, SecondaryButton, SectionCard } from '@/components/ui';
 import { FavoriteButton } from '@/components/ui/FavoriteButton';
@@ -78,7 +78,10 @@ export default function ProductDetailScreen() {
   const id = Array.isArray(params.id) ? params.id[0] : params.id;
   const { user } = useAuthUser();
   const { accessToken, csrfToken } = useAuthSession();
+  const { isRestoring } = useAuthStatus();
   const [contacting, setContacting] = useState(false);
+  const contactingRef = useRef(false);
+  const loadSeq = useRef(0);
   const [item, setItem] = useState<ProductSummary | null>(null);
   const [sameStoreProducts, setSameStoreProducts] = useState<ProductSummary[]>([]);
   const [recommendations, setRecommendations] = useState<RecommendationItem[]>([]);
@@ -87,21 +90,26 @@ export default function ProductDetailScreen() {
 
   const load = useCallback(async () => {
     if (!id) { setLoading(false); setError('معرّف المنتج غير صالح.'); return; }
+    const seq = ++loadSeq.current;
     setLoading(true);
     setError(null);
     setItem(null);
     setSameStoreProducts([]);
     setRecommendations([]);
-    try { setItem(await fetchProduct(id)); }
+    try {
+      const product = await fetchProduct(id);
+      if (seq === loadSeq.current) setItem(product);
+    }
     catch (e) {
+      if (seq !== loadSeq.current) return;
       if (e instanceof ApiError && e.code === 'PUBLIC_ACCOUNT_BLOCKED') {
         setItem(null);
         setError('هذا الحساب محظور، ولا يمكن عرض المنتج أو محتواه.');
       } else setError(e instanceof Error ? e.message : 'تعذر تحميل المنتج.');
     }
-    finally { setLoading(false); }
+    finally { if (seq === loadSeq.current) setLoading(false); }
   }, [id]);
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => { void load(); return () => { loadSeq.current += 1; }; }, [load]);
 
   useEffect(() => {
     let active = true;
@@ -120,33 +128,36 @@ export default function ProductDetailScreen() {
 
   const sellerUserId = item?.store?.sellerProfile?.userId;
   const isOwner = !!user?.id && sellerUserId === user.id;
+  // أثناء استعادة الجلسة لا نعرض أزرار الضيف للمالك.
+  const sessionPending = isRestoring && !user;
   const canOrder = !!item?.store?.id && !isOwner && item.availability !== 'OUT_OF_STOCK' && item.status !== 'PAUSED' && item.status !== 'DELETED';
   // Keep the contact route discoverable to guests; they can sign in and return here.
   const canMessage = !!sellerUserId && !isOwner;
   const paymentMethods = displayPayments(item?.store?.sellerProfile?.paymentMethods);
 
   const onOrder = useCallback(() => {
-    if (!item) return;
+    if (!item || isRestoring) return;
     if (user) pushOnce({ pathname: '/order-checkout', params: { productId: item.id } });
     else pushOnce({ pathname: '/login', params: { redirect: `/products/${encodeURIComponent(item.id)}` } });
-  }, [item, user]);
+  }, [isRestoring, item, user]);
 
   const onMessageStore = useCallback(() => {
-    if (!item || !sellerUserId) return;
+    if (!item || !sellerUserId || contactingRef.current || isRestoring) return;
     if (!user || !accessToken) {
       pushOnce({ pathname: '/login', params: { redirect: `/products/${encodeURIComponent(item.id)}` } });
       return;
     }
+    contactingRef.current = true;
     setContacting(true);
     void startConversationWithUser(sellerUserId, accessToken, { type: 'product', id: item.id }, csrfToken)
-      .then((conversation) => router.push({ pathname: '/messages/[id]', params: { id: conversation.id } }))
+      .then((conversation) => pushOnce({ pathname: '/messages/[id]', params: { id: conversation.id } }))
       .catch((err) => showToast('تعذر بدء المحادثة', err instanceof Error ? err.message : COPY.tryAgain, 'error'))
-      .finally(() => setContacting(false));
-  }, [accessToken, csrfToken, item, sellerUserId, user]);
+      .finally(() => { contactingRef.current = false; setContacting(false); });
+  }, [accessToken, csrfToken, isRestoring, item, sellerUserId, user]);
 
-  const messageLabel = !user ? 'سجّل الدخول لمراسلة المتجر' : contacting ? 'جارٍ فتح المحادثة…' : 'مراسلة المتجر';
+  const messageLabel = !user && !isRestoring ? 'سجّل الدخول لمراسلة المتجر' : contacting ? 'جارٍ فتح المحادثة…' : 'مراسلة المتجر';
 
-  const footer = item && !isOwner ? (
+  const footer = item && !isOwner && !sessionPending ? (
     <View style={styles.footerRow}>
       {canOrder ? <PrimaryButton style={styles.footerFlex} label="اطلب الآن · الدفع عند الاستلام" onPress={onOrder} /> : null}
       {canMessage ? (

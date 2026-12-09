@@ -221,7 +221,7 @@ export function RegisterForm() {
 
       <AuthField label="رقم الهاتف" htmlFor="phone" icon={Phone} error={fieldError('phone')} hint="اختياري">
         <Input id="phone" type="tel" autoComplete="tel" dir="ltr" value={phone}
-          onChange={(e) => setPhone(e.target.value)} onBlur={() => handleBlur('phone')} placeholder="[رقم الهاتف]" />
+          onChange={(e) => setPhone(e.target.value)} onBlur={() => handleBlur('phone')} placeholder="05xxxxxxxx" />
       </AuthField>
 
       {/*

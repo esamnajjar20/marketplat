@@ -402,8 +402,8 @@ export default function WarmingDebugPage() {
       <RouteTable title="مسارات شخصية" routes={report.personalRoutes} />
 
       <p className="text-center text-2xs text-muted-foreground">
-        هذه الصفحة للقراءة فقط — لا تعدّل warming. لأدوات يدوية، استخدم
-        Console.
+        هذه الصفحة للتشخيص: الأزرار أعلاه تُشغّل التسخين أو تمسح الـ staging
+        واللقطة المحفوظة على هذا الجهاز فقط، ولا تغيّر بيانات الخادم.
       </p>
     </div>
   );

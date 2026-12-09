@@ -11,6 +11,7 @@ export function DetailScaffold({
   loading,
   loadingMessage = 'جاري التحميل…',
   error,
+  errorRetryable = true,
   onRetry,
   footer,
   children,
@@ -20,6 +21,8 @@ export function DetailScaffold({
   loading?: boolean;
   loadingMessage?: string;
   error?: string | null;
+  /** مرّر false لخطأ دائم (مثل 404) حتى لا يظهر زر «إعادة المحاولة» الذي لا ينفع. */
+  errorRetryable?: boolean;
   onRetry?: () => void;
   /** شريط إجراءات ثابت أسفل الشاشة (CTA رئيسي) */
   footer?: ReactNode;
@@ -32,7 +35,7 @@ export function DetailScaffold({
       {loading ? (
         <LoadingState message={loadingMessage} />
       ) : error ? (
-        <ErrorState description={error} onAction={onRetry} />
+        <ErrorState description={error} onAction={errorRetryable ? onRetry : undefined} />
       ) : (
         <>
           <ScrollView

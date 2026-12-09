@@ -1,5 +1,6 @@
 import { normalizeFilterPage } from '../../../../../../shared/filters';
 import type { Metadata } from 'next';
+import { buildMetadata } from '@/lib/seo';
 import { redirect } from 'next/navigation';
 import IntentPrefetchLink from '@/components/navigation/IntentPrefetchLink';
 import { fetchServerApi } from '@/lib/server/serverApiFetch';
@@ -15,7 +16,7 @@ interface Props {
   searchParams: Promise<{ page?: string }>;
 }
 
-export const metadata: Metadata = { title: 'أتابعهم' };
+export const metadata: Metadata = buildMetadata({ title: 'أتابعهم', noIndex: true });
 
 export default async function UserFollowingPage({ params, searchParams }: Props) {
   const [{ id }, query] = await Promise.all([params, searchParams]);

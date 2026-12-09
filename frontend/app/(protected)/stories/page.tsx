@@ -43,15 +43,15 @@ export default function StoriesPage() {
         {null}
       </LoadingGate>
         : isError ? <section className="flex flex-col items-center rounded-2xl border border-border bg-card px-5 py-12 text-center">
-          <p className="font-semibold">ما قدرنا نحمّل القصص</p>
-          <p className="mt-1 text-sm text-muted-foreground">تأكد من اتصالك بالإنترنت وحاول مرة ثانية.</p>
+          <p className="font-semibold">تعذّر تحميل القصص</p>
+          <p className="mt-1 text-sm text-muted-foreground">تحقّق من اتصالك بالإنترنت ثم حاول مرة أخرى.</p>
           <button type="button" onClick={() => void refetch()} disabled={isFetching} className="mt-4 inline-flex min-h-10 items-center gap-2 rounded-xl border border-border px-4 text-sm font-semibold hover:bg-muted disabled:opacity-60"><RotateCw className={`h-4 w-4 ${isFetching ? 'animate-spin' : ''}`} /> إعادة المحاولة</button>
         </section>
           : groups.length === 0 ? <section className="flex flex-col items-center rounded-2xl border border-dashed border-border bg-card/60 px-5 py-12 text-center">
             <span className="flex h-16 w-16 items-center justify-center rounded-full bg-primary/10 text-primary">
               <Sparkles className="h-7 w-7" />
             </span>
-            <h2 className="mt-4 text-lg font-bold">لسّه ما في قصص</h2>
+            <h2 className="mt-4 text-lg font-bold">لا توجد قصص بعد</h2>
             <p className="mt-1 max-w-sm text-sm leading-6 text-muted-foreground">ابدأ بقصتك الشخصية، أو ارجع لاحقًا لمشاهدة قصص الأشخاص الذين تتابعهم.</p>
             <button type="button" onClick={() => setComposer(true)} className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"><Plus className="h-4 w-4" /> إنشاء ستوري</button>
           </section>
@@ -69,7 +69,7 @@ export default function StoriesPage() {
                     {group.user.name}
                   </p>
                   <p className="mt-1 text-center text-2xs text-muted-foreground">
-                    {group.stories.length}
+                    {group.stories.length}{' '}
                     {group.stories.length === 1 ? 'قصة' : 'قصص'}
                   </p>
                 </button>)}

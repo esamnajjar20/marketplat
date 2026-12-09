@@ -12,6 +12,7 @@ import { showToast } from '@/lib/toast';
 import { pushOnce } from '@/lib/navigation';
 import { useAuthSession, useAuthStatus, useAuthUser } from '@/features/auth/AuthContext';
 import { fetchInstallments, payInstallment, type InstallmentRow, type SaleTransferMethod } from '@/features/sales/sales-extra.api';
+import { installmentRemaining } from '@/features/sales/installments';
 import { fontSizes, spacing, fontWeights, radius } from '@/theme/tokens';
 import { ApiError } from '@/api/client';
 import { createMobileOperationId } from '@/lib/operation-id';
@@ -81,7 +82,7 @@ export default function InstallmentsScreen() {
 
   const collect = async (item: InstallmentRow) => {
     if (!accessToken) return;
-    const remaining = Math.round((Number(item.amount) - Number(item.paidAmount)) * 100) / 100;
+    const remaining = installmentRemaining(item.amount, item.paidAmount);
     const amount = Number(normalizeNumericInput(amounts[item.id] ?? String(remaining)));
     if (!Number.isFinite(amount) || amount <= 0 || amount > remaining) {
       setActionError(`أدخل مبلغًا أكبر من صفر ولا يتجاوز ${money(remaining)}.`);
@@ -160,7 +161,8 @@ export default function InstallmentsScreen() {
           )
         }
         renderItem={({ item }) => {
-          const remaining = Math.max(0, Number(item.amount) - Number(item.paidAmount));
+          const remaining = installmentRemaining(item.amount, item.paidAmount);
+          const saleId = item.sale?.id;
           return (
             <SectionCard>
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: spacing.sm }}>
@@ -227,9 +229,11 @@ export default function InstallmentsScreen() {
                 busy={busyId === item.id}
                 disabled={remaining <= 0}
               />
-              <Pressable accessibilityRole="button" onPress={() => pushOnce({ pathname: '/sales/[id]', params: { id: item.sale.id } })}>
-                <Text tone="brand" strong>عرض البيع المرتبط ←</Text>
-              </Pressable>
+              {saleId ? (
+                <Pressable accessibilityRole="button" onPress={() => pushOnce({ pathname: '/sales/[id]', params: { id: saleId } })}>
+                  <Text tone="brand" strong>عرض البيع المرتبط ←</Text>
+                </Pressable>
+              ) : null}
             </SectionCard>
           );
         }}

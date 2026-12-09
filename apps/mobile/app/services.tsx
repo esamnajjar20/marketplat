@@ -2,7 +2,7 @@ import type { ColorPalette } from '@/theme/tokens';
 import { useAppTheme } from '@/theme/ThemeProvider';
 import { formatMoney } from '@/lib/formatters';
 import { AppText as Text } from '@/components/ui/AppText';
-import { memo, useCallback, useEffect, useMemo, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { BrandRefreshControl } from '@/components/ui/BrandRefreshControl';
 import { AppFlashList } from '@/components/ui/AppFlashList';
@@ -135,20 +135,27 @@ export default function ServicesScreen() {
     setServiceTypeId(routeServiceTypeId);
   }, [routeServiceTypeId]);
 
-  useEffect(() => {
-    let active = true;
+  const [optionsError, setOptionsError] = useState('');
+  const optionsLoadSeq = useRef(0);
+  const loadOptions = useCallback(() => {
+    const seq = ++optionsLoadSeq.current;
     void Promise.allSettled([fetchServiceCategoryOptions(), fetchPublicServiceTypes()]).then(([categoriesResult, typesResult]) => {
-      if (!active) return;
+      if (seq !== optionsLoadSeq.current) return;
       setCategoryOptions(categoriesResult.status === 'fulfilled' ? categoriesResult.value : []);
       setServiceTypeOptions(typesResult.status === 'fulfilled' ? typesResult.value : []);
+      setOptionsError(
+        categoriesResult.status === 'rejected' || typesResult.status === 'rejected'
+          ? 'تعذر تحميل خيارات التصفية.'
+          : '',
+      );
     });
-    return () => { active = false; };
   }, []);
+  useEffect(() => { loadOptions(); }, [loadOptions]);
 
   const selectedServiceType = serviceTypeOptions.find((item) => item.id === serviceTypeId);
-  const dynamicFields = (selectedServiceType?.fields ?? []).filter((field) =>
+  const dynamicFields = useMemo(() => (selectedServiceType?.fields ?? []).filter((field) =>
     field.isActive !== false && field.scope === 'LISTING' && ['SELECT', 'BOOLEAN', 'NUMBER', 'TEXT'].includes(field.type),
-  );
+  ), [selectedServiceType]);
   const availableServiceLocations = SERVICE_LOCATIONS.filter((item) => {
     if (!item.value) return true;
     const capabilities = selectedServiceType?.capabilities;
@@ -312,6 +319,9 @@ export default function ServicesScreen() {
             />
             {filtersOpen ? (
               <View style={styles.filterPanel}>
+                {optionsError ? (
+                  <ErrorState title="تعذر تحميل خيارات التصفية" description={optionsError} onAction={loadOptions} />
+                ) : null}
                 <Text style={styles.filterLabel}>مجال الخدمة</Text>
                 <View style={styles.chips}>
                   <FilterChip label="كل المجالات" selected={!serviceTypeId} onPress={() => { setServiceTypeId(''); setCategoryId(''); setDraftAttributeFilters({}); setAppliedFilters((current) => ({ ...current, serviceLocation: '', attributeFilters: {} })); }} />

@@ -12,7 +12,7 @@ import { AppFlashList } from '@/components/ui/AppFlashList';
 import { BrandRefreshControl } from '@/components/ui/BrandRefreshControl';
 import { ListGapMd } from '@/components/ui/ListSeparator';
 import { pickRemoteImageUri } from '@/lib/list-image';
-import { router, useFocusEffect } from 'expo-router';
+import { useFocusEffect } from 'expo-router';
 import { pushOnce } from '@/lib/navigation';
 import { useNetInfo } from '@react-native-community/netinfo';
 import { ApiError } from '@/api/client';
@@ -119,6 +119,7 @@ export default function FavoritesScreen() {
   const [loadingMore, setLoadingMore] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [loadMoreError, setLoadMoreError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   // قفل متزامن: نقرتان في نفس الـtick تسبقان إعادة الرسم بـ busyId.
   const removeBusyRef = useRef(false);
@@ -160,6 +161,7 @@ export default function FavoritesScreen() {
     loadingMoreRef.current = false;
     setLoadingMore(false);
     setError(null);
+    setLoadMoreError(null);
     if (!token) {
       setItems([]);
       hasItemsRef.current = false;
@@ -208,7 +210,7 @@ export default function FavoritesScreen() {
     if (!token || !online || loading || loadingMoreRef.current || loadingMore || page >= totalPages) return;
     loadingMoreRef.current = true;
     setLoadingMore(true);
-    setError(null);
+    setLoadMoreError(null);
     const current = requestSequence.current;
     // After local removals the rows we hold map to server indices 0..items-1, so fetch the page that contains
     // the next missing index (deduped below) instead of page + 1, which would skip `removed` rows.
@@ -239,7 +241,7 @@ export default function FavoritesScreen() {
       setTotalPages(result.totalPages);
       setTotal(result.total);
     } catch (cause) {
-      if (current === requestSequence.current) setError(cause instanceof Error ? cause.message : 'تعذر تحميل المزيد من المفضلة.');
+      if (current === requestSequence.current) setLoadMoreError(cause instanceof Error ? cause.message : 'تعذر تحميل المزيد من المفضلة.');
     } finally {
       if (current === requestSequence.current) {
         loadingMoreRef.current = false;
@@ -336,7 +338,7 @@ export default function FavoritesScreen() {
   const openAd = useCallback((adId: string) => pushOnce(`/ads/${encodeURIComponent(adId)}`), []);
   const openEntity = useCallback((id: string) => {
     if (activeType === 'ads') return;
-    router.push(destination(activeType, id) as never);
+    pushOnce(destination(activeType, id) as never);
   }, [activeType]);
 
   const renderItem = useCallback(({ item }: { item: FavoriteListItem }) => {
@@ -412,7 +414,7 @@ export default function FavoritesScreen() {
   const footer = loadingMore
     ? <LoadingState message="جارٍ تحميل المزيد…" />
     : totalPages > page
-      ? <Pressable accessibilityRole="button" disabled={!online} onPress={() => void loadMore()} style={styles.loadMore}><Text style={styles.loadMoreText}>تحميل المزيد</Text></Pressable>
+      ? <View>{loadMoreError ? <Text style={styles.errorText}>{loadMoreError}</Text> : null}<Pressable accessibilityRole="button" disabled={!online} onPress={() => void loadMore()} style={styles.loadMore}><Text style={styles.loadMoreText}>{loadMoreError ? 'إعادة المحاولة' : 'تحميل المزيد'}</Text></Pressable></View>
       : null;
 
   return (

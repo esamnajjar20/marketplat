@@ -7,6 +7,7 @@ import { Spinner, Field, Notice, PageShell, PrimaryButton, SectionCard } from '@
 import { AccessiblePressable as Pressable } from '@/components/AccessiblePressable';
 import { router, useLocalSearchParams } from 'expo-router';
 import { goBack, pushOnce } from '@/lib/navigation';
+import { toAppHref } from '@/lib/typed-navigation';
 import { AppImage } from '@/components/AppImage';
 import type { TextInputHandle } from '@/components/ui/Field';
 import { AppText } from '@/components/ui/AppText';
@@ -86,7 +87,12 @@ export default function OrderCheckoutScreen() {
   const total = useMemo(() => unitPrice * quantity, [unitPrice, quantity]);
 
   const submit = async () => {
-    if (!user || !accessToken) { pushOnce('/login'); return; }
+    if (!user || !accessToken) {
+      // أعد الضيف إلى شاشة إتمام الطلب بعد تسجيل الدخول حتى لا يضيع ما جهّزه.
+      const back = productId ? `/order-checkout?productId=${encodeURIComponent(productId)}` : '/order-checkout';
+      pushOnce(toAppHref(`/login?redirect=${encodeURIComponent(back)}`));
+      return;
+    }
     if (!product || !product.store?.id) { setError('لا يمكن تحديد المتجر المسؤول عن هذا المنتج.'); return; }
     if (outOfStock || (product.stockQuantity != null && quantity > product.stockQuantity)) { setError('الكمية المطلوبة غير متوفرة.'); return; }
     if (!validPrice) { setError('سعر المنتج غير صالح حاليًا. حدّث الصفحة أو تواصل مع المتجر.'); return; }

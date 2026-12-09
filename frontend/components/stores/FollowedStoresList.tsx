@@ -43,6 +43,19 @@ export function FollowedStoresList() {
     );
   }
 
+  if (items.length === 0 && page > 1 && page > totalPages) {
+    // صفحة خارج النطاق (مثل رابط قديم بعد إلغاء متابعات): لا تعرض حالة
+    // «لا تتابع أي متجر» المضلّلة، بل أعد المستخدم إلى الصفحة الأولى.
+    return (
+      <EmptyState
+        icon={<Heart className="h-10 w-10" />}
+        title="هذه الصفحة غير موجودة"
+        description="تجاوزتَ آخر صفحة في قائمة المتاجر المتابَعة"
+        action={<IntentPrefetchLink href={ROUTES.myFollowedStores} prefetch={false}><Button variant="outline">العودة إلى الصفحة الأولى</Button></IntentPrefetchLink>}
+      />
+    );
+  }
+
   if (items.length === 0) {
     // FIX P2-09-B (audit item #9): every sibling empty state on this
     // page family ("nothing saved/followed yet") points somewhere —

@@ -7,7 +7,7 @@ import { AppImage } from '@/components/AppImage';
 import { AppIcon } from '@/components/Icons';
 import { AppText as Text } from '@/components/ui/AppText';
 import { AccessiblePressable as Pressable } from '@/components/AccessiblePressable';
-import { useEffect, useRef, useState, useMemo } from 'react';
+import React, { useEffect, useRef, useState, useMemo } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Switch, View } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import NetInfo from '@react-native-community/netinfo';
@@ -219,6 +219,12 @@ export default function AdEditorScreen() {
         });
     };
     const savingRef = useRef(false);
+    const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
+    // The error Notice sits just above the save button at the bottom of a long form: bring it into view.
+    useEffect(() => {
+        if (error)
+            scrollRef.current?.scrollToEnd({ animated: true });
+    }, [error]);
     const submit = async () => {
         // Guard against repeated presses while a save is in flight (state updates lag behind rapid taps).
         if (savingRef.current || saving)
@@ -424,7 +430,7 @@ export default function AdEditorScreen() {
     if (loading)
         return <ScreenFrame><AppHeader title="محرر الإعلان"/><LoadingState message="جاري تحميل الإعلان…"/></ScreenFrame>;
     return <ScreenFrame><AppHeader title={id ? 'تعديل الإعلان' : 'إضافة إعلان'} onBack={() => goBack()}/>
-    <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}><ScrollView contentContainerStyle={styles.form} keyboardShouldPersistTaps="handled">
+    <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}><ScrollView ref={scrollRef} contentContainerStyle={styles.form} keyboardShouldPersistTaps="handled">
       {!id && draftOwnerReady === String(user.id) && draftSaveStatus !== 'idle' ? (<Text accessibilityRole="text" accessibilityLiveRegion="polite" style={[styles.note, draftSaveStatus === 'error' && styles.error]}>
           {draftSaveStatus === 'saved'
                 ? 'تم حفظ المسودة على الجهاز'

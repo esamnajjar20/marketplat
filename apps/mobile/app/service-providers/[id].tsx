@@ -11,7 +11,7 @@ import { PageList } from '@/components/ui/PageList';
 import { useAsyncResource } from '@/hooks/useAsyncResource';
 import { usePaginatedList } from '@/hooks/usePaginatedList';
 import { toPaginatedResponse } from '@/lib/pagination';
-import { useLocalSearchParams, router } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { pushOnce } from '@/lib/navigation';
 import { fetchServiceProvider, fetchProviderServices } from '@/features/services/providers.api';
 import type { ServiceListing } from '@/features/services/services.api';
@@ -32,7 +32,7 @@ const serviceKey = (s: ServiceListing) => s.id;
 /** صف خدمة — memo + onPress ثابت لكل id. */
 const ServiceRow = memo(function ServiceRow({ s }: { s: ServiceListing }) {
     const { colors } = useAppTheme();
-    const onPress = useCallback(() => router.push({ pathname: '/services/[id]', params: { id: s.id } }), [s.id]);
+    const onPress = useCallback(() => pushOnce({ pathname: '/services/[id]', params: { id: s.id } }), [s.id]);
     return <Pressable accessibilityRole="link" onPress={onPress}><SectionCard><View style={{ flexDirection: 'row', gap: spacing.md }}>
       {s.images?.[0] ? <AppImage uri={s.images[0]} variant="list" style={{ width: 56, height: 56, borderRadius: radius.md }} fallback={<View style={{ width: 56, height: 56, borderRadius: radius.md, backgroundColor: colors.brandSoft, alignItems: 'center', justifyContent: 'center' }}><AppIcon name="service" size={24} color={colors.brandOnSoft} /></View>} /> : <View style={{ width: 56, height: 56, borderRadius: radius.md, backgroundColor: colors.brandSoft, alignItems: 'center', justifyContent: 'center' }}><AppIcon name="service" size={24} color={colors.brandOnSoft} /></View>}
       <View style={{ flex: 1, gap: spacing.xxs }}>
@@ -97,13 +97,13 @@ export default function ServiceProviderDetailScreen() {
         }}/><PrimaryButton label="واتساب" disabled={!phoneValid} variant="secondary" onPress={() => {
             if (phoneValid)
                 void Linking.openURL(whatsappUrl(phone));
-        }}/></View></> : null}<ShareButton resource="profile" id={provider.sellerProfile?.userId || provider.id} title={provider.businessName || provider.sellerProfile?.displayName || 'مقدم خدمة'}/><PrimaryButton label="الإبلاغ عن مقدم الخدمة" variant="secondary" onPress={() => router.push({
+        }}/></View></> : null}{provider.sellerProfile?.userId ? <><ShareButton resource="profile" id={provider.sellerProfile.userId} title={provider.businessName || provider.sellerProfile?.displayName || 'مقدم خدمة'}/><PrimaryButton label="الإبلاغ عن مقدم الخدمة" variant="secondary" onPress={() => pushOnce({
             pathname: '/report/[targetType]/[targetId]', params: {
-                targetType: 'users', targetId: provider.sellerProfile?.userId || provider.id
+                targetType: 'users', targetId: provider.sellerProfile?.userId as string
             }
-        })}/></SectionCard>
-  <Text tone="ink" strong size={18}>الخدمات المنشورة</Text>{list.items.length === 0 && !list.loading ? <Notice tone="muted">لم تُنشر خدمات لهذا الحساب بعد.</Notice> : null}
+        })}/></> : null}</SectionCard>
+  <Text tone="ink" strong size={18}>الخدمات المنشورة</Text>{list.items.length === 0 && !list.loading && !servicesError ? <Notice tone="muted">لم تُنشر خدمات لهذا الحساب بعد.</Notice> : null}
  </> : null;
-    const footer = provider ? <>{list.hasNextPage ? <PrimaryButton label={list.loadingMore ? 'جارٍ تحميل الخدمات…' : 'تحميل المزيد من الخدمات'} busy={list.loadingMore} variant="secondary" onPress={() => void list.loadMore()}/> : null}{servicesError ? <Notice>{servicesError}</Notice> : null}</> : null;
+    const footer = provider ? <>{list.hasNextPage ? <PrimaryButton label={list.loadingMore ? 'جارٍ تحميل الخدمات…' : 'تحميل المزيد من الخدمات'} busy={list.loadingMore} variant="secondary" onPress={() => void list.loadMore()}/> : null}{servicesError ? <><Notice>{servicesError}</Notice><PrimaryButton label="إعادة المحاولة" variant="secondary" onPress={() => void list.retry()}/></> : null}</> : null;
     return <PageList title="ملف مقدم الخدمة" data={provider ? list.items : EMPTY_SERVICES} keyExtractor={serviceKey} renderItem={renderService} header={header} footer={footer}/>;
 }

@@ -40,6 +40,15 @@ export function pushOnce(href: Href): void {
   router.push(href);
 }
 
+/**
+ * `router.replace` بنفس حماية النقر المزدوج — لأزرار الـ toast والإجراءات التي
+ * تستبدل الشاشة الحالية؛ الضغطتان السريعتان كانتا تنفّذان الاستبدال مرتين.
+ */
+export function replaceOnce(href: Href): void {
+  if (!allowNav()) return;
+  router.replace(href);
+}
+
 /** رجوع آمن */
 export function goBack(fallback: Href | string = routes.tabs.home): void {
   if (!allowNav()) return;

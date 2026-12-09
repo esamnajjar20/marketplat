@@ -11,6 +11,11 @@ export type AsyncResourceState<T> = {
   loading: boolean;
   refreshing: boolean;
   error: string | null;
+  /**
+   * true عندما تُعرض نسخة كاش وفشل تحديثها من الشبكة. يتيح للشاشة إظهار مؤشر
+   * «تعذّر التحديث» بدل ترك بيانات قديمة تبدو محدّثة. يُصفَّر عند نجاح التحديث.
+   */
+  stale: boolean;
   reload: (opts?: { soft?: boolean }) => Promise<void>;
   setData: React.Dispatch<React.SetStateAction<T | null>>;
 };
@@ -58,6 +63,7 @@ export function useAsyncResource<T>(
   const [loading, setLoading] = useState(!manual);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [stale, setStale] = useState(false);
   const seq = useRef(0);
   const fetcherRef = useRef(fetcher);
   const mapErrorRef = useRef(mapError);
@@ -97,6 +103,7 @@ export function useAsyncResource<T>(
         const result = await fetcherRef.current(controller.signal);
         if (requestId !== seq.current || controller.signal.aborted) return;
         setData(result);
+        setStale(false);
       } catch (e) {
         if (requestId !== seq.current || controller.signal.aborted || isAbortError(e)) return;
         const message = mapErrorRef.current(e);
@@ -108,8 +115,11 @@ export function useAsyncResource<T>(
           setError('هذا الحساب محظور، ولا يمكن عرض محتواه.');
           return;
         }
-        // نسخة الكاش المعروضة تبقى بدل استبدالها بشاشة خطأ.
-        if (shownCached) return;
+        // نسخة الكاش المعروضة تبقى بدل استبدالها بشاشة خطأ، مع مؤشر أنها قديمة.
+        if (shownCached) {
+          setStale(true);
+          return;
+        }
         setError(message);
       } finally {
         if (requestId === seq.current) {
@@ -133,5 +143,5 @@ export function useAsyncResource<T>(
     // key يُعيد التشغيل عند تغيّر الاعتماديات الخارجية
   }, [key, manual, reload]);
 
-  return { data, loading, refreshing, error, reload, setData };
+  return { data, loading, refreshing, error, stale, reload, setData };
 }

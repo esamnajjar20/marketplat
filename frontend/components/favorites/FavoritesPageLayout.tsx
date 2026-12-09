@@ -55,7 +55,7 @@ function ListChipsBar({ onOpenLists }: { onOpenLists: () => void }) {
           type="button"
           onClick={() => selectList(null)}
           className={cn(
-            'h-9 shrink-0 rounded-full border px-3.5 text-xs font-bold transition-colors',
+            'h-11 shrink-0 rounded-full border px-3.5 text-xs font-bold transition-colors',
             !activeListId
               ? 'border-primary bg-primary text-primary-foreground shadow-xs'
               : 'border-border bg-card text-muted-foreground hover:text-foreground',
@@ -69,7 +69,7 @@ function ListChipsBar({ onOpenLists }: { onOpenLists: () => void }) {
             type="button"
             onClick={() => selectList(list.id)}
             className={cn(
-              'h-9 shrink-0 rounded-full border px-3.5 text-xs font-bold transition-colors',
+              'h-11 shrink-0 rounded-full border px-3.5 text-xs font-bold transition-colors',
               activeListId === list.id
                 ? 'border-primary bg-primary text-primary-foreground shadow-xs'
                 : 'border-border bg-card text-muted-foreground hover:text-foreground',
@@ -82,7 +82,7 @@ function ListChipsBar({ onOpenLists }: { onOpenLists: () => void }) {
         <button
           type="button"
           onClick={() => setShowQuickCreate((v) => !v)}
-          className="flex h-9 shrink-0 items-center gap-1 rounded-full border border-dashed border-border bg-card px-3 text-xs font-bold text-muted-foreground hover:border-primary/40 hover:text-primary"
+          className="flex h-11 shrink-0 items-center gap-1 rounded-full border border-dashed border-border bg-card px-3 text-xs font-bold text-muted-foreground hover:border-primary/40 hover:text-primary"
         >
           <Plus className="h-3.5 w-3.5" />
           جديدة

@@ -25,6 +25,8 @@ type DirectUploadIntent = {
 };
 
 const MAX_IMAGES = 10;
+// Server caps differ per purpose (requests.validation.ts: attachedImages max 5).
+const MAX_IMAGES_BY_PURPOSE: Partial<Record<DirectImagePurpose, number>> = { requests: 5 };
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 const MAX_TOTAL_IMAGE_BYTES = 20 * 1024 * 1024;
 const MAX_CONCURRENCY = 2;
@@ -36,10 +38,11 @@ function unwrap<T>(response: Envelope<T>, fallback: string): T {
   return response.data;
 }
 
-async function validateAssets(assets: MobileImageAsset[]): Promise<number> {
+async function validateAssets(assets: MobileImageAsset[], purpose: DirectImagePurpose): Promise<number> {
   let totalBytes = 0;
-  if (assets.length < 1 || assets.length > MAX_IMAGES) {
-    throw new Error(`يمكن رفع من صورة واحدة إلى ${MAX_IMAGES} صور.`);
+  const maxImages = MAX_IMAGES_BY_PURPOSE[purpose] ?? MAX_IMAGES;
+  if (assets.length < 1 || assets.length > maxImages) {
+    throw new Error(`يمكن رفع من صورة واحدة إلى ${maxImages} صور.`);
   }
   for (const asset of assets) {
     const mimeType = asset.mimeType || 'image/jpeg';
@@ -148,7 +151,7 @@ export async function uploadMobileImagesDirect(
   externalSignal?: AbortSignal,
 ): Promise<string[]> {
   if (!assets.length) return [];
-  const totalBytes = await validateAssets(assets);
+  const totalBytes = await validateAssets(assets, purpose);
   const tier = getMobileNetworkTier();
   const concurrency = tier === 'fast' || tier === 'normal' ? Math.min(MAX_CONCURRENCY, assets.length) : 1;
   const timeoutMs = getAdaptiveMobileTimeoutMs(true, totalBytes);

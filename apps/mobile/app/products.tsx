@@ -7,7 +7,7 @@ import { AppFlashList } from '@/components/ui/AppFlashList';
 import { ListGapMd } from '@/components/ui/ListSeparator';
 import { memo, useCallback, useEffect, useMemo, useState } from 'react';
 import { ScreenFrame } from '@/components/ui/ScreenFrame';
-import { router, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { pushOnce } from '@/lib/navigation';
 import { useAuthSession, useAuthUser } from '@/features/auth/AuthContext';
 import { usePaginatedList } from '@/hooks/usePaginatedList';
@@ -182,7 +182,7 @@ export default function ProductsScreen() {
         ListHeaderComponent={
           <View style={styles.listHeader}>
             <Text style={styles.subtitle}>{subtitle}</Text>
-            {user && hasStore === true ? <PrimaryButton label="+ إضافة منتج" onPress={() => router.push('/product-editor')} /> : null}
+            {user && hasStore === true ? <PrimaryButton label="+ إضافة منتج" onPress={() => pushOnce('/product-editor')} /> : null}
             <SearchBar
               value={query}
               onChangeText={setQuery}
@@ -192,8 +192,8 @@ export default function ProductsScreen() {
               accessibilityLabel="ابحث عن منتج"
             />
             <View style={styles.actions}>
-              <SecondaryButton label="المتاجر" onPress={() => router.push('/stores')} />
-              {storeId ? <SecondaryButton label="العودة للمتجر" onPress={() => router.push({ pathname: '/stores/[id]', params: { id: storeId } })} /> : null}
+              <SecondaryButton label="المتاجر" onPress={() => pushOnce('/stores')} />
+              {storeId ? <SecondaryButton label="العودة للمتجر" onPress={() => pushOnce({ pathname: '/stores/[id]', params: { id: storeId } })} /> : null}
             </View>
             {!storeId ? (
               <SecondaryButton
@@ -255,7 +255,7 @@ export default function ProductsScreen() {
           list.items.length > 0 ? (
             <View style={styles.listFooter}>
               {list.loadMoreError ? <ErrorState title="تعذر تحميل المزيد" description={list.loadMoreError} onAction={() => void list.retry()} /> : null}
-              {list.hasNextPage ? <PrimaryButton label={list.loadingMore ? 'جارٍ التحميل…' : list.loadMoreError ? 'إعادة المحاولة' : 'تحميل المزيد'} onPress={() => void (list.loadMoreError ? list.retry() : list.loadMore())} busy={list.loadingMore} variant="secondary" /> : null}
+              {list.hasNextPage && !list.loadMoreError ? <PrimaryButton label={list.loadingMore ? 'جارٍ التحميل…' : 'تحميل المزيد'} onPress={() => void list.loadMore()} busy={list.loadingMore} variant="secondary" /> : null}
             </View>
           ) : undefined
         }

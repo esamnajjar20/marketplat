@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatDate, formatMoney, formatNumber } from '../formatters';
+import { formatDate, formatMoney, formatNumber, roundToCents } from '../formatters';
 
 describe('formatDate market timezone', () => {
   it('formats appointment instants in Asia/Gaza, regardless of device timezone', () => {
@@ -23,5 +23,13 @@ describe('shared number and currency formatting', () => {
     expect(formatMoney(null)).toBe('غير متاح');
     expect(formatMoney(12345.5, 'ILS')).toBe('12,345.50 ₪');
     expect(formatMoney(5, 'USD')).toBe('5.00 $');
+  });
+});
+
+describe('roundToCents', () => {
+  it('removes float noise from money arithmetic', () => {
+    expect(roundToCents(0.3 - 0.1)).toBe(0.2);
+    expect(roundToCents(1.006)).toBe(1.01);
+    expect(roundToCents(7)).toBe(7);
   });
 });
