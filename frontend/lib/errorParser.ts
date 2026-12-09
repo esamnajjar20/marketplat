@@ -259,12 +259,23 @@ export function parseApiError(error: unknown): ParsedError {
       case 422:
         return { message: codeMsg ?? (code ? 'تحقق من صحة البيانات المدخلة' : backendMsg ?? 'تحقق من صحة البيانات المدخلة'), statusCode: 422, code, requestId, meta };
       case 429: {
-        if (codeMsg) return { message: codeMsg, statusCode: 429, code, requestId, meta, retryAfterSeconds: parsedRetryAfterSeconds };
+        if (codeMsg) {
+          const waitSuffix =
+            parsedRetryAfterSeconds !== undefined && parsedRetryAfterSeconds > 0
+              ? parsedRetryAfterSeconds < 60
+                ? ` (حاول بعد ${Math.ceil(parsedRetryAfterSeconds)} ثانية)`
+                : ` (حاول بعد ${Math.ceil(parsedRetryAfterSeconds / 60)} دقيقة)`
+              : '';
+          return { message: `${codeMsg}${waitSuffix}`, statusCode: 429, code, requestId, meta, retryAfterSeconds: parsedRetryAfterSeconds };
+        }
         const retryAfter = headers[RETRY_AFTER_HEADER];
         const parsed      = retryAfter ? Number(retryAfter) : NaN;
         const minutes    = Number.isFinite(parsed) ? Math.ceil(parsed / 60) : 15;
+        const waitText   = Number.isFinite(parsed) && parsed > 0 && parsed < 60
+          ? `${Math.ceil(parsed)} ثانية`
+          : `${minutes} دقيقة`;
         return {
-          message:    `طلبات كثيرة جداً، يرجى المحاولة بعد ${minutes} دقيقة`,
+          message:    `طلبات كثيرة جداً، يرجى المحاولة بعد ${waitText}`,
           statusCode: 429,
           code,
           requestId,

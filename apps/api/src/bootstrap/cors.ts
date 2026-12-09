@@ -59,5 +59,5 @@ export const corsMiddleware = cors({
   credentials: true,
   methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
   allowedHeaders: CORS_ALLOWED_HEADERS,
-  exposedHeaders: ['X-Request-Id', 'X-Cache'],
+  exposedHeaders: ['X-Request-Id', 'X-Cache', 'Retry-After'],
 });
