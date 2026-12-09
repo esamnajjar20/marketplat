@@ -1,0 +1,19 @@
+{
+  "name": "@marketplat/cf-hot-api",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Additive Cloudflare Worker serving hot public read endpoints through Hyperdrive, with automatic fallback to the Express API",
+  "engines": { "node": ">=22.18 <25" },
+  "scripts": {
+    "type-check": "tsc --noEmit -p tsconfig.json",
+    "test": "node --experimental-strip-types --test src/*.test.mts",
+    "check": "npm run type-check && npm test"
+  },
+  "dependencies": { "pg": "^8.16.3" },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^4.20251201.0",
+    "@types/pg": "^8.15.5",
+    "typescript": "^5.9.3"
+  }
+}
