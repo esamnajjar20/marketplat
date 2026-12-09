@@ -532,3 +532,9 @@ Per agent C, browser, 0 writes: /requests and /services load-more error alert pl
 - [unit] src/features/settings => INTERACTION_TESTED: كما في الدفعة 1 + fix-c1-2 مؤكد بصريا (y=649)
 - [unit] src/features/sharing => INTERACTION_TESTED: /shared#d=: حمولة صالحة تعرض المحتوى مع تحذير "غير موثّق" بارز؛ حمولة غير صالحة وأخرى تالفة تظهر "تعذر قراءة بيانات المشاركة"؛ 0 writes
 - [unit] src/features/stories => FIXED: fix-c1-1 مؤكد بصريا (قبل/بعد md5 مختلفان)
+
+## Batch 87: features agent C batch 3, closing (no code change)
+Per agent C, browser, 0 writes: service-reviews shows stars and Arabic dates correctly; service-images management renders, writes blocked by fence; stories/[id] viewer renders RTL with counter and share, view POST blocked by fence. Unconfirmed: the Previous button shows with a single story (index 0), may be intended. Harness note: mock service-listings/svc-1 needs /tmp/imgs.txt. Not re-run by me.
+- [unit] service-reviews?sellerProfileId => INTERACTION_TESTED: تقييمات تظهر بنجوم وتواريخ عربية صحيحة؛ 0 writes
+- [unit] service-images?id=svc-1 => INTERACTION_TESTED: إدارة صور: ترتيب/حذف/إضافة تظهر؛ الكتابات محجوبة؛ 0 writes (احتاج /tmp/imgs.txt الذي كان مفقودا في بيئتي)
+- [unit] stories/[id] viewer => INTERACTION_TESTED: العارض يعرض القصة النصية RTL مع العداد والمشاركة؛ تسجيل المشاهدة POST حُجب عند السياج كتابة متوقعة؛ ملاحظة غير مؤكدة: زر "السابق" يظهر مع قصة واحدة فقط
