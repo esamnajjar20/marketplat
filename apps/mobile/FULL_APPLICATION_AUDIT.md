@@ -131,25 +131,25 @@ Dynamic-route screens with real-data first-viewport shots taken but not otherwis
 | `src/components/ActionSheet.tsx` | 2 | CODE_INSPECTED |
 | `src/components/AppImage.tsx` | 42 | CODE_INSPECTED |
 | `src/components/BottomNavigation.tsx` | 2 | VISUALLY_INSPECTED |
-| `src/components/CategoryIcon.tsx` | 2 | NOT_STARTED |
+| `src/components/CategoryIcon.tsx` | 2 | CODE_INSPECTED |
 | `src/components/ConfirmHost.tsx` | 1 | CODE_INSPECTED |
 | `src/components/DeferredMount.tsx` | 1 | CODE_INSPECTED |
 | `src/components/Icons.tsx` | 50 | NOT_STARTED |
 | `src/components/MarketCards.tsx` | 6 | NOT_STARTED |
 | `src/components/MobileDrawer.tsx` | 3 | INTERACTION_TESTED |
-| `src/components/MobileUI.tsx` | 0 | NOT_STARTED |
+| `src/components/MobileUI.tsx` | 0 | CODE_INSPECTED |
 | `src/components/OfflineCacheNotice.tsx` | 1 | CODE_INSPECTED |
 | `src/components/ToastHost.tsx` | 1 | VISUALLY_INSPECTED |
 | `src/components/navigation/WorkspaceTabs.tsx` | 1 | VISUALLY_INSPECTED |
-| `src/components/ui/AccountSecuritySection.tsx` | 1 | NOT_STARTED |
+| `src/components/ui/AccountSecuritySection.tsx` | 1 | CODE_INSPECTED |
 | `src/components/ui/AppFlashList.tsx` | 37 | NOT_STARTED |
 | `src/components/ui/AppHeader.tsx` | 21 | VISUALLY_INSPECTED |
-| `src/components/ui/AppText.tsx` | 135 | NOT_STARTED |
+| `src/components/ui/AppText.tsx` | 135 | CODE_INSPECTED |
 | `src/components/ui/Avatar.tsx` | 15 | VISUALLY_INSPECTED |
-| `src/components/ui/BrandRefreshControl.tsx` | 50 | NOT_STARTED |
+| `src/components/ui/BrandRefreshControl.tsx` | 50 | CODE_INSPECTED |
 | `src/components/ui/Button.tsx` | 104 | VISUALLY_INSPECTED |
 | `src/components/ui/DatePickerField.tsx` | 1 | CODE_INSPECTED |
-| `src/components/ui/DetailScaffold.tsx` | 5 | NOT_STARTED |
+| `src/components/ui/DetailScaffold.tsx` | 5 | CODE_INSPECTED |
 | `src/components/ui/FavoriteButton.tsx` | 3 | NOT_STARTED |
 | `src/components/ui/Feedback.tsx` | 2 | CODE_INSPECTED |
 | `src/components/ui/Field.tsx` | 47 | VISUALLY_INSPECTED |
@@ -158,7 +158,7 @@ Dynamic-route screens with real-data first-viewport shots taken but not otherwis
 | `src/components/ui/ListSeparator.tsx` | 31 | CODE_INSPECTED |
 | `src/components/ui/ListStates.tsx` | 0 | CODE_INSPECTED |
 | `src/components/ui/MediaGallery.tsx` | 5 | CODE_INSPECTED |
-| `src/components/ui/PageList.tsx` | 9 | NOT_STARTED |
+| `src/components/ui/PageList.tsx` | 9 | CODE_INSPECTED |
 | `src/components/ui/PageShell.tsx` | 73 | VISUALLY_INSPECTED |
 | `src/components/ui/ProductAttributeList.tsx` | 1 | CODE_INSPECTED |
 | `src/components/ui/ProductCard.tsx` | 2 | CODE_INSPECTED |
@@ -306,3 +306,7 @@ Code read in full, no defect: AppImage (thumbnail then original then fallback, r
 
 ## Batch 26
 Code read, no confirmed defect: ListStates (retry after a load-more failure calls retry(), which usePaginatedList routes to the failed page/loadMore, not page 1: verified in the hook), StoryAvatar, SaveOfflineButton (native storage, runtime BLOCKED), ProductAttributeList, ListSeparator. Note only: ProductAttributeList prints JSON.stringify for object-valued attributes (raw JSON could reach users if the API ever sends one; none seen). 5 rows CODE_INSPECTED. Remaining components NOT_STARTED: 11.
+
+
+## Batch 27
+Code read, no defect: CategoryIcon (unknown slugs use the fallback icon/tone; real prod categories like clothing/cosmetics/groceries have no dedicated icon, design gap not bug), MobileUI (re-export shim), AccountSecuritySection, BrandRefreshControl, DetailScaffold, PageList, AppText. 7 rows CODE_INSPECTED. Remaining NOT_STARTED components: Icons, MarketCards, AppFlashList (scratch-modified locally, not in PR), FavoriteButton.
