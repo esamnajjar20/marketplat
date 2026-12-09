@@ -36,6 +36,20 @@ export function useCreateSale() {
 }
 
 
+/** Deletes a sale. The server restores stock, records an audit snapshot and recomputes the customer. */
+export function useDeleteSale() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => salesApi.remove(id).then((r) => r.data),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: queryKeys.sales.all() });
+      void invalidateProductBrowseCaches(qc, { includeStock: true, includeStockHistory: true, includeAllDetails: true });
+      void invalidateCustomerCaches(qc);
+      toast.success('تم حذف البيع');
+    },
+  });
+}
+
 export function useAddSalePayment() {
   const queryClient = useQueryClient();
   return useMutation({

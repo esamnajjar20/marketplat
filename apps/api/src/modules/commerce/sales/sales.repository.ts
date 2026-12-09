@@ -9,7 +9,7 @@ const saleInclude = {
   payments: { orderBy: { paidAt: 'asc' as const } },
   returns: { orderBy: { createdAt: 'asc' as const } },
   installments: { orderBy: { installmentNo: 'asc' as const } },
-  store: { select: { id: true, name: true, slug: true, logoUrl: true } },
+  store: { select: { id: true, name: true, slug: true, logoUrl: true, phone: true } },
 };
 
 export const salesRepository = {
