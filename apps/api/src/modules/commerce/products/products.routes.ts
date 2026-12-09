@@ -36,6 +36,8 @@ productsRouter.get(
 productsRouter.get('/stock/summary', authenticate, CACHE.NONE, productsStockController.getSummary);
 productsRouter.get('/stock/history', authenticate, CACHE.NONE, productsStockController.getHistory);
 productsRouter.get('/stale', authenticate, CACHE.NONE, productsBulkController.staleProducts);
+// Owner-only read that still carries private fields (costPrice). Never cached.
+productsRouter.get('/:id/owner', authenticate, CACHE.NONE, productsController.getMyProductById);
 productsRouter.get('/:id', CACHE.STATIC_DETAIL, productsController.getProductById);
 
 // Protected — owner-only, enforced in products.service.ts

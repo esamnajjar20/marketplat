@@ -367,16 +367,47 @@ describe('productsService', () => {
     });
   });
 
+  describe('getMyProductById', () => {
+    it('returns the owner view including costPrice', async () => {
+      (productsRepository.findById as jest.Mock).mockResolvedValue({
+        id: 'product-1',
+        storeId: 'store-1',
+        status: 'ACTIVE',
+        costPrice: '12.50',
+      });
+      (requireStoreAccessForProducts as jest.Mock).mockResolvedValue({ id: 'store-1' });
+
+      await expect(productsService.getMyProductById('user-1', 'product-1')).resolves.toMatchObject({
+        costPrice: '12.50',
+      });
+    });
+
+    it('rejects a product that belongs to another store', async () => {
+      (productsRepository.findById as jest.Mock).mockResolvedValue({
+        id: 'product-1',
+        storeId: 'store-2',
+        status: 'ACTIVE',
+      });
+      (requireStoreAccessForProducts as jest.Mock).mockResolvedValue({ id: 'store-1' });
+
+      await expect(productsService.getMyProductById('user-1', 'product-1')).rejects.toThrow(
+        ForbiddenError
+      );
+    });
+  });
+
   describe('getProductById', () => {
     it('returns the product with effectivePrice and fires a view-count increment', async () => {
       (productsRepository.findPublicDetailById as jest.Mock).mockResolvedValue({
         id: 'product-1',
         status: 'ACTIVE',
+        costPrice: '12.50',
         store: { status: 'ACTIVE', sellerProfile: { suspended: false, user: { isActive: true } } },
         promotions: [],
       });
       (viewsBuffer.increment as jest.Mock).mockResolvedValue(true);
 
+      // costPrice is private: it is in the DB row but must not reach the response.
       const result = await productsService.getProductById('product-1');
 
       expect(result).toEqual({

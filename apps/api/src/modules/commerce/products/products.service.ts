@@ -108,6 +108,16 @@ function sanitizePublicProductPaymentMethods<
   } as T;
 }
 
+/**
+ * costPrice is the seller's private margin input. Public reads (list, detail,
+ * cached copies) must never carry it; owners read it through getMyProductById.
+ */
+function redactPrivateProductFields<T extends object>(product: T): T {
+  if (!('costPrice' in product)) return product;
+  const { costPrice: _costPrice, ...rest } = product as T & { costPrice?: unknown };
+  return rest as T;
+}
+
 function deriveAvailabilityFromStock(
   stock: number | null | undefined,
   fallback: 'IN_STOCK' | 'LIMITED' | 'OUT_OF_STOCK' | undefined
@@ -410,6 +420,19 @@ export const productsService = {
     return { items: products, meta: buildPaginationMeta(total, page, limit) };
   },
 
+  /** Owner/manager read of one product including private fields (costPrice). */
+  getMyProductById: async (userId: string, id: string): Promise<Product> => {
+    const product = await productsRepository.findById(id);
+    if (!product || product.status === 'DELETED') {
+      throw new NotFoundError('Product not found', 'PRODUCT_NOT_FOUND');
+    }
+    const store = await requireStoreAccessForProducts(userId, 'manageProducts', product.storeId);
+    if (product.storeId !== store.id) {
+      throw new ForbiddenError('You do not own this product.', 'NOT_YOUR_PRODUCT');
+    }
+    return product;
+  },
+
   getProducts: async (
     query: GetProductsQuery
   ): Promise<PaginatedResult<ProductWithEffectivePrice<ProductWithStore>>> => {
@@ -429,7 +452,12 @@ export const productsService = {
     });
     // Redact after cache retrieval too, so payloads cached before this fix
     // cannot continue exposing account numbers until the cache naturally expires.
-    return { ...result, items: result.items.map(sanitizePublicProductPaymentMethods) };
+    return {
+      ...result,
+      items: result.items.map(item =>
+        redactPrivateProductFields(sanitizePublicProductPaymentMethods(item))
+      ),
+    };
   },
 
   // FEAT-FAVORITE-POLYMORPHIC PR2: facade for cross-module use
@@ -492,7 +520,9 @@ export const productsService = {
       ...productFields,
       store: { ...storeFields, sellerProfile: publicSellerProfile },
     } as ProductWithStore;
-    return sanitizePublicProductPaymentMethods({ ...publicProduct, effectivePrice });
+    return redactPrivateProductFields(
+      sanitizePublicProductPaymentMethods({ ...publicProduct, effectivePrice })
+    );
   },
 
   updateProduct: async (
