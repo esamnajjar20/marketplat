@@ -14,6 +14,7 @@ import { successResponse } from '../../../shared/types/api-response.types';
 import { requireUser } from '../../../shared/auth/requireUser';
 import { BadRequestError } from '../../../shared/errors/BadRequestError';
 import { resolveDirectImageUploads } from '../../../shared/media/directImageUpload';
+import { viewsBuffer } from '../../../shared/buffers/viewsBuffer';
 import { directImagePublicIdsSchema } from '../../../shared/media/directImageValidation';
 
 export const adsController = {
@@ -91,6 +92,18 @@ export const adsController = {
       const viewerIp = req.ip;
       const ad = await adsService.getAdById(params.id, viewerIp);
       res.status(200).json(successResponse('Ad fetched', ad));
+    } catch (error) {
+      next(error);
+    }
+  },
+
+  // Counts one view (per-IP dedup lives in viewsBuffer). No DB read: unknown ids are
+  // harmless because the flush only updates existing, non-deleted ads.
+  recordView: async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const { params } = adIdSchema.parse({ params: req.params });
+      void viewsBuffer.increment('AD', params.id, req.ip);
+      res.status(204).end();
     } catch (error) {
       next(error);
     }

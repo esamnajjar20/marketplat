@@ -12,8 +12,8 @@
     "FRONTEND_ORIGIN": "https://marketplat.esamnajjar6.workers.dev",
     // Kill switch. Anything other than "true" makes the Worker a pure pass-through.
     "HOT_API_ENABLED": "false",
-    // Comma-separated route ids to serve from the database: categories,categoryBySlug
-    "HOT_API_ROUTES": "categories,categoryBySlug"
+    // Comma-separated route ids to serve from the database: categories,categoryBySlug,adDetail
+    "HOT_API_ROUTES": "categories,categoryBySlug,adDetail"
   },
   // Created with: wrangler hyperdrive create marketplat-hot --connection-string=<from vault, never typed in chat>
   //               --origin-connection-limit=5 --caching-disabled

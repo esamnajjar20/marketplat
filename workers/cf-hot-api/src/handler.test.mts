@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { handle, matchRoute, type Deps, type Queryable } from './handler.ts';
+import { handle, matchRoute, normalizeDecimal, type Deps, type Queryable } from './handler.ts';
 
 const env = {
   UPSTREAM_ORIGIN: 'https://up.example',
@@ -80,4 +80,62 @@ test('slug: hit served, miss forwarded for canonical 404', async () => {
 test('matchRoute rejects bad paths', () => {
   assert.equal(matchRoute('GET', '/api/v1/categories/slug/%E0%A4%A'), null);
   assert.equal(matchRoute('GET', '/api/v1/categories/abc'), null);
+});
+
+const adRow = {
+  id: 'a1', title: 't', description: 'd', price: '10.00', images: ['i'], city: 'c', latitude: '31.500000', longitude: null,
+  condition: null, isNegotiable: false, status: 'ACTIVE', expiresAt: created, expirationNotifiedAt: null, views: 3,
+  viewsAtLastReport: 1, isFeatured: false, isPinned: false, pinnedByAdmin: false, riskScore: 0, flaggedForReview: false,
+  createdAt: created, updatedAt: created, userId: 'u1', categoryId: 'p1', sellerProfileId: 'sp1', storeId: null, offlineOperationId: null,
+  u_id: 'u1', u_name: 'N', u_city: 'c', u_avatar: null, u_active: true, c_id: 'p1', c_name: 'Cars', c_name_ar: 'سيارات',
+  sp_id: 'sp1', sp_verified: true, sp_rating: '4.50', sp_total: 2, sp_suspended: false, sp_owner_active: true,
+  s_id: null, s_name: null, s_slug: null, s_logo: null, s_status: null,
+};
+function mkAd(row: Record<string, unknown> | null) {
+  const calls = { forwarded: [] as string[], after: 0 };
+  const deps: Deps = {
+    async withDb<T>(fn: (db: Queryable) => Promise<T>) {
+      return fn({ async query() { return { rows: row ? [row] : [] }; } });
+    },
+    async forward(r: Request) { calls.forwarded.push(r.method + ' ' + new URL(r.url).pathname); return new Response('express'); },
+    afterResponse() { calls.after++; },
+  };
+  return { deps, calls };
+}
+const adEnv = { ...env, HOT_API_ROUTES: 'adDetail' };
+test('normalizeDecimal matches decimal.js toString', () => {
+  assert.equal(normalizeDecimal('10.00'), '10');
+  assert.equal(normalizeDecimal('4.50'), '4.5');
+  assert.equal(normalizeDecimal('31.500000'), '31.5');
+  assert.equal(normalizeDecimal('100'), '100');
+  assert.equal(normalizeDecimal(null), null);
+});
+test('ad detail: served, shaped like Prisma, view beacon posted via forward', async () => {
+  const { deps, calls } = mkAd(adRow);
+  const res = await handle(get('/api/v1/ads/a1'), adEnv, deps);
+  const body = (await res.json()) as any;
+  assert.equal(body.message, 'Ad fetched');
+  assert.equal(body.data.price, '10');
+  assert.equal(body.data.latitude, '31.5');
+  assert.equal(body.data.sellerProfile.averageRating, '4.5');
+  assert.equal('isActive' in body.data.user, false);
+  assert.equal('suspended' in body.data.sellerProfile, false);
+  assert.equal(body.data.store, null);
+  assert.equal(res.headers.get('cache-control'), 'public, max-age=30, stale-while-revalidate=120');
+  assert.equal(calls.after, 1);
+});
+test('ad detail: every Express error case is forwarded, not served', async () => {
+  for (const row of [null, { ...adRow, status: 'DELETED' }, { ...adRow, sp_suspended: true }, { ...adRow, sp_owner_active: false },
+    { ...adRow, u_active: false }, { ...adRow, storeId: 's1', s_id: null }, { ...adRow, storeId: 's1', s_id: 's1', s_status: 'BLOCKED' }]) {
+    const { deps, calls } = mkAd(row as any);
+    await handle(get('/api/v1/ads/a1'), adEnv, deps);
+    assert.deepEqual(calls.forwarded, ['GET /api/v1/ads/a1']);
+    assert.equal(calls.after, 0);
+  }
+});
+test('ads static routes are not treated as ids', () => {
+  assert.equal(matchRoute('GET', '/api/v1/ads/me'), null);
+  assert.equal(matchRoute('GET', '/api/v1/ads/search'), null);
+  assert.equal(matchRoute('GET', '/api/v1/ads/a1/related'), null);
+  assert.deepEqual(matchRoute('GET', '/api/v1/ads/abc123'), { id: 'adDetail', adId: 'abc123' });
 });
