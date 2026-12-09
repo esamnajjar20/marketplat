@@ -18,9 +18,9 @@ import { signalNavigationStart } from '@/components/shared/NavigationProgress';
  * clears needsProfileCompletion the moment a city is submitted
  * through that same route (see usersService.updateMe's own comment),
  * so no new backend surface was needed for this form specifically.
- * City is required here (unlike ProfileSettingsForm's later edits,
- * and unlike RegisterForm's optional field) since collecting it is
- * this whole page's reason to exist.
+ * City is optional (the owner-approved change): the server clears
+ * needsProfileCompletion once a non-empty name is saved, so "لاحقًا"
+ * saves the name alone and leaves the page.
  */
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
@@ -86,21 +86,24 @@ export function CompleteProfileForm() {
     const next: Errors = {};
     const trimmedName = name.trim();
     if (trimmedName.length < 2) next.name = 'الاسم يجب أن يكون حرفين على الأقل';
-    if (!city) next.city = 'الرجاء اختيار مدينتك';
     setErrors(next);
     return Object.keys(next).length === 0;
   }
 
-  function handleSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    if (!validate()) return;
+  function submit(withCity: boolean) {
+    if (updateProfile.isPending || !validate()) return;
 
     // useUpdateProfile already shows a success/error toast — this
     // form only needs to react to success by leaving the page.
     updateProfile.mutate(
-      { name: name.trim(), city },
+      { name: name.trim(), ...(withCity && city ? { city } : {}) },
       { onSuccess: () => { signalNavigationStart(ROUTES.home); router.replace(ROUTES.home); } }
     );
+  }
+
+  function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    submit(true);
   }
 
   return (
@@ -116,7 +119,7 @@ export function CompleteProfileForm() {
         />
       </FormField>
 
-      <FormField label="المدينة" htmlFor="city" error={fieldError('city')} required>
+      <FormField label="المدينة (اختياري)" htmlFor="city">
         <Select value={city} onValueChange={setCity}>
           <SelectTrigger id="city" className="h-12 rounded-2xl border-[var(--color-border)]">
             <SelectValue placeholder="اختر مدينتك" />
@@ -129,6 +132,9 @@ export function CompleteProfileForm() {
 
       <Button type="submit" className="h-12 w-full rounded-2xl text-card-title font-bold" disabled={updateProfile.isPending} loading={updateProfile.isPending} loadingText="جارٍ الحفظ...">
         متابعة
+      </Button>
+      <Button type="button" variant="outline" className="h-12 w-full rounded-2xl" disabled={updateProfile.isPending} onClick={() => submit(false)}>
+        لاحقًا
       </Button>
     </form>
   );
