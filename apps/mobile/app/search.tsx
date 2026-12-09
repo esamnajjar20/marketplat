@@ -5,7 +5,7 @@ import { AppText as Text } from '@/components/ui/AppText';
 import { AccessiblePressable as Pressable } from '@/components/AccessiblePressable';
 import { AppIcon } from '@/components/Icons';
 import { AppImage } from '@/components/AppImage';
-import { EmptyState, ErrorState, LoadingState } from '@/components/ui';
+import { EmptyState, ErrorState, LoadingState, Notice } from '@/components/ui';
 import { fetchPublicCategories, flattenPublicCategories } from '@/features/categories/categories.api';
 import { fetchProductCategories } from '@/features/commerce/commerce.api';
 import { fetchServiceCategoryOptions } from '@/features/services/services.api';
@@ -243,7 +243,7 @@ export default function SearchScreen() {
   const total = searchList.totalCount;
   const loading = searchList.loading || searchList.refreshing;
   const more = searchList.loadingMore;
-  const error = validationError || searchList.error || searchList.loadMoreError || '';
+  const error = validationError || searchList.error || '';
 
   useEffect(() => {
     let active = true;
@@ -702,6 +702,8 @@ export default function SearchScreen() {
 
   const listFooter =
     !loading && searchList.hasNextPage && items.length > 0 ? (
+      <View style={{ gap: 8 }}>
+      {searchList.loadMoreError ? <Notice>{searchList.loadMoreError}</Notice> : null}
       <Pressable
         accessibilityRole="button"
         accessibilityLabel="تحميل المزيد من نتائج البحث"
@@ -718,6 +720,7 @@ export default function SearchScreen() {
               : 'تحميل المزيد'}
         </Text>
       </Pressable>
+      </View>
     ) : null;
 
   const openResult = useCallback((item: SearchResult) => pushOnce(routeFor(item)), []);
