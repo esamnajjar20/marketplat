@@ -88,7 +88,7 @@ function RootChrome({ children }: { children: ReactNode }) {
         ? 'activity'
         : ['/settings', '/security', '/sessions', '/notifications', '/blocked-users'].some(isWithin)
           ? 'settings'
-          : ['/my-store', '/seller-dashboard', '/my-products', '/product-editor', '/store-collections', '/collections', '/store-promotions', '/store-team', '/store-invites', '/store-hours', '/my-store-analytics'].some(isWithin)
+          : ['/my-store', '/seller-dashboard', '/my-products', '/product-editor', '/store-collections', '/store-promotions', '/store-team', '/store-invites', '/store-hours', '/my-store-analytics'].some(isWithin)
             ? 'store'
             : ['/my-sales', '/customers', '/debts', '/installments', '/sale-create', '/sales', '/sales-costs', '/sales-insights'].some(isWithin)
               ? 'sales'

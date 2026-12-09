@@ -590,3 +590,7 @@ Agent 10 batch from agent 11's code review (9 fixes, 4 files). Per agent: items 
 - storage #26 formatBytes NaN -> 0, #27 pushOnce on four buttons.
 - saved-payments #34 search matches Arabic method label, #32 maskIdentifier: values over 4 chars show only last 2, tiny values fully hidden. Lead note: this masks short non-numeric identifiers (e.g. usernames of 7-16 chars) that were previously shown in clear; chosen as the safer side, owner may prefer otherwise.
 - Not fixed (logged, from review): #4 outbox delete on any 404 (needs behavior decision), #22 storage vs queue counts, #2, #5, #3, #7, #8, #20.
+
+## Batch 99 (lead)
+- `app/_layout.tsx` (patch 18, agent A, central file reviewed by lead): `/collections` removed from the store-space tab-bar prefix list. Only `app/collections/[id].tsx` (public collection) lives under that prefix; management stays under `/store-collections`. Before/after per agent A (web). Not checked: other deep links that might have relied on the prefix (none found in app/).
+- `/store-invites` (patch 19, audit 4): local `inviteRoleLabel`: known roles unchanged, unknown role shows "غير معروف" (lead shortened the agent's "دور غير معروف" to avoid "الدور: دور غير معروف"), empty role stays "عضو". Shared status-labels untouched. Web before/after per agent.
