@@ -670,6 +670,6 @@ C1: recipient name is seeded once (initial state or first time the user is known
 - patch 41 my-store-analytics/commerce.api: formatMoney amounts; AbortSignal passed through (cancel not exercised). "No store" case not done (server 400 without code; Part 2).
 - type-check 0, lint 0 errors/22 warnings.
 
-## Batch 116 (patch 42, categories/[id])
-- "عرض إعلانات التصنيف" now pushes /search with type:'ads' (was type=all, hiding category chips and applying an ads category id to other types). Verified by playwright-route per agent, 0 writes. type-check 0, lint 0 errors.
+## Batch 116 (patch 42, categories/[id]) - NO CODE CHANGE
+- Patch 42 did not apply: the same fix (type:'ads' on the search push) is already in the tree from patch 32 (batch 111, pushOnce with categoryId + type:'ads'). Nothing applied; the agent's before/after shots are against an older head. Playwright-route proof per agent.
 - Documented, unfixed: depth-3 categories unreachable (flattenPublicCategories flattens 2 levels; mock-only), /product-categories flat list with English subtitle, duplicated category name in PageShell and SectionHeader.
