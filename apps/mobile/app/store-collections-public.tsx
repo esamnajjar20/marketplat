@@ -13,6 +13,16 @@ import { useAsyncResource } from '@/hooks/useAsyncResource';
 import { AppFlashList } from '@/components/ui/AppFlashList';
 import { ListGapMd } from '@/components/ui/ListSeparator';
 
+/** عدّاد المنتجات بصيغة عربية صحيحة: 0/1/2/3-10/11+. */
+function productsCountLabel(n: number | null | undefined): string {
+  const count = typeof n === 'number' && Number.isFinite(n) && n > 0 ? Math.floor(n) : 0;
+  if (count === 0) return 'لا منتجات';
+  if (count === 1) return 'منتج واحد';
+  if (count === 2) return 'منتجان';
+  if (count <= 10) return `${count} منتجات`;
+  return `${count} منتج`;
+}
+
 export default function PublicStoreCollectionsScreen() {
 
   const p = useLocalSearchParams<{ storeId?: string | string[] }>();
@@ -40,8 +50,8 @@ export default function PublicStoreCollectionsScreen() {
           <Pressable accessibilityRole="button" onPress={() => pushOnce({ pathname: '/collections/[id]', params: { id: item.id } })}>
             <SectionCard>
               {item.imageUrl ? <AppImage variant="list" uri={item.imageUrl} style={{ width: '100%', height: 140, borderRadius: radius.control }} resizeMode="cover" fallback={null} /> : null}
-              <Text tone="ink" strong size={17}>{item.name}</Text>
-              <Text tone="muted">{item.description || 'مجموعة منتجات'} · {item._count?.products ?? 0} منتج</Text>
+              <Text tone="ink" strong size={17}>{item.name || 'مجموعة بلا اسم'}</Text>
+              <Text tone="muted">{item.description || 'مجموعة منتجات'} · {productsCountLabel(item._count?.products)}</Text>
               <Text tone="brand" strong>عرض المنتجات ←</Text>
             </SectionCard>
           </Pressable>

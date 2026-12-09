@@ -92,7 +92,7 @@ export default function StoreInvitesScreen() {
               {error ? <Notice>{error}</Notice> : null}
             </View>
           }
-          ListEmptyComponent={!loading ? <Notice tone="muted">لا توجد دعوات معلقة لحسابك.</Notice> : undefined}
+          ListEmptyComponent={!loading ? (error ? <PrimaryButton label="إعادة المحاولة" variant="secondary" onPress={() => void reload()} /> : <Notice tone="muted">لا توجد دعوات معلقة لحسابك.</Notice>) : undefined}
           renderItem={({ item }) => (
             <SectionCard>
               <Text tone="ink" strong size={16}>
@@ -101,8 +101,8 @@ export default function StoreInvitesScreen() {
               <Text tone="muted">
                 الداعي: {item.invitedBy?.name || 'صاحب المتجر'} · الدور: {roleLabel(item.role)}
               </Text>
-              {item.invitedAt ? <Text tone="muted" size={12}>وصلت {formatRelativeTime(item.invitedAt)}</Text> : null}
-              <PrimaryButton label="قبول الدعوة" busy={busyId === item.id} onPress={() => void accept(item)} /><PrimaryButton label="رفض الدعوة" variant="secondary" disabled={!!busyId} onPress={() => decline(item)} />
+              {item.invitedAt && Number.isFinite(Date.parse(item.invitedAt)) ? <Text tone="muted" size={12}>وصلت {formatRelativeTime(item.invitedAt)}</Text> : null}
+              <PrimaryButton label="قبول الدعوة" busy={busyId === item.id} onPress={() => void accept(item)} /><PrimaryButton label="رفض الدعوة" variant="secondary" disabled={!!busyId || !item.store?.id} onPress={() => decline(item)} />
             </SectionCard>
           )}
           ItemSeparatorComponent={InviteSeparator}
