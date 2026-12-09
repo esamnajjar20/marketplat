@@ -468,3 +468,6 @@ Agent 2 noted the action-error block showed a "retry" button that only cleared t
 ## Batch 72: profile/[id] partial code read, no change (new branch audit/full-application-audit-2 after #496 was merged)
 
 ## Batch 73: agent 3 batch 14 (service-provider-profile code read). Agent 3 slice done except blocked screens messages/[id], saved-offline, saved-payments, storage (he will retry with mocks).
+
+## Batch 74: agent 3 batch 15 (4 BLOCKED screens retried on web with mocks, 0 writes)
+messages/[id], saved-offline, saved-payments, storage stay BLOCKED. They open on web but cannot work: native SQLite/SecureStore stubs throw, no emulator. Seen by lead (two shots): saved-offline and storage show the "secure local storage is not available on web" error, as expected in this environment. No list, send or real data seen on any of the four. Candidate (unconfirmed, lead eyeballing only): on saved-offline the header title "المحتوى المحفوظ دون اتصال" is cut with an ellipsis next to the "تحديث" header action; not checked on a device.
