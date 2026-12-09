@@ -2,6 +2,7 @@ import * as SQLite from 'expo-sqlite';
 import { ApiError, apiRequest } from '@/api/client';
 import { openEncryptedDatabaseAsync } from '@/storage/encrypted-database';
 import { uploadRequestImages, type RequestImageUpload } from '@/features/requests/requests.api';
+import { dropUploadedImagesOnIntentError, forgetUploadedImages } from '@/features/media/upload-once';
 import { mobileOutboxLeaseDurationMs, startMobileOutboxLeaseHeartbeat } from './lease-heartbeat';
 
 type RequestPayload = { type: 'SERVICE' | 'PRODUCT' | 'RENTAL'; categoryId: string; title: string; description: string; city?: string; budgetMin?: number; budgetMax?: number; expiresInDays?: number; attachedImages?: string[]; directImagePublicIds?: string[]; images?: RequestImageUpload[] };
@@ -134,18 +135,19 @@ export async function syncNextMarketplaceRequest(input: { isOnline: boolean; tok
       delete requestBody.images;
       delete requestBody.directImagePublicIds;
       if (prepared.images?.length && !prepared.attachedImages?.length) {
-        // Intent IDs expire and are single-use. Keep the original local files
-        // in SQLite and upload a fresh batch on each retry. If the previous
-        // create committed but its response was lost, offlineOperationId
-        // returns the already-created request before attempting consumption.
-        requestBody.directImagePublicIds = await uploadRequestImages(prepared.images, input.token, input.csrfToken, leaseHeartbeat.signal);
+        // Intent IDs expire (50 min) and are single-use. The original local files stay in SQLite.
+        // Retries within 40 minutes reuse the first upload (same operation id, so the server returns
+        // the already-created request on replay); older or rejected ids trigger a fresh upload.
+        requestBody.directImagePublicIds = await uploadRequestImages(prepared.images, input.token, input.csrfToken, leaseHeartbeat.signal, head.id);
       }
       const response = await apiRequest<{ success: boolean; message?: string; data?: unknown }>('/api/v1/requests', { method: 'POST', token: input.token, headers: { 'X-Offline-Op-Id': head.id, ...(input.csrfToken ? { 'X-CSRF-Token': input.csrfToken } : {}) }, body: JSON.stringify(requestBody), signal: leaseHeartbeat.signal });
       if (!response || response.success !== true || response.data === undefined) throw new Error(response?.message || 'لم يؤكد الخادم إنشاء الطلب.');
+      forgetUploadedImages(`requests:${head.id}`);
       if (leaseHeartbeat.isLost()) return 'retry-scheduled' as const;
         await db.runAsync('DELETE FROM request_create_outbox WHERE id=? AND owner_id=? AND state=\'processing\' AND lease_owner=?', head.id, input.ownerId, leaseOwner);
       return 'synced' as const;
     } catch (error) {
+      dropUploadedImagesOnIntentError(`requests:${head.id}`, error);
       // Permanent server rejection — discard so the FIFO queue doesn't stall forever.
       if (error instanceof ApiError && error.status && [400, 404, 422].includes(error.status)) {
         if (leaseHeartbeat.isLost()) return 'retry-scheduled' as const;

@@ -13,6 +13,7 @@ import { useAuthSession, useAuthUser } from '@/features/auth/AuthContext';
 import { ApiError } from '@/api/client';
 import { createMobileOperationId } from '@/lib/operation-id';
 import { normalizeNumericInput } from '@/lib/normalize-numeric-input';
+import { forgetUploadedImages } from '@/features/media/upload-once';
 import { createMarketplaceRequest, fetchRequestCategories, uploadRequestImages, type RequestImageUpload } from '@/features/requests/requests.api';
 import { enqueueMarketplaceRequest } from '@/storage/outbox-manager';
 import { persistSelectedAdImage } from '@/storage/persist-ad-image';
@@ -143,7 +144,7 @@ export default function RequestCreateScreen() {
       let directImagePublicIds: string[] = [];
       if (images.length) {
         try {
-          directImagePublicIds = await uploadRequestImages(images, accessToken, csrfToken);
+          directImagePublicIds = await uploadRequestImages(images, accessToken, csrfToken, undefined, operationIdRef.current);
         } catch (uploadError) {
           // فشل الشبكة أثناء رفع الصور يُعامل مثل فشل الإنشاء: حفظ للمزامنة بدل ضياع الطلب.
           if (uploadError instanceof ApiError && uploadError.status == null) {
@@ -157,6 +158,7 @@ export default function RequestCreateScreen() {
       }
       try {
         const item = await createMarketplaceRequest({ ...payload, ...(directImagePublicIds.length ? { directImagePublicIds } : {}) }, accessToken, csrfToken, operationIdRef.current);
+        forgetUploadedImages(`requests:${operationIdRef.current}`);
         await clearEntityFormDraft(String(user.id), 'request-form', 'new').catch(() => undefined);
         router.replace({ pathname: '/requests/[id]', params: { id: item.id } });
       } catch (e) {
@@ -165,7 +167,10 @@ export default function RequestCreateScreen() {
             showToast('حُفظ الطلب للمزامنة', 'انقطع الاتصال قبل تأكيد الخادم. حُفظت العملية بالمعرّف نفسه لتجنب التكرار.', 'warning', { label: 'عرض العمليات', onPress: () => router.replace('/offline-queue') });
           }
         } else {
-          if (e instanceof ApiError && e.status != null && e.status < 500 && e.status !== 408 && e.status !== 429) operationIdRef.current = createMobileOperationId('mobile-request');
+          if (e instanceof ApiError && e.status != null && e.status < 500 && e.status !== 408 && e.status !== 429) {
+            forgetUploadedImages(`requests:${operationIdRef.current}`);
+            operationIdRef.current = createMobileOperationId('mobile-request');
+          }
           throw e;
         }
       }

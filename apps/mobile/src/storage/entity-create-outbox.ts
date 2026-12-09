@@ -1,6 +1,7 @@
 import * as SQLite from 'expo-sqlite';
 import { ApiError, apiRequest } from '@/api/client';
 import { uploadMobileImagesDirect, type MobileImageAsset } from '@/features/media/direct-upload.api';
+import { dropUploadedImagesOnIntentError, forgetUploadedImages, uploadImagesOnce } from '@/features/media/upload-once';
 import { mobileOutboxLeaseDurationMs, startMobileOutboxLeaseHeartbeat } from './lease-heartbeat';
 import { openEncryptedDatabaseAsync } from '@/storage/encrypted-database';
 
@@ -422,6 +423,7 @@ export async function syncNextOfflineCreate(input: {
     if (claimed.changes !== 1) return 'nothing-due';
     const leaseHeartbeat = startMobileOutboxLeaseHeartbeat(db, 'entity_create_outbox', head.id, input.ownerId, leaseOwner);
 
+    let uploadKey: string | undefined;
     try {
       const parsed: unknown = JSON.parse(head.payload_json);
       validate(head.operation, parsed);
@@ -447,13 +449,15 @@ export async function syncNextOfflineCreate(input: {
           };
         });
         const purpose = head.operation === 'create-product' ? 'products' : 'service-listings';
-        createPayload.directImagePublicIds = await uploadMobileImagesDirect(
+        uploadKey = `${purpose}:${head.id}`;
+        const uploadToken = input.token;
+        createPayload.directImagePublicIds = await uploadImagesOnce(uploadKey, assets, () => uploadMobileImagesDirect(
           assets,
           purpose,
-          input.token,
+          uploadToken,
           input.csrfToken,
           leaseHeartbeat.signal,
-        );
+        ));
       }
 
       const response = await apiRequest<{ success: boolean; message?: string; data?: unknown }>(
@@ -470,6 +474,7 @@ export async function syncNextOfflineCreate(input: {
       if (!response || response.success !== true || response.data === undefined) {
         throw new Error(response?.message || 'لم يؤكد الخادم إنشاء السجل.');
       }
+      forgetUploadedImages(uploadKey);
 
       if (leaseHeartbeat.isLost()) return 'retry-scheduled';
       await db.runAsync(
@@ -480,6 +485,7 @@ export async function syncNextOfflineCreate(input: {
       );
       return 'synced';
     } catch (error) {
+      dropUploadedImagesOnIntentError(uploadKey, error);
       if (leaseHeartbeat.isLost()) return 'retry-scheduled';
       const apiStatus = error instanceof ApiError ? error.status : undefined;
       const responseStatus = error && typeof error === 'object' && 'status' in error &&
