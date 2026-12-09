@@ -109,12 +109,15 @@ export const salesInsightsService = {
     for (const item of items) {
       const key = item.productId ?? item.title;
       const row = productMap.get(key) ?? { title: item.title, revenue: 0, cost: 0, quantity: 0 };
-      row.revenue += Number(item.lineTotal);
-      row.cost +=
-        item.costPrice == null
-          ? 0
-          : Number(item.costPrice) * Math.max(item.quantity - item.returnedQuantity, 0);
-      row.quantity += Math.max(item.quantity - item.returnedQuantity, 0);
+      const netQuantity = Math.max(item.quantity - item.returnedQuantity, 0);
+      // Prorate the line total by net (non-returned) units, matching the
+      // dashboard top-products query in salesRepository, which is presented as
+      // net revenue. Using the gross lineTotal here overstated revenue, profit
+      // and margin for any product with returns.
+      row.revenue +=
+        item.quantity > 0 ? (Number(item.lineTotal) * netQuantity) / item.quantity : 0;
+      row.cost += item.costPrice == null ? 0 : Number(item.costPrice) * netQuantity;
+      row.quantity += netQuantity;
       productMap.set(key, row);
     }
     const products = [...productMap.values()]

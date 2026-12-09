@@ -40,7 +40,7 @@ describe('SalesSummary', () => {
     render(<SalesSummary summary={{ totalRevenue: 500, totalPaid: 300, totalDue: 200, netProfit: 100 } as any} />);
     expect(screen.getByText('مبيعات الشهر')).toBeInTheDocument();
     expect(screen.getByText('المدفوع')).toBeInTheDocument();
-    expect(screen.getByText('الديون')).toBeInTheDocument();
+    expect(screen.getByText('ديون الشهر')).toBeInTheDocument();
     expect(screen.getByText('الربح الصافي')).toBeInTheDocument();
   });
 
