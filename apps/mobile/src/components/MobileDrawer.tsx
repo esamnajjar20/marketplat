@@ -23,7 +23,6 @@ import { radius, spacing, typography, type ColorPalette, fontWeights, sizes, fon
 import { useAppTheme } from '@/theme/ThemeProvider';
 import { DRAWER_ITEMS, getVisibleDrawerItems, getRouteAccess, getNavigationCapabilitiesRevision, subscribeNavigationCapabilities, resolveNavigationCapabilities, mergeNavigationCapabilitiesAfterFetch, type DrawerSection, type NavigationCapabilities } from '@/lib/navigation-policy';
 import { toAppHref } from '@/lib/typed-navigation';
-import { confirmAlert } from '@/lib/confirm';
 
 type MobileDrawerContextValue = {
   isDrawerOpen: boolean;
@@ -338,10 +337,7 @@ function MobileDrawerOverlay({
   const handleAuthAction = useCallback(() => {
     onClose();
     if (user) {
-      confirmAlert('تسجيل الخروج', 'هل تريد تسجيل الخروج من حسابك على هذا الجهاز؟', [
-        { text: 'إلغاء', style: 'cancel' },
-        { text: 'تسجيل الخروج', style: 'destructive', onPress: () => { void logout(); } },
-      ]);
+      void logout();
       return;
     }
     router.navigate('/login');

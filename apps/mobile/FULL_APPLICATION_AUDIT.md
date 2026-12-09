@@ -889,3 +889,9 @@ Owner said "اصلح النقاط الخمسة" (via main, 8:07 PM). Point 3 (se
 2) /sessions "log out everywhere": the registered FCM token is read before unregistering; if the server call fails, this device's push registration is restored (new native-push.ts helper restoreAndroidPushRegistration: re-sends the token and saves the local opt-in) and the error is shown as before. Order kept (unregister needs the still-valid access token). Android-only: BLOCKED to verify on web (Platform check returns early); CODE_INSPECTED + type-check only.
 5) app/_layout.tsx private-route guard: when signed out on /delete-account it goes to a clean /login (no redirect param), so logging in after deleting an account no longer returns to the delete page. Narrow: only that path.
 - type-check 0, lint 0 errors/22 warnings. Web before/after for 1 and 5 requested from agent 12.
+
+## Batch 145 (correction of batch 144 point 1, per agent 12 on eb616312)
+- Point 5 PASS on web: after account deletion the app lands on /login with no redirect param.
+- Point 1 corrected: the drawer already reaches AuthContext.logout, which shows its own confirmation (keep / delete local data options). My added drawer confirm made two stacked dialogs with the same title. Removed; the drawer calls logout() directly (one dialog). The earlier note "logout from the drawer has no confirmation" (agent 13 code read) was wrong: it had a confirmation, in AuthContext. Review error acknowledged.
+- Point 2 (FCM restore on logout-all failure) stays: Android-only, CODE_INSPECTED, unverified at runtime.
+- type-check 0, lint 0 errors/22 warnings.
