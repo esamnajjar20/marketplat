@@ -2754,8 +2754,77 @@ async function processUpstream(upstream: Response | null, ms: number, { canon, c
   };
 }
 
+/* ───────── optional hot-API origin (Cloudflare Hyperdrive) ─────────
+ * Off unless HOT_API_ENABLED === "true" AND the HOT_API service binding exists. With the flag off
+ * originLoad behaves exactly as before. When on, a cache MISS for a few anonymous GET routes asks the
+ * marketplat-hot-api Worker first; any failure/decline falls through to the normal Render path. The
+ * gateway keeps ownership of caching, CORS and tag purge, so the response is rebuilt with the same
+ * Cache-Control Express sends for that route. */
+const HOT_API_TIMEOUT_MS = 2500;
+const HOT_AD_DETAIL_RE = /^\/api\/v1\/ads\/([A-Za-z0-9_-]{1,64})$/;
+const HOT_CATEGORY_SLUG_RE = /^\/api\/v1\/categories\/slug\/[^/]+$/;
+const HOT_CACHE_CONTROL_REFERENCE = 'public, max-age=300, stale-while-revalidate=600';
+const HOT_CACHE_CONTROL_AD = 'public, max-age=30, s-maxage=3600, stale-while-revalidate=120';
+
+function hotRoute(canon: CanonicalUrl): { cacheControl: string; adId?: string } | null {
+  if (canon.pairs.length !== 0 || canon.key !== canon.path) return null;
+  if (canon.path === '/api/v1/categories' || HOT_CATEGORY_SLUG_RE.test(canon.path)) return { cacheControl: HOT_CACHE_CONTROL_REFERENCE };
+  const ad = HOT_AD_DETAIL_RE.exec(canon.path);
+  if (ad && ad[1] !== 'me' && ad[1] !== 'search') return { cacheControl: HOT_CACHE_CONTROL_AD, adId: ad[1]! };
+  return null;
+}
+
+async function weakEtag(body: ArrayBuffer): Promise<string> {
+  const digest = new Uint8Array(await crypto.subtle.digest('SHA-1', body));
+  let bin = '';
+  for (const b of digest) bin += String.fromCharCode(b);
+  return `W/"${body.byteLength.toString(16)}-${btoa(bin).slice(0, 27)}"`;
+}
+
+async function tryHotApi(args: OriginLoadArgs): Promise<GatewayRouteResult | null> {
+  const { env, canon, request, ctx } = args;
+  if (env.HOT_API_ENABLED !== 'true' || !env.HOT_API) return null;
+  if (request.headers.has('authorization') || request.headers.has('cookie')) return null;
+  const route = hotRoute(canon);
+  if (!route) return null;
+  const t0 = Date.now();
+  try {
+    const hotCall = env.HOT_API.fetch(new Request(`https://hot-api.internal${canon.key}`, {
+      method: 'GET',
+      headers: { 'x-gateway-internal': '1', accept: 'application/json' },
+    }));
+    const deadline = upstreamHardDeadline(HOT_API_TIMEOUT_MS);
+    const raced = await Promise.race([hotCall.then((res) => ({ res, ms: 0 }) as UpstreamResult), deadline.promise]);
+    deadline.cancel();
+    const res = raced.res;
+    if (!res || res.status !== 200 || res.headers.get('x-hot-api') !== 'hyperdrive') return null;
+    const body = await res.arrayBuffer();
+    const headers = new Headers({
+      'content-type': res.headers.get('content-type') || 'application/json; charset=utf-8',
+      'cache-control': route.cacheControl,
+      vary: 'Origin, Authorization, Cookie, Accept-Encoding',
+      etag: await weakEtag(body),
+    });
+    if (route.adId && ctx) {
+      // Same view counting Express does on a GET: a POST to the Express beacon with the client's headers.
+      const adId = route.adId;
+      ctx.waitUntil(
+        fetchBackend(`/api/v1/ads/${adId}/view`, (server) => ({
+          method: 'POST',
+          headers: cleanUpstreamHeaders(request, null, server.url),
+          redirect: 'manual',
+        }), env, false, ctx).catch(() => undefined),
+      );
+    }
+    return { res: new Response(body, { status: 200, headers }), serverId: 'hot-api', attempts: 1, ms: Date.now() - t0, mode: 'hot-api' };
+  } catch {
+    return null;
+  }
+}
+
 async function originLoad(args: OriginLoadArgs): Promise<ResponseDescriptor> {
-  const routed = await fetchBackend(args.canon.key, (server) => {
+  const hot = await tryHotApi(args);
+  const routed = hot ?? await fetchBackend(args.canon.key, (server) => {
     const headers = cleanUpstreamHeaders(args.request, null, server.url);
     // Never forward client validators: we always want a full 200 we can store.
     headers.delete('if-none-match');

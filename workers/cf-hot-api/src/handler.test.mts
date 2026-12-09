@@ -139,3 +139,23 @@ test('ads static routes are not treated as ids', () => {
   assert.equal(matchRoute('GET', '/api/v1/ads/a1/related'), null);
   assert.deepEqual(matchRoute('GET', '/api/v1/ads/abc123'), { id: 'adDetail', adId: 'abc123' });
 });
+
+test('gateway-internal call: served normally, and never forwarded back when not served', async () => {
+  const a = mk();
+  const ok = await handle(get('/api/v1/categories', { 'x-gateway-internal': '1' }), env, a.deps);
+  assert.equal(ok.status, 200);
+  assert.equal(a.calls.forwarded, 0);
+  const b = mk({ fail: true });
+  const declined = await handle(get('/api/v1/categories', { 'x-gateway-internal': '1' }), env, b.deps);
+  assert.equal(declined.status, 503);
+  assert.equal(declined.headers.get('x-hot-api-declined'), '1');
+  assert.equal(b.calls.forwarded, 0);
+  const c = mk();
+  const off = await handle(get('/api/v1/categories', { 'x-gateway-internal': '1' }), { ...env, HOT_API_ENABLED: 'false' }, c.deps);
+  assert.equal(off.status, 503);
+  assert.equal(c.calls.forwarded, 0);
+  const d = mk();
+  const other = await handle(get('/api/v1/ads?page=1', { 'x-gateway-internal': '1' }), env, d.deps);
+  assert.equal(other.status, 503);
+  assert.equal(d.calls.forwarded, 0);
+});
