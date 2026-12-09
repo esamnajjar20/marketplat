@@ -719,3 +719,6 @@ C1: recipient name is seeded once (initial state or first time the user is known
 
 ## Note: /customers (read-only check per agent 7, no patch)
 - PASS basics: manual pagination, 500+retry, add-customer validation + single POST, Arabic digits normalized in forms, pushOnce. Open: search sends raw Arabic digits (depends on Field fix A), action errors shown at list top and not cleared on refresh, no maxLength/email check on customer form, /summary fields (VIP/debtors/idle/spend) unused, added customer may not show under active search. Edit/VIP/block/delete: CODE_INSPECTED only.
+
+## Note: /products and /products/[id] (read-only web check per agent 4, no patch, 0 writes)
+- PASS: sort/filters/pagination/filter-panel grouping/clear, storeId/categoryId, min>max blocked, 404/500+retry, double-tap once, "message store" failure shows message without crash. CODE_INSPECTED only, no fix: report button inside store card (no entry without a store), cosmetic duplicate retry on failed page 2, "star" views icon cosmetic.
