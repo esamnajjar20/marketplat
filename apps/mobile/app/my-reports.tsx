@@ -66,7 +66,7 @@ export default function MyReportsScreen() {
           ListFooterComponent={
             <PaginatedFooter list={list} />
           }
-          onEndReached={() => { void list.loadMore(); }}
+          onEndReached={() => { void list.loadMoreAuto(); }}
           onEndReachedThreshold={0.4}
         />
       )}

@@ -135,7 +135,7 @@ export default function AppointmentsScreen() {
         )}
         ListEmptyComponent={isRestoring ? <LoadingState message="جارٍ استعادة الجلسة…" /> : needsLogin ? undefined : <ListEmpty list={list} loadingMessage="جاري تحميل المواعيد…" errorTitle="تعذر تحميل المواعيد" emptyTitle="لا توجد مواعيد حاليًا" emptyDescription="بعد قبول طلب خدمة، يمكنك ترتيب موعد من تفاصيل الطلب." />}
         renderItem={renderAppointment}
-        onEndReached={() => void list.loadMore()}
+        onEndReached={() => void list.loadMoreAuto()}
         onEndReachedThreshold={0.4}
         ListFooterComponent={<PaginatedFooter list={list} moreLabel="تحميل مواعيد أقدم" />}
       />

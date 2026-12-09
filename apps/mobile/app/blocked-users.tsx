@@ -124,7 +124,7 @@ export default function BlockedUsersScreen() {
             );
           }}
           ItemSeparatorComponent={ListGapMd}
-          onEndReached={() => { void list.loadMore(); }}
+          onEndReached={() => { void list.loadMoreAuto(); }}
           onEndReachedThreshold={0.4}
           ListFooterComponent={list.loadingMore ? <Spinner color={colors.brand} /> : list.loadMoreError ? (
             <View style={{ gap: spacing.sm, paddingVertical: spacing.md }}>

@@ -683,3 +683,7 @@ C1: recipient name is seeded once (initial state or first time the user is known
 - store-collections: unsaved name text preserved on reload (serverNamesRef), loadSeqRef race guard, manage-products refetch after add/remove with honest error on refetch failure, per-button busyKey + synchronous busyRef (3 consecutive taps = one write, per agent). store-collections-public/collections/[id]: failed soft-refresh keeps list + Notice, null/'' price shows "السعر غير متاح" instead of 0.00 (a real 0 stays 0.00), missing id gives explicit message.
 - Not verified: RefreshControl and missing-id path (web limits, code-only). Create idempotency Part 2.
 - type-check 0, lint 0 errors/22 warnings.
+
+## Batch 119 (patch 45, usePaginatedList shared hook)
+- Added loadMoreAuto (ignored after a failed 'more' append until explicit loadMore/retry/refresh/goToPage/key change). loadMore itself unchanged because retry buttons call it directly. onEndReached switched to loadMoreAuto in 11 files (my-requests, my-offers, my-reports, appointments, seller-orders, following-feed, blocked-users, profile followers/following, orders...). Future onEndReached must use loadMoreAuto.
+- Evidence (web, per agent): before 4 requests at first end-reached + 5 per scroll; after 1 request then quiet; explicit retry succeeds. The device 19-requests/10s loop (FlashList) did not reproduce on web; fix is code-level for both. type-check 0, lint 0 errors/22 warnings.

@@ -181,7 +181,7 @@ export default function MyOrdersScreen() {
             </SectionCard>
           );
         }}
-        onEndReached={() => { if (!list.loadMoreError) void list.loadMore(); }}
+        onEndReached={() => { void list.loadMoreAuto(); }}
         onEndReachedThreshold={0.45}
         ListFooterComponent={
           list.loadingMore ? (

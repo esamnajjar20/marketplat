@@ -96,7 +96,7 @@ export default function FollowingFeedScreen() {
               </View>
             ) : list.hasNextPage ? <PrimaryButton label="تحميل المزيد" variant="secondary" onPress={() => void list.loadMore()} /> : undefined
           }
-          onEndReached={() => { void list.loadMore(); }}
+          onEndReached={() => { void list.loadMoreAuto(); }}
           onEndReachedThreshold={0.4}
         />
       )}
