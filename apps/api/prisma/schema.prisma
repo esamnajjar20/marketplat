@@ -2579,7 +2579,7 @@ model SaleRecord {
   costPrice          Decimal?          @db.Decimal(10, 2)
   totalPrice         Decimal           @db.Decimal(10, 2)
   currency           String            @default("ILS")
-  invoiceNumber      String?           @unique
+  invoiceNumber      String?
   invoicePdfUrl      String?
   customerId         String?
   buyerName          String
@@ -2624,7 +2624,7 @@ model SaleRecord {
   @@index([sellerId, entityType])
   @@index([sellerId, paymentStatus])
   @@index([customerId, soldAt])
-  @@index([sellerId, invoiceNumber])
+  @@unique([sellerId, invoiceNumber])
   @@map("sale_records")
 }
 
@@ -2825,6 +2825,18 @@ model SalesStatsCache {
 
 // Concurrency-safe invoice sequence per seller/year. Keeping this separate
 // from SaleRecord avoids max(invoiceNumber)+1 races under concurrent sales.
+// Per-seller/year invoice sequence (replaces the global InvoiceCounter, which
+// is kept only so old data/migrations stay valid). Numbers are unique per seller.
+model SellerInvoiceCounter {
+  sellerId  String
+  year      Int
+  nextValue Int      @default(1)
+  updatedAt DateTime @updatedAt
+
+  @@id([sellerId, year])
+  @@map("seller_invoice_counters")
+}
+
 model InvoiceCounter {
   id        String   @id @default(cuid())
   year      Int      @unique
