@@ -78,6 +78,9 @@ export default function StoreDetailScreen() {
   const [following, setFollowing] = useState<boolean | null>(null);
   const [productsError, setProductsError] = useState<string | null>(null);
   const [followLoading, setFollowLoading] = useState(false);
+  // أقفال متزامنة: نقرتان في نفس الـtick تسبقان إعادة الرسم بـ followLoading/reviewSaving.
+  const followBusyRef = useRef(false);
+  const reviewBusyRef = useRef(false);
   const [reviewPage, setReviewPage] = useState(1);
   const [reviewPages, setReviewPages] = useState(1);
   const [reviewsLoading, setReviewsLoading] = useState(false);
@@ -275,8 +278,9 @@ export default function StoreDetailScreen() {
       router.push('/login');
       return;
     }
-    if (!id || followLoading || following === null)
+    if (!id || followLoading || followBusyRef.current || following === null)
       return;
+    followBusyRef.current = true;
     const old = following;
     setFollowing(!old);
     setFollowLoading(true);
@@ -289,6 +293,7 @@ export default function StoreDetailScreen() {
       showToast('تعذر تحديث المتابعة', e instanceof Error ? e.message : COPY.tryAgain, 'error');
     }
     finally {
+      followBusyRef.current = false;
       setFollowLoading(false);
     }
   };
@@ -298,8 +303,9 @@ export default function StoreDetailScreen() {
       router.push('/login');
       return;
     }
-    if (!id || reviewSaving)
+    if (!id || reviewSaving || reviewBusyRef.current)
       return;
+    reviewBusyRef.current = true;
     setReviewSaving(true);
     try {
       await createStoreReview(id, {
@@ -314,6 +320,7 @@ export default function StoreDetailScreen() {
       showToast('تعذر إرسال التقييم', e instanceof Error ? e.message : 'قد تكون قيّمت هذا المتجر من قبل.', 'error');
     }
     finally {
+      reviewBusyRef.current = false;
       setReviewSaving(false);
     }
   };

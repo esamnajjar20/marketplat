@@ -866,3 +866,6 @@ BLOCKED on web: MediaGallery images, offline view path, invoice share, token ref
 - New defect: /store-promotions, two same-tick clicks on "create offer" = 2 POST /promotions. Fix: submittingRef set synchronously in submit (after the validation returns), released in finally. After: 1 POST. type-check 0, lint 0 errors/22 warnings.
 - /customers INTERACTION_TESTED PASS (load, search q, 500+retry, summary 500+retry, delete: cancel = 0, double-confirm = one DELETE). /store-promotions: list 500+retry, validation messages, cancel offer PASS. Empty search on the mock = BLOCKED (mock limit, not a defect).
 - Still with agent 12: /stores/[id], /service-providers, delete favorite/account/store/member flows.
+
+## Batch 141 (patch 67, /stores/[id] double tap, per agent 12, web, 0 real writes)
+- /stores/[id] INTERACTION_TESTED: 500 for store / collections / ads each with retry, no pageerror. Defects with two same-tick clicks: follow store = 2 POST (button returned to unfollowed), submit review = 2 POST. Fix: followBusyRef and reviewBusyRef (synchronous locks released in finally). After: 1 POST each. type-check 0, lint 0 errors/22 warnings.
