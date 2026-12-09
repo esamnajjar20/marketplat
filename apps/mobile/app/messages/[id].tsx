@@ -165,6 +165,8 @@ export default function ConversationScreen() {
       if (user?.id) void saveCachedChatMessages(user.id, id, page.items);
       if (!hasLoadedOlder.current) setNextCursor(page.nextCursor);
     } catch (error) {
+      // A stale 404 from a conversation we already left must not touch the current one.
+      if (activeConversationId.current !== id) return;
       if (error instanceof ApiError && error.status === 404) {
         if (user?.id) void Promise.all([
           clearCachedChatMessagesForConversation(user.id, id),
@@ -300,6 +302,8 @@ export default function ConversationScreen() {
     if (!body || sending || !accessToken || !id || !user?.id) return;
     setSending(true);
     setDraft('');
+    // The user's own message must scroll into view even if they had scrolled up.
+    userScrolledAway.current = false;
     const operationId = `message:${Date.now()}:${secureRandomToken(8)}`;
     const tempId = `pending-${operationId}`;
     let persisted = false;

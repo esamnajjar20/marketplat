@@ -17,7 +17,10 @@ function maskIdentifier(value: string): string {
         return `•••• ${digits.slice(-4)}`;
     if (value.length > 16)
         return `${'•'.repeat(Math.max(4, value.length - 4))}${value.slice(-4)}`;
-    return value;
+    // Short values: keep only the last two characters visible, or hide them entirely when tiny.
+    if (value.length > 4)
+        return `${'•'.repeat(value.length - 2)}${value.slice(-2)}`;
+    return '•'.repeat(value.length);
 }
 const methods = [{
         value: 'jawwal', label: 'جوال'
@@ -68,7 +71,7 @@ export default function SavedPaymentsScreen() {
     useEffect(() => {
         void refresh();
     }, [refresh]);
-    const filteredPayees = useMemo(() => payees.filter(x => `${x.name} ${x.number} ${x.method}`.toLowerCase().includes(query.trim().toLowerCase())), [payees, query]);
+    const filteredPayees = useMemo(() => payees.filter(x => `${x.name} ${x.number} ${x.method} ${methods.find(m => m.value === x.method)?.label ?? ''}`.toLowerCase().includes(query.trim().toLowerCase())), [payees, query]);
     const filteredCards = useMemo(() => cards.filter(x => `${x.label} ${x.username}`.toLowerCase().includes(query.trim().toLowerCase())), [cards, query]);
     const addPayee = async () => {
         if (!ownerId) {

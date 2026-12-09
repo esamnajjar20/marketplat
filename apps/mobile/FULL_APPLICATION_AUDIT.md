@@ -582,3 +582,11 @@ Gates here: tsc 0, lint 0 errors/22 warnings, no related tests, no test files.
 ## Batch 97 (lead)
 - `/messages` (patch 15, audit 5): archive/unarchive success removes the conversation from the current filter view (logic checked: archive outside archived view and unarchive inside it both remove); `setError(null)` at start of changeFlag so a stale settings error does not outlive a later success. Evidence per agent 5: local mocked 200 on PATCH in browser, nothing reached the server; real server response not exercised. Unfixed code-only notes: (a) filter switch keeps previous rows without skeleton, (b) load error with empty list replaces the whole screen with ErrorState (chips and search disappear), (c) SearchBar icon renders as a stray glyph on web (possible web font artifact), (d) one-off "sign in" state on first cold load (likely mock race).
 - `/my-ads` (patch 16, audit 6): header links "مركز العمليات" and "إضافة" get `minHeight: sizes.touchTarget` (44). Before/after screenshots have identical md5 by design (look unchanged); proof is agent 6's DOM measurement (77x44, 52x44), not re-measured by me; native touch not tested.
+
+## Batch 98 (lead)
+Agent 10 batch from agent 11's code review (9 fixes, 4 files). Per agent: items 1, 2, 6 are CODE_INSPECTED only (SQLite unavailable on web, no before/after possible); web smoke of the four pages loaded with no pageerror and no writes. storage buttons not exercised.
+- messages/[id] #1: stale-404 guard inside catch (`activeConversationId.current !== id`); #6: own sent message resets `userScrolledAway` so it scrolls into view. Code-only.
+- saved-offline #17 in-flight guard per item key (released in finally), #18 soft reload after delete, #19 non-numeric price hidden. Code-only here.
+- storage #26 formatBytes NaN -> 0, #27 pushOnce on four buttons.
+- saved-payments #34 search matches Arabic method label, #32 maskIdentifier: values over 4 chars show only last 2, tiny values fully hidden. Lead note: this masks short non-numeric identifiers (e.g. usernames of 7-16 chars) that were previously shown in clear; chosen as the safer side, owner may prefer otherwise.
+- Not fixed (logged, from review): #4 outbox delete on any 404 (needs behavior decision), #22 storage vs queue counts, #2, #5, #3, #7, #8, #20.

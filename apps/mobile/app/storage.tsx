@@ -7,7 +7,8 @@ import { useCallback, useState , useMemo} from 'react';
 import { StyleSheet, View } from 'react-native';
 import { PageShell, Notice, PrimaryButton, SectionCard, SkeletonList } from '@/components/ui';
 import { confirmAlert } from '@/lib/confirm';
-import { router, useFocusEffect } from 'expo-router';
+import { useFocusEffect } from 'expo-router';
+import { pushOnce } from '@/lib/navigation';
 import { useAuthUser } from '@/features/auth/AuthContext';
 import { clearPublicCache, getPublicCacheStats, type PublicCacheStats } from '@/storage/public-cache';
 import { hasMissingEncryptedDatabaseKey, resetEncryptedDatabaseAfterMissingKey } from '@/storage/encrypted-database';
@@ -19,7 +20,7 @@ import { fontSizes, fontWeights, spacing } from '@/theme/tokens';
 
 type QueueStats = { pending: number; blockedLegacy: number; pendingFavorites: number };
 function formatBytes(bytesValue: number): string {
-  const bytes = Math.max(0, bytesValue); // UTF-8 serialized payload size; excludes SQLite/filesystem overhead.
+  const bytes = Number.isFinite(bytesValue) ? Math.max(0, bytesValue) : 0; // UTF-8 serialized payload size; excludes SQLite/filesystem overhead.
   if (bytes < 1024) return `${bytes} بايت تقريبًا`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} كيلوبايت تقريبًا`;
   return `${(bytes / (1024 * 1024)).toFixed(2)} ميغابايت تقريبًا`;
@@ -133,13 +134,13 @@ export default function StorageScreen() {
         <StatRow label="عمليات الحساب الحالي" value={String(queue.pending)} detail="قد تتضمن إنشاء إعلان أو تعديله أو حذفه." />
         <StatRow label="تغييرات المفضلة المعلقة" value={String(queue.pendingFavorites)} />
         <StatRow label="عمليات قديمة بلا حساب معروف" value={String(queue.blockedLegacy)} detail="لا تُرسل تلقائيًا لحماية بيانات الحسابات." />
-        <PrimaryButton label="إدارة العمليات دون اتصال" onPress={() => router.push('/offline-queue')} />
+        <PrimaryButton label="إدارة العمليات دون اتصال" onPress={() => pushOnce('/offline-queue')} />
       </SectionCard>
       <SectionCard>
         <Text style={styles.sectionTitle}>إدارة البيانات</Text>
-        <PrimaryButton label="المحتوى المحفوظ دون اتصال" variant="secondary" onPress={() => router.push('/saved-offline')} />
-        <PrimaryButton label="عمليات البحث المحفوظة" variant="secondary" onPress={() => router.push('/saved-searches')} />
-        <PrimaryButton label="الإعدادات" variant="secondary" onPress={() => router.push('/settings')} />
+        <PrimaryButton label="المحتوى المحفوظ دون اتصال" variant="secondary" onPress={() => pushOnce('/saved-offline')} />
+        <PrimaryButton label="عمليات البحث المحفوظة" variant="secondary" onPress={() => pushOnce('/saved-searches')} />
+        <PrimaryButton label="الإعدادات" variant="secondary" onPress={() => pushOnce('/settings')} />
       </SectionCard>
     </>}
     <Pressable accessibilityRole="button" onPress={() => void refresh()} style={styles.refresh}><Text style={styles.refreshText}>تحديث معلومات التخزين</Text></Pressable>
