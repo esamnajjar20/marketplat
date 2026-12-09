@@ -6,7 +6,7 @@ import { BrandRefreshControl } from '@/components/ui/BrandRefreshControl';
 import { useLocalSearchParams } from 'expo-router';
 import { pushOnce } from '@/lib/navigation';
 import { fetchPublicCollections, type StoreCollection } from '@/features/commerce/store-management.api';
-import { ErrorState, Notice, PageShell, SectionCard } from '@/components/ui';
+import { ErrorState, Notice, PageShell, PrimaryButton, SectionCard } from '@/components/ui';
 import { spacing, radius } from '@/theme/tokens';
 import { AppImage } from '@/components/AppImage';
 import { useAsyncResource } from '@/hooks/useAsyncResource';
@@ -36,13 +36,14 @@ export default function PublicStoreCollectionsScreen() {
   return (
     <PageShell title="مجموعات المتجر" scroll={false}>
       <AppFlashList refreshControl={<BrandRefreshControl refreshing={refreshing} onRefresh={() => void reload({ soft: true })} />}
-        data={loading || error ? [] : items}
+        data={loading && items.length === 0 ? [] : items}
         keyExtractor={(item) => item.id}
         contentContainerStyle={{ paddingBottom: spacing.x4l }}
         ListHeaderComponent={
           <View style={{ gap: spacing.sm, marginBottom: spacing.sm }}>
             {loading ? <Notice tone="muted">جارٍ تحميل المجموعات…</Notice> : null}
-            {error ? <ErrorState title="تعذر تحميل المجموعات" description={error} onAction={() => void reload()} /> : null}
+            {error && items.length === 0 ? <ErrorState title="تعذر تحميل المجموعات" description={error} onAction={() => void reload()} /> : null}
+            {error && items.length > 0 ? <><Notice>{error}</Notice><PrimaryButton label="إعادة المحاولة" variant="secondary" onPress={() => void reload({ soft: true })} /></> : null}
           </View>
         }
         ListEmptyComponent={!loading && !error ? <Notice tone="muted">لم ينشر المتجر مجموعات منتجات بعد.</Notice> : undefined}

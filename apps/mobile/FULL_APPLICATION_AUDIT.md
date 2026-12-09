@@ -673,3 +673,13 @@ C1: recipient name is seeded once (initial state or first time the user is known
 ## Batch 116 (patch 42, categories/[id]) - NO CODE CHANGE
 - Patch 42 did not apply: the same fix (type:'ads' on the search push) is already in the tree from patch 32 (batch 111, pushOnce with categoryId + type:'ads'). Nothing applied; the agent's before/after shots are against an older head. Playwright-route proof per agent.
 - Documented, unfixed: depth-3 categories unreachable (flattenPublicCategories flattens 2 levels; mock-only), /product-categories flat list with English subtitle, duplicated category name in PageShell and SectionHeader.
+
+## Batch 117 (patch 43, settings)
+- Save/failure messages placed next to the action (save above button, push messages inside device card, top message state removed; top notice kept for load/logout errors). New normalizeTimeInput in settings/preferences.ts (Arabic/Persian digits, full-width colon, spaces, "2200"->"22:00"), applied on each keystroke and when building the PATCH payload (web-verified: "٢٢:٣٠"->22:30, "0800"->08:00). isRestoring guard and pushBusy guard CODE-ONLY; push message placement not visually verified (no web push UI).
+- Note: a separate similar normalizeTimeInput exists in features/hours/weekly-hours.ts (batch 114); duplicate by design, not merged.
+- type-check 0, lint 0 errors/22 warnings.
+
+## Batch 118 (patch 44, collections)
+- store-collections: unsaved name text preserved on reload (serverNamesRef), loadSeqRef race guard, manage-products refetch after add/remove with honest error on refetch failure, per-button busyKey + synchronous busyRef (3 consecutive taps = one write, per agent). store-collections-public/collections/[id]: failed soft-refresh keeps list + Notice, null/'' price shows "السعر غير متاح" instead of 0.00 (a real 0 stays 0.00), missing id gives explicit message.
+- Not verified: RefreshControl and missing-id path (web limits, code-only). Create idempotency Part 2.
+- type-check 0, lint 0 errors/22 warnings.
