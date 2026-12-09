@@ -492,3 +492,9 @@ Feature modules (per agent 2, not in route counts):
 - Code-only: features/account api/destinations/delete-account/saved-searches/social, ads favorites.store/sync/outbox/bridge, appointments slots, auth pending-logout/private-data-cleanup/sessions.api/auth.api, categories, commerce product-pricing. AuthContext (690 lines) and commerce api files not read in full yet.
 
 Note (batch 79, per Esam/main 5:32 PM): the unit test for fix7 (src/features/ads/__tests__/recently-viewed.test.ts, written by features agent A) is deliberately NOT in PR #500. The audit PR carries fixes only; the feature agent keeps the test ready to hand over with the later test batches so it is not lost.
+
+## Batch 80: features agent A batch 2
+- fix7b was a source-only copy of fix7; it does not apply because fix7 (source only) is already in (batch 78). Nothing re-applied.
+- fix8 src/features/ads/useFavorites.ts: toggleFavorite wrote the hook's whole in-memory list over the store, so a favorite added from ad detail while Home stayed mounted could be wiped locally (and stay missing offline). Now uses the serialized updateFavoriteAdId plus a sequence guard. CODE-ONLY: the hook was not exercised (native SQLite unavailable on web, no react test renderer). It is FIXED by code reading only, not verified. Lead read updateFavoriteAdId in favorites.store.ts (serialized read-modify-write queue per account); not run. Unconfirmed side note: updateFavoriteAdId appends a new favorite at the end of the id list, lead did not check whether ordering matters for any screen.
+- Full code reads, no defect found (agent A): AuthContext, ads.api, commerce.api, orders.api. Hardening idea only: ads.api images.filter assumes an array (backend schema is non-null).
+- Test file for fix7 stays aside (ASIDE-recently-viewed.test.ts), deferred to the test batches.

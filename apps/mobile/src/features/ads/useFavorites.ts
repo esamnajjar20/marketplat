@@ -9,7 +9,7 @@ import { useAuthUser } from '@/features/auth/AuthContext';
 import {
   enqueueFavoriteState,
   readFavoriteAdIds,
-  writeFavoriteAdIds,
+  updateFavoriteAdId,
 } from '@/features/ads/favorites.store';
 import { useStableCallback } from '@/hooks/useStableCallback';
 import { logger } from '@/lib/logger';
@@ -20,6 +20,7 @@ export function useFavorites() {
   const [favoriteIds, setFavoriteIds] = useState<string[]>([]);
   const favoriteIdsRef = useRef<string[]>([]);
   const [ready, setReady] = useState(false);
+  const toggleSeq = useRef(0);
 
   useEffect(() => {
     let active = true;
@@ -52,6 +53,7 @@ export function useFavorites() {
   );
 
   const toggleFavorite = useStableCallback(async (id: string) => {
+    const seq = ++toggleSeq.current;
     const previous = favoriteIdsRef.current;
     const wasFavorited = previous.includes(id);
     const favorited = !wasFavorited;
@@ -69,7 +71,17 @@ export function useFavorites() {
           operationId,
         });
       }
-      await writeFavoriteAdIds(next, user?.id);
+      // قراءة-تعديل-كتابة متسلسلة على المخزن: لا نكتب قائمتنا الموجودة في الذاكرة فوق ما غيّرته
+      // شاشة أخرى (مثل تفاصيل الإعلان) بينما الرئيسية ما زالت مفتوحة بقائمة قديمة.
+      await updateFavoriteAdId(id, favorited, user?.id);
+      // نتجاهل المطابقة إذا بدأت نقرة أحدث حتى لا نمسح تغييرها المتفائل.
+      if (seq === toggleSeq.current) {
+        const persisted = await readFavoriteAdIds(user?.id);
+        if (seq === toggleSeq.current) {
+          favoriteIdsRef.current = persisted;
+          setFavoriteIds(persisted);
+        }
+      }
     } catch (error) {
       const cached = await readFavoriteAdIds(user?.id).catch(() => previous);
       favoriteIdsRef.current = cached;
