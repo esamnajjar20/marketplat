@@ -194,6 +194,14 @@ Listed for the code phase; none inspected yet.
 - `src/features/sharing` (4 files)
 - `src/features/stories` (1 files)
 
+## Native-only acceptance list (BLOCKED, tracked apart from web coverage)
+Emulator check (Dec 9 02:12): no adb, no emulator binary, no /dev/kvm, no Android SDK in this sandbox. Every row below stays BLOCKED; they are excluded from the web-verifiable denominator and must be counted as BLOCKED in the final report.
+- `/messages/[id]` (SQLCipher): render a seeded conversation; send; offline send then retry; delete message; quick replies; reactions; close and reopen the app and recheck history.
+- `/messages`: list from local cache after restart (web shows only the empty/graceful state).
+- `/offline-queue`: queued item shown, retry, discard, survive restart.
+- `/storage`: local storage usage and clear action.
+- Cross-cutting: SecureStore session save/restore, image picker/camera upload (product/ad/profile), Google OAuth, push permission, deep links, keyboard/safe-area behaviour, device performance.
+
 ## Open items / to discover
 
 - app/_layout.tsx and navigation components (tabs, drawer, deep links in app.json/app.config) not yet read: dynamically registered screens and deep links still to be enumerated.
