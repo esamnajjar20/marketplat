@@ -246,6 +246,7 @@ export function PromotionForm({ open, onOpenChange, initialProductId }: Props) {
                 type="number"
                 inputMode="decimal"
                 min="0"
+                max={values.discountType === 'PERCENTAGE' ? 100 : undefined}
                 step="0.01"
                 value={values.discountValue}
                 onChange={(e) => set('discountValue', e.target.value)}
