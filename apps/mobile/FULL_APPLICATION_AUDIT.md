@@ -818,3 +818,13 @@ Not yet regressed: batch 132 (saved-payments) and 133 (complete-profile later/op
 - Small FAIL: /my-services, after double-click on the delete confirm the page ends on /services/svc-1 (second click lands on the service card after the dialog closes; same leak class as /favorites). my-ads and blocked-users do not navigate. Pending retest on head 7fa8241b9d (batch 136 changed ConfirmHost) before any patch.
 - BLOCKED: /my-ads banner "could not read saved delete operations" = web sqlite stub artifact; ad images, haptics, gestures native.
 - /my-requests batch 135 (grammar/budget) code-only fix not visually verified by this pass (agent was on a pre-135 build).
+
+## Group C interaction pass (per agent 7, head eb604020, web route-mocked, 0 real writes, no patch)
+9 INTERACTION_TESTED + 1 BLOCKED:
+- /messages: unread/archive/search send filters; open conversation by double-click = one navigation; 500+retry; empty. [low] search with Arabic digits sends q raw (no normalization).
+- /sales-insights: 8 tabs navigate; 500+retry; zeros and null ratio -> "غير متاح" without NaN; {} -> "invalid response".
+- /promoted; /sellers-ranking (row double-click = one navigation; [low] null data shown as "الثقة 0" in theory).
+- /service-types: "٧"->7, "abc12.5.3" -> field error with no request, double-save = one PATCH. [low] "-5" accepted (no client minimum; server not checked).
+- /services/[id] (double click one navigation, 404/500; images BLOCKED native); /service-provider-profile (after patch 50); /store-collections-public [low: without storeId the retry button does nothing useful]; /store/[slug]/stats (404, zeros).
+- /offline-queue BLOCKED: depends on native SQLite/outbox, needs a device.
+- Low items documented, not fixed (open: Arabic-digit search normalization, experienceYears minimum).
