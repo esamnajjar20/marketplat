@@ -125,6 +125,13 @@ export function StoreHeader({ store, isFollowing: isFollowingProp, isFavorited, 
   const isFollowing = resolvedFollowing === undefined
     ? (followStatus.data ?? false)
     : (pageFollowState ?? resolvedFollowing);
+  // Fresh page-data counts beat the SSR prop: GET /stores/:id is public and
+  // edge-cached (s-maxage minutes + SWR) and follow/unfollow writes do not
+  // purge store tags, so the SSR payload can serve a stale followers/products
+  // count — a reload right after a new follow rendered "0 متابع". The
+  // page-data endpoint is CACHE.NONE, so its counts are always current; fall
+  // back to the prop while it loads or when it fails.
+  const storeCounts = pageQuery.data?.store?._count ?? store._count;
   const isOwnStore = currentUser?.id === store.sellerProfile?.userId;
   const shareUrl = `${APP_URL}${ROUTES.storeDetail(store.id)}`;
   const waPhone = toWaPhone(store.phone);
@@ -234,8 +241,8 @@ export function StoreHeader({ store, isFollowing: isFollowingProp, isFavorited, 
         {/* بطاقة الإحصائيات */}
         <div className={`${ENTITY_STATS} mt-4`}>
           {[
-            { v: store._count.products, l: storeLabels.product },
-            { v: store._count.followers, l: 'متابع' },
+            { v: storeCounts.products, l: storeLabels.product },
+            { v: storeCounts.followers, l: 'متابع' },
             { v: rating > 0 ? rating.toFixed(1) : '—', l: 'التقييم' },
           ].map((t) => (
             <div key={t.l} className={ENTITY_STAT_TILE}>

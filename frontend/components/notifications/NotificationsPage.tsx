@@ -72,9 +72,11 @@ export function NotificationsPage() {
     setPushPerm(getBrowserNotificationPermission());
   }, []);
 
-  // A failed count fetch must not read as "كل شيء مقروء" — same misleading-zero
-  // problem DashboardStats documents for its unread tile. Show '—' instead.
-  const { data: unreadCountData, isError: unreadCountError } = useUnreadNotificationCount();
+  // A failed or still-loading count fetch must not read as "كل شيء مقروء" —
+  // same misleading-zero problem DashboardStats documents for its unread tile.
+  // Show '—' instead: on error, and while the count is in flight, the chip is
+  // the page's only count indicator, so a premature "all read" is a false claim.
+  const { data: unreadCountData, isError: unreadCountError, isPending: unreadCountPending } = useUnreadNotificationCount();
   const unreadCount = unreadCountData ?? 0;
 
   // The first page can be seeded from the offline snapshot. Online unread pages
@@ -154,7 +156,7 @@ export function NotificationsPage() {
             </div>
           </div>
           <div className="shrink-0 rounded-full border border-border bg-muted/60 px-3 py-1.5 text-xs font-medium text-muted-foreground">
-            {unreadCountError ? '—' : unreadCount > 0 ? `${unreadCount} غير مقروء` : 'كل شيء مقروء'}
+            {unreadCountError || unreadCountPending ? '—' : unreadCount > 0 ? `${unreadCount} غير مقروء` : 'كل شيء مقروء'}
           </div>
         </div>
       </div>
