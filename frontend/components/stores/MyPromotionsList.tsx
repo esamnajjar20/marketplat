@@ -56,11 +56,13 @@ export function MyPromotionsList() {
   // Do not fetch the product catalogue when the store has no promotions to
   // resolve. The closed PromotionForm below also keeps its own product query
   // disabled until the seller actually opens the form.
-  const { data: productsPage } = useMyProducts(
+  const { data: productsPage, isPending: productsPending, fetchStatus: productsFetchStatus } = useMyProducts(
     { limit: 100 },
     { enabled: promotions.length > 0 },
   );
   const products = productsPage?.items ?? [];
+  // Until the product list arrives, a missing match is "not loaded yet", not "deleted".
+  const productsResolving = promotions.length > 0 && !productsPage && (productsPending || productsFetchStatus === 'fetching');
 
   const cancelPromotion = useCancelPromotion();
   // Bulk loops use a silent instance: each item would otherwise fire its own
@@ -241,7 +243,7 @@ export function MyPromotionsList() {
                     </Badge>
                   </div>
                   <p className="text-xs text-muted-foreground line-clamp-1">
-                    {product?.name ?? 'منتج محذوف'} · خصم {discountLabel(promotion)}
+                    {product?.name ?? (productsResolving ? 'جارٍ تحميل المنتج…' : 'منتج محذوف')} · خصم {discountLabel(promotion)}
                   </p>
                   <p className="text-xs text-muted-foreground">
                     {formatDateTime(promotion.startsAt)} — {formatDateTime(promotion.endsAt)}
