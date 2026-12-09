@@ -578,3 +578,7 @@ Gates here: tsc 0, lint 0 errors/22 warnings, no related tests, no test files.
 
 ## Batch 96 (lead)
 - `/orders` (patch 14, audit 12): extra-products count grammar via local `otherProductsLabel` (1 "ومنتج آخر", 2 "ومنتجان آخران", 3-10 "و N منتجات أخرى", more "و N منتجًا آخر"). Web before/after per agent 12. Not tested with real orders. The same pattern remains in profile/[id], stores, stores/[id] (shared helper still a later decision).
+
+## Batch 97 (lead)
+- `/messages` (patch 15, audit 5): archive/unarchive success removes the conversation from the current filter view (logic checked: archive outside archived view and unarchive inside it both remove); `setError(null)` at start of changeFlag so a stale settings error does not outlive a later success. Evidence per agent 5: local mocked 200 on PATCH in browser, nothing reached the server; real server response not exercised. Unfixed code-only notes: (a) filter switch keeps previous rows without skeleton, (b) load error with empty list replaces the whole screen with ErrorState (chips and search disappear), (c) SearchBar icon renders as a stray glyph on web (possible web font artifact), (d) one-off "sign in" state on first cold load (likely mock race).
+- `/my-ads` (patch 16, audit 6): header links "مركز العمليات" and "إضافة" get `minHeight: sizes.touchTarget` (44). Before/after screenshots have identical md5 by design (look unchanged); proof is agent 6's DOM measurement (77x44, 52x44), not re-measured by me; native touch not tested.

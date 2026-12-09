@@ -30,7 +30,7 @@ import {
   PrimaryButton,
   SecondaryButton,
 } from '@/components/ui';
-import { elevation, radius, spacing, typography } from '@/theme/tokens';
+import { elevation, radius, sizes, spacing, typography } from '@/theme/tokens';
 import { COPY } from '@/lib/copy';
 import { domainLabel } from '@/lib/status-labels';
 import { formatRelativeTime } from '@/lib/date-format';
@@ -322,7 +322,7 @@ export default function MyAdsScreen() {
         title="إعلاناتي"
         right={
           <View style={styles.headerActions}>
-            <Pressable accessibilityRole="button" onPress={() => router.push('/offline-queue')} hitSlop={6}>
+            <Pressable accessibilityRole="button" onPress={() => router.push('/offline-queue')} hitSlop={6} style={styles.headerLinkTarget}>
               <Text style={styles.link}>مركز العمليات</Text>
             </Pressable>
             <Pressable accessibilityRole="button" accessibilityLabel="إضافة إعلان" onPress={() => router.push('/ad-editor')} hitSlop={6} style={styles.headerAdd}>
@@ -399,7 +399,8 @@ export default function MyAdsScreen() {
 
 const createThemeStyles = (colors: ColorPalette) => StyleSheet.create({
   headerActions: { flexDirection: 'row', gap: spacing.md, alignItems: 'center' },
-  headerAdd: { flexDirection: 'row', gap: spacing.xs, alignItems: 'center' },
+  headerAdd: { flexDirection: 'row', gap: spacing.xs, alignItems: 'center', minHeight: sizes.touchTarget },
+  headerLinkTarget: { minHeight: sizes.touchTarget, justifyContent: 'center' },
   link: { color: colors.brand, ...typography.captionStrong },
   // FlashList: padding فقط (لا gap).
   list: { padding: spacing.lg, paddingBottom: spacing.x4l },
