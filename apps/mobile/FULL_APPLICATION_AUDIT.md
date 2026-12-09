@@ -701,3 +701,8 @@ C1: recipient name is seeded once (initial state or first time the user is known
 - Reviews load failure: was toast + false "no reviews" with no retry; now reviewsError state with Notice + retry button (web-verified: reviews appear after retry). Products load failure (store fine): Notice now has "إعادة المحاولة" -> load(true) (web-verified). Per agent: /stores list and store page otherwise PASS (6 tabs, empty states, 404/500+retry, double tap one navigation).
 - Documented, unfixed: store 404 shows a useless retry (harmless). Correction per agent 4: the /stores page-2 concern was wrong - usePaginatedList.retry() re-runs the last failed request by kind (loadMore for page 2); no defect. Page-2 failure path remains code-only.
 - type-check 0, lint 0 errors/22 warnings.
+
+## Batch 123 (patch 50, service-provider-profile)
+- Save error/success now inside the card right under the save button (web: was off-screen y=1080, now y=795). Phone maxLength=30 (core.ts:34); cities limit is a count (30), client check before POST (web: 31 cities -> 0 POST). router.push -> pushOnce; the four nav buttons hidden in create mode before a profile exists. isRestoring + retry button on load failure (web: 500 -> working retry -> edit mode). Restoration path code-only. Per agent 7.
+- Not done (Part 2): re-init from server response after save, unsaved-changes warning.
+- type-check 0, lint 0 errors/22 warnings.

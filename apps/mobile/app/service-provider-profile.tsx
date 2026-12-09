@@ -7,9 +7,8 @@ import { AccessiblePressable as Pressable } from '@/components/AccessiblePressab
 import { useState } from 'react';
 import { View } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
-import { router } from 'expo-router';
 import { pushOnce } from '@/lib/navigation';
-import { useAuthSession, useAuthUser } from '@/features/auth/AuthContext';
+import { useAuthSession, useAuthStatus, useAuthUser } from '@/features/auth/AuthContext';
 import { fetchMyServiceProvider, saveMyServiceProvider, type ServiceProviderProfile } from '@/features/services/providers.api';
 import { uploadServiceProviderLogo } from '@/features/services/service-management.api';
 import { Field, Notice, PageShell, PrimaryButton, SectionCard } from '@/components/ui';
@@ -23,6 +22,7 @@ export default function ServiceProviderProfileScreen() {
   const { colors } = useAppTheme();
   const { user } = useAuthUser();
   const { accessToken, csrfToken } = useAuthSession();
+  const { isRestoring } = useAuthStatus();
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const [phone, setPhone] = useState('');
@@ -52,7 +52,7 @@ export default function ServiceProviderProfileScreen() {
       mapError: (e) => (e instanceof Error && e.message ? e.message : 'تعذر تحميل ملف مقدم الخدمة.'),
     },
   );
-  const { data: profile, loading, setData } = resource;
+  const { data: profile, loading, setData, reload } = resource;
   const error = actionError || resource.error || '';
   const chooseLogo = async () => {
     if (!accessToken)
@@ -97,6 +97,10 @@ export default function ServiceProviderProfileScreen() {
       return;
     }
     const area = Array.from(new Set(cities.split(/[،,]/).map(s => s.trim()).filter(Boolean)));
+    if (area.length > 30) {
+      setActionError('الحد الأقصى 30 مدينة/منطقة خدمة.');
+      return;
+    }
     if (name.trim().length < 2 || description.trim().length < 10 || phone.trim().length < 6 || area.length === 0) {
       setActionError('أدخل اسمًا ووصفًا من 10 أحرف ورقم تواصل ومدينة خدمة واحدة على الأقل.');
       return;
@@ -122,11 +126,11 @@ export default function ServiceProviderProfileScreen() {
       setBusy(false);
     }
   };
-  return <PageShell title="ملف مقدم الخدمة">{!accessToken ? <><Notice>سجّل الدخول للمتابعة.</Notice><PrimaryButton label="تسجيل الدخول" onPress={() => pushOnce('/login')}/></> : loading ? <Notice tone="muted">جارٍ تحميل الملف…</Notice> : <SectionCard>{profile ? <View style={{
+  return <PageShell title="ملف مقدم الخدمة">{!accessToken && isRestoring ? <Notice tone="muted">جارٍ استعادة الجلسة…</Notice> : !accessToken ? <><Notice>سجّل الدخول للمتابعة.</Notice><PrimaryButton label="تسجيل الدخول" onPress={() => pushOnce('/login')}/></> : loading ? <Notice tone="muted">جارٍ تحميل الملف…</Notice> : <SectionCard>{profile ? <View style={{
     alignItems: 'center', gap: spacing.sm
   }}>{profile.logoUrl ? <AppImage uri={profile.logoUrl} style={{
     width: 84, height: 84, borderRadius: radius.hero
-  }}/> : null}<PrimaryButton label={logoBusy ? 'جارٍ رفع الشعار…' : 'رفع/تغيير شعار مقدم الخدمة'} variant="secondary" onPress={() => void chooseLogo()} busy={logoBusy}/></View> : null}<Text tone="ink" strong size={18}>{profile ? 'تعديل بيانات النشاط' : 'إنشاء ملف مقدم خدمة'}</Text><Field label="اسم النشاط" value={name} onChangeText={setName} maxLength={100} placeholder="اسم النشاط أو مقدم الخدمة"/><Field label="وصف النشاط" value={description} onChangeText={setDescription} multiline maxLength={1000} placeholder="اشرح خدماتك وخبرتك"/><Field label="رقم التواصل" value={phone} onChangeText={setPhone} placeholder="رقم هاتف متاح للعملاء" keyboardType="phone-pad"/><Field label="مدن/مناطق الخدمة (افصل بينها بفاصلة)" value={cities} onChangeText={setCities} placeholder="غزة، النصيرات، دير البلح"/><Text tone="ink" strong>نوع النشاط</Text><View style={{
+  }}/> : null}<PrimaryButton label={logoBusy ? 'جارٍ رفع الشعار…' : 'رفع/تغيير شعار مقدم الخدمة'} variant="secondary" onPress={() => void chooseLogo()} busy={logoBusy}/></View> : null}<Text tone="ink" strong size={18}>{profile ? 'تعديل بيانات النشاط' : 'إنشاء ملف مقدم خدمة'}</Text><Field label="اسم النشاط" value={name} onChangeText={setName} maxLength={100} placeholder="اسم النشاط أو مقدم الخدمة"/><Field label="وصف النشاط" value={description} onChangeText={setDescription} multiline maxLength={1000} placeholder="اشرح خدماتك وخبرتك"/><Field label="رقم التواصل" value={phone} onChangeText={setPhone} maxLength={30} placeholder="رقم هاتف متاح للعملاء" keyboardType="phone-pad"/><Field label="مدن/مناطق الخدمة (افصل بينها بفاصلة)" value={cities} onChangeText={setCities} placeholder="غزة، النصيرات، دير البلح"/><Text tone="ink" strong>نوع النشاط</Text><View style={{
     flexDirection: 'row', gap: spacing.sm
   }}>{([['INDIVIDUAL', 'فردي'], ['SMALL_BUSINESS', 'مشروع صغير']] as const).map(([v, l]) => <Pressable accessibilityRole="button" key={v} onPress={() => setBusinessType(v)} style={{
     flex: 1, padding: spacing.md, borderRadius: radius.sm, backgroundColor: businessType === v ? colors.brandSoft : colors.surface, borderWidth: 1, borderColor: colors.border
@@ -138,5 +142,5 @@ export default function ServiceProviderProfileScreen() {
     flex: 1, padding: spacing.sm, borderRadius: radius.sm, backgroundColor: availability === v ? colors.brandSoft : colors.surface, borderWidth: 1, borderColor: colors.border
   }}><Text style={{
     textAlign: 'center', fontSize: fontSizes[12], color: colors.ink
-  }}>{l}</Text></Pressable>)}</View><PrimaryButton label={profile ? 'حفظ التعديلات' : 'إنشاء ملف مقدم الخدمة'} onPress={() => void save()} busy={busy}/><PrimaryButton label="إدارة خدماتي" variant="secondary" onPress={() => router.push('/my-services')}/><PrimaryButton label="إحصاءات مقدم الخدمة" variant="secondary" onPress={() => router.push('/service-provider-analytics')}/><PrimaryButton label="أنواع الخدمات وخصائصها" variant="secondary" onPress={() => router.push('/service-types')}/><PrimaryButton label="ساعات عمل مقدم الخدمة" variant="secondary" onPress={() => router.push('/service-provider-hours')}/></SectionCard>}{error ? <Notice>{error}</Notice> : null}{message ? <Notice tone="success">{message}</Notice> : null}</PageShell>;
+  }}>{l}</Text></Pressable>)}</View><PrimaryButton label={profile ? 'حفظ التعديلات' : 'إنشاء ملف مقدم الخدمة'} onPress={() => void save()} busy={busy}/>{error ? <Notice>{error}</Notice> : null}{resource.error && !actionError ? <PrimaryButton label="إعادة محاولة التحميل" variant="secondary" onPress={() => void reload()}/> : null}{message ? <Notice tone="success">{message}</Notice> : null}{profile ? <><PrimaryButton label="إدارة خدماتي" variant="secondary" onPress={() => pushOnce('/my-services')}/><PrimaryButton label="إحصاءات مقدم الخدمة" variant="secondary" onPress={() => pushOnce('/service-provider-analytics')}/><PrimaryButton label="أنواع الخدمات وخصائصها" variant="secondary" onPress={() => pushOnce('/service-types')}/><PrimaryButton label="ساعات عمل مقدم الخدمة" variant="secondary" onPress={() => pushOnce('/service-provider-hours')}/></> : null}</SectionCard>}</PageShell>;
 }
