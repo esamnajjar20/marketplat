@@ -33,8 +33,11 @@ function InstallmentRow({ row, onPay }: { row: any; onPay: (id: string, amount: 
       <strong>{formatMoney(remainingOf(row))}</strong>
     </div>
     <div className="mt-3 flex gap-2">
-      <Input type="number" min="0.01" value={amount} onChange={e => setAmount(e.target.value)} />
-      <Button disabled={Number(amount) <= 0} onClick={() => void onPay(row.id, Number(amount))}>دفع القسط</Button>
+      <Input type="number" min="0.01" max={Number(row.amount) - Number(row.paidAmount ?? 0)} value={amount} onChange={e => setAmount(e.target.value)} />
+      <Button
+        disabled={Number(amount) <= 0 || Number(amount) > Number(row.amount) - Number(row.paidAmount ?? 0)}
+        onClick={() => { void onPay(row.id, Math.min(Number(amount), Number(row.amount) - Number(row.paidAmount ?? 0))).catch(() => undefined); }}
+      >دفع القسط</Button>
     </div>
   </article>
 }
