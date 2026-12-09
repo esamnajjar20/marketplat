@@ -406,3 +406,6 @@ Retest on build m34: same forced failure -> notice + "إعادة المحاول�
 
 ## Batch 48: browser check of load-more failure on /stores, /services, /products (no code change)
 Build m34, real GET APIs, page 2 forced to 500, 0 non-GET, 0 page errors. All three: error "تعذر تحميل المزيد"/message appears at the bottom, earlier items stay, retry with page 2 restored appends items (/stores 5, /services 10, /products 8) and the notice disappears. Minor note, not changed: /stores-style and /services show two "إعادة المحاولة" buttons at once (one in the ErrorState, one as the footer button). Not covered: real multi-page data, native. No row status changed.
+
+## Batch 49: load-more failure check, /requests (browser) and gaps
+Build m34, mocked requests, page 2 forced to 500, 0 non-GET, 0 page errors: /requests shows the error at the bottom, items kept, retry appends 3 items and clears the notice. Not browser-tested (harness could not reach a second page: mock/real route did not return the expected list or no load-more button): /notifications, /orders, /my-products; they stay code-read only for this class. No code change, no status change.
