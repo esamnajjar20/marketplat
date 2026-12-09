@@ -1,5 +1,7 @@
 'use client';
 
+import { formatUserAgent } from '@/lib/formatUserAgent';
+
 import { useState } from 'react';
 import { Monitor, Smartphone } from 'lucide-react';
 import { Button }            from '@/components/shared/ui/Button';
@@ -106,7 +108,7 @@ export function ActiveSessionsList() {
                 </div>
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
-                    <p className="text-sm font-bold break-words">{s.userAgent ?? 'جهاز غير معروف'}</p>
+                    <p className="text-sm font-bold break-words">{formatUserAgent(s.userAgent)}</p>
                     {s.isCurrent && (
                       <Badge variant="secondary" className="rounded-full bg-primary-soft text-2xs-tight font-bold text-primary">
                         الجلسة الحالية
