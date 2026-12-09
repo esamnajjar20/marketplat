@@ -136,7 +136,7 @@ Dynamic-route screens with real-data first-viewport shots taken but not otherwis
 | `src/components/DeferredMount.tsx` | 1 | NOT_STARTED |
 | `src/components/Icons.tsx` | 50 | NOT_STARTED |
 | `src/components/MarketCards.tsx` | 6 | NOT_STARTED |
-| `src/components/MobileDrawer.tsx` | 3 | NOT_STARTED |
+| `src/components/MobileDrawer.tsx` | 3 | INTERACTION_TESTED |
 | `src/components/MobileUI.tsx` | 0 | NOT_STARTED |
 | `src/components/OfflineCacheNotice.tsx` | 1 | NOT_STARTED |
 | `src/components/ToastHost.tsx` | 1 | VISUALLY_INSPECTED |
@@ -286,3 +286,7 @@ Components: 15 marked VISUALLY_INSPECTED because they render in the screens view
 
 ## Batch 21
 Code read, no defect: ProductCard (image-failure fallback, price fallback), MediaGallery (empty/failed list handled before index use; hook order OK), ConfirmHost (queue, cancel/backdrop). 3 rows CODE_INSPECTED. Runtime of ConfirmHost/MediaGallery fullscreen modal not exercised.
+
+
+## Batch 22
+MobileDrawer: opened from the home header on web 412px (mock auth, 0 writes), item list and logout button render, tapping "المفضلة" navigated to /favorites. Not tested: logout (write), hardware back (native), RTL slide animation on device. Observations: "الرائج الآن" and "القصص" share the same flame icon (design call, not changed); the capabilities notice in the drawer is a mock artifact. Drawer code (647 lines) not read line by line.
