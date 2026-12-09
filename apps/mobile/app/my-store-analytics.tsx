@@ -1,4 +1,4 @@
-import { useCallback } from 'react';
+import { useCallback, useState } from 'react';
 import { View } from 'react-native';
 import { BrandRefreshControl } from '@/components/ui/BrandRefreshControl';
 
@@ -12,6 +12,7 @@ import { fontSizes, radius, spacing, fontWeights } from '@/theme/tokens';
 import { formatMoney, formatNumber } from '@/lib/formatters';
 import { useAuthActions, useAuthStatus, useAuthUser } from '@/features/auth/AuthContext';
 import { fetchMyStoreAnalytics, type StoreAnalytics } from '@/features/commerce/commerce.api';
+import { ApiError } from '@/api/client';
 import { useAsyncResource } from '@/hooks/useAsyncResource';
 
 const fmt = (n: number | string) => typeof n === 'number' ? formatNumber(n || 0) : n;
@@ -21,12 +22,21 @@ export default function MyStoreAnalyticsScreen() {
   const { user } = useAuthUser();
   const { isRestoring } = useAuthStatus();
   const { getAccessToken } = useAuthActions();
+  // الخادم يرجع 400 فقط عند غياب ملف البائع أو المتجر، فيُعرض دعوة إنشاء بدل إعادة محاولة لا تنجح أبدًا.
+  const [noStore, setNoStore] = useState(false);
   // دورة الجلب الموحّدة؛ التحديث بالسحب «ناعم» فيُبقي البيانات ظاهرة.
   const resource = useAsyncResource<StoreAnalytics>(
     async (signal) => {
       const token = getAccessToken();
       if (!token) throw new Error('انتهت الجلسة أو لم تكتمل استعادتها. سجّل الدخول مجددًا.');
-      return fetchMyStoreAnalytics(token, signal);
+      try {
+        const analytics = await fetchMyStoreAnalytics(token, signal);
+        setNoStore(false);
+        return analytics;
+      } catch (e) {
+        if (e instanceof ApiError && e.status === 400) setNoStore(true);
+        throw e;
+      }
     },
     {
       key: user?.id ?? '',
@@ -49,6 +59,16 @@ export default function MyStoreAnalyticsScreen() {
         description="سجّل الدخول لعرض إحصاءات متجرك."
         actionLabel="تسجيل الدخول"
         onAction={() => pushOnce('/login')}
+      />
+    );
+  } else if (error && noStore) {
+    body = (
+      <EmptyState
+        title="إحصاءات المتجر"
+        description="لا يوجد متجر باسمك بعد. أنشئ متجرك لتظهر إحصاءاته هنا."
+        actionLabel="إنشاء متجر"
+        onAction={() => pushOnce('/my-store')}
+        icon="store"
       />
     );
   } else if (error) {
