@@ -769,3 +769,11 @@ C1: recipient name is seeded once (initial state or first time the user is known
 - followers/following (profile and own): 45 rows 20/page, auto-load p1-p3 once each; empty/500/404 with retry; malformed rows filtered (header count from server may differ from rows, label only); dblclick on a row = one navigation (pushOnce); no follow buttons here (on /profile/[id]). Own following: p1->p2, 500 on p1 retry works, 500 on p2 keeps p1 rows.
 - stories: feed groups with new/viewed labels, dblclick one navigation, viewer 1/2 nav/close/share, empty/500+retry/404+retry+back OK; "+ story" opens sheet. Publishing a story (native picker, write) BLOCKED. Pull-to-refresh CODE_INSPECTED.
 - shared: valid payload shows "unverified/forgeable" warning + unverified price + button to /explore (replace); missing hash / invalid base64 / v:2 clear messages; <script> in title rendered as text (no XSS); non-numeric price no crash.
+
+## Batch 132 (patch 60, /saved-offline and /saved-payments)
+- Real web: encrypted SQLite not available -> /saved-offline shows "secure local storage unavailable on web", /saved-payments loads the form in that state, no errors (INTERACTION_TESTED for the web state only). Remaining logic tested against a temporary mock DB in a scratch build (reverted, git clean): label "against mock DB, not real SQLite". 0 writes to prod.
+- /saved-offline (mock DB): list, "abc" price hidden, corrupt date shows "التاريخ غير متاح" once, open details, dblclick delete deletes one item, empty OK. DB error path + retry CODE_INSPECTED.
+- /saved-payments (mock DB): empty validation, add, masked number ••••, search, cards tab hides payees, delete with confirm.
+- Fixed (code-level, verified on mock DB): deleting a payee/card while it was in edit mode left the form in edit mode with deleted data, and save would UPDATE a missing row and silently "succeed". Now delete resets edit mode and fields (both payees and net cards; agent's shots cover payee).
+- Documented, not fixed: "retry" next to a save error calls refresh(), not the failed save (misleading label); error text not cleared on tab switch.
+- type-check 0, lint 0 errors/22 warnings; no tests.

@@ -185,7 +185,7 @@ export default function SavedPaymentsScreen() {
         minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center'
     }}><Text style={{
         color: colors.brand, fontWeight: fontWeights.bold
-    }}>تعديل</Text></Pressable><Pressable accessibilityRole="button" accessibilityLabel={`حذف ${p.name}`} onPress={() => confirmDelete(p.name, () => deleteSavedPayee(p.id, ownerId))} style={{
+    }}>تعديل</Text></Pressable><Pressable accessibilityRole="button" accessibilityLabel={`حذف ${p.name}`} onPress={() => confirmDelete(p.name, async () => { await deleteSavedPayee(p.id, ownerId); if (editingPayee?.id === p.id) { setEditingPayee(null); setName(''); setNumber(''); setMethod('jawwal'); } })} style={{
         minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center'
     }}><Text style={{
         color: colors.danger, fontWeight: fontWeights.bold
@@ -199,7 +199,7 @@ export default function SavedPaymentsScreen() {
         minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center'
     }}><Text style={{
         color: colors.brand, fontWeight: fontWeights.bold
-    }}>تعديل</Text></Pressable><Pressable accessibilityRole="button" accessibilityLabel="حذف البطاقة" onPress={() => confirmDelete(c.label || 'البطاقة', () => deleteSavedNetCard(c.id, ownerId))} style={{
+    }}>تعديل</Text></Pressable><Pressable accessibilityRole="button" accessibilityLabel="حذف البطاقة" onPress={() => confirmDelete(c.label || 'البطاقة', async () => { await deleteSavedNetCard(c.id, ownerId); if (editingCard?.id === c.id) { setEditingCard(null); setLabel(''); setUsername(''); } })} style={{
         minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center'
     }}><Text style={{
         color: colors.danger, fontWeight: fontWeights.bold
