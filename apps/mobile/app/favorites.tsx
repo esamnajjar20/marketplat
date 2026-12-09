@@ -120,6 +120,8 @@ export default function FavoritesScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
+  // قفل متزامن: نقرتان في نفس الـtick تسبقان إعادة الرسم بـ busyId.
+  const removeBusyRef = useRef(false);
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [total, setTotal] = useState(0);
@@ -254,7 +256,8 @@ export default function FavoritesScreen() {
   );
 
   const onRemoveAd = useCallback((record: FavoriteRecord) => {
-    if (!record.adId || !user?.id || busyId) return;
+    if (!record.adId || !user?.id || busyId || removeBusyRef.current) return;
+    removeBusyRef.current = true;
     setBusyId(record.adId);
     const screenRequest = requestSequence.current;
     const operationId = `fav-${Date.now()}-${secureRandomToken(8)}`;
@@ -295,7 +298,7 @@ export default function FavoritesScreen() {
         showToast(queued ? 'حُفظت الإزالة للمزامنة' : 'تمت الإزالة من المفضلة', queued ? 'سيُزامن التغيير عند توفر الاتصال والجلسة.' : 'أزيل الإعلان من قائمتك.', queued ? 'info' : 'success');
       })
       .catch((cause) => showToast('تعذر إزالة الإعلان', cause instanceof ApiError || cause instanceof Error ? cause.message : COPY.tryAgain, 'error'))
-      .finally(() => setBusyId(null));
+      .finally(() => { removeBusyRef.current = false; setBusyId(null); });
   }, [busyId, csrfToken, getAccessToken, online, user?.id]);
 
   const onRemoveEntity = useCallback(async (record: FavoriteEntityRecord) => {
@@ -305,6 +308,8 @@ export default function FavoritesScreen() {
     }
     const token = getAccessToken();
     if (!token) { pushOnce('/login'); return; }
+    if (removeBusyRef.current) return;
+    removeBusyRef.current = true;
     const screenRequest = requestSequence.current;
     setBusyId(record.entityId);
     try {
@@ -323,6 +328,7 @@ export default function FavoritesScreen() {
     } catch (cause) {
       showToast('تعذر إزالة العنصر', cause instanceof Error ? cause.message : COPY.tryAgain, 'error');
     } finally {
+      removeBusyRef.current = false;
       setBusyId(null);
     }
   }, [activeType, busyId, csrfToken, getAccessToken, online, user?.id]);
