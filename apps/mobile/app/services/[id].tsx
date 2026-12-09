@@ -5,7 +5,7 @@ import { AppText as Text } from '@/components/ui/AppText';
 import { AccessiblePressable as Pressable } from '@/components/AccessiblePressable';
 import { useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { router, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { pushOnce } from '@/lib/navigation';
 import { fetchServiceListing, getCachedServiceListing, type ServiceListing } from '@/features/services/services.api';
 import { useAuthUser } from '@/features/auth/AuthContext';
@@ -77,12 +77,12 @@ export default function ServiceDetailScreen() {
   const { user } = useAuthUser();
   // كاش أولاً ثم الشبكة؛ تبقى النسخة المخزنة ظاهرة إن فشلت الشبكة.
   const resource = useAsyncResource<ServiceListing>(
-    () => fetchServiceListing(id as string),
+    () => (id ? fetchServiceListing(id) : Promise.reject(new Error('رابط الخدمة غير مكتمل.'))),
     {
       key: id ?? '',
       manual: !id,
       tag: 'service-detail',
-      readCached: () => getCachedServiceListing(id as string),
+      readCached: () => (id ? getCachedServiceListing(id) : Promise.resolve(null)),
       mapError: (e) => (e instanceof Error && e.message ? e.message : 'تعذر تحميل الخدمة.'),
     },
   );
@@ -107,11 +107,11 @@ export default function ServiceDetailScreen() {
         if (!user) {
           showToast('تسجيل الدخول مطلوب', 'سجّل الدخول أولًا لإرسال طلب خدمة.', 'info', {
             label: 'تسجيل الدخول',
-            onPress: () => router.push('/login'),
+            onPress: () => pushOnce('/login'),
           });
           return;
         }
-        router.push({
+        pushOnce({
           pathname: '/service-requests',
           params: { listingId: item.id, listingTitle: item.title },
         });
@@ -134,9 +134,7 @@ export default function ServiceDetailScreen() {
       loading={loading}
       loadingMessage="جاري تحميل التفاصيل…"
       error={error || (!loading && !item ? 'الخدمة غير متاحة.' : null)}
-      onRetry={() => {
-        void load();
-      }}
+      onRetry={id ? () => { void load(); } : undefined}
       footer={footer}
     >
       {item ? (
@@ -162,7 +160,7 @@ export default function ServiceDetailScreen() {
               <Pressable
                 accessibilityRole="button"
                 disabled={!item.provider?.id}
-                onPress={() => { if (item.provider?.id) router.push({ pathname: '/service-providers/[id]', params: { id: item.provider.id } }); }}
+                onPress={() => { if (item.provider?.id) pushOnce({ pathname: '/service-providers/[id]', params: { id: item.provider.id } }); }}
                 style={styles.providerRow}
               >
                 <View style={styles.providerAvatar}>
@@ -175,7 +173,7 @@ export default function ServiceDetailScreen() {
                 <AppIcon name="forward" size={20} color={colors.mutedSoft} />
               </Pressable>
               {providerProfile?.verified ? <Badge label="مقدم موثّق" tone="success" /> : null}
-              {providerProfile?.id ? <Pressable accessibilityRole="link" onPress={() => router.push({ pathname: '/service-reviews', params: { sellerProfileId: providerProfile.id } })}><View style={styles.reviewsLink}><Text style={styles.reviewsLinkText}>قراءة التقييمات</Text><AppIcon name="forward" size={16} color={colors.brand} /></View></Pressable> : null}
+              {providerProfile?.id ? <Pressable accessibilityRole="link" onPress={() => pushOnce({ pathname: '/service-reviews', params: { sellerProfileId: providerProfile.id } })}><View style={styles.reviewsLink}><Text style={styles.reviewsLinkText}>قراءة التقييمات</Text><AppIcon name="forward" size={16} color={colors.brand} /></View></Pressable> : null}
               {!isOwnService ? <PrimaryButton label="الإبلاغ عن الخدمة" variant="ghost" onPress={() => pushOnce({ pathname: '/report/[targetType]/[targetId]', params: { targetType: 'services', targetId: item.id } })} /> : null}
             </SectionCard>
 

@@ -619,3 +619,7 @@ Patch 24 (audit 2 P1, from its code review). Proof is request payloads in playwr
 - `/request-create`: categories are cleared when the type fetch starts and `categoryId` is kept only if it exists in the new list (before: RENTAL with a services category id).
 - Not changed: 5xx idempotency key reuse/renewal (needs server idempotency confirmation).
 - order-confirmation code review (audit 7): screen never verifies the order (deep link with status=created shows "وصل طلبك" for a nonexistent order) and shows no amounts/products. Logged; fix would be fetchMarketplaceOrder (owner/product decision).
+
+## Batch 105 (lead)
+Patch 25 (audit 8): `/products/[id]` and `/services/[id]`: all navigations use pushOnce (order CTA, request service, provider row, reviews, report, related products). Guest tap on "اطلب الآن" goes to /login with redirect back to the product. `/services/[id]` with a missing id: no request for undefined, no undefined cache key, retry button hidden. Per agent 8: dblclick pushState 2 to 1 after the fix on the two main buttons (INTERACTION_TESTED web); guest and missing-id paths CODE_INSPECTED only (environment cannot simulate). Lead: type-check 0, lint 0 errors.
+- Reviews received, not yet patched: messages/[id] (audit 10: send race A1, SSE read-mark A2, queue snapshot duplicate A3, double stop-recording B1, loadOlder id check B2) and account pages (audit 5: out-of-screen profile messages, phone clear looks successful, password change success + local cleanup failure shows failure, summary staleness, no email-change UI = feature gap).
