@@ -26,7 +26,7 @@ export type ManagedAd = AdListItem & { description?: string | null; status?: AdS
 /** Thrown by updateAd when the fields PATCH succeeded but the image upload failed. */
 export class PartialAdUpdateError extends Error {
   readonly partial = true;
-  constructor(message: string, readonly updated: ManagedAd) {
+  constructor(message: string, readonly updated: ManagedAd, readonly stage: 'upload' | 'delete' | 'reorder' = 'upload') {
     super(message);
     this.name = 'PartialAdUpdateError';
   }

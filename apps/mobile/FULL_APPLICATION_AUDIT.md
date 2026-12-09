@@ -706,3 +706,8 @@ C1: recipient name is seeded once (initial state or first time the user is known
 - Save error/success now inside the card right under the save button (web: was off-screen y=1080, now y=795). Phone maxLength=30 (core.ts:34); cities limit is a count (30), client check before POST (web: 31 cities -> 0 POST). router.push -> pushOnce; the four nav buttons hidden in create mode before a profile exists. isRestoring + retry button on load failure (web: 500 -> working retry -> edit mode). Restoration path code-only. Per agent 7.
 - Not done (Part 2): re-init from server response after save, unsaved-changes warning.
 - type-check 0, lint 0 errors/22 warnings.
+
+## Batch 124 (patches 51 ad-editor, 52 search bar 320px)
+- Patch 51: savingRef guard against same-tick repeated presses (synthetic 3 clicks: PATCH 3 -> 1; earlier double-press=2 measurement was a timing error per agent, retracted). PartialAdUpdateError.stage (upload/delete/reorder) with specific messages. draft.images cleared and originalImages/existingImages synced after success: NOT browser-verified (native picker), needs device. Not handled: router.replace bypassing leave guard.
+- Patch 52: minWidth:0 in 3 places (search.tsx, ui/styles.ts searchInput, HomeScreenParts). Cause: flex:1 input pushed the search button off-screen at 320px (x=-12..-36 -> 28..29, no horizontal scroll, 7 pages per agent). ui/styles.ts is shared (SearchBar, ~10 screens) but the change is only minWidth:0, applied as narrow exception; not re-checked on all 10 screens.
+- type-check 0, lint 0 errors/22 warnings.

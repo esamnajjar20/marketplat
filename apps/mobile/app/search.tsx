@@ -844,6 +844,7 @@ const createThemeStyles = (colors: ColorPalette) => StyleSheet.create({
   },
   searchInput: {
     flex: 1,
+    minWidth: 0,
     color: colors.ink,
     fontSize: fontSizes[15],
     paddingVertical: spacing.sm,

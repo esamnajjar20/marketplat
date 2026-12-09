@@ -218,7 +218,11 @@ export default function AdEditorScreen() {
             },
         });
     };
+    const savingRef = useRef(false);
     const submit = async () => {
+        // Guard against repeated presses while a save is in flight (state updates lag behind rapid taps).
+        if (savingRef.current || saving)
+            return;
         if (!accessToken) {
             showToast('يلزم تسجيل الدخول', 'سجّل الدخول ثم حاول مرة أخرى.', 'info');
             return;
@@ -238,6 +242,7 @@ export default function AdEditorScreen() {
             setError(checked.message);
             return;
         }
+        savingRef.current = true;
         setSaving(true);
         setError(null);
         try {
@@ -299,7 +304,7 @@ export default function AdEditorScreen() {
                             lastServerState = updated;
                         }
                         catch (err) {
-                            throw new PartialAdUpdateError(err instanceof Error ? err.message : 'تعذر حذف الصورة.', lastServerState);
+                            throw new PartialAdUpdateError(err instanceof Error ? err.message : 'تعذر حذف الصورة.', lastServerState, 'delete');
                         }
                     }
                     const currentUrls = Array.isArray(updated.images) ? updated.images.filter((url) => typeof url === 'string') : [];
@@ -311,11 +316,22 @@ export default function AdEditorScreen() {
                             lastServerState = updated;
                         }
                         catch (err) {
-                            throw new PartialAdUpdateError(err instanceof Error ? err.message : 'تعذر ترتيب الصور.', lastServerState);
+                            throw new PartialAdUpdateError(err instanceof Error ? err.message : 'تعذر ترتيب الصور.', lastServerState, 'reorder');
                         }
                     }
                     setOriginalImages(updated.images ?? ordered);
                     setExistingImages(updated.images ?? ordered);
+                }
+                else if (draft.images.length > 0) {
+                    // Only new images were added: sync the server list so tiles match the saved ad.
+                    setOriginalImages(updated.images ?? originalImages);
+                    setExistingImages(updated.images ?? existingImages);
+                }
+                if (draft.images.length > 0) {
+                    // Uploaded images are now part of the ad; clear them so a second save cannot upload them again.
+                    setDraft((current) => ({
+                        ...current, images: []
+                    }));
                 }
                 if (user?.id)
                     await clearAdEditDraft(String(user.id), String(id)).catch(() => false);
@@ -388,13 +404,18 @@ export default function AdEditorScreen() {
                 setDraft((current) => ({
                     ...current, images: []
                 }));
-                setError('تم تحديث البيانات، لكن رفع الصور فشل. لن تُكرَّر الصور عند إعادة المحاولة — جرّب رفع الصور فقط.');
+                setError(e.stage === 'delete'
+                    ? 'تم حفظ بيانات الإعلان، لكن تعذر حذف الصورة. عادت الصورة إلى القائمة؛ احذفها مرة أخرى ثم احفظ.'
+                    : e.stage === 'reorder'
+                        ? 'تم حفظ بيانات الإعلان، لكن تعذر حفظ ترتيب الصور. رجع الترتيب السابق؛ أعد ترتيبها ثم احفظ.'
+                        : 'تم حفظ بيانات الإعلان، لكن رفع الصور الجديدة فشل. لن تُكرَّر الصور عند إعادة المحاولة؛ اخترها وأعد الحفظ.');
             }
             else {
                 setError(e instanceof ApiError || e instanceof Error ? e.message : 'تعذر حفظ الإعلان.');
             }
         }
         finally {
+            savingRef.current = false;
             setSaving(false);
         }
     };
