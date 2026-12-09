@@ -777,3 +777,10 @@ C1: recipient name is seeded once (initial state or first time the user is known
 - Fixed (code-level, verified on mock DB): deleting a payee/card while it was in edit mode left the form in edit mode with deleted data, and save would UPDATE a missing row and silently "succeed". Now delete resets edit mode and fields (both payees and net cards; agent's shots cover payee).
 - Documented, not fixed: "retry" next to a save error calls refresh(), not the failed save (misleading label); error text not cleared on tab switch.
 - type-check 0, lint 0 errors/22 warnings; no tests.
+
+## Batch 133 (patch 61, complete-profile "later" + optional city) [SERVER BEHAVIOR CHANGE, owner review before main]
+- Owner decision (via main): "later" skip button + city optional. Only items 4-5 of audit 6's profile-batch2 applied (items 1-3 already in batch 131).
+- Server (apps/api users.service.ts ~277): needsProfileCompletion is cleared when a non-empty `name` is in the PATCH body (was: when `city` provided). PATCH without name does not clear. No migration, no middleware change. Per agent 6: api tsc 0, jest users.service+controller 67/67 with no test edits (no test covers that line); I re-ran api tsc: 0.
+- Client complete-profile: city optional (omitted when empty, label "(اختياري)"), "لاحقًا" sends PATCH {name} only through the normal save path (real save, not a bypass), name still required (>=2 chars). Notice and incomplete-profile message text updated.
+- Evidence per agent 6 (web, route-mocked, 0 prod writes): save without city now sends PATCH {name} -> /account (before: "city required", 0 PATCH); later with empty name -> error, no PATCH; double-click -> one PATCH; 500 -> stays on page. Untested: real DB, reopening app for a user whose flag is already true.
+- Dead state: cityError removed. type-check 0, lint 0 errors/22 warnings.

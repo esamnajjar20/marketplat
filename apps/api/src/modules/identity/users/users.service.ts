@@ -270,11 +270,11 @@ export const usersService = {
       if (existing) throw new BadRequestError('Phone number already in use');
     }
     // FEAT-GOOGLE-COMPLETE-PROFILE: this is the same PATCH /users/me
-    // the /complete-profile page submits to, so a city being provided
-    // here IS the completion signal — clear the flag in the same
-    // write rather than adding a dedicated endpoint. Never re-sets it
-    // true; only ever moves false->false or true->false.
-    const updateData = input.city ? { ...input, needsProfileCompletion: false } : input;
+    // the /complete-profile page submits to, so a non-empty name being
+    // provided here IS the completion signal (city is optional) — clear
+    // the flag in the same write rather than adding a dedicated endpoint.
+    // Never re-sets it true; only ever moves false->false or true->false.
+    const updateData = input.name ? { ...input, needsProfileCompletion: false } : input;
     const updated = await usersRepository.update(userId, updateData);
     await userCache.invalidate(userId);
 
