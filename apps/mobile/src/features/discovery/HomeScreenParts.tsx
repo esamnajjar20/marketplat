@@ -26,7 +26,6 @@ import { formatPrice } from '@/features/discovery/homeFormatters';
 
 import { pickAnyImageUri } from '@/lib/list-image';
 
-import { normalizeNumericInput } from '@/lib/normalize-numeric-input';
 
 import type { AdListItem } from '@/features/ads/ads.api';
 import { type RecentlyViewedAd } from '@/features/ads/recently-viewed';
@@ -310,7 +309,7 @@ export const HomeAdsHeader = memo(function HomeAdsHeader({
             accessibilityLabel="أقل سعر"
             maxFontSizeMultiplier={1.3}
             value={minPriceInput}
-            onChangeText={(value) => setMinPriceInput(normalizeNumericInput(value))}
+            onChangeText={(value) => setMinPriceInput(value)}
             keyboardType="decimal-pad"
             placeholder="أقل سعر"
             placeholderTextColor={colors.muted}
@@ -322,7 +321,7 @@ export const HomeAdsHeader = memo(function HomeAdsHeader({
             accessibilityLabel="أعلى سعر"
             maxFontSizeMultiplier={1.3}
             value={maxPriceInput}
-            onChangeText={(value) => setMaxPriceInput(normalizeNumericInput(value))}
+            onChangeText={(value) => setMaxPriceInput(value)}
             keyboardType="decimal-pad"
             placeholder="أعلى سعر"
             placeholderTextColor={colors.muted}

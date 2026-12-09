@@ -82,7 +82,7 @@ export default function InstallmentsScreen() {
   const collect = async (item: InstallmentRow) => {
     if (!accessToken) return;
     const remaining = Math.round((Number(item.amount) - Number(item.paidAmount)) * 100) / 100;
-    const amount = Number(amounts[item.id] ?? String(remaining));
+    const amount = Number(normalizeNumericInput(amounts[item.id] ?? String(remaining)));
     if (!Number.isFinite(amount) || amount <= 0 || amount > remaining) {
       setActionError(`أدخل مبلغًا أكبر من صفر ولا يتجاوز ${money(remaining)}.`);
       return;
@@ -191,7 +191,7 @@ export default function InstallmentsScreen() {
               <TextInput allowFontScaling maxFontSizeMultiplier={1.3}
                 accessibilityLabel={`مبلغ تحصيل القسط ${item.installmentNo}`}
                 value={amounts[item.id] ?? String(remaining)}
-                onChangeText={(v) => setAmounts((old) => ({ ...old, [item.id]: normalizeNumericInput(v) }))}
+                onChangeText={(v) => setAmounts((old) => ({ ...old, [item.id]: v }))}
                 keyboardType="decimal-pad"
                 placeholder="مبلغ التحصيل"
                 textAlign="right"

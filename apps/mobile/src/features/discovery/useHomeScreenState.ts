@@ -5,6 +5,7 @@
 import { useCallback, useState } from 'react';
 import { useFavorites } from '@/features/ads/useFavorites';
 import { homeFilterSchema, validate } from '@/lib/validation';
+import { normalizeNumericInput } from '@/lib/normalize-numeric-input';
 
 export type HomeFilters = {
   city?: string;
@@ -37,8 +38,8 @@ export function useHomeScreenState() {
   const applyFilters = useCallback(() => {
     const checked = validate(homeFilterSchema, {
       city: cityInput,
-      minPrice: minPriceInput,
-      maxPrice: maxPriceInput,
+      minPrice: normalizeNumericInput(minPriceInput),
+      maxPrice: normalizeNumericInput(maxPriceInput),
     });
     if (!checked.ok) {
       setFilterError(checked.message);
