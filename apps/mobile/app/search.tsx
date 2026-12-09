@@ -287,8 +287,8 @@ export default function SearchScreen() {
       sort,
       city,
       categoryId,
-      minPrice,
-      maxPrice,
+      minPrice: normalizeNumericInput(minPrice),
+      maxPrice: normalizeNumericInput(maxPrice),
       condition,
       ...override,
     };
@@ -556,7 +556,8 @@ export default function SearchScreen() {
                 maxFontSizeMultiplier={1.3}
                 accessibilityLabel="أقل سعر"
                 value={minPrice}
-                onChangeText={(v) => setMinPrice(normalizeNumericInput(v))}
+                onChangeText={setMinPrice}
+                onBlur={() => setMinPrice((v) => normalizeNumericInput(v))}
                 keyboardType="decimal-pad"
                 placeholder="من"
                 placeholderTextColor={colors.muted}
@@ -568,7 +569,8 @@ export default function SearchScreen() {
                 maxFontSizeMultiplier={1.3}
                 accessibilityLabel="أعلى سعر"
                 value={maxPrice}
-                onChangeText={(v) => setMaxPrice(normalizeNumericInput(v))}
+                onChangeText={setMaxPrice}
+                onBlur={() => setMaxPrice((v) => normalizeNumericInput(v))}
                 keyboardType="decimal-pad"
                 placeholder="إلى"
                 placeholderTextColor={colors.muted}
@@ -627,8 +629,8 @@ export default function SearchScreen() {
                 type,
                 q: query,
                 city: type === 'ads' ? city : '',
-                minPrice,
-                maxPrice,
+                minPrice: normalizeNumericInput(minPrice),
+                maxPrice: normalizeNumericInput(maxPrice),
                 condition: type === 'ads' ? condition : '',
                 categoryId,
                 label: query.trim() ? `بحث عن ${query.trim()}` : 'بحث محفوظ',

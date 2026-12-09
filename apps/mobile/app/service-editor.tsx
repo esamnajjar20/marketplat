@@ -238,7 +238,7 @@ export default function ServiceEditorScreen() {
       </View>)}</> : null}
       <Text tone="ink" strong>طريقة التسعير</Text>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>{allowedPricing.map(value => chip(value === 'NEGOTIABLE' ? 'قابل للتفاوض' : value === 'FIXED' ? 'سعر محدد' : 'يبدأ من', pricingType === value, () => setPricingType(value), value))}</View>
-      {pricingType !== 'NEGOTIABLE' ? <Field label="السعر (شيكل)" value={price} onChangeText={value => setPrice(normalizeNumericInput(value))} keyboardType="decimal-pad" placeholder="0.00" /> : null}
+      {pricingType !== 'NEGOTIABLE' ? <Field label="السعر (شيكل)" value={price} onChangeText={setPrice} keyboardType="decimal-pad" placeholder="0.00" /> : null}
       <Field label="مدة التنفيذ التقريبية (اختياري)" value={duration} onChangeText={setDuration} maxLength={100} placeholder="مثال: ساعتان" />
       <Text tone="ink" strong>مكان تقديم الخدمة</Text>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>{allowedLocations.map(value => chip(value === 'AT_CUSTOMER' ? 'عند العميل' : value === 'AT_PROVIDER' ? 'عند مقدم الخدمة' : 'عن بُعد', location === value, () => setLocation(value), value))}</View>

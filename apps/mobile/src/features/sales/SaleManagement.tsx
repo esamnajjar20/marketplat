@@ -191,8 +191,8 @@ export function SaleManagement({ sale, getAccessToken, csrfToken, ownerId, onCha
           <Field label="هاتف المشتري" value={buyerPhone} onChangeText={setBuyerPhone} keyboardType="phone-pad" maxLength={40} />
           {canEditMoney ? (
             <>
-              <Field label="سعر الوحدة" value={unitPrice} onChangeText={v => setUnitPrice(normalizeNumericInput(v))} keyboardType="decimal-pad" />
-              <Field label="الكمية" value={quantity} onChangeText={v => setQuantity(normalizeNumericInput(v))} keyboardType="number-pad" />
+              <Field label="سعر الوحدة" value={unitPrice} onChangeText={setUnitPrice} keyboardType="decimal-pad" />
+              <Field label="الكمية" value={quantity} onChangeText={setQuantity} keyboardType="number-pad" />
             </>
           ) : <Notice tone="muted">السعر والكمية يُعدَّلان فقط في بيع بصنف واحد بلا مرتجعات. ألغِ المرتجعات أولًا إن وُجدت.</Notice>}
           <Text tone="ink" strong>العميل المرتبط: {currentCustomer}</Text>
@@ -211,7 +211,7 @@ export function SaleManagement({ sale, getAccessToken, csrfToken, ownerId, onCha
       {mode === 'schedule' ? (
         <View style={{ gap: spacing.sm }}>
           <Text tone="muted">الرصيد القابل للتقسيط: {formatMoney(schedulable, sale.currency)}</Text>
-          <Field label="عدد الأقساط" value={count} onChangeText={v => setCount(normalizeNumericInput(v))} keyboardType="number-pad" />
+          <Field label="عدد الأقساط" value={count} onChangeText={setCount} keyboardType="number-pad" />
           <Field label="تاريخ أول قسط (YYYY-MM-DD)" value={firstDate} onChangeText={setFirstDate} maxLength={10} />
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
             {([['بعد أسبوع', 7], ['بعد 15 يومًا', 15], ['بعد شهر', 30]] as const).map(([label, days]) => chip(label, firstDate === dateAfter(days), () => setFirstDate(dateAfter(days)), `d-${days}`))}

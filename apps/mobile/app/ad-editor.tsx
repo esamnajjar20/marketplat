@@ -198,7 +198,7 @@ export default function AdEditorScreen() {
                 title: draft.title.trim(),
                 description: draft.description.trim(),
                 city: draft.city.trim(),
-                ...(draft.price.trim() ? { price: draft.price.trim() } : {}),
+                ...(draft.price.trim() ? { price: normalizeNumericInput(draft.price) } : {}),
                 ...(draft.categoryId.trim() ? { categoryId: draft.categoryId.trim() } : {}),
                 isNegotiable: draft.isNegotiable,
                 ...(draft.condition ? { condition: draft.condition } : {}),

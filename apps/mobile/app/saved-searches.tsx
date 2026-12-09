@@ -266,10 +266,10 @@ export default function SavedSearchesScreen() {
                 )}
                 <View style={{ flexDirection: 'row', gap: spacing.sm }}>
                   <View style={{ flex: 1 }}>
-                    <Field label="أقل سعر" value={min} onChangeText={(v) => setMin(normalizeNumericInput(v))} keyboardType="numeric" />
+                    <Field label="أقل سعر" value={min} onChangeText={setMin} keyboardType="numeric" />
                   </View>
                   <View style={{ flex: 1 }}>
-                    <Field label="أعلى سعر" value={max} onChangeText={(v) => setMax(normalizeNumericInput(v))} keyboardType="numeric" />
+                    <Field label="أعلى سعر" value={max} onChangeText={setMax} keyboardType="numeric" />
                   </View>
                 </View>
                 {categoryId ? (
