@@ -321,3 +321,10 @@ Defect (confirmed on web, mock favorites with one broken ad image, 0 writes): Ad
 
 ## Batch 30
 Icons.tsx read in full: ionNames is a Record over every GlyphName so a missing mapping fails type-check; AppIcon falls back to theme ink. AppFlashList.tsx read from the committed version (git show HEAD, not the local scratch swap): drawDistance and keyboardShouldPersistTaps are defaults overridable by props, scroll handlers come from withScrollActivity. No defect found. Both CODE_INSPECTED (code only, not run natively). No NOT_STARTED component rows remain.
+
+## Batch 31 (second interaction pass, validation-only, web 412px, mock auth, 0 non-GET requests sent: all aborted)
+- /ad-editor: tapping "نشر الإعلان" with no images shows "أضف صورة واحدة على الأقل للإعلان." and sends nothing. Works as designed.
+- /order-checkout without a product id: shows "معرّف المنتج غير صالح." with a retry button; the confirm button was not on the page, so no submit path was tested. Error state only.
+- /product-editor: form renders (name, description, categories, price, advanced pricing); I did not find the submit button by label in this run, so submit validation was NOT tested here.
+- /appointment-create: the label names I tried did not match any button, so submit was NOT tested.
+No defects found, no code changed. Statuses unchanged (nothing upgraded to VERIFIED).
