@@ -105,6 +105,8 @@ export interface SaleRecord {
   items?: SaleItem[];
   payments?: SalePayment[];
   returns?: SaleReturnRecord[];
+  /** Present on receipt/detail reads for sales linked to a store. */
+  store?: { id: string; name: string; slug?: string | null; logoUrl?: string | null; phone?: string | null } | null;
 }
 
 export interface SalesPage {

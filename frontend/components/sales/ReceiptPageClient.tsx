@@ -50,6 +50,13 @@ export default function ReceiptPage({ id }: { id: string }) {
       </div>
       <article className="rounded-2xl border border-border/70 bg-card p-5 shadow-sm sm:p-6 print:border-0 print:shadow-none">
         <header className="border-b pb-4 text-center">
+          {sale.store?.logoUrl && (
+            <div className="mb-2 flex justify-center">
+              <CloudinaryImage src={sale.store.logoUrl} alt={sale.store.name} width={56} height={56} sizes="56px" />
+            </div>
+          )}
+          {sale.store?.name && <p className="text-base font-bold" data-testid="receipt-store-name">{sale.store.name}</p>}
+          {sale.store?.phone && <p className="text-xs text-muted-foreground" dir="ltr" data-testid="receipt-store-phone">{sale.store.phone}</p>}
           <h1 className="text-xl font-extrabold">إيصال بيع</h1>
           <p className="mt-1 text-sm text-muted-foreground">{sale.invoiceNumber ?? 'بدون رقم فاتورة'}</p>
         </header>
