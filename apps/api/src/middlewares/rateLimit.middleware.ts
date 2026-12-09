@@ -118,7 +118,14 @@ import { env } from '../config/env';
 const rateLimitHandler =
   (message: string) =>
   (req: Request, res: Response): void => {
-    sendApiError(req, res, 429, ErrorCode.RATE_LIMIT_EXCEEDED, message);
+    // Tell the client how long to wait (Retry-After header + meta) when the
+    // limiter knows when the window resets.
+    const resetTime = (req as Request & { rateLimit?: { resetTime?: Date } }).rateLimit?.resetTime;
+    const waitMs = resetTime instanceof Date ? resetTime.getTime() - Date.now() : NaN;
+    const meta = Number.isFinite(waitMs)
+      ? { retryAfterSeconds: Math.max(1, Math.ceil(waitMs / 1000)) }
+      : undefined;
+    sendApiError(req, res, 429, ErrorCode.RATE_LIMIT_EXCEEDED, message, meta);
   };
 
 // CENTRALIZE-06: windowMs literals below were previously repeated as
@@ -991,15 +998,39 @@ export const appointmentUpdateRateLimit = rateLimit({
 // admin session refuses the action rather than silently dropping the
 // cap -- admin actions are high-trust enough that "no rate limiting
 // right now" is worse than "retry in a minute".
-export const adminRateLimit = rateLimit({
+const ADMIN_SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
+
+const adminWriteRateLimit = rateLimit({
   keyGenerator: userOrIpKey,
   windowMs: FIFTEEN_MIN_MS,
   max: 200,
   standardHeaders: true,
   legacyHeaders: false,
+  // Reads (GET/HEAD/OPTIONS) are counted by adminReadRateLimit instead, so
+  // browsing admin pages cannot exhaust the budget for real actions.
+  skip: (req) => ADMIN_SAFE_METHODS.has(req.method),
   store: createRedisStore('admin', false),
   handler: rateLimitHandler('Too many admin actions, please slow down'),
 });
+
+// Separate, higher ceiling for admin reads (dashboards fire many GETs per page).
+const adminReadRateLimit = rateLimit({
+  keyGenerator: userOrIpKey,
+  windowMs: FIFTEEN_MIN_MS,
+  max: 1500,
+  standardHeaders: true,
+  legacyHeaders: false,
+  skip: (req) => !ADMIN_SAFE_METHODS.has(req.method),
+  store: createRedisStore('admin_read', false),
+  handler: rateLimitHandler('Too many admin requests, please slow down'),
+});
+
+export const adminRateLimit = (req: Request, res: Response, next: NextFunction): void => {
+  adminWriteRateLimit(req, res, (err?: unknown) => {
+    if (err) return next(err);
+    adminReadRateLimit(req, res, next);
+  });
+};
 
 // FIX FEAT-EMAIL-VERIFY: 3/hour per IP for the "resend verification
 // email" action. Same shape and rationale as forgotPasswordRateLimit

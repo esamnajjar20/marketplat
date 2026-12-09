@@ -590,3 +590,13 @@ describe('structured error contract metadata', () => {
     expect(parsed.code).toBe('NETWORK_ERROR');
   });
 });
+
+describe('parseApiError — 429 with known code shows wait time', () => {
+  it('appends seconds/minutes from Retry-After to the translated message', () => {
+    const body = { success: false, code: 'RATE_LIMIT_EXCEEDED', message: 'x' };
+    const sec = parseApiError(makeAxiosError(429, body, { 'retry-after': '40' }));
+    expect(sec.message).toContain('40 ثانية');
+    const min = parseApiError(makeAxiosError(429, body, { 'retry-after': '300' }));
+    expect(min.message).toContain('5 دقيقة');
+  });
+});
