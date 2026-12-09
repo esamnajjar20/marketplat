@@ -1,7 +1,8 @@
 import { useAppTheme } from '@/theme/ThemeProvider';
 import { AppText as Text } from '@/components/ui/AppText';
 import { AccessiblePressable as Pressable } from '@/components/AccessiblePressable';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { showToast } from '@/lib/toast';
 import { View } from 'react-native';
 import { BrandRefreshControl } from '@/components/ui/BrandRefreshControl';
 import { ScreenFrame } from '@/components/ui/ScreenFrame';
@@ -25,6 +26,8 @@ export default function FollowedStoresScreen() {
   const [query, setQuery] = useState('');
   const [busyId, setBusyId] = useState<string | null>(null);
   const [actionError, setActionError] = useState('');
+  // يظهر خطأ الإجراء في رأس القائمة؛ يُعرض كتوست أيضًا لمن ضغط زرًا في بطاقة بعيدة.
+  useEffect(() => { if (actionError) showToast('تعذّر إلغاء المتابعة', actionError, 'error'); }, [actionError]);
   const {
     items,
     loading,
