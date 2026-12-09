@@ -232,6 +232,9 @@ export default function OrderDetailScreen() {
             {order.buyerNote ? (
               <Text style={styles.muted}>ملاحظة المشتري: {order.buyerNote}</Text>
             ) : null}
+            {order.sellerNote ? (
+              <Text style={styles.muted}>ملاحظة المتجر: {order.sellerNote}</Text>
+            ) : null}
             <Text style={styles.muted}>
               {domainLabel('paymentMethod', order.paymentMethod, 'الدفع عند الاستلام')} · {order.paymentStatus === 'PAID' ? 'مدفوع' : 'غير مدفوع'}
             </Text>
