@@ -33,6 +33,12 @@ const STATUS_TONE: Record<MarketplaceOrderStatus, 'brand' | 'danger' | 'success'
   CANCELLED: 'danger',
 };
 
+function otherProductsLabel(n: number): string {
+  if (n === 1) return 'ومنتج آخر';
+  if (n === 2) return 'ومنتجان آخران';
+  return n <= 10 ? `و ${n} منتجات أخرى` : `و ${n} منتجًا آخر`;
+}
+
 export default function MyOrdersScreen() {
   const { colors } = useAppTheme();
   const { user } = useAuthUser();
@@ -142,7 +148,7 @@ export default function MyOrdersScreen() {
                     {first?.productName || 'طلب منتجات'}
                   </Text>
                   <Text tone="muted" size={12}>
-                    {order.items.length > 1 ? `و ${order.items.length - 1} منتجات أخرى · ` : ''}الكمية: {totalQty}
+                    {order.items.length > 1 ? `${otherProductsLabel(order.items.length - 1)} · ` : ''}الكمية: {totalQty}
                   </Text>
                   <Text tone="muted" size={12}>
                     {order.store?.name || 'متجر'} · {formatDate(order.createdAt)}

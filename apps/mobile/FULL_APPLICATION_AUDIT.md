@@ -575,3 +575,6 @@ Gates here: tsc 0, lint 0 errors/22 warnings, no related tests, no test files.
 ## Batch 95 (lead)
 - `/product-categories` (patch 12, audit 13): "جميع المنتجات" text wrapped in a View with `minHeight:44, justifyContent:'center'` (textAlignVertical does not work on web). Web before/after per agent 13; native/iOS alignment not verified.
 - `/my-offers` (patch 13, audit 7): request title `numberOfLines={2}`, message `numberOfLines={3}`; card without `request.id` is `disabled` (no dead button). Web before/after per agent 7; not tested: tap navigation with real data.
+
+## Batch 96 (lead)
+- `/orders` (patch 14, audit 12): extra-products count grammar via local `otherProductsLabel` (1 "ومنتج آخر", 2 "ومنتجان آخران", 3-10 "و N منتجات أخرى", more "و N منتجًا آخر"). Web before/after per agent 12. Not tested with real orders. The same pattern remains in profile/[id], stores, stores/[id] (shared helper still a later decision).
