@@ -722,3 +722,6 @@ C1: recipient name is seeded once (initial state or first time the user is known
 
 ## Note: /products and /products/[id] (read-only web check per agent 4, no patch, 0 writes)
 - PASS: sort/filters/pagination/filter-panel grouping/clear, storeId/categoryId, min>max blocked, 404/500+retry, double-tap once, "message store" failure shows message without crash. CODE_INSPECTED only, no fix: report button inside store card (no entry without a store), cosmetic duplicate retry on failed page 2, "star" views icon cosmetic.
+
+## Post-merge check: /favorites after patch 38 (per agent 13, web, no patch)
+- PASS no regression: remove = one PUT + row gone + counter + toast; remove 500 keeps row with error toast; double-click one PUT (busyId guard; web dblclick opened /ads/a1 as web event-target artifact, not confirmed native); pagination with removals 45 items p1,p2,p2,p3 and 44 without loss/duplicates; empty and 500+retry OK. CODE_INSPECTED only: tabs, offline queue, 44px target, removedRef+preservePages math for multiple removals.
