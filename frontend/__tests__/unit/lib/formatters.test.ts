@@ -180,6 +180,11 @@ describe('formatRelativeTime', () => {
     expect(typeof result).toBe('string');
   });
 
+  it('treats a timestamp a few seconds ahead (clock skew) as now, not the future', () => {
+    expect(formatRelativeTime(future(24), now)).toBe(formatRelativeTime(past(0), now));
+    expect(formatRelativeTime(future(24), now)).not.toMatch(/خلال/);
+  });
+
   it('handles future dates (positive delta)', () => {
     const result = formatRelativeTime(future(3600));
     expect(typeof result).toBe('string');
