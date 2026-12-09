@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Modal, Pressable, StyleSheet, View } from 'react-native';
 import { AppText as Text } from '@/components/ui/AppText';
 import { subscribeToConfirmations, type ConfirmButton, type ConfirmRequest } from '@/lib/confirm';
@@ -14,7 +14,11 @@ export function ConfirmHost() {
 
   useEffect(() => subscribeToConfirmations((request) => setQueue((items) => [...items, request])), []);
 
+  const handledId = useRef<number | null>(null);
   const finish = useCallback((request: ConfirmRequest, button?: ConfirmButton) => {
+    // نقرتان بنفس الـtick على زر التأكيد كانتا تنفذان onPress مرتين قبل إعادة الرسم.
+    if (handledId.current === request.id) return;
+    handledId.current = request.id;
     setQueue((items) => items.filter((item) => item.id !== request.id));
     button?.onPress?.();
   }, []);
