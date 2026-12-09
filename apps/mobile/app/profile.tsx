@@ -62,6 +62,11 @@ export default function ProfileScreen() {
     if (!accessToken) return;
     const normalizedPhone = normalizePhoneDigits(phone.trim());
     setPhoneError('');
+    if (!normalizedPhone && profile?.phone) {
+      // الخادم يقبل تغيير الرقم فقط (phone اختياري بصيغة E.164 ولا يقبل null/فارغ): لا نعرض نجاحا كاذبا.
+      setPhoneError('لا يمكن حذف رقم الهاتف بعد حفظه. يمكنك تغييره إلى رقم آخر.');
+      return;
+    }
     if (normalizedPhone && !/^\+?[0-9]{9,15}$/.test(normalizedPhone)) {
       setPhoneError('أدخل 9 إلى 15 رقمًا، ويمكن أن يبدأ الرقم بعلامة +.');
       return;
@@ -166,6 +171,9 @@ export default function ProfileScreen() {
             <Field label="نبذة عنك" value={bio} onChangeText={setBio} multiline maxLength={500} editable={!busy} />
             <PrimaryButton label="حفظ الملف الشخصي" onPress={() => void save()} busy={busy} disabled={busy || avatarBusy || !profile} />
           </SectionCard>
+          {/* النتيجة تظهر مباشرة تحت بطاقة الحفظ لا في أسفل الصفحة خارج الشاشة. */}
+          {message ? <Notice tone="success">{message}</Notice> : null}
+          {error && !resource.error ? <Notice>{error}</Notice> : null}
           <SectionCard>
             <Text style={{ textAlign: 'right', fontSize: fontSizes[17], fontWeight: fontWeights.bold, color: colors.ink, marginBottom: spacing.xs }}>أمان الحساب</Text>
             <Notice tone="muted">تغيير كلمة المرور وإدارة الجلسات متاحان من صفحة أمان الحساب.</Notice>
@@ -173,8 +181,6 @@ export default function ProfileScreen() {
           </SectionCard>
         </>
       )}
-      {message ? <Notice tone="success">{message}</Notice> : null}
-      {error && !resource.error ? <Notice>{error}</Notice> : null}
     </PageShell>
   );
 }

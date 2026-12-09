@@ -66,7 +66,7 @@ export default function LoginScreen() {
       const signedInUser = await loginWithGoogle();
       setPassword('');
       if (signedInUser.needsProfileCompletion) {
-        router.replace('/complete-profile');
+        router.replace(redirectParam ? { pathname: '/complete-profile', params: redirectParam } : '/complete-profile');
         return;
       }
       const target = getSafeAuthRedirect(redirect);

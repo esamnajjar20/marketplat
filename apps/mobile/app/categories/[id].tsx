@@ -1,4 +1,5 @@
-import { router, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
+import { pushOnce } from '@/lib/navigation';
 import { ErrorState, ListRow, LoadingState, PageShell, PrimaryButton, SectionHeader } from '@/components/ui';
 import { fetchPublicCategories, flattenPublicCategories, type PublicCategory } from '@/features/categories/categories.api';
 import { useAsyncResource } from '@/hooks/useAsyncResource';
@@ -43,18 +44,18 @@ export default function CategoryDetailScreen() {
           <SectionHeader title={name} subtitle="تصفح الإعلانات ضمن هذا التصنيف أو انتقل إلى التصنيفات الفرعية." />
           <PrimaryButton
             label="عرض إعلانات التصنيف"
-            onPress={() => router.push({ pathname: '/search', params: { categoryId: category.id } })}
+            onPress={() => pushOnce({ pathname: '/search', params: { categoryId: category.id, type: 'ads' } })}
           />
           <PrimaryButton
             variant="secondary"
             label="البحث عن محتوى مشابه"
-            onPress={() => router.push({ pathname: '/search', params: { q: name } })}
+            onPress={() => pushOnce({ pathname: '/search', params: { q: name } })}
           />
           {children.map((child) => (
             <ListRow
               key={child.id}
               title={child.nameAr || child.name}
-              onPress={() => router.push({ pathname: '/categories/[id]', params: { id: child.id } })}
+              onPress={() => pushOnce({ pathname: '/categories/[id]', params: { id: child.id } })}
             />
           ))}
         </>

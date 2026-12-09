@@ -42,6 +42,16 @@ export default function DeleteAccountScreen() {
     router.replace('/');
   };
 
+  // الخادم عطّل الحساب فعلا عند هذه النقطة: فشل التنظيف المحلي لا يُعرض كفشل حذف.
+  const finishDeletionSafely = async () => {
+    try {
+      await finishDeletion();
+    } catch {
+      showToast('تم تعطيل الحساب', 'عُطّل الحساب على الخادم، لكن تعذر إكمال التنظيف المحلي. امسح بيانات التطبيق من إعدادات الجهاز قبل مشاركة الجهاز.', 'warning');
+      router.replace('/');
+    }
+  };
+
   const submitGoogle = async () => {
     if (!accessToken) { router.replace('/login'); return; }
     if (confirmation.trim() !== 'حذف') { setError('اكتب كلمة «حذف» كما تظهر لتأكيد رغبتك.'); return; }
@@ -49,9 +59,13 @@ export default function DeleteAccountScreen() {
     setError('');
     try {
       await beginNativeGoogleDeletion(accessToken, csrfToken);
-      await finishDeletion();
     } catch (e) {
       setError(e instanceof Error ? e.message : 'تعذر حذف الحساب باستخدام Google.');
+      setGoogleBusy(false);
+      return;
+    }
+    try {
+      await finishDeletionSafely();
     } finally {
       setGoogleBusy(false);
     }
@@ -67,8 +81,10 @@ export default function DeleteAccountScreen() {
         if (busy) return;
         setBusy(true); setError('');
         void deleteAccountAfterReauthentication(password, accessToken, csrfToken)
-          .then(finishDeletion)
-          .catch((e) => setError(e instanceof Error ? e.message : 'تعذر حذف الحساب.'))
+          .then(
+            () => finishDeletionSafely(),
+            (e) => setError(e instanceof Error ? e.message : 'تعذر حذف الحساب.'),
+          )
           .finally(() => setBusy(false));
       } },
     ]);
