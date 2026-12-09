@@ -110,7 +110,9 @@ export function CollectionProductsManager({ collectionId }: Props) {
                 type="button"
                 onClick={() => toggle(product.id)}
                 disabled={isPending}
-                className="flex w-full items-center gap-3 rounded-2xl border border-border/70 bg-card shadow-sm p-2.5 text-start transition-colors hover:bg-muted/50 disabled:opacity-60"
+                aria-pressed={isMember}
+                aria-label={`${product.name}${isMember ? ' — ضمن المجموعة، اضغط للإزالة' : ' — اضغط للإضافة إلى المجموعة'}`}
+                className={`flex w-full items-center gap-3 rounded-2xl border bg-card shadow-sm p-2.5 text-start transition-colors hover:bg-muted/50 disabled:opacity-60 ${isMember ? 'border-primary bg-primary/5' : 'border-border/70'}`}
               >
                 <div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-md bg-muted">
                   <SafeImage src={thumb} alt="" fill className="object-cover" sizes="48px" />
