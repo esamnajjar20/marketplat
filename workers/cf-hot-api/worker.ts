@@ -3,6 +3,8 @@ import { handle, type HotEnv, type Queryable } from './src/handler.ts';
 
 interface Env extends HotEnv {
   HYPERDRIVE: { connectionString: string };
+  /** Service binding to the gateway Worker. A plain fetch() to another workers.dev Worker on the same account returns 404, so the binding is required for the Express fallback. */
+  UPSTREAM_SERVICE?: { fetch(request: Request): Promise<Response> };
 }
 
 /** One short-lived client per request: Hyperdrive does the pooling, never the Worker. */
@@ -27,7 +29,8 @@ function forward(env: Env, request: Request): Promise<Response> {
   if (target.origin === src.origin) {
     return Promise.resolve(new Response('Upstream loop', { status: 508 }));
   }
-  return fetch(new Request(target, request));
+  const upstream = new Request(target, request);
+  return env.UPSTREAM_SERVICE ? env.UPSTREAM_SERVICE.fetch(upstream) : fetch(upstream);
 }
 
 export default {
