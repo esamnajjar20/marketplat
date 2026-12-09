@@ -57,8 +57,10 @@ vi.mock('sonner', () => ({
 const mockMutate = vi.fn();
 
 function mockAuth(state: { isAuthenticated: boolean; user: { id: string } | null }) {
+  // isHydrated: the button gates ownership on selectHydratedUser now.
+  const store = { isHydrated: true, ...state };
   (useAuthStore as unknown as ReturnType<typeof vi.fn>).mockImplementation(
-    (selector: (s: typeof state) => unknown) => selector(state),
+    (selector: (s: typeof store) => unknown) => selector(store),
   );
 }
 
