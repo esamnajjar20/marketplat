@@ -148,7 +148,7 @@ Dynamic-route screens with real-data first-viewport shots taken but not otherwis
 | `src/components/ui/Avatar.tsx` | 15 | VISUALLY_INSPECTED |
 | `src/components/ui/BrandRefreshControl.tsx` | 50 | NOT_STARTED |
 | `src/components/ui/Button.tsx` | 104 | VISUALLY_INSPECTED |
-| `src/components/ui/DatePickerField.tsx` | 1 | NOT_STARTED |
+| `src/components/ui/DatePickerField.tsx` | 1 | CODE_INSPECTED |
 | `src/components/ui/DetailScaffold.tsx` | 5 | NOT_STARTED |
 | `src/components/ui/FavoriteButton.tsx` | 3 | NOT_STARTED |
 | `src/components/ui/Feedback.tsx` | 2 | CODE_INSPECTED |
@@ -294,3 +294,7 @@ MobileDrawer: opened from the home header on web 412px (mock auth, 0 writes), it
 
 ## Batch 23
 Feedback.tsx read in full (Notice, Badge, Chip, Loading/Empty/Error states, shared skeleton pulse, OfflineBanner): no defect. The shared pulse counter/generation logic handles mount/unmount races. Minor a11y note, not changed: a Chip without onPress is announced as a disabled button even when used as a static tag. Not exercised at runtime beyond what screens in batches 0-19 rendered.
+
+
+## Batch 24
+DatePickerField.tsx read in full: date parse/format are local-time and validated (rejects 2026-02-31), selection/clear/close work by code. Open question, not changed: in RTL the first header button (right edge) is "next month" with the glyph ‹ and the left one is "previous" with ›; many Arabic apps do the reverse. Needs a design decision and a device/RTL check (web render not done for this modal). FavoriteButton read only partly (toggle logic: idempotent desired-state PUT, disabled until the status check succeeds), so its row stays NOT_STARTED.
