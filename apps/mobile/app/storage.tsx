@@ -3,7 +3,7 @@ import { useAppTheme } from '@/theme/ThemeProvider';
 import { formatDate as formatSharedDate } from '@/lib/formatters';
 import { AppText as Text } from '@/components/ui/AppText';
 import { AccessiblePressable as Pressable } from '@/components/AccessiblePressable';
-import { useCallback, useState , useMemo} from 'react';
+import { useCallback, useRef, useState , useMemo} from 'react';
 import { StyleSheet, View } from 'react-native';
 import { PageShell, Notice, PrimaryButton, SectionCard, SkeletonList } from '@/components/ui';
 import { confirmAlert } from '@/lib/confirm';
@@ -47,6 +47,7 @@ export default function StorageScreen() {
   const [loading, setLoading] = useState(true);
   const [clearing, setClearing] = useState(false);
   const [resetting, setResetting] = useState(false);
+  const resettingRef = useRef(false);
   const [resetAvailable, setResetAvailable] = useState(false);
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
@@ -80,6 +81,8 @@ export default function StorageScreen() {
         text: 'حذف قاعدة البيانات وإنشاء مفتاح جديد',
         style: 'destructive',
         onPress: () => {
+          if (resettingRef.current) return;
+          resettingRef.current = true;
           setResetting(true);
           void resetEncryptedDatabaseAfterMissingKey()
             .then(async () => {
@@ -90,7 +93,7 @@ export default function StorageScreen() {
               setMessage('تمت إعادة إنشاء التخزين المحلي المشفر. قد تستعيد عملية التهيئة بيانات من نسخة ترحيل قديمة إن كانت موجودة.');
             })
             .catch((e) => setError(e instanceof Error ? e.message : 'تعذرت إعادة ضبط التخزين المحلي.'))
-            .finally(() => setResetting(false));
+            .finally(() => { resettingRef.current = false; setResetting(false); });
         },
       },
     ],
@@ -127,7 +130,7 @@ export default function StorageScreen() {
         <StatRow label="مسودات تعديل" value={String(drafts.editDrafts)} />
         <StatRow label="الحجم التقديري" value={formatBytes(drafts.sizeBytes)} />
         <StatRow label="آخر حفظ" value={formatDate(drafts.newestUpdatedAt)} />
-        <Notice tone="muted">المسودات محفوظة محليًا للحفاظ على عملك. لا تُحذف عند مسح الذاكرة المؤقتة.</Notice>
+        <Notice tone="muted">تُحسب هنا مسودات الإعلانات فقط. مسودات النماذج الأخرى (مثل الخدمات) تُحفظ محليًا أيضًا ولا تظهر في هذه الأرقام. لا تُحذف أي مسودات عند مسح الذاكرة المؤقتة.</Notice>
       </SectionCard>
       <SectionCard>
         <Text style={styles.sectionTitle}>عمليات تنتظر المزامنة</Text>
