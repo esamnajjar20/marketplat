@@ -111,6 +111,9 @@ export function formatRelativeTime(dateStr: string, now = Date.now()): string {
   const date = new Date(dateStr);
   if (Number.isNaN(date.getTime())) return '—';
   const delta = (date.getTime() - now) / 1000;
+  // Small client/server clock skew must not read as the future ("خلال 24 ثانية"
+  // for something that just happened). A timestamp up to 2 minutes ahead is "now".
+  if (delta > 0 && delta <= 120) return RTF.format(0, 'second');
   const abs = Math.abs(delta);
 
   let prev = 1;
