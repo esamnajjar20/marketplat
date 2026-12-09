@@ -381,3 +381,6 @@ Scope limits (not covered): city/price Apply path on /products, load-more ERROR 
 
 ## Batch 42: blocked-users unblock error toast (CODE-ONLY)
 Class check of list screens for action errors shown only in the list header: app/blocked-users.tsx had the same pattern (actionError -> Notice in header). Added showToast on actionError. type-check 0 errors, lint 0 errors/22 warnings, vitest related: no test files. NOT browser-tested (needs a failing unblock, writes are aborted in the harness). /blocked-users row status unchanged. Still to class-check: my-sales, debts, following, offline-queue (offline-queue already uses showToast in places).
+
+## Batch 43: class check finished (code read only, no code change)
+my-sales, debts, following: only load/summary errors, each with an in-place Notice/ErrorState plus retry; no per-row write actions, so the header-only-action-error pattern does not apply. offline-queue already uses showToast for cancel/retry outcomes and Notice for load errors. No row status changed.
