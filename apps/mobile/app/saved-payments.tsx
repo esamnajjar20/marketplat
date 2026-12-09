@@ -111,7 +111,7 @@ export default function SavedPaymentsScreen() {
             return;
         }
         if (!username.trim()) {
-            setError('أدخل اسم المستخدم أو رقم البطاقة.');
+            setError('أدخل اسم المستخدم أو آخر 4 أرقام من البطاقة.');
             return;
         }
         setBusy(true);
@@ -168,7 +168,7 @@ export default function SavedPaymentsScreen() {
         setMethod('jawwal');
     }}/> : null}</SectionCard> : <SectionCard><Text style={{
         ...typography.subtitle, color: colors.ink, textAlign: 'right'
-    }}>{editingCard ? 'تعديل البطاقة' : 'إضافة بطاقة إنترنت'}</Text><Field label="اسم اختياري" value={label} onChangeText={setLabel}/><Field label="اسم المستخدم أو الرقم" value={username} onChangeText={setUsername}/><PrimaryButton label={editingCard ? 'حفظ التعديلات' : 'حفظ البطاقة'} onPress={() => void addCard()} busy={busy}/>{editingCard ? <PrimaryButton label="إلغاء التعديل" variant="ghost" onPress={() => {
+    }}>{editingCard ? 'تعديل البطاقة' : 'إضافة بطاقة إنترنت'}</Text><Field label="اسم اختياري" value={label} onChangeText={setLabel}/><Field label="اسم المستخدم (لا يُحفظ رقم البطاقة كاملاً، فقط آخر 4 أرقام)" value={username} onChangeText={setUsername}/><PrimaryButton label={editingCard ? 'حفظ التعديلات' : 'حفظ البطاقة'} onPress={() => void addCard()} busy={busy}/>{editingCard ? <PrimaryButton label="إلغاء التعديل" variant="ghost" onPress={() => {
         setEditingCard(null);
         setLabel('');
         setUsername('');
