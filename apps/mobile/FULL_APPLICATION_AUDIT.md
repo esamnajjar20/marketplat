@@ -490,3 +490,5 @@ Feature modules (per agent 2, not in route counts):
 - /security (ChangePasswordForm) browser, 0 writes: every validation error appears under its field and in view (4 shots, agent): empty current, policy, mismatch, network error. Valid submit reached the fence.
 - Product note, not fixed: /appointments entry hidden from the account menu for non-providers although the screen serves customers.
 - Code-only: features/account api/destinations/delete-account/saved-searches/social, ads favorites.store/sync/outbox/bridge, appointments slots, auth pending-logout/private-data-cleanup/sessions.api/auth.api, categories, commerce product-pricing. AuthContext (690 lines) and commerce api files not read in full yet.
+
+Note (batch 79, per Esam/main 5:32 PM): the unit test for fix7 (src/features/ads/__tests__/recently-viewed.test.ts, written by features agent A) is deliberately NOT in PR #500. The audit PR carries fixes only; the feature agent keeps the test ready to hand over with the later test batches so it is not lost.
