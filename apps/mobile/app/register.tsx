@@ -45,7 +45,9 @@ export default function RegisterScreen() {
     ? { redirect: Array.isArray(redirect) ? redirect[0] : redirect }
     : undefined;
 
+  const submittingRef = useRef(false);
   const submit = async () => {
+    if (submittingRef.current) return;
     const input = {
       name,
       email,
@@ -76,6 +78,7 @@ export default function RegisterScreen() {
       return;
     }
     setError('');
+    submittingRef.current = true;
     try {
       await register({
         name: checked.data.name,
@@ -86,13 +89,14 @@ export default function RegisterScreen() {
       });
       setPassword('');
       const target = getSafeAuthRedirect(redirect);
-      if (target) router.replace(toAppHref(target));
-      else if (router.canGoBack()) router.back();
-      else router.replace('/');
+      // replace دائمًا: back() قد يعيد المستخدم المسجَّل إلى /login.
+      router.replace(target ? toAppHref(target) : '/');
     } catch (err) {
       setError(
         err instanceof ApiError || err instanceof Error ? err.message : 'تعذر إنشاء الحساب.',
       );
+    } finally {
+      submittingRef.current = false;
     }
   };
 
