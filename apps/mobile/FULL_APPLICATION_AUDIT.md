@@ -15,9 +15,9 @@ Source: expo-router file routes under apps/mobile/app. Columns "components" and 
 | # | route | file | lines | access (static guess) | states referenced in code | status | notes |
 |---|---|---|---|---|---|---|---|
 | 1 | `/account` | `app/account.tsx` | 463 | auth | loading, error | VISUALLY_INSPECTED | mock auth (fake session; list/profile endpoints return empty or fail); browser load + screenshot, no console errors; empty states only, real data states NOT seen. tiles and stat placeholders render; stats show "—" and a warning banner because API calls fail under mock. Not VERIFIED |
-| 2 | `/activity` | `app/activity.tsx` | 160 | auth | loading, error, empty | NOT_STARTED |  |
+| 2 | `/activity` | `app/activity.tsx` | 160 | auth | loading, error, empty | FIXED | mock auth, 0 writes: empty state only (no activity mock rows used). Shared PageShell dead-band fix retested visually. |
 | 3 | `/ad-editor` | `app/ad-editor.tsx` | 535 | auth | loading, error, empty | INTERACTION_TESTED | mock auth, writes aborted (0 sent): create mode renders; tapping publish with no image shows specific "أضف صورة واحدة على الأقل للإعلان." next to the button; other field errors come from the shared schema, only the image-first case was exercised. "أخرى" category now last. A "could not save draft on device" notice shows (web storage stub, harness). Publishing and image picking not tested (write / BLOCKED native). Not VERIFIED |
-| 4 | `/add` | `app/add.tsx` | 114 | auth | error | NOT_STARTED |  |
+| 4 | `/add` | `app/add.tsx` | 114 | auth | error | VISUALLY_INSPECTED | mock auth: cards render; bottom cards sit under the nav until scrolled (not scrolled/tapped). No defect seen. |
 | 5 | `/ads` | `app/ads.tsx` | 253 | public? | loading, error, empty | FIXED | browser: status chip "مستعمل" filter -> 0 results + EmptyState; filter panel opens with categories; counter plural fixed; "أخرى" category now last (otherLast in categories.api). Code not read in full. Pagination/detail not exercised. Not VERIFIED |
 | 6 | `/ads/[id]` | `app/ads/[id].tsx` | 432 | auth | loading, error, empty | INTERACTION_TESTED | browser: real ad opens, content/scroll bottom ok, no errors. Seller message/report/save flows not exercised (need login). Code not read. Not VERIFIED |
 | 7 | `/appointment-create` | `app/appointment-create.tsx` | 263 | auth | loading, error, empty | NOT_STARTED |  |
@@ -27,8 +27,8 @@ Source: expo-router file routes under apps/mobile/app. Columns "components" and 
 | 11 | `/categories/[id]` | `app/categories/[id].tsx` | 65 | public? | loading, error | NOT_STARTED |  |
 | 12 | `/collections/[id]` | `app/collections/[id].tsx` | 96 | public? | loading, error, empty | NOT_STARTED |  |
 | 13 | `/complete-profile` | `app/complete-profile.tsx` | 64 | auth | loading, error | NOT_STARTED |  |
-| 14 | `/customers` | `app/customers.tsx` | 316 | auth | loading, error, empty | NOT_STARTED |  |
-| 15 | `/debts` | `app/debts.tsx` | 181 | auth | loading, error, empty | NOT_STARTED |  |
+| 14 | `/customers` | `app/customers.tsx` | 316 | auth | loading, error, empty | FIXED | mock auth + MOCK_CUSTOMERS-style data, 0 writes: list renders; ~100px blank band above workspace tabs fixed (PageShell). Buttons not tapped (writes). |
+| 15 | `/debts` | `app/debts.tsx` | 181 | auth | loading, error, empty | FIXED | mock auth + MOCK_DEBTS, 0 writes: summary + cards + scroll to end OK; blank band fixed (PageShell), before/after shots. |
 | 16 | `/delete-account` | `app/delete-account.tsx` | 93 | auth | error | NOT_STARTED |  |
 | 17 | `/explore` | `app/explore.tsx` | 143 | public? | error, empty | INTERACTION_TESTED | code read in full; browser: all 10 destination tiles clicked, each lands on the expected route with content and no page errors; trending strip renders. Trending-item tap navigation not exercised. Not VERIFIED |
 | 18 | `/favorites` | `app/favorites.tsx` | 435 | auth | loading, error, empty | INTERACTION_TESTED | mock auth (fake session; list/profile endpoints return empty or fail); browser load + screenshot, no console errors; empty states only, real data states NOT seen. 4 tabs switch, empty state shows each time. Not VERIFIED |
@@ -38,7 +38,7 @@ Source: expo-router file routes under apps/mobile/app. Columns "components" and 
 | 22 | `/for-you` | `app/for-you.tsx` | 7 | public? | - | NOT_STARTED |  |
 | 23 | `/forgot-password` | `app/forgot-password.tsx` | 30 | public? | error | INTERACTION_TESTED | browser: empty submit shows "أدخل بريدًا إلكترونيًا صحيحًا"; no request sent. Valid submit not tested (would email a real user). Not VERIFIED |
 | 24 | `/` | `app/index.tsx` | 281 | auth | loading, error | VISUALLY_INSPECTED | first viewport only, real public API, 412px web build (2026-12-08). Not scrolled to bottom, no interaction, code not reviewed. |
-| 25 | `/installments` | `app/installments.tsx` | 240 | auth | loading, error, empty | NOT_STARTED |  |
+| 25 | `/installments` | `app/installments.tsx` | 240 | auth | loading, error, empty | VISUALLY_INSPECTED | mock auth: empty state only (no installments mock rows loaded). Band fix applies but not retested with data. |
 | 26 | `/login` | `app/login.tsx` | 361 | public? | error | INTERACTION_TESTED | browser: empty submit -> "البريد الإلكتروني مطلوب"; bad email -> "صيغة البريد غير صحيحة"; no network request sent. Real credential login NOT tested (no prod accounts; mock auth not exercised here); Google sign-in BLOCKED (native/OAuth). Code not read in full. Not VERIFIED |
 | 27 | `/messages` | `app/messages.tsx` | 382 | auth | loading, error, empty | VISUALLY_INSPECTED | mock auth (fake session; list/profile endpoints return empty or fail); browser load + screenshot, no console errors; empty states only, real data states NOT seen. empty state. Not VERIFIED |
 | 28 | `/messages/[id]` | `app/messages/[id].tsx` | 629 | auth | loading, error, empty | BLOCKED | web build: the screen needs the native SQLCipher local DB, so it only shows the graceful "تعذر فتح المحادثة / التخزين المحلي الآمن غير متاح على الويب" state with a retry button (that state was seen). Message list, send, reactions, delete, quick replies cannot be run without an emulator/device. Not code-inspected line by line. |
@@ -254,3 +254,7 @@ Emulator check (Dec 9 02:12): no adb, no emulator binary, no /dev/kvm, no Androi
 
 ## Batch 11
 - /ad-editor checked; no defect confirmed. Generic-message grep: my-store and store-settings list all rules in one message (informative, left as is).
+
+
+## Batch 14
+Root cause: PageShell with scroll={false} (24 screens: debts, customers, activity, installments, orders, appointments, stories, ...) kept the ScrollView bottom padding (100px) on a non-scrolling wrapper, leaving a blank band above the workspace tabs / bottom nav. Fix: paddingBottom 0 in that branch (inner lists keep their own padding). Retested visually on debts, customers, activity only (web 412px); the other ~21 screens are code-only reasoning, not yet viewed.

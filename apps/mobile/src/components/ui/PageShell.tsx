@@ -21,6 +21,7 @@ export function PageShell({
   scroll?: boolean;
 }) {
   const s = useUIStyles();
+  // بدون ScrollView نُلغي الحشوة السفلية (للمحتوى المتمرّر) وإلا بقي شريط فارغ ~100px فوق التبويبات؛ القوائم الداخلية تضيف حشوتها.
   const body = scroll ? (
     <ScrollView
       contentContainerStyle={s.content}
@@ -31,7 +32,7 @@ export function PageShell({
       {children}
     </ScrollView>
   ) : (
-    <View style={[s.content, { flex: 1 }]}>{children}</View>
+    <View style={[s.content, { flex: 1, paddingBottom: 0 }]}>{children}</View>
   );
 
   return (
