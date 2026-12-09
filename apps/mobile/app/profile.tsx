@@ -10,7 +10,7 @@ import { fetchMyProfile, updateMyProfile, resendVerification, uploadMyAvatar, ty
 import { Avatar, ErrorState, Field, Notice, PageShell, PrimaryButton, SectionCard } from '@/components/ui';
 import { fontSizes, spacing, fontWeights } from '@/theme/tokens';
 import { normalizePickedImage } from '@/lib/normalize-image-asset';
-import { normalizePhoneDigits } from '@/lib/normalize-phone';
+import { normalizePhoneInput } from '@/lib/normalize-phone';
 import { useAsyncResource } from '@/hooks/useAsyncResource';
 
 export default function ProfileScreen() {
@@ -60,7 +60,7 @@ export default function ProfileScreen() {
 
   const save = async () => {
     if (!accessToken) return;
-    const normalizedPhone = normalizePhoneDigits(phone.trim());
+    const normalizedPhone = normalizePhoneInput(phone.trim());
     setPhoneError('');
     if (!normalizedPhone && profile?.phone) {
       // الخادم يقبل تغيير الرقم فقط (phone اختياري بصيغة E.164 ولا يقبل null/فارغ): لا نعرض نجاحا كاذبا.
@@ -140,7 +140,7 @@ export default function ProfileScreen() {
     setMessage('');
     try {
       await resendVerification(accessToken, csrfToken);
-      setMessage('إذا كان مسموحًا، ستصل رسالة التحقق إلى بريدك.');
+      setMessage('أُرسلت رسالة التحقق إلى بريدك. تحقق من الوارد والبريد غير المرغوب.');
     } catch (cause) {
       setActionError(cause instanceof Error ? cause.message : 'تعذر الإرسال.');
     } finally {
@@ -166,7 +166,7 @@ export default function ProfileScreen() {
             <Notice tone="muted">{profile.emailVerified ? 'البريد الإلكتروني مؤكد.' : `البريد ${user?.email || ''} غير مؤكد بعد.`}</Notice>
             {profile.emailVerified === false ? <PrimaryButton label="إعادة إرسال رسالة التحقق" variant="secondary" busy={resendBusy} onPress={() => void resendEmailVerification()} /> : null}
             <Field label="الاسم" value={name} onChangeText={(value) => { setName(value); if (nameError) { setNameError(''); setActionError(''); } }} editable={!busy} error={nameError} />
-            <Field label="رقم الهاتف" value={phone} onChangeText={(value) => { setPhone(value); if (phoneError) setPhoneError(''); }} keyboardType="phone-pad" maxLength={16} editable={!busy} error={phoneError} hint="تُقبل الأرقام العربية والفارسية؛ مثال: +972591234567" />
+            <Field label="رقم الهاتف" value={phone} onChangeText={(value) => { setPhone(value); if (phoneError) setPhoneError(''); }} keyboardType="phone-pad" maxLength={30} editable={!busy} error={phoneError} hint="تُقبل الأرقام العربية والفارسية؛ مثال: +972591234567" />
             <Field label="المدينة" value={city} onChangeText={setCity} editable={!busy} />
             <Field label="نبذة عنك" value={bio} onChangeText={setBio} multiline maxLength={500} editable={!busy} />
             <PrimaryButton label="حفظ الملف الشخصي" onPress={() => void save()} busy={busy} disabled={busy || avatarBusy || !profile} />

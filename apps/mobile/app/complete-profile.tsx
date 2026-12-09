@@ -3,7 +3,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useAuthActions, useAuthSession, useAuthUser } from '@/features/auth/AuthContext';
 import { fetchMyProfile, updateMyProfile } from '@/features/account/account.api';
 import { Field, Notice, PageShell, PrimaryButton, SectionCard } from '@/components/ui';
-import { normalizePhoneDigits } from '@/lib/normalize-phone';
+import { normalizePhoneInput } from '@/lib/normalize-phone';
 import { getSafeAuthRedirect } from '@/lib/safe-auth-redirect';
 import { toAppHref } from '@/lib/typed-navigation';
 export default function CompleteProfileScreen() {
@@ -20,11 +20,15 @@ export default function CompleteProfileScreen() {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [loadFailed, setLoadFailed] = useState(false);
   const load = useCallback(async () => {
     if (!accessToken) {
       setLoading(false);
       return;
     }
+    setLoading(true);
+    setError('');
+    setLoadFailed(false);
     try {
       const p = await fetchMyProfile(accessToken, user?.id);
       setName(p.name || '');
@@ -33,6 +37,7 @@ export default function CompleteProfileScreen() {
     }
     catch (e) {
       setError(e instanceof Error ? e.message : 'تعذر تحميل الملف.');
+      setLoadFailed(true);
     }
     finally {
       setLoading(false);
@@ -43,7 +48,7 @@ export default function CompleteProfileScreen() {
   }, [load]);
   const save = async () => {
     if (!accessToken || busy) return;
-    const normalizedPhone = normalizePhoneDigits(phone.trim());
+    const normalizedPhone = normalizePhoneInput(phone.trim());
     setNameError(''); setCityError(''); setPhoneError(''); setError('');
     let invalid = false;
     if (name.trim().length < 2) { setNameError('الاسم يجب أن يتكون من حرفين على الأقل.'); invalid = true; }
@@ -91,5 +96,5 @@ export default function CompleteProfileScreen() {
       setError('تعذر إكمال تسجيل الخروج. لم يتم تأكيد العملية.');
     }
   };
-  return <PageShell title="إكمال الملف الشخصي">{!accessToken ? <Notice>سجّل الدخول أولًا لإكمال بياناتك.</Notice> : <SectionCard><Notice tone="muted">أكمل الاسم والمدينة لإتمام إعداد حسابك.</Notice><Field label="الاسم" value={name} onChangeText={(v) => { setName(v); if (nameError) setNameError(''); }} editable={!loading && !busy} error={nameError}/><Field label="المدينة" value={city} onChangeText={(v) => { setCity(v); if (cityError) setCityError(''); }} editable={!loading && !busy} error={cityError}/><Field label="رقم الهاتف (اختياري)" value={phone} onChangeText={(v) => { setPhone(v); if (phoneError) setPhoneError(''); }} keyboardType="phone-pad" maxLength={16} editable={!loading && !busy} error={phoneError}/><PrimaryButton label="حفظ ومتابعة" onPress={() => void save()} busy={busy} disabled={loading || busy}/>{error ? <Notice>{error}</Notice> : null}<PrimaryButton label="تسجيل الخروج" variant="secondary" onPress={() => void signOut()} disabled={busy}/></SectionCard>}</PageShell>;
+  return <PageShell title="إكمال الملف الشخصي">{!accessToken ? <Notice>سجّل الدخول أولًا لإكمال بياناتك.</Notice> : <SectionCard><Notice tone="muted">أكمل الاسم والمدينة لإتمام إعداد حسابك.</Notice><Field label="الاسم" value={name} onChangeText={(v) => { setName(v); if (nameError) setNameError(''); }} editable={!loading && !busy} error={nameError}/><Field label="المدينة" value={city} onChangeText={(v) => { setCity(v); if (cityError) setCityError(''); }} editable={!loading && !busy} error={cityError}/><Field label="رقم الهاتف (اختياري)" value={phone} onChangeText={(v) => { setPhone(v); if (phoneError) setPhoneError(''); }} keyboardType="phone-pad" maxLength={30} editable={!loading && !busy} error={phoneError}/><PrimaryButton label="حفظ ومتابعة" onPress={() => void save()} busy={busy} disabled={loading || busy}/>{error ? <Notice>{error}</Notice> : null}{loadFailed ? <PrimaryButton label="إعادة محاولة التحميل" variant="secondary" onPress={() => void load()} disabled={loading || busy}/> : null}<PrimaryButton label="تسجيل الخروج" variant="secondary" onPress={() => void signOut()} disabled={busy}/></SectionCard>}</PageShell>;
 }

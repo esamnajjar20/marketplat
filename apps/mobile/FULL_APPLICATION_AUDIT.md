@@ -758,3 +758,9 @@ C1: recipient name is seeded once (initial state or first time the user is known
 - Fixed: profile load failure (500) showed only a Notice with no retry (footer refresh not rendered without profile). Now a retry button under the Notice (before/after shots; click loads; second 500 keeps the button). Also shown on 404 (retry is useless there, harmless; left as is).
 - CODE_INSPECTED only: block/unblock (writes), start messaging, store/services/reviews tabs (mock has no sellerProfile), profile-state 500 own retry (not clicked).
 - type-check 0 (run by lead), lint 0 errors/22 warnings.
+
+## Batch 131 (patch 59: profile/complete-profile items 1-3, per agent 6)
+- normalizePhoneInput (new, next to normalizePhoneDigits which stays unchanged because its existing test keeps dashes): strips [\s\-()] on save in both screens; phone maxLength 16 -> 30 (server core.ts:34). Live (web): "059-123 (4567)" before = rejected, no PATCH; after = PATCH phone "0591234567" + redirect; "12-34" still rejected. vitest related 3/3.
+- resend text unified (browser-confirmed, one local POST). complete-profile: retry button when GET /users/me fails (before/after shots).
+- Open (owner decisions taken, needs server change): city optional + "later" button. Server clears needsProfileCompletion only with a non-empty city (users.service.ts:277) and auth.middleware.ts:131-136 returns 403 PROFILE_COMPLETION_REQUIRED while set, so client-only would break the app.
+- type-check 0, lint 0 errors/22 warnings.
