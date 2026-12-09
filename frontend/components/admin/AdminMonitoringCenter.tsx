@@ -74,7 +74,7 @@ function formatDuration(ms: number): string {
 
 /** Unified admin diagnostics surface. The dedicated /offline center remains separate. */
 export function AdminMonitoringCenter() {
-  const { data: health, isLoading: healthLoading, isError: healthError, isFetching, refetch, dataUpdatedAt } = useAdminSystemHealth();
+  const { data: health, isLoading: healthLoading, isError: healthError, error: healthErrorObj, isFetching, refetch, dataUpdatedAt } = useAdminSystemHealth();
   const online = useOnlineStatus();
   const [requests, setRequests] = useState<NetworkRequestRecord[]>([]);
   const [errors, setErrors] = useState<DeviceErrorRecord[]>([]);
@@ -164,16 +164,18 @@ export function AdminMonitoringCenter() {
   const services = [health?.db?.ok, health?.redis?.ok].filter((value): value is boolean => typeof value === 'boolean');
   const healthyServices = services.filter(Boolean).length;
   const checkedAt = health?.checkedAt ? new Date(health.checkedAt) : dataUpdatedAt ? new Date(dataUpdatedAt) : null;
+  // 429 means the admin request budget is used up, not that the services are down.
+  const healthRateLimited = healthError && (healthErrorObj as { response?: { status?: number } } | null)?.response?.status === 429;
   const serviceCountLabel = healthError ? '—' : healthLoading ? '…' : services.length ? `${healthyServices}/${services.length}` : '—';
   const queueIssues = health?.backgroundWork?.available
     ? Number(health.backgroundWork.deadLetterOutbox ?? 0) + Number(health.backgroundWork.staleOutbox ?? 0) + Number(health.backgroundWork.unresolvedFailedTasks ?? 0)
     : null;
   const heapPercent = health?.runtime?.memoryHeapUsedPercent;
-  const hardInfrastructureIssue = healthError || services.some((value) => value === false) || (typeof heapPercent === 'number' && heapPercent >= 90);
+  const hardInfrastructureIssue = (healthError && !healthRateLimited) || services.some((value) => value === false) || (typeof heapPercent === 'number' && heapPercent >= 90);
   const softInfrastructureIssue = (queueIssues !== null && queueIssues > 0) || (typeof heapPercent === 'number' && heapPercent >= 75);
-  const systemStatus = healthError ? 'غير متاح' : healthLoading ? 'جارٍ الفحص' : services.length === 0 ? 'لا توجد بيانات' : hardInfrastructureIssue || softInfrastructureIssue ? 'يحتاج انتباه' : 'سليم';
+  const systemStatus = healthRateLimited ? 'الفحص مقيّد مؤقتًا' : healthError ? 'غير متاح' : healthLoading ? 'جارٍ الفحص' : services.length === 0 ? 'لا توجد بيانات' : hardInfrastructureIssue || softInfrastructureIssue ? 'يحتاج انتباه' : 'سليم';
   const systemTone = hardInfrastructureIssue ? 'danger' : healthLoading || services.length === 0 || softInfrastructureIssue ? 'warning' : 'good';
-  const activeIssueCount = (healthError ? 1 : 0)
+  const activeIssueCount = ((healthError && !healthRateLimited) ? 1 : 0)
     + (services.some((value) => value === false) ? 1 : 0)
     + (requestStats.failures > 0 ? 1 : 0)
     + (errorStats.errorsCount > 0 ? 1 : 0)
@@ -222,7 +224,7 @@ export function AdminMonitoringCenter() {
 
       {activeTab === 'overview' && <div className="space-y-4">
       <section aria-label="ملخص المراقبة" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <Metric title="صحة الخدمات" value={serviceCountLabel} detail={healthError ? 'تعذّر الوصول إلى فحص الإدارة' : 'قاعدة البيانات وRedis؛ لا تشمل الخدمات الخارجية غير المفحوصة'} icon={Server} tone={systemTone} />
+        <Metric title="صحة الخدمات" value={serviceCountLabel} detail={healthRateLimited ? 'تم تقييد طلبات الإدارة مؤقتًا؛ هذا ليس انقطاعًا، أعد المحاولة بعد قليل' : healthError ? 'تعذّر الوصول إلى فحص الإدارة' : 'قاعدة البيانات وRedis؛ لا تشمل الخدمات الخارجية غير المفحوصة'} icon={Server} tone={systemTone} />
         <Metric title="اتصال هذا الجهاز" value={online ? 'متصل' : 'غير متصل'} detail="حالة اتصال المتصفح الحالي فقط" icon={online ? Wifi : WifiOff} tone={online ? 'good' : 'danger'} />
         <Metric title="طلبات الشبكة المسجّلة" value={requestStats.total} detail={`${requestStats.failures} طلب فاشل من آخر 300 سجل محلي`} icon={Network} tone={requestStats.failures ? 'warning' : 'neutral'} />
         <Metric title="أخطاء الواجهة" value={errorStats.errorsCount} detail={`${errorStats.warningsCount} تحذيرًا محليًا مسجّلًا`} icon={CircleAlert} tone={errorStats.errorsCount ? 'danger' : 'neutral'} />

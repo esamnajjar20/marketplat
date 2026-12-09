@@ -145,6 +145,14 @@ export function PromotionForm({ open, onOpenChange, initialProductId }: Props) {
     !values.startsAt ||
     !values.endsAt;
 
+  const missingFields = [
+    !values.productId && 'المنتج',
+    values.title.trim().length < 2 && 'اسم العرض',
+    !values.discountValue && 'قيمة الخصم',
+    !values.startsAt && 'تاريخ البداية',
+    !values.endsAt && 'تاريخ النهاية',
+  ].filter(Boolean) as string[];
+
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!validate()) return;
@@ -302,6 +310,12 @@ export function PromotionForm({ open, onOpenChange, initialProductId }: Props) {
                 </span>
               </div>
             </div>
+          )}
+
+          {isFormIncomplete && (
+            <p className="text-xs text-muted-foreground" data-testid="promo-missing-hint">
+              لإنشاء العرض أكمل: {missingFields.join('، ')}
+            </p>
           )}
 
           <div className="flex justify-end gap-3 pt-2">

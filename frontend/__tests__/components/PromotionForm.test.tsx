@@ -77,6 +77,15 @@ describe('PromotionForm', () => {
     });
   });
 
+  describe('missing-field hint', () => {
+    it('names what is missing while the submit button is disabled', () => {
+      render(<PromotionForm open onOpenChange={vi.fn()} />);
+      const hint = screen.getByTestId('promo-missing-hint');
+      expect(hint).toHaveTextContent('تاريخ البداية');
+      expect(hint).toHaveTextContent('تاريخ النهاية');
+    });
+  });
+
   describe('validation', () => {
     it('requires a product', async () => {
       const user = setupUser();

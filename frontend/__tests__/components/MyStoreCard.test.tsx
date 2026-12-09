@@ -147,6 +147,14 @@ describe('MyStoreCard', () => {
     expect(mockMutate).not.toHaveBeenCalled();
   });
 
+  it('rejects a phone with letters and does not submit', () => {
+    render(<MyStoreCard store={{ ...activeStore, phone: 'abcdefgh' }} />);
+    const form = screen.getByRole('button', { name: 'حفظ التعديلات' }).closest('form')!;
+    fireEvent.submit(form);
+    expect(screen.getByText(/رقم الجوال غير صالح/)).toBeInTheDocument();
+    expect(mockMutate).not.toHaveBeenCalled();
+  });
+
   it('submits trimmed values and null address when address is blank', async () => {
     const user = setupUser();
     render(<MyStoreCard store={{ ...activeStore, address: '' }} />);
