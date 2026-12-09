@@ -127,18 +127,18 @@ Dynamic-route screens with real-data first-viewport shots taken but not otherwis
 
 | component file | files referencing its name | status |
 |---|---|---|
-| `src/components/AccessiblePressable.tsx` | 91 | NOT_STARTED |
-| `src/components/ActionSheet.tsx` | 2 | NOT_STARTED |
-| `src/components/AppImage.tsx` | 42 | NOT_STARTED |
+| `src/components/AccessiblePressable.tsx` | 91 | CODE_INSPECTED |
+| `src/components/ActionSheet.tsx` | 2 | CODE_INSPECTED |
+| `src/components/AppImage.tsx` | 42 | CODE_INSPECTED |
 | `src/components/BottomNavigation.tsx` | 2 | VISUALLY_INSPECTED |
 | `src/components/CategoryIcon.tsx` | 2 | NOT_STARTED |
 | `src/components/ConfirmHost.tsx` | 1 | CODE_INSPECTED |
-| `src/components/DeferredMount.tsx` | 1 | NOT_STARTED |
+| `src/components/DeferredMount.tsx` | 1 | CODE_INSPECTED |
 | `src/components/Icons.tsx` | 50 | NOT_STARTED |
 | `src/components/MarketCards.tsx` | 6 | NOT_STARTED |
 | `src/components/MobileDrawer.tsx` | 3 | INTERACTION_TESTED |
 | `src/components/MobileUI.tsx` | 0 | NOT_STARTED |
-| `src/components/OfflineCacheNotice.tsx` | 1 | NOT_STARTED |
+| `src/components/OfflineCacheNotice.tsx` | 1 | CODE_INSPECTED |
 | `src/components/ToastHost.tsx` | 1 | VISUALLY_INSPECTED |
 | `src/components/navigation/WorkspaceTabs.tsx` | 1 | VISUALLY_INSPECTED |
 | `src/components/ui/AccountSecuritySection.tsx` | 1 | NOT_STARTED |
@@ -298,3 +298,7 @@ Feedback.tsx read in full (Notice, Badge, Chip, Loading/Empty/Error states, shar
 
 ## Batch 24
 DatePickerField.tsx read in full: date parse/format are local-time and validated (rejects 2026-02-31), selection/clear/close work by code. Open question, not changed: in RTL the first header button (right edge) is "next month" with the glyph ‹ and the left one is "previous" with ›; many Arabic apps do the reverse. Needs a design decision and a device/RTL check (web render not done for this modal). FavoriteButton read only partly (toggle logic: idempotent desired-state PUT, disabled until the status check succeeds), so its row stays NOT_STARTED.
+
+
+## Batch 25
+Code read in full, no defect: AppImage (thumbnail then original then fallback, reset on uri change), ActionSheet, OfflineCacheNotice, DeferredMount, AccessiblePressable. Notes only: OfflineCacheNotice age text does not tick without a status change; ActionSheet title has no header role. 5 rows CODE_INSPECTED; none exercised in a modal/runtime test.
