@@ -328,3 +328,8 @@ Icons.tsx read in full: ionNames is a Record over every GlyphName so a missing m
 - /product-editor: form renders (name, description, categories, price, advanced pricing); I did not find the submit button by label in this run, so submit validation was NOT tested here.
 - /appointment-create: the label names I tried did not match any button, so submit was NOT tested.
 No defects found, no code changed. Statuses unchanged (nothing upgraded to VERIFIED).
+
+## Batch 32
+- /product-editor (new): tapping "إنشاء المنتج" with an empty form shows "تحقق من البيانات" + "اسم المنتج يجب أن يتكون من حرفين على الأقل." and sends nothing (0 non-GET requests, web 412px, mock auth). Validation-only; successful save not tested (writes aborted).
+- /appointment-create: by code the confirm button is disabled until a slot is selected (`disabled={!selectedSlot || ...}`), so empty submit is not reachable. Slot selection needs a provider+availability mock; NOT tested. Code-only.
+No defects, no code change.
