@@ -597,3 +597,6 @@ Agent 10 batch from agent 11's code review (9 fixes, 4 files). Per agent: items 
 
 ## Batch 100 (lead)
 - `/orders/[id]` (patch 20, audit 12): the buyer now sees "ملاحظة المتجر: ..." when `order.sellerNote` exists (seller reject/cancel sends it; it was never displayed). Only the `orders/[id].tsx` hunk was applied; the patch also carried the `orders.tsx` plural hunk already merged in batch 96. Web before/after per agent 12. Agent's interactive pass (six statuses x 3 roles, cancel dialog, blocked PATCH toast, 500+retry) is per agent, web with mock data. Not fixed, logged: dual-role user sees two cancel buttons in PENDING; fixed reject text is a product decision; error toast covers the header (shared).
+
+## Batch 101 (lead)
+- `/requests/[id]` (patch 21, agent B): action errors (accept offer, cancel request, withdraw offer, start chat) now also raise a toast at the top of the screen via `failAction` (the inline error sat at the page bottom, out of view with long offer lists). Evidence per agent B: web, writes blocked by the fence (5 attempts, nothing reached the server); toast at y=25 in the after shots (two distinct md5). Successful write paths not exercised. Unconfirmed agent note: an offer in REJECTED state shows "محدّثة" (possible label fallback; real API enum unchecked).
