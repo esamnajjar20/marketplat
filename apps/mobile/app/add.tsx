@@ -5,6 +5,7 @@ import { router } from 'expo-router';
 import { pushOnce } from '@/lib/navigation';
 import { View } from 'react-native';
 import { AccessiblePressable as Pressable } from '@/components/AccessiblePressable';
+import { ApiError } from '@/api/client';
 import { useAuthSession, useAuthUser } from '@/features/auth/AuthContext';
 import { fetchMyStore } from '@/features/commerce/commerce.api';
 import { fetchMyActiveStoreMemberships } from '@/features/commerce/store-management.api';
@@ -52,7 +53,11 @@ export default function AddScreen() {
         router.push(canPublish ? '/product-editor' : '/my-store');
         return;
       }
-      const provider = await fetchMyServiceProvider(accessToken);
+      // الخادم يردّ 404 عند عدم وجود ملف مقدم خدمة: هذا يعني "لا ملف بعد" وليس فشلًا.
+      const provider = await fetchMyServiceProvider(accessToken).catch((e: unknown) => {
+        if (e instanceof ApiError && (e.status === 404 || e.code === 'SELLER_NOT_FOUND' || e.code === 'SERVICE_PROVIDER_NOT_FOUND')) return null;
+        throw e;
+      });
       router.push(provider ? '/service-editor' : '/service-provider-profile');
     } catch (e) {
       setError(e instanceof Error ? e.message : 'تعذر التحقق من صلاحية الإضافة. حاول مرة أخرى.');
@@ -81,6 +86,7 @@ export default function AddScreen() {
   return (
     <PageShell title="إضافة جديد">
       {!user ? <Notice>سجّل الدخول أولًا حتى تتمكن من الإضافة. ستتمكن بعد تسجيل الدخول من متابعة النموذج المناسب.</Notice> : user.emailVerified === false ? <Notice tone="warning">بريدك الإلكتروني غير مؤكد. أكّده قبل إنشاء نشاط تجاري أو رفع محتوى يتطلب التحقق. <Text onPress={() => pushOnce('/verify-email')} style={{ color: colors.brand, fontWeight: fontWeights.bold }}>فتح التحقق</Text></Notice> : null}
+      {error ? <Notice>{error}</Notice> : null}
       {checkingPath ? <Notice tone="muted">جارٍ التحقق من صلاحية النشر…</Notice> : null}
       <Pressable
         accessibilityRole="button"
@@ -107,7 +113,6 @@ export default function AddScreen() {
           {manageItems.map(renderTile)}
         </View>
       </View>
-      {error ? <Notice>{error}</Notice> : null}
     </PageShell>
   );
 }
