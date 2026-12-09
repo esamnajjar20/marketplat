@@ -13,6 +13,7 @@ import { Chip, Field, Notice, PageShell, PrimaryButton } from '@/components/ui';
 import { fontSizes, spacing, radius } from '@/theme/tokens';
 import { onlineOnlyBlockReason } from '@/lib/offline-support';
 import { pushOnce } from '@/lib/navigation';
+import { confirmAlert } from '@/lib/confirm';
 import { useAuthSession, useAuthUser } from '@/features/auth/AuthContext';
 import { ApiError } from '@/api/client';
 import { createMobileOperationId } from '@/lib/operation-id';
@@ -103,11 +104,14 @@ export default function ServiceEditorScreen() {
       if (user?.id) {
         const saved = await loadEntityFormDraft<FormDraft>(String(user.id), 'service-form', id || 'new').catch(() => null);
         const draft = saved?.draft;
-        if (draft?.version === 1) {
+        // In edit mode a draft older than the server copy must not overwrite it, and blank draft fields keep the server value.
+        const serverUpdatedAt = item?.updatedAt ? Date.parse(item.updatedAt) : 0;
+        const draftIsStale = Boolean(item && Number.isFinite(serverUpdatedAt) && saved && serverUpdatedAt > saved.updatedAt);
+        if (draft?.version === 1 && !draftIsStale) {
           setServiceTypeId(draft.serviceTypeId || initialType); setCategoryId(draft.categoryId || item?.category?.id || '');
-          setTitle(draft.title || ''); setDescription(draft.description || ''); setPricingType(draft.pricingType || 'NEGOTIABLE');
-          setPrice(draft.price || ''); setDuration(draft.duration || ''); setLocation(draft.location || 'AT_PROVIDER');
-          setStatus(draft.status === 'PAUSED' ? 'PAUSED' : 'ACTIVE'); setAttributes(draft.attributes || {});
+          setTitle(draft.title || item?.title || ''); setDescription(draft.description || item?.description || ''); setPricingType(draft.pricingType || (item ? (item.pricingType === 'FIXED' || item.pricingType === 'STARTING_FROM' ? item.pricingType : 'NEGOTIABLE') : 'NEGOTIABLE'));
+          setPrice(draft.price || (item?.price == null ? '' : String(item.price))); setDuration(draft.duration || item?.durationEstimate || ''); setLocation(draft.location || (item?.serviceLocation === 'AT_CUSTOMER' || item?.serviceLocation === 'REMOTE' ? item.serviceLocation : 'AT_PROVIDER'));
+          setStatus(draft.status === 'PAUSED' ? 'PAUSED' : 'ACTIVE'); setAttributes(draft.attributes && Object.keys(draft.attributes).length ? draft.attributes : ((item?.attributes || {}) as Record<string, unknown>));
           setSelectedImages(Array.isArray(draft.selectedImages) ? draft.selectedImages : []);
         }
       }
@@ -126,7 +130,7 @@ export default function ServiceEditorScreen() {
   }, [formReady, user?.id, id, serviceTypeId, categoryId, title, description, pricingType, price, duration, location, status, attributes, selectedImages]);
 
   const setAttribute = (key: string, value: unknown) => setAttributes(current => ({ ...current, [key]: value }));
-  const chooseServiceType = (nextId: string) => {
+  const applyServiceType = (nextId: string) => {
     setServiceTypeId(nextId); setAttributes({}); setNumberTexts({});
     const nextCategories = categories.filter(item => item.serviceTypeId === nextId);
     setCategoryId(nextCategories[0]?.id || categories.find(item => !item.serviceTypeId)?.id || '');
@@ -135,6 +139,14 @@ export default function ServiceEditorScreen() {
     const locations = type?.capabilities?.allowedLocations;
     if (pricing?.length && !pricing.includes(pricingType)) setPricingType(pricing[0]);
     if (locations?.length && !locations.includes(location)) setLocation(locations[0]);
+  };
+  const chooseServiceType = (nextId: string) => {
+    if (nextId === serviceTypeId) return;
+    if (!Object.keys(attributes).length) { applyServiceType(nextId); return; }
+    confirmAlert('تغيير مجال الخدمة', 'سيتم مسح الخصائص التي أدخلتها لأنها تختلف من مجال لآخر. هل تريد المتابعة؟', [
+      { text: 'إلغاء', style: 'cancel' },
+      { text: 'تغيير', style: 'destructive', onPress: () => applyServiceType(nextId) },
+    ]);
   };
 
   const chooseImages = async () => {

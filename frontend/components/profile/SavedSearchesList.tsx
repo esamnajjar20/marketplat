@@ -1,5 +1,7 @@
 'use client';
 
+import { useState } from 'react';
+import { ConfirmDialog } from '@/components/shared/feedback/ConfirmDialog';
 import IntentPrefetchLink from '@/components/navigation/IntentPrefetchLink';
 import { Trash2, AlertTriangle, Bookmark, RefreshCw } from 'lucide-react';
 import { useSavedSearches } from '@/hooks/queries/useSavedSearches';
@@ -72,6 +74,7 @@ function filterChips(filters: SavedSearchFilters): string[] {
 
 function SavedSearchRow({ search }: { search: SavedSearch }) {
   const deleteSavedSearch = useDeleteSavedSearch();
+  const [confirmOpen, setConfirmOpen] = useState(false);
   const type = search.filters.type ?? 'ads';
   const chips = filterChips(search.filters);
 
@@ -82,7 +85,7 @@ function SavedSearchRow({ search }: { search: SavedSearch }) {
           type="button"
           aria-label={`حذف البحث المحفوظ ${search.label}`}
           disabled={deleteSavedSearch.isPending}
-          onClick={() => deleteSavedSearch.mutate(search.id)}
+          onClick={() => setConfirmOpen(true)}
           className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] border border-border bg-card text-muted-foreground hover:bg-destructive-soft hover:text-destructive disabled:opacity-50"
         >
           <Trash2 className="h-4 w-4" />
@@ -118,6 +121,16 @@ function SavedSearchRow({ search }: { search: SavedSearch }) {
       >
         عرض النتائج المطابقة
       </IntentPrefetchLink>
+      <ConfirmDialog
+        open={confirmOpen}
+        onOpenChange={setConfirmOpen}
+        title="حذف البحث المحفوظ؟"
+        description={`سيتم حذف "${search.label}" نهائيًا.`}
+        confirmLabel="حذف"
+        destructive
+        isPending={deleteSavedSearch.isPending}
+        onConfirm={() => deleteSavedSearch.mutate(search.id, { onSettled: () => setConfirmOpen(false) })}
+      />
     </article>
   );
 }

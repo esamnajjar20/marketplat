@@ -9,7 +9,7 @@ import { Badge, ListEmpty, ListStaleError, PaginatedFooter, Notice, PageShell, P
 import { AppIcon } from '@/components/Icons';
 import { AppImage } from '@/components/AppImage';
 import { confirmAlert } from '@/lib/confirm';
-import { router } from 'expo-router';
+import { pushOnce } from '@/lib/navigation';
 import { useAuthSession, useAuthStatus, useAuthUser } from '@/features/auth/AuthContext';
 import { deleteMyServiceListing, fetchMyServiceListingsPage, type ServiceListing } from '@/features/services/services.api';
 import { onlineOnlyBlockReason } from '@/lib/offline-support';
@@ -94,15 +94,15 @@ export default function MyServicesScreen() {
           <View style={{ gap: spacing.md, marginBottom: spacing.md }}>
             
             <Text style={{ textAlign: 'right', fontSize: fontSizes[12], lineHeight: 20, color: colors.muted }}>نظّم خدماتك وتابع أسعارها وحالتها من مكان واحد.</Text>
-            {needsLogin ? <><Notice>سجّل الدخول لإدارة خدماتك.</Notice><PrimaryButton label="تسجيل الدخول" onPress={() => router.push('/login')} /></> : undefined}
-            {!needsLogin && accessToken ? <PrimaryButton label="+ إضافة خدمة" onPress={() => router.push('/service-editor')} /> : undefined}
+            {needsLogin ? <><Notice>سجّل الدخول لإدارة خدماتك.</Notice><PrimaryButton label="تسجيل الدخول" onPress={() => pushOnce('/login')} /></> : undefined}
+            {!needsLogin && accessToken ? <PrimaryButton label="+ إضافة خدمة" onPress={() => pushOnce('/service-editor')} /> : undefined}
             <ListStaleError list={list} />
           </View>
         )}
         ListEmptyComponent={isRestoring ? <LoadingState message="جارٍ استعادة الجلسة…" /> : needsLogin ? undefined : <ListEmpty list={list} loadingMessage="جاري تحميل خدماتك…" errorTitle="تعذر تحميل الخدمات" emptyTitle="لم تضف أي خدمة بعد" emptyDescription="أنشئ أول خدمة ليتمكن العملاء من العثور عليها." />}
         renderItem={({ item }) => (
           <SectionCard>
-            <Press accessibilityRole="button" onPress={() => router.push({ pathname: '/services/[id]', params: { id: item.id } })}>
+            <Press accessibilityRole="button" onPress={() => pushOnce({ pathname: '/services/[id]', params: { id: item.id } })}>
               <View style={{ flexDirection: 'row', gap: spacing.md }}>
                 {item.images?.[0]
                   ? <AppImage variant="list" uri={item.images[0]} style={{ width: 72, height: 72, borderRadius: radius.md }} />
@@ -119,7 +119,7 @@ export default function MyServicesScreen() {
               </View>
             </Press>
             <View style={{ flexDirection: 'row', gap: spacing.sm }}>
-              <View style={{ flex: 1 }}><PrimaryButton label="تعديل" variant="secondary" onPress={() => router.push({ pathname: '/service-editor', params: { id: item.id } })} /></View>
+              <View style={{ flex: 1 }}><PrimaryButton label="تعديل" variant="secondary" onPress={() => pushOnce({ pathname: '/service-editor', params: { id: item.id } })} /></View>
               <View style={{ flex: 1 }}><PrimaryButton label="حذف" variant="danger" busy={deletingId === item.id} disabled={Boolean(deletingId)} onPress={() => void remove(item.id)} /></View>
             </View>
           </SectionCard>

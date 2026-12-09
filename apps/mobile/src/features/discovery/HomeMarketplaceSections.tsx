@@ -9,7 +9,7 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 
 import { pushOnce } from '@/lib/navigation';
 import { elevation, radius, spacing, typography, ux } from '@/theme/tokens';
-import { SectionHeader } from '@/components/ui';
+import { SectionHeader, SecondaryButton } from '@/components/ui';
 import { readPublicCacheEntry, writePublicCache } from '@/storage/public-cache';
 import { fetchProducts, type ProductSummary } from '@/features/commerce/commerce.api';
 import { getProductPricing } from '@/features/commerce/product-pricing';
@@ -102,17 +102,33 @@ function MarketplaceSectionHeader({
   return <SectionHeader title={title} subtitle={subtitle} actionLabel="عرض الكل" onAction={onAll} />;
 }
 
-function EmptySection({ label, offline }: { label: string; offline: boolean }) {
+function EmptySection({ label, offline, failed = false, onRetry }: { label: string; offline: boolean; failed?: boolean; onRetry?: () => void }) {
   const { colors } = useAppTheme();
   const styles = useMemo(() => createThemeStyles(colors), [colors]);
+
+  if (failed && !offline && onRetry) {
+    return (
+      <View style={styles.emptyBox}>
+        <Text style={styles.emptyText}>{`تعذر تحميل ${label}.`}</Text>
+        <SecondaryButton label="إعادة المحاولة" onPress={onRetry} />
+      </View>
+    );
+  }
 
   return (
     <View style={styles.emptyBox}>
       <Text style={styles.emptyText}>
-        {offline
+        {failed && !offline
+          ? `تعذر تحميل ${label} حاليًا.`
+          : offline
           ? `لا توجد نسخة محفوظة من ${label} على هذا الجهاز بعد. افتح القسم أثناء الاتصال ليبقى متاحًا لاحقًا.`
           : `لا توجد عناصر ${label} للعرض حاليًا.`}
       </Text>
+      {failed && !offline && onRetry ? (
+        <Pressable accessibilityRole="button" accessibilityLabel={`إعادة تحميل ${label}`} onPress={onRetry}>
+          <Text style={styles.emptyText}>إعادة المحاولة</Text>
+        </Pressable>
+      ) : undefined}
     </View>
   );
 }
@@ -128,6 +144,7 @@ export default function HomeMarketplaceSections({ refreshKey = 0 }: { refreshKey
     services: false,
     requests: false,
   });
+  const [failed, setFailed] = useState<Record<SectionKey, boolean>>({ products: false, services: false, requests: false });
   const [offline, setOffline] = useState(false);
   const savedAt = useRef<Partial<Record<SectionKey, number>>>({});
   const activeRef = useRef(true);
@@ -162,14 +179,18 @@ export default function HomeMarketplaceSections({ refreshKey = 0 }: { refreshKey
           const result = await fetchProducts({ page: 1, limit: 8, sortBy: 'createdAt', sortOrder: 'desc' });
           if (!activeRef.current) return;
           const items = result.items.slice(0, 4).map(publicProductSnapshot);
-          await writePublicCache(CACHE_KEYS.products, items);
+          await writePublicCache(CACHE_KEYS.products, items).catch(() => undefined);
           if (activeRef.current) {
             savedAt.current.products = Date.now();
             setData((current) => ({ ...current, products: items }));
             setLoaded((current) => ({ ...current, products: true }));
+            setFailed((current) => ({ ...current, products: false }));
           }
         } catch {
-          if (activeRef.current) setLoaded((current) => ({ ...current, products: true }));
+          if (activeRef.current) {
+            setLoaded((current) => ({ ...current, products: true }));
+            setFailed((current) => ({ ...current, products: true }));
+          }
         }
       }
       if (!activeRef.current) return;
@@ -178,14 +199,18 @@ export default function HomeMarketplaceSections({ refreshKey = 0 }: { refreshKey
           const items = await fetchServiceListings({ page: 1, limit: 8 });
           if (!activeRef.current) return;
           const limited = items.slice(0, 4).map(publicServiceSnapshot);
-          await writePublicCache(CACHE_KEYS.services, limited);
+          await writePublicCache(CACHE_KEYS.services, limited).catch(() => undefined);
           if (activeRef.current) {
             savedAt.current.services = Date.now();
             setData((current) => ({ ...current, services: limited }));
             setLoaded((current) => ({ ...current, services: true }));
+            setFailed((current) => ({ ...current, services: false }));
           }
         } catch {
-          if (activeRef.current) setLoaded((current) => ({ ...current, services: true }));
+          if (activeRef.current) {
+            setLoaded((current) => ({ ...current, services: true }));
+            setFailed((current) => ({ ...current, services: true }));
+          }
         }
       }
       if (!activeRef.current) return;
@@ -194,14 +219,18 @@ export default function HomeMarketplaceSections({ refreshKey = 0 }: { refreshKey
           const result = await fetchOpenRequests({ page: 1, limit: 8, sort: 'newest' });
           if (!activeRef.current) return;
           const items = result.items.slice(0, 4).map(publicRequestSnapshot);
-          await writePublicCache(CACHE_KEYS.requests, items);
+          await writePublicCache(CACHE_KEYS.requests, items).catch(() => undefined);
           if (activeRef.current) {
             savedAt.current.requests = Date.now();
             setData((current) => ({ ...current, requests: items }));
             setLoaded((current) => ({ ...current, requests: true }));
+            setFailed((current) => ({ ...current, requests: false }));
           }
         } catch {
-          if (activeRef.current) setLoaded((current) => ({ ...current, requests: true }));
+          if (activeRef.current) {
+            setLoaded((current) => ({ ...current, requests: true }));
+            setFailed((current) => ({ ...current, requests: true }));
+          }
         }
       }
     } finally {
@@ -243,6 +272,7 @@ export default function HomeMarketplaceSections({ refreshKey = 0 }: { refreshKey
     if (refreshKey > 0) void refreshStale(true);
   }, [refreshKey, refreshStale]);
 
+
   const hasProducts = data.products.length > 0;
   const hasServices = data.services.length > 0;
   const hasRequests = data.requests.length > 0;
@@ -271,7 +301,7 @@ export default function HomeMarketplaceSections({ refreshKey = 0 }: { refreshKey
             ))}
           </ScrollView>
         ) : (
-          <EmptySection label="المنتجات" offline={offline} />
+          <EmptySection label="المنتجات" offline={offline} failed={failed.products} onRetry={() => void refreshStale(true)} />
         )}
       </View>
 
@@ -301,7 +331,7 @@ export default function HomeMarketplaceSections({ refreshKey = 0 }: { refreshKey
             ))}
           </ScrollView>
         ) : (
-          <EmptySection label="الخدمات" offline={offline} />
+          <EmptySection label="الخدمات" offline={offline} failed={failed.services} onRetry={() => void refreshStale(true)} />
         )}
       </View>
 
@@ -341,7 +371,7 @@ export default function HomeMarketplaceSections({ refreshKey = 0 }: { refreshKey
             ))}
           </ScrollView>
         ) : (
-          <EmptySection label="طلبات السوق" offline={offline} />
+          <EmptySection label="طلبات السوق" offline={offline} failed={failed.requests} onRetry={() => void refreshStale(true)} />
         )}
       </View>
 
