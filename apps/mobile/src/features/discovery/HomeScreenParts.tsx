@@ -437,6 +437,7 @@ export type HomeAdsFooterProps = {
   page: number;
   totalPages: number;
   loadingMore: boolean;
+  loadMoreError: string | null;
   loadAds: (isRefresh?: boolean) => Promise<void>;
   loadMoreAds: () => Promise<void>;
 };
@@ -450,6 +451,7 @@ export const HomeAdsFooter = memo(function HomeAdsFooter({
   page,
   totalPages,
   loadingMore,
+  loadMoreError,
   loadAds,
   loadMoreAds,
 }: HomeAdsFooterProps) {
@@ -484,7 +486,10 @@ export const HomeAdsFooter = memo(function HomeAdsFooter({
           <Text style={styles.link}>تحميل المزيد…</Text>
         </View>
       ) : null}
-      {!loadingMore && !loading && !errorMessage && adsCount > 0 && page < totalPages ? (
+      {!loadingMore && loadMoreError && adsCount > 0 ? (
+        <ErrorState title="تعذر تحميل المزيد من الإعلانات" description={loadMoreError} onAction={() => { void loadMoreAds(); }} />
+      ) : null}
+      {!loadingMore && !loading && !errorMessage && !loadMoreError && adsCount > 0 && page < totalPages ? (
         <Pressable
           accessibilityRole="button"
           onPress={() => { void loadMoreAds(); }}

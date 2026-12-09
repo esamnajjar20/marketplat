@@ -90,6 +90,7 @@ export default function HomeScreen() {
     page,
     totalPages,
     loadingMore,
+    loadMoreError,
     failedImageIds,
     loadAds,
     loadMoreAds,
@@ -227,6 +228,7 @@ export default function HomeScreen() {
         page={page}
         totalPages={totalPages}
         loadingMore={loadingMore}
+        loadMoreError={loadMoreError}
         loadAds={loadAds}
         loadMoreAds={loadMoreAds}
       />
@@ -237,17 +239,17 @@ export default function HomeScreen() {
     showFilters, setShowFilters, cityInput, setCityInput, minPriceInput, setMinPriceInput, maxPriceInput, setMaxPriceInput,
     filterError, applyFilters, clearFilters, sortBy, setSortBy, setSortOrder,
     sectionsReady, sectionsVisible, sectionsRefreshKey, styles,
-    adsSavedAt, adsFromCache, loading, errorMessage, page, totalPages, loadingMore, loadAds, loadMoreAds,
+    adsSavedAt, adsFromCache, loading, errorMessage, page, totalPages, loadingMore, loadMoreError, loadAds, loadMoreAds,
   ]);
 
   // extraData يضمن إعادة رسم الصفوف المتأثرة فقط عند تغيّر هذه القيم (مرجع ثابت بين الـ renders).
   const listExtraData = useMemo(() => ({
     sectionsVisible, sectionsReady, sectionsRefreshKey, ads, favoriteIds, failedImageIds, loading, refreshing, loadingMore,
-    errorMessage, adsSavedAt, adsFromCache, page, totalPages, query, showFilters, cityInput, minPriceInput, maxPriceInput,
+    loadMoreError, errorMessage, adsSavedAt, adsFromCache, page, totalPages, query, showFilters, cityInput, minPriceInput, maxPriceInput,
     filterError, sortBy, user, isRestoring,
   }), [
     sectionsVisible, sectionsReady, sectionsRefreshKey, ads, favoriteIds, failedImageIds, loading, refreshing, loadingMore,
-    errorMessage, adsSavedAt, adsFromCache, page, totalPages, query, showFilters, cityInput, minPriceInput, maxPriceInput,
+    loadMoreError, errorMessage, adsSavedAt, adsFromCache, page, totalPages, query, showFilters, cityInput, minPriceInput, maxPriceInput,
     filterError, sortBy, user, isRestoring,
   ]);
 
