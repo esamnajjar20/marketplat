@@ -201,6 +201,8 @@ export default function SaleCreateScreen() {
   const submit = async () => {
     if (!accessToken) { pushOnce('/login'); return; }
     const paidAmount = roundMoney(parsedPaidAmount);
+    // حقول مخفية (دفع مختلط/أقساط/استحقاق) لا تُعتبر إلا إن كانت ظاهرة للمستخدم.
+    const mixedActive = mixedPayments && paidAmount > 0;
     const buyerName = buyer.trim() || CASH_CUSTOMER_NAME;
     if (buyer.trim().length === 1) { setError('اسم المشتري قصير جدًا. اتركه فارغًا للبيع النقدي.'); return; }
     if (payMode !== 'full' && !buyer.trim() && !customerId) { setError('اكتب اسم المشتري أو اختر عميلًا مسجلًا عند البيع بالدين أو بدفعة جزئية.'); return; }
@@ -208,14 +210,14 @@ export default function SaleCreateScreen() {
     if (!Number.isFinite(paidAmount) || paidAmount < 0 || paidAmount > total) {
       setError('تحقق من المبلغ المدفوع، ويجب ألا يتجاوز إجمالي الفاتورة.'); return;
     }
-    if (mixedPayments) {
+    if (mixedActive) {
       const second = num(secondPaymentAmount);
       if (!Number.isFinite(second) || second <= 0 || second >= paidAmount || paymentMethod === secondPaymentMethod) { setError('قيمة الدفعة الثانية يجب أن تكون أكبر من صفر وأقل من إجمالي المدفوع، مع اختيار وسيلتين مختلفتين.'); return; }
     }
-    const installmentsN = num(installmentCount || '0');
+    const installmentsN = dueAmount > 0 ? num(installmentCount || '0') : 0;
     if (!Number.isInteger(installmentsN) || installmentsN < 0 || installmentsN > 60) { setError('عدد الأقساط يجب أن يكون بين صفر و60.'); return; }
     if (installmentsN > 0 && (dueAmount <= 0 || !isValidDateOnly(firstInstallmentDate))) { setError('أدخل تاريخ أول قسط حقيقيًا بصيغة YYYY-MM-DD، ويجب أن توجد قيمة متبقية للتقسيط.'); return; }
-    if (dueDate && !isValidDateOnly(dueDate)) { setError('أدخل تاريخ استحقاق حقيقيًا بصيغة YYYY-MM-DD.'); return; }
+    if (dueAmount > 0 && dueDate && !isValidDateOnly(dueDate)) { setError('أدخل تاريخ استحقاق حقيقيًا بصيغة YYYY-MM-DD.'); return; }
 
     let payload: Record<string, unknown>;
     let lineTotal = total;
@@ -242,7 +244,7 @@ export default function SaleCreateScreen() {
     if (!Number.isFinite(lineTotal) || lineTotal <= 0 || lineTotal > 99_999_999.99) { setError('إجمالي البيع يجب أن يكون رقمًا صالحًا بين 0.01 و99,999,999.99 (شيكل).'); return; }
     const paymentFields: Record<string, unknown> = {};
     if (paidAmount > 0) {
-      if (mixedPayments) {
+      if (mixedActive) {
         const second = roundMoney(num(secondPaymentAmount));
         const first = roundMoney(paidAmount - second);
         paymentFields.payments = [
@@ -318,12 +320,12 @@ export default function SaleCreateScreen() {
     <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}><Text tone="ink" strong>العميل</Text>{chip(modeCustomerPicker ? 'إخفاء العملاء' : 'اختيار عميل مسجل', modeCustomerPicker, () => setModeCustomerPicker(value => !value), 'customer-toggle')}</View>
     {modeCustomerPicker ? <Field label="بحث عن عميل" value={customerQuery} onChangeText={setCustomerQuery} placeholder="الاسم أو رقم الهاتف" /> : null}
     {modeCustomerPicker ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>{customers.map(customer => chip(`${customer.name}${customer.phone ? ` · ${customer.phone}` : ''}`, customerId === customer.id, () => selectCustomer(customer), customer.id))}{customers.length === 0 ? <Text tone="muted">لا يوجد عميل مطابق. يمكنك إدخال الاسم يدويًا.</Text> : null}</View> : null}
-    <Field label="اسم المشتري (اختياري للبيع النقدي)" value={buyer} onChangeText={value => { setBuyer(value); setCustomerId(''); }} maxLength={160} placeholder={CASH_CUSTOMER_NAME} />
+    <Field label="اسم المشتري (اختياري للبيع النقدي)" value={buyer} onChangeText={value => { setBuyer(value); if (customerId) { setCustomerId(''); setPhone(''); } }} maxLength={160} placeholder={CASH_CUSTOMER_NAME} />
     <Field label="هاتف المشتري (اختياري)" value={phone} onChangeText={setPhone} keyboardType="phone-pad" maxLength={40} placeholder="رقم الهاتف" />
     <Text tone="ink" strong>الدفع</Text>
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>{([['full', 'مدفوع بالكامل'], ['partial', 'دفعة جزئية'], ['debt', 'دين']] as const).map(([value, label]) => chip(label, payMode === value, () => { setPayMode(value); setError(''); }, `pay-${value}`))}</View>
     {payMode === 'partial' ? <Field label={`المبلغ المدفوع من إجمالي ${money(total)}`} value={paid} onChangeText={value => setPaid(normalizeNumericInput(value))} keyboardType="numeric" placeholder="0.00" /> : <Text tone="muted">{payMode === 'full' ? `سيُسجَّل تحصيل ${money(total)} كاملًا.` : 'لن يُسجَّل أي تحصيل، وسيظهر المبلغ كله في الديون.'}</Text>}
-    {parsedPaidAmount > 0 ? <><Text tone="ink" strong>وسيلة الدفع</Text><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>{PAYMENT_METHODS.map(method => chip(method.label, paymentMethod === method.value, () => setPaymentMethod(method.value), method.value))}</View>
+    {parsedPaidAmount > 0 ? <><Text tone="ink" strong>وسيلة الدفع</Text><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>{PAYMENT_METHODS.map(method => chip(method.label, paymentMethod === method.value, () => { setPaymentMethod(method.value); if (secondPaymentMethod === method.value) setSecondPaymentMethod(PAYMENT_METHODS.find(item => item.value !== method.value)?.value ?? 'OTHER'); }, method.value))}</View>
       {chip(mixedPayments ? 'إلغاء تعدد وسائل الدفع' : 'توزيع المدفوع على وسيلتين', mixedPayments, () => setMixedPayments(value => !value), 'mixed-payment')}
       {mixedPayments ? <><Field label="المبلغ عبر الوسيلة الثانية" value={secondPaymentAmount} onChangeText={value => setSecondPaymentAmount(normalizeNumericInput(value))} keyboardType="numeric" placeholder="0.00" /><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>{PAYMENT_METHODS.filter(method => method.value !== paymentMethod).map(method => chip(method.label, secondPaymentMethod === method.value, () => setSecondPaymentMethod(method.value), `second-${method.value}`))}</View><Text tone="muted">المبلغ الأول: {money(Math.max(0, parsedPaidAmount - num(secondPaymentAmount)))} · المبلغ الثاني: {money(Math.max(0, num(secondPaymentAmount)))}</Text></> : null}
     </> : null}

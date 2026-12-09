@@ -49,8 +49,9 @@ export default function RequestCreateScreen() {
   useEffect(() => {
     let active = true;
     setCatLoading(true);
+    setCategories([]);
     void fetchRequestCategories(type).then(items => {
-      if (active) { setCategories(items); setCategoryId(current => current || items[0]?.id || ''); }
+      if (active) { setCategories(items); setCategoryId(current => (items.some(item => item.id === current) ? current : items[0]?.id || '')); }
     }).catch(e => { if (active) setError(e instanceof Error ? e.message : 'تعذر تحميل التصنيفات.'); })
       .finally(() => { if (active) setCatLoading(false); });
     return () => { active = false; };
