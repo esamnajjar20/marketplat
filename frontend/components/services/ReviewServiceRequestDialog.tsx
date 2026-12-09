@@ -43,7 +43,7 @@ export function ReviewServiceRequestDialog({ requestId, open, onOpenChange, list
   const createReview = useCreateServiceReview();
 
   function handleSubmit() {
-    if (!isReviewScore(score)) return;
+    if (!isReviewScore(score) || createReview.isPending) return;
     createReview.mutate(
       { requestId, score, comment: comment.trim() || undefined },
       {
