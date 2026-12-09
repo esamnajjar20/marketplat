@@ -1,4 +1,5 @@
 'use client';
+import { isValidBuyerPhone, BUYER_PHONE_ERROR } from '@/lib/buyerPhone';
 import { useState } from 'react';
 import { Users, RefreshCw, Plus, Star, Ban, Repeat } from 'lucide-react';
 import { useCustomers, useCustomerOverview } from '@/hooks/queries/useCustomers';
@@ -28,7 +29,7 @@ export default function CustomersPage() {
   const isError = hasSearch ? query.isError : (overview.isError || Boolean(overview.data?.failures.customers));
   const refresh = () => hasSearch ? query.refetch() : overview.refetch();
   const save = async () => {
-    if (!form.name.trim()) return;
+    if (!form.name.trim() || !isValidBuyerPhone(form.phone)) return;
     await create.mutateAsync({ ...form, phone: form.phone || null, email: form.email || null, address: form.address || null, note: form.note || null });
     setForm({ name: '', phone: '', email: '', address: '', note: '' });
     setOpen(false)
@@ -129,7 +130,8 @@ export default function CustomersPage() {
         </DialogHeader>
         <div className="space-y-3">
           <Input placeholder="الاسم *" value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} />
-          <Input dir="ltr" placeholder="الجوال" value={form.phone} onChange={e => setForm({ ...form, phone: e.target.value })} />
+          <Input dir="ltr" placeholder="الجوال" value={form.phone} aria-invalid={!isValidBuyerPhone(form.phone)} onChange={e => setForm({ ...form, phone: e.target.value })} />
+          {!isValidBuyerPhone(form.phone) && <p role="alert" className="text-xs text-destructive">{BUYER_PHONE_ERROR}</p>}
           <Input dir="ltr" placeholder="البريد" value={form.email} onChange={e => setForm({ ...form, email: e.target.value })} />
           <Input placeholder="العنوان" value={form.address} onChange={e => setForm({ ...form, address: e.target.value })} />
           <Input placeholder="ملاحظة" value={form.note} onChange={e => setForm({ ...form, note: e.target.value })} />
