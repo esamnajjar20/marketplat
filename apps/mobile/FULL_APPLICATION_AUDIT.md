@@ -132,7 +132,7 @@ Dynamic-route screens with real-data first-viewport shots taken but not otherwis
 | `src/components/AppImage.tsx` | 42 | NOT_STARTED |
 | `src/components/BottomNavigation.tsx` | 2 | VISUALLY_INSPECTED |
 | `src/components/CategoryIcon.tsx` | 2 | NOT_STARTED |
-| `src/components/ConfirmHost.tsx` | 1 | NOT_STARTED |
+| `src/components/ConfirmHost.tsx` | 1 | CODE_INSPECTED |
 | `src/components/DeferredMount.tsx` | 1 | NOT_STARTED |
 | `src/components/Icons.tsx` | 50 | NOT_STARTED |
 | `src/components/MarketCards.tsx` | 6 | NOT_STARTED |
@@ -157,11 +157,11 @@ Dynamic-route screens with real-data first-viewport shots taken but not otherwis
 | `src/components/ui/IconButton.tsx` | 0 | CODE_INSPECTED |
 | `src/components/ui/ListSeparator.tsx` | 31 | NOT_STARTED |
 | `src/components/ui/ListStates.tsx` | 0 | NOT_STARTED |
-| `src/components/ui/MediaGallery.tsx` | 5 | NOT_STARTED |
+| `src/components/ui/MediaGallery.tsx` | 5 | CODE_INSPECTED |
 | `src/components/ui/PageList.tsx` | 9 | NOT_STARTED |
 | `src/components/ui/PageShell.tsx` | 73 | VISUALLY_INSPECTED |
 | `src/components/ui/ProductAttributeList.tsx` | 1 | NOT_STARTED |
-| `src/components/ui/ProductCard.tsx` | 2 | NOT_STARTED |
+| `src/components/ui/ProductCard.tsx` | 2 | CODE_INSPECTED |
 | `src/components/ui/RatingStars.tsx` | 8 | VISUALLY_INSPECTED |
 | `src/components/ui/SaveOfflineButton.tsx` | 3 | NOT_STARTED |
 | `src/components/ui/ScreenFrame.tsx` | 24 | VISUALLY_INSPECTED |
@@ -282,3 +282,7 @@ First interaction pass (validation-only, all writes aborted) on request-create, 
 
 ## Batch 20
 Components: 15 marked VISUALLY_INSPECTED because they render in the screens viewed in batches 0-19 (web 412px); 2 CODE_INSPECTED (IconButton, ShareButton, read only). Field/RatingStars/FilterChip code read: no defect (normalizeNumericInput also applies to phone-pad, converting "," to "." and stripping spaces: harmless for phones). Not VERIFIED: no component has retest or unit coverage evidence. Remaining 27 components are NOT_STARTED.
+
+
+## Batch 21
+Code read, no defect: ProductCard (image-failure fallback, price fallback), MediaGallery (empty/failed list handled before index use; hook order OK), ConfirmHost (queue, cancel/backdrop). 3 rows CODE_INSPECTED. Runtime of ConfirmHost/MediaGallery fullscreen modal not exercised.
