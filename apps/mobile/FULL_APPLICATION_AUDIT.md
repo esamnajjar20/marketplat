@@ -151,7 +151,7 @@ Dynamic-route screens with real-data first-viewport shots taken but not otherwis
 | `src/components/ui/DatePickerField.tsx` | 1 | NOT_STARTED |
 | `src/components/ui/DetailScaffold.tsx` | 5 | NOT_STARTED |
 | `src/components/ui/FavoriteButton.tsx` | 3 | NOT_STARTED |
-| `src/components/ui/Feedback.tsx` | 2 | NOT_STARTED |
+| `src/components/ui/Feedback.tsx` | 2 | CODE_INSPECTED |
 | `src/components/ui/Field.tsx` | 47 | VISUALLY_INSPECTED |
 | `src/components/ui/FilterChip.tsx` | 3 | VISUALLY_INSPECTED |
 | `src/components/ui/IconButton.tsx` | 0 | CODE_INSPECTED |
@@ -290,3 +290,7 @@ Code read, no defect: ProductCard (image-failure fallback, price fallback), Medi
 
 ## Batch 22
 MobileDrawer: opened from the home header on web 412px (mock auth, 0 writes), item list and logout button render, tapping "المفضلة" navigated to /favorites. Not tested: logout (write), hardware back (native), RTL slide animation on device. Observations: "الرائج الآن" and "القصص" share the same flame icon (design call, not changed); the capabilities notice in the drawer is a mock artifact. Drawer code (647 lines) not read line by line.
+
+
+## Batch 23
+Feedback.tsx read in full (Notice, Badge, Chip, Loading/Empty/Error states, shared skeleton pulse, OfflineBanner): no defect. The shared pulse counter/generation logic handles mount/unmount races. Minor a11y note, not changed: a Chip without onPress is announced as a disabled button even when used as a static tag. Not exercised at runtime beyond what screens in batches 0-19 rendered.
