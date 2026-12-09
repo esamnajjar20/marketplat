@@ -95,7 +95,7 @@ export default function BlockedUsersScreen() {
             </View>
           }
           ListEmptyComponent={
-            list.loading && !list.error ? <SkeletonList count={3} /> : !list.error ? <Notice tone="muted">لا يوجد مستخدمون محظورون حاليًا.</Notice> : undefined
+            list.loading && !list.error ? <SkeletonList count={3} /> : !list.error ? <Notice tone="muted">لا يوجد مستخدمون محظورون حاليًا.</Notice> : items.length === 0 ? <PrimaryButton label="إعادة المحاولة" variant="secondary" onPress={refreshList} /> : undefined
           }
           renderItem={({ item }) => {
             const person = item.blocked!;
@@ -107,7 +107,7 @@ export default function BlockedUsersScreen() {
                     <Text tone="ink" strong>
                       {person.name || 'مستخدم'}
                     </Text>
-                    {item.createdAt ? (
+                    {item.createdAt && Number.isFinite(Date.parse(item.createdAt)) ? (
                       <Text tone="muted" size={12}>
                         حُظر {formatRelativeTime(item.createdAt)}
                       </Text>

@@ -54,10 +54,10 @@ export default function MyReportsScreen() {
           renderItem={({ item }) => (
             <SectionCard>
               <Text style={{ textAlign: 'right', fontWeight: fontWeights.bold, fontSize: fontSizes[15], lineHeight: 22, color: colors.ink }}>
-                {domainLabel('reportTarget', item.targetType, item.targetType || 'بلاغ')} · {domainLabel('reportReason', item.reason, item.reason || 'سبب غير محدد')}
+                {domainLabel('reportTarget', item.targetType, 'بلاغ')} · {domainLabel('reportReason', item.reason, 'سبب غير محدد')}
               </Text>
               <Text tone={item.status === 'RESOLVED' ? 'brand' : item.status === 'DISMISSED' ? 'danger' : 'muted'} size={13} style={{ textAlign: 'right' }}>
-                الحالة: {domainLabel('report', item.status, item.status || 'غير معروفة')}
+                الحالة: {domainLabel('report', item.status, 'غير معروفة')}
               </Text>
               {item.createdAt ? <Text tone="muted">التاريخ: {formatSafeDate(item.createdAt, 'date')} · {formatRelativeTime(item.createdAt)}</Text> : null}
               {item.notes ? <Text style={{ textAlign: 'right', color: colors.ink, lineHeight: 22 }}>{item.notes}</Text> : null}
