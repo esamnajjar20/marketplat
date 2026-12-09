@@ -134,7 +134,7 @@ Dynamic-route screens with real-data first-viewport shots taken but not otherwis
 | `src/components/CategoryIcon.tsx` | 2 | CODE_INSPECTED |
 | `src/components/ConfirmHost.tsx` | 1 | CODE_INSPECTED |
 | `src/components/DeferredMount.tsx` | 1 | CODE_INSPECTED |
-| `src/components/Icons.tsx` | 50 | NOT_STARTED |
+| `src/components/Icons.tsx` | 50 | CODE_INSPECTED |
 | `src/components/MarketCards.tsx` | 6 | FIXED |
 | `src/components/MobileDrawer.tsx` | 3 | INTERACTION_TESTED |
 | `src/components/MobileUI.tsx` | 0 | CODE_INSPECTED |
@@ -142,7 +142,7 @@ Dynamic-route screens with real-data first-viewport shots taken but not otherwis
 | `src/components/ToastHost.tsx` | 1 | VISUALLY_INSPECTED |
 | `src/components/navigation/WorkspaceTabs.tsx` | 1 | VISUALLY_INSPECTED |
 | `src/components/ui/AccountSecuritySection.tsx` | 1 | CODE_INSPECTED |
-| `src/components/ui/AppFlashList.tsx` | 37 | NOT_STARTED |
+| `src/components/ui/AppFlashList.tsx` | 37 | CODE_INSPECTED |
 | `src/components/ui/AppHeader.tsx` | 21 | VISUALLY_INSPECTED |
 | `src/components/ui/AppText.tsx` | 135 | CODE_INSPECTED |
 | `src/components/ui/Avatar.tsx` | 15 | VISUALLY_INSPECTED |
@@ -318,3 +318,6 @@ FavoriteButton read in full: check-before-toggle, idempotent desired-state PUT, 
 
 ## Batch 29
 Defect (confirmed on web, mock favorites with one broken ad image, 0 writes): AdCard had no image-failure fallback of its own; /favorites passes no onImageError, so a broken image removed the image slot and the card layout differed from its neighbours. Fix: AdCard keeps failedUri state and shows the placeholder (same pattern as CatalogCard). Before/after shots taken. MarketCards CatalogCard/AdCard read; HorizontalMarketCard/HorizontalAdCard read only partly (HorizontalAdCard already tracks imageFailed), so the row is FIXED for AdCard only, not fully inspected.
+
+## Batch 30
+Icons.tsx read in full: ionNames is a Record over every GlyphName so a missing mapping fails type-check; AppIcon falls back to theme ink. AppFlashList.tsx read from the committed version (git show HEAD, not the local scratch swap): drawDistance and keyboardShouldPersistTaps are defaults overridable by props, scroll handlers come from withScrollActivity. No defect found. Both CODE_INSPECTED (code only, not run natively). No NOT_STARTED component rows remain.
