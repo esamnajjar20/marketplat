@@ -56,6 +56,8 @@ export default function OrderCheckoutScreen() {
   const [shippingAddress, setShippingAddress] = useState('');
   const [buyerNote, setBuyerNote] = useState('');
   const [idempotencyKey, setIdempotencyKey] = useState(makeKey);
+  const submittingRef = useRef(false);
+  const keyedPayloadRef = useRef<string | null>(null);
   const nameRef = useRef<TextInputHandle>(null);
   const phoneRef = useRef<TextInputHandle>(null);
   const cityRef = useRef<TextInputHandle>(null);
@@ -87,6 +89,7 @@ export default function OrderCheckoutScreen() {
   const total = useMemo(() => unitPrice * quantity, [unitPrice, quantity]);
 
   const submit = async () => {
+    if (submittingRef.current) return;
     if (!user || !accessToken) {
       // أعد الضيف إلى شاشة إتمام الطلب بعد تسجيل الدخول حتى لا يضيع ما جهّزه.
       const back = productId ? `/order-checkout?productId=${encodeURIComponent(productId)}` : '/order-checkout';
@@ -106,6 +109,16 @@ export default function OrderCheckoutScreen() {
       return;
     }
 
+    // A retry may reuse the key only for the identical order: the server returns the existing
+    // order for a known key, so an edited quantity/address must get a fresh key.
+    const signature = JSON.stringify([product.id, quantity, recipientName.trim(), normalizedPhone, shippingCity.trim(), shippingAddress.trim(), buyerNote.trim()]);
+    let effectiveKey = idempotencyKey;
+    if (keyedPayloadRef.current !== null && keyedPayloadRef.current !== signature) {
+      effectiveKey = makeKey();
+      setIdempotencyKey(effectiveKey);
+    }
+    keyedPayloadRef.current = signature;
+    submittingRef.current = true;
     setSubmitting(true);
     setError('');
     const payload = {
@@ -115,7 +128,7 @@ export default function OrderCheckoutScreen() {
       shippingCity: shippingCity.trim(),
       shippingAddress: shippingAddress.trim(),
       buyerNote: buyerNote.trim() || undefined,
-      idempotencyKey,
+      idempotencyKey: effectiveKey,
     };
     try {
       const order = await createMarketplaceOrder(payload, accessToken, csrfToken);
@@ -135,7 +148,7 @@ export default function OrderCheckoutScreen() {
         // Preserve the same idempotency key after ambiguous delivery or server errors.
         if (e instanceof ApiError && e.status !== undefined && e.status >= 400 && e.status < 500) setIdempotencyKey(makeKey());
       }
-    } finally { setSubmitting(false); }
+    } finally { submittingRef.current = false; setSubmitting(false); }
   };
 
   if (isRestoring) return <View style={styles.loading}><Spinner color={colors.brand}/><AppText style={styles.muted}>جارٍ التحقق من الجلسة…</AppText></View>;

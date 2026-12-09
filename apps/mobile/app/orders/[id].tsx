@@ -99,6 +99,7 @@ export default function OrderDetailScreen() {
   const tokenRef = useRef(accessToken);
   tokenRef.current = accessToken;
   const [busy, setBusy] = useState(false);
+  const busyRef = useRef(false);
   const [actionError, setActionError] = useState('');
 
   const resource = useAsyncResource<MarketplaceOrder>(
@@ -126,7 +127,8 @@ export default function OrderDetailScreen() {
 
   const changeStatus = async (status: MarketplaceOrderStatus, sellerNote?: string) => {
     const token = tokenRef.current;
-    if (!order || !token) return;
+    if (!order || !token || busyRef.current) return;
+    busyRef.current = true;
     setBusy(true);
     setActionError('');
     try {
@@ -134,6 +136,7 @@ export default function OrderDetailScreen() {
     } catch (e) {
       setActionError(e instanceof Error ? e.message : 'تعذر تحديث حالة الطلب.');
     } finally {
+      busyRef.current = false;
       setBusy(false);
     }
   };

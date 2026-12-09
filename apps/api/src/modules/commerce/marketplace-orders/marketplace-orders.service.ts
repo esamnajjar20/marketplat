@@ -369,7 +369,8 @@ export const marketplaceOrdersService = {
           where: { id },
           data: {
             status: nextStatus,
-            ...(sellerNote !== undefined ? { sellerNote } : {}),
+            // Only the store may write the seller note; a buyer cancelling must not set it.
+            ...(sellerNote !== undefined && order.sellerId === userId ? { sellerNote } : {}),
             ...(nextStatus === 'CONFIRMED' ? { confirmedAt: new Date() } : {}),
             ...(nextStatus === 'SHIPPED' ? { shippedAt: new Date() } : {}),
             ...(nextStatus === 'DELIVERED'

@@ -54,7 +54,8 @@ export default function SellerOrdersScreen() {
   const initialError = !!list.error && list.items.length === 0;
 
   let body;
-  if (isRestoring || list.loading) {
+  // Signed in but the access token is momentarily null (refresh in flight): the list is disabled, so do not show "no orders".
+  if (isRestoring || list.loading || (user && !accessToken)) {
     body = <LoadingState message="جاري تحميل الطلبات…" />;
   } else if (needsLogin) {
     body = (
