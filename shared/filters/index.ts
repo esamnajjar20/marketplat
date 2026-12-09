@@ -285,7 +285,7 @@ export const FILTER_PROFILES = {
   adminUsers: { keys: ['q'], params: ['q', 'isActive', 'page', 'limit'] },
   adminStores: { keys: ['q', 'status', 'featureRequested'], params: ['q', 'status', 'featureRequested', 'page', 'limit'], ignoredValues: { status: ['PENDING'] } },
   adminReports: { keys: ['status', 'targetType'], params: ['status', 'targetType', 'page', 'limit'], ignoredValues: { status: ['PENDING'] } },
-  adminAuditLogs: { keys: ['userId', 'event', 'from', 'to'], params: ['userId', 'event', 'from', 'to', 'sortBy', 'sortOrder', 'page', 'limit'] },
+  adminAuditLogs: { keys: ['userId', 'event', 'from', 'to', 'includeRefresh'], params: ['userId', 'event', 'from', 'to', 'includeRefresh', 'sortBy', 'sortOrder', 'page', 'limit'] },
   adminFlaggedAds: { keys: [], params: ['page', 'limit'] },
   adminFraudSignals: { keys: ['type', 'userId', 'adId', 'reviewed'], params: ['type', 'userId', 'adId', 'reviewed', 'page', 'limit'] },
   adminServiceRequestDisputes: { keys: [], params: ['page', 'limit'] },

@@ -32,6 +32,13 @@ export const getAuditLogsSchema = z.object({
       limit: optionalQueryNumber(z.number().int().min(1).max(100)),
       event: z.nativeEnum(AuditEventType).optional(),
       userId: z.string().trim().min(1).optional(),
+      // TOKEN_REFRESHED fires on every silent session refresh and drowns real
+      // events. Hidden by default; still recorded. An explicit `event` filter
+      // always wins.
+      includeRefresh: z
+        .enum(['true', 'false'])
+        .transform(value => value === 'true')
+        .optional(),
       from: z.coerce.date().optional(),
       to: z.coerce.date().optional(),
       sortBy: z.enum(AUDIT_LOG_SORT_FIELDS).optional(),

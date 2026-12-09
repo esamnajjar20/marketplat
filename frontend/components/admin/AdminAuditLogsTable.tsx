@@ -97,11 +97,13 @@ export const AdminAuditLogsTable = memo(function AdminAuditLogsTable() {
   const userId = sp.get('userId') ?? '';
   const from = sp.get('from') ?? '';
   const to = sp.get('to') ?? '';
+  const includeRefresh = sp.get('includeRefresh') === 'true';
 
   const { data, isLoading, isError, error, refetch } = useAdminAuditLogs({
     page,
     event,
     userId: userId || undefined,
+    includeRefresh: includeRefresh ? 'true' : undefined,
     from: from || undefined,
     to: to || undefined,
   });
@@ -200,6 +202,14 @@ export const AdminAuditLogsTable = memo(function AdminAuditLogsTable() {
             ))}
           </SelectContent>
         </Select>
+        <label className="flex items-center gap-2 text-sm text-muted-foreground">
+          <input
+            type="checkbox"
+            checked={includeRefresh}
+            onChange={(e) => updateParam('includeRefresh', e.target.checked ? 'true' : '')}
+          />
+          إظهار تجديد الجلسة
+        </label>
         <Input
           key={from}
           type="date"
