@@ -1,4 +1,5 @@
 'use client';
+import { isValidBuyerPhone, BUYER_PHONE_ERROR } from '@/lib/buyerPhone';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
@@ -187,7 +188,9 @@ export function AddSaleDialog({ open, onOpenChange, prefill }: Props) {
       }
     }
   }
+  const phoneInvalid = !isValidBuyerPhone(buyerPhone);
   const submit = async (another = false) => {
+    if (phoneInvalid) return;
     const actualPaid = paymentMode === 'full' ? total : paymentMode === 'partial' ? mixedTotal : 0;
     if (!entityTitle.trim() || !quantityValid || !priceValid || stockExceeded || total <= 0 || actualPaid > total || (paymentMode === 'partial' && (mixedTotal <= 0 || mixedTotal > total)) || (paymentMode === 'installments' && (!installments.length || Math.abs(installmentsTotal - total) > 0.009))) return;
     const payload: CreateSalePayload = { ...(storeId ? { storeId } : {}), entityType, ...(entityId ? { entityId } : {}), entityTitle: entityTitle.trim(), entityImageUrl: image, quantity: Math.max(1, Math.floor(num(quantity))), unitPrice: num(unitPrice), buyerName: buyerName.trim() || 'عميل نقدي', buyerPhone: buyerPhone.trim() || null, ...(customerId ? { customerId } : {}), ...(prefill?.serviceRequestId ? { serviceRequestId: prefill.serviceRequestId } : {}), paymentStatus: actualPaid >= total ? 'PAID' : actualPaid > 0 ? 'PARTIAL' : 'UNPAID', paidAmount: actualPaid, dueDate: actualPaid < total ? new Date(Date.now() + 30 * 86400000).toISOString() : null, note: note.trim() || null, ...(actualPaid > 0 ? (paymentMode === 'partial' ? { payments: payments.filter(p => num(p.amount) > 0).map(p => ({ amount: num(p.amount), method: p.method, transferRef: p.transferRef })) } : { payment: { amount: actualPaid, method } }) : {}), ...(paymentMode === 'installments' ? { installments } : {}) };
@@ -307,7 +310,8 @@ export function AddSaleDialog({ open, onOpenChange, prefill }: Props) {
               <Input dir="ltr" value={buyerPhone} onChange={e => {
                 setBuyerPhone(e.target.value);
                 setCustomerId('')
-              }} />
+              }} aria-invalid={phoneInvalid || undefined} />
+              {phoneInvalid ? <p className="mt-1 text-xs text-destructive" role="alert">{BUYER_PHONE_ERROR}</p> : null}
             </div>
           </div>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4" role="group" aria-label="طريقة تسديد البيع">
