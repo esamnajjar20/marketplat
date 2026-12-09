@@ -278,6 +278,8 @@ function MetaRow({ product }: { product: ProductWithFullStore }) {
 }
 
 function ActionRow({ product, shareUrl }: { product: ProductWithFullStore; shareUrl: string }) {
+  // The API rejects reporting your own product (400), so don't offer it.
+  const isOwnProduct = useIsSelf(product.store?.sellerProfile?.userId);
   return (
     <div className="flex flex-wrap items-center gap-2">
       <FavoriteButton entityType="PRODUCT" entityId={product.id} size="md" warm />
@@ -309,7 +311,7 @@ function ActionRow({ product, shareUrl }: { product: ProductWithFullStore; share
           desc: product.description ?? '',
         }}
       />
-      <ReportProductButton productId={product.id} />
+      {!isOwnProduct && <ReportProductButton productId={product.id} />}
     </div>
   );
 }
