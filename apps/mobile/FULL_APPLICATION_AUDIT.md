@@ -436,3 +436,6 @@ No new confirmed defects, no patch. Corrections from agent 3: earlier "sign in" 
 ## Batch 58: merged agent 3 batch 7 (service-editor, service-images), no patch. Write PUT images/reorder was blocked. Limit: proxy returned no categories, so title/description rules were not tested separately.
 
 ## Batch 59: merged agent 3 batch 8 (3 code-read rows). Unconfirmed note: service-provider-profile default hours are all closed (not verified by me).
+
+## Batch 60: notifications category switch (lead, code-only fix)
+Agent 3 suspected (unconfirmed) that switching category replaces the whole screen with LoadingState. I read usePaginatedList: for a non-current key it returns loading=enabled (line ~324), and notifications.tsx rendered LoadingState instead of the chips, so the chip bar vanished on every switch. Fix: chips are now rendered in the loading branch too. Code-only: not reproduced or re-tested in browser. Agent 3 batches 9-11 (service-requests, service-types, notifications, messages code reads, no row changes) noted: unconfirmed code notes: service-types/messages errors shown at page bottom or list header; messages changeFlag errors as small header text, not toast.

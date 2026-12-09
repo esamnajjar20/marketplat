@@ -219,6 +219,15 @@ export default function NotificationsScreen() {
   const openRef = useRef(open);
   openRef.current = open;
   const onOpen = useCallback((item: AppNotification) => { void openRef.current(item); }, []);
+  const categoryChips = (
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0, flexShrink: 0 }} contentContainerStyle={{ paddingHorizontal: spacing.md, paddingTop: spacing.sm, paddingBottom: spacing.sm, gap: spacing.xs, alignItems: 'center' }}>
+          {NOTIFICATION_CATEGORIES.map(category => {
+            const selected = activeCategory === category.id;
+            return <Chip key={category.id} label={category.label} selected={selected} onPress={() => setActiveCategory(category.id)} />;
+          })}
+        </ScrollView>
+  );
+
   const keyExtractor = useCallback((item: AppNotification) => item.id, []);
   const renderItem = useCallback(
     ({ item }: { item: AppNotification }) => <NotificationRow item={item} onOpen={onOpen} />,
@@ -254,17 +263,15 @@ export default function NotificationsScreen() {
           onAction={() => pushOnce('/login')}
         />
       ) : list.loading ? (
-        <LoadingState message="جاري تحميل الإشعارات…" />
+        <View style={{ flex: 1 }}>
+          {categoryChips}
+          <LoadingState message="جاري تحميل الإشعارات…" />
+        </View>
       ) : list.error && list.items.length === 0 ? (
         <ErrorState title="تعذر تحميل الإشعارات" description={list.error || undefined} onAction={() => void list.retry()} />
       ) : (
         <View style={{ flex: 1 }}>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0, flexShrink: 0 }} contentContainerStyle={{ paddingHorizontal: spacing.md, paddingTop: spacing.sm, paddingBottom: spacing.sm, gap: spacing.xs, alignItems: 'center' }}>
-          {NOTIFICATION_CATEGORIES.map(category => {
-            const selected = activeCategory === category.id;
-            return <Chip key={category.id} label={category.label} selected={selected} onPress={() => setActiveCategory(category.id)} />;
-          })}
-        </ScrollView>
+        {categoryChips}
         <AppFlashList
           data={list.items}
           keyExtractor={keyExtractor}
