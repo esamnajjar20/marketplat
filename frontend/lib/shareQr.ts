@@ -49,6 +49,9 @@ const MAX_TITLE = 60;
 const MAX_DESC = 300;
 const MAX_CITY = 30;
 const MAX_EXTRA = 40;
+const MAX_PRICE = 40;
+/** Receiver-side guard: reject absurd payloads before base64/JSON work. */
+const MAX_ENCODED = 12000;
 
 function truncate(s: string, max: number): string {
   return s.length > max ? s.slice(0, max) : s;
@@ -90,7 +93,7 @@ function encodeSharedPayload(input: SharedPayload): string {
 export const encodeSharedAd = encodeSharedPayload;
 
 export function decodeSharedPayload(encoded: string): SharedPayload | null {
-  if (!encoded) return null;
+  if (!encoded || encoded.length > MAX_ENCODED || !/^[A-Za-z0-9_-]+$/.test(encoded)) return null;
   try {
     const json = new TextDecoder().decode(fromBase64Url(encoded));
     const parsed = JSON.parse(json) as {
@@ -108,13 +111,18 @@ export function decodeSharedPayload(encoded: string): SharedPayload | null {
     if (parsed.v !== VERSION) return null;
     if (typeof parsed.t !== 'string') return null;
     if (!isKind(parsed.k)) return null;
+    // A crafted QR can bypass the sender-side caps, so the receiver
+    // re-applies them and coerces non-string fields to '' — rendering
+    // an object child would otherwise crash the /shared page.
+    const bounded = (value: unknown, max: number) =>
+      typeof value === 'string' ? truncate(value, max) : '';
     return {
       kind: parsed.k,
-      title: parsed.t,
-      price: parsed.p && parsed.p.length > 0 ? parsed.p : null,
-      city: parsed.c ?? '',
-      extra: parsed.x ?? '',
-      desc: parsed.d ?? '',
+      title: bounded(parsed.t, MAX_TITLE),
+      price: bounded(parsed.p, MAX_PRICE) || null,
+      city: bounded(parsed.c, MAX_CITY),
+      extra: bounded(parsed.x, MAX_EXTRA),
+      desc: bounded(parsed.d, MAX_DESC),
     };
   } catch {
     return null;

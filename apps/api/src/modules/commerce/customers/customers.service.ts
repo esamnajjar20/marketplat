@@ -6,9 +6,15 @@ import { CreateCustomerInput, UpdateCustomerInput } from './customers.validation
 import { ConflictError } from '../../../shared/errors/ConflictError';
 import { NotFoundError } from '../../../shared/errors/NotFoundError';
 
-const normalizePhone = (phone?: string | null) => {
+const ARABIC_INDIC_DIGITS = '٠١٢٣٤٥٦٧٨٩';
+
+/** Folds Arabic-Indic digits (٠-٩) to Western so typed input meets stored data. */
+const normalizeDigits = (value: string): string =>
+  value.replace(/[٠-٩]/g, d => String(ARABIC_INDIC_DIGITS.indexOf(d)));
+
+const normalizePhone = (phone?: string | null): string | null => {
   if (!phone) return null;
-  return phone.replace(/[^\d+]/g, '');
+  return normalizeDigits(phone).replace(/[^\d+]/g, '') || null;
 };
 
 export const customersService = {
@@ -16,7 +22,7 @@ export const customersService = {
   list: (
     sellerId: string,
     query: { page?: number; limit?: number; q?: string; dueOnly?: boolean }
-  ) => customersRepository.list(sellerId, query),
+  ) => customersRepository.list(sellerId, query.q ? { ...query, q: normalizeDigits(query.q) } : query),
   summary: (sellerId: string) => customersRepository.summary(sellerId),
   overview: async (
     sellerId: string,
@@ -24,7 +30,7 @@ export const customersService = {
   ) => {
     const [summaryResult, customersResult] = await Promise.allSettled([
       customersRepository.summary(sellerId),
-      customersRepository.list(sellerId, query),
+      customersService.list(sellerId, query),
     ]);
     return {
       summary: summaryResult.status === 'fulfilled' ? summaryResult.value : null,
@@ -35,7 +41,7 @@ export const customersService = {
       },
     };
   },
-  search: (sellerId: string, q: string) => customersRepository.search(sellerId, q),
+  search: (sellerId: string, q: string) => customersRepository.search(sellerId, normalizeDigits(q)),
   getById: async (sellerId: string, id: string) => {
     const customer = await customersRepository.findBySellerAndId(sellerId, id);
     if (!customer) throw new NotFoundError('Customer not found.', 'CUSTOMER_NOT_FOUND');
