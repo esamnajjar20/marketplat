@@ -150,7 +150,7 @@ Dynamic-route screens with real-data first-viewport shots taken but not otherwis
 | `src/components/ui/Button.tsx` | 104 | VISUALLY_INSPECTED |
 | `src/components/ui/DatePickerField.tsx` | 1 | CODE_INSPECTED |
 | `src/components/ui/DetailScaffold.tsx` | 5 | CODE_INSPECTED |
-| `src/components/ui/FavoriteButton.tsx` | 3 | NOT_STARTED |
+| `src/components/ui/FavoriteButton.tsx` | 3 | CODE_INSPECTED |
 | `src/components/ui/Feedback.tsx` | 2 | CODE_INSPECTED |
 | `src/components/ui/Field.tsx` | 47 | VISUALLY_INSPECTED |
 | `src/components/ui/FilterChip.tsx` | 3 | VISUALLY_INSPECTED |
@@ -310,3 +310,7 @@ Code read, no confirmed defect: ListStates (retry after a load-more failure call
 
 ## Batch 27
 Code read, no defect: CategoryIcon (unknown slugs use the fallback icon/tone; real prod categories like clothing/cosmetics/groceries have no dedicated icon, design gap not bug), MobileUI (re-export shim), AccountSecuritySection, BrandRefreshControl, DetailScaffold, PageList, AppText. 7 rows CODE_INSPECTED. Remaining NOT_STARTED components: Icons, MarketCards, AppFlashList (scratch-modified locally, not in PR), FavoriteButton.
+
+
+## Batch 28
+FavoriteButton read in full: check-before-toggle, idempotent desired-state PUT, stale-response guard via request sequence, error state keeps action as retry; no defect (icon-only variant shows no visible error cue besides the label for screen readers; note only). MarketCards: only prop types and the CatalogCard/AdCard memo comparators were read (all props covered, so no stale-render risk); the 625 lines are NOT fully read, row stays NOT_STARTED. Remaining NOT_STARTED components: Icons, MarketCards, AppFlashList.
