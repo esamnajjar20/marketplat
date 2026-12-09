@@ -696,3 +696,8 @@ C1: recipient name is seeded once (initial state or first time the user is known
 ## Batch 121 (patch 48, appointments)
 - Applied with 3-way merge (patch 45 had touched onEndReached; loadMoreAuto kept). After a successful PATCH the list updates locally (updateItems) instead of refresh: web-verified no GET reset to page 1 and no misleading "تعذر تحديث الموعد". Provider role: list hidden behind "جارٍ التحقق من صلاحيات الحساب…" until the first response (before, a provider card showed a wrong customer role). busyRef second dialog/PATCH guard: CODE-ONLY. providerError path not exercised. One PATCH {"status":"COMPLETED"} confirmed. No status/from filters per decision (server status filter gap logged Part 2).
 - type-check 0, lint 0 errors/22 warnings.
+
+## Batch 122 (patch 49, stores/[id])
+- Reviews load failure: was toast + false "no reviews" with no retry; now reviewsError state with Notice + retry button (web-verified: reviews appear after retry). Products load failure (store fine): Notice now has "إعادة المحاولة" -> load(true) (web-verified). Per agent: /stores list and store page otherwise PASS (6 tabs, empty states, 404/500+retry, double tap one navigation).
+- Documented, unfixed: store 404 shows a useless retry (harmless); /stores page-2 failure uses retry() (refresh of page 1) not loadMore - untested, same family as loadMoreError.
+- type-check 0, lint 0 errors/22 warnings.
