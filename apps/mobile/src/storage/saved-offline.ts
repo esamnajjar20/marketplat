@@ -75,6 +75,8 @@ export async function listSavedOfflineResources(): Promise<SavedOfflineItem[]> {
 export async function removeSavedOfflineResource(kind: SavedOfflineKind, id: string): Promise<void> {
   const db = await ensureTable();
   await db.runAsync('DELETE FROM saved_offline_resources WHERE kind = ? AND id = ?', kind, id);
+  // الصور المنزّلة لم يعد يحميها مرجع محفوظ؛ نُفرغ مساحتها بدل تركها يتيمة.
+  await prunePublicImageCache().catch(() => undefined);
 }
 
 export async function isSavedOfflineResource(kind: SavedOfflineKind, id: string): Promise<boolean> {

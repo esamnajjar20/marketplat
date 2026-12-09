@@ -204,6 +204,6 @@ export default function SavedPaymentsScreen() {
     }}><Text style={{
         color: colors.danger, fontWeight: fontWeights.bold
     }}>حذف</Text></Pressable></View></SectionCard>)}
-    {!loading && (tab === 'payees' ? filteredPayees.length === 0 : filteredCards.length === 0) ? <Notice tone="muted">لا توجد عناصر مطابقة بعد.</Notice> : null}
+    {!loading && !error && (tab === 'payees' ? filteredPayees.length === 0 : filteredCards.length === 0) ? <Notice tone="muted">لا توجد عناصر مطابقة بعد.</Notice> : null}
   </PageShell>;
 }

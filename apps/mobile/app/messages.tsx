@@ -335,7 +335,8 @@ export default function MessagesScreen() {
           refreshControl={
             <BrandRefreshControl refreshing={refreshing} onRefresh={onRefresh} />
           }
-          onEndReached={() => { if (hasMore && !loadingMore) void loadMore(); }}
+          // بعد فشل التحميل لا نعيد المحاولة تلقائيًا (حلقة طلبات)؛ زر «تحميل المزيد» يعيدها يدويًا.
+          onEndReached={() => { if (hasMore && !loadingMore && !loadMoreError) void loadMore(); }}
           onEndReachedThreshold={0.35}
           accessibilityLabel="قائمة المحادثات"
         />

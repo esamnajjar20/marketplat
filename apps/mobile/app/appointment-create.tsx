@@ -73,6 +73,7 @@ export default function AppointmentCreateScreen() {
         return;
       }
       if (!token) {
+        setProviderError('');
         setLoadingProvider(false);
         return;
       }
@@ -100,6 +101,7 @@ export default function AppointmentCreateScreen() {
     if (!providerId || !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
       setAvailability(null);
       setSelectedSlot(null);
+      setAvailabilityError('');
       setLoadingAvailability(false);
       return;
     }
@@ -126,6 +128,12 @@ export default function AppointmentCreateScreen() {
   }, [providerId, date]);
 
   useEffect(() => {
+    if (!providerId) {
+      // Provider cleared (reload, sign-out, account switch): drop the old slot/availability so the stale "selected slot" notice does not linger.
+      setAvailability(null);
+      setSelectedSlot(null);
+      setAvailabilityError('');
+    }
     if (!providerId || isRestoring) return undefined;
     void loadAvailability();
     return () => {
@@ -209,7 +217,7 @@ export default function AppointmentCreateScreen() {
               <Text style={{ color: colors.brand, fontWeight: fontWeights.bold }}>التالي</Text>
             </Pressable>
           </View>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ flexDirection: 'row', gap: spacing.sm, paddingVertical: spacing.xs }}>
+          <ScrollView key={datePage} horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ flexDirection: 'row', gap: spacing.sm, paddingVertical: spacing.xs }}>
             {dateOptions.map((option) => {
               const selected = option.value === date;
               return (
