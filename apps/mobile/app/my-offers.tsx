@@ -50,11 +50,15 @@ export default function MyOffersScreen() {
         }
         ListEmptyComponent={user ? <ListEmpty list={list} loadingMessage="جاري تحميل عروضك…" errorTitle="تعذر تحميل العروض" emptyTitle="لم تقدم أي عروض بعد" /> : undefined}
         renderItem={({ item }) => (
-          <Pressable accessibilityRole="button" onPress={() => item.request?.id && pushOnce({ pathname: '/requests/[id]', params: { id: item.request.id } })}>
+          <Pressable
+            accessibilityRole={item.request?.id ? 'button' : undefined}
+            disabled={!item.request?.id}
+            onPress={() => item.request?.id && pushOnce({ pathname: '/requests/[id]', params: { id: item.request.id } })}
+          >
             <SectionCard>
-              <Text tone="ink" strong size={17}>{item.request?.title || 'عرض على طلب'}</Text>
+              <Text tone="ink" strong size={17} numberOfLines={2}>{item.request?.title || 'عرض على طلب'}</Text>
               <Text tone="brand" strong size={20}>{formatMoney(item.price)}</Text>
-              <Text tone="muted">{item.message || 'بدون رسالة'}</Text>
+              <Text tone="muted" numberOfLines={3}>{item.message || 'بدون رسالة'}</Text>
               <Text tone="muted" size={12}>الحالة: {domainLabel('offer', item.status || 'PENDING', 'محدّثة')}</Text>
               {item.createdAt ? <Text tone="muted" size={12}>{formatRelativeTime(item.createdAt)}</Text> : null}
             </SectionCard>
@@ -64,7 +68,7 @@ export default function MyOffersScreen() {
         ListFooterComponent={
           <PaginatedFooter list={list} />
         }
-        onEndReached={() => { void list.loadMore(); }}
+        onEndReached={() => { void list.loadMoreAuto(); }}
         onEndReachedThreshold={0.4}
       />
     </PageShell>

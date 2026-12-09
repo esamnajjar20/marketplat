@@ -51,6 +51,7 @@ export default function OfflineQueueScreen() {
     const [chatMedia, setChatMedia] = useState<ChatMediaOutboxItem[]>([]);
     const [unownedCount, setUnownedCount] = useState(0);
     const [loading, setLoading] = useState(true);
+    const [loadedUserId, setLoadedUserId] = useState<string | null | undefined>(undefined);
     const [busyId, setBusyId] = useState<string | null>(null);
     const [error, setError] = useState<string | null>(null);
     const sessionRef = useRef({
@@ -72,9 +73,10 @@ export default function OfflineQueueScreen() {
         }
         return m?.id;
     }, [items]);
-    const refresh = useCallback(async () => {
+    const refresh = useCallback(async (keepError = false) => {
         setLoading(true);
-        setError(null);
+        if (!keepError)
+            setError(null);
         try {
             const [mutations, legacyCount] = await Promise.all([
                 user?.id ? listAllOutboxMutations(user.id) : Promise.resolve([]),
@@ -115,6 +117,7 @@ export default function OfflineQueueScreen() {
             setError(e instanceof Error ? e.message : 'تعذر قراءة العمليات المحفوظة.');
         }
         finally {
+            setLoadedUserId(user?.id ?? null);
             setLoading(false);
         }
     }, [user?.id]);
@@ -138,7 +141,7 @@ export default function OfflineQueueScreen() {
                         showToast('لم تُلغَ العملية', 'قد تكون العملية قيد المعالجة الآن. حدّث القائمة وحاول لاحقًا.', 'warning');
                 }).catch((e) => setError(e instanceof Error ? e.message : 'تعذر إلغاء العملية.')).finally(() => {
                     setBusyId(null);
-                    void refresh();
+                    void refresh(true);
                 });
             }
         },
@@ -189,7 +192,7 @@ export default function OfflineQueueScreen() {
         }
         finally {
             setBusyId(null);
-            void refresh();
+            void refresh(true);
         }
     };
     const retryFavorite = async (item: PendingFavoriteState) => {
@@ -221,7 +224,7 @@ export default function OfflineQueueScreen() {
         }
         finally {
             setBusyId(null);
-            void refresh();
+            void refresh(true);
         }
     };
     const cancelFavorite = (item: PendingFavoriteState) => {
@@ -276,7 +279,7 @@ export default function OfflineQueueScreen() {
                         }
                         finally {
                             setBusyId(null);
-                            void refresh();
+                            void refresh(true);
                         }
                     })();
                 }
@@ -316,7 +319,7 @@ export default function OfflineQueueScreen() {
                                 showToast('تعذرت إعادة المحاولة', 'حدّث القائمة ثم حاول مرة أخرى.', 'error');
                         }).catch((e) => setError(e instanceof Error ? e.message : 'تعذرت إعادة المحاولة.')).finally(() => {
                             setBusyId(null);
-                            void refresh();
+                            void refresh(true);
                         });
                     }}><Text style={styles.secondaryText}>إعادة المحاولة</Text></Pressable> : null}<Pressable accessibilityRole="button" accessibilityHint={`${item.payload.title}`} disabled={busyId !== null} style={styles.delete} onPress={() => confirmAlert('إلغاء الطلب المحفوظ', 'سيُحذف من الجهاز ولن يُرسل لاحقًا. هل تريد المتابعة؟', [{
                             text: 'رجوع', style: 'cancel'
@@ -328,7 +331,7 @@ export default function OfflineQueueScreen() {
                                         showToast('لم تُلغَ العملية', 'قد تكون قيد المعالجة؛ حدّث القائمة.', 'warning');
                                 }).catch((e) => setError(e instanceof Error ? e.message : 'تعذر الإلغاء.')).finally(() => {
                                     setBusyId(null);
-                                    void refresh();
+                                    void refresh(true);
                                 });
                             }
                         }])}><Text style={styles.deleteText}>إلغاء العملية</Text></Pressable></View></View>
@@ -345,7 +348,7 @@ export default function OfflineQueueScreen() {
                                 });
                         }).catch(e => setError(e instanceof Error ? e.message : 'تعذرت إعادة المحاولة.')).finally(() => {
                             setBusyId(null);
-                            void refresh();
+                            void refresh(true);
                         });
                     }}><Text style={styles.secondaryText}>إعادة المحاولة</Text></Pressable> : null}<Pressable accessibilityRole="button" accessibilityHint={`عرض محفوظ · ${formatMoney(item.payload.price)}`} disabled={busyId !== null || item.state === 'processing'} style={styles.delete} onPress={() => confirmAlert('إلغاء العرض المحفوظ', 'سيُحذف من الجهاز ولن يُرسل لاحقًا. هل تريد المتابعة؟', [{
                             text: 'رجوع', style: 'cancel'
@@ -357,7 +360,7 @@ export default function OfflineQueueScreen() {
                                         showToast('لم يُلغَ العرض', 'قد تكون المزامنة بدأت؛ حدّث القائمة.', 'warning');
                                 }).catch(e => setError(e instanceof Error ? e.message : 'تعذر إلغاء العرض.')).finally(() => {
                                     setBusyId(null);
-                                    void refresh();
+                                    void refresh(true);
                                 });
                             }
                         }])}><Text style={styles.deleteText}>{item.state === 'processing' ? 'قيد المعالجة' : 'إلغاء العرض'}</Text></Pressable></View></View>
@@ -374,7 +377,7 @@ export default function OfflineQueueScreen() {
                                 });
                         }).catch(e => setError(e instanceof Error ? e.message : 'تعذرت إعادة المحاولة.')).finally(() => {
                             setBusyId(null);
-                            void refresh();
+                            void refresh(true);
                         });
                     }}><Text style={styles.secondaryText}>إعادة المحاولة</Text></Pressable> : null}<Pressable accessibilityRole="button" accessibilityHint={`طلب شراء · ${item.payload.items.length} منتج`} disabled={busyId !== null || item.state === 'processing'} style={styles.delete} onPress={() => confirmAlert('إلغاء طلب الشراء المحفوظ', 'سيُحذف الطلب من الجهاز ولن يُرسل لاحقًا. هل تريد المتابعة؟', [{
                             text: 'رجوع', style: 'cancel'
@@ -386,7 +389,7 @@ export default function OfflineQueueScreen() {
                                         showToast('لم يُلغَ الطلب', 'قد تكون المزامنة بدأت؛ حدّث القائمة.', 'warning');
                                 }).catch(e => setError(e instanceof Error ? e.message : 'تعذر إلغاء الطلب.')).finally(() => {
                                     setBusyId(null);
-                                    void refresh();
+                                    void refresh(true);
                                 });
                             }
                         }])}><Text style={styles.deleteText}>{item.state === 'processing' ? 'قيد المعالجة' : 'إلغاء الطلب'}</Text></Pressable></View></View>
@@ -407,12 +410,12 @@ export default function OfflineQueueScreen() {
                             const result = await syncChatMediaOutbox({ isOnline: online, token: accessToken, csrfToken, ownerId: user.id });
                             if (sessionRef.current.epoch !== session.epoch || sessionRef.current.userId !== session.userId || sessionRef.current.token !== session.token) { setError('تغيّرت جلسة الدخول أثناء المزامنة؛ تحقق من القائمة بالحساب نفسه.'); return; }
                             showToast(result.stoppedReason === null && result.pending === 0 ? 'تمت المزامنة' : 'أُعيدت المحاولة', result.sent.length ? 'تم إرسال المرفق وتأكيده.' : 'تمت إعادة المحاولة؛ راجع حالة المرفق في القائمة.', result.sent.length ? 'success' : 'info');
-                        }).catch(cause => setError(cause instanceof Error ? cause.message : 'تعذرت إعادة محاولة المرفق.')).finally(() => { setBusyId(null); void refresh(); });
+                        }).catch(cause => setError(cause instanceof Error ? cause.message : 'تعذرت إعادة محاولة المرفق.')).finally(() => { setBusyId(null); void refresh(true); });
                     }}><Text style={styles.secondaryText}>{busyId === item.id ? 'جارٍ...' : 'إعادة المحاولة'}</Text></Pressable> : null}<Pressable accessibilityRole="button" accessibilityHint={`مرفق دردشة محفوظ · ${item.kind === 'image' ? 'صورة' : item.kind === 'audio' ? 'تسجيل صوتي' : 'ملف'}`} disabled={busyId !== null} style={styles.delete} onPress={() => confirmAlert('حذف المرفق المحفوظ', 'سيُحذف المرفق من طابور هذا الجهاز. إذا كانت المزامنة قد بدأت بالفعل فقد يكون الخادم قد استلمه. هل تريد المتابعة؟', [{ text: 'رجوع', style: 'cancel' }, { text: 'حذف المرفق', style: 'destructive', onPress: () => {
                         const session = { ...sessionRef.current };
                         if (!user?.id || session.userId !== user.id || session.token !== accessToken) { setError('تغيّرت جلسة الدخول؛ حدّث القائمة قبل الحذف.'); return; }
                         setBusyId(item.id);
-                        void discardChatMedia(item.operationId, item.ownerId).then(() => showToast('تم حذف المرفق', 'حُذف المرفق من طابور الإرسال المحلي.', 'success')).catch(cause => setError(cause instanceof Error ? cause.message : 'تعذر حذف المرفق.')).finally(() => { setBusyId(null); void refresh(); });
+                        void discardChatMedia(item.operationId, item.ownerId).then(() => showToast('تم حذف المرفق', 'حُذف المرفق من طابور الإرسال المحلي.', 'success')).catch(cause => setError(cause instanceof Error ? cause.message : 'تعذر حذف المرفق.')).finally(() => { setBusyId(null); void refresh(true); });
                     } }])}><Text style={styles.deleteText}>{busyId === item.id ? 'جارٍ...' : 'حذف من الطابور'}</Text></Pressable></View></View>
       ); }
               case 'create': { const item = row.item;
@@ -429,7 +432,7 @@ export default function OfflineQueueScreen() {
                                     });
                             }).catch(e => setError(e instanceof Error ? e.message : 'تعذرت إعادة المحاولة.')).finally(() => {
                                 setBusyId(null);
-                                void refresh();
+                                void refresh(true);
                             });
                         }}><Text style={styles.secondaryText}>إعادة المحاولة</Text></Pressable> : null}<Pressable accessibilityRole="button" accessibilityHint={`${label}: ${title}`} disabled={busyId !== null || item.state === 'processing'} style={styles.delete} onPress={() => confirmAlert('إلغاء الإضافة المحفوظة', 'ستُحذف من الجهاز ولن تُرسل إلى الخادم. هل تريد المتابعة؟', [{
                                 text: 'رجوع', style: 'cancel'
@@ -441,7 +444,7 @@ export default function OfflineQueueScreen() {
                                             showToast('لم تُلغَ الإضافة', 'قد تكون قيد المعالجة؛ حدّث القائمة.', 'warning');
                                     }).catch(e => setError(e instanceof Error ? e.message : 'تعذر الإلغاء.')).finally(() => {
                                         setBusyId(null);
-                                        void refresh();
+                                        void refresh(true);
                                     });
                                 }
                             }])}><Text style={styles.deleteText}>{item.state === 'processing' ? 'قيد المعالجة' : 'إلغاء الإضافة'}</Text></Pressable></View></View>;
@@ -487,7 +490,7 @@ export default function OfflineQueueScreen() {
     <View style={styles.notice}><Text style={styles.noticeText}>تُحفظ هذه العمليات على الجهاز. قد توقف عملية أقدم غير مدعومة المزامنة، وستتوقف العمليات الأحدث حتى تُحل المشكلة للحفاظ على ترتيب التعديلات. لا تلغِ عملية إلا إذا كنت متأكدًا أنك لا تريد إرسالها.</Text></View>
     {unownedCount > 0 ? <View style={styles.notice}><Text style={styles.noticeText}>توجد {unownedCount} عملية قديمة محفوظة قبل ربط العمليات بالحساب. لم تُرسل تلقائيًا لأن مالكها غير معروف، وذلك لمنع تنفيذها بحساب آخر. راجعها من نسخة التطبيق السابقة أو احذف بيانات التطبيق فقط إذا لم تعد تحتاجها.</Text></View> : null}
     {!user ? <EmptyState title="سجّل الدخول لمزامنة العمليات" actionLabel="تسجيل الدخول" onAction={() => pushOnce('/login')}/>
-            : loading ? <LoadingState message="جاري قراءة العمليات…"/>
+            : loading && loadedUserId !== (user?.id ?? null) ? <LoadingState message="جاري قراءة العمليات…"/>
                 : error && items.length === 0 && favoriteItems.length === 0 && requestItems.length === 0 && offerItems.length === 0 && orderItems.length === 0 && createItems.length === 0 && chatMessages.length === 0 && chatMedia.length === 0 ? <ErrorState title="تعذر تحميل القائمة" description={error ?? undefined} onAction={() => void refresh()}/>
                     : <AppFlashList
                     refreshControl={<BrandRefreshControl refreshing={loading} onRefresh={() => void refresh()} />}

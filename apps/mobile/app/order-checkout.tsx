@@ -6,7 +6,7 @@ import { KeyboardAvoidingView, Platform, View } from 'react-native';
 import { Spinner, Field, Notice, PageShell, PrimaryButton, SectionCard } from '@/components/ui';
 import { AccessiblePressable as Pressable } from '@/components/AccessiblePressable';
 import { router, useLocalSearchParams } from 'expo-router';
-import { pushOnce } from '@/lib/navigation';
+import { goBack, pushOnce } from '@/lib/navigation';
 import { AppImage } from '@/components/AppImage';
 import type { TextInputHandle } from '@/components/ui/Field';
 import { AppText } from '@/components/ui/AppText';
@@ -22,6 +22,17 @@ import { domainLabel } from '@/lib/status-labels';
 
 const money = (value: unknown) => formatMoney(value);
 function makeKey() { return `mob-order-${Date.now()}-${secureRandomToken(8)}`; }
+// Accept Latin, Arabic-Indic and Persian digits, spaces, dashes and one leading "+"; return null when invalid.
+function normalizePhone(input: string): string | null {
+  const latin = input
+    .replace(/[\u0660-\u0669]/g, (d) => String(d.charCodeAt(0) - 0x0660))
+    .replace(/[\u06F0-\u06F9]/g, (d) => String(d.charCodeAt(0) - 0x06F0))
+    .trim();
+  if (!/^\+?[0-9][0-9\s-]*$/.test(latin)) return null;
+  const digits = latin.replace(/\D/g, '');
+  if (digits.length < 6 || digits.length > 15) return null;
+  return `${latin.startsWith('+') ? '+' : ''}${digits}`;
+}
 
 export default function OrderCheckoutScreen() {
   const { colors } = useAppTheme();
@@ -38,6 +49,7 @@ export default function OrderCheckoutScreen() {
   const [error, setError] = useState('');
   const [quantity, setQuantity] = useState(1);
   const [recipientName, setRecipientName] = useState(user?.name ?? '');
+  const nameSeededRef = useRef(Boolean(user?.name));
   const [recipientPhone, setRecipientPhone] = useState('');
   const [shippingCity, setShippingCity] = useState('');
   const [shippingAddress, setShippingAddress] = useState('');
@@ -59,7 +71,12 @@ export default function OrderCheckoutScreen() {
   }, [productId]);
 
   useEffect(() => { void load(); }, [load]);
-  useEffect(() => { if (user?.name && !recipientName) setRecipientName(user.name); }, [user?.name, recipientName]);
+  // Prefill the recipient once when the user first becomes known; never refill after the user clears it.
+  useEffect(() => {
+    if (!user?.name || nameSeededRef.current) return;
+    nameSeededRef.current = true;
+    setRecipientName((current) => current || user.name);
+  }, [user?.name]);
 
   const rawUnitPrice = product ? getProductPricing(product).currentPrice : null;
   const unitPrice = Number(rawUnitPrice);
@@ -77,13 +94,18 @@ export default function OrderCheckoutScreen() {
       setError('أكمل الاسم ورقم الهاتف والمدينة والعنوان بشكل صحيح.');
       return;
     }
+    const normalizedPhone = normalizePhone(recipientPhone);
+    if (!normalizedPhone) {
+      setError('أدخل رقم هاتف صحيحًا: أرقام فقط (6 إلى 15 رقمًا)، ويمكن أن يبدأ بالرمز +.');
+      return;
+    }
 
     setSubmitting(true);
     setError('');
     const payload = {
       items: [{ productId: product.id, quantity }],
       recipientName: recipientName.trim(),
-      recipientPhone: recipientPhone.trim(),
+      recipientPhone: normalizedPhone,
       shippingCity: shippingCity.trim(),
       shippingAddress: shippingAddress.trim(),
       buyerNote: buyerNote.trim() || undefined,
@@ -117,7 +139,8 @@ export default function OrderCheckoutScreen() {
       <PageShell title="إتمام الطلب">
         {loading ? <View style={styles.loading}><Spinner size="large" color={colors.brand}/><AppText style={styles.muted}>جارٍ تحميل المنتج…</AppText></View> : error && !product ? <>
           <Notice>{error}</Notice>
-          <PrimaryButton label="إعادة المحاولة" variant="secondary" onPress={() => void load()} />
+          {productId ? <PrimaryButton label="إعادة المحاولة" variant="secondary" onPress={() => void load()} /> : null}
+          <PrimaryButton label="رجوع" variant="ghost" onPress={() => goBack()} />
         </> : product ? <>
           <SectionCard>
             <View style={styles.productCard}>

@@ -49,12 +49,40 @@ export function toggleDay(hours: WeeklyHours, day: Day): WeeklyHours {
   return { ...hours, [day]: hours[day] ? null : { open: DEFAULT_OPEN, close: DEFAULT_CLOSE } };
 }
 
+const DIGIT_MAP: Record<string, string> = {};
+'٠١٢٣٤٥٦٧٨٩'.split('').forEach((d, i) => { DIGIT_MAP[d] = String(i); });
+'۰۱۲۳۴۵۶۷۸۹'.split('').forEach((d, i) => { DIGIT_MAP[d] = String(i); });
+
+/**
+ * تطبيع مُدخل الوقت فقط: أرقام عربية/فارسية إلى لاتينية، إزالة المسافات، "9:00" إلى "09:00"،
+ * و"2200" (أربعة أرقام بلا فاصل) إلى "22:00". لا يتحقق من المدى؛ يبقى التحقق على TIME_PATTERN.
+ * يعيد النص كما هو إن لم يطابق أي صيغة معروفة.
+ */
+export function normalizeTimeInput(raw: string): string {
+  const latin = raw.replace(/[٠-٩۰-۹]/g, (d) => DIGIT_MAP[d] ?? d).replace(/[\s\u200e\u200f\u061c]/g, '').replace(/[:：٫]/g, ':');
+  const colon = latin.match(/^(\d{1,2}):(\d{2})$/);
+  if (colon) return `${colon[1].padStart(2, '0')}:${colon[2]}`;
+  const compact = latin.match(/^(\d{2})(\d{2})$/);
+  if (compact) return `${compact[1]}:${compact[2]}`;
+  return latin;
+}
+
+/** يطبّع أوقات كل الأيام المفتوحة؛ المُخرج بنفس الشكل، وللقيم غير الصالحة يبقى فشل validateWeeklyHours. */
+export function canonicalizeWeeklyHours(hours: WeeklyHours): WeeklyHours {
+  const next = { ...hours };
+  for (const { key } of WEEK_DAYS) {
+    const v = hours[key];
+    if (v) next[key] = { open: normalizeTimeInput(v.open), close: normalizeTimeInput(v.close) };
+  }
+  return next;
+}
+
 /** يعيد رسالة الخطأ العربية الموحدة، أو null إذا كانت الساعات صحيحة. */
 export function validateWeeklyHours(hours: WeeklyHours): string | null {
   for (const { key, label } of WEEK_DAYS) {
     const value = hours[key];
     if (value && (!TIME_PATTERN.test(value.open) || !TIME_PATTERN.test(value.close) || value.close === value.open)) {
-      return `تحقق من وقت الفتح والإغلاق ليوم ${label} (صيغة HH:mm)، ويجب ألا يتطابق وقتا الفتح والإغلاق. يمكن أن يمتد الإغلاق إلى اليوم التالي.`;
+      return `تحقق من وقت الفتح والإغلاق ليوم ${label} (الصيغة المقبولة HH:mm مثل 09:00 أو 22:30)، ويجب ألا يتطابق وقتا الفتح والإغلاق. يمكن أن يمتد الإغلاق إلى اليوم التالي.`;
     }
   }
   return null;

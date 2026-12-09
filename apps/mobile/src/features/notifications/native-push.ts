@@ -142,6 +142,17 @@ export async function unregisterAndroidFcmToken(
   await saveAndroidPushState(false);
 }
 
+/** Undo unregisterAndroidFcmToken when the action that needed it failed (for example logout-all rejected by the server). */
+export async function restoreAndroidPushRegistration(
+  accessToken: string,
+  csrfToken: string | null | undefined,
+  token: string | null,
+): Promise<void> {
+  if (Platform.OS !== 'android' || !token || token.length > 500) return;
+  await sendFcmToken(accessToken, csrfToken, token);
+  await saveAndroidPushState(true, token);
+}
+
 export async function syncGrantedAndroidPush(
   accessToken: string,
   csrfToken?: string | null,

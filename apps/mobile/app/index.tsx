@@ -2,6 +2,8 @@
 import { useAppTheme } from '@/theme/ThemeProvider';
 
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useFocusEffect } from 'expo-router';
+import { readRecentlyViewedAds, type RecentlyViewedAd } from '@/features/ads/recently-viewed';
 
 import { pushOnce } from '@/lib/navigation';
 import { FlatList, View } from 'react-native';
@@ -90,6 +92,7 @@ export default function HomeScreen() {
     page,
     totalPages,
     loadingMore,
+    loadMoreError,
     failedImageIds,
     loadAds,
     loadMoreAds,
@@ -99,6 +102,20 @@ export default function HomeScreen() {
     filters,
     sort: { sortBy, sortOrder },
   });
+
+  // إعادة القراءة عند كل عودة للشاشة حتى يظهر الإعلان الذي فُتح للتو؛ بلا سجل لا يُدرج الصف (لا فراغ).
+  const [recentlyViewed, setRecentlyViewed] = useState<RecentlyViewedAd[]>([]);
+  useFocusEffect(
+    useCallback(() => {
+      let active = true;
+      void readRecentlyViewedAds().then((rows) => { if (active) setRecentlyViewed(rows); });
+      return () => { active = false; };
+    }, []),
+  );
+  const listRows = useMemo(
+    () => (recentlyViewed.length > 0 ? HOME_LIST_ROWS : HOME_LIST_ROWS.filter((row) => row.type !== 'recentlyViewed')),
+    [recentlyViewed.length],
+  );
 
   const loadAdsRef = useRef(loadAds);
   useEffect(() => {
@@ -173,7 +190,7 @@ export default function HomeScreen() {
     }
 
     if (item.type === 'recentlyViewed') {
-      return <HomeRecentlyViewed onOpenAd={openAd} />;
+      return <HomeRecentlyViewed items={recentlyViewed} onOpenAd={openAd} />;
     }
 
     if (item.type === 'adsHeader') {
@@ -227,34 +244,35 @@ export default function HomeScreen() {
         page={page}
         totalPages={totalPages}
         loadingMore={loadingMore}
+        loadMoreError={loadMoreError}
         loadAds={loadAds}
         loadMoreAds={loadMoreAds}
       />
     );
   }, [
-    ads, favoriteIds, failedImageIds, openAd, onToggleFavorite, markImageFailed, onCarouselEndReached,
+    ads, favoriteIds, failedImageIds, recentlyViewed, openAd, onToggleFavorite, markImageFailed, onCarouselEndReached,
     user, isRestoring, query, setQuery, submitHomeSearch, clearSearch,
     showFilters, setShowFilters, cityInput, setCityInput, minPriceInput, setMinPriceInput, maxPriceInput, setMaxPriceInput,
     filterError, applyFilters, clearFilters, sortBy, setSortBy, setSortOrder,
     sectionsReady, sectionsVisible, sectionsRefreshKey, styles,
-    adsSavedAt, adsFromCache, loading, errorMessage, page, totalPages, loadingMore, loadAds, loadMoreAds,
+    adsSavedAt, adsFromCache, loading, errorMessage, page, totalPages, loadingMore, loadMoreError, loadAds, loadMoreAds,
   ]);
 
   // extraData يضمن إعادة رسم الصفوف المتأثرة فقط عند تغيّر هذه القيم (مرجع ثابت بين الـ renders).
   const listExtraData = useMemo(() => ({
     sectionsVisible, sectionsReady, sectionsRefreshKey, ads, favoriteIds, failedImageIds, loading, refreshing, loadingMore,
-    errorMessage, adsSavedAt, adsFromCache, page, totalPages, query, showFilters, cityInput, minPriceInput, maxPriceInput,
+    loadMoreError, errorMessage, adsSavedAt, adsFromCache, page, totalPages, query, showFilters, cityInput, minPriceInput, maxPriceInput,
     filterError, sortBy, user, isRestoring,
   }), [
     sectionsVisible, sectionsReady, sectionsRefreshKey, ads, favoriteIds, failedImageIds, loading, refreshing, loadingMore,
-    errorMessage, adsSavedAt, adsFromCache, page, totalPages, query, showFilters, cityInput, minPriceInput, maxPriceInput,
+    loadMoreError, errorMessage, adsSavedAt, adsFromCache, page, totalPages, query, showFilters, cityInput, minPriceInput, maxPriceInput,
     filterError, sortBy, user, isRestoring,
   ]);
 
   return (
     <ScreenFrame keyboardAvoiding>
       <FlatList
-        data={HOME_LIST_ROWS}
+        data={listRows}
         extraData={listExtraData}
         keyExtractor={homeRowKey}
         {...marketListPerf}

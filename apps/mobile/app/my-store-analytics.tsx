@@ -9,7 +9,7 @@ import { EmptyState, ErrorState, LoadingState, PageShell, SectionCard, SectionHe
 import { useAppTheme } from '@/theme/ThemeProvider';
 import { AppIcon, type GlyphName } from '@/components/Icons';
 import { fontSizes, radius, spacing, fontWeights } from '@/theme/tokens';
-import { formatNumber } from '@/lib/formatters';
+import { formatMoney, formatNumber } from '@/lib/formatters';
 import { useAuthActions, useAuthStatus, useAuthUser } from '@/features/auth/AuthContext';
 import { fetchMyStoreAnalytics, type StoreAnalytics } from '@/features/commerce/commerce.api';
 import { useAsyncResource } from '@/hooks/useAsyncResource';
@@ -23,10 +23,10 @@ export default function MyStoreAnalyticsScreen() {
   const { getAccessToken } = useAuthActions();
   // دورة الجلب الموحّدة؛ التحديث بالسحب «ناعم» فيُبقي البيانات ظاهرة.
   const resource = useAsyncResource<StoreAnalytics>(
-    async () => {
+    async (signal) => {
       const token = getAccessToken();
       if (!token) throw new Error('انتهت الجلسة أو لم تكتمل استعادتها. سجّل الدخول مجددًا.');
-      return fetchMyStoreAnalytics(token);
+      return fetchMyStoreAnalytics(token, signal);
     },
     {
       key: user?.id ?? '',
@@ -100,11 +100,11 @@ export default function MyStoreAnalyticsScreen() {
           </View>
           <Text tone="muted" size={12}>قيمة الطلبات غير الملغاة حسب العملة:</Text>
           {data.orders.nonCancelledValueByCurrency?.length ? data.orders.nonCancelledValueByCurrency.map((row) => (
-            <Text key={`active-${row.currency}`} tone="ink">{formatNumber(row.total, 2)} {row.currency}</Text>
+            <Text key={`active-${row.currency}`} tone="ink">{formatMoney(row.total, row.currency)}</Text>
           )) : <Text tone="muted" size={12}>لا توجد طلبات بعد.</Text>}
           <Text tone="muted" size={12}>قيمة الطلبات المسلّمة حسب العملة:</Text>
           {data.orders.deliveredValueByCurrency?.length ? data.orders.deliveredValueByCurrency.map((row) => (
-            <Text key={`delivered-${row.currency}`} tone="ink">{formatNumber(row.total, 2)} {row.currency}</Text>
+            <Text key={`delivered-${row.currency}`} tone="ink">{formatMoney(row.total, row.currency)}</Text>
           )) : <Text tone="muted" size={12}>لا توجد طلبات مسلّمة بعد.</Text>}
         </SectionCard> : <SectionCard><Text tone="muted" size={12}>مؤشرات طلبات الشراء غير متاحة من إصدار الخادم الحالي.</Text></SectionCard>}
         <SectionHeader title="المنتجات الأكثر مشاهدة · كل الفترة" />

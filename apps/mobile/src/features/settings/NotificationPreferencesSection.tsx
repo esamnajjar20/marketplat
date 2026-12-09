@@ -4,7 +4,7 @@ import { AppText as Text } from '@/components/ui/AppText';
 import { Field, LoadingState, Notice, PrimaryButton, SecondaryButton, SectionCard } from '@/components/ui';
 import { useAppTheme } from '@/theme/ThemeProvider';
 import { createSettingsStyles } from './settings.styles';
-import { DEFAULT_QUIET_TIME_ZONE, PREFERENCE_GROUPS, type Preferences } from './preferences';
+import { DEFAULT_QUIET_TIME_ZONE, PREFERENCE_GROUPS, normalizeTimeInput, type Preferences } from './preferences';
 import { NotificationDevicesSection } from '@/features/notifications/NotificationDevicesSection';
 
 type Props = {
@@ -20,6 +20,13 @@ type Props = {
   enableDevicePush: () => void | Promise<void>;
   disableDevicePush: () => void | Promise<void>;
   save: () => void | Promise<void>;
+  /** خطأ تحقق/فشل الحفظ يُعرض فوق زر الحفظ لا أعلى الشاشة. */
+  saveError?: string;
+  /** نتيجة الحفظ تظهر فوق زر الحفظ مباشرة. */
+  saveMessage?: string;
+  /** نتيجة تفعيل/إيقاف إشعارات الجهاز تظهر داخل بطاقة الجهاز. */
+  pushMessage?: string;
+  pushError?: string;
 };
 
 function ToggleRow({
@@ -68,6 +75,10 @@ export function NotificationPreferencesSection({
   enableDevicePush,
   disableDevicePush,
   save,
+  saveError = '',
+  saveMessage = '',
+  pushMessage = '',
+  pushError = '',
 }: Props) {
   const { colors } = useAppTheme();
   const styles = useMemo(() => createSettingsStyles(colors), [colors]);
@@ -103,6 +114,8 @@ export function NotificationPreferencesSection({
         )) : (
           <Notice tone="muted">إشعارات الدفع الأصلية غير متاحة على هذا النظام في الإصدار الحالي؛ يمكن تغيير تفضيلات الإشعارات داخل التطبيق أدناه.</Notice>
         )}
+        {pushMessage ? <Notice tone="success">{pushMessage}</Notice> : null}
+        {pushError ? <Notice>{pushError}</Notice> : null}
       </SectionCard>
 
       <NotificationDevicesSection pushEnabled={pushEnabled} />
@@ -156,7 +169,7 @@ export function NotificationPreferencesSection({
                 <Field
                   label="من (24 ساعة)"
                   value={String(prefs.quietHoursStart ?? '')}
-                  onChangeText={(value) => setPrefs((current) => ({ ...current, quietHoursStart: value }))}
+                  onChangeText={(value) => setPrefs((current) => ({ ...current, quietHoursStart: normalizeTimeInput(value) }))}
                   placeholder="22:00"
                   keyboardType="numbers-and-punctuation"
                   maxLength={5}
@@ -167,7 +180,7 @@ export function NotificationPreferencesSection({
                 <Field
                   label="إلى (24 ساعة)"
                   value={String(prefs.quietHoursEnd ?? '')}
-                  onChangeText={(value) => setPrefs((current) => ({ ...current, quietHoursEnd: value }))}
+                  onChangeText={(value) => setPrefs((current) => ({ ...current, quietHoursEnd: normalizeTimeInput(value) }))}
                   placeholder="08:00"
                   keyboardType="numbers-and-punctuation"
                   maxLength={5}
@@ -187,6 +200,8 @@ export function NotificationPreferencesSection({
         ) : null}
       </SectionCard>
 
+      {saveError ? <Notice>{saveError}</Notice> : null}
+      {saveMessage ? <Notice tone="success">{saveMessage}</Notice> : null}
       <PrimaryButton
         label="حفظ تفضيلات الإشعارات"
         onPress={() => void save()}

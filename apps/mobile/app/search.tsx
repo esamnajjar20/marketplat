@@ -52,6 +52,7 @@ function Chip({
       ]}
     >
       <Text
+        numberOfLines={1}
         style={[
           styles.chipText,
           selected && (filled ? styles.chipTextFilled : styles.chipTextSelected),
@@ -156,11 +157,10 @@ export default function SearchScreen() {
   const [query, setQuery] = useState(initialQ || '');
   const [hasSearched, setHasSearched] = useState(false);
   const [showAdvanced, setShowAdvanced] = useState(false);
-  const [type, setType] = useState<(typeof types)[number]['value']>(
-    types.some((entry) => entry.value === initialTypeParam)
-      ? (initialTypeParam as (typeof types)[number]['value'])
-      : 'all',
-  );
+  const initialType: (typeof types)[number]['value'] = types.some((entry) => entry.value === initialTypeParam)
+    ? (initialTypeParam as (typeof types)[number]['value'])
+    : 'all';
+  const [type, setType] = useState<(typeof types)[number]['value']>(initialType);
   const [sort, setSort] = useState<(typeof sorts)[number]['value']>('relevance');
   const [city, setCity] = useState(initialCity || '');
   const [minPrice, setMinPrice] = useState(initialMinPrice || '');
@@ -280,16 +280,17 @@ export default function SearchScreen() {
 
   const refreshSearchList = searchList.refresh;
 
-  const runSearch = useCallback(() => {
+  const runSearch = useCallback((override?: Partial<SearchFilters>) => {
     const filters: SearchFilters = {
       query,
       type,
       sort,
       city,
       categoryId,
-      minPrice,
-      maxPrice,
+      minPrice: normalizeNumericInput(minPrice),
+      maxPrice: normalizeNumericInput(maxPrice),
       condition,
+      ...override,
     };
     const hasCriterion = Boolean(
       filters.query.trim() ||
@@ -317,6 +318,7 @@ export default function SearchScreen() {
       (min !== undefined && max !== undefined && min > max)
     ) {
       setValidationError('تحقق من نطاق السعر؛ يجب أن يكون السعر الأدنى أقل من الأعلى.');
+      setSubmittedFilters(null);
       return;
     }
     setValidationError('');
@@ -345,7 +347,7 @@ export default function SearchScreen() {
     if (
       !initialSearchTriggered.current &&
       (initialQ?.trim() ||
-        type !== 'all' ||
+        initialType !== 'all' ||
         initialCategoryId ||
         initialCity?.trim() ||
         initialMinPrice?.trim() ||
@@ -358,7 +360,7 @@ export default function SearchScreen() {
   }, [
     runSearch,
     initialQ,
-    type,
+    initialType,
     initialCategoryId,
     initialCity,
     initialMinPrice,
@@ -367,6 +369,7 @@ export default function SearchScreen() {
   ]);
 
   const clearFilters = useCallback(() => {
+    setQuery('');
     setType('all');
     setSort('relevance');
     setCity('');
@@ -454,9 +457,21 @@ export default function SearchScreen() {
             filled
             onPress={() => {
               if (type === entry.value) return;
+              const nextCondition = entry.value === 'ads' ? condition : '';
               setType(entry.value);
               setCategoryId('');
-              if (entry.value !== 'ads') setCondition('');
+              setCondition(nextCondition);
+              // بحث سابق أو نص/معيار: أعد البحث بالنوع الجديد صراحة (لا حالة قديمة)؛ وإلا اختر النوع فقط.
+              const hasOtherInput = Boolean(query.trim() || city.trim() || minPrice.trim() || maxPrice.trim());
+              if (hasSearched || hasOtherInput) {
+                if (entry.value === 'all' && !hasOtherInput) {
+                  setSubmittedFilters(null);
+                  setHasSearched(false);
+                  setValidationError('');
+                } else {
+                  void runSearch({ type: entry.value, categoryId: '', condition: nextCondition });
+                }
+              }
             }}
           />
         ))}
@@ -541,7 +556,8 @@ export default function SearchScreen() {
                 maxFontSizeMultiplier={1.3}
                 accessibilityLabel="أقل سعر"
                 value={minPrice}
-                onChangeText={(v) => setMinPrice(normalizeNumericInput(v))}
+                onChangeText={setMinPrice}
+                onBlur={() => setMinPrice((v) => normalizeNumericInput(v))}
                 keyboardType="decimal-pad"
                 placeholder="من"
                 placeholderTextColor={colors.muted}
@@ -553,7 +569,8 @@ export default function SearchScreen() {
                 maxFontSizeMultiplier={1.3}
                 accessibilityLabel="أعلى سعر"
                 value={maxPrice}
-                onChangeText={(v) => setMaxPrice(normalizeNumericInput(v))}
+                onChangeText={setMaxPrice}
+                onBlur={() => setMaxPrice((v) => normalizeNumericInput(v))}
                 keyboardType="decimal-pad"
                 placeholder="إلى"
                 placeholderTextColor={colors.muted}
@@ -612,8 +629,8 @@ export default function SearchScreen() {
                 type,
                 q: query,
                 city: type === 'ads' ? city : '',
-                minPrice,
-                maxPrice,
+                minPrice: normalizeNumericInput(minPrice),
+                maxPrice: normalizeNumericInput(maxPrice),
                 condition: type === 'ads' ? condition : '',
                 categoryId,
                 label: query.trim() ? `بحث عن ${query.trim()}` : 'بحث محفوظ',
@@ -629,11 +646,15 @@ export default function SearchScreen() {
       {loading ? <LoadingState message="جارٍ البحث عن النتائج…" /> : null}
       {error ? (
         <ErrorState
-          title="تعذر إكمال البحث"
+          title={validationError ? 'تحقق من البيانات' : 'تعذر إكمال البحث'}
           description={error}
-          actionLabel="تعديل البيانات"
+          actionLabel={validationError ? 'تعديل البيانات' : 'إعادة المحاولة'}
           onAction={() => {
-            setValidationError('');
+            if (validationError) {
+              if (validationError.includes('السعر')) setShowAdvanced(true);
+              setValidationError('');
+              return;
+            }
             void searchList.retry();
           }}
         />
@@ -703,7 +724,7 @@ export default function SearchScreen() {
   const listFooter =
     !loading && searchList.hasNextPage && items.length > 0 ? (
       <View style={{ gap: 8 }}>
-      {searchList.loadMoreError ? <Notice>{searchList.loadMoreError}</Notice> : null}
+      {searchList.loadMoreError ? <View style={{ marginTop: spacing.sm }}><Notice>{searchList.loadMoreError}</Notice></View> : null}
       <Pressable
         accessibilityRole="button"
         accessibilityLabel="تحميل المزيد من نتائج البحث"
@@ -825,6 +846,7 @@ const createThemeStyles = (colors: ColorPalette) => StyleSheet.create({
   },
   searchInput: {
     flex: 1,
+    minWidth: 0,
     color: colors.ink,
     fontSize: fontSizes[15],
     paddingVertical: spacing.sm,
@@ -858,6 +880,7 @@ const createThemeStyles = (colors: ColorPalette) => StyleSheet.create({
   chip: {
     minHeight: 44,
     minWidth: 44,
+    maxWidth: '100%',
     paddingHorizontal: spacing.md,
     borderRadius: radius.pill,
     borderWidth: 1.5,
@@ -939,7 +962,7 @@ const createThemeStyles = (colors: ColorPalette) => StyleSheet.create({
     fontSize: fontSizes[14],
   },
   priceRow: { flexDirection: 'row', gap: spacing.sm },
-  priceInput: { flex: 1 },
+  priceInput: { flex: 1, minWidth: 0 },
 
   applyBtn: {
     minHeight: 48,

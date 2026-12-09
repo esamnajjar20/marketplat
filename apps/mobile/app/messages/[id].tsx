@@ -38,6 +38,11 @@ import { ActionSheet } from '@/components/ActionSheet';
 
 import { type ScreenMessage, DEFAULT_QUICK_REPLIES, mergeFetchedMessages, replaceOptimisticMessage, createThemeStyles } from '@/features/messaging/conversation-screen-parts';
 
+const tolerateWebStorageFailure = (error: unknown): never[] => {
+  if (Platform.OS === 'web') return [];
+  throw error;
+};
+
 export default function ConversationScreen() {
   const { colors } = useAppTheme();
   const styles = useMemo(() => createThemeStyles(colors), [colors]);
@@ -49,6 +54,10 @@ export default function ConversationScreen() {
   const accessTokenRef = useRef(accessToken);
   accessTokenRef.current = accessToken;
   const lastEventIdRef = useRef<string | null>(null);
+  const sendingRef = useRef(false);
+  const audioBusyRef = useRef(false);
+  const readSyncTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => { if (readSyncTimer.current) { clearTimeout(readSyncTimer.current); readSyncTimer.current = null; } }, [id]);
   const getCurrentToken = useCallback(() => accessTokenRef.current, []);
   const getLastEventId = useCallback(() => lastEventIdRef.current, []);
   const setLastEventId = useCallback((value: string) => { lastEventIdRef.current = value; }, []);
@@ -90,9 +99,12 @@ export default function ConversationScreen() {
     try {
       // Render the last visited history before waiting for a network round trip.
       // The cache is private and account-scoped; it is never used as authorization.
+      // On web the encrypted DB is unavailable by design, so a local read failure must not
+      // abort the network load. On native a local failure still surfaces (queued messages
+      // must not silently disappear from view).
       const [cached, queued] = await Promise.all([
-        user?.id ? readCachedChatMessages(user.id, id) : Promise.resolve([]),
-        user?.id ? listChatMessagesForConversation(user.id, id) : Promise.resolve([]),
+        user?.id ? readCachedChatMessages(user.id, id).catch(tolerateWebStorageFailure) : Promise.resolve([]),
+        user?.id ? listChatMessagesForConversation(user.id, id).catch(tolerateWebStorageFailure) : Promise.resolve([]),
       ]);
       if (sequence !== loadSequence.current) return;
       const queuedMessages: ScreenMessage[] = queued.map((item) => ({ id: `pending-${item.operationId}`, conversationId: item.conversationId, senderId: item.ownerId, body: item.body, replyToMessageId: item.replyToMessageId, createdAt: new Date(item.createdAt).toISOString(), outboxAttempts: item.attempts, outboxLastError: item.lastError }));
@@ -133,6 +145,8 @@ export default function ConversationScreen() {
           if (!hasLoadedOlder.current) setNextCursor(pageR.value.nextCursor);
           if (user?.id) void saveCachedChatMessages(user.id, id, pageR.value.items);
         }
+        // Messages failed while the header loaded: with nothing to show, surface the error (and retry) instead of a fake empty conversation.
+        if (pageR.status === 'rejected' && !hasLocalSnapshot && !hasRenderableMessages.current) throw pageR.reason;
         if (detailR.status === 'rejected' && pageR.status === 'rejected') {
           // Both failed — fall through to catch for consistent error handling
           throw detailR.reason;
@@ -157,6 +171,8 @@ export default function ConversationScreen() {
       if (user?.id) void saveCachedChatMessages(user.id, id, page.items);
       if (!hasLoadedOlder.current) setNextCursor(page.nextCursor);
     } catch (error) {
+      // A stale 404 from a conversation we already left must not touch the current one.
+      if (activeConversationId.current !== id) return;
       if (error instanceof ApiError && error.status === 404) {
         if (user?.id) void Promise.all([
           clearCachedChatMessagesForConversation(user.id, id),
@@ -180,6 +196,13 @@ export default function ConversationScreen() {
       const incoming = { ...event.message, conversationId: id } as ScreenMessage;
       setMessages((current) => mergeFetchedMessages([incoming], current));
       if (user?.id) void saveCachedChatMessages(user.id, id, [incoming]);
+      // The server marks inbound messages read only when the newest window is fetched. The screen is
+      // focused while this stream runs, so re-fetch (debounced) to mark the new message read and
+      // publish the receipt to the sender.
+      if (incoming.senderId !== user?.id) {
+        if (readSyncTimer.current) clearTimeout(readSyncTimer.current);
+        readSyncTimer.current = setTimeout(() => { readSyncTimer.current = null; void refreshLatestMessages(); }, 400);
+      }
       return;
     }
     if (event.type === 'message:deleted' && event.conversationId === id && event.messageId) {
@@ -286,12 +309,16 @@ export default function ConversationScreen() {
       initialScrollDone.current = true;
     }));
   }, [messages, loadingOlder]);
-  const loadOlder = useCallback(async () => { if (!accessToken || !id || !nextCursor || olderRequest.current || loading || loadingOlder) return; olderRequest.current = true; setLoadingOlder(true); try { const page = await fetchMessagesPage(id, accessToken, nextCursor); setMessages((current) => mergeFetchedMessages([...page.items, ...current], [])); if (user?.id) void saveCachedChatMessages(user.id, id, page.items); hasLoadedOlder.current = true; setNextCursor(page.nextCursor); } catch (e) { showToast('تعذر تحميل الرسائل الأقدم', e instanceof Error ? e.message : 'تحقق من الاتصال وحاول مرة أخرى.', 'error'); } finally { olderRequest.current = false; setLoadingOlder(false); } }, [accessToken, id, nextCursor, loading, loadingOlder, user?.id]);
+  const loadOlder = useCallback(async () => { if (!accessToken || !id || !nextCursor || olderRequest.current || loading || loadingOlder) return; olderRequest.current = true; setLoadingOlder(true); try { const page = await fetchMessagesPage(id, accessToken, nextCursor); if (activeConversationId.current !== id) return; setMessages((current) => mergeFetchedMessages([...page.items, ...current], [])); if (user?.id) void saveCachedChatMessages(user.id, id, page.items); hasLoadedOlder.current = true; setNextCursor(page.nextCursor); } catch (e) { showToast('تعذر تحميل الرسائل الأقدم', e instanceof Error ? e.message : 'تحقق من الاتصال وحاول مرة أخرى.', 'error'); } finally { olderRequest.current = false; setLoadingOlder(false); } }, [accessToken, id, nextCursor, loading, loadingOlder, user?.id]);
   const submit = async () => {
     const body = draft.trim();
-    if (!body || sending || !accessToken || !id || !user?.id) return;
+    if (!body || sending || sendingRef.current || !accessToken || !id || !user?.id) return;
+    // Claim synchronously: `sending` state is stale inside a same-tick double tap.
+    sendingRef.current = true;
     setSending(true);
     setDraft('');
+    // The user's own message must scroll into view even if they had scrolled up.
+    userScrolledAway.current = false;
     const operationId = `message:${Date.now()}:${secureRandomToken(8)}`;
     const tempId = `pending-${operationId}`;
     let persisted = false;
@@ -323,6 +350,7 @@ export default function ConversationScreen() {
         showToast('الرسالة محفوظة محليًا', 'تعذرت المزامنة الآن، لكن الرسالة بقيت في الطابور وستُعاد المحاولة عند توفر الاتصال.', 'error');
       }
     } finally {
+      sendingRef.current = false;
       setSending(false);
     }
   };
@@ -403,26 +431,36 @@ export default function ConversationScreen() {
   }, [accessToken, id, queueAndTryMedia, uploadingImage, user?.id]);
   const toggleAudioRecording = useCallback(async () => {
     if (!accessToken || !id || !user?.id || uploadingImage) return;
-    if (!isRecordingAudio) {
-      try {
-        const permission = await AudioModule.requestRecordingPermissionsAsync();
-        if (!permission.granted) throw new Error('اسمح باستخدام الميكروفون لتسجيل رسالة صوتية.');
-        await setAudioModeAsync({ playsInSilentMode: true, allowsRecording: true });
-        await audioRecorder.prepareToRecordAsync();
-        audioRecorder.record({ forDuration: 60 });
-        setIsRecordingAudio(true);
-      } catch (e) { showToast('تعذر بدء التسجيل', e instanceof Error ? e.message : 'تحقق من إذن الميكروفون.', 'error'); }
-      return;
-    }
-    setIsRecordingAudio(false);
+    // Claim synchronously: two taps in the same tick would otherwise both stop (and both upload) one recording.
+    if (audioBusyRef.current) return;
+    audioBusyRef.current = true;
     try {
-      await audioRecorder.stop();
-      const uri = audioRecorder.uri;
-      if (!uri) throw new Error('لم يتم حفظ التسجيل الصوتي.');
-      const info = await (await import('expo-file-system/legacy')).getInfoAsync(uri);
-      if (!info.exists || !info.size || info.size > 8 * 1024 * 1024) throw new Error('حجم التسجيل الصوتي يجب ألا يتجاوز 8 ميغابايت.');
-      await queueAndTryMedia('audio', { uri, fileName: `voice-${Date.now()}.m4a`, mimeType: 'audio/mp4' });
-    } catch (e) { showToast('تعذر إرسال التسجيل', e instanceof Error ? e.message : 'حاول مرة أخرى.', 'error'); }
+      if (!isRecordingAudio) {
+        try {
+          const permission = await AudioModule.requestRecordingPermissionsAsync();
+          if (!permission.granted) throw new Error('اسمح باستخدام الميكروفون لتسجيل رسالة صوتية.');
+          await setAudioModeAsync({ playsInSilentMode: true, allowsRecording: true });
+          await audioRecorder.prepareToRecordAsync();
+          audioRecorder.record({ forDuration: 60 });
+          setIsRecordingAudio(true);
+        } catch (e) { showToast('تعذر بدء التسجيل', e instanceof Error ? e.message : 'تحقق من إذن الميكروفون.', 'error'); }
+        return;
+      }
+      setIsRecordingAudio(false);
+      // Block pickers and a second recording while this one is stopped, checked and uploaded.
+      setUploadingImage(true);
+      try {
+        await audioRecorder.stop();
+        const uri = audioRecorder.uri;
+        if (!uri) throw new Error('لم يتم حفظ التسجيل الصوتي.');
+        const info = await (await import('expo-file-system/legacy')).getInfoAsync(uri);
+        if (!info.exists || !info.size || info.size > 8 * 1024 * 1024) throw new Error('حجم التسجيل الصوتي يجب ألا يتجاوز 8 ميغابايت.');
+        await queueAndTryMedia('audio', { uri, fileName: `voice-${Date.now()}.m4a`, mimeType: 'audio/mp4' });
+      } catch (e) { showToast('تعذر إرسال التسجيل', e instanceof Error ? e.message : 'حاول مرة أخرى.', 'error'); }
+      finally { setUploadingImage(false); }
+    } finally {
+      audioBusyRef.current = false;
+    }
   }, [accessToken, audioRecorder, id, isRecordingAudio, queueAndTryMedia, uploadingImage, user?.id]);
   const toggleMessageMark = useCallback((message: ScreenMessage, kind: 'pin' | 'star') => {
     if (!accessToken || !id || message.id.startsWith('pending-') || message.deletedAt) return;
@@ -504,7 +542,7 @@ export default function ConversationScreen() {
       setSavingConversationFlags(false);
     }
   }, [id, csrfToken, savingConversationFlags]);
-  const visibleMessages = normalizedSearch ? messages.filter(message => (message.body || '').toLocaleLowerCase().includes(normalizedSearch)) : messages;
+  const visibleMessages = searchOpen && normalizedSearch ? messages.filter(message => (message.body || '').toLocaleLowerCase().includes(normalizedSearch)) : messages;
   const other = conversation && user ? (conversation.buyerId === user.id ? conversation.seller : conversation.buyer) : null;
   const contextTitle = conversation?.context?.title || conversation?.ad?.title || conversation?.serviceRequest?.listing?.title;
   const mutedUntil = conversation?.mySettings?.mutedUntil;

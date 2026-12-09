@@ -54,17 +54,22 @@ export default function StorePromotionsScreen() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [errorRetryable, setErrorRetryable] = useState(false);
-  const load = useCallback(async () => {
+  const [staleNotice, setStaleNotice] = useState('');
+  const [cancellingId, setCancellingId] = useState('');
+  const cancellingRef = useRef(false);
+  const submittingRef = useRef(false);
+  // quiet=true is used right after a successful write: a failed reload must not read as a failed write, so it only reports false.
+  const load = useCallback(async (quiet = false): Promise<boolean> => {
     if (isRestoring)
-      return;
+      return false;
     const token = getAccessToken();
     if (!token) {
       setLoading(false);
-      return;
+      return false;
     }
     if (!hasLoadedRef.current)
       setLoading(true);
-    setError('');
+    if (!quiet) { setError(''); setStaleNotice(''); }
     try {
       const [aR, pR] = await Promise.allSettled([fetchMyPromotions(token, storeId), fetchMyProducts(token, '', { storeId })]);
       if (aR.status === 'rejected')
@@ -78,14 +83,16 @@ export default function StorePromotionsScreen() {
         setProductsTotalPages(pR.value.totalPages);
         setProductId(v => v || pR.value.items[0]?.id || '');
       }
-      else {
+      else if (!quiet) {
         setProducts([]);
         setProductId('');
         setError('تعذر تحميل قائمة المنتجات لإنشاء عرض جديد.'); setErrorRetryable(true);
       }
+      return true;
     }
     catch (e) {
-      setError(e instanceof Error ? e.message : 'تعذر تحميل العروض.'); setErrorRetryable(true);
+      if (!quiet) { setError(e instanceof Error ? e.message : 'تعذر تحميل العروض.'); setErrorRetryable(true); }
+      return false;
     }
     finally {
       hasLoadedRef.current = true;
@@ -138,6 +145,28 @@ export default function StorePromotionsScreen() {
       setLoadingMoreProducts(false);
     }
   };
+  const cancelPromo = async (item: StorePromotion) => {
+    if (cancellingRef.current) return;
+    const token = getAccessToken();
+    if (!token) { pushOnce('/login'); return; }
+    cancellingRef.current = true;
+    setCancellingId(item.id);
+    setError('');
+    setStaleNotice('');
+    try {
+      await cancelPromotion(item.id, token, csrfToken);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'تعذر إلغاء العرض.'); setErrorRetryable(false);
+      cancellingRef.current = false;
+      setCancellingId('');
+      return;
+    }
+    setItems(current => current.map(promo => promo.id === item.id ? { ...promo, status: 'CANCELLED' } : promo));
+    showToast('تم إلغاء العرض', 'تم إلغاء العرض.', 'success');
+    if (!(await load(true))) setStaleNotice('تم إلغاء العرض، لكن تعذر تحديث القائمة. قد لا تظهر أحدث الحالات.');
+    cancellingRef.current = false;
+    setCancellingId('');
+  };
   const submit = async () => {
     const token = getAccessToken();
     if (!token)
@@ -156,21 +185,28 @@ export default function StorePromotionsScreen() {
       setError('وقت البداية مضى أثناء ملء النموذج؛ حُدّث تلقائيًا إلى الآن + دقيقة. اضغط "إنشاء العرض" مجددًا.'); setErrorRetryable(false);
       return;
     }
+    // قفل متزامن: نقرتان في نفس الـtick كانتا ترسلان طلبين قبل أن يُعاد الرسم بـ busy.
+    if (submittingRef.current) return;
+    submittingRef.current = true;
     setBusy(true);
     setError('');
     try {
-      await createPromotion({
+      const created = await createPromotion({
         productId, title: title.trim(), description: description.trim() || undefined, discountType: type, discountValue: n, startsAt: start.toISOString(), endsAt: end.toISOString(), ...(max ? { maxUses: max } : {})
       }, token, csrfToken, storeId);
       setTitle('');
       setDescription('');
-      await load();
       showToast('تم إنشاء العرض', 'تم إرسال العرض إلى الخادم.', 'success');
+      if (!(await load(true))) {
+        if (created?.id) setItems(current => current.some(item => item.id === created.id) ? current : [{ ...created, product: created.product ?? products.find(p => p.id === created.productId) }, ...current]);
+        setStaleNotice('تم إنشاء العرض، لكن تعذر تحديث القائمة. قد لا تظهر أحدث الحالات.');
+      }
     }
     catch (e) {
       setError(e instanceof Error ? e.message : 'تعذر إنشاء العرض.'); setErrorRetryable(false);
     }
     finally {
+      submittingRef.current = false;
       setBusy(false);
     }
   };
@@ -198,17 +234,9 @@ export default function StorePromotionsScreen() {
     flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.border, borderRadius: radius.sm, backgroundColor: colors.surface
   }}><Text style={{
     color: colors.brand, fontWeight: fontWeights.bold
-  }}>بعد {p.label}</Text></Pressable>)}</View><Field label="حد الاستخدام (اختياري)" value={maxUses} onChangeText={setMaxUses} keyboardType="numeric" placeholder="اتركه فارغًا دون حد"/><PrimaryButton label="إنشاء العرض" onPress={() => void submit()} busy={busy}/></SectionCard>{error ? <><Notice>{error}</Notice>{errorRetryable ? <PrimaryButton label="إعادة المحاولة" variant="secondary" onPress={() => void load()}/> : null}</> : null}{!loading && !error && items.length === 0 ? <Notice tone="muted">لا توجد عروض ترويجية بعد. أنشئ أول عرض من النموذج أعلاه.</Notice> : null}{items.map(item => <SectionCard key={item.id}><Text tone="ink" strong size={15}>{item.title}</Text><Text tone="muted" size={12}>المنتج: {item.product?.name || 'غير محدد'}</Text><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs }}><Badge label={item.discountType === 'PERCENTAGE' ? `${item.discountValue}% خصم` : `${formatMoney(item.discountValue)} خصم`} tone="brand" /><Badge label={statusLabel(item.status)} tone={promoStatusTone(item.status)} /><Badge label={`الاستخدامات ${item.usageCount}${item.maxUses ? ` / ${item.maxUses}` : ''}`} tone="muted" /></View><Text tone="muted">من {formatSafeDate(item.startsAt, 'dateTime')} إلى {formatSafeDate(item.endsAt, 'dateTime')}</Text>{!['CANCELLED', 'EXPIRED'].includes(item.status) ? <PrimaryButton label="إلغاء العرض" variant="danger" onPress={() => confirmAlert('إلغاء العرض', 'هل تريد إلغاء هذا العرض؟', [{
+  }}>بعد {p.label}</Text></Pressable>)}</View><Field label="حد الاستخدام (اختياري)" value={maxUses} onChangeText={setMaxUses} keyboardType="numeric" placeholder="اتركه فارغًا دون حد"/><PrimaryButton label="إنشاء العرض" onPress={() => void submit()} busy={busy}/></SectionCard>{staleNotice ? <><Notice tone="warning">{staleNotice}</Notice><PrimaryButton label="تحديث القائمة" variant="secondary" onPress={() => void load()}/></> : null}{error ? <><Notice>{error}</Notice>{errorRetryable ? <PrimaryButton label="إعادة المحاولة" variant="secondary" onPress={() => void load()}/> : null}</> : null}{!loading && !error && items.length === 0 ? <Notice tone="muted">لا توجد عروض ترويجية بعد. أنشئ أول عرض من النموذج أعلاه.</Notice> : null}{items.map(item => <SectionCard key={item.id}><Text tone="ink" strong size={15}>{item.title}</Text><Text tone="muted" size={12}>المنتج: {item.product?.name || 'غير محدد'}</Text><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs }}><Badge label={item.discountType === 'PERCENTAGE' ? `${item.discountValue}% خصم` : `${formatMoney(item.discountValue)} خصم`} tone="brand" /><Badge label={statusLabel(item.status)} tone={promoStatusTone(item.status)} /><Badge label={`الاستخدامات ${item.usageCount}${item.maxUses ? ` / ${item.maxUses}` : ''}`} tone="muted" /></View><Text tone="muted">من {formatSafeDate(item.startsAt, 'dateTime')} إلى {formatSafeDate(item.endsAt, 'dateTime')}</Text>{!['CANCELLED', 'EXPIRED'].includes(item.status) ? <PrimaryButton label="إلغاء العرض" variant="danger" busy={cancellingId === item.id} disabled={Boolean(cancellingId)} onPress={() => confirmAlert('إلغاء العرض', 'هل تريد إلغاء هذا العرض؟', [{
       text: 'رجوع', style: 'cancel'
     }, {
-      text: 'إلغاء العرض', style: 'destructive', onPress: async () => {
-        try {
-          await cancelPromotion(item.id, getAccessToken() || '', csrfToken);
-          await load();
-        }
-        catch (e) {
-          setError(e instanceof Error ? e.message : 'تعذر إلغاء العرض.');
-        }
-      }
+      text: 'إلغاء العرض', style: 'destructive', onPress: () => { void cancelPromo(item); }
     }])}/> : null}</SectionCard>)}{promotionsPage < promotionsTotalPages ? <PrimaryButton label={loadingMorePromotions ? 'جارٍ تحميل العروض…' : 'تحميل المزيد من العروض'} variant="secondary" busy={loadingMorePromotions} disabled={loadingMorePromotions} onPress={() => void loadMorePromotions()}/> : null}</>}</PageShell>;
 }

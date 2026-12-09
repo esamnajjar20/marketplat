@@ -1,8 +1,8 @@
 import { useAppTheme } from '@/theme/ThemeProvider';
 import { AppText as Text } from '@/components/ui/AppText';
 import { View } from 'react-native';
-import { router } from 'expo-router';
-import { useAuthSession, useAuthUser } from '@/features/auth/AuthContext';
+import { pushOnce } from '@/lib/navigation';
+import { useAuthSession, useAuthStatus, useAuthUser } from '@/features/auth/AuthContext';
 import { fetchMyStore, fetchMyStoreAnalytics, type StoreAnalytics, type StoreSummary } from '@/features/commerce/commerce.api';
 import { fetchMySellerProfile, type SellerProfile } from '@/features/account/seller.api';
 import { EmptyState, Notice, PageShell, PrimaryButton, SectionCard } from '@/components/ui';
@@ -30,6 +30,7 @@ export default function SellerDashboardScreen() {
   const { colors } = useAppTheme();
   const { user } = useAuthUser();
   const { accessToken } = useAuthSession();
+  const { isRestoring } = useAuthStatus();
   // دورة الجلب الموحّدة. فشل جزئي (متجر أو ملف) يبقى جزءًا من البيانات لا خطأً شاملًا.
   const resource = useAsyncResource<DashboardData>(
     async () => {
@@ -53,6 +54,7 @@ export default function SellerDashboardScreen() {
     },
     {
       key: `${accessToken ? 1 : 0}|${user?.id ?? ''}`,
+      manual: !accessToken,
       tag: 'seller-dashboard',
       mapError: (e) => (e instanceof Error && e.message ? e.message : 'تعذر تحميل لوحة البائع.'),
     },
@@ -64,9 +66,9 @@ export default function SellerDashboardScreen() {
   // failed analytics request is visible and can be retried without hiding
   // otherwise healthy seller dashboard data.
   const analyticsResource = useAsyncResource<StoreAnalytics>(
-    async () => {
+    async (signal) => {
       if (!accessToken) throw new Error('انتهت الجلسة. سجّل الدخول مجددًا.');
-      return fetchMyStoreAnalytics(accessToken);
+      return fetchMyStoreAnalytics(accessToken, signal);
     },
     {
       key: `${user?.id ?? ''}|${store?.id ?? ''}`,
@@ -80,12 +82,13 @@ export default function SellerDashboardScreen() {
   const error = resource.error || data?.profileError || '';
   return <PageShell title="لوحة البائع">
   <Notice tone="muted">ملخص حالة المتجر والمهام الأساسية.</Notice>
+  {!accessToken ? (isRestoring ? <SectionCard><Notice tone="muted">جارٍ استعادة الجلسة…</Notice></SectionCard> : <SectionCard><Notice>سجّل الدخول لعرض لوحة البائع.</Notice><PrimaryButton label="تسجيل الدخول" onPress={() => pushOnce('/login')}/></SectionCard>) : null}
   {loading ? <SectionCard><Text style={{
     textAlign: 'center', color: colors.muted
   }}>جارٍ تحميل بيانات البائع…</Text></SectionCard> : null}
   {error ? <SectionCard><Notice>{error}</Notice><PrimaryButton label="إعادة المحاولة" onPress={() => void reload()}/></SectionCard> : null}
-  {!loading && !store && !storeLoadError ? <SectionCard><EmptyState title="لا يوجد متجر تملكه بعد" description="أنشئ متجرك أو افتح قائمة المتاجر التي تعمل بها."/><PrimaryButton label="إدارة المتجر" onPress={() => router.push('/my-store')}/><PrimaryButton label="المتاجر التي أعمل بها" variant="secondary" onPress={() => router.push('/my-stores')}/><PrimaryButton label="ملف البائع" variant="secondary" onPress={() => router.push('/seller-profile')}/></SectionCard> : null}
-  {!loading && storeLoadError ? <SectionCard><Notice>{storeLoadError}</Notice><PrimaryButton label="المتاجر التي أعمل بها" variant="secondary" onPress={() => router.push('/my-stores')}/></SectionCard> : null}
+  {accessToken && !loading && !resource.error && !store && !storeLoadError ? <SectionCard><EmptyState title="لا يوجد متجر تملكه بعد" description="أنشئ متجرك أو افتح قائمة المتاجر التي تعمل بها."/><PrimaryButton label="إدارة المتجر" onPress={() => pushOnce('/my-store')}/><PrimaryButton label="المتاجر التي أعمل بها" variant="secondary" onPress={() => pushOnce('/my-stores')}/><PrimaryButton label="ملف البائع" variant="secondary" onPress={() => pushOnce('/seller-profile')}/></SectionCard> : null}
+  {!loading && storeLoadError ? <SectionCard><Notice>{storeLoadError}</Notice><PrimaryButton label="المتاجر التي أعمل بها" variant="secondary" onPress={() => pushOnce('/my-stores')}/></SectionCard> : null}
   {!loading && store && analyticsResource.loading ? <SectionCard><Notice tone="muted">جارٍ تحديث إحصاءات المتجر…</Notice></SectionCard> : null}
   {!loading && store && analyticsResource.error ? <SectionCard><Notice tone="warning">تعذر تحديث الإحصاءات. لن نعرض أرقامًا بديلة على أنها بيانات تحليلية حديثة.</Notice><PrimaryButton label="إعادة محاولة تحميل الإحصاءات" variant="secondary" onPress={() => void analyticsResource.reload()}/></SectionCard> : null}
   {!loading && store ? <>
@@ -104,7 +107,7 @@ export default function SellerDashboardScreen() {
     }}>{store.isOpen === true ? 'المتجر مفتوح' : store.isOpen === false ? 'المتجر مغلق' : 'ساعات العمل غير محددة'}</Text></View></View>
     <View style={{
       flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginTop: spacing.md
-    }}><PrimaryButton label="إدارة المتجر" onPress={() => router.push('/my-store')}/><PrimaryButton label="إحصاءات المتجر" variant="secondary" onPress={() => router.push('/my-store-analytics')}/></View>
+    }}><PrimaryButton label="إدارة المتجر" onPress={() => pushOnce('/my-store')}/><PrimaryButton label="إحصاءات المتجر" variant="secondary" onPress={() => pushOnce('/my-store-analytics')}/></View>
    </SectionCard>
    <SectionCard><Text style={{
       textAlign: 'right', color: colors.ink, ...typography.subtitle
@@ -113,7 +116,7 @@ export default function SellerDashboardScreen() {
     }}><Metric label="مشاهدات المتجر" value={analytics?.views ?? '—'}/><Metric label="متابعو المتجر" value={analytics?.followers ?? '—'}/><Metric label="المنتجات النشطة" value={analytics?.activeProducts ?? '—'}/><Metric label="العروض النشطة" value={analytics?.activePromotions ?? '—'}/></View></SectionCard>
    <SectionCard><Text style={{
       textAlign: 'right', color: colors.ink, ...typography.subtitle
-    }}>مهام اليوم</Text>{!(profile?.verified || store.sellerProfile?.verified) ? <Notice tone="warning">أكمل متطلبات توثيق ملف البائع إذا كانت متاحة لحسابك.</Notice> : null}{profile?.suspended ? <Notice>ملف البائع موقوف؛ راجع الدعم لمعرفة التفاصيل.</Notice> : null}<PrimaryButton label="إدارة المنتجات" variant="secondary" onPress={() => router.push('/my-products')}/><PrimaryButton label="إدارة العروض" variant="secondary" onPress={() => router.push('/store-promotions')}/><PrimaryButton label="طلبات المتجر" variant="secondary" onPress={() => router.push('/seller-orders')}/><PrimaryButton label="طلبات الخدمات" variant="secondary" onPress={() => router.push('/service-requests')}/><PrimaryButton label="فريق المتجر والدعوات" variant="secondary" onPress={() => router.push('/store-team')}/></SectionCard>
+    }}>مهام اليوم</Text>{!(profile?.verified || store.sellerProfile?.verified) ? <Notice tone="warning">أكمل متطلبات توثيق ملف البائع إذا كانت متاحة لحسابك.</Notice> : null}{profile?.suspended ? <Notice>ملف البائع موقوف؛ راجع الدعم لمعرفة التفاصيل.</Notice> : null}<PrimaryButton label="إدارة المنتجات" variant="secondary" onPress={() => pushOnce('/my-products')}/><PrimaryButton label="إدارة العروض" variant="secondary" onPress={() => pushOnce('/store-promotions')}/><PrimaryButton label="طلبات المتجر" variant="secondary" onPress={() => pushOnce('/seller-orders')}/><PrimaryButton label="طلبات الخدمات" variant="secondary" onPress={() => pushOnce('/service-requests')}/><PrimaryButton label="فريق المتجر والدعوات" variant="secondary" onPress={() => pushOnce('/store-team')}/></SectionCard>
   </> : null}
  </PageShell>;
 }

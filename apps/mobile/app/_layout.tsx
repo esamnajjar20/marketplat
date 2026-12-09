@@ -88,7 +88,7 @@ function RootChrome({ children }: { children: ReactNode }) {
         ? 'activity'
         : ['/settings', '/security', '/sessions', '/notifications', '/blocked-users'].some(isWithin)
           ? 'settings'
-          : ['/my-store', '/seller-dashboard', '/my-products', '/product-editor', '/store-collections', '/collections', '/store-promotions', '/store-team', '/store-invites', '/store-hours', '/my-store-analytics'].some(isWithin)
+          : ['/my-store', '/seller-dashboard', '/my-products', '/product-editor', '/store-collections', '/store-promotions', '/store-team', '/store-invites', '/store-hours', '/my-store-analytics'].some(isWithin)
             ? 'store'
             : ['/my-sales', '/customers', '/debts', '/installments', '/sale-create', '/sales', '/sales-costs', '/sales-insights'].some(isWithin)
               ? 'sales'
@@ -101,8 +101,10 @@ function RootChrome({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!isPrivateRoute || isRestoring || user) return;
+    // صفحة إجراء هدام لا تصلح وجهة بعد تسجيل الدخول (مثلا بعد حذف الحساب يُمسح المستخدم وهذه الصفحة ما زالت مفتوحة).
+    if (normalizedPath === '/delete-account') { router.replace('/login'); return; }
     router.replace({ pathname: '/login', params: { redirect: pathname } });
-  }, [isPrivateRoute, isRestoring, pathname, user]);
+  }, [isPrivateRoute, isRestoring, normalizedPath, pathname, user]);
 
   // Do not mount private screens while the stored session is being restored,
   // and do not expose marketplace screens before required onboarding completes.

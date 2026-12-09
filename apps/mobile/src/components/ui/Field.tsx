@@ -5,6 +5,8 @@ import { useAppTheme } from '@/theme/ThemeProvider';
 import { useUIStyles } from './styles';
 import { normalizeNumericInput } from '@/lib/normalize-numeric-input';
 
+const toAsciiDigits = (value: string) => value.replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660)).replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 0x06f0));
+
 /** Shared TextInput ref handle for cross-component input chaining. */
 export type TextInputHandle = ComponentRef<typeof TextInput>;
 
@@ -62,6 +64,7 @@ export function Field({
   showCharacterCount?: boolean;
 }) {
   const [focused, setFocused] = useState(false);
+  const isNumericKeyboard = keyboardType === 'numeric' || keyboardType === 'number-pad' || keyboardType === 'decimal-pad' || keyboardType === 'phone-pad';
   const s = useUIStyles();
   const { colors } = useAppTheme();
   return (
@@ -71,8 +74,11 @@ export function Field({
         ref={inputRef}
         value={value}
         onChangeText={(nextValue) => {
-          const numericKeyboard = keyboardType === 'numeric' || keyboardType === 'number-pad' || keyboardType === 'decimal-pad' || keyboardType === 'phone-pad';
-          onChangeText(numericKeyboard ? normalizeNumericInput(nextValue) : nextValue);
+          // أثناء الكتابة: phone-pad يُطبَّع كاملا؛ بقية الأنواع الرقمية تحوّل الأرقام العربية فقط وتبقي الفواصل كما كُتبت
+          // (حتى لا تتحول "1,000" إلى "1.000" عند الحرف الأخير)، ويُطبَّع الباقي عند blur وعند الإرسال.
+          if (keyboardType === 'phone-pad') onChangeText(normalizeNumericInput(nextValue));
+          else if (isNumericKeyboard) onChangeText(toAsciiDigits(nextValue));
+          else onChangeText(nextValue);
         }}
         placeholder={placeholder}
         placeholderTextColor={colors.muted}
@@ -86,7 +92,13 @@ export function Field({
         accessibilityState={{ disabled: !editable }}
         selectionColor={colors.brand}
         onFocus={() => setFocused(true)}
-        onBlur={() => setFocused(false)}
+        onBlur={() => {
+          setFocused(false);
+          if (isNumericKeyboard && keyboardType !== 'phone-pad') {
+            const normalized = normalizeNumericInput(value);
+            if (normalized !== value) onChangeText(normalized);
+          }
+        }}
         textAlign={textAlign ?? (keyboardType === 'email-address' || keyboardType === 'phone-pad' ? 'left' : 'right')}
         textAlignVertical={multiline ? 'top' : 'center'}
         autoCapitalize={autoCapitalize ?? (keyboardType === 'email-address' || secureTextEntry || keyboardType === 'numeric' || keyboardType === 'phone-pad' || keyboardType === 'number-pad' || keyboardType === 'decimal-pad' ? 'none' : 'sentences')}

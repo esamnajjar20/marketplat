@@ -42,7 +42,7 @@ const CostRow = memo(function CostRow({ product, draft, saving, disabled, placeh
       <Text style={styles.productName}>{product.name}</Text>
       <Text style={styles.meta}>{product.store?.name ?? 'متجر'} · سعر البيع {formatMoney(product.price)}</Text>
       <View style={styles.editRow}>
-        <TextInput value={draft} onChangeText={(value) => onChangeDraft(product.id, normalizeNumericInput(value))} keyboardType="decimal-pad" placeholder="بدون تكلفة" placeholderTextColor={placeholderColor} style={styles.costInput} accessibilityLabel={`تكلفة ${product.name}`} />
+        <TextInput value={draft} onChangeText={(value) => onChangeDraft(product.id, value)} keyboardType="decimal-pad" placeholder="بدون تكلفة" placeholderTextColor={placeholderColor} style={styles.costInput} accessibilityLabel={`تكلفة ${product.name}`} />
         <PrimaryButton label={saving ? 'جارٍ الحفظ…' : 'حفظ'} busy={saving} disabled={disabled} onPress={() => onSave(product)} />
       </View>
       <Text style={styles.meta}>التكلفة الحالية: {product.costPrice == null ? 'غير محددة' : formatMoney(product.costPrice)}</Text>

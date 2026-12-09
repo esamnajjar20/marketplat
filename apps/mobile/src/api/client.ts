@@ -320,6 +320,9 @@ const API_ERROR_MESSAGES: Record<string, string> = {
 };
 
 function localizeApiMessage(message: string, status?: number, code?: string): string {
+  // Known report errors arrive as 400 with a generic BAD_REQUEST code, so match the text before the code map.
+  if (/^you have already reported this/i.test(message.trim())) return 'سبق أن أبلغت عن هذا المحتوى.';
+  if (/^you cannot report your own/i.test(message.trim())) return 'لا يمكنك الإبلاغ عن المحتوى الخاص بك.';
   if (code && API_ERROR_MESSAGES[code]) return API_ERROR_MESSAGES[code];
   const normalized = message.trim().toLowerCase();
   if (!normalized || /^(validation failed|internal server error|service unavailable|forbidden|not found|bad request|request failed)$/i.test(message.trim())) {

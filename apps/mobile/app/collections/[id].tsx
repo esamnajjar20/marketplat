@@ -10,7 +10,7 @@ import { useLocalSearchParams } from 'expo-router';
 import { pushOnce } from '@/lib/navigation';
 import { fetchPublicCollectionProducts } from '@/features/commerce/store-management.api';
 import type { ProductSummary } from '@/features/commerce/commerce.api';
-import { ErrorState, Notice, Badge, PageShell, SectionCard } from '@/components/ui';
+import { ErrorState, Notice, Badge, PageShell, PrimaryButton, SectionCard } from '@/components/ui';
 import { AppIcon } from '@/components/Icons';
 import { spacing, radius } from '@/theme/tokens';
 import { AppImage } from '@/components/AppImage';
@@ -40,20 +40,21 @@ export default function CollectionProductsScreen() {
   );
   const { loading, reload } = resource;
   const items = resource.data ?? EMPTY_PRODUCTS;
-  const error = resource.error ?? '';
+  const error = resource.error ?? (id ? '' : 'معرّف المجموعة غير صالح.');
   // السحب للتحديث يبقي العناصر الحالية ظاهرة بدل تفريغ القائمة (soft reload).
   const { refreshing: pullRefreshing, onRefresh: onPullRefresh } = usePullRefresh(() => reload({ soft: true }));
 
   return (
     <PageShell title="منتجات المجموعة" scroll={false}>
       <AppFlashList refreshControl={<BrandRefreshControl refreshing={pullRefreshing} onRefresh={() => void onPullRefresh()} />}
-        data={loading || error ? [] : items}
+        data={loading && items.length === 0 ? [] : items}
         keyExtractor={(item) => item.id}
         contentContainerStyle={{ paddingBottom: spacing.x4l }}
         ListHeaderComponent={
           <View style={{ gap: spacing.sm, marginBottom: spacing.sm }}>
             {loading ? <Notice tone="muted">جارٍ تحميل المنتجات…</Notice> : null}
-            {error ? <ErrorState title="تعذر تحميل المنتجات" description={error} onAction={() => void reload()} /> : null}
+            {error && items.length === 0 ? <ErrorState title="تعذر تحميل المنتجات" description={error} onAction={id ? () => void reload() : undefined} /> : null}
+            {error && items.length > 0 ? <><Notice>{error}</Notice><PrimaryButton label="إعادة المحاولة" variant="secondary" onPress={() => void reload({ soft: true })} /></> : null}
           </View>
         }
         ListEmptyComponent={
@@ -69,7 +70,7 @@ export default function CollectionProductsScreen() {
               )}
               <Text tone="ink" strong size={16}>{item.name}</Text>
               {item.store?.name ? <Text tone="muted" size={12}>{item.store.name}</Text> : null}
-              {(() => { const pricing = getProductPricing(item); const value = Number(pricing.currentPrice ?? item.price); return (
+              {(() => { const pricing = getProductPricing(item); const rawPrice = pricing.currentPrice ?? item.price; const value = rawPrice == null || (typeof rawPrice === 'string' && rawPrice.trim() === '') ? NaN : Number(rawPrice); return (
                 <>
                   <Text tone="brand" strong>
                     {Number.isFinite(value) ? formatMoney(value) : 'السعر غير متاح'}

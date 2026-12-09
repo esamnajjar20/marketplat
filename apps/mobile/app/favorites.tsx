@@ -30,7 +30,7 @@ import { enqueueFavoriteState, listPendingFavoriteStates, readFavoriteAdIds, wri
 import { AppHeader, EmptyState, ErrorState, LoadingState, SkeletonList } from '@/components/ui';
 import { ScreenFrame } from '@/components/ui/ScreenFrame';
 import { AdCard, CatalogCard } from '@/components/MarketCards';
-import { spacing, typography, radius, ux } from '@/theme/tokens';
+import { spacing, typography, radius, ux, sizes } from '@/theme/tokens';
 import { COPY } from '@/lib/copy';
 
 type FavoriteTab = 'ads' | 'products' | 'stores' | 'services';
@@ -90,6 +90,15 @@ function destination(type: Exclude<FavoriteTab, 'ads'>, id: string) {
   return `/services/${encodeURIComponent(id)}`;
 }
 
+const FAVORITES_PAGE_SIZE = 20;
+
+/** Refresh page one without discarding pages already loaded (same idea as mergeRefreshedAdsPage in my-ads). */
+function mergeRefreshedFavorites(existing: FavoriteListItem[], fresh: FavoriteListItem[], totalPages: number): FavoriteListItem[] {
+  const freshKeys = new Set(fresh.map(itemKey));
+  const merged = [...fresh, ...existing.filter((item) => !freshKeys.has(itemKey(item)))];
+  return merged.slice(0, Math.max(fresh.length, Math.max(0, totalPages) * FAVORITES_PAGE_SIZE));
+}
+
 function priceLabel(value: number | string | null | undefined): string {
   if (value == null || value === '') return 'السعر عند التواصل';
   const n = Number(value);
@@ -111,12 +120,39 @@ export default function FavoritesScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
+  // قفل متزامن: نقرتان في نفس الـtick تسبقان إعادة الرسم بـ busyId.
+  const removeBusyRef = useRef(false);
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [total, setTotal] = useState(0);
   const hasItemsRef = useRef(false);
   const requestSequence = useRef(0);
   const loadingMoreRef = useRef(false);
+  const itemsRef = useRef<FavoriteListItem[]>(items);
+  const pageRef = useRef(page);
+  // Rows removed locally since the last full page-one load. The server list shifts left by this many rows,
+  // so "next page" by page number would skip rows.
+  const removedRef = useRef(0);
+  itemsRef.current = items;
+  pageRef.current = page;
+
+  // Keeps loaded pages (and scroll position) on refresh/focus when the list already has rows.
+  const applyFirstPage = useCallback((fresh: FavoriteListItem[], result: { page: number; totalPages: number; total: number }) => {
+    removedRef.current = 0;
+    if (itemsRef.current.length > 0) {
+      const merged = mergeRefreshedFavorites(itemsRef.current, fresh, result.totalPages);
+      itemsRef.current = merged;
+      hasItemsRef.current = merged.length > 0;
+      setItems(merged);
+      setPage(Math.max(1, Math.min(pageRef.current, result.totalPages || 1)));
+    } else {
+      hasItemsRef.current = fresh.length > 0;
+      setItems(fresh);
+      setPage(result.page);
+    }
+    setTotalPages(result.totalPages);
+    setTotal(result.total);
+  }, []);
 
   const load = useCallback(async (isRefresh = false) => {
     const token = getAccessToken();
@@ -149,19 +185,11 @@ export default function FavoritesScreen() {
         const pending = pendingResult.status === 'fulfilled' ? pendingResult.value : [];
         const desiredState = new Map(pending.map((operation) => [operation.adId, operation.favorited]));
         const nextItems = recordsResult.value.items.filter((record) => desiredState.get(record.adId) !== false);
-        hasItemsRef.current = nextItems.length > 0;
-        setItems(nextItems);
-        setPage(recordsResult.value.page);
-        setTotalPages(recordsResult.value.totalPages);
-        setTotal(recordsResult.value.total);
+        applyFirstPage(nextItems, recordsResult.value);
       } else {
         const result = await fetchFavoriteEntityPage(activeType === 'products' ? 'product' : activeType === 'stores' ? 'store' : 'service', token, 1, 20);
         if (current !== requestSequence.current) return;
-        hasItemsRef.current = result.items.length > 0;
-        setItems(result.items);
-        setPage(result.page);
-        setTotalPages(result.totalPages);
-        setTotal(result.total);
+        applyFirstPage(result.items, result);
       }
     } catch (cause) {
       if (current === requestSequence.current) {
@@ -173,7 +201,7 @@ export default function FavoritesScreen() {
         setRefreshing(false);
       }
     }
-  }, [activeType, getAccessToken, user?.id]);
+  }, [activeType, applyFirstPage, getAccessToken, user?.id]);
 
   const loadMore = useCallback(async () => {
     const token = getAccessToken();
@@ -182,7 +210,11 @@ export default function FavoritesScreen() {
     setLoadingMore(true);
     setError(null);
     const current = requestSequence.current;
-    const nextPage = page + 1;
+    // After local removals the rows we hold map to server indices 0..items-1, so fetch the page that contains
+    // the next missing index (deduped below) instead of page + 1, which would skip `removed` rows.
+    const nextPage = removedRef.current > 0
+      ? Math.max(1, Math.floor(itemsRef.current.length / FAVORITES_PAGE_SIZE) + 1)
+      : page + 1;
     try {
       const result = activeType === 'ads'
         ? await fetchFavoriteAdsPage(token, nextPage, 20)
@@ -224,7 +256,8 @@ export default function FavoritesScreen() {
   );
 
   const onRemoveAd = useCallback((record: FavoriteRecord) => {
-    if (!record.adId || !user?.id || busyId) return;
+    if (!record.adId || !user?.id || busyId || removeBusyRef.current) return;
+    removeBusyRef.current = true;
     setBusyId(record.adId);
     const screenRequest = requestSequence.current;
     const operationId = `fav-${Date.now()}-${secureRandomToken(8)}`;
@@ -248,9 +281,13 @@ export default function FavoritesScreen() {
       : enqueueOffline();
     void Promise.resolve(work)
       .then(async () => {
-        const ids = await readFavoriteAdIds(user.id);
-        await writeFavoriteAdIds(ids.filter((id) => id !== record.adId), user.id);
+        // The server/outbox removal already succeeded; a local id-cache failure must not report it as failed.
+        try {
+          const ids = await readFavoriteAdIds(user.id);
+          await writeFavoriteAdIds(ids.filter((id) => id !== record.adId), user.id);
+        } catch { /* best-effort cache sync */ }
         if (screenRequest === requestSequence.current) {
+          removedRef.current += 1;
           setItems((current) => {
             const next = current.filter((item) => itemKey(item) !== `ad:${record.adId}`);
             hasItemsRef.current = next.length > 0;
@@ -261,7 +298,7 @@ export default function FavoritesScreen() {
         showToast(queued ? 'حُفظت الإزالة للمزامنة' : 'تمت الإزالة من المفضلة', queued ? 'سيُزامن التغيير عند توفر الاتصال والجلسة.' : 'أزيل الإعلان من قائمتك.', queued ? 'info' : 'success');
       })
       .catch((cause) => showToast('تعذر إزالة الإعلان', cause instanceof ApiError || cause instanceof Error ? cause.message : COPY.tryAgain, 'error'))
-      .finally(() => setBusyId(null));
+      .finally(() => { removeBusyRef.current = false; setBusyId(null); });
   }, [busyId, csrfToken, getAccessToken, online, user?.id]);
 
   const onRemoveEntity = useCallback(async (record: FavoriteEntityRecord) => {
@@ -271,12 +308,15 @@ export default function FavoritesScreen() {
     }
     const token = getAccessToken();
     if (!token) { pushOnce('/login'); return; }
+    if (removeBusyRef.current) return;
+    removeBusyRef.current = true;
     const screenRequest = requestSequence.current;
     setBusyId(record.entityId);
     try {
       const type = activeType === 'ads' ? 'ads' : ENTITY_TYPE[activeType];
       await setFavoriteEntityState(type, record.entityId, false, token, csrfToken);
       if (screenRequest === requestSequence.current) {
+        removedRef.current += 1;
         setItems((current) => {
           const next = current.filter((item) => itemKey(item) !== `${record.entityType}:${record.entityId}`);
           hasItemsRef.current = next.length > 0;
@@ -288,6 +328,7 @@ export default function FavoritesScreen() {
     } catch (cause) {
       showToast('تعذر إزالة العنصر', cause instanceof Error ? cause.message : COPY.tryAgain, 'error');
     } finally {
+      removeBusyRef.current = false;
       setBusyId(null);
     }
   }, [activeType, busyId, csrfToken, getAccessToken, online, user?.id]);
@@ -377,7 +418,7 @@ export default function FavoritesScreen() {
   return (
     <ScreenFrame>
       <View style={styles.screen}>
-      <AppHeader title="المفضلة" right={user ? <Pressable accessibilityRole="button" onPress={() => void load(true)} hitSlop={8}><Text style={styles.link}>تحديث</Text></Pressable> : undefined} />
+      <AppHeader title="المفضلة" right={user ? <Pressable accessibilityRole="button" onPress={() => void load(true)} hitSlop={8} style={styles.headerLink}><Text style={styles.link}>تحديث</Text></Pressable> : undefined} />
       {tabs}
       {!user ? (
         <View style={styles.center}>
@@ -416,6 +457,7 @@ export default function FavoritesScreen() {
 
 const createThemeStyles = (colors: ColorPalette) => StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.canvas },
+  headerLink: { minHeight: sizes.touchTarget, justifyContent: 'center' },
   link: { color: colors.brand, ...typography.captionStrong },
   center: { flex: 1, justifyContent: 'center' },
   tabs: { flexDirection: 'row', gap: spacing.xs, paddingHorizontal: spacing.lg, paddingVertical: spacing.sm, borderBottomWidth: 1, borderBottomColor: colors.border, backgroundColor: colors.surface },

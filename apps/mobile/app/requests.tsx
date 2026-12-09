@@ -66,7 +66,6 @@ export default function RequestsScreen() {
 
   const { retry: retryList } = list;
   const retryInitial = useCallback(() => void retryList(), [retryList]);
-  const retryMore = useCallback(() => void retryList(), [retryList]);
 
   return (
     <PageShell title="طلبات السوق" scroll={false}>
@@ -120,7 +119,7 @@ export default function RequestsScreen() {
               {item.title}
             </Text>
             <Text style={{ textAlign: 'right', ...typography.caption, color: colors.muted }}>
-              {[typeLabel[item.type] || item.type, item.city, item.status].filter(Boolean).join(' · ')}
+              {[typeLabel[item.type] || item.type, item.city].filter(Boolean).join(' · ')}
             </Text>
             {typeof item._count?.offers === 'number' ? (
               <Text style={{ textAlign: 'right', ...typography.caption, color: colors.brand }}>
@@ -143,7 +142,7 @@ export default function RequestsScreen() {
         ListFooterComponent={
           list.items.length > 0 ? (
             <View style={{ gap: spacing.sm, paddingTop: spacing.md, paddingBottom: spacing.xl }}>
-              {list.loadMoreError ? <ErrorState title="تعذر تحميل بقية الطلبات" description={list.loadMoreError} onAction={retryMore} /> : null}
+              {list.loadMoreError ? <ErrorState title="تعذر تحميل بقية الطلبات" description={list.loadMoreError} /> : null}
               {list.hasNextPage ? (
                 <PrimaryButton
                   label={list.loadingMore ? 'جارٍ تحميل المزيد…' : list.loadMoreError ? 'إعادة المحاولة' : 'تحميل المزيد'}

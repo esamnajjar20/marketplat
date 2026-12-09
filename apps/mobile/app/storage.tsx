@@ -3,11 +3,12 @@ import { useAppTheme } from '@/theme/ThemeProvider';
 import { formatDate as formatSharedDate } from '@/lib/formatters';
 import { AppText as Text } from '@/components/ui/AppText';
 import { AccessiblePressable as Pressable } from '@/components/AccessiblePressable';
-import { useCallback, useState , useMemo} from 'react';
+import { useCallback, useRef, useState , useMemo} from 'react';
 import { StyleSheet, View } from 'react-native';
 import { PageShell, Notice, PrimaryButton, SectionCard, SkeletonList } from '@/components/ui';
 import { confirmAlert } from '@/lib/confirm';
-import { router, useFocusEffect } from 'expo-router';
+import { useFocusEffect } from 'expo-router';
+import { pushOnce } from '@/lib/navigation';
 import { useAuthUser } from '@/features/auth/AuthContext';
 import { clearPublicCache, getPublicCacheStats, type PublicCacheStats } from '@/storage/public-cache';
 import { hasMissingEncryptedDatabaseKey, resetEncryptedDatabaseAfterMissingKey } from '@/storage/encrypted-database';
@@ -19,7 +20,7 @@ import { fontSizes, fontWeights, spacing } from '@/theme/tokens';
 
 type QueueStats = { pending: number; blockedLegacy: number; pendingFavorites: number };
 function formatBytes(bytesValue: number): string {
-  const bytes = Math.max(0, bytesValue); // UTF-8 serialized payload size; excludes SQLite/filesystem overhead.
+  const bytes = Number.isFinite(bytesValue) ? Math.max(0, bytesValue) : 0; // UTF-8 serialized payload size; excludes SQLite/filesystem overhead.
   if (bytes < 1024) return `${bytes} بايت تقريبًا`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} كيلوبايت تقريبًا`;
   return `${(bytes / (1024 * 1024)).toFixed(2)} ميغابايت تقريبًا`;
@@ -46,6 +47,7 @@ export default function StorageScreen() {
   const [loading, setLoading] = useState(true);
   const [clearing, setClearing] = useState(false);
   const [resetting, setResetting] = useState(false);
+  const resettingRef = useRef(false);
   const [resetAvailable, setResetAvailable] = useState(false);
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
@@ -79,6 +81,8 @@ export default function StorageScreen() {
         text: 'حذف قاعدة البيانات وإنشاء مفتاح جديد',
         style: 'destructive',
         onPress: () => {
+          if (resettingRef.current) return;
+          resettingRef.current = true;
           setResetting(true);
           void resetEncryptedDatabaseAfterMissingKey()
             .then(async () => {
@@ -89,7 +93,7 @@ export default function StorageScreen() {
               setMessage('تمت إعادة إنشاء التخزين المحلي المشفر. قد تستعيد عملية التهيئة بيانات من نسخة ترحيل قديمة إن كانت موجودة.');
             })
             .catch((e) => setError(e instanceof Error ? e.message : 'تعذرت إعادة ضبط التخزين المحلي.'))
-            .finally(() => setResetting(false));
+            .finally(() => { resettingRef.current = false; setResetting(false); });
         },
       },
     ],
@@ -126,20 +130,20 @@ export default function StorageScreen() {
         <StatRow label="مسودات تعديل" value={String(drafts.editDrafts)} />
         <StatRow label="الحجم التقديري" value={formatBytes(drafts.sizeBytes)} />
         <StatRow label="آخر حفظ" value={formatDate(drafts.newestUpdatedAt)} />
-        <Notice tone="muted">المسودات محفوظة محليًا للحفاظ على عملك. لا تُحذف عند مسح الذاكرة المؤقتة.</Notice>
+        <Notice tone="muted">تُحسب هنا مسودات الإعلانات فقط. مسودات النماذج الأخرى (مثل الخدمات) تُحفظ محليًا أيضًا ولا تظهر في هذه الأرقام. لا تُحذف أي مسودات عند مسح الذاكرة المؤقتة.</Notice>
       </SectionCard>
       <SectionCard>
         <Text style={styles.sectionTitle}>عمليات تنتظر المزامنة</Text>
         <StatRow label="عمليات الحساب الحالي" value={String(queue.pending)} detail="قد تتضمن إنشاء إعلان أو تعديله أو حذفه." />
         <StatRow label="تغييرات المفضلة المعلقة" value={String(queue.pendingFavorites)} />
         <StatRow label="عمليات قديمة بلا حساب معروف" value={String(queue.blockedLegacy)} detail="لا تُرسل تلقائيًا لحماية بيانات الحسابات." />
-        <PrimaryButton label="إدارة العمليات دون اتصال" onPress={() => router.push('/offline-queue')} />
+        <PrimaryButton label="إدارة العمليات دون اتصال" onPress={() => pushOnce('/offline-queue')} />
       </SectionCard>
       <SectionCard>
         <Text style={styles.sectionTitle}>إدارة البيانات</Text>
-        <PrimaryButton label="المحتوى المحفوظ دون اتصال" variant="secondary" onPress={() => router.push('/saved-offline')} />
-        <PrimaryButton label="عمليات البحث المحفوظة" variant="secondary" onPress={() => router.push('/saved-searches')} />
-        <PrimaryButton label="الإعدادات" variant="secondary" onPress={() => router.push('/settings')} />
+        <PrimaryButton label="المحتوى المحفوظ دون اتصال" variant="secondary" onPress={() => pushOnce('/saved-offline')} />
+        <PrimaryButton label="عمليات البحث المحفوظة" variant="secondary" onPress={() => pushOnce('/saved-searches')} />
+        <PrimaryButton label="الإعدادات" variant="secondary" onPress={() => pushOnce('/settings')} />
       </SectionCard>
     </>}
     <Pressable accessibilityRole="button" onPress={() => void refresh()} style={styles.refresh}><Text style={styles.refreshText}>تحديث معلومات التخزين</Text></Pressable>

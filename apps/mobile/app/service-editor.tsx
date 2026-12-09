@@ -66,6 +66,8 @@ export default function ServiceEditorScreen() {
   const [formReady, setFormReady] = useState(false);
   useUnsavedChangesGuard({ value: [serviceTypeId, categoryId, title, description, pricingType, price, duration, location, status, attributes, selectedImages], ready: formReady, disabled: busy });
   const [error, setError] = useState('');
+  const [loadError, setLoadError] = useState('');
+  const [numberTexts, setNumberTexts] = useState<Record<string, string>>({});
   const selectedType = useMemo(() => serviceTypes.find(item => item.id === serviceTypeId) ?? null, [serviceTypes, serviceTypeId]);
   const listingFields = useMemo(() => (selectedType?.fields ?? []).filter(field => field.scope === 'LISTING' && field.isActive !== false), [selectedType]);
   const availableCategories = useMemo(() => {
@@ -80,7 +82,7 @@ export default function ServiceEditorScreen() {
     : (['AT_CUSTOMER', 'AT_PROVIDER', 'REMOTE'] as Location[]);
 
   const load = useCallback(async () => {
-    setLoading(true); setFormReady(false); setError('');
+    setLoading(true); setFormReady(false); setError(''); setLoadError(''); setNumberTexts({});
     try {
       const [types, cats] = await Promise.all([fetchPublicServiceTypes(), fetchServiceCategoryOptions()]);
       setServiceTypes(types); setCategories(cats);
@@ -109,8 +111,10 @@ export default function ServiceEditorScreen() {
           setSelectedImages(Array.isArray(draft.selectedImages) ? draft.selectedImages : []);
         }
       }
-    } catch (e) { setError(e instanceof Error ? e.message : 'تعذر تحميل نموذج الخدمة.'); }
-    finally { setLoading(false); setFormReady(true); }
+      // Only a fully loaded form may autosave or be submitted: a failed load must neither overwrite the saved draft nor expose a blank form over a real service.
+      setFormReady(true);
+    } catch (e) { setLoadError(e instanceof Error ? e.message : 'تعذر تحميل نموذج الخدمة.'); }
+    finally { setLoading(false); }
   }, [id, user?.id]);
 
   useEffect(() => { void load(); }, [load]);
@@ -123,7 +127,7 @@ export default function ServiceEditorScreen() {
 
   const setAttribute = (key: string, value: unknown) => setAttributes(current => ({ ...current, [key]: value }));
   const chooseServiceType = (nextId: string) => {
-    setServiceTypeId(nextId); setAttributes({});
+    setServiceTypeId(nextId); setAttributes({}); setNumberTexts({});
     const nextCategories = categories.filter(item => item.serviceTypeId === nextId);
     setCategoryId(nextCategories[0]?.id || categories.find(item => !item.serviceTypeId)?.id || '');
     const type = serviceTypes.find(item => item.id === nextId);
@@ -154,6 +158,7 @@ export default function ServiceEditorScreen() {
   };
 
   const submit = async () => {
+    if (!formReady || loadError) { setError('لم يكتمل تحميل بيانات الخدمة بعد. أعد المحاولة.'); return; }
     if (!accessToken) { pushOnce('/login'); return; }
     if (!user?.emailVerified) { setError('يجب تأكيد البريد الإلكتروني قبل نشر الخدمة.'); return; }
     if (!categoryId || title.trim().length < 3 || description.trim().length < 10) { setError('اختر تصنيفًا، واكتب عنوانًا من 3 أحرف ووصفًا من 10 أحرف على الأقل.'); return; }
@@ -177,7 +182,7 @@ export default function ServiceEditorScreen() {
     if (!id && selectedImages.length === 0) { setError('اختر صورة واحدة على الأقل للخدمة.'); return; }
     if (selectedImages.length > 10) { setError('الحد الأقصى لصور الخدمة هو 10 صور.'); return; }
     const cleanAttributes = Object.fromEntries(Object.entries(attributes).filter(([key, value]) => listingFields.some(field => field.key === key) && value !== undefined && value !== ''));
-    const payload = { serviceTypeId, categoryId, title: title.trim(), description: description.trim(), pricingType, ...(pricingType !== 'NEGOTIABLE' ? { price: numericPrice } : { price: null }), durationEstimate: duration.trim() || undefined, serviceLocation: location, attributes: cleanAttributes, ...(id ? { status } : {}) };
+    const payload = { serviceTypeId, categoryId, title: title.trim(), description: description.trim(), pricingType, ...(pricingType !== 'NEGOTIABLE' ? { price: numericPrice } : { price: null }), durationEstimate: duration.trim() || (id ? null : undefined), serviceLocation: location, attributes: cleanAttributes, ...(id ? { status } : {}) };
     setBusy(true); setError('');
     try {
       if (id) {
@@ -216,7 +221,7 @@ export default function ServiceEditorScreen() {
 
   return <PageShell title={id ? 'تعديل الخدمة' : 'إضافة خدمة'}>
     <Text style={{ textAlign: 'right', fontSize: fontSizes[12], lineHeight: 20, color: colors.muted }}>أكمل معلومات المجال والخصائص والتسعير ومكان تقديم الخدمة، ثم راجعها قبل الحفظ.</Text>
-    {loading ? <Notice tone="muted">جارٍ تحميل البيانات…</Notice> : error && !categories.length ? <Notice>{error}</Notice> : <>
+    {loading ? <Notice tone="muted">جارٍ تحميل البيانات…</Notice> : loadError ? <><Notice>{loadError}</Notice><PrimaryButton label="إعادة المحاولة" variant="secondary" onPress={() => void load()} /></> : <>
       <Text tone="ink" strong>مجال الخدمة</Text>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>{serviceTypes.map(type => chip(type.nameAr || type.name, serviceTypeId === type.id, () => chooseServiceType(type.id), type.id))}</View>
       {serviceTypes.length === 0 ? <Notice tone="muted">لم تُرجع الخدمة أنواعًا محددة؛ يمكن المتابعة بالتصنيفات المتاحة.</Notice> : null}
@@ -229,11 +234,11 @@ export default function ServiceEditorScreen() {
         {field.type === 'BOOLEAN' ? <View style={{ flexDirection: 'row', gap: spacing.sm }}>{chip('نعم', attributes[field.key] === true, () => setAttribute(field.key, true), `${field.key}-yes`)}{chip('لا', attributes[field.key] === false, () => setAttribute(field.key, false), `${field.key}-no`)}</View>
           : field.type === 'SELECT' && field.options?.length ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>{field.options.map(option => chip(option.labelAr || option.label || option.value, attributes[field.key] === option.value, () => setAttribute(field.key, option.value), `${field.key}-${option.value}`))}</View>
           : field.type === 'MULTI_SELECT' && field.options?.length ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>{field.options.map(option => { const current = Array.isArray(attributes[field.key]) ? attributes[field.key] as string[] : []; const selected = current.includes(option.value); return chip(option.labelAr || option.label || option.value, selected, () => setAttribute(field.key, selected ? current.filter(value => value !== option.value) : [...current, option.value]), `${field.key}-${option.value}`); })}</View>
-          : <Field label="القيمة" value={attributes[field.key] == null ? '' : String(attributes[field.key])} onChangeText={value => setAttribute(field.key, field.type === 'NUMBER' && value.trim() ? Number(normalizeNumericInput(value)) : value)} keyboardType={field.type === 'NUMBER' ? 'decimal-pad' : 'default'} multiline={field.type === 'TEXTAREA'} placeholder={field.labelAr || field.label || field.key} />}
+          : <Field label="القيمة" value={field.type === 'NUMBER' ? (numberTexts[field.key] ?? String(attributes[field.key] ?? '')) : (attributes[field.key] == null ? '' : String(attributes[field.key]))} onChangeText={value => { if (field.type !== 'NUMBER') { setAttribute(field.key, value); return; } setNumberTexts(current => ({ ...current, [field.key]: value })); const parsed = normalizeNumericInput(value); setAttribute(field.key, !value.trim() ? '' : parsed !== '' && Number.isFinite(Number(parsed)) ? Number(parsed) : value); }} keyboardType={field.type === 'NUMBER' ? 'decimal-pad' : 'default'} multiline={field.type === 'TEXTAREA'} placeholder={field.labelAr || field.label || field.key} />}
       </View>)}</> : null}
       <Text tone="ink" strong>طريقة التسعير</Text>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>{allowedPricing.map(value => chip(value === 'NEGOTIABLE' ? 'قابل للتفاوض' : value === 'FIXED' ? 'سعر محدد' : 'يبدأ من', pricingType === value, () => setPricingType(value), value))}</View>
-      {pricingType !== 'NEGOTIABLE' ? <Field label="السعر (شيكل)" value={price} onChangeText={value => setPrice(normalizeNumericInput(value))} keyboardType="decimal-pad" placeholder="0.00" /> : null}
+      {pricingType !== 'NEGOTIABLE' ? <Field label="السعر (شيكل)" value={price} onChangeText={setPrice} keyboardType="decimal-pad" placeholder="0.00" /> : null}
       <Field label="مدة التنفيذ التقريبية (اختياري)" value={duration} onChangeText={setDuration} maxLength={100} placeholder="مثال: ساعتان" />
       <Text tone="ink" strong>مكان تقديم الخدمة</Text>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>{allowedLocations.map(value => chip(value === 'AT_CUSTOMER' ? 'عند العميل' : value === 'AT_PROVIDER' ? 'عند مقدم الخدمة' : 'عن بُعد', location === value, () => setLocation(value), value))}</View>

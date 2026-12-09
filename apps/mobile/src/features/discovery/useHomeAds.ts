@@ -51,6 +51,7 @@ export function useHomeAds({ search, filters, sort }: Options) {
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [loadingMore, setLoadingMore] = useState(false);
+  const [loadMoreError, setLoadMoreError] = useState<string | null>(null);
   const [failedImageIds, setFailedImageIds] = useState<string[]>([]);
   const sequenceRef = useRef(0);
   const loadingMoreRef = useRef(false);
@@ -76,6 +77,7 @@ export function useHomeAds({ search, filters, sort }: Options) {
       const isCurrent = () => requestSequence === sequenceRef.current;
       if (isRefresh) setRefreshing(true);
       setErrorMessage(null);
+      setLoadMoreError(null);
       setLoadingMore(false);
       setPage(1);
       setTotalPages(1);
@@ -144,6 +146,7 @@ export function useHomeAds({ search, filters, sort }: Options) {
     if (loadingMoreRef.current || current.loading || current.refreshing || current.page >= current.totalPages) return;
     loadingMoreRef.current = true;
     setLoadingMore(true);
+    setLoadMoreError(null);
     const requestSequence = sequenceRef.current;
     const nextPage = current.page + 1;
     try {
@@ -156,6 +159,9 @@ export function useHomeAds({ search, filters, sort }: Options) {
       setPage(result.page || nextPage);
       setTotalPages(result.totalPages ?? moreStateRef.current.totalPages);
     } catch (error) {
+      // فشل «تحميل المزيد» يجب أن يُرى: بلا رسالة يعود الزر صامتًا وكأن شيئًا لم يحدث.
+      const message = error instanceof Error && error.message ? error.message : 'تعذر تحميل المزيد من الإعلانات.';
+      setLoadMoreError(message);
       logger.warn('home-ads', 'loadMore failed', {
         message: error instanceof Error ? error.message : String(error),
       });
@@ -183,6 +189,7 @@ export function useHomeAds({ search, filters, sort }: Options) {
     page,
     totalPages,
     loadingMore,
+    loadMoreError,
     failedImageIds,
     loadAds,
     loadMoreAds,

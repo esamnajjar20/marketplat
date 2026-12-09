@@ -5,7 +5,7 @@ import { AppText as Text } from '@/components/ui/AppText';
 import { AccessiblePressable as Pressable } from '@/components/AccessiblePressable';
 import { memo, useCallback } from 'react';
 import { View } from 'react-native';
-import { router } from 'expo-router';
+import { pushOnce } from '@/lib/navigation';
 import { useAuthUser } from '@/features/auth/AuthContext';
 import { fetchUserFollowList, type FollowListItem } from '@/features/account/social.api';
 import { EmptyState, Notice, PrimaryButton, SectionCard } from '@/components/ui';
@@ -44,11 +44,11 @@ export default function FollowingScreen() {
     mapError: () => 'تعذر تحميل قائمة المتابعة. حاول مرة أخرى.',
   });
 
-  const openProfile = useCallback((userId: string) => router.push({ pathname: '/profile/[id]', params: { id: userId } }), []);
+  const openProfile = useCallback((userId: string) => pushOnce({ pathname: '/profile/[id]', params: { id: userId } }), []);
   const renderItem = useCallback(({ item }: { item: FollowListItem }) => <FollowingRow entry={item} onOpen={openProfile} />, [openProfile]);
 
   const header = <>
-    {!user?.id ? <SectionCard><Notice>سجّل الدخول لعرض الأشخاص الذين تتابعهم.</Notice><PrimaryButton label="تسجيل الدخول" onPress={() => router.push('/login')} /></SectionCard> : null}
+    {!user?.id ? <SectionCard><Notice>سجّل الدخول لعرض الأشخاص الذين تتابعهم.</Notice><PrimaryButton label="تسجيل الدخول" onPress={() => pushOnce('/login')} /></SectionCard> : null}
     {list.loading ? <SectionCard><Text style={{ textAlign: 'center', color: colors.muted }}>جارٍ تحميل قائمة المتابعة…</Text></SectionCard> : null}
     {list.error ? <SectionCard><Notice>{list.error}</Notice><PrimaryButton label="إعادة المحاولة" onPress={() => void list.retry()} /></SectionCard> : null}
     {!list.loading && !list.error && user?.id && list.items.length === 0 ? <EmptyState title="لا توجد حسابات تتابعها" description="عند متابعة حسابات من المنصة ستظهر هنا." /> : null}

@@ -1,7 +1,7 @@
 import { useAppTheme } from '@/theme/ThemeProvider';
 import { AppText as Text } from '@/components/ui/AppText';
 import { AccessiblePressable as Pressable } from '@/components/AccessiblePressable';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
 import { goBack, pushOnce } from '@/lib/navigation';
 import { useAuthSession } from '@/features/auth/AuthContext';
@@ -26,6 +26,7 @@ export default function ReportTargetScreen() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState(false);
+  const sendingRef = useRef(false);
   const validTarget = Boolean(targetId && targetType && [
     'ads', 'users', 'stores', 'products', 'services'
   ].includes(targetType));
@@ -34,7 +35,8 @@ export default function ReportTargetScreen() {
       pushOnce('/login');
       return;
     }
-    if (!validTarget || !targetType || !targetId || busy) {
+    if (sendingRef.current || busy) return;
+    if (!validTarget || !targetType || !targetId) {
       setError('رابط البلاغ غير صالح.');
       return;
     }
@@ -46,16 +48,19 @@ export default function ReportTargetScreen() {
       setError('التفاصيل يجب ألا تتجاوز 500 حرف.');
       return;
     }
+    sendingRef.current = true;
     setBusy(true);
     setError('');
     try {
       await submitReport(targetType as 'ads' | 'users' | 'stores' | 'products' | 'services', targetId, reason, notes, accessToken, csrfToken);
+      setError('');
       setSuccess(true);
     }
     catch (e) {
       setError(e instanceof Error ? e.message : 'تعذر إرسال البلاغ.');
     }
     finally {
+      sendingRef.current = false;
       setBusy(false);
     }
   };

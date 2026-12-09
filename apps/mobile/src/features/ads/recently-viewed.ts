@@ -37,7 +37,8 @@ export async function recordRecentlyViewedAd(ad: AdDetail): Promise<void> {
     city: typeof ad.city === 'string' ? ad.city : '',
     viewedAt: Date.now(),
   };
-  const base = memoryEntries ?? [];
+  // بعد بدء بارد تكون memoryEntries فارغة؛ نحمّل السجل المحفوظ أولًا حتى لا نستبدله بإعلان واحد.
+  const base = memoryEntries ?? await readRecentlyViewedAds();
   const next = [entry, ...base.filter((item) => item.id !== ad.id)].slice(0, MAX_ENTRIES);
   memoryEntries = next;
   try {

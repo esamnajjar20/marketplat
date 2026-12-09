@@ -20,6 +20,8 @@ export type PaginatedListState<T> = {
   refresh: () => Promise<void>;
   goToPage: (page: number) => Promise<void>;
   loadMore: () => Promise<void>;
+  /** For onEndReached: ignored after a failed append until an explicit retry/loadMore/refresh, so the error footer cannot re-trigger a request loop. */
+  loadMoreAuto: () => Promise<void>;
   retry: () => Promise<void>;
   updateItems: (updater: (current: T[]) => T[]) => void;
 };
@@ -305,6 +307,11 @@ export function usePaginatedList<T>(options: Options<T>): PaginatedListState<T> 
     };
   }, [key, enabled, refresh]);
 
+  const loadMoreAuto = useCallback(async () => {
+    if (lastFailedRequestRef.current?.kind === 'more') return;
+    return loadMore();
+  }, [loadMore]);
+
   const retry = useCallback(async () => {
     const failed = lastFailedRequestRef.current;
     if (!failed || failed.kind === 'refresh') return refresh();
@@ -328,6 +335,7 @@ export function usePaginatedList<T>(options: Options<T>): PaginatedListState<T> 
     loadMoreError: isCurrentKey ? loadMoreError : null,
     refresh,
     goToPage,
+    loadMoreAuto,
     loadMore,
     retry,
     updateItems,

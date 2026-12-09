@@ -57,6 +57,12 @@ export default function RequestDetailScreen() {
     setActionError('');
     return reload();
   }, [reload]);
+  // الخطأ المضمّن أسفل الصفحة قد يكون خارج الرؤية (قائمة عروض طويلة): نعرض أيضًا توستًا ثابتًا في الشاشة.
+  const failAction = (e: unknown, fallback: string) => {
+    const text = e instanceof Error && e.message ? e.message : fallback;
+    setActionError(text);
+    showToast('تعذر إكمال العملية', text, 'error');
+  };
   const offer = async () => {
     if (!accessToken) {
       router.push('/login');
@@ -126,7 +132,7 @@ export default function RequestDetailScreen() {
         if (!accessToken)
           return;
         setBusy(true);
-        void cancelMarketplaceRequest(id, accessToken, csrfToken).then(load).catch(e => setActionError(e instanceof Error ? e.message : 'تعذر الإلغاء.')).finally(() => setBusy(false));
+        void cancelMarketplaceRequest(id, accessToken, csrfToken).then(load).catch(e => failAction(e, 'تعذر الإلغاء.')).finally(() => setBusy(false));
       }
     }]);
   const accept = (offerId: string) => confirmAlert('قبول العرض', 'سيُسجّل قبول هذا العرض على الطلب.', [{
@@ -136,7 +142,7 @@ export default function RequestDetailScreen() {
         if (!accessToken)
           return;
         setBusy(true);
-        void acceptRequestOffer(id, offerId, accessToken, csrfToken).then(load).catch(e => setActionError(e instanceof Error ? e.message : 'تعذر قبول العرض.')).finally(() => setBusy(false));
+        void acceptRequestOffer(id, offerId, accessToken, csrfToken).then(load).catch(e => failAction(e, 'تعذر قبول العرض.')).finally(() => setBusy(false));
       }
     }]);
   const withdrawMyOffer = () => {
@@ -149,7 +155,7 @@ export default function RequestDetailScreen() {
         setActionError('');
         void withdrawRequestOffer(id, myOffer.id, accessToken, csrfToken)
           .then(load)
-          .catch((e) => setActionError(e instanceof Error ? e.message : 'تعذر سحب العرض.'))
+          .catch((e) => failAction(e, 'تعذر سحب العرض.'))
           .finally(() => setBusy(false));
       }
     }]);
@@ -181,7 +187,7 @@ export default function RequestDetailScreen() {
       });
     }
     catch (e) {
-      setActionError(e instanceof Error ? e.message : 'تعذر بدء المحادثة.');
+      failAction(e, 'تعذر بدء المحادثة.');
     }
     finally {
       setBusy(false);
