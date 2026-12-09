@@ -21,8 +21,8 @@ Source: expo-router file routes under apps/mobile/app. Columns "components" and 
 | 5 | `/ads` | `app/ads.tsx` | 253 | public? | loading, error, empty | FIXED | browser: status chip "مستعمل" filter -> 0 results + EmptyState; filter panel opens with categories; counter plural fixed; "أخرى" category now last (otherLast in categories.api). Code not read in full. Pagination/detail not exercised. Not VERIFIED |
 | 6 | `/ads/[id]` | `app/ads/[id].tsx` | 432 | auth | loading, error, empty | INTERACTION_TESTED | browser: real ad opens, content/scroll bottom ok, no errors. Seller message/report/save flows not exercised (need login). Code not read. Not VERIFIED |
 | 7 | `/appointment-create` | `app/appointment-create.tsx` | 263 | auth | loading, error, empty | NOT_STARTED |  |
-| 8 | `/appointments` | `app/appointments.tsx` | 145 | auth | loading, error, empty | NOT_STARTED |  |
-| 9 | `/blocked-users` | `app/blocked-users.tsx` | 138 | auth | loading, error | NOT_STARTED |  |
+| 8 | `/appointments` | `app/appointments.tsx` | 145 | auth | loading, error, empty | VISUALLY_INSPECTED | web 412px, mock auth/read-only mocks where available, 0 writes: renders at first viewport; PageShell band fix regression-checked visually (no 100px dead band; DOM check 0). Not scrolled/tapped; no interaction claimed. |
+| 9 | `/blocked-users` | `app/blocked-users.tsx` | 138 | auth | loading, error | VISUALLY_INSPECTED | web 412px, mock auth/read-only mocks where available, 0 writes: renders at first viewport; PageShell band fix regression-checked visually (no 100px dead band; DOM check 0). Not scrolled/tapped; no interaction claimed. |
 | 10 | `/categories` | `app/categories.tsx` | 138 | public? | loading, error, empty | INTERACTION_TESTED | code read in full; browser: tile click on product category navigates to /products?categoryId and shows "منتجات القسم" with filter count (1). Note: three near-identical tile blocks (duplication, no defect). Ads/services tile targets and error/partial states not exercised (code-only). Not VERIFIED |
 | 11 | `/categories/[id]` | `app/categories/[id].tsx` | 65 | public? | loading, error | NOT_STARTED |  |
 | 12 | `/collections/[id]` | `app/collections/[id].tsx` | 96 | public? | loading, error, empty | NOT_STARTED |  |
@@ -32,9 +32,9 @@ Source: expo-router file routes under apps/mobile/app. Columns "components" and 
 | 16 | `/delete-account` | `app/delete-account.tsx` | 93 | auth | error | NOT_STARTED |  |
 | 17 | `/explore` | `app/explore.tsx` | 143 | public? | error, empty | INTERACTION_TESTED | code read in full; browser: all 10 destination tiles clicked, each lands on the expected route with content and no page errors; trending strip renders. Trending-item tap navigation not exercised. Not VERIFIED |
 | 18 | `/favorites` | `app/favorites.tsx` | 435 | auth | loading, error, empty | INTERACTION_TESTED | mock auth (fake session; list/profile endpoints return empty or fail); browser load + screenshot, no console errors; empty states only, real data states NOT seen. 4 tabs switch, empty state shows each time. Not VERIFIED |
-| 19 | `/followed-stores` | `app/followed-stores.tsx` | 133 | auth | loading, error, empty | NOT_STARTED |  |
+| 19 | `/followed-stores` | `app/followed-stores.tsx` | 133 | auth | loading, error, empty | VISUALLY_INSPECTED | web 412px, mock auth/read-only mocks where available, 0 writes: renders at first viewport; PageShell band fix regression-checked visually (no 100px dead band; DOM check 0). Not scrolled/tapped; no interaction claimed. |
 | 20 | `/following-feed` | `app/following-feed.tsx` | 106 | auth | loading, error, empty | NOT_STARTED |  |
-| 21 | `/following` | `app/following.tsx` | 72 | auth | loading, error, empty | NOT_STARTED |  |
+| 21 | `/following` | `app/following.tsx` | 72 | auth | loading, error, empty | VISUALLY_INSPECTED | web 412px, mock auth/read-only mocks where available, 0 writes: renders at first viewport; PageShell band fix regression-checked visually (no 100px dead band; DOM check 0). Not scrolled/tapped; no interaction claimed. |
 | 22 | `/for-you` | `app/for-you.tsx` | 7 | public? | - | NOT_STARTED |  |
 | 23 | `/forgot-password` | `app/forgot-password.tsx` | 30 | public? | error | INTERACTION_TESTED | browser: empty submit shows "أدخل بريدًا إلكترونيًا صحيحًا"; no request sent. Valid submit not tested (would email a real user). Not VERIFIED |
 | 24 | `/` | `app/index.tsx` | 281 | auth | loading, error | VISUALLY_INSPECTED | first viewport only, real public API, 412px web build (2026-12-08). Not scrolled to bottom, no interaction, code not reviewed. |
@@ -43,17 +43,17 @@ Source: expo-router file routes under apps/mobile/app. Columns "components" and 
 | 27 | `/messages` | `app/messages.tsx` | 382 | auth | loading, error, empty | VISUALLY_INSPECTED | mock auth (fake session; list/profile endpoints return empty or fail); browser load + screenshot, no console errors; empty states only, real data states NOT seen. empty state. Not VERIFIED |
 | 28 | `/messages/[id]` | `app/messages/[id].tsx` | 629 | auth | loading, error, empty | BLOCKED | web build: the screen needs the native SQLCipher local DB, so it only shows the graceful "تعذر فتح المحادثة / التخزين المحلي الآمن غير متاح على الويب" state with a retry button (that state was seen). Message list, send, reactions, delete, quick replies cannot be run without an emulator/device. Not code-inspected line by line. |
 | 29 | `/my-ads` | `app/my-ads.tsx` | 427 | auth | loading, error, empty | VISUALLY_INSPECTED | mock auth (fake session; list/profile endpoints return empty or fail); browser load + screenshot, no console errors; empty states only, real data states NOT seen. empty state; a "deletion status unreadable" warning shows (harness SecureStore stub). Not VERIFIED |
-| 30 | `/my-offers` | `app/my-offers.tsx` | 73 | auth | loading, error, empty | NOT_STARTED |  |
+| 30 | `/my-offers` | `app/my-offers.tsx` | 73 | auth | loading, error, empty | VISUALLY_INSPECTED | web 412px, mock auth/read-only mocks where available, 0 writes: renders at first viewport; PageShell band fix regression-checked visually (no 100px dead band; DOM check 0). Not scrolled/tapped; no interaction claimed. |
 | 31 | `/my-products` | `app/my-products.tsx` | 143 | auth | loading, error, empty | INTERACTION_TESTED | read-only seller mock (store + 4 products + profile) via proxy, every non-GET aborted (0 writes); 4 products render with status/availability/stock badges, long name wraps, edit/delete buttons present; edit/delete flows not exercised. Not VERIFIED |
-| 32 | `/my-reports` | `app/my-reports.tsx` | 76 | auth | loading, error, empty | NOT_STARTED |  |
-| 33 | `/my-requests` | `app/my-requests.tsx` | 78 | auth | loading, error, empty | NOT_STARTED |  |
+| 32 | `/my-reports` | `app/my-reports.tsx` | 76 | auth | loading, error, empty | VISUALLY_INSPECTED | web 412px, mock auth/read-only mocks where available, 0 writes: renders at first viewport; PageShell band fix regression-checked visually (no 100px dead band; DOM check 0). Not scrolled/tapped; no interaction claimed. |
+| 33 | `/my-requests` | `app/my-requests.tsx` | 78 | auth | loading, error, empty | VISUALLY_INSPECTED | web 412px, mock auth/read-only mocks where available, 0 writes: renders at first viewport; PageShell band fix regression-checked visually (no 100px dead band; DOM check 0). Not scrolled/tapped; no interaction claimed. |
 | 34 | `/my-sales` | `app/my-sales.tsx` | 276 | auth | loading, error, empty | VISUALLY_INSPECTED | mock auth + every non-GET request aborted (0 writes attempted); empty summary shows "غير متاح" placeholders. Not VERIFIED |
-| 35 | `/my-services` | `app/my-services.tsx` | 133 | auth | loading, error, empty | NOT_STARTED |  |
+| 35 | `/my-services` | `app/my-services.tsx` | 133 | auth | loading, error, empty | VISUALLY_INSPECTED | web 412px, mock auth/read-only mocks where available, 0 writes: renders at first viewport; PageShell band fix regression-checked visually (no 100px dead band; DOM check 0). Not scrolled/tapped; no interaction claimed. |
 | 36 | `/my-store-analytics` | `app/my-store-analytics.tsx` | 156 | auth | loading, error, empty | NOT_STARTED |  |
 | 37 | `/my-store` | `app/my-store.tsx` | 221 | auth | loading, error, empty | VISUALLY_INSPECTED | read-only seller mock (store + 4 products + profile) via proxy, every non-GET aborted (0 writes); management hub renders with cover/logo actions and section list; a "غير محدد" status chip shows because mock lacks a status field (harness, not judged). Not VERIFIED |
 | 38 | `/my-stores` | `app/my-stores.tsx` | 63 | auth | loading, error, empty | NOT_STARTED |  |
 | 39 | `/notifications` | `app/notifications.tsx` | 344 | auth | loading, error, empty | INTERACTION_TESTED | mock auth (fake session; list/profile endpoints return empty or fail); browser load + screenshot, no console errors; empty states only, real data states NOT seen. filter chips tapped, empty state. Not VERIFIED |
-| 40 | `/offline-queue` | `app/offline-queue.tsx` | 545 | auth | loading, error, empty | NOT_STARTED |  |
+| 40 | `/offline-queue` | `app/offline-queue.tsx` | 545 | auth | loading, error, empty | VISUALLY_INSPECTED | web 412px, mock auth/read-only mocks where available, 0 writes: renders at first viewport; PageShell band fix regression-checked visually (no 100px dead band; DOM check 0). Not scrolled/tapped; no interaction claimed. Native queue contents BLOCKED (see native list). |
 | 41 | `/order-checkout` | `app/order-checkout.tsx` | 195 | auth | loading, error | NOT_STARTED |  |
 | 42 | `/order-confirmation` | `app/order-confirmation.tsx` | 67 | public? | - | NOT_STARTED |  |
 | 43 | `/orders` | `app/orders.tsx` | 192 | auth | loading, error, empty | VISUALLY_INSPECTED | mock auth (fake session; list/profile endpoints return empty or fail); browser load + screenshot, no console errors; empty states only, real data states NOT seen. empty state. Not VERIFIED |
@@ -66,11 +66,11 @@ Source: expo-router file routes under apps/mobile/app. Columns "components" and 
 | 50 | `/profile/[id]` | `app/profile/[id].tsx` | 409 | auth | loading, error, empty | NOT_STARTED |  |
 | 51 | `/profile/[id]/followers` | `app/profile/[id]/followers.tsx` | 77 | public? | loading, error, empty | NOT_STARTED |  |
 | 52 | `/profile/[id]/following` | `app/profile/[id]/following.tsx` | 80 | public? | loading, error, empty | NOT_STARTED |  |
-| 53 | `/promoted` | `app/promoted.tsx` | 93 | public? | loading, error, empty | NOT_STARTED |  |
+| 53 | `/promoted` | `app/promoted.tsx` | 93 | public? | loading, error, empty | VISUALLY_INSPECTED | web 412px, mock auth/read-only mocks where available, 0 writes: renders at first viewport; PageShell band fix regression-checked visually (no 100px dead band; DOM check 0). Not scrolled/tapped; no interaction claimed. |
 | 54 | `/register` | `app/register.tsx` | 302 | public? | error | FIXED | browser: validation errors were one message at the bottom far from the field; now shown under each invalid field (name/email/password) and cleared on typing. Successful registration NOT tested (would write to prod). tsc, vitest 428. Not VERIFIED |
 | 55 | `/report/[targetType]/[targetId]` | `app/report/[targetType]/[targetId].tsx` | 72 | auth | error | NOT_STARTED |  |
 | 56 | `/request-create` | `app/request-create.tsx` | 155 | auth | error, empty | NOT_STARTED |  |
-| 57 | `/requests` | `app/requests.tsx` | 168 | public? | loading, error, empty | NOT_STARTED |  |
+| 57 | `/requests` | `app/requests.tsx` | 168 | public? | loading, error, empty | VISUALLY_INSPECTED | web 412px, mock auth/read-only mocks where available, 0 writes: renders at first viewport; PageShell band fix regression-checked visually (no 100px dead band; DOM check 0). Not scrolled/tapped; no interaction claimed. |
 | 58 | `/requests/[id]` | `app/requests/[id].tsx` | 250 | auth | loading, error, empty | NOT_STARTED |  |
 | 59 | `/reset-password` | `app/reset-password.tsx` | 47 | public? | error | NOT_STARTED |  |
 | 60 | `/sale-create` | `app/sale-create.tsx` | 337 | auth | error, empty | INTERACTION_TESTED | mock auth + every non-GET request aborted (0 writes attempted); tapping save with empty form shows "أدخل اسم السلعة وكمية صحيحة وسعر وحدة صالحًا." and sends nothing; successful sale NOT tested (write). Not VERIFIED |
@@ -84,7 +84,7 @@ Source: expo-router file routes under apps/mobile/app. Columns "components" and 
 | 68 | `/search` | `app/search.tsx` | 1083 | public? | loading, error, empty | FIXED | typed query, counter "2 نتيجة" -> "نتيجتان" after fix (browser retest, before/after shot). Code not read; not VERIFIED |
 | 69 | `/security` | `app/security.tsx` | 24 | public? | - | VISUALLY_INSPECTED | mock auth (fake session; list/profile endpoints return empty or fail); browser load + screenshot, no console errors; empty states only, real data states NOT seen. Change-password submit not tested (writes). Not VERIFIED |
 | 70 | `/seller-dashboard` | `app/seller-dashboard.tsx` | 120 | auth | loading, error, empty | VISUALLY_INSPECTED | read-only seller mock (store + 4 products + profile) via proxy, every non-GET aborted (0 writes); store summary renders; analytics endpoint unmocked so the honest "could not update stats" banner shows. Not VERIFIED |
-| 71 | `/seller-orders` | `app/seller-orders.tsx` | 187 | auth | loading, error, empty | NOT_STARTED |  |
+| 71 | `/seller-orders` | `app/seller-orders.tsx` | 187 | auth | loading, error, empty | VISUALLY_INSPECTED | web 412px, mock auth/read-only mocks where available, 0 writes: renders at first viewport; PageShell band fix regression-checked visually (no 100px dead band; DOM check 0). Not scrolled/tapped; no interaction claimed. |
 | 72 | `/seller-profile` | `app/seller-profile.tsx` | 87 | auth | loading, error | NOT_STARTED |  |
 | 73 | `/sellers-ranking` | `app/sellers-ranking.tsx` | 93 | public? | loading, error, empty | NOT_STARTED |  |
 | 74 | `/service-editor` | `app/service-editor.tsx` | 247 | auth | loading, error, empty | NOT_STARTED |  |
@@ -94,7 +94,7 @@ Source: expo-router file routes under apps/mobile/app. Columns "components" and 
 | 78 | `/service-provider-profile` | `app/service-provider-profile.tsx` | 143 | auth | loading, error, empty | NOT_STARTED |  |
 | 79 | `/service-providers` | `app/service-providers.tsx` | 121 | public? | loading, error, empty | FIXED | landing verified via explore tile; counter "2 مقدم خدمة معروض" fixed with providerCountLabel (browser before/after). Code not read in full; a red banner seen once in an after-shot; not reproduced on 3 reloads (likely harness). Not VERIFIED |
 | 80 | `/service-providers/[id]` | `app/service-providers/[id].tsx` | 110 | public? | loading, error, empty | NOT_STARTED |  |
-| 81 | `/service-requests` | `app/service-requests.tsx` | 275 | auth | loading, error, empty | NOT_STARTED |  |
+| 81 | `/service-requests` | `app/service-requests.tsx` | 275 | auth | loading, error, empty | VISUALLY_INSPECTED | web 412px, mock auth/read-only mocks where available, 0 writes: renders at first viewport; PageShell band fix regression-checked visually (no 100px dead band; DOM check 0). Not scrolled/tapped; no interaction claimed. Shows session-expired error under mock (harness, no mock endpoint). |
 | 82 | `/service-requests/[id]` | `app/service-requests/[id].tsx` | 209 | auth | loading, error | NOT_STARTED |  |
 | 83 | `/service-reviews` | `app/service-reviews.tsx` | 92 | auth | loading, error, empty | NOT_STARTED |  |
 | 84 | `/service-types` | `app/service-types.tsx` | 203 | auth | loading, error, empty | NOT_STARTED |  |
@@ -107,14 +107,14 @@ Source: expo-router file routes under apps/mobile/app. Columns "components" and 
 | 91 | `/store-collections-public` | `app/store-collections-public.tsx` | 54 | public? | loading, error | NOT_STARTED |  |
 | 92 | `/store-collections` | `app/store-collections.tsx` | 186 | auth | loading, error, empty | NOT_STARTED |  |
 | 93 | `/store-hours` | `app/store-hours.tsx` | 83 | auth | loading, error, empty | NOT_STARTED |  |
-| 94 | `/store-invites` | `app/store-invites.tsx` | 114 | auth | loading, error, empty | NOT_STARTED |  |
+| 94 | `/store-invites` | `app/store-invites.tsx` | 114 | auth | loading, error, empty | VISUALLY_INSPECTED | web 412px, mock auth/read-only mocks where available, 0 writes: renders at first viewport; PageShell band fix regression-checked visually (no 100px dead band; DOM check 0). Not scrolled/tapped; no interaction claimed. |
 | 95 | `/store-promotions` | `app/store-promotions.tsx` | 214 | auth | loading, error, empty | NOT_STARTED |  |
 | 96 | `/store-settings` | `app/store-settings.tsx` | 88 | auth | loading, error | VISUALLY_INSPECTED | mock auth + every non-GET request aborted (0 writes attempted); "no store selected" state when opened directly. Not VERIFIED |
 | 97 | `/store-team` | `app/store-team.tsx` | 168 | auth | loading, error, empty | NOT_STARTED |  |
 | 98 | `/store/[slug]/stats` | `app/store/[slug]/stats.tsx` | 62 | public? | loading, error, empty | NOT_STARTED |  |
 | 99 | `/stores` | `app/stores.tsx` | 148 | public? | loading, error, empty | FIXED | code read in full; browser: list, search no-results (EmptyState), clear (x) restores 5 stores. Issue: counter used loaded items.length not server total; now list.totalCount (identical with 5 stores, so effect not observable on real data). Detail page not covered. Not VERIFIED |
 | 100 | `/stores/[id]` | `app/stores/[id].tsx` | 500 | auth | loading, error, empty | FIXED | browser: real store opens, stats/tabs/scroll bottom ok, no errors; "تصفح جميع منتجات" button hidden when store has 0 products. Other tabs, follow action not exercised. Code not read in full. Not VERIFIED |
-| 101 | `/stories` | `app/stories.tsx` | 217 | auth | loading, error, empty | NOT_STARTED |  |
+| 101 | `/stories` | `app/stories.tsx` | 217 | auth | loading, error, empty | VISUALLY_INSPECTED | web 412px, mock auth/read-only mocks where available, 0 writes: renders at first viewport; PageShell band fix regression-checked visually (no 100px dead band; DOM check 0). Not scrolled/tapped; no interaction claimed. |
 | 102 | `/stories/[id]` | `app/stories/[id].tsx` | 225 | auth | loading, error | NOT_STARTED |  |
 | 103 | `/story-create` | `app/story-create.tsx` | 82 | auth | error | NOT_STARTED |  |
 | 104 | `/suggestions` | `app/suggestions.tsx` | 6 | public? | - | NOT_STARTED |  |
@@ -258,3 +258,7 @@ Emulator check (Dec 9 02:12): no adb, no emulator binary, no /dev/kvm, no Androi
 
 ## Batch 14
 Root cause: PageShell with scroll={false} (24 screens: debts, customers, activity, installments, orders, appointments, stories, ...) kept the ScrollView bottom padding (100px) on a non-scrolling wrapper, leaving a blank band above the workspace tabs / bottom nav. Fix: paddingBottom 0 in that branch (inner lists keep their own padding). Retested visually on debts, customers, activity only (web 412px); the other ~21 screens are code-only reasoning, not yet viewed.
+
+
+## Batch 15
+Regression pass of the PageShell fix over the other scroll={false} screens (web 412px, 0 writes): no dead band on any. Rows: appointments, blocked-users, followed-stores, following, my-offers, my-reports, my-requests, my-services, offline-queue, promoted, requests, seller-orders, service-requests, store-invites, stories.
