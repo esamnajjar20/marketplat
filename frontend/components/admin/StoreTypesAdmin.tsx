@@ -54,6 +54,8 @@ export function StoreTypesAdmin() {
   const update = useAdminUpdateStoreTypeDefinition();
   const updateStatus = useAdminUpdateStoreTypeStatus();
   const [editing, setEditing] = useState<string | null>(null);
+  // Fields are fetched per store type; load them only for rows the admin opens (was one request per row).
+  const [fieldsOpen, setFieldsOpen] = useState<Record<string, boolean>>({});
   const [form, setForm] = useState<FormState>(EMPTY_FORM);
 
   function startCreate() {
@@ -164,7 +166,13 @@ export function StoreTypesAdmin() {
                     <span>زر الإضافة: {type.labels.addProduct}</span>
                     <span>الفئات: {type.labels.categories}</span>
                   </div>
-                  <StoreTypeFieldsAdmin storeTypeId={type.id} />
+                  {fieldsOpen[type.id] ? (
+                    <StoreTypeFieldsAdmin storeTypeId={type.id} />
+                  ) : (
+                    <Button size="sm" variant="ghost" onClick={() => setFieldsOpen((o) => ({ ...o, [type.id]: true }))}>
+                      عرض الحقول المخصصة
+                    </Button>
+                  )}
                   <div className="flex flex-wrap gap-2 border-t pt-3">
                     <Button size="sm" variant="outline" className="gap-1.5" onClick={() => startEdit(type)}>
                       <Pencil className="h-3.5 w-3.5" /> تعديل

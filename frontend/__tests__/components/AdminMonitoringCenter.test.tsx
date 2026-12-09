@@ -72,6 +72,14 @@ describe('AdminMonitoringCenter overview', () => {
     expect(metricValue('حالة القياس')).toBe('فشل الفحص');
   });
 
+  it('does not present a 429 as an outage', async () => {
+    setHealth({ ...healthy(), data: undefined, isError: true, error: { response: { status: 429 } } });
+    render(<AdminMonitoringCenter />);
+    await flush();
+    expect(screen.getByText(/هذا ليس انقطاعًا/)).toBeInTheDocument();
+    expect(screen.queryByText('غير متاح')).not.toBeInTheDocument();
+  });
+
   it('shows an ellipsis while health loads', async () => {
     setHealth({ ...healthy(), data: undefined, isLoading: true });
     render(<AdminMonitoringCenter />);

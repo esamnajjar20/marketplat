@@ -3,7 +3,7 @@
  * product limit, slug lock on edit, activation toggle.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { setupUser } from '@/test-support/user-event';
 import { DEFAULT_STORE_TYPE_PRESENTATION } from '@/types/store.types';
 import { StoreTypesAdmin } from '@/components/admin/StoreTypesAdmin';
@@ -54,6 +54,9 @@ describe('StoreTypesAdmin list', () => {
     expect(screen.getByText('المفرد: قطعة')).toBeInTheDocument();
     expect(screen.getByText('زر الإضافة: أضف قطعة')).toBeInTheDocument();
     expect(screen.getByText('الفئات: الأقسام')).toBeInTheDocument();
+    // Fields editor is lazy: not mounted (no per-row request) until opened.
+    expect(screen.queryByTestId('fields')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'عرض الحقول المخصصة' }));
     expect(screen.getByTestId('fields')).toHaveTextContent('st1');
   });
 
