@@ -538,3 +538,6 @@ Per agent C, browser, 0 writes: service-reviews shows stars and Arabic dates cor
 - [unit] service-reviews?sellerProfileId => INTERACTION_TESTED: تقييمات تظهر بنجوم وتواريخ عربية صحيحة؛ 0 writes
 - [unit] service-images?id=svc-1 => INTERACTION_TESTED: إدارة صور: ترتيب/حذف/إضافة تظهر؛ الكتابات محجوبة؛ 0 writes (احتاج /tmp/imgs.txt الذي كان مفقودا في بيئتي)
 - [unit] stories/[id] viewer => INTERACTION_TESTED: العارض يعرض القصة النصية RTL مع العداد والمشاركة؛ تسجيل المشاهدة POST حُجب عند السياج كتابة متوقعة؛ ملاحظة غير مؤكدة: زر "السابق" يظهر مع قصة واحدة فقط
+
+## Batch 88: collections/[id] read in full (95 lines). No code change.
+Code read: loading, error (ErrorState with retry), empty notice, pull-to-refresh soft reload, no-image placeholder, discount/availability badges, NaN-safe price. Observations (not fixed, low risk): a null price value would render 0 through Number(null) (not verified that the API can return null); the whole collection is fetched without paging (not checked against server size). Card Pressable has no explicit accessibilityLabel (relies on AccessiblePressable, not checked). Row stays VISUALLY_INSPECTED (interaction not done).
