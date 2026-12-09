@@ -90,7 +90,7 @@ describe('ActiveSessionsList', () => {
   it('renders each session with its user agent, masked IP, and last-seen date', () => {
     render(<ActiveSessionsList />);
 
-    expect(screen.getByText(/Windows NT 10.0/)).toBeInTheDocument();
+    expect(screen.getByText(/Chrome على Windows/)).toBeInTheDocument();
     // FIX SEC-GAP-01: the full IP must never render — only a masked
     // form (last octet hidden) survives. Both fixture sessions share
     // the same first three octets (10.0.0.1 / 10.0.0.2), so they mask
