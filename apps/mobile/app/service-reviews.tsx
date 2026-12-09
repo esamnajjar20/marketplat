@@ -13,6 +13,7 @@ import { usePaginatedList } from '@/hooks/usePaginatedList';
 import { toPaginatedResponse } from '@/lib/pagination';
 import { fontSizes, spacing } from '@/theme/tokens';
 import { formatSafeDate, formatRelativeTime } from '@/lib/date-format';
+import { formatDate } from '@/lib/formatters';
 import { BrandRefreshControl } from '@/components/ui/BrandRefreshControl';
 const reviewKey = (item: ServiceReview) => item.id;
 const renderReview = ({ item }: { item: ServiceReview }) => (
@@ -25,7 +26,7 @@ const renderReview = ({ item }: { item: ServiceReview }) => (
       </View>
     </View>
     <Text tone="muted">{item.comment || 'بدون تعليق'}</Text>
-    <Text tone="muted" size={11}>{formatSafeDate(item.createdAt, 'date')} · {formatRelativeTime(item.createdAt)}</Text>
+    <Text tone="muted" size={11}>{formatDate(item.createdAt, 'date') === '—' ? 'التاريخ غير متاح' : `${formatSafeDate(item.createdAt, 'date')} · ${formatRelativeTime(item.createdAt)}`}</Text>
   </SectionCard>
 );
 export default function ServiceReviewsScreen() {

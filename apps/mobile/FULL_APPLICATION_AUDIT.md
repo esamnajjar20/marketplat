@@ -740,3 +740,9 @@ C1: recipient name is seeded once (initial state or first time the user is known
 ## Note: /report/[targetType]/[targetId] INTERACTION_TESTED (per agent 13, head 310201e355, includes patch 33; no patch)
 - PASS web: 4 reasons + notes 0/500 (maxLength 500), submit without reason = 0 POST + validation; success with double-click (delay 1.2s) = one POST {reason, notes} + success screen; 500 = message under button, reason kept, retry = one POST; empty notes omitted; 400 "already reported" localized by patch 33, form stays; invalid target /report/foo/1 = clear message. POST only via playwright route (mock), no real writes.
 - CODE_INSPECTED only: entry points ads/[id].tsx:325 and profile/[id].tsx:349 (mock has no details), signed-out state (MOCK_AUTH always signs in).
+
+## Batch 128 (patch 56, /service-reviews)
+- INTERACTION_TESTED (per agent 4, web, mock): list 10/page + load more to end; empty/no sellerProfileId/500/page-2 failure all OK with retry; form: empty requestId 0 POST, double-click one POST, success refreshes list, 400 message shown, prior requestId hides form after success.
+- Fixed: invalid createdAt showed "التاريخ غير متاح · التاريخ غير متاح" twice; now one message (formatDate check). Before/after shots per agent.
+- Documented, not fixed: form visible without sellerProfileId (submit needs requestId only); no client ownership check (server enforces); "2.0" number beside stars (shared component, cosmetic).
+- type-check 0, lint 0 errors/22 warnings; no matching vitest (app/ excluded).
