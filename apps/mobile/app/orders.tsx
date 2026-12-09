@@ -22,7 +22,7 @@ import { usePaginatedList } from '@/hooks/usePaginatedList';
 import { useAuthSession, useAuthStatus, useAuthUser } from '@/features/auth/AuthContext';
 import { AppFlashList } from '@/components/ui/AppFlashList';
 import { ListGapMd } from '@/components/ui/ListSeparator';
-import { DOMAIN_STATUS_LABELS, domainStatusLabel, type MarketplaceOrderStatus } from '@marketplat/contracts';
+import { domainStatusLabel, type MarketplaceOrderStatus } from '@marketplat/contracts';
 
 const STATUS_TONE: Record<MarketplaceOrderStatus, 'brand' | 'danger' | 'success' | 'muted' | 'accent'> = {
   PENDING: 'accent',
@@ -32,6 +32,12 @@ const STATUS_TONE: Record<MarketplaceOrderStatus, 'brand' | 'danger' | 'success'
   DELIVERED: 'success',
   CANCELLED: 'danger',
 };
+
+function quantityLabel(n: number): string {
+  if (n === 1) return 'قطعة واحدة';
+  if (n === 2) return 'قطعتان';
+  return n >= 3 && n <= 10 ? `${n} قطع` : `${n} قطعة`;
+}
 
 function otherProductsLabel(n: number): string {
   if (n === 1) return 'ومنتج آخر';
@@ -60,7 +66,8 @@ export default function MyOrdersScreen() {
   const initialError = !!list.error && list.items.length === 0;
 
   let body;
-  if (isRestoring || list.loading) {
+  // Signed in but the access token is momentarily null (refresh in flight): the list is not enabled, so do not show "no orders".
+  if (isRestoring || list.loading || (user && !accessToken)) {
     body = <LoadingState message="جاري تحميل الطلبات…" />;
   } else if (needsLogin) {
     body = (
@@ -107,12 +114,12 @@ export default function MyOrdersScreen() {
         }
         ItemSeparatorComponent={ListGapMd}
         renderItem={({ item: order }) => {
-          const status = { label: DOMAIN_STATUS_LABELS.order[order.status] ?? order.status, tone: STATUS_TONE[order.status] ?? 'muted' as const };
+          const status = { label: domainStatusLabel('order', order.status, 'حالة غير معروفة'), tone: STATUS_TONE[order.status] ?? 'muted' as const };
           const first = order.items[0];
           const totalQty = order.items.reduce((sum, item) => sum + item.quantity, 0);
           return (
             <SectionCard
-              accessibilityLabel={`تفاصيل الطلب ${order.id.slice(-8)}، ${status.label}، الإجمالي ${formatMoney(order.total)}، ${first?.productName || 'طلب منتجات'}، ${totalQty} قطعة`}
+              accessibilityLabel={`تفاصيل الطلب ${order.id.slice(-8)}، ${status.label}، الإجمالي ${formatMoney(order.total)}، ${first?.productName || 'طلب منتجات'}، ${quantityLabel(totalQty)}`}
               onPress={() => pushOnce(`/orders/${encodeURIComponent(order.id)}`)}
             >
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: spacing.sm }}>
@@ -174,7 +181,7 @@ export default function MyOrdersScreen() {
             </SectionCard>
           );
         }}
-        onEndReached={() => void list.loadMore()}
+        onEndReached={() => { if (!list.loadMoreError) void list.loadMore(); }}
         onEndReachedThreshold={0.45}
         ListFooterComponent={
           list.loadingMore ? (

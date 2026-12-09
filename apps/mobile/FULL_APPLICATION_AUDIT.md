@@ -657,3 +657,15 @@ Reviews received, not patched: store-invites + profile/[id]/followers (audit 5),
 
 ## Batch 113 (lead): patch 35 `/order-checkout` (audit 11; type-check 0, lint 0 errors)
 C1: recipient name is seeded once (initial state or first time the user is known) and no longer refilled after the user clears it (was a useEffect refilling at once). C2: phone normalization (Latin / Arabic-Indic / Persian digits, spaces and dashes, one leading +, 6-15 digits) with an Arabic message; "abcdefg!!" rejected locally with 0 POST (before it was sent and accepted, per agent in route mocks, 0 real writes); Arabic-digit input is sent normalized. 404 view: "رجوع" next to retry, and without productId only "رجوع". The 422 item corrected by agent 11: the server message is shown verbatim for ORDER_QTY_UNAVAILABLE; generic replacement only happens for VALIDATION_ERROR via the shared client.ts map (keeping the original text needs a shared change or a serverMessage field on ApiError: decision pending). Open: 201 malformed response shows failure for an order that may exist (idempotency key only), stockQuantity=null allows up to 100 (server not verified).
+
+## Batch 114 (patches 36 + 37, applied after review)
+- patch 36 saved-searches.tsx: removingRef/savingRef in-flight guards, 404-on-delete treated as success, isRestoring (no empty state while session restores), removable category chip. Interaction per agent; 404/isRestoring/double-delete paths CODE-ONLY.
+- patch 37 my-store.tsx (pushOnce, submittingRef, 409 STORE_ALREADY_EXISTS handled), store-hours.tsx (savingRef + canonicalization), weekly-hours.ts: input normalization only (Arabic/Persian digits, "9:00"->"09:00", "2200"->"22:00"); output format and closing rules unchanged, validation still by TIME_PATTERN; vitest hours 3/3. Scope web-only.
+- type-check 0, lint 0 errors/22 warnings.
+
+## Batch 115 (patches 38 + 39 + 40 + 41)
+- patch 38 favorites/orders: 44px refresh, removedRef paging fix, quantityLabel, no empty state during session restore (code-only), onEndReached stops after loadMoreError, unknown order status shows "حالة غير معروفة" via lenientOrderListEnvelopeResponseSchema (fetchMyOrders only; strict schemas unchanged). products/[id] hunk skipped: identical to patch 25 already merged. preservePages in favorites is code-only.
+- patch 39 search.tsx: type chips re-run search with explicit type, priceInput minWidth:0, chip maxWidth, Notice margin, clear-all clears query, validation title. Search bar overflow at 320px (button clipped) is a known unfixed defect.
+- patch 40 ad-editor.tsx: delete-image button moved out of absolute imageControls (was unreachable under move arrow). Untested: last-image lock, reorder after patch. Noted, unfixed: no saving guard in submit(), misleading PartialAdUpdateError text, draft.images not cleared, leave-guard bypassed by router.replace.
+- patch 41 my-store-analytics/commerce.api: formatMoney amounts; AbortSignal passed through (cancel not exercised). "No store" case not done (server 400 without code; Part 2).
+- type-check 0, lint 0 errors/22 warnings.

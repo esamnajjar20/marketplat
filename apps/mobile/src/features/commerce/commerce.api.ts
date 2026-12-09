@@ -211,8 +211,8 @@ export async function uploadMyStoreImage(kind: 'logo' | 'cover', asset: { uri: s
   form.append('image', { uri: asset.uri, name: asset.fileName || `store-${kind}-${Date.now()}.jpg`, type: asset.mimeType || 'image/jpeg' } as unknown as Blob);
   return dataOf(await apiRequest<Envelope<StoreSummary>>(`/api/v1/stores/me/${kind}`, { method: 'POST', token, headers: csrfToken ? { 'X-CSRF-Token': csrfToken } : undefined, body: form }), `تعذر تحديث ${kind === 'logo' ? 'شعار' : 'غلاف'} المتجر.`);
 }
-export async function fetchMyStoreAnalytics(token: string) {
-  return dataOf(await apiRequest<Envelope<StoreAnalytics>>('/api/v1/stores/me/analytics', { token }), 'تعذر تحميل إحصاءات المتجر.');
+export async function fetchMyStoreAnalytics(token: string, signal?: AbortSignal) {
+  return dataOf(await apiRequest<Envelope<StoreAnalytics>>('/api/v1/stores/me/analytics', { token, signal }), 'تعذر تحميل إحصاءات المتجر.');
 }
 export async function fetchMyFollowedStores(token: string, page = 1, limit = 20, signal?: AbortSignal) {
   const params = buildFilterParams({ page, limit }, { profile: 'followedStores' });

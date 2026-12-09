@@ -1,11 +1,11 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 
 import { ErrorState, Notice, PageShell, PrimaryButton } from '@/components/ui';
 import { fetchMyStore, type StoreSummary } from '@/features/commerce/commerce.api';
 import { saveStoreHours } from '@/features/commerce/store-management.api';
 import { useAuthActions, useAuthSession, useAuthUser } from '@/features/auth/AuthContext';
 import { WeeklyHoursEditor } from '@/features/hours/WeeklyHoursEditor';
-import { emptyWeeklyHours, normalizeWeeklyHours, validateWeeklyHours, type WeeklyHours } from '@/features/hours/weekly-hours';
+import { canonicalizeWeeklyHours, emptyWeeklyHours, normalizeWeeklyHours, validateWeeklyHours, type WeeklyHours } from '@/features/hours/weekly-hours';
 import { pushOnce } from '@/lib/navigation';
 import { useAsyncResource } from '@/hooks/useAsyncResource';
 
@@ -15,6 +15,7 @@ export default function StoreHoursScreen() {
   const { getAccessToken } = useAuthActions();
   const userId = user?.id;
   const [hours, setHours] = useState<WeeklyHours>(emptyWeeklyHours());
+  const savingRef = useRef(false);
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState('');
   const [message, setMessage] = useState('');
@@ -39,18 +40,23 @@ export default function StoreHoursScreen() {
   const save = async () => {
     const token = getAccessToken();
     if (!token) return pushOnce('/login');
-    const invalid = validateWeeklyHours(hours);
+    if (savingRef.current) return;
+    const canonical = canonicalizeWeeklyHours(hours);
+    const invalid = validateWeeklyHours(canonical);
     if (invalid) { setActionError(invalid); return; }
+    savingRef.current = true;
+    setHours(canonical);
     setBusy(true);
     setActionError('');
     setMessage('');
     try {
-      const updated = await saveStoreHours(hours, token, csrfToken);
+      const updated = await saveStoreHours(canonical, token, csrfToken);
       setStore(updated);
       setMessage('تم حفظ ساعات العمل.');
     } catch (e) {
       setActionError(e instanceof Error ? e.message : 'تعذر حفظ ساعات العمل.');
     } finally {
+      savingRef.current = false;
       setBusy(false);
     }
   };

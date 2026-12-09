@@ -2,12 +2,13 @@ import { useAppTheme } from '@/theme/ThemeProvider';
 import { showToast } from '@/lib/toast';
 import { AppText as Text } from '@/components/ui/AppText';
 import { AccessiblePressable as Pressable } from '@/components/AccessiblePressable';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { BrandRefreshControl } from '@/components/ui/BrandRefreshControl';
 import { useLocalSearchParams } from 'expo-router';
 import { pushOnce } from '@/lib/navigation';
-import { useAuthSession } from '@/features/auth/AuthContext';
+import { useAuthSession, useAuthStatus } from '@/features/auth/AuthContext';
+import { ApiError } from '@/api/client';
 import {
   createSavedSearch,
   deleteSavedSearch,
@@ -50,6 +51,9 @@ export default function SavedSearchesScreen() {
   const params = useLocalSearchParams<{ label?: string | string[]; type?: string | string[]; q?: string | string[]; city?: string | string[]; minPrice?: string | string[]; maxPrice?: string | string[]; condition?: string | string[]; categoryId?: string | string[] }>();
   const first = (value?: string | string[]) => Array.isArray(value) ? value[0] : value;
   const { accessToken, csrfToken } = useAuthSession();
+  const { isRestoring } = useAuthStatus();
+  const savingRef = useRef(false);
+  const removingRef = useRef<Set<string>>(new Set());
   const [label, setLabel] = useState(() => first(params.label) || '');
   const [type, setType] = useState<'ads' | 'products' | 'services'>(() => ['ads', 'products', 'services'].includes(first(params.type) || '') ? first(params.type) as 'ads' | 'products' | 'services' : 'ads');
   const [q, setQ] = useState(() => first(params.q) || '');
@@ -105,7 +109,7 @@ export default function SavedSearchesScreen() {
   const pullReload = useCallback(() => { void reload({ soft: true }); }, [reload]);
 
   const save = async () => {
-    if (!accessToken) return;
+    if (!accessToken || savingRef.current) return;
     if (!label.trim()) {
       setActionError('أدخل اسمًا للبحث.');
       return;
@@ -116,6 +120,7 @@ export default function SavedSearchesScreen() {
       setActionError('تحقق من نطاق السعر قبل حفظ البحث.');
       return;
     }
+    savingRef.current = true;
     setBusy(true);
     setActionError('');
     setMessage('');
@@ -148,6 +153,7 @@ export default function SavedSearchesScreen() {
     } catch (e) {
       setActionError(e instanceof Error ? e.message : 'تعذر حفظ البحث.');
     } finally {
+      savingRef.current = false;
       setBusy(false);
     }
   };
@@ -155,12 +161,20 @@ export default function SavedSearchesScreen() {
   const remove = (id: string) => {
     if (!accessToken) return;
     const run = () => {
+      if (removingRef.current.has(id)) return;
+      removingRef.current.add(id);
       void deleteSavedSearch(id, accessToken, csrfToken)
+        .catch((e) => {
+          // 404 بعد حذف ناجح سابق (إعادة محاولة/نقرة مكررة) = العنصر محذوف أصلا.
+          if (e instanceof ApiError && e.status === 404) return;
+          throw e;
+        })
         .then(async () => {
           await load();
           showToast('تم حذف البحث المحفوظ', 'يمكنك إنشاء عملية بحث جديدة في أي وقت.', 'success');
         })
-        .catch((e) => showToast('تعذر حذف البحث', e instanceof Error ? e.message : 'حاول مرة أخرى.', 'error'));
+        .catch((e) => showToast('تعذر حذف البحث', e instanceof Error ? e.message : 'حاول مرة أخرى.', 'error'))
+        .finally(() => { removingRef.current.delete(id); });
     };
     confirmAlert('حذف البحث المحفوظ', 'سيُحذف هذا البحث بفلاتره ولن تصلك تنبيهاته الجديدة. هل تريد المتابعة؟', [
       { text: 'إلغاء', style: 'cancel' },
@@ -170,7 +184,9 @@ export default function SavedSearchesScreen() {
 
   return (
     <PageShell title="عمليات البحث المحفوظة" scroll={false}>
-      {!accessToken ? (
+      {!accessToken && isRestoring ? (
+        <Notice tone="muted">جارٍ استعادة الجلسة…</Notice>
+      ) : !accessToken ? (
         <>
           <Notice>سجّل الدخول لحفظ عمليات البحث.</Notice>
           <PrimaryButton label="تسجيل الدخول" onPress={() => pushOnce('/login')} />
@@ -256,6 +272,11 @@ export default function SavedSearchesScreen() {
                     <Field label="أعلى سعر" value={max} onChangeText={(v) => setMax(normalizeNumericInput(v))} keyboardType="numeric" />
                   </View>
                 </View>
+                {categoryId ? (
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
+                    <Chip label={`التصنيف: ${categoryLabels[categoryId] || 'محدد'} ✕`} selected onPress={() => setCategoryId('')} />
+                  </View>
+                ) : null}
                 <PrimaryButton label="حفظ البحث" onPress={() => void save()} busy={busy} />
               </SectionCard>
               <Text tone="ink" strong size={18}>

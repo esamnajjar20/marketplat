@@ -467,11 +467,11 @@ export default function AdEditorScreen() {
         const next = [...current];
         [next[index - 1], next[index]] = [next[index], next[index - 1]];
         return next;
-    })} style={[styles.imageControl, index === 0 && styles.disabled]}><AppIcon name="forward" size={18} color={colors.brand}/></Pressable><Pressable accessibilityRole="button" accessibilityLabel="حذف الصورة" disabled={existingImages.length <= 1 && draft.images.length === 0} onPress={() => setExistingImages((current) => current.filter((_, imageIndex) => imageIndex !== index))} style={[styles.removeImage, existingImages.length <= 1 && draft.images.length === 0 && styles.disabled]}><Text style={styles.removeImageText}>×</Text></Pressable><Pressable accessibilityRole="button" accessibilityLabel="تحريك الصورة للخلف" disabled={index === existingImages.length - 1} onPress={() => setExistingImages((current) => {
+    })} style={[styles.imageControl, index === 0 && styles.disabled]}><AppIcon name="forward" size={18} color={colors.brand}/></Pressable><Pressable accessibilityRole="button" accessibilityLabel="تحريك الصورة للخلف" disabled={index === existingImages.length - 1} onPress={() => setExistingImages((current) => {
         const next = [...current];
         [next[index], next[index + 1]] = [next[index + 1], next[index]];
         return next;
-    })} style={[styles.imageControl, index === existingImages.length - 1 && styles.disabled]}><AppIcon name="back" size={18} color={colors.brand}/></Pressable></View></View>)}</View></> : null}
+    })} style={[styles.imageControl, index === existingImages.length - 1 && styles.disabled]}><AppIcon name="back" size={18} color={colors.brand}/></Pressable></View><Pressable accessibilityRole="button" accessibilityLabel="حذف الصورة" disabled={existingImages.length <= 1 && draft.images.length === 0} onPress={() => setExistingImages((current) => current.filter((_, imageIndex) => imageIndex !== index))} style={[styles.removeImage, existingImages.length <= 1 && draft.images.length === 0 && styles.disabled]}><Text style={styles.removeImageText}>×</Text></Pressable></View>)}</View></> : null}
       {draft.images.length ? <><Text style={styles.note}>صور جديدة ستُضاف عند الحفظ</Text><View style={styles.imageGrid}>{draft.images.map((image, index) => <View key={`${image.uri}-${index}`} style={styles.imageTile}><AppImage uri={image.uri} style={styles.previewImage}/><Pressable accessibilityRole="button" accessibilityLabel="إزالة الصورة الجديدة" onPress={() => {
         setDraft((current) => ({
             ...current, images: current.images.filter((_, imageIndex) => imageIndex !== index)
