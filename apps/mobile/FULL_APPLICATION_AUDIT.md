@@ -699,5 +699,5 @@ C1: recipient name is seeded once (initial state or first time the user is known
 
 ## Batch 122 (patch 49, stores/[id])
 - Reviews load failure: was toast + false "no reviews" with no retry; now reviewsError state with Notice + retry button (web-verified: reviews appear after retry). Products load failure (store fine): Notice now has "إعادة المحاولة" -> load(true) (web-verified). Per agent: /stores list and store page otherwise PASS (6 tabs, empty states, 404/500+retry, double tap one navigation).
-- Documented, unfixed: store 404 shows a useless retry (harmless); /stores page-2 failure uses retry() (refresh of page 1) not loadMore - untested, same family as loadMoreError.
+- Documented, unfixed: store 404 shows a useless retry (harmless). Correction per agent 4: the /stores page-2 concern was wrong - usePaginatedList.retry() re-runs the last failed request by kind (loadMore for page 2); no defect. Page-2 failure path remains code-only.
 - type-check 0, lint 0 errors/22 warnings.
