@@ -339,3 +339,8 @@ Re-rendered: /activity /ads /customers /debts /products /profile /register /sale
 
 ## Batch 34
 Eyeballed the remaining regression shots on build m28: /activity, /ads, /debts, /products (plus /customers from batch 33): no blank band above the tab bar, Arabic counters/plurals correct ("نتيجة واحدة", "8 نتائج"), no clipped or empty cards. These five moved FIXED -> REGRESSION_TESTED (visual re-check only, no new interaction). /profile viewed: renders fine, but its fix was validation-only and not re-tested interactively, so it stays FIXED; /register, /search, /service-providers, /stores not eyeballed, unchanged. Nothing VERIFIED.
+
+## Batch 35 (interaction re-test on REGRESSION_TESTED rows, web 412px, mock auth, 0 writes, no page errors)
+- /ads and /products: tapping "تصفية وترتيب" opens the filter panel (categories, sort, city, price range) and the button becomes "إخفاء التصفية". Panel layout fine in shots.
+- /customers: typing "محمد" and tapping "بحث" shows the matching customer (أحمد المحمد) with the clear (x) control. The "عدد العملاء" stat stays 8 (it is a total, not the filtered count; not confirmed against the API contract, noted only). Only the first result was visible in the viewport.
+No defects, no code change. These rows have code + visual + interaction + regression evidence on WEB ONLY; native behaviour is untested (no emulator). Not marked VERIFIED: the mandate's native/device checks are still BLOCKED, so I am keeping them REGRESSION_TESTED until Esam/main decides whether web-only evidence is enough for VERIFIED.
