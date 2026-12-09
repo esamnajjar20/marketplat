@@ -155,22 +155,22 @@ Dynamic-route screens with real-data first-viewport shots taken but not otherwis
 | `src/components/ui/Field.tsx` | 47 | VISUALLY_INSPECTED |
 | `src/components/ui/FilterChip.tsx` | 3 | VISUALLY_INSPECTED |
 | `src/components/ui/IconButton.tsx` | 0 | CODE_INSPECTED |
-| `src/components/ui/ListSeparator.tsx` | 31 | NOT_STARTED |
-| `src/components/ui/ListStates.tsx` | 0 | NOT_STARTED |
+| `src/components/ui/ListSeparator.tsx` | 31 | CODE_INSPECTED |
+| `src/components/ui/ListStates.tsx` | 0 | CODE_INSPECTED |
 | `src/components/ui/MediaGallery.tsx` | 5 | CODE_INSPECTED |
 | `src/components/ui/PageList.tsx` | 9 | NOT_STARTED |
 | `src/components/ui/PageShell.tsx` | 73 | VISUALLY_INSPECTED |
-| `src/components/ui/ProductAttributeList.tsx` | 1 | NOT_STARTED |
+| `src/components/ui/ProductAttributeList.tsx` | 1 | CODE_INSPECTED |
 | `src/components/ui/ProductCard.tsx` | 2 | CODE_INSPECTED |
 | `src/components/ui/RatingStars.tsx` | 8 | VISUALLY_INSPECTED |
-| `src/components/ui/SaveOfflineButton.tsx` | 3 | NOT_STARTED |
+| `src/components/ui/SaveOfflineButton.tsx` | 3 | CODE_INSPECTED |
 | `src/components/ui/ScreenFrame.tsx` | 24 | VISUALLY_INSPECTED |
 | `src/components/ui/SearchBar.tsx` | 11 | VISUALLY_INSPECTED |
 | `src/components/ui/Section.tsx` | 85 | VISUALLY_INSPECTED |
 | `src/components/ui/ServiceRequestTimeline.tsx` | 1 | VISUALLY_INSPECTED |
 | `src/components/ui/ShareButton.tsx` | 6 | CODE_INSPECTED |
 | `src/components/ui/Spinner.tsx` | 23 | VISUALLY_INSPECTED |
-| `src/components/ui/StoryAvatar.tsx` | 2 | NOT_STARTED |
+| `src/components/ui/StoryAvatar.tsx` | 2 | CODE_INSPECTED |
 
 ## Feature modules (src/features)
 
@@ -302,3 +302,7 @@ DatePickerField.tsx read in full: date parse/format are local-time and validated
 
 ## Batch 25
 Code read in full, no defect: AppImage (thumbnail then original then fallback, reset on uri change), ActionSheet, OfflineCacheNotice, DeferredMount, AccessiblePressable. Notes only: OfflineCacheNotice age text does not tick without a status change; ActionSheet title has no header role. 5 rows CODE_INSPECTED; none exercised in a modal/runtime test.
+
+
+## Batch 26
+Code read, no confirmed defect: ListStates (retry after a load-more failure calls retry(), which usePaginatedList routes to the failed page/loadMore, not page 1: verified in the hook), StoryAvatar, SaveOfflineButton (native storage, runtime BLOCKED), ProductAttributeList, ListSeparator. Note only: ProductAttributeList prints JSON.stringify for object-valued attributes (raw JSON could reach users if the API ever sends one; none seen). 5 rows CODE_INSPECTED. Remaining components NOT_STARTED: 11.
