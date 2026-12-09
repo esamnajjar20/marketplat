@@ -20,6 +20,8 @@ type Props = {
   enableDevicePush: () => void | Promise<void>;
   disableDevicePush: () => void | Promise<void>;
   save: () => void | Promise<void>;
+  /** خطأ تحقق/فشل الحفظ يُعرض فوق زر الحفظ لا أعلى الشاشة. */
+  saveError?: string;
 };
 
 function ToggleRow({
@@ -68,6 +70,7 @@ export function NotificationPreferencesSection({
   enableDevicePush,
   disableDevicePush,
   save,
+  saveError = '',
 }: Props) {
   const { colors } = useAppTheme();
   const styles = useMemo(() => createSettingsStyles(colors), [colors]);
@@ -187,6 +190,7 @@ export function NotificationPreferencesSection({
         ) : null}
       </SectionCard>
 
+      {saveError ? <Notice>{saveError}</Notice> : null}
       <PrimaryButton
         label="حفظ تفضيلات الإشعارات"
         onPress={() => void save()}

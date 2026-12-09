@@ -42,7 +42,9 @@ export default function StoriesScreen() {
     const seq = useRef(0);
     const hasGroupsRef = useRef(false);
     const load = useCallback(async () => {
-        const token = getAccessToken();
+        // نعتمد قيمة الجلسة التفاعلية (وليس ref عبر getAccessToken الثابت) حتى يتغير
+        // تعريف load عند وصول الجلسة فيعيد useFocusEffect التشغيل تلقائيًا.
+        const token = accessToken ?? getAccessToken();
         if (!token) {
             setGroups([]);
             hasGroupsRef.current = false;
@@ -68,7 +70,7 @@ export default function StoriesScreen() {
             if (current === seq.current)
                 setLoading(false);
         }
-    }, [getAccessToken]);
+    }, [accessToken, getAccessToken]);
   const { refreshing: pullRefreshing, onRefresh: onPullRefresh } = usePullRefresh(() => load());
     // يعاد التحميل عند وصول الجلسة أيضًا: عند فتح الصفحة قبل اكتمال تهيئة الدخول
     // كان التحميل الأول يرى غياب الرمز ويعرض حالة فارغة لا تُحدَّث.

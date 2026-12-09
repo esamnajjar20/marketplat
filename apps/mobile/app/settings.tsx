@@ -34,6 +34,7 @@ export default function SettingsScreen() {
   const [preferencesLoaded, setPreferencesLoaded] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [saveError, setSaveError] = useState('');
   const [message, setMessage] = useState('');
   const [pushBusy, setPushBusy] = useState(false);
   const [pushEnabled, setPushEnabled] = useState(false);
@@ -97,12 +98,14 @@ export default function SettingsScreen() {
 
   const save = async () => {
     if (!accessToken || !preferencesLoaded || loadingPreferences) return;
+    // أخطاء الحفظ تُعرض داخل القسم فوق زر الحفظ: زر الحفظ عميق داخل الصفحة
+    // والتنبيه العام أعلى الشاشة خارج الرؤية عند الضغط.
     if (!validTime(String(prefs.quietHoursStart)) || !validTime(String(prefs.quietHoursEnd))) {
-      setError('أدخل وقتًا صحيحًا بصيغة 24 ساعة مثل 22:00.');
+      setSaveError('أدخل وقتًا صحيحًا بصيغة 24 ساعة مثل 22:00.');
       return;
     }
     setBusy(true);
-    setError('');
+    setSaveError('');
     setMessage('');
     try {
       const token = getAccessToken();
@@ -114,7 +117,7 @@ export default function SettingsScreen() {
       setPrefs((current) => ({ ...current, ...(saved.notificationPreferences ?? {}) }));
       setMessage('تم حفظ تفضيلات الإشعارات.');
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'تعذر حفظ الإعدادات.');
+      setSaveError(e instanceof Error ? e.message : 'تعذر حفظ الإعدادات.');
     } finally {
       setBusy(false);
     }
@@ -211,6 +214,7 @@ export default function SettingsScreen() {
             enableDevicePush={enableDevicePush}
             disableDevicePush={disableDevicePush}
             save={save}
+            saveError={saveError}
           />
           </> : null}
 

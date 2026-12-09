@@ -515,3 +515,12 @@ Rows per agent B:
 
 ## Batch 84: categories/[id] read in full (64 lines). No code change.
 Code read: lookup by id or slug from the public tree, clear Arabic error for an unknown category, retry via reload, loading/error states exclusive, child categories shown only for a root category (a child category shows no sub-list, which is intended). Navigation targets (/search with categoryId or q, /categories/[id]) not exercised by tap in this pass. Row stays VISUALLY_INSPECTED (code now read, interaction not done).
+
+## Batch 85: features agent C batch 1 (fix-c1-1 stories session race, fix-c1-2 settings quiet-hours error placement)
+Gates here: tsc 0, lint 0 errors/22 warnings, no related tests, no test files. Browser evidence per agent C (before/after md5 ee0f5991 / d6eb8618 and e77688cb / 5492c0a3), 0 writes.
+- [unit] src/features/requests (requests.api.ts) => INTERACTION_TESTED: قراءة كود كاملة + تفاعل: requests/my-requests/my-offers/requests-req-my1 — فلاتر وترتيب تظهر، قبول عرض يمر بحوار تأكيد ثم يُحجب عند السياج ويظهر خطأ قريب من الإجراء، 0 writes
+- [unit] src/features/services (services.api/providers.api/service-management.api/service-availability.ts) => INTERACTION_TESTED: قراءة كود كاملة + تفاعل: services/my-services/service-providers/service-requests — قوائم وطلبات وردت صح، حالة 401 تظهر خطأ جلسة صريح، 0 writes
+- [unit] src/features/settings => INTERACTION_TESTED: تفاعل: التبديلات وساعات الهدوء تعمل؛ إصلاح fix-c1-2: خطأ تحقق الوقت كان يظهر أعلى الشاشة خارج الرؤية (y=-1675) أصبح فوق زر الحفظ (y=649)
+- [unit] src/features/sharing (deep-links/shared-payload) => CODE_INSPECTED: قراءة كود + vitest مغطى أصلًا (deep-links.test, shared-payload.test)؛ حدود الطول والتنقية سليمة؛ مشاركة عبر Share native (BLOCKED بيئة ويب)
+- [unit] src/features/stories (stories.api.ts) => FIXED: fix-c1-1: سباق جلسة — تحميل القصص لا يُعاد عند وصول الجلسة لأن getAccessToken ثابت الهوية؛ الآن load يعتمد accessToken التفاعلي فيعيد useFocusEffect التشغيل (قبل: 0 طلبات feed وبطاقة فارغة، بعد: طلب وقصص تظهر)
+- Unconfirmed note from agent C (future verification item, no fix): real API returned 200 with empty data on /api/v1/requests/me and /api/v1/stories/feed for an invalid Bearer token, while /api/v1/service-requests/me returned 401. Possible server auth inconsistency; not verified by me, no data leak seen.
