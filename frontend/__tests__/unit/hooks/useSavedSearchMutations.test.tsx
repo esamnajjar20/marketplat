@@ -175,4 +175,26 @@ describe('useDeleteSavedSearch', () => {
     await waitFor(() => expect(result.current.isError).toBe(true));
     expect(toast.error).toHaveBeenCalled();
   });
+
+  it('treats a 404 (already deleted) as success and refreshes the list', async () => {
+    (savedSearchesApi.delete as ReturnType<typeof vi.fn>).mockRejectedValue({ response: { status: 404 } });
+    const { wrapper, invalidateSpy } = createWrapper();
+
+    const { result } = renderHook(() => useDeleteSavedSearch(), { wrapper });
+    act(() => { result.current.mutate('ss-gone'); });
+
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(toast.error).not.toHaveBeenCalled();
+    expect(invalidateSpy).toHaveBeenCalled();
+  });
+
+  it('still reports a 500 on delete as an error', async () => {
+    (savedSearchesApi.delete as ReturnType<typeof vi.fn>).mockRejectedValue({ response: { status: 500 } });
+    const { wrapper } = createWrapper();
+
+    const { result } = renderHook(() => useDeleteSavedSearch(), { wrapper });
+    act(() => { result.current.mutate('ss-1'); });
+
+    await waitFor(() => expect(result.current.isError).toBe(true));
+  });
 });
