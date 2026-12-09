@@ -165,7 +165,7 @@ export default function RequestCreateScreen() {
             showToast('حُفظ الطلب للمزامنة', 'انقطع الاتصال قبل تأكيد الخادم. حُفظت العملية بالمعرّف نفسه لتجنب التكرار.', 'warning', { label: 'عرض العمليات', onPress: () => router.replace('/offline-queue') });
           }
         } else {
-          if (e instanceof ApiError && e.status != null) operationIdRef.current = createMobileOperationId('mobile-request');
+          if (e instanceof ApiError && e.status != null && e.status < 500 && e.status !== 408 && e.status !== 429) operationIdRef.current = createMobileOperationId('mobile-request');
           throw e;
         }
       }
