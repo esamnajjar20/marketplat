@@ -320,6 +320,7 @@ export default function PublicProfileScreen() {
     {isRestoring ? <Spinner color={colors.brand} /> : null}
     {loading ? <Spinner color={colors.brand} /> : null}
     {error ? <Notice>{error}</Notice> : null}
+    {error && !profile && !loading ? <PrimaryButton label="إعادة المحاولة" variant="secondary" onPress={() => void load()} /> : null}
     {profile ? <>
       <SectionCard>
         <View style={{ alignItems: 'center', gap: spacing.md, paddingVertical: spacing.sm }}>

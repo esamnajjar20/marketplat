@@ -752,3 +752,9 @@ C1: recipient name is seeded once (initial state or first time the user is known
 - Proof: before/after builds, double-click then single back: before stays on same screen, after returns to /add (4 destinations tested; product card unchanged +1). history.length reading was unreliable in some "after" cards (earlier goBack artifact); decisive evidence is single-back-returns-/add. Not tested after fix: ad-editor, service-provider-profile (CODE_INSPECTED). No screenshots (non-visual).
 - Not fixed: guest Notice at L88 and !user branches effectively dead (route guard), top error banner may be off-screen after scroll, other cards not disabled during checkingPath.
 - type-check 0, lint 0 errors/22 warnings.
+
+## Batch 130 (patch 58, /profile/[id], part 1 of 3 of agent 13's slice)
+- INTERACTION_TESTED (per agent 13, web, mock follow POST only): follow = one POST {"targetType":"USER"} + counter 42->43; double-click one POST; follow 500 keeps state + toast; own profile shows edit only; ads 12/page to end; "report user" opens /report/users/u-sara; followers link opens /profile/u-sara/followers.
+- Fixed: profile load failure (500) showed only a Notice with no retry (footer refresh not rendered without profile). Now a retry button under the Notice (before/after shots; click loads; second 500 keeps the button). Also shown on 404 (retry is useless there, harmless; left as is).
+- CODE_INSPECTED only: block/unblock (writes), start messaging, store/services/reviews tabs (mock has no sellerProfile), profile-state 500 own retry (not clicked).
+- type-check 0 (run by lead), lint 0 errors/22 warnings.
