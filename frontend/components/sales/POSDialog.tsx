@@ -1,5 +1,6 @@
 'use client';
 
+import { isValidBuyerPhone, BUYER_PHONE_ERROR } from '@/lib/buyerPhone';
 import { useEffect, useMemo, useState } from 'react';
 import { Search, ShoppingCart, Trash2 } from 'lucide-react';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/shared/ui/Dialog';
@@ -83,7 +84,9 @@ export function POSDialog({ open, onOpenChange }: { open: boolean; onOpenChange:
   const changeDiscount = (id: string, discount: number) => setCart((current) => current.map((x) => x.product.id === id ? { ...x, discount: Math.max(0, Math.min(unitPriceOf(x), discount)) } : x));
   const unitPriceOf = (x: CartLine) => x.unitPrice;
 
+  const phoneInvalid = !isValidBuyerPhone(buyerPhone);
   const submit = async () => {
+    if (phoneInvalid) return;
     if (!cart.length || total <= 0 || (paymentMode === 'partial' && (mixedTotal <= 0 || mixedTotal > total)) || (paymentMode === 'installments' && (!installments.length || Math.abs(installmentTotal - total) > 0.009))) return;
     const actualPaid = paymentMode === 'full' ? total : paymentMode === 'partial' ? mixedTotal : 0;
     const first = cart[0];
@@ -200,7 +203,8 @@ export function POSDialog({ open, onOpenChange }: { open: boolean; onOpenChange:
                 setBuyerPhone(e.target.value);
                 setCustomerId('');
                 setCustomerQuery(e.target.value);
-              }} placeholder="رقم الجوال" />
+              }} placeholder="رقم الجوال" aria-invalid={phoneInvalid || undefined} />
+              {phoneInvalid ? <p className="mt-1 text-xs text-destructive" role="alert">{BUYER_PHONE_ERROR}</p> : null}
             </div>
           </div>
           <div className="rounded-2xl border border-border/70 p-4">
