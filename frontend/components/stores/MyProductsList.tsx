@@ -214,7 +214,7 @@ export function MyProductsList() {
           className="min-w-0 flex-1 border-b pb-3"
         />
         {/* Mobile already has the page-level add button; a second one here squeezed the status chips. */}
-        <IntentPrefetchLink href={ROUTES.myStoreProductCreate} prefetch={false} className="hidden sm:block">
+        <IntentPrefetchLink href={ROUTES.myStoreProductCreate} prefetch={false} className="hidden sm:block" aria-label="إضافة منتج">
           <Button size="sm">إضافة منتج</Button>
         </IntentPrefetchLink>
       </div>
@@ -357,13 +357,13 @@ export function MyProductsList() {
                       <Package className="h-3.5 w-3.5" />
                     </Button>
                   )}
-                  <IntentPrefetchLink href={ROUTES.myStoreProductEdit(product.id)} prefetch={false}>
+                  <IntentPrefetchLink href={ROUTES.myStoreProductEdit(product.id)} prefetch={false} aria-label={`تعديل ${product.name}`}>
                     <Button variant="ghost" size="icon" className="h-10 w-10" aria-label={`تعديل ${product.name}`}>
                       <Pencil className="h-3.5 w-3.5" />
                     </Button>
                   </IntentPrefetchLink>
                   {product.status === 'ACTIVE' && (
-                    <IntentPrefetchLink href={myStoreTabHref('promotions', { productId: product.id })} prefetch={false}>
+                    <IntentPrefetchLink href={myStoreTabHref('promotions', { productId: product.id })} prefetch={false} aria-label={`عرض لـ ${product.name}`}>
                       <Button variant="ghost" size="icon" className="h-10 w-10" aria-label={`عرض لـ ${product.name}`} title="إنشاء عرض">
                         <Tag className="h-3.5 w-3.5" />
                       </Button>
