@@ -77,9 +77,12 @@ export function AdForm({ mode, ad }: Props) {
   const [uploadProgress, setUploadProgress] = useState<number | null>(null);
   const createAd = useCreateAd((p) => setUploadProgress(p));
   const updateAd = useUpdateAd(ad?.id ?? '');
-  const addImages = useAddAdImages((p) => setUploadProgress(p));
-  const removeImage = useRemoveAdImage();
-  const reorderImages = useReorderAdImages();
+  // submitEdit finishes with updateAd, which navigates to the detail page; the
+  // detail refetch is deferred to that page instead of firing per image step.
+  // A failed image step refetches the detail from the hook's onError.
+  const addImages = useAddAdImages((p) => setUploadProgress(p), { refetchDetail: false });
+  const removeImage = useRemoveAdImage({ refetchDetail: false });
+  const reorderImages = useReorderAdImages({ refetchDetail: false });
   const [isSavingImages, setIsSavingImages] = useState(false);
   const isSubmittingRef = useRef(false);
   // Lazy zod: filled once the contracts chunk lands after hydration.

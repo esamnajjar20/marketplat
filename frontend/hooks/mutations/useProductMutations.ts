@@ -155,6 +155,9 @@ export function useUpdateProduct(productId: string) {
         productId,
         includeStock: true,
         includeStockHistory: payload.stockQuantity !== undefined,
+        // Leaving for the list page, which refetches its own stale data once;
+        // the edit page's limit=100 ownership list must not refetch first.
+        deferActiveRefetch: true,
       });
       toast.success('تم حفظ التعديلات');
       signalNavigationStart(ROUTES.myStoreProducts);
