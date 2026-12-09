@@ -7,6 +7,10 @@ Persistent progress record for the full application walkthrough (apps/mobile). U
 - No Android emulator, iOS simulator or physical device. Visual and interaction checks use the **web build of apps/mobile (React Native Web) in headless Chrome at 412px, RTL**. This is the same JS code, not the native binary: native-only behavior (safe areas, status bar, native keyboard, haptics, file/camera pickers, Android/iOS builds, FPS/UI-thread metrics) is **BLOCKED** unless noted.
 - Real public API (read-only, no writes) for public screens. Logged-in, seller, checkout and write flows run only against the **mock harness** (mock auth + stubbed responses), and no production accounts are used. Anything that needs real data in those states is marked accordingly.
 - Status vocabulary: NOT_STARTED, CODE_INSPECTED, VISUALLY_INSPECTED, INTERACTION_TESTED, ISSUES_FOUND, FIXED, REGRESSION_TESTED, VERIFIED, BLOCKED. VERIFIED requires code + visual + interaction + retest. Nothing is VERIFIED yet.
+- **Label definitions (added Dec 9 on main's instruction, so labels cannot be misread):**
+  - `VERIFIED_WEB`: the row passed code read in full + visual check + interaction test + regression re-check, all on the WEB build (headless Chrome, 412px RTL, mock harness, writes aborted). It says nothing about native behaviour.
+  - `VERIFIED`: reserved for items verified on a native device/emulator. Always 0 in this environment (no adb/emulator/kvm). Native-only items stay on the "Native-only acceptance list (BLOCKED)" below.
+  - Every other status keeps the meaning in the vocabulary line above.
 
 ## Screen inventory (auto-generated from app/ routes; 106 route files)
 
@@ -344,3 +348,6 @@ Eyeballed the remaining regression shots on build m28: /activity, /ads, /debts, 
 - /ads and /products: tapping "تصفية وترتيب" opens the filter panel (categories, sort, city, price range) and the button becomes "إخفاء التصفية". Panel layout fine in shots.
 - /customers: typing "محمد" and tapping "بحث" shows the matching customer (أحمد المحمد) with the clear (x) control. The "عدد العملاء" stat stays 8 (it is a total, not the filtered count; not confirmed against the API contract, noted only). Only the first result was visible in the viewport.
 No defects, no code change. These rows have code + visual + interaction + regression evidence on WEB ONLY; native behaviour is untested (no emulator). Not marked VERIFIED: the mandate's native/device checks are still BLOCKED, so I am keeping them REGRESSION_TESTED until Esam/main decides whether web-only evidence is enough for VERIFIED.
+
+## Batch 36
+Label change per main: VERIFIED_WEB added and defined at the top; VERIFIED stays native-only (0). No row is VERIFIED_WEB yet: /products has code read in full but its counter states were not all re-run; /ads code was not read in full; /customers buttons were not exercised. Next: read ads.tsx and customers.tsx in full, then decide per row.
