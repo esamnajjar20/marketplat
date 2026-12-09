@@ -447,3 +447,6 @@ store-promotions and store-collections: validation messages no longer show the r
 
 ## Batch 63: agent 2 batch 5 (30 rows, no patch)
 All writes aborted (route.abort), 0 reached the server, error messages correct. my-products, store-settings, seller-profile, sales-costs -> INTERACTION_TESTED (per agent 2). Caveat: agent 2 has not yet viewed the seller-profile and sales-costs shots (result from network interception); he will review and correct. store-invites stays VISUALLY_INSPECTED (needs real token).
+
+## Batch 64: sales-costs action error button label (lead, code-only)
+Agent 2 noted the action-error block showed a "retry" button that only cleared the error. Label changed to "إغلاق" (behaviour unchanged). Code-only, not re-run in browser. Agent 2 also viewed seller-profile and sales-costs shots: both structurally fine.
