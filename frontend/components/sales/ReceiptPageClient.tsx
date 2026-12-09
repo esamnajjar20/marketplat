@@ -5,6 +5,9 @@ import { CloudinaryImage } from '@/components/shared/CloudinaryImage';
 import { PaymentHistoryList } from '@/components/sales/payments/PaymentHistoryList';
 import { useEffect, useState } from 'react';
 import { useSalesReceipt } from '@/hooks/queries/useSales';
+import { useDeleteSale } from '@/hooks/mutations/useSaleMutations';
+import { ConfirmDialog } from '@/components/shared/feedback/ConfirmDialog';
+import { useRouter } from 'next/navigation';
 import { buildWhatsAppUrl } from '@/lib/whatsapp';
 import { openExternal } from '@/lib/openExternal';
 import { formatMoney, formatTimestamp } from '@/lib/formatters';
@@ -20,6 +23,9 @@ export default function ReceiptPage({ id }: { id: string }) {
   // origin (marketplat-api), not the frontend origin (which has no matching
   // /api/v1 proxy route and returned 404 in production).
   const q = useSalesReceipt(id);
+  const router = useRouter();
+  const deleteSale = useDeleteSale();
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const [qr, setQr] = useState('');
   useEffect(() => {
     if (!q.data) return;
@@ -47,7 +53,18 @@ export default function ReceiptPage({ id }: { id: string }) {
       <div className="print:hidden mb-4 flex flex-wrap gap-2">
         <Button onClick={() => window.print()}>طباعة / حفظ PDF</Button>
         <Button variant="outline" onClick={share}>شارك واتساب</Button>
+        <Button variant="outline" className="text-destructive" onClick={() => setConfirmDelete(true)}>حذف البيع</Button>
       </div>
+      <ConfirmDialog
+        open={confirmDelete}
+        onOpenChange={setConfirmDelete}
+        title="حذف هذا البيع؟"
+        description="سيُحذف البيع وتُعاد كميات المنتجات إلى المخزون ويُحدَّث رصيد العميل ويُحفظ سجل تدقيق بالحذف. لا يمكن التراجع."
+        confirmLabel="حذف البيع"
+        destructive
+        isPending={deleteSale.isPending}
+        onConfirm={() => deleteSale.mutate(id, { onSuccess: () => { setConfirmDelete(false); router.push('/account/sales'); } })}
+      />
       <article className="rounded-2xl border border-border/70 bg-card p-5 shadow-sm sm:p-6 print:border-0 print:shadow-none">
         <header className="border-b pb-4 text-center">
           {sale.store?.logoUrl && (
