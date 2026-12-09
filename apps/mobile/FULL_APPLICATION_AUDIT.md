@@ -135,7 +135,7 @@ Dynamic-route screens with real-data first-viewport shots taken but not otherwis
 | `src/components/ConfirmHost.tsx` | 1 | CODE_INSPECTED |
 | `src/components/DeferredMount.tsx` | 1 | CODE_INSPECTED |
 | `src/components/Icons.tsx` | 50 | NOT_STARTED |
-| `src/components/MarketCards.tsx` | 6 | NOT_STARTED |
+| `src/components/MarketCards.tsx` | 6 | FIXED |
 | `src/components/MobileDrawer.tsx` | 3 | INTERACTION_TESTED |
 | `src/components/MobileUI.tsx` | 0 | CODE_INSPECTED |
 | `src/components/OfflineCacheNotice.tsx` | 1 | CODE_INSPECTED |
@@ -314,3 +314,7 @@ Code read, no defect: CategoryIcon (unknown slugs use the fallback icon/tone; re
 
 ## Batch 28
 FavoriteButton read in full: check-before-toggle, idempotent desired-state PUT, stale-response guard via request sequence, error state keeps action as retry; no defect (icon-only variant shows no visible error cue besides the label for screen readers; note only). MarketCards: only prop types and the CatalogCard/AdCard memo comparators were read (all props covered, so no stale-render risk); the 625 lines are NOT fully read, row stays NOT_STARTED. Remaining NOT_STARTED components: Icons, MarketCards, AppFlashList.
+
+
+## Batch 29
+Defect (confirmed on web, mock favorites with one broken ad image, 0 writes): AdCard had no image-failure fallback of its own; /favorites passes no onImageError, so a broken image removed the image slot and the card layout differed from its neighbours. Fix: AdCard keeps failedUri state and shows the placeholder (same pattern as CatalogCard). Before/after shots taken. MarketCards CatalogCard/AdCard read; HorizontalMarketCard/HorizontalAdCard read only partly (HorizontalAdCard already tracks imageFailed), so the row is FIXED for AdCard only, not fully inspected.
