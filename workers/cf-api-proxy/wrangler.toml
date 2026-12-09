@@ -21,6 +21,9 @@ REFERENCE_CACHE_PURGE_READY = "false"
 # Populate from anonymized search analytics; do not add raw user queries indiscriminately.
 # SEARCH_CACHE_WHITELIST = "موبايل|سيارة|ثلاجة"
 REFERENCE_CACHE_LONG_TTL_ENABLED = "false"
+# Hyperdrive-backed hot API (workers/cf-hot-api). OFF by default: with "false" the gateway never
+# touches the HOT_API binding. Kill switch: set HOT_API_ENABLED to "false" (dashboard variable or redeploy).
+HOT_API_ENABLED = "false"
 # Configure FRONTEND_ORIGIN in Cloudflare Worker Variables with the exact deployed
 # frontend origin(s), comma-separated. Credentialed CORS fails closed if omitted.
 # Private D1 feature-flag endpoint; configure separately from gateway and purge tokens:
@@ -71,3 +74,8 @@ dataset = "marketplat_cache"
 # The former 6-hourly public-route warm-up was removed: cache TTLs are 60s-15min, so it only
 # woke Render and queried the database 12 times without leaving anything warm for visitors.
 crons = ["*/15 * * * *", "30 3 * * *"]
+
+# Service binding to the Hyperdrive-backed hot API Worker (only used when HOT_API_ENABLED = "true").
+[[services]]
+binding = "HOT_API"
+service = "marketplat-hot-api"

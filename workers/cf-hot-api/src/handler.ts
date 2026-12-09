@@ -171,10 +171,15 @@ export async function findPublicAd(db: Queryable, id: string): Promise<Record<st
 
 export async function handle(request: Request, env: HotEnv, deps: Deps): Promise<Response> {
   const url = new URL(request.url);
+  // Calls from the gateway carry this header. The gateway already has the Express fallback, so we
+  // never forward them back (that would loop) and never send the view beacon (the gateway does).
+  const internal = request.headers.get('x-gateway-internal') === '1';
+  const forward = (r: Request): Promise<Response> =>
+    internal ? Promise.resolve(new Response(null, { status: 503, headers: { 'x-hot-api-declined': '1', 'cache-control': 'no-store' } })) : deps.forward(r);
   const route = matchRoute(request.method, url.pathname);
   const enabled = enabledRoutes(env);
   if (!route || !enabled.has(route.id) || !isAnonymous(request) || url.search !== '') {
-    return deps.forward(request);
+    return forward(request);
   }
   const origin = request.headers.get('origin');
   try {
@@ -184,9 +189,9 @@ export async function handle(request: Request, env: HotEnv, deps: Deps): Promise
     }
     if (route.id === 'adDetail') {
       const ad = await deps.withDb(db => findPublicAd(db, route.adId as string));
-      if (!ad) return deps.forward(request);
+      if (!ad) return forward(request);
       // View counting stays in Express (Redis dedup buffer): fire a bodyless POST after responding.
-      if (deps.afterResponse) {
+      if (deps.afterResponse && !internal) {
         const beacon = new Request(new URL(`${API_PREFIX}/ads/${route.adId}/view`, url.origin), {
           method: 'POST',
           headers: { 'cf-connecting-ip': request.headers.get('cf-connecting-ip') ?? '' },
@@ -196,9 +201,9 @@ export async function handle(request: Request, env: HotEnv, deps: Deps): Promise
       return json({ success: true, message: 'Ad fetched', data: ad }, origin, env, AD_DETAIL_CACHE_CONTROL);
     }
     const found = await deps.withDb(db => findCategoryBySlug(db, route.slug as string));
-    if (!found) return deps.forward(request); // let Express produce the canonical 404 body
+    if (!found) return forward(request); // let Express produce the canonical 404 body
     return json({ success: true, message: 'Category fetched', data: found }, origin, env);
   } catch {
-    return deps.forward(request);
+    return forward(request);
   }
 }
