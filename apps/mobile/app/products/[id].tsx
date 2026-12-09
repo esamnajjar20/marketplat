@@ -1,7 +1,7 @@
 import type { ColorPalette } from '@/theme/tokens';
 import { sanitizeGalleryImages } from '@/lib/list-image';
 import { useAppTheme } from '@/theme/ThemeProvider';
-import { formatDate, formatMoney, formatNumber } from '@/lib/formatters';
+import { formatDate, formatMoney } from '@/lib/formatters';
 import { getProductPricing } from '@/features/commerce/product-pricing';
 import { AppIcon, type GlyphName } from '@/components/Icons';
 import { AppImage } from '@/components/AppImage';
@@ -27,6 +27,7 @@ import { ProductCard } from '@/components/ui/ProductCard';
 import { fontSizes, elevation, radius, spacing, typography, fontWeights } from '@/theme/tokens';
 import { showToast } from '@/lib/toast';
 import { COPY } from '@/lib/copy';
+import { viewsCountLabel } from '@/lib/result-count';
 
 function money(value: unknown): string {
   const n = Number(value);
@@ -87,12 +88,14 @@ export default function ProductDetailScreen() {
   const [recommendations, setRecommendations] = useState<RecommendationItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [errorPermanent, setErrorPermanent] = useState(false);
 
   const load = useCallback(async () => {
     if (!id) { setLoading(false); setError('معرّف المنتج غير صالح.'); return; }
     const seq = ++loadSeq.current;
     setLoading(true);
     setError(null);
+    setErrorPermanent(false);
     setItem(null);
     setSameStoreProducts([]);
     setRecommendations([]);
@@ -102,6 +105,7 @@ export default function ProductDetailScreen() {
     }
     catch (e) {
       if (seq !== loadSeq.current) return;
+      if (e instanceof ApiError && (e.code === 'PUBLIC_ACCOUNT_BLOCKED' || e.status === 404 || e.status === 403 || e.status === 410)) setErrorPermanent(true);
       if (e instanceof ApiError && e.code === 'PUBLIC_ACCOUNT_BLOCKED') {
         setItem(null);
         setError('هذا الحساب محظور، ولا يمكن عرض المنتج أو محتواه.');
@@ -180,14 +184,15 @@ export default function ProductDetailScreen() {
   }));
 
   const store = item?.store;
-  const storeRating = typeof store?.sellerProfile?.averageRating === 'number' ? Number(store.sellerProfile.averageRating) : null;
+  const rawStoreRating = store?.sellerProfile?.averageRating;
+  const storeRating = rawStoreRating != null && Number.isFinite(Number(rawStoreRating)) ? Number(rawStoreRating) : null;
 
   return <DetailScaffold title="تفاصيل المنتج" right={item ? (
     <View style={styles.headerActions}>
       <FavoriteButton iconOnly entityType="products" entityId={item.id} label="المنتج" />
       <ShareButton resource="products" id={item.id} title={item.name} iconOnly />
     </View>
-  ) : undefined} loading={loading} loadingMessage="جاري تحميل المنتج…" error={error} onRetry={() => { void load(); }} footer={footer}>
+  ) : undefined} loading={loading} loadingMessage="جاري تحميل المنتج…" error={error} errorRetryable={!errorPermanent} onRetry={() => { void load(); }} footer={footer}>
     {item ? <>
       <MediaGallery images={sanitizeGalleryImages(item.images)} title={item.name} />
       <View style={styles.pad}>
@@ -204,7 +209,7 @@ export default function ProductDetailScreen() {
             {item.category?.nameAr || item.category?.name ? <Fact icon="tag" text={item.category?.nameAr || item.category?.name || ''} colors={colors} /> : null}
             <Fact icon={item.availability === 'OUT_OF_STOCK' || item.availability === 'LIMITED' ? 'warning' : 'check'} text={availabilityLabel(item.availability)} colors={colors} />
             {item.availability === 'LIMITED' && typeof item.stockQuantity === 'number' && item.stockQuantity > 0 ? <Fact icon="warning" text={`بقي ${item.stockQuantity} فقط`} colors={colors} /> : null}
-            {typeof item.views === 'number' ? <Fact icon="star" text={`${formatNumber(item.views)} مشاهدة`} colors={colors} /> : null}
+            {typeof item.views === 'number' ? <Fact icon="eye" text={viewsCountLabel(item.views)} colors={colors} /> : null}
             {dateLabel(item.createdAt) ? <Fact icon="calendar" text={dateLabel(item.createdAt) || ''} colors={colors} /> : null}
           </View>
           {isOwner ? <PrimaryButton label="تعديل المنتج" variant="secondary" onPress={() => pushOnce({ pathname: '/product-editor', params: { id: item.id } })} /> : null}

@@ -101,7 +101,7 @@ export default function StoreInvitesScreen() {
               {error ? <Notice>{error}</Notice> : null}
             </View>
           }
-          ListEmptyComponent={!loading ? (error ? <PrimaryButton label="إعادة المحاولة" variant="secondary" onPress={() => void reload()} /> : <Notice tone="muted">لا توجد دعوات معلقة لحسابك.</Notice>) : undefined}
+          ListEmptyComponent={!loading ? (error ? <PrimaryButton label="إعادة المحاولة" variant="secondary" onPress={() => { setActionError(''); void reload(); }} /> : <Notice tone="muted">لا توجد دعوات معلقة لحسابك.</Notice>) : undefined}
           renderItem={({ item }) => (
             <SectionCard>
               <Text tone="ink" strong size={16}>

@@ -63,6 +63,7 @@ export default function AdDetailScreen() {
   const [ad, setAd] = useState<AdDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [errorPermanent, setErrorPermanent] = useState(false);
   const [isFavorite, setIsFavorite] = useState(false);
   const [favoriteBusy, setFavoriteBusy] = useState(false);
   const [favoriteMessage, setFavoriteMessage] = useState<string | null>(null);
@@ -96,13 +97,16 @@ export default function AdDetailScreen() {
       if (current === loadSequence.current) setAd(fresh);
     } catch (error) {
       if (current !== loadSequence.current) return;
+      const permanent = error instanceof ApiError && (error.code === 'PUBLIC_ACCOUNT_BLOCKED' || error.status === 404 || error.status === 403 || error.status === 410);
       if (error instanceof ApiError && error.code === 'PUBLIC_ACCOUNT_BLOCKED') {
+        setErrorPermanent(true);
         setAd(null);
         setCacheNotice(false);
         setErrorMessage('هذا الحساب محظور، ولا يمكن عرض الإعلان أو محتواه.');
       } else {
         if (hasCachedAd) setCacheNotice(true);
         if (!hasCachedAd) {
+          setErrorPermanent(permanent);
           setErrorMessage(
             error instanceof ApiError || error instanceof Error
               ? error.message
@@ -245,6 +249,7 @@ export default function AdDetailScreen() {
       loading={loading}
       loadingMessage="جاري تحميل تفاصيل الإعلان…"
       error={errorMessage}
+      errorRetryable={!errorPermanent}
       onRetry={() => {
         void load();
       }}
@@ -263,7 +268,7 @@ export default function AdDetailScreen() {
                 {ad.category?.nameAr || ad.category?.name ? <Fact icon="tag" text={ad.category?.nameAr || ad.category?.name || ''} colors={colors} /> : null}
                 {ad.condition ? <Fact icon="check" text={domainLabel('adCondition', ad.condition, ad.condition || '')} colors={colors} /> : null}
                 {formatDate(ad.createdAt) ? <Fact icon="calendar" text={formatDate(ad.createdAt) || ''} colors={colors} /> : null}
-                {typeof ad.views === 'number' ? <Fact icon="star" text={`${formatNumber(ad.views)} مشاهدة`} colors={colors} /> : null}
+                {typeof ad.views === 'number' ? <Fact icon="eye" text={`${formatNumber(ad.views)} مشاهدة`} colors={colors} /> : null}
               </View>
               <View style={styles.badgeRow}>
                 {ad.isNegotiable ? <Badge label="السعر قابل للتفاوض" tone="brand" /> : null}

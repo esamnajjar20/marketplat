@@ -292,6 +292,9 @@ export default function SearchScreen() {
       condition,
       ...override,
     };
+    // Categories only exist for ads/products/services; a category id left over from the URL must not
+    // silently filter an "all" or "stores" search (and must not be counted as an active filter).
+    if (!['ads', 'products', 'services'].includes(filters.type as string)) filters.categoryId = '';
     const hasCriterion = Boolean(
       filters.query.trim() ||
         filters.type !== 'all' ||
@@ -387,7 +390,7 @@ export default function SearchScreen() {
     Boolean(city.trim()),
     Boolean(minPrice.trim() || maxPrice.trim()),
     Boolean(condition),
-    Boolean(categoryId),
+    Boolean(categoryId) && (type === 'ads' || type === 'products' || type === 'services'),
     sort !== 'relevance',
   ].filter(Boolean).length;
 
@@ -619,21 +622,22 @@ export default function SearchScreen() {
         </View>
       ) : null}
 
-      {hasSearched && (type === 'ads' || type === 'products' || type === 'services') ? (
+      {hasSearched && submittedFilters && (submittedFilters.type === 'ads' || submittedFilters.type === 'products' || submittedFilters.type === 'services') ? (
         <Pressable
           accessibilityRole="button"
           onPress={() =>
             pushOnce({
               pathname: '/saved-searches',
               params: {
-                type,
-                q: query,
-                city: type === 'ads' ? city : '',
-                minPrice: normalizeNumericInput(minPrice),
-                maxPrice: normalizeNumericInput(maxPrice),
-                condition: type === 'ads' ? condition : '',
-                categoryId,
-                label: query.trim() ? `بحث عن ${query.trim()}` : 'بحث محفوظ',
+                // The saved search is the one that produced the results on screen, not the live form state.
+                type: submittedFilters.type,
+                q: submittedFilters.query,
+                city: submittedFilters.type === 'ads' ? submittedFilters.city : '',
+                minPrice: normalizeNumericInput(submittedFilters.minPrice),
+                maxPrice: normalizeNumericInput(submittedFilters.maxPrice),
+                condition: submittedFilters.type === 'ads' ? submittedFilters.condition : '',
+                categoryId: submittedFilters.categoryId,
+                label: submittedFilters.query.trim() ? `بحث عن ${submittedFilters.query.trim()}` : 'بحث محفوظ',
               },
             })
           }

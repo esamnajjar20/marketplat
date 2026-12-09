@@ -9,7 +9,7 @@ import { useLocalSearchParams } from 'expo-router';
 import { pushOnce } from '@/lib/navigation';
 import { fetchServiceListing, getCachedServiceListing, type ServiceListing } from '@/features/services/services.api';
 import { useAuthUser } from '@/features/auth/AuthContext';
-import { Badge, DetailScaffold, PrimaryButton, SectionCard } from '@/components/ui';
+import { Badge, DetailScaffold, Notice, PrimaryButton, SectionCard } from '@/components/ui';
 import { ShareButton } from '@/components/ui/ShareButton';
 import { AppIcon, type GlyphName } from '@/components/Icons';
 import { fontSizes, elevation, radius, spacing, typography, fontWeights } from '@/theme/tokens';
@@ -135,10 +135,12 @@ export default function ServiceDetailScreen() {
       loadingMessage="جاري تحميل التفاصيل…"
       error={error || (!loading && !item ? 'الخدمة غير متاحة.' : null)}
       onRetry={id ? () => { void load(); } : undefined}
+      errorRetryable={Boolean(error)}
       footer={footer}
     >
       {item ? (
         <>
+          {resource.stale ? <View style={styles.pad}><Notice>تعذر التحديث، نعرض آخر نسخة محفوظة.</Notice></View> : null}
           <MediaGallery images={images} title={item.title} />
           <View style={styles.pad}>
             <View style={styles.hero}>

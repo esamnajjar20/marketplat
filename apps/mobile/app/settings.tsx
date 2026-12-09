@@ -104,15 +104,20 @@ export default function SettingsScreen() {
     // أخطاء الحفظ تُعرض داخل القسم فوق زر الحفظ: زر الحفظ عميق داخل الصفحة
     // والتنبيه العام أعلى الشاشة خارج الرؤية عند الضغط.
     // Read the latest prefs and normalize the quiet-hours times (Arabic digits, missing colon) before validating and sending.
-    const payload: Preferences = {
-      ...prefs,
-      quietHoursStart: normalizeTimeInput(String(prefs.quietHoursStart ?? '')),
-      quietHoursEnd: normalizeTimeInput(String(prefs.quietHoursEnd ?? '')),
-    };
-    if (!validTime(String(payload.quietHoursStart)) || !validTime(String(payload.quietHoursEnd))) {
+    const quietEnabled = prefs.quietHoursEnabled === true;
+    const quietStart = normalizeTimeInput(String(prefs.quietHoursStart ?? ''));
+    const quietEnd = normalizeTimeInput(String(prefs.quietHoursEnd ?? ''));
+    if (quietEnabled && (!validTime(quietStart) || !validTime(quietEnd))) {
       setSaveError('أدخل وقتًا صحيحًا بصيغة 24 ساعة مثل 22:00.');
       return;
     }
+    const payload: Preferences = {
+      ...prefs,
+      // الحقول مخفية عند إيقاف ساعات الهدوء؛ نرسل قيمة صالحة دائمًا كي لا يرفض
+      // الخادم قيمة فارغة ورثها المستخدم من تحرير سابق ولا يراها الآن.
+      quietHoursStart: validTime(quietStart) ? quietStart : DEFAULT_PREFS.quietHoursStart,
+      quietHoursEnd: validTime(quietEnd) ? quietEnd : DEFAULT_PREFS.quietHoursEnd,
+    };
     setBusy(true);
     setSaveError('');
     setSaveMessage('');

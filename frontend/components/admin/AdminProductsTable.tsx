@@ -16,6 +16,7 @@ import { AdminFilterBar } from '@/components/admin/AdminFilterBar';
 import { useAdminProducts } from '@/hooks/queries/useAdmin';
 import { useAdminSetProductStatus } from '@/hooks/mutations/useAdminMutations';
 import { formatPrice } from '@/lib/formatters';
+import { DOMAIN_STATUS_LABELS } from '@marketplat/contracts/labels';
 import { AdminProductRow } from './AdminProductRow';
 import { AdminTableFrame, ADMIN_THEAD_CLASS } from '@/components/admin/AdminTableFrame';
 
@@ -94,7 +95,7 @@ export const AdminProductsTable = memo(function AdminProductsTable() {
                 {formatPrice(Number(p.price))}
               </span>
               <Badge variant={p.status === 'ACTIVE' ? 'success' : 'secondary'} className="text-xs">
-                {String(p.status)}
+                {(DOMAIN_STATUS_LABELS.product as Record<string, string>)[String(p.status)] ?? String(p.status)}
               </Badge>
             </div>
           </div>

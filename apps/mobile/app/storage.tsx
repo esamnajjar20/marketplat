@@ -14,7 +14,7 @@ import { clearPublicCache, getPublicCacheStats, type PublicCacheStats } from '@/
 import { hasMissingEncryptedDatabaseKey, resetEncryptedDatabaseAfterMissingKey } from '@/storage/encrypted-database';
 import { clearPrivateCleanupFlag } from '@/features/auth/private-data-cleanup';
 import { getAdDraftStorageSummary, type AdDraftStorageSummary } from '@/storage/ad-draft-store';
-import { countUnownedOutboxMutations, listAllOutboxMutations } from '@/storage/outbox-manager';
+import { countUnownedOutboxMutations, listAllOutboxMutations, listPendingMarketplaceRequests, listPendingMarketplaceOrders, listPendingRequestOffers, listOfflineCreates, listChatMessagesForOwner, listChatMediaOutbox } from '@/storage/outbox-manager';
 import { listPendingFavoriteStates } from '@/features/ads/favorites.store';
 import { fontSizes, fontWeights, spacing } from '@/theme/tokens';
 
@@ -54,15 +54,26 @@ export default function StorageScreen() {
   const refresh = useCallback(async () => {
     setLoading(true); setError(''); setMessage('');
     try {
-      const [cacheStats, draftStats, outbox, legacy, favoriteOps] = await Promise.all([
+      const [cacheStats, draftStats, outbox, legacy, favoriteOps, others] = await Promise.all([
         getPublicCacheStats(),
         user?.id ? getAdDraftStorageSummary(user.id) : Promise.resolve({ drafts: 0, editDrafts: 0, sizeBytes: 0, newestUpdatedAt: null }),
         user?.id ? listAllOutboxMutations(user.id) : Promise.resolve([]),
         countUnownedOutboxMutations(),
         user?.id ? listPendingFavoriteStates(user.id) : Promise.resolve([]),
+        // نفس مصادر شاشة «العمليات دون اتصال» كي لا يختلف العدد بين الشاشتين.
+        user?.id
+          ? Promise.all([
+              listPendingMarketplaceRequests(user.id),
+              listPendingMarketplaceOrders(user.id),
+              listPendingRequestOffers(user.id),
+              listOfflineCreates(user.id),
+              listChatMessagesForOwner(user.id),
+              listChatMediaOutbox(user.id),
+            ]).then((lists) => lists.reduce((sum, list) => sum + list.length, 0))
+          : Promise.resolve(0),
       ]);
       setCache(cacheStats); setDrafts(draftStats);
-      setQueue({ pending: outbox.length, blockedLegacy: legacy, pendingFavorites: favoriteOps.length });
+      setQueue({ pending: outbox.length + others, blockedLegacy: legacy, pendingFavorites: favoriteOps.length });
       return true;
     } catch (e) {
       setError(e instanceof Error ? e.message : 'تعذر قراءة بيانات التخزين المحلي.');
@@ -134,7 +145,7 @@ export default function StorageScreen() {
       </SectionCard>
       <SectionCard>
         <Text style={styles.sectionTitle}>عمليات تنتظر المزامنة</Text>
-        <StatRow label="عمليات الحساب الحالي" value={String(queue.pending)} detail="قد تتضمن إنشاء إعلان أو تعديله أو حذفه." />
+        <StatRow label="عمليات الحساب الحالي" value={String(queue.pending)} detail="تشمل الإعلانات والطلبات والعروض والرسائل والمرفقات المنتظرة، وهي نفس العمليات في شاشة إدارة العمليات." />
         <StatRow label="تغييرات المفضلة المعلقة" value={String(queue.pendingFavorites)} />
         <StatRow label="عمليات قديمة بلا حساب معروف" value={String(queue.blockedLegacy)} detail="لا تُرسل تلقائيًا لحماية بيانات الحسابات." />
         <PrimaryButton label="إدارة العمليات دون اتصال" onPress={() => pushOnce('/offline-queue')} />

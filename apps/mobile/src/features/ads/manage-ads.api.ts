@@ -3,6 +3,7 @@ import type { AdCondition, AdStatus } from '@marketplat/contracts';
 import { apiRequest } from '@/api/client';
 import { buildFilterParams } from '../../../../../shared/filters';
 import { uploadMobileImagesDirect } from '../media/direct-upload.api';
+import { dropUploadedImagesOnIntentError, forgetUploadedImages, uploadImagesOnce } from '../media/upload-once';
 import { criticalAdEnvelopeResponseSchema } from '@/api/response-schemas';
 import { deletePublicCacheEntriesByPrefix, deletePublicCacheEntry } from '@/storage/public-cache';
 import type { AdListItem } from './ads.api';
@@ -103,7 +104,8 @@ export async function fetchMyAds(token: string): Promise<ManagedAd[]> {
 }
 
 export async function createAd(draft: AdDraft, token: string, csrfToken?: string | null, offlineOperationId?: string): Promise<ManagedAd> {
-  const directImagePublicIds = await uploadMobileImagesDirect(draft.images, 'ads', token, csrfToken);
+  const uploadKey = offlineOperationId ? `ads:${offlineOperationId}` : undefined;
+  const directImagePublicIds = await uploadImagesOnce(uploadKey, draft.images, () => uploadMobileImagesDirect(draft.images, 'ads', token, csrfToken));
   const body = {
     title: draft.title.trim(),
     description: draft.description.trim(),
@@ -115,13 +117,20 @@ export async function createAd(draft: AdDraft, token: string, csrfToken?: string
     ...(draft.storeId ? { storeId: draft.storeId } : {}),
     directImagePublicIds,
   };
-  const response = await apiRequest<Envelope<ManagedAd>>('/api/v1/ads', {
-    method: 'POST', body: JSON.stringify(body), token, headers: {
-      ...(csrfToken ? { 'X-CSRF-Token': csrfToken } : {}),
-      ...(offlineOperationId ? { 'X-Offline-Op-Id': offlineOperationId } : {}),
-    },
-    responseSchema: criticalAdEnvelopeResponseSchema as unknown as import('zod').ZodType<Envelope<ManagedAd>>,
-  });
+  let response: Envelope<ManagedAd>;
+  try {
+    response = await apiRequest<Envelope<ManagedAd>>('/api/v1/ads', {
+      method: 'POST', body: JSON.stringify(body), token, headers: {
+        ...(csrfToken ? { 'X-CSRF-Token': csrfToken } : {}),
+        ...(offlineOperationId ? { 'X-Offline-Op-Id': offlineOperationId } : {}),
+      },
+      responseSchema: criticalAdEnvelopeResponseSchema as unknown as import('zod').ZodType<Envelope<ManagedAd>>,
+    });
+  } catch (error) {
+    dropUploadedImagesOnIntentError(uploadKey, error);
+    throw error;
+  }
+  forgetUploadedImages(uploadKey);
   const created = requireEnvelopeData(response, 'تعذر إنشاء الإعلان.');
   await invalidateAdCaches(created.id);
   return created;

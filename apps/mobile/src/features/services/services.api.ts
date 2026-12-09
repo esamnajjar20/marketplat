@@ -245,14 +245,43 @@ export type ServiceListingWriteInput = {
   attributes?: Record<string, unknown>;
   status?: 'ACTIVE'|'PAUSED';
 };
+// CREATE-DUP-UPLOAD: إعادة محاولة إنشاء الخدمة بنفس معرّف العملية (X-Offline-Op-Id)
+// يجب ألا ترفع الصور نفسها إلى Cloudinary من جديد؛ الخادم يعامل إعادة (opId, publicIds)
+// كعملية idempotent — service-listings.service.ts يعيد السجل الأصلي لمعرّف مكرر،
+// وresolveDirectImageUploads يقبل عمدًا تصاريح مستهلكة — فإعادة استخدام معرّفات
+// الرفع الأولى آمنة وتمنع صورًا يتيمة مكررة عند كل محاولة.
+type DirectUploadCacheEntry = { fingerprint: string; publicIds: string[] };
+const directUploadIdsByOperation = new Map<string, DirectUploadCacheEntry>();
+const MAX_CACHED_UPLOAD_OPERATIONS = 20;
+
+function serviceImagesFingerprint(images: Array<{uri:string;fileName:string;mimeType:string;fileSize?:number|null}>): string {
+  return images.map(image => `${image.uri}|${image.fileName}|${image.mimeType}|${image.fileSize ?? ''}`).join('\n');
+}
+
+async function uploadServiceImagesOnce(images: Array<{uri:string;fileName:string;mimeType:string;fileSize?:number|null}>, token: string, csrfToken?: string | null, offlineOperationId?: string): Promise<string[]> {
+  if (!images.length) return [];
+  if (!offlineOperationId) return uploadMobileImagesDirect(images, 'service-listings', token, csrfToken);
+  const fingerprint = serviceImagesFingerprint(images);
+  const cached = directUploadIdsByOperation.get(offlineOperationId);
+  if (cached && cached.fingerprint === fingerprint) return cached.publicIds;
+  const publicIds = await uploadMobileImagesDirect(images, 'service-listings', token, csrfToken);
+  directUploadIdsByOperation.set(offlineOperationId, { fingerprint, publicIds });
+  if (directUploadIdsByOperation.size > MAX_CACHED_UPLOAD_OPERATIONS) {
+    const oldest = directUploadIdsByOperation.keys().next().value;
+    if (oldest !== undefined) directUploadIdsByOperation.delete(oldest);
+  }
+  return publicIds;
+}
+
 export async function createMyServiceListing(input: ServiceListingWriteInput, token: string, csrfToken?: string | null, offlineOperationId?: string, images: Array<{uri:string;fileName:string;mimeType:string;fileSize?:number|null}> = []): Promise<ServiceListing> {
   const headers = { ...(csrfToken ? { 'X-CSRF-Token': csrfToken } : {}), ...(offlineOperationId ? { 'X-Offline-Op-Id': offlineOperationId } : {}) };
-  const directImagePublicIds = await uploadMobileImagesDirect(images, 'service-listings', token, csrfToken);
+  const directImagePublicIds = await uploadServiceImagesOnce(images, token, csrfToken, offlineOperationId);
   const response = await apiRequest<Envelope<ServiceListing>>('/api/v1/service-listings', {
     method: 'POST', token, headers,
     body: JSON.stringify({ ...input, directImagePublicIds }),
   });
   const created = readData(response, 'تعذر إنشاء الخدمة.');
+  if (offlineOperationId) directUploadIdsByOperation.delete(offlineOperationId);
   await invalidateServiceListingCaches(created.id);
   return created;
 }

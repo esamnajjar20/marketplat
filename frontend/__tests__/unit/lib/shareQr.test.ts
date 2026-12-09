@@ -67,6 +67,31 @@ describe('decodeSharedPayload hardening', () => {
     expect(decodeSharedPayload(noTitle)).toBeNull();
   });
 
+  it('rejects an oversized encoded string before decoding', () => {
+    expect(decodeSharedPayload('a'.repeat(12001))).toBeNull();
+  });
+
+  it('re-applies field caps to a crafted payload that bypassed the sender', () => {
+    const crafted = Buffer.from(
+      JSON.stringify({ v: 1, k: 'ad', t: 'x'.repeat(500), p: '9'.repeat(200), c: 'غ'.repeat(50), x: 'ز'.repeat(80), d: 'y'.repeat(1000) })
+    ).toString('base64url');
+    const decoded = decodeSharedPayload(crafted)!;
+    expect(decoded.title).toHaveLength(60);
+    expect(decoded.price).toHaveLength(40);
+    expect(decoded.city).toHaveLength(30);
+    expect(decoded.extra).toHaveLength(40);
+    expect(decoded.desc).toHaveLength(300);
+  });
+
+  it('coerces non-string optional fields instead of leaking objects to the renderer', () => {
+    const crafted = Buffer.from(
+      JSON.stringify({ v: 1, k: 'ad', t: 'سيارة', p: 5, c: { city: 'غزة' }, x: ['مستعمل'], d: null })
+    ).toString('base64url');
+    expect(decodeSharedPayload(crafted)).toEqual({
+      kind: 'ad', title: 'سيارة', price: null, city: '', extra: '', desc: '',
+    });
+  });
+
   it('defaults missing optional fields to empty strings', () => {
     const minimal = Buffer.from(JSON.stringify({ v: 1, k: 'store', t: 'متجر' })).toString('base64url');
     expect(decodeSharedPayload(minimal)).toEqual({

@@ -48,6 +48,37 @@ describe('customersService', () => {
     expect(customersRepository.findByPhone).toHaveBeenCalledWith('u1', '0591234567');
     expect(customersRepository.create).toHaveBeenCalledWith(expect.objectContaining({ phone: '0591234567' }));
   });
+
+  it('folds Arabic-Indic digits in phone input before lookup/create', async () => {
+    (customersRepository.findByPhone as jest.Mock).mockResolvedValue(null);
+    (customersRepository.create as jest.Mock).mockResolvedValue({ id: 'c1' });
+    await customersService.create('u1', { name: 'Ali', phone: '٠٥٩ ١٢٣-٤٥٦٧', tags: [] });
+    expect(customersRepository.findByPhone).toHaveBeenCalledWith('u1', '0591234567');
+    expect(customersRepository.create).toHaveBeenCalledWith(
+      expect.objectContaining({ phone: '0591234567' })
+    );
+  });
+
+  it('stores null instead of an empty string when the phone has no digits', async () => {
+    (customersRepository.create as jest.Mock).mockResolvedValue({ id: 'c1' });
+    await customersService.create('u1', { name: 'Ali', phone: 'لا يوجد', tags: [] });
+    expect(customersRepository.findByPhone).not.toHaveBeenCalled();
+    expect(customersRepository.create).toHaveBeenCalledWith(
+      expect.objectContaining({ phone: null })
+    );
+  });
+
+  it('folds Arabic-Indic digits in customer search queries', async () => {
+    (customersRepository.search as jest.Mock).mockResolvedValue([]);
+    await customersService.search('u1', '٠٥٩٩');
+    expect(customersRepository.search).toHaveBeenCalledWith('u1', '0599');
+  });
+
+  it('folds Arabic-Indic digits in the ledger list query', async () => {
+    (customersRepository.list as jest.Mock).mockResolvedValue({ items: [], meta: {} });
+    await customersService.list('u1', { q: '٠٥٩٩' });
+    expect(customersRepository.list).toHaveBeenCalledWith('u1', { q: '0599' });
+  });
   it('prevents duplicate phone numbers inside one seller ledger', async () => {
     (customersRepository.findByPhone as jest.Mock).mockResolvedValue({ id: 'existing' });
     await expect(customersService.create('u1', { name: 'Ali', phone: '0591234567', tags: [] })).rejects.toThrow(ConflictError);

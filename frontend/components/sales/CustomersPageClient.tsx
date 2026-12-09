@@ -1,6 +1,6 @@
 'use client';
 import { isValidBuyerPhone, BUYER_PHONE_ERROR } from '@/lib/buyerPhone';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Users, RefreshCw, Plus, Star, Ban, Repeat } from 'lucide-react';
 import { useCustomers, useCustomerOverview } from '@/hooks/queries/useCustomers';
 import { useCreateCustomer, useUpdateCustomer } from '@/hooks/mutations/useCustomerMutations';
@@ -11,15 +11,28 @@ import { LoadingGate } from '@/components/shared/feedback/LoadingGate';
 import { Skeleton } from '@/components/shared/ui/Skeleton';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/shared/ui/Dialog';
 import { formatMoney, formatShortDate } from '@/lib/formatters';
+import { toastMutationError } from '@/lib/mutationFeedback';
 import { useCustomerSaleDialog } from './useCustomerSaleDialog';
+
+/** Arabic-Indic / Persian digits -> ASCII so the phone check and the API accept them. */
+function toAsciiDigits(value: string): string {
+  return value
+    .replace(/[\u0660-\u0669]/g, (d) => String(d.charCodeAt(0) - 0x0660))
+    .replace(/[\u06F0-\u06F9]/g, (d) => String(d.charCodeAt(0) - 0x06f0));
+}
 
 export default function CustomersPage() {
   const [q, setQ] = useState('');
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState({ name: '', phone: '', email: '', address: '', note: '' });
-  const hasSearch = q.trim().length > 0;
+  const [debouncedQ, setDebouncedQ] = useState('');
+  useEffect(() => {
+    const timer = setTimeout(() => setDebouncedQ(toAsciiDigits(q).trim()), 300);
+    return () => clearTimeout(timer);
+  }, [q]);
+  const hasSearch = debouncedQ.length > 0;
   const overview = useCustomerOverview({ page: 1, limit: 50 });
-  const query = useCustomers({ page: 1, limit: 50, q: q.trim() || undefined }, hasSearch);
+  const query = useCustomers({ page: 1, limit: 50, q: debouncedQ || undefined }, hasSearch);
   const create = useCreateCustomer();
   const update = useUpdateCustomer();
   const { sellTo, repeatLast, busyId, dialog } = useCustomerSaleDialog();
@@ -30,9 +43,22 @@ export default function CustomersPage() {
   const refresh = () => hasSearch ? query.refetch() : overview.refetch();
   const save = async () => {
     if (!form.name.trim() || !isValidBuyerPhone(form.phone)) return;
-    await create.mutateAsync({ ...form, phone: form.phone || null, email: form.email || null, address: form.address || null, note: form.note || null });
+    try {
+      await create.mutateAsync({ ...form, phone: form.phone.trim() || null, email: form.email || null, address: form.address || null, note: form.note || null });
+    } catch (error) {
+      toastMutationError(error);
+      return;
+    }
     setForm({ name: '', phone: '', email: '', address: '', note: '' });
-    setOpen(false)
+    setOpen(false);
+  };
+  const toggle = async (id: string, payload: { isVip: boolean } | { isBlacklisted: boolean }) => {
+    if (update.isPending) return;
+    try {
+      await update.mutateAsync({ id, payload });
+    } catch (error) {
+      toastMutationError(error);
+    }
   };
   return <main dir="rtl" className="mx-auto w-full max-w-6xl space-y-6 px-4 py-6">
     <header className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -70,7 +96,7 @@ export default function CustomersPage() {
       </div>)}
     </div>}>
       {null}
-    </LoadingGate> : isError ? <div className="py-12 text-center text-destructive">تعذر تحميل العملاء.</div> : items.length === 0 ? <div className="rounded-xl border border-dashed p-12 text-center text-muted-foreground">{q.trim() ? "لا يوجد عملاء يطابقون بحثك." : "لا يوجد عملاء بعد."}</div> : <div className="grid gap-3 md:grid-cols-2">
+    </LoadingGate> : isError ? <div className="py-12 text-center text-destructive">تعذر تحميل العملاء.</div> : items.length === 0 ? <div className="rounded-xl border border-dashed p-12 text-center text-muted-foreground">{debouncedQ ? "لا يوجد عملاء يطابقون بحثك." : "لا يوجد عملاء بعد."}</div> : <div className="grid gap-3 md:grid-cols-2">
       {items.map(c => <article key={c.id} className="rounded-xl border bg-card p-4">
         <div className="flex items-start justify-between gap-3">
           <div>
@@ -113,10 +139,10 @@ export default function CustomersPage() {
           {c.purchaseCount > 0 ? <Button size="sm" variant="outline" disabled={c.isBlacklisted || busyId === c.id} onClick={() => void repeatLast(c)}>
             <Repeat className="ms-1 h-4 w-4" />كرّر آخر بيع
           </Button> : null}
-          <Button size="sm" variant="outline" onClick={() => void update.mutateAsync({ id: c.id, payload: { isVip: !c.isVip } })}>
+          <Button size="sm" variant="outline" disabled={update.isPending} onClick={() => void toggle(c.id, { isVip: !c.isVip })}>
             {c.isVip ? 'إزالة VIP' : 'تعيين VIP'}
           </Button>
-          <Button size="sm" variant="outline" onClick={() => void update.mutateAsync({ id: c.id, payload: { isBlacklisted: !c.isBlacklisted } })}>
+          <Button size="sm" variant="outline" disabled={update.isPending} onClick={() => void toggle(c.id, { isBlacklisted: !c.isBlacklisted })}>
             {c.isBlacklisted ? 'إلغاء الحظر' : 'حظر'}
           </Button>
         </div>
@@ -130,7 +156,7 @@ export default function CustomersPage() {
         </DialogHeader>
         <div className="space-y-3">
           <Input placeholder="الاسم *" value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} />
-          <Input dir="ltr" placeholder="الجوال" value={form.phone} aria-invalid={!isValidBuyerPhone(form.phone)} onChange={e => setForm({ ...form, phone: e.target.value })} />
+          <Input dir="ltr" placeholder="الجوال" value={form.phone} aria-invalid={!isValidBuyerPhone(form.phone)} onChange={e => setForm({ ...form, phone: toAsciiDigits(e.target.value) })} />
           {!isValidBuyerPhone(form.phone) && <p role="alert" className="text-xs text-destructive">{BUYER_PHONE_ERROR}</p>}
           <Input dir="ltr" placeholder="البريد" value={form.email} onChange={e => setForm({ ...form, email: e.target.value })} />
           <Input placeholder="العنوان" value={form.address} onChange={e => setForm({ ...form, address: e.target.value })} />

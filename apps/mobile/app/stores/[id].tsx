@@ -270,6 +270,7 @@ export default function StoreDetailScreen() {
     setProductsError(null);
     setReviewPage(1);
     setReviewPages(1);
+    setReviewsError(null);
     setReviewSent(false);
     setScore(5);
     setComment('');
@@ -301,6 +302,8 @@ export default function StoreDetailScreen() {
     if (tab === 'offers' || tab === 'collections' || tab === 'ads') void loadTab(tab);
   }, [tab, loadTab]);
   useEffect(() => () => { tabSequence.current += 1; }, []);
+  // أول رسم بعد فتح تبويب لم يُحمَّل بعد يظهر مؤشر التحميل بدل رسالة "لا توجد عناصر" لحظيًا.
+  const tabPending = tabLoading || (!tabError && (tab === 'offers' || tab === 'collections' || tab === 'ads') && !loadedTabsRef.current.has(tab));
   const isOwnStore = !!(user?.id && store?.sellerProfile?.userId === user.id);
   const onFollow = async () => {
     const token = getAccessToken();
@@ -316,7 +319,12 @@ export default function StoreDetailScreen() {
     setFollowLoading(true);
     try {
       const result = await toggleStoreFollow(id, token, csrfToken);
-      setFollowing(result.action === 'followed');
+      const nowFollowing = result.action === 'followed';
+      setFollowing(nowFollowing);
+      // الحفاظ على عدّاد المتابعين متسقًا مع الحالة الجديدة دون إعادة تحميل.
+      if (nowFollowing !== old) {
+        setStore((prev) => prev?._count ? { ...prev, _count: { ...prev._count, followers: Math.max(0, (prev._count.followers ?? 0) + (nowFollowing ? 1 : -1)) } } : prev);
+      }
     }
     catch (e) {
       setFollowing(old);
@@ -409,17 +417,17 @@ export default function StoreDetailScreen() {
    </View> : null}
    {tab === 'offers' ? <>
      <View style={s.section}><Text style={s.sectionTitle}>عروض المتجر</Text><Text style={s.muted}>{promotedProducts.length} عرضًا معروضًا</Text></View>
-     {tabLoading ? <Spinner color={colors.brand}/> : tabError ? <Notice>{tabError}</Notice> : promotedProducts.length === 0 ? <View style={s.state}><Text style={s.muted}>لا توجد عروض ترويجية نشطة حاليًا.</Text></View> : promotedProducts.map(item => <Pressable key={item.id} accessibilityRole="button" onPress={() => pushOnce(`/products/${encodeURIComponent(item.id)}`)} style={s.productCard}>{item.images?.[0] ? <AppImage variant="list" uri={item.images[0]} style={s.productImage}/> : <View style={s.productPlaceholder}><AppIcon name="product" size={26} color={colors.brandOnSoft} /></View>}<View style={s.productBody}><Text style={s.productTitle} numberOfLines={2}>{item.name}</Text><Text style={s.price}>{price(getProductPricing(item).currentPrice)}</Text>{getProductPricing(item).hasDiscount ? <Text style={s.oldPrice}>{price(getProductPricing(item).originalPrice)}</Text> : null}<Text style={s.muted}>عرض ترويجي</Text></View></Pressable>)}
+     {tabPending ? <Spinner color={colors.brand}/> : tabError ? <Notice>{tabError}</Notice> : promotedProducts.length === 0 ? <View style={s.state}><Text style={s.muted}>لا توجد عروض ترويجية نشطة حاليًا.</Text></View> : promotedProducts.map(item => <Pressable key={item.id} accessibilityRole="button" onPress={() => pushOnce(`/products/${encodeURIComponent(item.id)}`)} style={s.productCard}>{item.images?.[0] ? <AppImage variant="list" uri={item.images[0]} style={s.productImage}/> : <View style={s.productPlaceholder}><AppIcon name="product" size={26} color={colors.brandOnSoft} /></View>}<View style={s.productBody}><Text style={s.productTitle} numberOfLines={2}>{item.name}</Text><Text style={s.price}>{price(getProductPricing(item).currentPrice)}</Text>{getProductPricing(item).hasDiscount ? <Text style={s.oldPrice}>{price(getProductPricing(item).originalPrice)}</Text> : null}<Text style={s.muted}>عرض ترويجي</Text></View></Pressable>)}
      {tabError ? <Pressable accessibilityRole="button" onPress={() => void loadTab('offers', true)} style={s.secondary}><Text style={s.secondaryText}>إعادة المحاولة</Text></Pressable> : null}
    </> : null}
    {tab === 'collections' ? <>
      <View style={s.section}><Text style={s.sectionTitle}>مجموعات المنتجات</Text><Text style={s.muted}>{collections.length} مجموعة</Text></View>
-     {tabLoading ? <Spinner color={colors.brand}/> : tabError ? <Notice>{tabError}</Notice> : collections.length === 0 ? <View style={s.state}><Text style={s.muted}>لم ينشر المتجر مجموعات منتجات بعد.</Text></View> : collections.map(collection => <Pressable key={collection.id} accessibilityRole="button" onPress={() => pushOnce({ pathname: '/collections/[id]', params: { id: collection.id } })} style={s.productCard}>{collection.imageUrl ? <AppImage variant="list" uri={collection.imageUrl} style={s.productImage}/> : <View style={s.productPlaceholder}><AppIcon name="clipboard" size={26} color={colors.brandOnSoft} /></View>}<View style={s.productBody}><Text style={s.productTitle}>{collection.name}</Text><Text style={s.muted}>{collection.description || 'مجموعة منتجات'} · {collection._count?.products ?? 0} منتج</Text></View></Pressable>)}
+     {tabPending ? <Spinner color={colors.brand}/> : tabError ? <Notice>{tabError}</Notice> : collections.length === 0 ? <View style={s.state}><Text style={s.muted}>لم ينشر المتجر مجموعات منتجات بعد.</Text></View> : collections.map(collection => <Pressable key={collection.id} accessibilityRole="button" onPress={() => pushOnce({ pathname: '/collections/[id]', params: { id: collection.id } })} style={s.productCard}>{collection.imageUrl ? <AppImage variant="list" uri={collection.imageUrl} style={s.productImage}/> : <View style={s.productPlaceholder}><AppIcon name="clipboard" size={26} color={colors.brandOnSoft} /></View>}<View style={s.productBody}><Text style={s.productTitle}>{collection.name}</Text><Text style={s.muted}>{collection.description || 'مجموعة منتجات'} · {collection._count?.products ?? 0} منتج</Text></View></Pressable>)}
      {tabError ? <Pressable accessibilityRole="button" onPress={() => void loadTab('collections', true)} style={s.secondary}><Text style={s.secondaryText}>إعادة المحاولة</Text></Pressable> : null}
    </> : null}
    {tab === 'ads' ? <>
      <View style={s.section}><Text style={s.sectionTitle}>إعلانات المتجر</Text><Text style={s.muted}>{storeAds.length} إعلانًا معروضًا</Text></View>
-     {tabLoading ? <Spinner color={colors.brand}/> : tabError ? <Notice>{tabError}</Notice> : storeAds.length === 0 ? <View style={s.state}><Text style={s.muted}>لا توجد إعلانات منشورة لهذا المتجر حاليًا.</Text></View> : storeAds.map(ad => <Pressable key={ad.id} accessibilityRole="button" onPress={() => pushOnce({ pathname: '/ads/[id]', params: { id: ad.id } })} style={s.productCard}>{ad.images?.[0] ? <AppImage variant="list" uri={ad.images[0]} style={s.productImage}/> : <View style={s.productPlaceholder}><AppIcon name="ads" size={26} color={colors.brandOnSoft} /></View>}<View style={s.productBody}><Text style={s.productTitle} numberOfLines={2}>{ad.title}</Text><Text style={s.price}>{price(ad.price)}</Text><Text style={s.muted}>{ad.city || ''}</Text></View></Pressable>)}
+     {tabPending ? <Spinner color={colors.brand}/> : tabError ? <Notice>{tabError}</Notice> : storeAds.length === 0 ? <View style={s.state}><Text style={s.muted}>لا توجد إعلانات منشورة لهذا المتجر حاليًا.</Text></View> : storeAds.map(ad => <Pressable key={ad.id} accessibilityRole="button" onPress={() => pushOnce({ pathname: '/ads/[id]', params: { id: ad.id } })} style={s.productCard}>{ad.images?.[0] ? <AppImage variant="list" uri={ad.images[0]} style={s.productImage}/> : <View style={s.productPlaceholder}><AppIcon name="ads" size={26} color={colors.brandOnSoft} /></View>}<View style={s.productBody}><Text style={s.productTitle} numberOfLines={2}>{ad.title}</Text><Text style={s.price}>{price(ad.price)}</Text><Text style={s.muted}>{ad.city || ''}</Text></View></Pressable>)}
      {tabError ? <Pressable accessibilityRole="button" onPress={() => void loadTab('ads', true)} style={s.secondary}><Text style={s.secondaryText}>إعادة المحاولة</Text></Pressable> : null}
    </> : null}
    {tab === 'reviews' ? <><View style={s.section}><Text style={s.sectionTitle}>تقييمات المشترين</Text><Text style={s.muted}>{reviews.length} تقييم معروض</Text></View>{reviewsError && reviews.length === 0 ? <><Notice>{reviewsError}</Notice><Pressable accessibilityRole="button" onPress={() => void loadReviews(1)} style={s.secondary}><Text style={s.secondaryText}>إعادة المحاولة</Text></Pressable></> : reviews.length === 0 && !reviewsLoading ? <View style={s.state}><Text style={s.muted}>لا توجد تقييمات لهذا المتجر حتى الآن.</Text></View> : reviews.map(review => <View key={review.id} style={s.reviewCard}><View style={s.reviewHeader}><Text style={s.reviewName}>{review.rater?.name || 'مستخدم'}</Text><RatingStars score={review.score} size={15} /></View>{review.comment ? <Text style={s.aboutText}>{review.comment}</Text> : <Text style={s.muted}>لم يضف تعليقًا.</Text>}<Text style={s.date}>{dateLabel(review.createdAt)}</Text></View>)}{reviewsError && reviews.length > 0 ? <><Notice>{reviewsError}</Notice><Pressable accessibilityRole="button" onPress={() => void loadReviews(reviewPage + 1, true)} style={s.secondary}><Text style={s.secondaryText}>إعادة المحاولة</Text></Pressable></> : reviewsLoading ? <Spinner color={colors.brand}/> : reviewPage < reviewPages ? <Pressable accessibilityRole="button" onPress={() => void loadReviews(reviewPage + 1, true)} style={s.secondary}><Text style={s.secondaryText}>تحميل تقييمات إضافية</Text></Pressable> : null}

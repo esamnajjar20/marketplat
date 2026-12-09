@@ -326,6 +326,16 @@ describe('marketplaceOrdersService.updateStatus', () => {
     expect(data.cancelledAt).toBeInstanceOf(Date);
   });
 
+  it('only the store can write the seller note; a buyer cancelling cannot', async () => {
+    const buyerTx = updateTx(orderRow());
+    await runUpdate(buyerTx, 'b1', 'CANCELLED', 'injected');
+    expect((buyerTx.marketplaceOrder.update as jest.Mock).mock.calls[0][0].data).not.toHaveProperty('sellerNote');
+
+    const sellerTx = updateTx(orderRow());
+    await runUpdate(sellerTx, 's1', 'CANCELLED', 'out of stock');
+    expect((sellerTx.marketplaceOrder.update as jest.Mock).mock.calls[0][0].data.sellerNote).toBe('out of stock');
+  });
+
   it('restoring stock does not resurrect an archived product\'s availability', async () => {
     const tx = updateTx(orderRow());
     (tx.product.findUnique as jest.Mock).mockResolvedValue({ stockQuantity: 8, status: 'ARCHIVED' });

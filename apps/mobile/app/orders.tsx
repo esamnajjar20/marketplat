@@ -119,12 +119,12 @@ export default function MyOrdersScreen() {
           const totalQty = order.items.reduce((sum, item) => sum + item.quantity, 0);
           return (
             <SectionCard
-              accessibilityLabel={`تفاصيل الطلب ${order.id.slice(-8)}، ${status.label}، الإجمالي ${formatMoney(order.total)}، ${first?.productName || 'طلب منتجات'}، ${quantityLabel(totalQty)}`}
+              accessibilityLabel={`تفاصيل الطلب ${order.id.slice(-8)}، ${status.label}، الإجمالي ${formatMoney(order.total, order.currency)}، ${first?.productName || 'طلب منتجات'}، ${quantityLabel(totalQty)}`}
               onPress={() => pushOnce(`/orders/${encodeURIComponent(order.id)}`)}
             >
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: spacing.sm }}>
                 <View style={{ gap: spacing.xxs }}>
-                  <Text style={{ ...typography.title, color: colors.brand }}>{formatMoney(order.total)}</Text>
+                  <Text style={{ ...typography.title, color: colors.brand }}>{formatMoney(order.total, order.currency)}</Text>
                   <Text style={{ fontSize: fontSizes[11], color: colors.muted }}>طلب #{order.id.slice(-8)}</Text>
                 </View>
                 <Badge label={status.label} tone={status.tone} />

@@ -230,7 +230,8 @@ export default function HomeCommunitySections() {
         )}
       </View>
 
-      {stores.length > 4 || visibleStories.length > 0 ? (
+      {/* زر التوسيع يكشف متاجر إضافية فقط؛ عرضه بلا متاجر مخفية (قصص فقط) كان يبدو بلا أثر. */}
+      {stores.length > 4 ? (
         <Pressable
           accessibilityRole="button"
           accessibilityState={{ expanded: communityExpanded }}

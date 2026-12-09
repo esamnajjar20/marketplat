@@ -4,6 +4,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { savedSearchesApi } from '@/api/savedSearches.api';
 import { queryKeys } from '@/lib/queryKeys';
 import { parseApiError } from '@/lib/errorParser';
+import { getHttpStatus } from '@/lib/authRestoreError';
 import { toast } from 'sonner';
 import type { CreateSavedSearchInput } from '@/types/savedSearch.types';
 
@@ -37,7 +38,16 @@ export function useDeleteSavedSearch() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: (id: string) => savedSearchesApi.delete(id),
+    // A 404 means the search is already gone (deleted on another device or by a double tap):
+    // that is the outcome the user asked for, so it is a success, not an error.
+    mutationFn: async (id: string) => {
+      try {
+        return await savedSearchesApi.delete(id);
+      } catch (err) {
+        if (getHttpStatus(err) === 404) return undefined;
+        throw err;
+      }
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: queryKeys.savedSearches.all() });
       toast.success('تم حذف البحث المحفوظ');

@@ -84,6 +84,13 @@ describe('AdminProductsTable', () => {
     expect(screen.getByTestId('filter-bar')).toBeInTheDocument();
   });
 
+  it('renders the status badge in Arabic, not the raw enum', () => {
+    mockTable({ rows: [{ id: 'p2', name: 'منتج موقوف', price: '100', status: 'PAUSED', createdAt: '2026-01-01T00:00:00.000Z', store: { name: 'متجر' } }] });
+    render(<AdminProductsTable />);
+    expect(screen.getAllByText('متوقف مؤقتًا').length).toBeGreaterThan(0);
+    expect(screen.queryByText('PAUSED')).toBeNull();
+  });
+
   it('pauses an active product', async () => {
     const user = setupUser();
     render(<AdminProductsTable />);

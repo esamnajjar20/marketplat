@@ -13,6 +13,7 @@ import { useAuthSession, useAuthUser } from '@/features/auth/AuthContext';
 import { ApiError } from '@/api/client';
 import { createMobileOperationId } from '@/lib/operation-id';
 import { normalizeNumericInput } from '@/lib/normalize-numeric-input';
+import { forgetUploadedImages } from '@/features/media/upload-once';
 import { createMarketplaceRequest, fetchRequestCategories, uploadRequestImages, type RequestImageUpload } from '@/features/requests/requests.api';
 import { enqueueMarketplaceRequest } from '@/storage/outbox-manager';
 import { persistSelectedAdImage } from '@/storage/persist-ad-image';
@@ -30,10 +31,13 @@ export default function RequestCreateScreen() {
   const { accessToken, csrfToken } = useAuthSession();
   const operationIdRef = useRef(createMobileOperationId('mobile-request'));
   const restoredRef = useRef(false);
+  const submittingRef = useRef(false);
   const [type, setType] = useState<Kind>('SERVICE');
   const [categories, setCategories] = useState<{ id: string; name: string }[]>([]);
   const [categoryId, setCategoryId] = useState('');
   const [catLoading, setCatLoading] = useState(true);
+  const [catError, setCatError] = useState('');
+  const [catReloadKey, setCatReloadKey] = useState(0);
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [city, setCity] = useState('');
@@ -49,13 +53,14 @@ export default function RequestCreateScreen() {
   useEffect(() => {
     let active = true;
     setCatLoading(true);
+    setCatError('');
     setCategories([]);
     void fetchRequestCategories(type).then(items => {
       if (active) { setCategories(items); setCategoryId(current => (items.some(item => item.id === current) ? current : items[0]?.id || '')); }
-    }).catch(e => { if (active) setError(e instanceof Error ? e.message : 'تعذر تحميل التصنيفات.'); })
+    }).catch(e => { if (active) setCatError(e instanceof Error ? e.message : 'تعذر تحميل التصنيفات.'); })
       .finally(() => { if (active) setCatLoading(false); });
     return () => { active = false; };
-  }, [type]);
+  }, [type, catReloadKey]);
 
   useEffect(() => {
     if (!user?.id || restoredRef.current) { if (!user?.id) setFormReady(true); return; }
@@ -98,6 +103,10 @@ export default function RequestCreateScreen() {
     finally { setPickingImages(false); }
   };
 
+  const resetForm = () => {
+    setTitle(''); setDescription(''); setCity(''); setMin(''); setMax(''); setExpiresInDays('7'); setImages([]); setError('');
+  };
+
   const submit = async () => {
     if (!accessToken) { pushOnce('/login'); return; }
     if (!user?.emailVerified) { setError('يجب تأكيد البريد الإلكتروني قبل إنشاء طلب.'); return; }
@@ -108,41 +117,75 @@ export default function RequestCreateScreen() {
     const expiry = Number(normalizeNumericInput(expiresInDays));
     if ((a !== undefined && (!Number.isFinite(a) || a < 0)) || (b !== undefined && (!Number.isFinite(b) || b <= 0)) || (a !== undefined && b !== undefined && a > b)) { setError('تحقق من نطاق الميزانية.'); return; }
     if (!Number.isInteger(expiry) || expiry < 1 || expiry > 60) { setError('مدة صلاحية الطلب يجب أن تكون بين يوم و60 يومًا.'); return; }
+    // نستحوذ على قفل الإرسال قبل أول await حتى لا تبدأ نقرة مزدوجة سريعة عمليتين.
+    if (submittingRef.current) return;
+    submittingRef.current = true;
     setBusy(true); setError('');
     const payload = { type, categoryId, title: title.trim(), description: description.trim(), city: city.trim() || undefined, budgetMin: a, budgetMax: b, expiresInDays: expiry };
+    // يحفظ الطلب في صندوق الصادر بنفس المعرّف ثم يجدّد المعرّف وينظّف النموذج،
+    // حتى لا يُعاد استخدام معرّف العملية نفسه لطلب مختلف لاحقًا.
+    const queueForSync = async (): Promise<boolean> => {
+      if (!user?.id) { setError('تعذر تحديد الحساب لحفظ الطلب دون اتصال.'); return false; }
+      await enqueueMarketplaceRequest(String(user.id), operationIdRef.current, { ...payload, ...(images.length ? { images: images.map(({ uri, fileName, mimeType }) => ({ uri, fileName, mimeType })) } : {}) });
+      await clearEntityFormDraft(String(user.id), 'request-form', 'new').catch(() => undefined);
+      operationIdRef.current = createMobileOperationId('mobile-request');
+      resetForm();
+      return true;
+    };
     try {
       const network = await NetInfo.fetch();
       const online = network.isConnected === true && network.isInternetReachable !== false;
       if (!online) {
-        await enqueueMarketplaceRequest(String(user.id), operationIdRef.current, { ...payload, images: images.map(({ uri, fileName, mimeType }) => ({ uri, fileName, mimeType })) });
-        await clearEntityFormDraft(String(user.id), 'request-form', 'new').catch(() => undefined);
-        showToast('حُفظ الطلب للمزامنة', 'لم يُنشر الطلب على الخادم بعد. سيُرسل عند عودة الاتصال وتوفر جلسة الدخول بالحساب نفسه.', 'info', { label: 'عرض العمليات', onPress: () => router.replace('/offline-queue') });
+        if (await queueForSync()) {
+          showToast('حُفظ الطلب للمزامنة', 'لم يُنشر الطلب على الخادم بعد. سيُرسل عند عودة الاتصال وتوفر جلسة الدخول بالحساب نفسه.', 'info', { label: 'عرض العمليات', onPress: () => router.replace('/offline-queue') });
+        }
         return;
       }
       let directImagePublicIds: string[] = [];
-      if (images.length) directImagePublicIds = await uploadRequestImages(images, accessToken, csrfToken);
+      if (images.length) {
+        try {
+          directImagePublicIds = await uploadRequestImages(images, accessToken, csrfToken, undefined, operationIdRef.current);
+        } catch (uploadError) {
+          // فشل الشبكة أثناء رفع الصور يُعامل مثل فشل الإنشاء: حفظ للمزامنة بدل ضياع الطلب.
+          if (uploadError instanceof ApiError && uploadError.status == null) {
+            if (await queueForSync()) {
+              showToast('حُفظ الطلب للمزامنة', 'انقطع الاتصال أثناء رفع الصور. حُفظ الطلب على الجهاز وسيُرسل عند عودة الاتصال.', 'warning', { label: 'عرض العمليات', onPress: () => router.replace('/offline-queue') });
+            }
+            return;
+          }
+          throw uploadError;
+        }
+      }
       try {
         const item = await createMarketplaceRequest({ ...payload, ...(directImagePublicIds.length ? { directImagePublicIds } : {}) }, accessToken, csrfToken, operationIdRef.current);
+        forgetUploadedImages(`requests:${operationIdRef.current}`);
         await clearEntityFormDraft(String(user.id), 'request-form', 'new').catch(() => undefined);
         router.replace({ pathname: '/requests/[id]', params: { id: item.id } });
       } catch (e) {
-        if (e instanceof ApiError && e.status == null && user?.id) {
-          await enqueueMarketplaceRequest(String(user.id), operationIdRef.current, { ...payload, ...(images.length ? { images: images.map(({ uri, fileName, mimeType }) => ({ uri, fileName, mimeType })) } : {}) });
-          await clearEntityFormDraft(String(user.id), 'request-form', 'new').catch(() => undefined);
-          showToast('حُفظ الطلب للمزامنة', 'انقطع الاتصال قبل تأكيد الخادم. حُفظت العملية بالمعرّف نفسه لتجنب التكرار.', 'warning', { label: 'عرض العمليات', onPress: () => router.replace('/offline-queue') });
+        if (e instanceof ApiError && e.status == null) {
+          if (await queueForSync()) {
+            showToast('حُفظ الطلب للمزامنة', 'انقطع الاتصال قبل تأكيد الخادم. حُفظت العملية بالمعرّف نفسه لتجنب التكرار.', 'warning', { label: 'عرض العمليات', onPress: () => router.replace('/offline-queue') });
+          }
         } else {
-          if (e instanceof ApiError && e.status != null) operationIdRef.current = createMobileOperationId('mobile-request');
+          if (e instanceof ApiError && e.status != null && e.status < 500 && e.status !== 408 && e.status !== 429) {
+            forgetUploadedImages(`requests:${operationIdRef.current}`);
+            operationIdRef.current = createMobileOperationId('mobile-request');
+          }
           throw e;
         }
       }
     } catch (e) { setError(e instanceof Error ? e.message : 'تعذر إنشاء الطلب.'); }
-    finally { setBusy(false); }
+    finally { submittingRef.current = false; setBusy(false); }
   };
 
   return <PageShell title="إنشاء طلب">
     <View style={{ flexDirection: 'row', gap: spacing.sm }}>{([['SERVICE', 'خدمة'], ['PRODUCT', 'منتج'], ['RENTAL', 'تأجير']] as [Kind, string][]).map(([value, label]) => <Chip key={value} label={label} selected={type === value} onPress={() => { setType(value); setCategoryId(''); }} />)}</View>
     <Text tone="ink" strong>التصنيف</Text><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>{categories.map(category => <Chip key={category.id} label={category.name} selected={categoryId === category.id} onPress={() => setCategoryId(category.id)} />)}</View>
-    {!catLoading && categories.length === 0 ? <Notice tone="muted">لا توجد تصنيفات متاحة لهذا النوع أو تعذر تحميلها.</Notice> : null}
+    {catError ? <View style={{ gap: spacing.sm }}>
+      <Notice tone="warning">{catError}</Notice>
+      <PrimaryButton label="إعادة تحميل التصنيفات" variant="secondary" busy={catLoading} onPress={() => setCatReloadKey(key => key + 1)} />
+    </View> : null}
+    {!catLoading && !catError && categories.length === 0 ? <Notice tone="muted">لا توجد تصنيفات متاحة لهذا النوع.</Notice> : null}
     <Field label="عنوان الطلب" value={title} onChangeText={setTitle} placeholder="مثال: أحتاج إلى إصلاح مكيف" maxLength={150} />
     <Field label="وصف الطلب" value={description} onChangeText={setDescription} multiline maxLength={1000} placeholder="اشرح المطلوب والمواصفات والموعد المتوقع…" />
     <Field label="المدينة (اختياري)" value={city} onChangeText={setCity} placeholder="المدينة" maxLength={100} />

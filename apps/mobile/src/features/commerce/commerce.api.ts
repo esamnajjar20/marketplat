@@ -4,6 +4,7 @@ import { buildFilterParams } from '../../../../../shared/filters';
 import { cacheOfflineCreationReferenceData, readOfflineCreationReferenceData } from '@/storage/entity-create-outbox';
 import { ApiError, apiRequest } from '@/api/client';
 import { uploadMobileImagesDirect } from '../media/direct-upload.api';
+import { dropUploadedImagesOnIntentError, forgetUploadedImages, uploadImagesOnce } from '../media/upload-once';
 import { deletePublicCacheEntriesByPrefix, deletePublicCacheEntry } from '@/storage/public-cache';
 import { otherLast } from '@/lib/other-last';
 
@@ -149,12 +150,20 @@ export type ProductWriteInput = {
 };
 export async function createProduct(input: ProductWriteInput, token: string, csrfToken?: string | null, offlineOperationId?: string, images: Array<{uri:string;fileName:string;mimeType:string;fileSize?:number|null}> = [], storeId?: string) {
   const scopedInput = { ...input, ...(storeId ? { storeId } : {}) };
-  const directImagePublicIds = await uploadMobileImagesDirect(images, 'products', token, csrfToken);
+  const uploadKey = offlineOperationId ? `products:${offlineOperationId}` : undefined;
+  const directImagePublicIds = await uploadImagesOnce(uploadKey, images, () => uploadMobileImagesDirect(images, 'products', token, csrfToken));
   const headers = { ...(csrfToken ? { 'X-CSRF-Token': csrfToken } : {}), ...(offlineOperationId ? { 'X-Offline-Op-Id': offlineOperationId } : {}) };
-  const response = await apiRequest<Envelope<ProductSummary>>('/api/v1/products', {
-    method: 'POST', token, headers,
-    body: JSON.stringify({ ...scopedInput, directImagePublicIds }),
-  });
+  let response: Envelope<ProductSummary>;
+  try {
+    response = await apiRequest<Envelope<ProductSummary>>('/api/v1/products', {
+      method: 'POST', token, headers,
+      body: JSON.stringify({ ...scopedInput, directImagePublicIds }),
+    });
+  } catch (error) {
+    dropUploadedImagesOnIntentError(uploadKey, error);
+    throw error;
+  }
+  forgetUploadedImages(uploadKey);
   const created = dataOf(response, 'تعذر إنشاء المنتج.');
   await invalidateProductCaches(created.id);
   return created;

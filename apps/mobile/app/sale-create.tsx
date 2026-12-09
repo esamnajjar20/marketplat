@@ -95,6 +95,7 @@ export default function SaleCreateScreen() {
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const submittingRef = useRef(false);
   const operationIdRef = useRef(createMobileOperationId('sale-create'));
   const presetCustomerId = Array.isArray(params.customerId) ? params.customerId[0] : params.customerId;
   const presetCustomerName = Array.isArray(params.customerName) ? params.customerName[0] : params.customerName;
@@ -268,6 +269,9 @@ export default function SaleCreateScreen() {
       ...paymentFields, ...(installments ? { installments } : {}),
       ...(note.trim() ? { note: note.trim() } : {}), soldAt: new Date().toISOString(),
     };
+    // نستحوذ على قفل الإرسال قبل أول await حتى لا تُسجّل نقرة مزدوجة بنفس الإطار عمليتين.
+    if (submittingRef.current) return;
+    submittingRef.current = true;
     setBusy(true); setError('');
     try {
       const net = await NetInfo.fetch(); const operationId = operationIdRef.current;
@@ -296,7 +300,7 @@ export default function SaleCreateScreen() {
         }
       }
     } catch (e) { setError(e instanceof Error ? e.message : 'تعذر تسجيل البيع.'); }
-    finally { setBusy(false); }
+    finally { submittingRef.current = false; setBusy(false); }
   };
 
   const chip = (label: string, selected: boolean, onPress: () => void, key: string) => <Chip key={key} label={label} selected={selected} onPress={onPress} />;
