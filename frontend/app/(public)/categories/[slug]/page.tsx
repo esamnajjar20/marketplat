@@ -8,7 +8,7 @@ import { getQueryClient }   from '@/lib/queryClient';
 import { fetchPublicBrowsePage, prefetchCategories } from '@/lib/prefetch';
 import { buildCategoryMetadata } from '@/lib/seo';
 import { LoadingSpinner }   from '@/components/shared/feedback/LoadingSpinner';
-import { fetchServerApi } from '@/lib/server/serverApiFetch';
+import { fetchServerApi, ServerApiHttpError } from '@/lib/server/serverApiFetch';
 import { queryKeys } from '@/lib/queryKeys';
 import { SSR_BROWSE_PAGE_SIZE, getBrowseNumber, getBrowseParam } from '@/lib/browseSearchParams';
 import type { AdListItem } from '@/types/ad.types';
@@ -76,7 +76,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     const category = res.data.data;
     if (!category) return { title: 'القسم غير موجود' };
     return buildCategoryMetadata({ slug, name: category.nameAr });
-  } catch {
+  } catch (error) {
+    if (error instanceof ServerApiHttpError && error.statusCode === 404) return { title: 'القسم غير موجود' };
     return { title: 'الفئات' };
   }
 }
@@ -89,14 +90,19 @@ export default async function CategoryPage({ params, searchParams }: Props) {
 
   let category: Category | null = null;
   let categoryResolved = false;
+  let categoryMissing = false;
   try {
     const response = await getCachedCategory(slug);
     category = response.data.data ?? null;
     categoryResolved = true;
     if (category) qc.setQueryData(queryKeys.categories.slug(slug), category);
-  } catch {
-    // CategoryHero and SearchResults retain their client retry/offline paths.
+  } catch (error) {
+    // The API answers an unknown slug with HTTP 404 (CATEGORY_NOT_FOUND): that
+    // is a confirmed miss, not a soft failure. Other errors (timeout, 5xx)
+    // keep the client retry/offline paths of CategoryHero and SearchResults.
+    if (error instanceof ServerApiHttpError && error.statusCode === 404) categoryMissing = true;
   }
+  if (categoryMissing) notFound();
 
   // The API answered successfully but has no such category: render the (public)
   // group 404 (noindex) instead of an empty 200 page. Failures stay soft above.

@@ -460,3 +460,17 @@ describe('middleware — app_session_hint mirror', () => {
     expect(mirror?.maxAge).toBe(0);
   });
 });
+
+describe('middleware: malformed percent-encoding', () => {
+  it('answers 400 instead of letting dynamic routes 500', () => {
+    const req = new NextRequest(new URL('http://localhost/categories/%E0%A4%A'));
+    const res = middleware(req);
+    expect(res.status).toBe(400);
+  });
+
+  it('still passes a valid encoded Arabic slug', () => {
+    const req = new NextRequest(new URL(`http://localhost/categories/${encodeURIComponent('إلكترونيات')}`));
+    const res = middleware(req);
+    expect(res.status).toBe(200);
+  });
+});

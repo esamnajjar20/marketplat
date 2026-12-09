@@ -402,6 +402,15 @@ export function middleware(request: NextRequest) {
     return NextResponse.next();
   }
 
+  // QA-W1: a malformed percent-escape (e.g. /categories/%E0%A4%A) makes
+  // dynamic-segment routes throw inside Next and answer 500. Reject it here
+  // as a plain 400 before any route code runs.
+  try {
+    decodeURIComponent(pathname);
+  } catch {
+    return new NextResponse('Bad Request', { status: 400 });
+  }
+
   const debugConsoleEnabled = request.cookies.get('mp_debug_console')?.value === '1';
   const tokenCookie = request.cookies.get('app_access_token')?.value ?? null;
   const decoded     = tokenCookie ? decodeToken(tokenCookie) : null;
