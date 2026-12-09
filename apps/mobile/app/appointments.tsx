@@ -1,5 +1,5 @@
 import { AppText as Text } from '@/components/ui/AppText';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { BrandRefreshControl } from '@/components/ui/BrandRefreshControl';
 import { ListEmpty, ListStaleError, PaginatedFooter, LoadingState, Notice, PageShell, PrimaryButton, SectionCard } from '@/components/ui';
@@ -27,6 +27,9 @@ export default function AppointmentsScreen() {
   const { getAccessToken } = useAuthActions();
   const [providerId, setProviderId] = useState<string | null>(null);
   const [providerLoading, setProviderLoading] = useState(true);
+  // لا تُعرض البطاقات قبل أول رد عن دور المزود، كي لا تظهر بطاقة مزود بدور عميل ثم تتبدل.
+  const [providerResolved, setProviderResolved] = useState(false);
+  const busyRef = useRef(false);
   const [providerError, setProviderError] = useState('');
   const [providerRetry, setProviderRetry] = useState(0);
   const [busyId, setBusyId] = useState('');
@@ -48,7 +51,7 @@ export default function AppointmentsScreen() {
   useEffect(() => {
     if (isRestoring) return;
     const token = getAccessToken();
-    if (!token) { setProviderId(null); setProviderError('انتهت جلسة الدخول.'); setProviderLoading(false); return; }
+    if (!token) { setProviderId(null); setProviderError('انتهت جلسة الدخول.'); setProviderLoading(false); setProviderResolved(true); return; }
     let active = true;
     setProviderLoading(true);
     setProviderError('');
@@ -63,24 +66,28 @@ export default function AppointmentsScreen() {
           }
         }
       })
-      .finally(() => { if (active) setProviderLoading(false); });
+      .finally(() => { if (active) { setProviderLoading(false); setProviderResolved(true); } });
     return () => { active = false; };
   }, [accessToken, getAccessToken, isRestoring, user?.id, providerRetry]);
 
   const update = (item: AppointmentRow, status: 'COMPLETED' | 'CANCELLED' | 'NO_SHOW') => {
+    if (busyRef.current) return;
     const token = getAccessToken();
     if (!token) { router.push('/login'); return; }
     confirmAlert('تحديث الموعد', `هل تريد تغيير الحالة إلى «${domainLabel('appointment', status)}»؟`, [
       { text: 'تراجع', style: 'cancel' },
       { text: 'تأكيد', onPress: () => {
+        if (busyRef.current) return;
         const currentToken = getAccessToken();
         if (!currentToken) { router.push('/login'); return; }
+        busyRef.current = true;
         setBusyId(item.id);
         setActionError('');
         void updateAppointmentStatus(item.id, status, currentToken, csrfToken)
-          .then(async () => { await list.refresh(); })
+          // تحديث محلي للعنصر: لا نعيد الصفحة الأولى ولا نفقد الصفحات المحملة، ولا يبقى زر قديم إن فشل تحديث القائمة.
+          .then(() => { list.updateItems((current) => current.map((row) => (row.id === item.id ? { ...row, status } : row))); })
           .catch((e) => setActionError(e instanceof Error ? e.message : 'تعذر تحديث الموعد.'))
-          .finally(() => setBusyId(''));
+          .finally(() => { busyRef.current = false; setBusyId(''); });
       } },
     ]);
   };
@@ -88,7 +95,8 @@ export default function AppointmentsScreen() {
   const formatted = (value: string) => formatDate(value, 'dateTime');
   const relative = (value: string) => formatRelativeTime(value);
   const needsLogin = !isRestoring && (!accessToken || !user);
-  const showInitialState = isRestoring || list.loading || needsLogin || (!!list.error && list.items.length === 0);
+  const waitingRole = !needsLogin && !providerResolved;
+  const showInitialState = isRestoring || list.loading || needsLogin || waitingRole || (!!list.error && list.items.length === 0);
 
   const renderAppointment = ({ item }: { item: AppointmentRow }) => {
     const isCustomer = item.request?.customerId === user?.id;
@@ -101,7 +109,7 @@ export default function AppointmentsScreen() {
         <Text tone="ink">البداية: {formatted(item.scheduledStart)} ({relative(item.scheduledStart)})</Text>
         <Text tone="ink">النهاية: {formatted(item.scheduledEnd)}</Text>
         {isProvider && item.request?.customer?.name ? <Text tone="muted">مع العميل: {item.request.customer.name}</Text> : undefined}
-        {!isProvider && item.provider?.businessName ? <Text tone="muted">مقدّم الخدمة: {item.provider.businessName}</Text> : undefined}
+        {!isProvider && (isCustomer || !providerError) && item.provider?.businessName ? <Text tone="muted">مقدّم الخدمة: {item.provider.businessName}</Text> : undefined}
         {item.notes ? <Text tone="muted">{item.notes}</Text> : undefined}
         {scheduled && (isCustomer || isProvider) ? (
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
@@ -133,7 +141,7 @@ export default function AppointmentsScreen() {
             {actionError ? <Notice>{actionError}</Notice> : undefined}
           </View>
         )}
-        ListEmptyComponent={isRestoring ? <LoadingState message="جارٍ استعادة الجلسة…" /> : needsLogin ? undefined : <ListEmpty list={list} loadingMessage="جاري تحميل المواعيد…" errorTitle="تعذر تحميل المواعيد" emptyTitle="لا توجد مواعيد حاليًا" emptyDescription="بعد قبول طلب خدمة، يمكنك ترتيب موعد من تفاصيل الطلب." />}
+        ListEmptyComponent={isRestoring ? <LoadingState message="جارٍ استعادة الجلسة…" /> : needsLogin ? undefined : waitingRole ? <LoadingState message="جارٍ التحقق من صلاحيات الحساب…" /> : <ListEmpty list={list} loadingMessage="جاري تحميل المواعيد…" errorTitle="تعذر تحميل المواعيد" emptyTitle="لا توجد مواعيد حاليًا" emptyDescription="بعد قبول طلب خدمة، يمكنك ترتيب موعد من تفاصيل الطلب." />}
         renderItem={renderAppointment}
         onEndReached={() => void list.loadMoreAuto()}
         onEndReachedThreshold={0.4}
