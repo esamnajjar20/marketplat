@@ -38,6 +38,11 @@ import { ActionSheet } from '@/components/ActionSheet';
 
 import { type ScreenMessage, DEFAULT_QUICK_REPLIES, mergeFetchedMessages, replaceOptimisticMessage, createThemeStyles } from '@/features/messaging/conversation-screen-parts';
 
+const tolerateWebStorageFailure = (error: unknown): never[] => {
+  if (Platform.OS === 'web') return [];
+  throw error;
+};
+
 export default function ConversationScreen() {
   const { colors } = useAppTheme();
   const styles = useMemo(() => createThemeStyles(colors), [colors]);
@@ -90,9 +95,12 @@ export default function ConversationScreen() {
     try {
       // Render the last visited history before waiting for a network round trip.
       // The cache is private and account-scoped; it is never used as authorization.
+      // On web the encrypted DB is unavailable by design, so a local read failure must not
+      // abort the network load. On native a local failure still surfaces (queued messages
+      // must not silently disappear from view).
       const [cached, queued] = await Promise.all([
-        user?.id ? readCachedChatMessages(user.id, id) : Promise.resolve([]),
-        user?.id ? listChatMessagesForConversation(user.id, id) : Promise.resolve([]),
+        user?.id ? readCachedChatMessages(user.id, id).catch(tolerateWebStorageFailure) : Promise.resolve([]),
+        user?.id ? listChatMessagesForConversation(user.id, id).catch(tolerateWebStorageFailure) : Promise.resolve([]),
       ]);
       if (sequence !== loadSequence.current) return;
       const queuedMessages: ScreenMessage[] = queued.map((item) => ({ id: `pending-${item.operationId}`, conversationId: item.conversationId, senderId: item.ownerId, body: item.body, replyToMessageId: item.replyToMessageId, createdAt: new Date(item.createdAt).toISOString(), outboxAttempts: item.attempts, outboxLastError: item.lastError }));
