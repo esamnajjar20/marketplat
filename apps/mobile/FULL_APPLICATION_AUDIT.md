@@ -860,3 +860,9 @@ BLOCKED on web: MediaGallery images, offline view path, invoice share, token ref
 - Web result per agent 3: /my-services before ends on /services/svc-1, after stays on /my-services with one DELETE. No break on /my-ads, /blocked-users, /sessions, /orders/[id] (one write, no navigation); cancel works, reopening after 600 ms works. Constraint: a legitimate tap within 300 ms after closing a dialog is swallowed (intended).
 - Lead integration recheck (my-services + sessions) delegated: pending on head after this batch. /my-services status stays INTERACTION_TESTED with this FAIL fixed on web only until recheck.
 - type-check 0, lint 0 errors/22 warnings.
+
+## Batch 140 (patch 66, /store-promotions double submit) + integration/Group-F notes (per agent 12, head 1f1c7b30d3, web, 0 real writes)
+- Integration of batch 139 (ConfirmHost shield, web only): PASS on /my-services, /orders/[id], /blocked-users, /sessions: tap / cancel / backdrop / two clicks in the same tick / two real clicks 70 ms apart = one write; no navigation to /services/svc-1 from /my-services. Reopen after 600 ms PASS on my-services and blocked-users (N/A orders; sessions not completed). /my-services recorded PASS on web.
+- New defect: /store-promotions, two same-tick clicks on "create offer" = 2 POST /promotions. Fix: submittingRef set synchronously in submit (after the validation returns), released in finally. After: 1 POST. type-check 0, lint 0 errors/22 warnings.
+- /customers INTERACTION_TESTED PASS (load, search q, 500+retry, summary 500+retry, delete: cancel = 0, double-confirm = one DELETE). /store-promotions: list 500+retry, validation messages, cancel offer PASS. Empty search on the mock = BLOCKED (mock limit, not a defect).
+- Still with agent 12: /stores/[id], /service-providers, delete favorite/account/store/member flows.

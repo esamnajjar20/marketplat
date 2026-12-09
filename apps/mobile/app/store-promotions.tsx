@@ -57,6 +57,7 @@ export default function StorePromotionsScreen() {
   const [staleNotice, setStaleNotice] = useState('');
   const [cancellingId, setCancellingId] = useState('');
   const cancellingRef = useRef(false);
+  const submittingRef = useRef(false);
   // quiet=true is used right after a successful write: a failed reload must not read as a failed write, so it only reports false.
   const load = useCallback(async (quiet = false): Promise<boolean> => {
     if (isRestoring)
@@ -184,6 +185,9 @@ export default function StorePromotionsScreen() {
       setError('وقت البداية مضى أثناء ملء النموذج؛ حُدّث تلقائيًا إلى الآن + دقيقة. اضغط "إنشاء العرض" مجددًا.'); setErrorRetryable(false);
       return;
     }
+    // قفل متزامن: نقرتان في نفس الـtick كانتا ترسلان طلبين قبل أن يُعاد الرسم بـ busy.
+    if (submittingRef.current) return;
+    submittingRef.current = true;
     setBusy(true);
     setError('');
     try {
@@ -202,6 +206,7 @@ export default function StorePromotionsScreen() {
       setError(e instanceof Error ? e.message : 'تعذر إنشاء العرض.'); setErrorRetryable(false);
     }
     finally {
+      submittingRef.current = false;
       setBusy(false);
     }
   };
