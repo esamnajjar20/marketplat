@@ -641,3 +641,5 @@ Reviews received, not patched: collections (audit 2), storage/store-promotions (
 ## Batch 110 (lead, code-only)
 `/my-requests` full code read (77 lines, status CODE_INSPECTED). Fixed: "+ طلب جديد" and the request card used router.push (double tap stacks two screens); now pushOnce. Not run in a browser (code-only). Noted, not fixed: "N عروض" count grammar for 1 and 2 (shared plural helper pending decision), budget shown as bare numbers with no currency, createdAt only via relative time.
 Reviews received, not patched: categories (audit 7: type=ads missing on "عرض إعلانات التصنيف", depth-3 categories, 4 router.push); order-checkout interaction (audit 11: recipient name refill, phone length-only validation).
+
+Regression note (batch 103, per agent 11, web, route mocks, 0 writes): messages/[id] with detail 200 and messages 500 now shows "تعذر فتح المحادثة" with retry instead of "no messages"; a truly empty chat stays empty; search then close restores the full list. The composer is hidden in the error state until a successful retry (screen-wide behavior, not a regression). Batch 103 row: REGRESSION_TESTED (web).
