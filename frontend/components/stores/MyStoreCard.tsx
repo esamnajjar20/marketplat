@@ -23,6 +23,7 @@ import { WorkingHoursEditor } from '@/components/services/WorkingHoursEditor';
 import type { WorkingHours } from '@/types/service.types';
 import { getStoreTypeLabels, type StoreDetails } from '@/types/store.types';
 import { useStoreTypes } from '@/hooks/queries/useStoreTypes';
+import { isValidBuyerPhone, BUYER_PHONE_ERROR } from '@/lib/buyerPhone';
 import { StoreDynamicFields } from '@/components/stores/StoreDynamicFields';
 import type { StoreAttributes } from '@/types/store.types';
 
@@ -80,6 +81,7 @@ export function MyStoreCard({ store }: Props) {
     if (description.trim().length < 10) e.description = 'الوصف قصير جداً (10 أحرف على الأقل)';
     if (!city) e.city = 'اختر المدينة';
     if (phone.trim().length < 7) e.phone = 'رقم الهاتف مطلوب';
+    else if (!isValidBuyerPhone(phone)) e.phone = BUYER_PHONE_ERROR;
     setErrors(e);
     setServerErrors(undefined);
     return Object.keys(e).length === 0;
