@@ -524,3 +524,11 @@ Gates here: tsc 0, lint 0 errors/22 warnings, no related tests, no test files. B
 - [unit] src/features/sharing (deep-links/shared-payload) => CODE_INSPECTED: قراءة كود + vitest مغطى أصلًا (deep-links.test, shared-payload.test)؛ حدود الطول والتنقية سليمة؛ مشاركة عبر Share native (BLOCKED بيئة ويب)
 - [unit] src/features/stories (stories.api.ts) => FIXED: fix-c1-1: سباق جلسة — تحميل القصص لا يُعاد عند وصول الجلسة لأن getAccessToken ثابت الهوية؛ الآن load يعتمد accessToken التفاعلي فيعيد useFocusEffect التشغيل (قبل: 0 طلبات feed وبطاقة فارغة، بعد: طلب وقصص تظهر)
 - Unconfirmed note from agent C (future verification item, no fix): real API returned 200 with empty data on /api/v1/requests/me and /api/v1/stories/feed for an invalid Bearer token, while /api/v1/service-requests/me returned 401. Possible server auth inconsistency; not verified by me, no data leak seen.
+
+## Batch 86: features agent C batch 2 (no code change)
+Per agent C, browser, 0 writes: /requests and /services load-more error alert plus retry works (page 2 loads); /shared#d= valid payload shows unverified-preview warning, corrupt payload shows corruption message; request-create empty submit shows inline validation above the publish button. Not re-run by me.
+- [unit] src/features/requests => INTERACTION_TESTED: + run61 على /requests: فشل صفحة 2 يظهر تنبيه + إعادة محاولة وتنجح (3 عناصر ص2)؛ request-create: إرسال فارغ يظهر تحققا مضمنا فوق زر النشر؛ 0 writes
+- [unit] src/features/services => INTERACTION_TESTED: + run61 على /services: فشل صفحة 2 يظهر تنبيه + إعادة محاولة وتنجح (10 عناصر ص2)؛ 0 writes
+- [unit] src/features/settings => INTERACTION_TESTED: كما في الدفعة 1 + fix-c1-2 مؤكد بصريا (y=649)
+- [unit] src/features/sharing => INTERACTION_TESTED: /shared#d=: حمولة صالحة تعرض المحتوى مع تحذير "غير موثّق" بارز؛ حمولة غير صالحة وأخرى تالفة تظهر "تعذر قراءة بيانات المشاركة"؛ 0 writes
+- [unit] src/features/stories => FIXED: fix-c1-1 مؤكد بصريا (قبل/بعد md5 مختلفان)
