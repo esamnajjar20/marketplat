@@ -205,7 +205,8 @@ export function useUpdateAd(adId: string) {
     },
     onSuccess: (ad) => {
       clearActiveOfflineDraftId();
-      void invalidateAdEntityCaches(queryClient, adId);
+      // We navigate to the detail page right away; it refetches/hydrates once.
+      void invalidateAdEntityCaches(queryClient, adId, { refetchDetail: false });
       toast.success('تم حفظ التعديلات');
       if (ad) {
         signalNavigationStart(ROUTES.adDetail(ad.id));
@@ -299,16 +300,26 @@ export function useMarkAsSold(options?: MutationToastOptions) {
  * Refreshes the public collections plus this ad's detail/related caches;
  * unrelated detail pages are left fresh.
  */
-export function useAddAdImages(onUploadProgress?: (percent: number) => void) {
+export function useAddAdImages(
+  onUploadProgress?: (percent: number) => void,
+  options?: { refetchDetail?: boolean },
+) {
   const queryClient = useQueryClient();
 
   return useMutation({
     mutationFn: ({ id, files }: { id: string; files: File[] }) =>
       adsApi.addImages(id, files, onUploadProgress).then((r) => r.data.data),
     onSuccess: (_data, variables) => {
-      void invalidateAdEntityCaches(queryClient, variables.id);
+      void invalidateAdEntityCaches(queryClient, variables.id, { refetchDetail: options?.refetchDetail });
     },
-    onError: toastMutationError,
+    onError: (err, variables) => {
+      toastMutationError(err);
+      // Deferred success refetches never ran; a failed step may still have
+      // changed the server state, so refresh the detail once.
+      if (options?.refetchDetail === false) {
+        void queryClient.invalidateQueries({ queryKey: queryKeys.ads.detail(variables.id) });
+      }
+    },
   });
 }
 
@@ -319,16 +330,23 @@ export function useAddAdImages(onUploadProgress?: (percent: number) => void) {
  * Uses targeted collection and entity invalidation so public list/search
  * caches update without marking every unrelated ad detail stale.
  */
-export function useRemoveAdImage() {
+export function useRemoveAdImage(options?: { refetchDetail?: boolean }) {
   const queryClient = useQueryClient();
 
   return useMutation({
     mutationFn: ({ id, imageUrl }: { id: string; imageUrl: string }) =>
       adsApi.removeImage(id, imageUrl).then((r) => r.data.data),
     onSuccess: (_data, variables) => {
-      void invalidateAdEntityCaches(queryClient, variables.id);
+      void invalidateAdEntityCaches(queryClient, variables.id, { refetchDetail: options?.refetchDetail });
     },
-    onError: toastMutationError,
+    onError: (err, variables) => {
+      toastMutationError(err);
+      // Deferred success refetches never ran; a failed step may still have
+      // changed the server state, so refresh the detail once.
+      if (options?.refetchDetail === false) {
+        void queryClient.invalidateQueries({ queryKey: queryKeys.ads.detail(variables.id) });
+      }
+    },
   });
 }
 
@@ -339,15 +357,22 @@ export function useRemoveAdImage() {
  * toasts so a failed reorder (e.g. IMAGES_MISMATCH from a stale list)
  * is visible.
  */
-export function useReorderAdImages() {
+export function useReorderAdImages(options?: { refetchDetail?: boolean }) {
   const queryClient = useQueryClient();
 
   return useMutation({
     mutationFn: ({ id, images }: { id: string; images: string[] }) =>
       adsApi.reorderImages(id, images).then((r) => r.data.data),
     onSuccess: (_data, variables) => {
-      void invalidateAdEntityCaches(queryClient, variables.id);
+      void invalidateAdEntityCaches(queryClient, variables.id, { refetchDetail: options?.refetchDetail });
     },
-    onError: toastMutationError,
+    onError: (err, variables) => {
+      toastMutationError(err);
+      // Deferred success refetches never ran; a failed step may still have
+      // changed the server state, so refresh the detail once.
+      if (options?.refetchDetail === false) {
+        void queryClient.invalidateQueries({ queryKey: queryKeys.ads.detail(variables.id) });
+      }
+    },
   });
 }

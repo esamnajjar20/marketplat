@@ -439,7 +439,7 @@ export function MyStoreMembersList() {
               onClick={() => { setSelectionMode(false); setSelected(new Set()); }}
               disabled={bulkBusy}
             >
-              إلغاء
+              إغلاق
             </Button>
           </div>
         </div>

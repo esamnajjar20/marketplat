@@ -213,10 +213,6 @@ export function MyProductsList() {
           onChange={setStatus}
           className="min-w-0 flex-1 border-b pb-3"
         />
-        {/* Mobile already has the page-level add button; a second one here squeezed the status chips. */}
-        <IntentPrefetchLink href={ROUTES.myStoreProductCreate} prefetch={false} className="hidden sm:block" aria-label="إضافة منتج">
-          <Button size="sm">إضافة منتج</Button>
-        </IntentPrefetchLink>
       </div>
 
       <FilterChipGroup
@@ -268,10 +264,7 @@ export function MyProductsList() {
           }
           action={
             <div className="flex flex-col sm:flex-row gap-2 items-center">
-              {/* The header already has an add button from sm up; show this one on mobile only to avoid two identical CTAs. */}
-              <IntentPrefetchLink href={ROUTES.myStoreProductCreate} prefetch={false} className="sm:hidden">
-                <Button>إضافة منتج</Button>
-              </IntentPrefetchLink>
+              {/* The tab header always shows the add-product button; no second CTA here. */}
               {!searchQ && !availability && (
                 <>
                   <IntentPrefetchLink href={ROUTES.myStoreCollections} prefetch={false}>

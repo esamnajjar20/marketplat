@@ -9,7 +9,7 @@ import { EmptyState } from '@/components/shared/feedback/EmptyState';
 import { useMyStoreAnalytics } from '@/hooks/queries/useStores';
 import { getThumbnailUrl } from '@/lib/cloudinary';
 import type { ParsedError } from '@/lib/errorParser';
-import { formatNumber } from '@/lib/formatters';
+import { formatMoney, formatNumber } from '@/lib/formatters';
 
 /** Store checkout orders are reported separately from the seller's SaleRecord ledger. */
 export function MyStoreAnalytics() {
@@ -86,11 +86,11 @@ export function MyStoreAnalytics() {
           <div className="space-y-2 border-t border-border pt-3">
             <p className="text-sm font-semibold">قيمة الطلبات غير الملغاة حسب العملة</p>
             {analytics.orders.nonCancelledValueByCurrency?.length ? analytics.orders.nonCancelledValueByCurrency.map((row) => (
-              <p key={row.currency} className="text-sm tabular-nums">{row.total.toLocaleString(undefined, { maximumFractionDigits: 2 })} {row.currency}</p>
+              <p key={row.currency} className="text-sm tabular-nums">{formatMoney(row.total, row.currency)}</p>
             )) : <p className="text-sm text-muted-foreground">لا توجد طلبات بعد.</p>}
             <p className="pt-1 text-sm font-semibold">قيمة الطلبات المسلّمة حسب العملة</p>
             {analytics.orders.deliveredValueByCurrency?.length ? analytics.orders.deliveredValueByCurrency.map((row) => (
-              <p key={row.currency} className="text-sm tabular-nums">{row.total.toLocaleString(undefined, { maximumFractionDigits: 2 })} {row.currency}</p>
+              <p key={row.currency} className="text-sm tabular-nums">{formatMoney(row.total, row.currency)}</p>
             )) : <p className="text-sm text-muted-foreground">لا توجد طلبات مسلّمة بعد.</p>}
           </div>
         </CardContent>

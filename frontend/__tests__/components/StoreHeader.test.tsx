@@ -130,6 +130,35 @@ describe('StoreHeader', () => {
     expect(screen.getAllByText('خان يونس').length).toBeGreaterThan(0);
   });
 
+  it('prefers fresh page-data counts over the SSR prop (edge cache can serve a stale count)', () => {
+    // SSR store prop says 50 followers / 10 products; the CACHE.NONE
+    // page-data response says 51 / 12. The tile must show the fresh numbers
+    // or a reload right after a new follow keeps showing the cached count.
+    vi.mocked(useStore).mockReturnValue({
+      data: {
+        store: { ...store, _count: { followers: 51, products: 12 } },
+        badges: [],
+        viewer: { isFollowing: true, isFavorited: false },
+      },
+      isError: false,
+      isFetching: false,
+    } as never);
+
+    render(<StoreHeader store={store} />);
+
+    expect(screen.getByText('51')).toBeInTheDocument();
+    expect(screen.getByText('12')).toBeInTheDocument();
+    expect(screen.queryByText('50')).not.toBeInTheDocument();
+  });
+
+  it('falls back to the SSR prop counts while page-data is unavailable', () => {
+    // Default mock: useStore errored (offline) — the tile keeps the prop.
+    render(<StoreHeader store={store} />);
+
+    expect(screen.getByText('50')).toBeInTheDocument();
+    expect(screen.getByText('10')).toBeInTheDocument();
+  });
+
   it('renders a tel: call link', () => {
     render(<StoreHeader store={store} />);
 

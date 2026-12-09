@@ -313,6 +313,26 @@ describe('MyStoreAnalytics', () => {
     expect(screen.getByText('مشاهدات المتجر')).toBeInTheDocument();
     expect(screen.getByText('لا توجد بيانات مشاهدات بعد.')).toBeInTheDocument();
   });
+
+  it('shows order values with the currency symbol, not the raw ISO code', () => {
+    vi.mocked(useMyStoreAnalytics).mockReturnValue({
+      data: {
+        views: 0, followers: 0, newFollowers7d: 0, newFollowers30d: 0,
+        activeProducts: 0, activePromotions: 0, promotionUses: 0,
+        orders: {
+          totalCount: 1,
+          byStatus: { PENDING: 1, CONFIRMED: 0, PROCESSING: 0, SHIPPED: 0, DELIVERED: 0, CANCELLED: 0 },
+          nonCancelledValueByCurrency: [{ currency: 'ILS', total: 55 }],
+          deliveredValueByCurrency: [],
+        },
+        topProducts: [],
+      },
+      isLoading: false, isError: false, refetch: vi.fn(),
+    } as never);
+    render(<MyStoreAnalytics />);
+    expect(screen.getByText('55.00 ₪')).toBeInTheDocument();
+    expect(screen.queryByText(/ILS/)).not.toBeInTheDocument();
+  });
 });
 
 describe('MyServiceProviderAnalytics', () => {

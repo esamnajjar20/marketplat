@@ -22,10 +22,21 @@ export async function invalidateAdBrowseCaches(queryClient: QueryClient): Promis
 }
 
 /** Invalidate browse caches plus the exact entity and related rails for an ad write. */
-export async function invalidateAdEntityCaches(queryClient: QueryClient, adId: string): Promise<void> {
+export async function invalidateAdEntityCaches(
+  queryClient: QueryClient,
+  adId: string,
+  options: { refetchDetail?: boolean } = {},
+): Promise<void> {
   await Promise.all([
     invalidateAdBrowseCaches(queryClient),
-    queryClient.invalidateQueries({ queryKey: queryKeys.ads.detail(adId) }),
+    // refetchDetail:false marks the detail stale without refetching it while
+    // the edit page still observes it. The page the user lands on refetches
+    // (or hydrates fresh server data) once, instead of the departing page
+    // spending a duplicate GET /ads/:id first.
+    queryClient.invalidateQueries({
+      queryKey: queryKeys.ads.detail(adId),
+      ...(options.refetchDetail === false ? { refetchType: 'none' as const } : {}),
+    }),
   ]);
 }
 
@@ -36,17 +47,25 @@ export async function invalidateAdEntityCaches(queryClient: QueryClient, adId: s
  */
 export async function invalidateProductBrowseCaches(
   queryClient: QueryClient,
-  options: { productId?: string; includeStock?: boolean; includeStockHistory?: boolean; includeAllDetails?: boolean } = {},
+  options: {
+    productId?: string;
+    includeStock?: boolean;
+    includeStockHistory?: boolean;
+    includeAllDetails?: boolean;
+    /** Mark owner-scoped lists/detail stale without refetching the page being left. */
+    deferActiveRefetch?: boolean;
+  } = {},
 ): Promise<void> {
+  const mineOpts = options.deferActiveRefetch ? { refetchType: 'none' as const } : {};
   const jobs = [
     queryClient.invalidateQueries({ queryKey: queryKeys.products.listRoot() }),
     queryClient.invalidateQueries({ queryKey: queryKeys.products.infiniteRoot() }),
     queryClient.invalidateQueries({ queryKey: queryKeys.products.promotedRoot() }),
-    queryClient.invalidateQueries({ queryKey: queryKeys.products.mineRoot() }),
+    queryClient.invalidateQueries({ queryKey: queryKeys.products.mineRoot(), ...mineOpts }),
     // /home contains recent/promoted product snapshots independent of list keys.
     queryClient.invalidateQueries({ queryKey: queryKeys.home.pageRoot() }),
   ];
-  if (options.productId) jobs.push(queryClient.invalidateQueries({ queryKey: queryKeys.products.detail(options.productId) }));
+  if (options.productId) jobs.push(queryClient.invalidateQueries({ queryKey: queryKeys.products.detail(options.productId), ...mineOpts }));
   if (options.includeAllDetails) jobs.push(queryClient.invalidateQueries({ queryKey: queryKeys.products.detailRoot() }));
   if (options.includeStock) jobs.push(queryClient.invalidateQueries({ queryKey: queryKeys.products.stockSummary() }));
   if (options.includeStockHistory) jobs.push(queryClient.invalidateQueries({ queryKey: queryKeys.products.stockHistoryRoot() }));
@@ -62,13 +81,15 @@ export async function invalidateProductBrowseCaches(
 export async function invalidateStoreProfileCaches(
   queryClient: QueryClient,
   storeId?: string,
+  options: { skipMe?: boolean } = {},
 ): Promise<void> {
   const jobs = [
     queryClient.invalidateQueries({ queryKey: queryKeys.stores.listRoot() }),
     queryClient.invalidateQueries({ queryKey: queryKeys.stores.infiniteRoot() }),
-    queryClient.invalidateQueries({ queryKey: queryKeys.stores.me() }),
     queryClient.invalidateQueries({ queryKey: queryKeys.home.pageRoot() }),
   ];
+  // Callers that already wrote the fresh store into me() skip the redundant GET.
+  if (!options.skipMe) jobs.push(queryClient.invalidateQueries({ queryKey: queryKeys.stores.me() }));
   if (storeId) jobs.push(queryClient.invalidateQueries({ queryKey: queryKeys.stores.detail(storeId) }));
   await Promise.all(jobs);
 }

@@ -73,16 +73,17 @@ describe('useCreateStore', () => {
     expect(storesApi.create).toHaveBeenCalledWith(payload);
   });
 
-  it('invalidates the "my store" query on success', async () => {
+  it('writes the created store into the "my store" query without refetching it', async () => {
     (storesApi.create as ReturnType<typeof vi.fn>).mockResolvedValue({ data: { data: { id: 'store-1' } } });
-    const { wrapper, invalidateSpy } = createWrapper();
+    const { wrapper, invalidateSpy, queryClient } = createWrapper();
 
     const { result } = renderHook(() => useCreateStore(), { wrapper });
     act(() => { result.current.mutate({ name: 'متجري', description: 'وصف', city: 'غزة', phone: '0599000000' }); });
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     const invalidatedKeys = invalidateSpy.mock.calls.map((c) => JSON.stringify((c[0] as { queryKey: unknown }).queryKey));
-    expect(invalidatedKeys.some((k) => k.includes('"me"'))).toBe(true);
+    expect(invalidatedKeys.some((k) => k.includes('"me"'))).toBe(false);
+    expect(queryClient.getQueryData(['stores', 'me'])).toEqual({ id: 'store-1' });
   });
 
   it('shows a success toast on success', async () => {

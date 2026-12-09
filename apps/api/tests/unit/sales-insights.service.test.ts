@@ -65,13 +65,13 @@ describe('salesInsightsService.get', () => {
     expect(result.kpis.averageTicket).toBe(300);
     expect(result.kpis.lowStockProducts).toBe(3);
 
-    // same productId rows merged; returned units excluded from cost and quantity
+    // same productId rows merged; returned units excluded from revenue, cost and quantity
     const top = result.topProducts[0];
     expect(top.title).toBe('هاتف');
-    expect(top.revenue).toBe(900);
+    expect(top.revenue).toBe(700); // 600 * (3-1)/3 + 300
     expect(top.cost).toBe(450); // 150 * (3-1) + 150 * 1
     expect(top.quantity).toBe(3);
-    expect(top.profit).toBe(450);
+    expect(top.profit).toBe(250);
     expect(result.topProducts[1].title).toBe('خدمة يدوية');
     expect(result.topProducts[1].cost).toBe(0);
 

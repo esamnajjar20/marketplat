@@ -20,8 +20,16 @@ export function useCreateStore() {
   return useMutation({
     mutationFn: (payload: CreateStorePayload) =>
       storesApi.create(payload).then((r) => r.data.data),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.stores.me() });
+    onSuccess: (store) => {
+      // Write the created store straight into me(): the query is currently in
+      // its 404 error state with no data, so a plain invalidate would flip
+      // MyStoreHub back to its full-page spinner before the hub renders.
+      if (store) {
+        queryClient.setQueryData(queryKeys.stores.me(), store);
+        void invalidateStoreProfileCaches(queryClient, store.id, { skipMe: true });
+      } else {
+        void queryClient.invalidateQueries({ queryKey: queryKeys.stores.me() });
+      }
       toast.success('تم إنشاء المتجر بنجاح');
     },
     onError: toastMutationError,

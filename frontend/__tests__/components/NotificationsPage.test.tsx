@@ -66,6 +66,7 @@ const baseNotification = (overrides: Partial<Notification> = {}): Notification =
 function mockPage({
   items = [baseNotification()],
   unreadCount = 1,
+  countPending = false,
   isLoading = false,
   isError = false,
   hasNextPage = false,
@@ -73,13 +74,16 @@ function mockPage({
 }: {
   items?: Notification[];
   unreadCount?: number;
+  countPending?: boolean;
   isLoading?: boolean;
   isError?: boolean;
   hasNextPage?: boolean;
   online?: boolean;
 } = {}) {
   vi.mocked(useUnreadNotificationCount).mockReturnValue({
-    data: unreadCount,
+    data: countPending ? undefined : unreadCount,
+    isPending: countPending,
+    isError: false,
   } as never);
 
   // The page now consumes the infinite query: data is paginated ({pages}),
@@ -171,6 +175,14 @@ describe('NotificationsPage', () => {
     mockPage({ unreadCount: 0, items: [baseNotification({ readAt: '2026-01-01T13:00:00.000Z' })] });
     render(<NotificationsPage />);
     expect(screen.queryByRole('button', { name: /تعليم الكل كمقروء/ })).not.toBeInTheDocument();
+  });
+
+  it('shows a dash on the unread chip while the count is still loading, not a false "all read"', () => {
+    mockPage({ countPending: true, unreadCount: 0 });
+    render(<NotificationsPage />);
+    const chip = screen.getByText('—', { selector: 'div.rounded-full' });
+    expect(chip).toBeInTheDocument();
+    expect(screen.queryByText('كل شيء مقروء')).not.toBeInTheDocument();
   });
 
   it('calls markAllRead on button click', async () => {
