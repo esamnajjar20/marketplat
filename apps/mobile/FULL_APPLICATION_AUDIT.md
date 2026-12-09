@@ -800,3 +800,7 @@ Not yet regressed: batch 132 (saved-payments) and 133 (complete-profile later/op
 - /complete-profile (batch 133): PASS. "لاحقًا" with city+phone typed -> PATCH {name} only -> /account; save without city -> PATCH {name}, no city error; empty name (both buttons) -> 0 PATCH + name error; double-click (1.5s delay) -> one PATCH per button; 500 -> stays on page with message. Malformed phone + save: CODE_INSPECTED only.
 - /saved-payments (batch 132): CODE_INSPECTED + BLOCKED on web (SQLCipher absent). Reset happens only after a confirmed delete; failed delete does not reset. Needs native run to prove. (My earlier mock-DB scratch run remains labelled "mock DB, not real SQLite".)
 - /favorites (batch 134): REGRESSION_TESTED web. Before (c1b0271c) dblclick on heart -> one PUT + navigation to /ads/a1 (the defect); after: one PUT, stays on /favorites, heart aria-disabled=true opacity 0.72. Two DOM clicks in the same tick -> two PUTs on both builds (idempotent, not a regression). AdCard/CatalogCard elsewhere: CODE_INSPECTED (same change in both cards).
+
+## Batch 135 (/my-requests, by lead; code-only)
+- Fix: offers count grammar (لا عروض / عرض واحد / عرضان / N عروض / N عرضًا) and budget now uses formatMoney (currency + thousands), matching /requests/[id]. Previously raw "N عروض" (even for 1) and raw numbers.
+- Status: FIXED code-only (type-check 0, lint 0 errors/22 warnings); not browser-verified (needs interaction/regression pass by the group-A agent). Same raw budget display remains in app/requests.tsx:131 (group B's file, left to avoid conflict).
