@@ -58,6 +58,7 @@ interface Errors {
   discountPrice?: string;
   wholesalePrice?: string;
   costPrice?: string;
+  stockQuantity?: string;
   images?: string;
   attributes?: string;
 }
@@ -306,6 +307,13 @@ export function ProductForm({ mode, product }: Props) {
         }
       }
     }
+    const stockText = values.stockQuantity.trim();
+    if (stockText !== '') {
+      const stock = Number(stockText);
+      if (!Number.isInteger(stock) || stock < 0 || stock > 1_000_000) {
+        e.stockQuantity = 'الكمية يجب أن تكون عددًا صحيحًا من 0 إلى 1,000,000';
+      }
+    }
     for (const field of productFields) {
       if (!field.required) continue;
       const value = values.attributes[field.key];
@@ -540,9 +548,17 @@ export function ProductForm({ mode, product }: Props) {
       );
     }
     if (s === 2) {
-      return Boolean(values.price.trim()) && Number(values.price) > 0 && !hasMissingRequiredAttributes();
+      return Boolean(values.price.trim()) && Number(values.price) > 0 && !hasMissingRequiredAttributes() && !discountIsInvalid();
     }
     return true;
+  }
+
+  function discountIsInvalid(): boolean {
+    const text = values.discountPrice.trim();
+    if (!text) return false;
+    const discount = Number(text);
+    const price = Number(values.price);
+    return !Number.isFinite(discount) || discount <= 0 || !Number.isFinite(price) || discount >= price;
   }
 
   function goNextStep() {
@@ -558,6 +574,7 @@ export function ProductForm({ mode, product }: Props) {
       } else if (step === 2) {
         if (!values.price.trim() || Number(values.price) <= 0) e.price = 'أدخل سعرًا أكبر من صفر';
         if (hasMissingRequiredAttributes()) e.attributes = 'أكمل الحقول الخاصة بهذا النوع من المتجر';
+        if (discountIsInvalid()) e.discountPrice = 'يجب أن يكون سعر الخصم أقل من السعر الأصلي';
         toast.error(e.price ? 'أدخل سعرًا صالحًا للمتابعة' : 'أكمل الحقول المطلوبة للمتابعة');
       }
       setErrors((current) => ({ ...current, ...e }));
@@ -777,7 +794,7 @@ export function ProductForm({ mode, product }: Props) {
             nested inside the availability <Select>'s space-y-1.5 wrapper —
             its closing </div> sat after the FormField, giving the field an
             unintended extra top margin. */}
-        <FormField label="الكمية في المخزون (اختياري)" htmlFor="stockQuantity">
+        <FormField label="الكمية في المخزون (اختياري)" htmlFor="stockQuantity" error={fieldError('stockQuantity')}>
           <Input
             id="stockQuantity"
             type="number"

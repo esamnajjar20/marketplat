@@ -301,6 +301,20 @@ describe('ProductForm', () => {
       expect(mockCreateMutate).not.toHaveBeenCalled();
     });
 
+    it('rejects a negative stock quantity before submitting', async () => {
+      const user = setupUser();
+      const { container } = render(<ProductForm mode="create" />);
+
+      await fillRequiredFields(user);
+      await user.type(getField('الكمية في المخزون (اختياري)'), '-3');
+      submitTimes(container, 3); // advance to the final step and submit
+
+      expect(
+        screen.getByText('الكمية يجب أن تكون عددًا صحيحًا من 0 إلى 1,000,000'),
+      ).toBeInTheDocument();
+      expect(mockCreateMutate).not.toHaveBeenCalled();
+    });
+
     it('requires wholesalePrice and wholesaleMinQty together — price without qty', async () => {
       const user = setupUser();
       const { container } = render(<ProductForm mode="create" />);
