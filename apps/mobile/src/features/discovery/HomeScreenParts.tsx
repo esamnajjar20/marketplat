@@ -3,10 +3,9 @@ import { useAppTheme } from '@/theme/ThemeProvider';
 import { formatDate } from '@/lib/formatters';
 import { AppText as Text } from '@/components/ui/AppText';
 import { AccessiblePressable as Pressable } from '@/components/AccessiblePressable';
-import { memo, useCallback, useMemo, useState, type Dispatch, type SetStateAction } from 'react';
+import { memo, useCallback, useMemo, type Dispatch, type SetStateAction } from 'react';
 
 import { pushOnce } from '@/lib/navigation';
-import { useFocusEffect } from 'expo-router';
 import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { CategoryIcon } from '@/components/CategoryIcon';
 import { fetchPublicCategories } from '@/features/categories/categories.api';
@@ -30,7 +29,7 @@ import { pickAnyImageUri } from '@/lib/list-image';
 import { normalizeNumericInput } from '@/lib/normalize-numeric-input';
 
 import type { AdListItem } from '@/features/ads/ads.api';
-import { readRecentlyViewedAds, type RecentlyViewedAd } from '@/features/ads/recently-viewed';
+import { type RecentlyViewedAd } from '@/features/ads/recently-viewed';
 
 /** مكونات الشاشة الرئيسية وأنماطها (مفصولة عن app/index.tsx لتقليل حجمها). */
 export type HomeListRow =
@@ -190,23 +189,15 @@ const HomeCategoryStrip = memo(function HomeCategoryStrip() {
 /* ───────────────────────── واصل التصفح (شوهد مؤخرًا) ───────────────────────── */
 
 export type HomeRecentlyViewedProps = {
+  items: RecentlyViewedAd[];
   onOpenAd: (id: string) => void;
 };
 
 /** شريط «واصل التصفح»: آخر الإعلانات التي فتحها المستخدم (نمط Recently viewed في Facebook Marketplace / Mudah).
- *  يختفي تمامًا عندما لا يوجد سجل بعد. */
-export const HomeRecentlyViewed = memo(function HomeRecentlyViewed({ onOpenAd }: HomeRecentlyViewedProps) {
+ *  القراءة في الشاشة الأم؛ الصف نفسه لا يُدرج في القائمة عند عدم وجود سجل حتى لا يترك فراغًا. */
+export const HomeRecentlyViewed = memo(function HomeRecentlyViewed({ items, onOpenAd }: HomeRecentlyViewedProps) {
   const { colors } = useAppTheme();
   const styles = useMemo(() => createThemeStyles(colors), [colors]);
-  const [items, setItems] = useState<RecentlyViewedAd[]>([]);
-  // إعادة القراءة عند كل عودة للشاشة حتى يظهر الإعلان الذي فُتح للتو.
-  useFocusEffect(
-    useCallback(() => {
-      let active = true;
-      void readRecentlyViewedAds().then((rows) => { if (active) setItems(rows); });
-      return () => { active = false; };
-    }, []),
-  );
   if (items.length === 0) return null;
   return (
     <View style={styles.recentBlock}>

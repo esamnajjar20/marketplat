@@ -2,6 +2,8 @@
 import { useAppTheme } from '@/theme/ThemeProvider';
 
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useFocusEffect } from 'expo-router';
+import { readRecentlyViewedAds, type RecentlyViewedAd } from '@/features/ads/recently-viewed';
 
 import { pushOnce } from '@/lib/navigation';
 import { FlatList, View } from 'react-native';
@@ -101,6 +103,20 @@ export default function HomeScreen() {
     sort: { sortBy, sortOrder },
   });
 
+  // إعادة القراءة عند كل عودة للشاشة حتى يظهر الإعلان الذي فُتح للتو؛ بلا سجل لا يُدرج الصف (لا فراغ).
+  const [recentlyViewed, setRecentlyViewed] = useState<RecentlyViewedAd[]>([]);
+  useFocusEffect(
+    useCallback(() => {
+      let active = true;
+      void readRecentlyViewedAds().then((rows) => { if (active) setRecentlyViewed(rows); });
+      return () => { active = false; };
+    }, []),
+  );
+  const listRows = useMemo(
+    () => (recentlyViewed.length > 0 ? HOME_LIST_ROWS : HOME_LIST_ROWS.filter((row) => row.type !== 'recentlyViewed')),
+    [recentlyViewed.length],
+  );
+
   const loadAdsRef = useRef(loadAds);
   useEffect(() => {
     loadAdsRef.current = loadAds;
@@ -174,7 +190,7 @@ export default function HomeScreen() {
     }
 
     if (item.type === 'recentlyViewed') {
-      return <HomeRecentlyViewed onOpenAd={openAd} />;
+      return <HomeRecentlyViewed items={recentlyViewed} onOpenAd={openAd} />;
     }
 
     if (item.type === 'adsHeader') {
@@ -234,7 +250,7 @@ export default function HomeScreen() {
       />
     );
   }, [
-    ads, favoriteIds, failedImageIds, openAd, onToggleFavorite, markImageFailed, onCarouselEndReached,
+    ads, favoriteIds, failedImageIds, recentlyViewed, openAd, onToggleFavorite, markImageFailed, onCarouselEndReached,
     user, isRestoring, query, setQuery, submitHomeSearch, clearSearch,
     showFilters, setShowFilters, cityInput, setCityInput, minPriceInput, setMinPriceInput, maxPriceInput, setMaxPriceInput,
     filterError, applyFilters, clearFilters, sortBy, setSortBy, setSortOrder,
@@ -256,7 +272,7 @@ export default function HomeScreen() {
   return (
     <ScreenFrame keyboardAvoiding>
       <FlatList
-        data={HOME_LIST_ROWS}
+        data={listRows}
         extraData={listExtraData}
         keyExtractor={homeRowKey}
         {...marketListPerf}
