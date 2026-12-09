@@ -124,7 +124,7 @@ export default function AppointmentsScreen() {
         contentContainerStyle={{ paddingBottom: spacing.xl }}
         refreshControl={<BrandRefreshControl refreshing={list.refreshing} onRefresh={() => void list.refresh()} />}
         ListHeaderComponent={(
-          <View style={{ gap: spacing.md }}>
+          <View style={{ gap: spacing.md, paddingBottom: spacing.md }}>
             <Notice tone="muted">تظهر هنا المواعيد المرتبطة بطلبات الخدمات. يمكن للعميل الإلغاء، ولمقدم الخدمة الإتمام أو تسجيل عدم الحضور.</Notice>
             {needsLogin ? <PrimaryButton label="تسجيل الدخول" onPress={() => pushOnce('/login')} /> : undefined}
             <ListStaleError list={list} />
