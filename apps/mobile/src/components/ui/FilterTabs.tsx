@@ -59,7 +59,7 @@ export function FilterTabs<Key extends string = string>({
         horizontal
         showsHorizontalScrollIndicator={false}
         accessibilityRole="tablist"
-        style={[styles.container, style]}
+        style={[styles.container, styles.scrollContainer, style]}
         contentContainerStyle={styles.scrollContent}
       >
         {tabs}
@@ -96,6 +96,12 @@ function createStyles(palette: ColorPalette) {
       borderRadius: radius.pill,
       alignItems: 'center',
       justifyContent: 'center',
+    },
+    scrollContainer: {
+      // ScrollView في react-native-web يتمدّد لملء الحاوية المرنة؛ نمنع ذلك
+      // ليبقى بارتفاع محتواه (وإلا أصبح borderRadius الدائري شكلاً بيضاويًا ضخمًا).
+      flexGrow: 0,
+      flexShrink: 0,
     },
     scrollContent: {
       gap: spacing.xxs,
