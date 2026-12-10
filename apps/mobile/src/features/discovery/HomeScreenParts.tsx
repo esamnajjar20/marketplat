@@ -13,8 +13,6 @@ import { useAsyncResource } from '@/hooks/useAsyncResource';
 
 import { Chip, Spinner, EmptyState, ErrorState, SectionHeader, SkeletonList } from '@/components/ui';
 
-import { DrawerMenuButton } from '@/components/MobileDrawer';
-
 import { fontSizes, radius, sizes, spacing, ux, fontWeights, elevation } from '@/theme/tokens';
 import { AppIcon } from '@/components/Icons';
 import { HorizontalAdCard } from '@/components/MarketCards';
@@ -23,14 +21,13 @@ import { useAuthUser } from '@/features/auth/AuthContext';
 
 import { formatPrice } from '@/features/discovery/homeFormatters';
 
-
 import { pickAnyImageUri } from '@/lib/list-image';
-
 
 import type { AdListItem } from '@/features/ads/ads.api';
 import { type RecentlyViewedAd } from '@/features/ads/recently-viewed';
 
 import { type HomeListRow } from '@/features/discovery/homeListRows';
+import { HomeHero } from '@/components/home/HomeHero';
 
 // يعاد تصديرها من هنا حفاظًا على استيرادات الشاشة القائمة.
 export { HOME_LIST_ROWS, buildHomeListRows, homeRowKey } from '@/features/discovery/homeListRows';
@@ -59,90 +56,40 @@ export const HomeSearchHeader = memo(function HomeSearchHeader({
 }: HomeSearchHeaderProps) {
   const { colors } = useAppTheme();
   const styles = useMemo(() => createThemeStyles(colors), [colors]);
-  const setQuery = onChangeQuery;
-  const submitSearch = onSubmit;
-  const clearSearch = onClear;
+  const quickLinks = [
+    { key: 'trending', label: 'الرائج', a11y: 'الإعلانات والمنتجات والخدمات الرائجة الآن', icon: 'star' as const, route: '/trending', bg: colors.accentSoft, fg: colors.accent },
+    { key: 'for-you', label: 'مخصص لك', a11y: 'محتوى مخصص لك', icon: 'service' as const, route: '/for-you', bg: colors.infoSoft, fg: colors.info },
+    { key: 'stores', label: 'المتاجر', a11y: 'استعراض المتاجر', icon: 'store' as const, route: '/stores', bg: colors.brandSoft, fg: colors.brand },
+  ];
   return (
     <View style={styles.headerBlock}>
-      {/* شريط علوي نظيف */}
-      <View style={styles.header}>
-        <View style={styles.brandRow}>
-          <View style={styles.logo}>
-            <Text style={styles.logoText}>م</Text>
-          </View>
-          <View style={styles.brandTextCol}>
-            <Text style={styles.brandName}>MarketPlat</Text>
-            <Text style={styles.brandSubtitle}>سوقك المحلي</Text>
-          </View>
-        </View>
-        <View style={styles.headerActions}>
-          <DrawerMenuButton />
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={user ? 'فتح حسابي' : 'تسجيل الدخول'}
-            disabled={isRestoring}
-            onPress={() => pushOnce(user ? '/account' : '/login')}
-            style={({ pressed }) => [styles.accountButton, pressed && styles.pressed]}
-          >
-            <Text style={styles.accountButtonText}>
-              {isRestoring ? '…' : user ? 'حسابي' : 'دخول'}
-            </Text>
-          </Pressable>
-        </View>
-      </View>
-
-      {/* ترحيب مختصر + بحث بارز */}
-      <View style={styles.welcomeRow}>
-        <Text style={styles.welcomeText}>
-          {user ? `أهلًا، ${user.name?.split(' ')[0] || user.name}` : 'أهلًا بك في سوقك المحلي'}
-        </Text>
-      </View>
-
-      <View style={styles.searchBox}>
-        <AppIcon name="search" size={20} color={colors.muted} />
-        <TextInput
-          allowFontScaling
-          accessibilityLabel="ابحث في الإعلانات والمنتجات والخدمات والمتاجر"
-          maxFontSizeMultiplier={1.3}
-          value={query}
-          onChangeText={setQuery}
-          onSubmitEditing={() => { submitSearch(); }}
-          placeholder="ابحث عن إعلان أو منتج أو خدمة أو متجر…"
-          placeholderTextColor={colors.muted}
-          returnKeyType="search"
-          style={styles.searchInput}
-          textAlign="right"
-        />
-        {query.length > 0 ? (
-          <Pressable accessibilityRole="button" accessibilityLabel="مسح البحث" onPress={clearSearch} hitSlop={8}>
-            <AppIcon name="close" size={22} color={colors.muted} />
-          </Pressable>
-        ) : null}
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="تنفيذ البحث"
-          onPress={() => { submitSearch(); }}
-          style={({ pressed }) => [styles.searchSubmit, pressed && styles.pressed]}
-        >
-          <Text style={styles.searchSubmitText}>بحث</Text>
-        </Pressable>
-      </View>
+      <HomeHero
+        user={user}
+        isRestoring={isRestoring}
+        query={query}
+        onChangeQuery={onChangeQuery}
+        onSubmit={onSubmit}
+        onClear={onClear}
+      />
 
       <HomeCategoryStrip />
 
+      {/* اختصارات بلاطات باستيل واضحة (نمط Mudah/dubizzle) */}
       <View style={styles.quickActions}>
-        <Pressable accessibilityRole="button" accessibilityLabel="الإعلانات والمنتجات والخدمات الرائجة الآن" onPress={() => pushOnce('/trending')} style={({ pressed }) => [styles.quickChip, pressed && styles.pressed]}>
-          <AppIcon name="star" size={16} color={colors.accent} />
-          <Text maxFontSizeMultiplier={1.25} style={styles.quickChipTitle}>الرائج</Text>
-        </Pressable>
-        <Pressable accessibilityRole="button" accessibilityLabel="محتوى مخصص لك" onPress={() => pushOnce('/for-you')} style={({ pressed }) => [styles.quickChip, pressed && styles.pressed]}>
-          <AppIcon name="service" size={16} color={colors.info} />
-          <Text maxFontSizeMultiplier={1.25} style={styles.quickChipTitle}>مخصص لك</Text>
-        </Pressable>
-        <Pressable accessibilityRole="button" accessibilityLabel="استعراض المتاجر" onPress={() => pushOnce('/stores')} style={({ pressed }) => [styles.quickChip, pressed && styles.pressed]}>
-          <AppIcon name="store" size={16} color={colors.brand} />
-          <Text maxFontSizeMultiplier={1.25} style={styles.quickChipTitle}>المتاجر</Text>
-        </Pressable>
+        {quickLinks.map((link) => (
+          <Pressable
+            key={link.key}
+            accessibilityRole="button"
+            accessibilityLabel={link.a11y}
+            onPress={() => pushOnce(link.route)}
+            style={({ pressed }) => [styles.quickChip, pressed && styles.pressed]}
+          >
+            <View style={[styles.quickIconWrap, { backgroundColor: link.bg }]}>
+              <AppIcon name={link.icon} size={18} color={link.fg} />
+            </View>
+            <Text maxFontSizeMultiplier={1.25} style={styles.quickChipTitle}>{link.label}</Text>
+          </Pressable>
+        ))}
       </View>
     </View>
   );
@@ -160,7 +107,7 @@ const HomeCategoryStrip = memo(function HomeCategoryStrip() {
   const items = data ?? [];
   return (
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.catStrip}>
-      <Pressable accessibilityRole="button" accessibilityLabel="كل التصنيفات" onPress={() => pushOnce('/categories')} style={styles.catItem}>
+      <Pressable accessibilityRole="button" accessibilityLabel="كل التصنيفات" onPress={() => pushOnce('/categories')} style={({ pressed }) => [styles.catItem, pressed && styles.pressed]}>
         <View style={styles.catAll}>
           <AppIcon name="menu" size={24} color={colors.onBrand} />
         </View>
@@ -172,7 +119,7 @@ const HomeCategoryStrip = memo(function HomeCategoryStrip() {
           accessibilityRole="button"
           accessibilityLabel={category.nameAr || category.name}
           onPress={() => pushOnce({ pathname: '/categories/[id]', params: { id: category.id } })}
-          style={styles.catItem}
+          style={({ pressed }) => [styles.catItem, pressed && styles.pressed]}
         >
           <CategoryIcon slug={category.slug} size={58} />
           <Text numberOfLines={1} style={styles.catLabel}>{category.nameAr || category.name}</Text>
@@ -507,105 +454,6 @@ export const createThemeStyles = (colors: ColorPalette) => StyleSheet.create({
     gap: spacing.md,
     marginBottom: spacing.sm,
   },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    minHeight: 52,
-    gap: spacing.sm,
-  },
-  brandRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    flex: 1,
-  },
-  logo: {
-    width: sizes.iconButton,
-    height: sizes.iconButton,
-    borderRadius: 14,
-    backgroundColor: colors.brand,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  logoText: {
-    color: colors.onBrand,
-    fontSize: fontSizes[20],
-    fontWeight: fontWeights.bold,
-  },
-  brandTextCol: { gap: spacing.xxs },
-  brandName: {
-    color: colors.ink,
-    fontSize: fontSizes[17],
-    fontWeight: fontWeights.bold,
-    textAlign: 'right',
-  },
-  brandSubtitle: {
-    color: colors.muted,
-    fontSize: fontSizes[12],
-    textAlign: 'right',
-  },
-  headerActions: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.xs,
-  },
-  accountButton: {
-    minHeight: sizes.touchTarget,
-    minWidth: sizes.touchTargetLg + spacing.md,
-    paddingHorizontal: spacing.md,
-    borderRadius: radius.control,
-    backgroundColor: colors.brandSoft,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  accountButtonText: {
-    color: colors.brandOnSoft,
-    fontSize: fontSizes[13],
-    fontWeight: fontWeights.bold,
-  },
-
-  welcomeRow: {
-    marginTop: spacing.xs,
-  },
-  welcomeText: {
-    color: colors.muted,
-    fontSize: fontSizes[13],
-    textAlign: 'right',
-  },
-
-  // بحث بارز
-  searchBox: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: colors.surface,
-    borderRadius: 18,
-    paddingHorizontal: spacing.md,
-    minHeight: 56,
-    gap: spacing.sm,
-    borderWidth: 0,
-    ...elevation.md,
-  },
-  searchInput: {
-    flex: 1,
-    minWidth: 0,
-    color: colors.ink,
-    fontSize: fontSizes[15],
-    paddingVertical: spacing.sm,
-  },
-  searchSubmit: {
-    backgroundColor: colors.brand,
-    borderRadius: radius.md,
-    paddingHorizontal: spacing.lg,
-    minHeight: sizes.touchTarget,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  searchSubmitText: {
-    color: colors.onBrand,
-    fontSize: fontSizes[13],
-    fontWeight: fontWeights.bold,
-  },
 
   // اختصارات مضغوطة
   quickActions: {
@@ -614,15 +462,23 @@ export const createThemeStyles = (colors: ColorPalette) => StyleSheet.create({
   },
   quickChip: {
     flex: 1,
-    minHeight: 42,
+    minHeight: 60,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: spacing.xs + 2,
+    gap: spacing.sm,
     paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.sm,
     backgroundColor: colors.surface,
-    borderRadius: radius.pill,
+    borderRadius: radius.lg,
     ...elevation.xs,
+  },
+  quickIconWrap: {
+    width: 34,
+    height: 34,
+    borderRadius: radius.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   quickChipTitle: {
     color: colors.ink,
