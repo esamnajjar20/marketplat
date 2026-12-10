@@ -153,8 +153,8 @@ export default function ServiceDetailScreen() {
                 {locationLabel(item.serviceLocation) ? <Fact icon="pin" text={locationLabel(item.serviceLocation) || ''} colors={colors} /> : null}
                 <Fact icon={availability === 'AVAILABLE' ? 'check' : 'warning'} text={statusLabel} colors={colors} />
               </View>
-              {availability === 'BUSY' ? <Text style={styles.meta}>مقدم الخدمة مشغول حاليًا؛ قد يتأخر الرد على طلبك.</Text> : null}
-              {availability === 'UNAVAILABLE' ? <Text style={styles.meta}>لا يستقبل مقدم الخدمة طلبات جديدة حاليًا.</Text> : null}
+              {availability === 'BUSY' ? <Notice tone="warning">مقدم الخدمة مشغول حاليًا؛ قد يتأخر الرد على طلبك.</Notice> : null}
+              {availability === 'UNAVAILABLE' ? <Notice tone="warning">لا يستقبل مقدم الخدمة طلبات جديدة حاليًا.</Notice> : null}
               {isOwnService ? <Text style={styles.meta}>هذه خدمتك؛ لا يمكنك طلبها من حسابك.</Text> : null}
             </View>
 
