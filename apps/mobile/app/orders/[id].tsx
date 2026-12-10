@@ -2,7 +2,7 @@ import type { ColorPalette } from '@/theme/tokens';
 import { useAppTheme } from '@/theme/ThemeProvider';
 import { AppText as Text } from '@/components/ui/AppText';
 import { useEffect, useRef, useState , useMemo} from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import { confirmAlert } from '@/lib/confirm';
 import { showToast } from '@/lib/toast';
 import { useLocalSearchParams } from 'expo-router';
@@ -57,7 +57,11 @@ const STEP_LABELS: Record<MarketplaceOrderStatus, string> = {
 };
 
 function StatusStepper({ status, colors }: { status: MarketplaceOrderStatus; colors: ColorPalette }) {
+  const { width, fontScale } = useWindowDimensions();
   if (status === 'CANCELLED') return null;
+  // The status badge above already names the current step. Keep it visible
+  // when the five step labels cannot fit comfortably side by side.
+  if (width / Math.max(fontScale, 1) < 340) return null;
   const currentIdx = ORDER_FLOW.indexOf(status);
   return (
     <View style={{ flexDirection: 'row', alignItems: 'flex-start', paddingVertical: spacing.xs }}>
@@ -78,7 +82,7 @@ function StatusStepper({ status, colors }: { status: MarketplaceOrderStatus; col
               </View>
               <View style={{ flex: 1, height: 2, backgroundColor: i === ORDER_FLOW.length - 1 ? 'transparent' : done ? colors.brand : colors.border }} />
             </View>
-            <Text style={{ fontSize: fontSizes[10], color: current ? colors.brand : colors.muted, fontWeight: current ? fontWeights.bold : fontWeights.medium, textAlign: 'center' }} numberOfLines={1}>
+            <Text style={{ fontSize: fontSizes[10], color: current ? colors.brand : colors.muted, fontWeight: current ? fontWeights.bold : fontWeights.medium, textAlign: 'center' }}>
               {STEP_LABELS[step] ?? step}
             </Text>
           </View>
@@ -270,6 +274,7 @@ const createThemeStyles = (colors: ColorPalette) => StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    flexWrap: 'wrap',
     gap: spacing.sm,
   },
   orderId: { ...typography.captionStrong, color: colors.muted },
@@ -293,7 +298,8 @@ const createThemeStyles = (colors: ColorPalette) => StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    gap: spacing.md,
+    flexWrap: 'wrap',
+    gap: spacing.sm,
   },
   value: { ...typography.captionStrong, color: colors.ink, textAlign: 'right', flexShrink: 1 },
   totalLabel: { ...typography.bodyStrong, color: colors.ink },
