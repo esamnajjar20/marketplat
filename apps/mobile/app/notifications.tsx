@@ -105,6 +105,7 @@ const NotificationRow = memo(function NotificationRow({
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityLabel={[read ? 'مقروء' : 'غير مقروء', item.title, item.body, formatRelativeTime(item.createdAt)].filter(Boolean).join('، ')}
       onPress={() => onOpen(item)}
       style={[styles.card, !read && styles.unread]}
     >
@@ -251,7 +252,9 @@ export default function NotificationsScreen() {
               accessibilityRole="button"
               disabled={busy}
               onPress={() => { void markAll(); }}
-              hitSlop={8}
+              accessibilityState={{ disabled: busy, busy }}
+              style={styles.markAll}
+              hitSlop={4}
             >
               <Text style={[styles.link, busy && styles.disabled]}>قراءة الكل</Text>
             </Pressable>
@@ -297,6 +300,7 @@ export default function NotificationsScreen() {
           ) : undefined}
           ListEmptyComponent={
             <EmptyState
+              icon="notification"
               title="لا توجد إشعارات بعد"
               description="ستظهر هنا تحديثات حسابك ونشاطك في MarketPlat."
             />
@@ -310,6 +314,7 @@ export default function NotificationsScreen() {
 }
 
 const createThemeStyles = (colors: ColorPalette) => StyleSheet.create({
+  markAll: { minHeight: 44, justifyContent: 'center', paddingHorizontal: spacing.xs },
   link: { color: colors.brand, ...typography.captionStrong },
   disabled: { opacity: 0.45 },
   // FlashList: padding فقط (لا gap).
@@ -323,7 +328,7 @@ const createThemeStyles = (colors: ColorPalette) => StyleSheet.create({
     gap: spacing.md,
     padding: spacing.md,
     backgroundColor: colors.surface,
-    borderRadius: radius.lg,
+    borderRadius: radius.card,
     borderWidth: 1,
     borderColor: colors.border,
   },
@@ -341,7 +346,7 @@ const createThemeStyles = (colors: ColorPalette) => StyleSheet.create({
   },
   iconUnread: { backgroundColor: colors.surface },
   icon: { fontSize: fontSizes[18] },
-  bodyWrap: { flex: 1, gap: spacing.xs },
+  bodyWrap: { flex: 1, minWidth: 0, gap: spacing.xs },
   itemTitle: { ...typography.bodyStrong, color: colors.ink, textAlign: 'right' },
   body: { ...typography.caption, color: colors.muted, textAlign: 'right', lineHeight: 20 },
   time: { fontSize: fontSizes[12], color: colors.muted, textAlign: 'right', marginTop: spacing.xxs },
