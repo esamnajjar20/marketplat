@@ -76,8 +76,11 @@ export const sellersController = {
     next: NextFunction
   ): Promise<void> => {
     try {
-      const { params } = sellerIdSchema.parse({ params: req.params });
-      const profile = await sellersService.getPublicSellerProfile(params.id);
+      const { params, query } = sellerIdSchema.parse({ params: req.params, query: req.query });
+      const profile =
+        query?.includeAds === false
+          ? await sellersService.getPublicSellerProfile(params.id, false)
+          : await sellersService.getPublicSellerProfile(params.id);
       res.status(200).json(successResponse('Seller profile fetched', profile));
     } catch (error) {
       next(error);

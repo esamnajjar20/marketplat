@@ -23,8 +23,8 @@ import {
 /** GET /sellers/:id — public seller page. No auth required. */
 export function useSellerProfile(id: string) {
   return useQuery({
-    queryKey: queryKeys.sellers.detail(id),
-    queryFn: ({ signal }) => sellersApi.getById(id, { signal }).then(r => r.data.data),
+    queryKey: [...queryKeys.sellers.detail(id), 'summary'],
+    queryFn: ({ signal }) => sellersApi.getSummaryById(id, { signal }).then(r => r.data.data),
     staleTime: CACHE_TTL.sellerProfile,
     enabled: Boolean(id),
   });

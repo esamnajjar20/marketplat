@@ -53,6 +53,9 @@ export type SellerProfileWithAds = SellerProfile & {
   user: { city: string | null };
 };
 
+/** Public seller metadata requested with `includeAds=false`. */
+export type PublicSellerSummary = Omit<SellerProfileWithAds, 'ads'>;
+
 /** Payload for POST /sellers/me/profile */
 export interface CreateSellerProfilePayload {
   displayName?: string;

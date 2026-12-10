@@ -63,6 +63,7 @@ export type UpdateSellerProfileInput = z.infer<typeof updateSellerProfileSchema>
 
 export const sellerIdSchema = z.object({
   params: z.object({ id: z.string().min(1, 'Seller profile ID is required') }),
+  query: z.object({ includeAds: optionalQueryBooleanSchema }).optional(),
 });
 
 export const createRatingSchema = z.object({

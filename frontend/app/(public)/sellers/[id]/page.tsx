@@ -25,10 +25,10 @@ export default async function LegacySellerProfileRedirectPage({ params }: Props)
   let accountBlocked = false;
   try {
     // Server fetch helper (API_WORKER binding). The browser axios client
-    // (sellersApi.getById) cannot reach the API worker from SSR, so every
+    // (sellersApi.getSummaryById) cannot reach the API worker from SSR, so every
     // legacy seller URL ended on the "could not open profile" state.
     const res = await fetchServerApi<{ userId?: string | null }>(
-      `/sellers/${encodeURIComponent(id)}`,
+      `/sellers/${encodeURIComponent(id)}?includeAds=false`,
       { mode: 'no-store', timeoutMs: 5_000 },
     );
     targetUserId = res.data?.userId?.trim() || null;

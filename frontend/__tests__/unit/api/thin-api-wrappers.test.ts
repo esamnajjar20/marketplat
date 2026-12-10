@@ -294,6 +294,12 @@ describe('sellersApi', () => {
     expect(apiClient.get).toHaveBeenCalledWith('/sellers/seller-1');
   });
 
+  it('getSummaryById requests public metadata without ads', async () => {
+    const config = { signal: new AbortController().signal };
+    await sellersApi.getSummaryById('seller-1', config);
+    expect(apiClient.get).toHaveBeenCalledWith('/sellers/seller-1?includeAds=false', config);
+  });
+
   it('createRating → POST /sellers/:id/ratings with payload', async () => {
     const payload = { score: 5, comment: 'great' } as any;
     await sellersApi.createRating('seller-1', payload);
