@@ -204,6 +204,7 @@ export const queryKeys = {
   // ── Sellers ────────────────────────────────────────────────────
   sellers: {
     detail:  (id: string) => ['sellers', id]        as const,
+    summary: (id: string) => ['sellers', id, 'summary'] as const,
     me:      ()            => ['sellers', 'me']      as const,
     attention: ()          => ['sellers', 'me', 'attention'] as const,
     // TRACK-AD-RATINGS-LIST: mirrors storeReviews.forStore below —
