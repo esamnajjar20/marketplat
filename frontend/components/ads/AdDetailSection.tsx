@@ -39,6 +39,7 @@ import { PublicAccountBlockedState } from '@/components/shared/feedback/PublicAc
 import { SearchX, AlertTriangle } from 'lucide-react';
 import { Skeleton } from '@/components/shared/ui/Skeleton';
 import { AdCardSkeleton } from '@/components/shared/skeletons/AdCardSkeleton';
+import { Button } from '@/components/shared/ui/Button';
 
 const RelatedAds = dynamic(
   () => import('@/components/ads/RelatedAds').then((module) => module.RelatedAds),
@@ -152,15 +153,15 @@ export function AdDetailSection({ id }: { id: string }) {
             title="حدث خطأ أثناء تحميل الإعلان"
             description="تعذّر تحميل تفاصيل هذا الإعلان، حاول مرة أخرى"
             action={
-              <button
-                type="button"
+              <Button
+                variant="outline"
+                size="sm"
                 disabled={isFetching}
                 aria-busy={isFetching}
                 onClick={() => { if (!isFetching) void refetch(); }}
-                className="text-sm text-primary hover:underline disabled:cursor-not-allowed disabled:opacity-60"
               >
                 {isFetching ? 'جارٍ إعادة المحاولة…' : 'إعادة المحاولة'}
-              </button>
+              </Button>
             }
           />
         }
