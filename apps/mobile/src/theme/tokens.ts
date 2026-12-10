@@ -50,6 +50,8 @@ export const colors = {
   mediaCounterOverlay: 'rgba(0, 0, 0, 0.58)',
   mediaCloseOverlay: 'rgba(0, 0, 0, 0.55)',
   fullscreenBackdrop: 'rgba(0, 0, 0, 0.96)',
+  // نص خطأ فوق الخلفية الداكنة الثابتة (عارض القصص) — مقروء في كلا المظهرين.
+  fullscreenDangerText: '#FFC0C0',
   modalBackdrop: 'rgba(28, 25, 23, 0.48)',
   storyProgressTrack: 'rgba(255, 255, 255, 0.32)',
   storyNavigationOverlay: 'rgba(0, 0, 0, 0.28)',
@@ -116,6 +118,7 @@ export const darkColors: ColorPalette = {
   mediaCounterOverlay: 'rgba(0, 0, 0, 0.68)',
   mediaCloseOverlay: 'rgba(0, 0, 0, 0.62)',
   fullscreenBackdrop: 'rgba(0, 0, 0, 0.98)',
+  fullscreenDangerText: '#FFC0C0',
   modalBackdrop: 'rgba(0, 0, 0, 0.68)',
   storyProgressTrack: 'rgba(255, 255, 255, 0.32)',
   storyNavigationOverlay: 'rgba(0, 0, 0, 0.36)',
