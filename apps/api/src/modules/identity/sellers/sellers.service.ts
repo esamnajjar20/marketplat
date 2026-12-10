@@ -2,7 +2,7 @@ import { reportBackgroundFailure } from '../../../shared/jobs/backgroundTask';
 import { prisma } from '../../../config/prisma';
 import {
   sellersRepository,
-  SellerProfileWithAds,
+  PublicSellerSummary,
   SellerRatingWithRater,
 } from './sellers.repository';
 import {
@@ -236,8 +236,13 @@ export const sellersService = {
     return sellersRepository.requestVerification(profile.id);
   },
 
-  getPublicSellerProfile: async (sellerProfileId: string): Promise<SellerProfileWithAds> => {
-    const profile = await sellersRepository.findPublicProfile(sellerProfileId);
+  getPublicSellerProfile: async (
+    sellerProfileId: string,
+    includeAds = true
+  ): Promise<PublicSellerSummary> => {
+    const profile = await (includeAds
+      ? sellersRepository.findPublicProfile(sellerProfileId)
+      : sellersRepository.findPublicSummary(sellerProfileId));
     if (!profile) throw new NotFoundError('Seller not found', 'SELLER_NOT_FOUND');
     // previously returned the profile for
     // any existing sellerProfileId, suspended or not — a suspended

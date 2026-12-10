@@ -24,7 +24,7 @@ import type { AdAuthor } from '@/types/ad.types';
 
 vi.mock('@/api/sellers.api', () => ({
   sellersApi: {
-    getById: vi.fn(),
+    getSummaryById: vi.fn(),
   },
 }));
 
@@ -75,7 +75,7 @@ function renderWithClient(ui: React.ReactElement) {
 }
 
 beforeEach(() => {
-  vi.mocked(sellersApi.getById).mockReset();
+  vi.mocked(sellersApi.getSummaryById).mockReset();
   // mockStartConversation is a module-level spy shared across every test
   // in this file — without resetting it here, a call count (and any
   // mockImplementation) from an earlier test (e.g. "starts a
@@ -119,7 +119,7 @@ describe('SellerCard', () => {
     const profileLink = screen.getByText('محمد أحمد').closest('a');
     expect(profileLink).toHaveAttribute('href', ROUTES.userProfile(baseSeller.id));
     // No sellerProfileId means nothing to look up — the query stays disabled.
-    expect(sellersApi.getById).not.toHaveBeenCalled();
+    expect(sellersApi.getSummaryById).not.toHaveBeenCalled();
   });
 
   it('shows the seller city when present', () => {

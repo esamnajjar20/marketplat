@@ -11,6 +11,7 @@ import type { ApiResponse } from '@/types/api.types';
 import type {
   SellerProfile,
   SellerProfileWithAds,
+  PublicSellerSummary,
   CreateSellerProfilePayload,
   UpdateSellerProfilePayload,
   CreateSellerRatingPayload,
@@ -44,6 +45,10 @@ export const sellersApi = {
   /** GET /sellers/:id — public seller page, no authentication required. */
   getById: (id: string, config?: ApiRequestConfig) =>
     (config ? apiClient.get<ApiResponse<SellerProfileWithAds>>(`/sellers/${id}`, config) : apiClient.get<ApiResponse<SellerProfileWithAds>>(`/sellers/${id}`)),
+
+  /** Public seller metadata without the seller's full listing collection. */
+  getSummaryById: (id: string, config?: ApiRequestConfig) =>
+    apiClient.get<ApiResponse<PublicSellerSummary>>(`/sellers/${encodeURIComponent(id)}?includeAds=false`, config),
 
   /** POST /sellers/:id/ratings — rate a seller (requires login). */
   createRating: (sellerProfileId: string, payload: CreateSellerRatingPayload) =>

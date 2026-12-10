@@ -25,7 +25,7 @@ vi.mock('@/api/recommendations.api', () => ({
   recommendationsApi: { getRecommendations: vi.fn() },
 }));
 vi.mock('@/api/sellers.api', () => ({
-  sellersApi: { getById: vi.fn(), getMyProfile: vi.fn(), getRatings: vi.fn() },
+  sellersApi: { getSummaryById: vi.fn(), getMyProfile: vi.fn(), getRatings: vi.fn() },
 }));
 
 function createWrapper() {
@@ -92,18 +92,18 @@ describe('useSellerProfile', () => {
   it('does not fire with an empty id', async () => {
     renderHook(() => useSellerProfile(''), { wrapper: createWrapper() });
     await new Promise((resolve) => setTimeout(resolve, 20));
-    expect(sellersApi.getById).not.toHaveBeenCalled();
+    expect(sellersApi.getSummaryById).not.toHaveBeenCalled();
   });
 
   it('fires and unwraps r.data.data with a non-empty id', async () => {
-    (sellersApi.getById as ReturnType<typeof vi.fn>).mockResolvedValue({
+    (sellersApi.getSummaryById as ReturnType<typeof vi.fn>).mockResolvedValue({
       data: { data: { id: 'seller-1', name: 'Store A' } },
     });
 
     const { result } = renderHook(() => useSellerProfile('seller-1'), { wrapper: createWrapper() });
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
 
-    expect(sellersApi.getById).toHaveBeenCalledWith(
+    expect(sellersApi.getSummaryById).toHaveBeenCalledWith(
       'seller-1',
       expect.objectContaining({ signal: expect.any(AbortSignal) }),
     );

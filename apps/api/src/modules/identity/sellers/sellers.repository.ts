@@ -17,6 +17,8 @@ export type SellerProfileWithAds = Prisma.SellerProfileGetPayload<{
   };
 }>;
 
+export type PublicSellerSummary = Omit<SellerProfileWithAds, 'ads'>;
+
 // TRACK-AD-RATINGS-LIST: same include shape as
 // service-reviews.repository.ts's ServiceReviewWithRater / stores'
 // StoreReviewWithRater — only id/name/avatarUrl, never email/phone, so
@@ -156,6 +158,12 @@ export const sellersRepository = {
         ads: { where: { status: 'ACTIVE' }, orderBy: { createdAt: 'desc' } },
         user: { select: { city: true } },
       },
+    }),
+
+  findPublicSummary: (id: string): Promise<PublicSellerSummary | null> =>
+    prisma.sellerProfile.findUnique({
+      where: { id },
+      include: { user: { select: { city: true } } },
     }),
 
   // PLAN-P1-4: SellerVerificationStatus had PENDING/REJECTED sitting
