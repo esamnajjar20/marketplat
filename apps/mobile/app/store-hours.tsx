@@ -1,6 +1,9 @@
 import { useRef, useState } from 'react';
+import { StyleSheet, View } from 'react-native';
+import { StoreHoursIntro } from '@/components/store-hours/StoreHoursIntro';
+import { spacing } from '@/theme/tokens';
 
-import { ErrorState, Notice, PageShell, PrimaryButton } from '@/components/ui';
+import { EmptyState, ErrorState, LoadingState, Notice, PageShell, PrimaryButton, SectionCard, SectionHeader } from '@/components/ui';
 import { fetchMyStore, type StoreSummary } from '@/features/commerce/commerce.api';
 import { saveStoreHours } from '@/features/commerce/store-management.api';
 import { useAuthActions, useAuthSession, useAuthUser } from '@/features/auth/AuthContext';
@@ -64,28 +67,32 @@ export default function StoreHoursScreen() {
   return (
     <PageShell title="ساعات عمل المتجر">
       {!accessToken ? (
-        <>
-          <Notice>سجّل الدخول لإدارة ساعات العمل.</Notice>
-          <PrimaryButton label="تسجيل الدخول" onPress={() => pushOnce('/login')} />
-        </>
+        <EmptyState icon="time" title="ساعات عمل متجرك" description="سجّل الدخول لضبط أيام الدوام وأوقاته."
+          actionLabel="تسجيل الدخول" onAction={() => pushOnce('/login')} />
       ) : loading ? (
-        <Notice tone="muted">جارٍ تحميل ساعات العمل…</Notice>
+        <LoadingState message="جارٍ تحميل ساعات العمل…" />
       ) : resource.error && !store ? (
         <ErrorState title="تعذر تحميل ساعات العمل" description={resource.error} onAction={() => void resource.reload()} />
       ) : !store ? (
-        <>
-          <Notice>لا يوجد متجر باسمك بعد؛ أنشئ متجرك أولًا لتتمكن من ضبط ساعات عمله.</Notice>
-          <PrimaryButton label="إنشاء متجر" onPress={() => pushOnce('/my-store')} />
-        </>
+        <EmptyState icon="store" title="لا يوجد متجر باسمك بعد" description="أنشئ متجرًا أولًا لتتمكن من ضبط ساعات عمله."
+          actionLabel="إنشاء متجر" onAction={() => pushOnce('/my-store')} />
       ) : (
         <>
-          <Notice tone="muted">يمكن ترك اليوم مغلقًا. تُستخدم هذه الساعات لعرض حالة «مفتوح الآن» عندما تكون البيانات متاحة.</Notice>
-          <WeeklyHoursEditor hours={hours} onChange={setHours} />
-          <PrimaryButton label="حفظ ساعات العمل" onPress={() => void save()} busy={busy} />
+          <StoreHoursIntro storeName={store.name} />
+          <View style={styles.schedule}>
+            <SectionHeader title="أيام العمل" subtitle="اختر الأيام المفتوحة واكتب أوقات الفتح والإغلاق بنظام ٢٤ ساعة." />
+            <WeeklyHoursEditor hours={hours} onChange={setHours} />
+          </View>
+          <SectionCard>
+            <SectionHeader title="حفظ التغييرات" subtitle="يمكن أن يمتد وقت الإغلاق إلى اليوم التالي." />
+            {error ? <Notice>{error}</Notice> : null}
+            {message ? <Notice tone="success">{message}</Notice> : null}
+            <PrimaryButton label="حفظ ساعات العمل" onPress={() => void save()} busy={busy} />
+          </SectionCard>
         </>
       )}
-      {store && error ? <Notice>{error}</Notice> : null}
-      {message ? <Notice tone="success">{message}</Notice> : null}
     </PageShell>
   );
 }
+
+const styles = StyleSheet.create({ schedule: { gap: spacing.md } });
