@@ -1,6 +1,5 @@
 import { useAppTheme } from '@/theme/ThemeProvider';
 import { AppText as Text } from '@/components/ui/AppText';
-import { AccessiblePressable as Pressable } from '@/components/AccessiblePressable';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { confirmAlert } from '@/lib/confirm';
@@ -9,7 +8,8 @@ import { useAuthSession } from '@/features/auth/AuthContext';
 import { fetchMyProducts, fetchMyStore, fetchStore, type ProductSummary } from '@/features/commerce/commerce.api';
 import { addProductToCollection, createCollection, deleteCollection, fetchMyCollections, fetchManagedCollectionProducts, removeProductFromCollection, updateCollection, type StoreCollection } from '@/features/commerce/store-management.api';
 import { Chip, EmptyState, Field, LoadingState, Notice, Badge, PageShell, PrimaryButton, SectionCard } from '@/components/ui';
-import { spacing, fontWeights, radius, ux } from '@/theme/tokens';
+import { IconButton } from '@/components/ui/IconButton';
+import { spacing } from '@/theme/tokens';
 export default function StoreCollectionsScreen() {
   const { colors } = useAppTheme();
   const routeParams = useLocalSearchParams<{ storeId?: string | string[] }>();
@@ -208,11 +208,7 @@ export default function StoreCollectionsScreen() {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm
   }}><Text style={{
     flex: 1, textAlign: 'right', color: colors.ink
-  }}>{p.name}</Text><Pressable accessibilityRole="button" disabled={busy} onPress={() => void runItem(`rm:${item.id}:${p.id}`, () => removeProductFromCollection(item.id, p.id, accessToken, csrfToken), item.id)} style={({ pressed }) => [{
-    padding: spacing.sm, borderRadius: radius.sm, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, opacity: busy ? 0.5 : 1
-  }, pressed && { opacity: ux.pressedOpacity }]}><Text style={{
-    color: colors.danger, fontWeight: fontWeights.bold
-  }}>{busyKey === `rm:${item.id}:${p.id}` ? 'جارٍ الإزالة…' : 'إزالة'}</Text></Pressable></View>)}</> : expandedCollections[item.id] ? <Text tone="muted">لا توجد منتجات في هذه المجموعة أو لا يمكن عرضها حاليًا.</Text> : null}{products.length > 0 ? <><Text tone="ink" strong>إضافة منتج إلى هذه المجموعة</Text><View style={{
+  }}>{p.name}</Text><IconButton icon="close" tone="danger" label={`إزالة ${p.name} من المجموعة`} disabled={busy || busyKey === `rm:${item.id}:${p.id}`} onPress={() => void runItem(`rm:${item.id}:${p.id}`, () => removeProductFromCollection(item.id, p.id, accessToken, csrfToken), item.id)} /></View>)}</> : expandedCollections[item.id] ? <Text tone="muted">لا توجد منتجات في هذه المجموعة أو لا يمكن عرضها حاليًا.</Text> : null}{products.length > 0 ? <><Text tone="ink" strong>إضافة منتج إلى هذه المجموعة</Text><View style={{
     flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm
   }}>{products.map(p => <Chip key={p.id} label={p.name} selected={selectedProduct[item.id] === p.id} onPress={() => setSelectedProduct(v => ({
     ...v, [item.id]: p.id
