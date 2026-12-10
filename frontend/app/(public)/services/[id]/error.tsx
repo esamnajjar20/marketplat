@@ -14,10 +14,10 @@ export default function ServiceDetailError({ reset }: { error: Error & { digest?
         تعذّر الاتصال بالخادم أو تحميل تفاصيل الخدمة. هذا لا يعني بالضرورة أن الخدمة حُذفت؛ أعد المحاولة أو ارجع إلى قائمة الخدمات.
       </p>
       <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
-        <button type="button" onClick={reset} className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:bg-primary/90">
+        <button type="button" onClick={reset} className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2">
           <RefreshCw className="h-4 w-4" aria-hidden="true" />إعادة المحاولة
         </button>
-        <IntentPrefetchLink href="/services" className="inline-flex min-h-11 items-center rounded-lg border px-4 py-2 text-sm font-semibold hover:bg-muted" prefetch={false}>
+        <IntentPrefetchLink href="/services" className="inline-flex min-h-11 items-center rounded-lg border px-4 py-2 text-sm font-semibold hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2" prefetch={false}>
           تصفح الخدمات
         </IntentPrefetchLink>
       </div>
