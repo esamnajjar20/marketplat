@@ -23,7 +23,7 @@ type PromotedPage = { items: ProductWithStore[]; meta: PaginationMeta };
  * same infinite-query cache, cancellation, retry and invalidation lifecycle
  * instead of living in a private useState array.
  */
-export function PromotedLoadMore({ hasServerSeed }: { hasServerSeed: boolean }) {
+export function PromotedLoadMore({ hasServerSeed, serverIds = [] }: { hasServerSeed: boolean; serverIds?: string[] }) {
   const query = useInfiniteQuery({
     queryKey: queryKeys.products.promotedInfinite(PAGE_SIZE),
     initialPageParam: 1,
@@ -47,7 +47,12 @@ export function PromotedLoadMore({ hasServerSeed }: { hasServerSeed: boolean }) 
   // here when it was seeded to avoid duplicating the same products; when SSR
   // failed, render every page fetched by this client fallback.
   const visiblePages = hasServerSeed ? pages.slice(1) : pages;
-  const products = visiblePages.flatMap((page) => page.items ?? []);
+  const seenIds = new Set(serverIds);
+  const products = visiblePages.flatMap((page) => page.items ?? []).filter((product) => {
+    if (seenIds.has(product.id)) return false;
+    seenIds.add(product.id);
+    return true;
+  });
   const total = pages[0]?.meta.total ?? 0;
 
   if (query.isPending && pages.length === 0) {
@@ -94,6 +99,7 @@ export function PromotedLoadMore({ hasServerSeed }: { hasServerSeed: boolean }) 
             variant="outline"
             onClick={() => void query.fetchNextPage()}
             disabled={query.isFetchingNextPage}
+            className="min-h-11"
           >
             {query.isFetchingNextPage ? <><Spinner size="sm" /> جارٍ التحميل…</> : query.isError ? 'إعادة المحاولة' : 'تحميل المزيد'}
           </Button>
