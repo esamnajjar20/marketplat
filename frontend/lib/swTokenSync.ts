@@ -41,8 +41,7 @@
  * through the other.
  */
 import { useAuthStore } from '@/store/auth.store';
-import { refreshSessionShared } from '@/api/client';
-import { requestQueueReplay } from '@/lib/offlineQueue';
+import { isSessionRevoked, refreshSessionShared } from '@/api/client';
 
 interface SwTokenMessage {
   type: 'SW_TOKEN_REFRESHED';
@@ -68,19 +67,37 @@ export function initSwTokenSync(): void {
   installed = true;
 
   navigator.serviceWorker.addEventListener('message', (event) => {
-    // PAGE-PRIORITY-01: SW defers its refresh to us when a window is
-    // visible (see public/sw.js's refreshAccessToken). Fire the refresh
-    // here so the fresh Set-Cookie lands in the shared cookie jar before
-    // the SW's next queue-drain attempt. Our own apiClient response
-    // interceptor already has a "no recursion on /auth/refresh" guard,
-    // so a failing refresh here just rejects once — no loop.
     const raw = event.data as { type?: unknown } | null | undefined;
     if (raw && typeof raw === 'object' && raw.type === 'SW_REQUEST_REFRESH') {
-      void refreshSessionShared()
-        .then(() => requestQueueReplay())
-        .catch(() => {
-          /* SW will fall back to its own refresh on the next drain */
-        });
+      const worker = navigator.serviceWorker.controller;
+      const port = event.ports?.[0];
+      if (!port || !worker || event.source !== worker) return;
+
+      // Reply only to the requesting controller, on its one-use port. The
+      // active drain awaits this response; asking it to replay again would
+      // either be ignored while in flight or defer refresh to us again.
+      void (async () => {
+        let reply: { type: 'SW_QUEUE_REFRESH_RESULT'; ok: boolean; accessToken?: string; csrfToken?: string } = {
+          type: 'SW_QUEUE_REFRESH_RESULT', ok: false,
+        };
+        try {
+          if (isSessionRevoked()) return;
+          const response = await refreshSessionShared();
+          const accessToken = response.data.data?.tokens?.accessToken;
+          const csrfToken = response.data.data?.csrfToken;
+          if (!isSessionRevoked() && navigator.serviceWorker.controller === worker &&
+              typeof accessToken === 'string' && accessToken.length > 0 &&
+              useAuthStore.getState().accessToken === accessToken &&
+              typeof csrfToken === 'string' && csrfToken.length > 0) {
+            reply = { type: 'SW_QUEUE_REFRESH_RESULT', ok: true, accessToken, csrfToken };
+          }
+        } catch {
+          // No credentials go to the worker on failure; the operation stays pending.
+        } finally {
+          try { port.postMessage(reply); } catch { /* The worker may have timed out. */ }
+          port.close();
+        }
+      })();
       return;
     }
     if (!isSwTokenMessage(event.data)) return;

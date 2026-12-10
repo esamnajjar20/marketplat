@@ -2763,21 +2763,49 @@ async function notifyClients(message) {
   clientsList.forEach((client) => client.postMessage(message));
 }
 
-// يجدد التوكن؛ يعيد ok أو reason: auth | network | page-priority.
-async function refreshAccessToken(sampleUrl) {
+const PAGE_QUEUE_REFRESH_TIMEOUT_MS = 8_000;
 
-  try {
-    const clients = await self.clients.matchAll({
-      type: 'window',
-      includeUncontrolled: true,
-    });
-    const visible = clients.filter((c) => c.visibilityState === 'visible');
-    if (visible.length > 0) {
-
-      visible.forEach((c) => c.postMessage({ type: 'SW_REQUEST_REFRESH' }));
-      return { ok: false, reason: 'page-priority' };
+// Keep the response private to this drain rather than broadcasting credentials
+// or holding them across replay attempts. A timeout leaves the queue pending;
+// do not race an unfinished page refresh with another cookie rotation.
+function refreshQueueSessionViaPage(client) {
+  return new Promise((resolve) => {
+    const channel = new MessageChannel();
+    const deferred = { ok: false, reason: 'page-priority' };
+    const finish = (result) => {
+      clearTimeout(timeout);
+      channel.port1.close();
+      channel.port2.close();
+      resolve(result);
+    };
+    const timeout = setTimeout(() => finish(deferred), PAGE_QUEUE_REFRESH_TIMEOUT_MS);
+    channel.port1.onmessage = ({ data }) => {
+      if (!data || data.type !== 'SW_QUEUE_REFRESH_RESULT' || !data.ok ||
+          typeof data.accessToken !== 'string' || !decodeAccessTokenUserId(data.accessToken) ||
+          typeof data.csrfToken !== 'string' || !data.csrfToken) {
+        finish(deferred);
+        return;
+      }
+      finish({ ok: true, accessToken: data.accessToken, csrfToken: data.csrfToken });
+    };
+    try {
+      client.postMessage({ type: 'SW_REQUEST_REFRESH' }, [channel.port2]);
+    } catch {
+      finish(deferred);
     }
-  } catch {   }
+  });
+}
+
+// Prefer one visible controlled page, so its existing refresh coordinator
+// remains the sole writer while a page is in use. Otherwise refresh in-worker.
+async function refreshAccessToken(sampleUrl) {
+  let visible;
+  try {
+    const clients = await self.clients.matchAll({ type: 'window' });
+    visible = clients.find((client) => client.visibilityState === 'visible');
+  } catch { }
+  if (visible) return refreshQueueSessionViaPage(visible);
+
   let origin;
   try {
     const parsed = new URL(sampleUrl);
@@ -4056,17 +4084,6 @@ self.addEventListener('message', (event) => {
           return;
         }
 
-        try {
-          const clients = await self.clients.matchAll({
-            type: 'window',
-            includeUncontrolled: true,
-          });
-          clients
-            .filter((c) => c.visibilityState === 'visible')
-            .forEach((c) => c.postMessage({ type: 'SW_REQUEST_REFRESH' }));
-        } catch {   }
-
-        await new Promise((r) => setTimeout(r, 400));
         await replayQueue();
         await notifyClients({ type: 'QUEUE_REPLAYED' });
       })(),

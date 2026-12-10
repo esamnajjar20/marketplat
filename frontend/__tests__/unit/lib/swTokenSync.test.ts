@@ -2,25 +2,25 @@
  * __tests__/unit/lib/swTokenSync.test.ts
  * T700: SW posts SW_TOKEN_REFRESHED after its own /auth/refresh so the
  * page stops sending a stale X-CSRF-Token; SW_REQUEST_REFRESH asks the
- * visible page to refresh on the SW's behalf and then replay the queue.
+ * visible page to refresh on the SW's behalf and reply on its port.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
 const setCsrfToken = vi.fn();
 const refreshSessionShared = vi.fn();
-const requestQueueReplay = vi.fn();
+const isSessionRevoked = vi.fn();
+const controller = {};
+const port = { postMessage: vi.fn(), close: vi.fn() };
 
 vi.mock('@/store/auth.store', () => ({
-  useAuthStore: { getState: () => ({ setCsrfToken }) },
+  useAuthStore: { getState: () => ({ setCsrfToken, accessToken: 'fresh-access' }) },
 }));
 vi.mock('@/api/client', () => ({
   refreshSessionShared: (...args: unknown[]) => refreshSessionShared(...args),
-}));
-vi.mock('@/lib/offlineQueue', () => ({
-  requestQueueReplay: (...args: unknown[]) => requestQueueReplay(...args),
+  isSessionRevoked: () => isSessionRevoked(),
 }));
 
-type Listener = (event: { data: unknown }) => void;
+type Listener = (event: { data: unknown; source?: object; ports?: typeof port[] }) => void;
 let listeners: Listener[];
 let originalSW: PropertyDescriptor | undefined;
 
@@ -29,17 +29,26 @@ const installSW = () => {
   Object.defineProperty(globalThis.navigator, 'serviceWorker', {
     configurable: true,
     value: {
+      controller,
       addEventListener: (_type: string, cb: Listener) => { listeners.push(cb); },
     },
   });
 };
-const emit = (data: unknown) => { for (const l of listeners) l({ data }); };
+const emit = (data: unknown, source?: object, ports?: typeof port[]) => {
+  for (const l of listeners) l({ data, source, ports });
+};
+const refreshRequest = { type: 'SW_REQUEST_REFRESH' };
+const failure = { type: 'SW_QUEUE_REFRESH_RESULT', ok: false };
 
 beforeEach(() => {
   vi.resetModules();
   setCsrfToken.mockReset();
-  refreshSessionShared.mockReset().mockResolvedValue(undefined);
-  requestQueueReplay.mockReset().mockResolvedValue(undefined);
+  refreshSessionShared.mockReset().mockResolvedValue({ data: { data: {
+    tokens: { accessToken: 'fresh-access' }, csrfToken: 'fresh-csrf',
+  } } });
+  isSessionRevoked.mockReset().mockReturnValue(false);
+  port.postMessage.mockClear();
+  port.close.mockClear();
   originalSW = Object.getOwnPropertyDescriptor(globalThis.navigator, 'serviceWorker');
   installSW();
 });
@@ -88,21 +97,40 @@ describe('initSwTokenSync', () => {
     expect(setCsrfToken).not.toHaveBeenCalled();
   });
 
-  it('answers SW_REQUEST_REFRESH with a page-side refresh, then replays the queue', async () => {
+  it('returns refreshed credentials only on the requesting controller’s port', async () => {
     const { initSwTokenSync } = await import('@/lib/swTokenSync');
     initSwTokenSync();
-    emit({ type: 'SW_REQUEST_REFRESH' });
-    await vi.waitFor(() => expect(requestQueueReplay).toHaveBeenCalledTimes(1));
+    emit(refreshRequest, controller, [port]);
+    await vi.waitFor(() => expect(port.postMessage).toHaveBeenCalledExactlyOnceWith({
+      type: 'SW_QUEUE_REFRESH_RESULT', ok: true, accessToken: 'fresh-access', csrfToken: 'fresh-csrf',
+    }));
     expect(refreshSessionShared).toHaveBeenCalledTimes(1);
+    expect(port.close).toHaveBeenCalledTimes(1);
   });
 
-  it('swallows a failing refresh without replaying the queue', async () => {
+  it('rejects requests without a private port or from a different worker', async () => {
+    const { initSwTokenSync } = await import('@/lib/swTokenSync');
+    initSwTokenSync();
+    emit(refreshRequest, controller, []);
+    emit(refreshRequest, {}, [port]);
+    expect(refreshSessionShared).not.toHaveBeenCalled();
+    expect(port.postMessage).not.toHaveBeenCalled();
+  });
+
+  it('returns no credentials on refresh failure', async () => {
     refreshSessionShared.mockRejectedValueOnce(new Error('refresh failed'));
     const { initSwTokenSync } = await import('@/lib/swTokenSync');
     initSwTokenSync();
-    emit({ type: 'SW_REQUEST_REFRESH' });
-    await new Promise((r) => setTimeout(r, 10));
-    expect(requestQueueReplay).not.toHaveBeenCalled();
+    emit(refreshRequest, controller, [port]);
+    await vi.waitFor(() => expect(port.postMessage).toHaveBeenCalledExactlyOnceWith(failure));
+  });
+
+  it('does not give the worker credentials if logout happens during refresh', async () => {
+    isSessionRevoked.mockReturnValueOnce(false).mockReturnValue(true);
+    const { initSwTokenSync } = await import('@/lib/swTokenSync');
+    initSwTokenSync();
+    emit(refreshRequest, controller, [port]);
+    await vi.waitFor(() => expect(port.postMessage).toHaveBeenCalledExactlyOnceWith(failure));
   });
 
   it('warns instead of crashing when setCsrfToken throws', async () => {
