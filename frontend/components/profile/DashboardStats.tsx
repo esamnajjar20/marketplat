@@ -22,6 +22,7 @@ import { useUnreadConversationCount } from '@/hooks/queries/useConversations';
 import { useMyStore } from '@/hooks/queries/useStores';
 import { useMyServiceProvider } from '@/hooks/queries/useServiceProviders';
 import { LoadingSpinner } from '@/components/shared/feedback/LoadingSpinner';
+import { Button } from '@/components/shared/ui/Button';
 import { formatNumber } from '@/lib/formatters';
 import { ROUTES } from '@/lib/constants';
 import type { ParsedError } from '@/lib/errorParser';
@@ -94,13 +95,11 @@ export function DashboardStats() {
       <div className="flex flex-col items-center gap-3 rounded-xl border border-border bg-card py-8 text-center shadow-xs">
         <AlertTriangle className="h-8 w-8 text-muted-foreground" />
         <p className="text-destructive">حدث خطأ أثناء تحميل الإحصائيات</p>
-        <button
-          type="button"
-          onClick={() => refetch()}
-          className="text-sm text-primary hover:underline"
-        >
+        {/* FIX POLISH-NATIVE-BUTTON-01 pattern: shared Button primitive
+            (focus ring + disabled semantics) instead of a bare text button. */}
+        <Button variant="outline" size="sm" onClick={() => refetch()}>
           إعادة المحاولة
-        </button>
+        </Button>
       </div>
     );
   }

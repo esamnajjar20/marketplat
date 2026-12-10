@@ -9,6 +9,7 @@ import { useMyNotifications, useUnreadNotificationCount } from '@/hooks/queries/
 import { useMarkNotificationRead } from '@/hooks/mutations/useNotificationMutations';
 import { HydrationSafeRelativeTime } from '@/components/shared/HydrationSafeRelativeTime';
 import { EmptyState } from '@/components/shared/feedback/EmptyState';
+import { Button } from '@/components/shared/ui/Button';
 import { LoadingSpinner } from '@/components/shared/feedback/LoadingSpinner';
 import { hrefFor, iconFor } from '@/lib/notificationMeta';
 import { ROUTES } from '@/lib/constants';
@@ -71,7 +72,7 @@ export function DashboardUpdatesPanel() {
             ) : isError ? (
               <div className="py-4 text-center text-sm">
                 <p className="text-destructive">تعذّر تحميل الإشعارات</p>
-                <button type="button" onClick={() => void refetch()} className="mt-1 text-primary hover:underline">إعادة المحاولة</button>
+                <Button variant="outline" size="sm" className="mt-2" onClick={() => void refetch()}>إعادة المحاولة</Button>
               </div>
             ) : notifications.length === 0 ? (
               <EmptyState icon={<Bell className="h-6 w-6" />} title="لا توجد إشعارات حديثة" description="ستظهر هنا الإشعارات الجديدة عند وصولها" className="py-5" />
@@ -90,7 +91,12 @@ export function DashboardUpdatesPanel() {
                         <span className="mt-0.5 block line-clamp-2 text-xs text-muted-foreground">{notification.body}</span>
                         <span className="mt-1 block text-2xs-tight text-muted-foreground"><HydrationSafeRelativeTime date={notification.createdAt} /></span>
                       </span>
-                      {!notification.readAt && <span className="mt-2 h-2 w-2 shrink-0 rounded-full bg-primary" aria-label="غير مقروء" />}
+                      {!notification.readAt && (
+                        <>
+                          <span className="mt-2 h-2 w-2 shrink-0 rounded-full bg-primary" aria-hidden="true" />
+                          <span className="sr-only">غير مقروء</span>
+                        </>
+                      )}
                     </span>
                   );
                   return href ? (
