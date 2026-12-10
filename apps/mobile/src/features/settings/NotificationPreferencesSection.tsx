@@ -1,7 +1,7 @@
 import { useMemo, type Dispatch, type SetStateAction } from 'react';
 import { Platform, Switch, View } from 'react-native';
 import { AppText as Text } from '@/components/ui/AppText';
-import { Field, LoadingState, Notice, PrimaryButton, SecondaryButton, SectionCard } from '@/components/ui';
+import { Field, LoadingState, Notice, PrimaryButton, SecondaryButton, SectionCard, SectionHeader } from '@/components/ui';
 import { useAppTheme } from '@/theme/ThemeProvider';
 import { createSettingsStyles } from './settings.styles';
 import { DEFAULT_QUIET_TIME_ZONE, PREFERENCE_GROUPS, normalizeTimeInput, type Preferences } from './preferences';
@@ -46,17 +46,18 @@ function ToggleRow({
   const styles = useMemo(() => createSettingsStyles(colors), [colors]);
   return (
     <View style={styles.row}>
+      <View style={styles.rowText}>
+        <Text tone="ink" strong>{label}</Text>
+        <Text tone="muted" size={12}>{desc}</Text>
+      </View>
       <Switch
         value={value}
         disabled={disabled}
         onValueChange={onChange}
         accessibilityLabel={label}
+        accessibilityHint={desc}
         trackColor={{ true: colors.brand, false: colors.borderStrong }}
       />
-      <View style={styles.rowText}>
-        <Text tone="ink" strong>{label}</Text>
-        <Text tone="muted" size={12}>{desc}</Text>
-      </View>
     </View>
   );
 }
@@ -101,12 +102,10 @@ export function NotificationPreferencesSection({
   return (
     <View style={styles.group}>
       <SectionCard>
-        <View style={styles.groupHeader}>
-          <Text tone="ink" strong>إشعارات هذا الجهاز</Text>
-          <Text tone="muted" size={12}>
-            {Platform.OS === 'android' ? (pushEnabled ? 'مفعّلة لهذا الحساب على هذا الجهاز' : 'غير مفعّلة على هذا الجهاز') : 'غير متاحة على هذا النظام في الإصدار الحالي'}
-          </Text>
-        </View>
+        <SectionHeader
+          title="إشعارات هذا الجهاز"
+          subtitle={Platform.OS === 'android' ? (pushEnabled ? 'مفعّلة لهذا الحساب على هذا الجهاز' : 'غير مفعّلة على هذا الجهاز') : undefined}
+        />
         {Platform.OS === 'android' ? (pushEnabled ? (
           <SecondaryButton label="إيقاف إشعارات الجهاز" onPress={() => void disableDevicePush()} busy={pushBusy} />
         ) : (
@@ -127,10 +126,7 @@ export function NotificationPreferencesSection({
 
       {PREFERENCE_GROUPS.map((group) => (
         <SectionCard key={group.title}>
-          <View style={styles.groupHeader}>
-            <Text tone="ink" strong>{group.title}</Text>
-            <Text tone="muted" size={12}>{group.description}</Text>
-          </View>
+          <SectionHeader title={group.title} subtitle={group.description} />
           {group.items.map((item, index) => (
             <View key={item.key}>
               {index > 0 ? <View style={styles.divider} /> : null}
@@ -147,6 +143,7 @@ export function NotificationPreferencesSection({
       ))}
 
       <SectionCard>
+        <SectionHeader title="البريد وساعات الهدوء" />
         <ToggleRow
           label="بريد احتياطي"
           desc="رسالة واحدة عندما تبقى الإشعارات المباشرة غير مقروءة"
