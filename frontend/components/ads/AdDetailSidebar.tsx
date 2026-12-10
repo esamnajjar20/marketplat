@@ -22,6 +22,9 @@ interface AdDetailSidebarProps {
 export function AdDetailSidebar({ ad, isOwnAd }: AdDetailSidebarProps) {
   return (
     <aside className="hidden w-full shrink-0 space-y-4 lg:block lg:w-1/3">
+      {/* DETAILS-DESIGN-01: desktop title lives at the top of the sidebar so
+          it is visible on the first screen, not below the gallery. */}
+      <h1 className="text-xl font-bold leading-snug">{ad.title}</h1>
       <div className={cn(DETAIL_PRICE_PANEL, 'space-y-3')}>
         <div className="text-sm text-muted-foreground">السعر المطلوب</div>
         <div className="text-3xl font-bold tabular-nums text-primary">{formatPrice(ad.price)}</div>

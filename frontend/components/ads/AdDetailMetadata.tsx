@@ -60,7 +60,10 @@ export function AdDetailMetadata({
     <div className={cn(DETAIL_PANEL_PADDED, 'space-y-4')}>
       <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
         <div className="space-y-2">
-          <h1 className="text-xl font-bold leading-snug sm:text-2xl">{ad.title}</h1>
+          {/* DETAILS-DESIGN-01: on lg the title moves to the sidebar top so
+              the first desktop screen shows it above the fold; the copy here
+              serves mobile only. */}
+          <h1 className="text-xl font-bold leading-snug sm:text-2xl lg:hidden">{ad.title}</h1>
           {/* The price panel lives in the desktop-only sidebar, so below lg the
               price was not shown anywhere on the page. */}
           <p className="text-2xl font-bold tabular-nums text-primary lg:hidden" data-testid="ad-mobile-price">
@@ -99,8 +102,10 @@ export function AdDetailMetadata({
             thumbnail={ad.images?.[0] ?? null}
             imageUrls={ad.images ?? []}
           />
+          {/* DETAILS-DESIGN-03: labeled button like the rest of the row. */}
           <ShareAdButton
             title={ad.title}
+            variant="button"
             qrPayload={{
               kind: 'ad',
               title: ad.title,

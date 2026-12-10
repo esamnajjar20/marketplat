@@ -86,7 +86,9 @@ function makeListing(overrides: Partial<ServiceListingWithProvider> = {}): Servi
 describe('ServiceListingDetail', () => {
   it('renders title and description', () => {
     render(<ServiceListingDetail listing={makeListing()} />);
-    expect(screen.getByText('تنظيف منازل شامل')).toBeInTheDocument();
+    // DETAILS-DESIGN-01: the title renders twice (mobile header + desktop
+    // sidebar), one hidden per breakpoint.
+    expect(screen.getAllByText('تنظيف منازل شامل').length).toBeGreaterThan(0);
     expect(screen.getByText(/خدمة تنظيف كاملة للمنزل/)).toBeInTheDocument();
   });
 

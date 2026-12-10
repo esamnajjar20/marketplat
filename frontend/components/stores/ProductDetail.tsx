@@ -119,7 +119,9 @@ export function ProductDetail({ product, related = [] }: Props) {
           {/* Title + meta — one responsive h1 for every viewport, matching
               the ads/services detail pattern. */}
           <header className="space-y-3">
-            <h1 className="text-xl font-bold leading-snug sm:text-2xl">{product.name}</h1>
+            {/* DETAILS-DESIGN-01: on lg the title moves to the sidebar top;
+                this copy serves mobile only. */}
+            <h1 className="text-xl font-bold leading-snug sm:text-2xl lg:hidden">{product.name}</h1>
             <MetaRow product={product} />
           </header>
 
@@ -166,6 +168,9 @@ export function ProductDetail({ product, related = [] }: Props) {
 
         {/* Sidebar — سعر وإجراءات فقط (بدون sticky) */}
         <aside className="hidden w-full shrink-0 space-y-4 lg:block lg:w-1/3">
+          {/* DETAILS-DESIGN-01: desktop title above the price panel so the
+              first screen shows it, not just the gallery. */}
+          <h1 className="text-xl font-bold leading-snug">{product.name}</h1>
           <div className={cn(DETAIL_PRICE_PANEL, 'space-y-3')}>
             <PriceBlock product={product} displayPrice={displayPrice} hasDiscount={hasDiscount} />
             <ActionRow product={product} shareUrl={shareUrl} />
@@ -282,7 +287,8 @@ function ActionRow({ product, shareUrl }: { product: ProductWithFullStore; share
   const isOwnProduct = useIsSelf(product.store?.sellerProfile?.userId);
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <FavoriteButton entityType="PRODUCT" entityId={product.id} size="md" warm />
+      {/* DETAILS-DESIGN-03: labeled button, same pattern as ad/service. */}
+      <FavoriteButton entityType="PRODUCT" entityId={product.id} size="md" warm showLabel />
       {/* SAVE-ENTITY-01-PRODUCT: save the product's API response + every
           image into Cache Storage for offline viewing. Writes into the
           shared saved-entities index (same one /saved-ads reads), so

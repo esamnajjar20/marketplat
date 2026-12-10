@@ -23,6 +23,7 @@ import { formatRelativeTime, formatServicePrice } from '@/lib/formatters';
 import { cn } from '@/lib/utils';
 import {
   DETAIL_PANEL_PADDED,
+  DETAIL_PRICE_PANEL,
   DETAIL_SECTION_TITLE,
   TAG_AVAILABLE,
   TAG_WARNING,
@@ -70,15 +71,17 @@ export function ServiceListingDetail({ listing, action }: Props) {
           {/* Title + price */}
           <header className="space-y-2">
             <div className="flex flex-wrap items-start justify-between gap-2">
-              <h1 className="text-xl font-bold leading-snug tracking-tight sm:text-2xl">
+              {/* DETAILS-DESIGN-01: on lg the title moves to the sidebar
+                  top; this copy serves mobile only. */}
+              <h1 className="text-xl font-bold leading-snug tracking-tight sm:text-2xl lg:hidden">
                 {listing.title}
               </h1>
-              <div className="flex items-center gap-1">
-                <FavoriteButton entityType="SERVICE_LISTING" entityId={listing.id} warm />
-                {/* SAVE-ENTITY-SERVICE-01: icon variant fits in this tight
-                    action row next to FavoriteButton. Saves the API
-                    response + every image so the service page opens
-                    offline. */}
+              {/* DETAILS-DESIGN-03: labeled action buttons, same pattern as
+                  the ad and product detail pages. */}
+              <div className="flex flex-wrap items-center gap-2">
+                <FavoriteButton entityType="SERVICE_LISTING" entityId={listing.id} warm showLabel />
+                {/* SAVE-ENTITY-SERVICE-01: saves the API response + every
+                    image so the service page opens offline. */}
                 <SaveOfflineButton
                   type="service"
                   id={listing.id}
@@ -87,7 +90,6 @@ export function ServiceListingDetail({ listing, action }: Props) {
                   city={null}
                   thumbnail={listing.images?.[0] ?? null}
                   imageUrls={listing.images ?? []}
-                  variant="icon"
                 />
                 {/* SHARE-QR-WIRE-SERVICE: extra carries the service
                     location type (منزلي / عند مقدم الخدمة / عن بُعد). */}
@@ -107,7 +109,9 @@ export function ServiceListingDetail({ listing, action }: Props) {
               </div>
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              <p className="text-lg font-semibold text-primary">
+              {/* Mobile price; on lg the sidebar price panel shows it
+                  (DETAILS-DESIGN-02). */}
+              <p className="text-lg font-semibold text-primary lg:hidden">
                 {formatServicePrice(listing.pricingType, listing.price)}
               </p>
               {listing.provider.availabilityStatus === 'AVAILABLE' ? (
@@ -179,6 +183,17 @@ export function ServiceListingDetail({ listing, action }: Props) {
         {/* ── Desktop sidebar ── */}
         <aside className="hidden w-full shrink-0 space-y-4 lg:block lg:w-1/3">
           <div className="space-y-4">
+            {/* DETAILS-DESIGN-01/02: desktop title + price panel, matching
+                the ad and product sidebars. */}
+            <h1 className="text-xl font-bold leading-snug tracking-tight">
+              {listing.title}
+            </h1>
+            <div className={DETAIL_PRICE_PANEL}>
+              <div className="text-sm text-muted-foreground">السعر</div>
+              <div className="text-3xl font-bold tabular-nums text-primary">
+                {formatServicePrice(listing.pricingType, listing.price)}
+              </div>
+            </div>
             {action && (
               <div className={DETAIL_PANEL_PADDED}>
                 {action}

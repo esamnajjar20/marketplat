@@ -59,12 +59,21 @@ export function AnalyticsConsentBanner() {
       role="dialog"
       aria-label="إعدادات تحليلات الاستخدام"
       data-analytics-consent
-      className="fixed [html[data-nav-open]_&]:hidden inset-x-3 bottom-[calc(var(--bottom-nav-offset,4.25rem)+0.5rem)] z-[80] mx-auto max-w-2xl rounded-2xl border border-border bg-card p-3 shadow-lg sm:p-4 md:bottom-5 sm:inset-x-auto sm:right-5 sm:left-auto"
+      className="fixed [html[data-nav-open]_&]:hidden inset-x-3 bottom-[calc(var(--bottom-nav-offset,4.25rem)+0.5rem)] z-[80] mx-auto max-w-2xl rounded-2xl border border-border bg-card p-2.5 shadow-lg sm:p-4 md:bottom-5 sm:inset-x-auto sm:right-5 sm:left-auto"
       dir="rtl"
     >
+      {/* DETAILS-DESIGN-04: compact on mobile (one short line + slimmer
+          buttons) so the banner stops covering a third of the screen; the
+          full copy stays on sm+. */}
       <div className="space-y-2 sm:space-y-3">
         <div>
           <h2 className="hidden text-sm font-semibold sm:block">تحسين {APP_NAME}</h2>
+          <p className="text-[11px] leading-4 text-muted-foreground sm:hidden">
+            نستخدم تحليلات أساسية لفهم استخدام المنصة وتحسينها.{' '}
+            <IntentPrefetchLink href={ROUTES.privacy} className="underline underline-offset-2" prefetch={false}>
+              سياسة الخصوصية
+            </IntentPrefetchLink>
+          </p>
           {/* LCP-FIX-02: the copy is split into two paragraphs on purpose.
               As a single element it was the largest text block on the home
               page (Lighthouse: 18.7k px^2 vs the h1's 18.5k), so mounting at
@@ -73,10 +82,10 @@ export function AnalyticsConsentBanner() {
               each block is far smaller than any page's real content, so the
               banner can never win LCP. Visually it reads as one paragraph
               with a sentence break. */}
-          <p className="mt-1 text-xs leading-5 text-muted-foreground">
+          <p className="mt-1 hidden text-xs leading-5 text-muted-foreground sm:block">
             نستخدم تحليلات أساسية مثل مشاهدات الصفحات والبحث لفهم استخدام المنصة وتحسينها.
           </p>
-          <p className="text-xs leading-5 text-muted-foreground">
+          <p className="hidden text-xs leading-5 text-muted-foreground sm:block">
             يمكنك السماح بها أو رفضها دون التأثير على استخدام الموقع.{' '}
             <IntentPrefetchLink href={ROUTES.privacy} className="underline underline-offset-2" prefetch={false}>
               سياسة الخصوصية
@@ -87,14 +96,14 @@ export function AnalyticsConsentBanner() {
           <button
             type="button"
             onClick={() => { setAnalyticsConsent('granted'); setChoice('granted'); }}
-            className="min-h-11 rounded-xl bg-primary px-4 text-sm font-medium text-primary-foreground"
+            className="min-h-10 rounded-lg bg-primary px-3 text-xs font-medium text-primary-foreground sm:min-h-11 sm:rounded-xl sm:px-4 sm:text-sm"
           >
             السماح بالتحليلات
           </button>
           <button
             type="button"
             onClick={() => { setAnalyticsConsent('denied'); setChoice('denied'); }}
-            className="min-h-11 rounded-xl border border-border bg-background px-4 text-sm font-medium"
+            className="min-h-10 rounded-lg border border-border bg-background px-3 text-xs font-medium sm:min-h-11 sm:rounded-xl sm:px-4 sm:text-sm"
           >
             لا شكرًا
           </button>
