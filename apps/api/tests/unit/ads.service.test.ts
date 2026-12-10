@@ -655,6 +655,20 @@ describe('AdsService', () => {
       expect(adsRepository.softDelete).not.toHaveBeenCalled();
     });
 
+    it('keeps idempotent success for an offline-outbox replay (X-Offline-Op-Id) of a DELETED ad', async () => {
+      (adsRepository.findById as jest.Mock).mockResolvedValue({ ...mockAd, status: 'DELETED' });
+      (adsRepository.softDelete as jest.Mock).mockClear();
+
+      await expect(adsService.deleteAd('ad-1', 'user-1', ROLES.USER, 'op-123')).resolves.toBeUndefined();
+      expect(adsRepository.softDelete).not.toHaveBeenCalled();
+    });
+
+    it('replay header does not bypass authorization on a DELETED ad', async () => {
+      (adsRepository.findById as jest.Mock).mockResolvedValue({ ...mockAd, status: 'DELETED' });
+
+      await expect(adsService.deleteAd('ad-1', 'other-user', ROLES.USER, 'op-123')).rejects.toThrow(ForbiddenError);
+    });
+
     it('still answers 403 for a non-owner on a DELETED ad (authorization first)', async () => {
       (adsRepository.findById as jest.Mock).mockResolvedValue({ ...mockAd, status: 'DELETED' });
 

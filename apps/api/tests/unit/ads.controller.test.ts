@@ -439,7 +439,7 @@ describe('adsController', () => {
       await adsController.deleteAd(req, res, next);
 
       expect(res.status).toHaveBeenCalledWith(200);
-      expect(adsService.deleteAd).toHaveBeenCalledWith('ad-1', 'user-1', 'USER');
+      expect(adsService.deleteAd).toHaveBeenCalledWith('ad-1', 'user-1', 'USER', null);
     });
 
     it('calls next(error) when unauthenticated', async () => {
