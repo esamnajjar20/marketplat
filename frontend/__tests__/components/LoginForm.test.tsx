@@ -184,7 +184,7 @@ describe('LoginForm', () => {
       });
       render(<LoginForm />);
 
-      const button = screen.getByRole('button', { name: 'جارٍ الدخول...' });
+      const button = screen.getByRole('button', { name: 'جارٍ الدخول…' });
       expect(button).toBeDisabled();
     });
   });
