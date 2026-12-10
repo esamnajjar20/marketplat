@@ -32,6 +32,7 @@ import { ScreenFrame } from '@/components/ui/ScreenFrame';
 import { AdCard, CatalogCard } from '@/components/MarketCards';
 import { spacing, typography, radius, ux, sizes } from '@/theme/tokens';
 import { COPY } from '@/lib/copy';
+import { favoritesCountLabel } from '@/lib/favorites-count-label';
 
 type FavoriteTab = 'ads' | 'products' | 'stores' | 'services';
 type FavoriteListItem = FavoriteRecord | FavoriteEntityRecord;
@@ -410,7 +411,7 @@ export default function FavoritesScreen() {
   ), [activeType, styles]);
 
   const { refreshing: pullRefreshing, onRefresh: onPullRefresh } = usePullRefresh(() => load(true));
-  const countTitle = `${total} ${activeType === 'ads' ? 'إعلان' : activeType === 'products' ? 'منتج' : activeType === 'stores' ? 'متجر' : 'خدمة'} محفوظ${total === 1 ? '' : 'ة'}`;
+  const countTitle = favoritesCountLabel(total, activeType);
   const footer = loadingMore
     ? <LoadingState message="جارٍ تحميل المزيد…" />
     : totalPages > page
