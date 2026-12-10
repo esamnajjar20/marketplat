@@ -300,6 +300,52 @@ describe('productCategoriesService', () => {
         productCategoriesService.updateProductCategory('cat-1', { icon: 'phone-icon' } as any)
       ).rejects.toThrow('connection reset');
     });
+
+    // Regression: the update path guarded the proposed parent (must exist,
+    // must be top-level) but never checked the category being moved. A
+    // top-level category WITH subcategories could be moved under another
+    // category, pushing its children to a third level that neither the
+    // public findMany tree nor the admin findManyForAdmin tree renders
+    // (both include exactly one level of children) — the subcategories
+    // silently vanished from browsing while still holding products.
+    it('rejects moving a category that has subcategories under a parent (would orphan them at depth 3)', async () => {
+      (productCategoriesRepository.findById as jest.Mock)
+        .mockResolvedValueOnce(mockCategory) // the category being updated
+        .mockResolvedValueOnce({ ...mockCategory, id: 'parent-1', slug: 'parent-1' }); // proposed parent
+      (productCategoriesRepository.findParentChain as jest.Mock).mockResolvedValue(['parent-1']);
+      (productCategoriesRepository.countChildren as jest.Mock).mockResolvedValue(2);
+      jest.spyOn(redis, 'del').mockResolvedValue(1);
+
+      await expect(
+        productCategoriesService.updateProductCategory('cat-1', { parentId: 'parent-1' } as any)
+      ).rejects.toThrow(BadRequestError);
+      await expect(
+        productCategoriesService.updateProductCategory('cat-1', { parentId: 'parent-1' } as any)
+      ).rejects.toThrow('subcategories');
+      expect(productCategoriesRepository.update).not.toHaveBeenCalled();
+    });
+
+    it('allows moving a childless category under a top-level parent', async () => {
+      (productCategoriesRepository.findById as jest.Mock)
+        .mockResolvedValueOnce(mockCategory)
+        .mockResolvedValueOnce({ ...mockCategory, id: 'parent-1', slug: 'parent-1' });
+      (productCategoriesRepository.findParentChain as jest.Mock).mockResolvedValue(['parent-1']);
+      (productCategoriesRepository.countChildren as jest.Mock).mockResolvedValue(0);
+      (productCategoriesRepository.update as jest.Mock).mockResolvedValue({
+        ...mockCategory,
+        parentId: 'parent-1',
+      });
+      jest.spyOn(redis, 'del').mockResolvedValue(1);
+
+      const result = await productCategoriesService.updateProductCategory('cat-1', {
+        parentId: 'parent-1',
+      } as any);
+
+      expect(result.parentId).toBe('parent-1');
+      expect(productCategoriesRepository.update).toHaveBeenCalledWith('cat-1', {
+        parentId: 'parent-1',
+      });
+    });
   });
 
   describe('deleteProductCategory', () => {

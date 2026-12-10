@@ -174,6 +174,20 @@ export const productCategoriesService = {
           'CIRCULAR_CATEGORY_REFERENCE'
         );
       }
+      // Depth guard from the other side: the checks above ensure the
+      // proposed parent is top-level, but moving a category that already
+      // HAS children under it would push those children to a third level.
+      // Both trees (public findMany, admin findManyForAdmin) only include
+      // one level of `children`, so the moved category's subcategories
+      // would silently disappear from category browsing while still
+      // holding products. Reject instead of orphaning them.
+      const childrenCount = await productCategoriesRepository.countChildren(id);
+      if (childrenCount > 0) {
+        throw new BadRequestError(
+          'A category with subcategories cannot be moved under another category. Move or delete its subcategories first.',
+          'CATEGORY_DEPTH_EXCEEDED'
+        );
+      }
     }
 
     if (input.slug && input.slug !== category.slug) {
