@@ -439,6 +439,27 @@ export const conversationsService = {
     }
     if (body) assertMessageBodySafe(body);
 
+    // A client can attach media by URL on this JSON path (unlike the
+    // /messages/image|audio|file upload routes, which produce Cloudinary
+    // URLs server-side). Without this check, any authenticated sender
+    // could store an arbitrary external URL as imageUrl/audioUrl/fileUrl
+    // and every recipient's chat UI would fetch it when rendering the
+    // message (tracking pixel, IP leak, hostile content). Enforce the
+    // same trust rule getMediaAsset already applies on read. Skipped
+    // only when no Cloudinary account is configured (local dev/tests
+    // without CLOUDINARY_CLOUD_NAME), where parseTrustedCloudinaryMediaUrl
+    // could never accept anything.
+    if (env.cloudinary.cloudName) {
+      for (const mediaUrl of [imageUrl, audioUrl, file?.url ?? null]) {
+        if (mediaUrl && !parseTrustedCloudinaryMediaUrl(mediaUrl, env.cloudinary.cloudName)) {
+          throw new BadRequestError(
+            'Message media must be uploaded through the app.',
+            'MESSAGE_MEDIA_PROVIDER_UNSUPPORTED'
+          );
+        }
+      }
+    }
+
     // (atomic):
     // Schema has no offlineOperationId on Message (unlike ads). We use a
     // short-lived Redis claim so concurrent replays of the same

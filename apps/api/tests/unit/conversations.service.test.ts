@@ -913,3 +913,82 @@ describe('conversationsService', () => {
     });
   });
 });
+
+describe('conversationsService.sendMessage media URL trust (MESSAGE_MEDIA_PROVIDER_UNSUPPORTED)', () => {
+  // The service enforces Cloudinary trust only when an account is
+  // configured (env.cloudinary.cloudName non-empty); .env.test leaves it
+  // blank, so set it here and restore afterwards.
+  const { env } = jest.requireActual('../../src/config/env') as typeof import('../../src/config/env');
+  const mutableCloudinary = env.cloudinary as unknown as { cloudName: string };
+  const originalCloudName = mutableCloudinary.cloudName;
+
+  const mockMessage = {
+    id: 'msg-1',
+    conversationId: 'conv-1',
+    senderId: buyerId,
+    body: '📷',
+    imageUrl: 'https://res.cloudinary.com/demo/image/upload/v1/chat/x.png',
+    readAt: null,
+    deletedAt: null,
+    createdAt: new Date('2024-01-01T00:00:00.000Z'),
+  } as any;
+
+  beforeAll(() => {
+    mutableCloudinary.cloudName = 'demo';
+  });
+  afterAll(() => {
+    mutableCloudinary.cloudName = originalCloudName;
+  });
+  beforeEach(() => {
+    jest.clearAllMocks();
+    (blockedUsersService.isBlockedEitherDirection as jest.Mock).mockResolvedValue(false);
+    (conversationsRepository.findByIdForUser as jest.Mock).mockResolvedValue(mockConversation);
+  });
+
+  it('rejects an arbitrary external imageUrl and writes nothing', async () => {
+    await expect(
+      conversationsService.sendMessage(buyerId, 'conv-1', {
+        imageUrl: 'https://attacker.example/pixel.png',
+      })
+    ).rejects.toMatchObject({ code: 'MESSAGE_MEDIA_PROVIDER_UNSUPPORTED' });
+    expect(messagesRepository.create).not.toHaveBeenCalled();
+  });
+
+  it('rejects a Cloudinary URL belonging to a different account', async () => {
+    await expect(
+      conversationsService.sendMessage(buyerId, 'conv-1', {
+        imageUrl: 'https://res.cloudinary.com/otheraccount/image/upload/v1/chat/x.png',
+      })
+    ).rejects.toMatchObject({ code: 'MESSAGE_MEDIA_PROVIDER_UNSUPPORTED' });
+    expect(messagesRepository.create).not.toHaveBeenCalled();
+  });
+
+  it('rejects a non-https URL', async () => {
+    await expect(
+      conversationsService.sendMessage(buyerId, 'conv-1', {
+        imageUrl: 'http://res.cloudinary.com/demo/image/upload/v1/chat/x.png',
+      })
+    ).rejects.toMatchObject({ code: 'MESSAGE_MEDIA_PROVIDER_UNSUPPORTED' });
+    expect(messagesRepository.create).not.toHaveBeenCalled();
+  });
+
+  it('accepts a canonical Cloudinary URL for the configured account', async () => {
+    (messagesRepository.create as jest.Mock).mockResolvedValue(mockMessage);
+
+    const result = await conversationsService.sendMessage(buyerId, 'conv-1', {
+      imageUrl: 'https://res.cloudinary.com/demo/image/upload/v1/chat/x.png',
+    });
+
+    expect(messagesRepository.create).toHaveBeenCalledWith(
+      'conv-1',
+      buyerId,
+      '📷',
+      'https://res.cloudinary.com/demo/image/upload/v1/chat/x.png',
+      null,
+      null,
+      null,
+      null
+    );
+    expect(result.id).toBe('msg-1');
+  });
+});
