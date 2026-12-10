@@ -357,7 +357,7 @@ describe('Ads API', () => {
       expect(res.status).toBe(403);
     });
 
-    it('treats deleting an already-deleted ad as an idempotent success', async () => {
+    it('returns 404 when deleting an already-deleted ad', async () => {
       const user = await createTestUser();
       const ad = await createTestAd(user.id);
       await prisma.ad.update({ where: { id: ad.id }, data: { status: 'DELETED' } });
@@ -366,7 +366,34 @@ describe('Ads API', () => {
         .delete(`/api/v1/ads/${ad.id}`)
         .set('Authorization', `Bearer ${user.accessToken}`);
 
+      expect(res.status).toBe(404);
+    });
+
+    it('keeps 200 for an offline-outbox replay (X-Offline-Op-Id) of an already-deleted ad (old app builds)', async () => {
+      const user = await createTestUser();
+      const ad = await createTestAd(user.id);
+      await prisma.ad.update({ where: { id: ad.id }, data: { status: 'DELETED' } });
+
+      const res = await request(app)
+        .delete(`/api/v1/ads/${ad.id}`)
+        .set('Authorization', `Bearer ${user.accessToken}`)
+        .set('X-Offline-Op-Id', 'op_replay_1');
+
       expect(res.status).toBe(200);
+    });
+
+    it('replay header does not bypass ownership on an already-deleted ad (403)', async () => {
+      const owner = await createTestUser();
+      const attacker = await createTestUser();
+      const ad = await createTestAd(owner.id);
+      await prisma.ad.update({ where: { id: ad.id }, data: { status: 'DELETED' } });
+
+      const res = await request(app)
+        .delete(`/api/v1/ads/${ad.id}`)
+        .set('Authorization', `Bearer ${attacker.accessToken}`)
+        .set('X-Offline-Op-Id', 'op_replay_2');
+
+      expect(res.status).toBe(403);
     });
   });
 });

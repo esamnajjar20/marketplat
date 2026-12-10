@@ -60,7 +60,7 @@ export const adsController = {
         throw new BadRequestError('At least one image is required', 'IMAGE_REQUIRED');
       // forward client offline op id for dedup
       const offlineOpId =
-        (req.headers['x-offline-op-id'] as string | undefined) ||
+        (req.headers?.['x-offline-op-id'] as string | undefined) ||
         (req.headers['X-Offline-Op-Id'] as string | undefined) ||
         null;
       const ad = await adsService.createAd(user.userId, body, files, offlineOpId, directUploads, directImagePublicIds);
@@ -171,7 +171,7 @@ export const adsController = {
         ? await resolveDirectImageUploads(user.userId, 'ads', directImagePublicIds)
         : undefined;
       if (files.length === 0 && !directUploads?.length) throw new BadRequestError('No images provided');
-      const offlineOpId = (req.headers['x-offline-op-id'] as string | undefined) || null;
+      const offlineOpId = (req.headers?.['x-offline-op-id'] as string | undefined) || null;
       const ad = await adsService.addImages(params.id, user.userId, user.role, files, offlineOpId, directUploads, directImagePublicIds);
       res.status(200).json(successResponse('Images added', ad));
     } catch (error) {
@@ -226,7 +226,8 @@ export const adsController = {
     try {
       const user = requireUser(req);
       const { params } = adIdSchema.parse({ params: req.params });
-      await adsService.deleteAd(params.id, user.userId, user.role);
+      const opHeader = req.headers?.['x-offline-op-id'];
+      await adsService.deleteAd(params.id, user.userId, user.role, typeof opHeader === 'string' ? opHeader : null);
       res.status(200).json(successResponse('Ad deleted'));
     } catch (error) {
       next(error);
