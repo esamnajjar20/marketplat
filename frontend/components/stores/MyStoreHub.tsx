@@ -261,9 +261,7 @@ export function MyStoreHub() {
     return (
       <div className="flex flex-col items-center gap-3 py-8 text-center text-muted-foreground">
         <p>تعذّر تحميل بيانات المتجر. يرجى المحاولة مرة أخرى.</p>
-        <button type="button" onClick={() => refetch()} className="text-sm text-primary hover:underline">
-          إعادة المحاولة
-        </button>
+        <Button variant="outline" size="sm" onClick={() => refetch()}>إعادة المحاولة</Button>
       </div>
     );
   }
