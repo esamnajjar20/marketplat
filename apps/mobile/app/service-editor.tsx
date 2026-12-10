@@ -9,8 +9,8 @@ import { useAppTheme } from '@/theme/ThemeProvider';
 import { AppImage } from '@/components/AppImage';
 import { AppText as Text } from '@/components/ui/AppText';
 import { AccessiblePressable as Pressable } from '@/components/AccessiblePressable';
-import { Chip, Field, Notice, PageShell, PrimaryButton } from '@/components/ui';
-import { fontSizes, spacing, radius } from '@/theme/tokens';
+import { Chip, ErrorState, Field, LoadingState, Notice, PageShell, PrimaryButton, SectionHeader } from '@/components/ui';
+import { sizes, spacing, radius } from '@/theme/tokens';
 import { onlineOnlyBlockReason } from '@/lib/offline-support';
 import { pushOnce } from '@/lib/navigation';
 import { confirmAlert } from '@/lib/confirm';
@@ -232,30 +232,30 @@ export default function ServiceEditorScreen() {
   const chip = (label: string, selected: boolean, onPress: () => void, key: string) => <Chip key={key} label={label} selected={selected} onPress={onPress} />;
 
   return <PageShell title={id ? 'تعديل الخدمة' : 'إضافة خدمة'}>
-    <Text style={{ textAlign: 'right', fontSize: fontSizes[12], lineHeight: 20, color: colors.muted }}>أكمل معلومات المجال والخصائص والتسعير ومكان تقديم الخدمة، ثم راجعها قبل الحفظ.</Text>
-    {loading ? <Notice tone="muted">جارٍ تحميل البيانات…</Notice> : loadError ? <><Notice>{loadError}</Notice><PrimaryButton label="إعادة المحاولة" variant="secondary" onPress={() => void load()} /></> : <>
-      <Text tone="ink" strong>مجال الخدمة</Text>
+    <Notice tone="muted">أكمل معلومات المجال والخصائص والتسعير ومكان تقديم الخدمة، ثم راجعها قبل الحفظ.</Notice>
+    {loading ? <LoadingState message="جارٍ تحميل البيانات…" /> : loadError ? <ErrorState title="تعذر تحميل نموذج الخدمة" description={loadError} onAction={() => void load()} /> : <>
+      <SectionHeader title="مجال الخدمة" />
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>{serviceTypes.map(type => chip(type.nameAr || type.name, serviceTypeId === type.id, () => chooseServiceType(type.id), type.id))}</View>
       {serviceTypes.length === 0 ? <Notice tone="muted">لم تُرجع الخدمة أنواعًا محددة؛ يمكن المتابعة بالتصنيفات المتاحة.</Notice> : null}
-      <Text tone="ink" strong>التصنيف</Text>
+      <SectionHeader title="التصنيف" />
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>{availableCategories.map(category => chip(category.nameAr || category.name, categoryId === category.id, () => setCategoryId(category.id), category.id))}</View>
       <Field label="عنوان الخدمة" value={title} onChangeText={setTitle} maxLength={200} placeholder="مثال: صيانة أجهزة منزلية" />
       <Field label="وصف الخدمة" value={description} onChangeText={setDescription} multiline maxLength={2000} placeholder="اشرح الخدمة وما تتضمنه…" />
-      {listingFields.length ? <><Text tone="ink" strong>خصائص المجال</Text>{listingFields.map(field => <View key={field.key} style={{ gap: spacing.xs }}>
+      {listingFields.length ? <><SectionHeader title="خصائص المجال" />{listingFields.map(field => <View key={field.key} style={{ gap: spacing.xs }}>
         <Text tone="ink" strong>{field.labelAr || field.label || field.key}{field.required ? ' *' : ''}</Text>
         {field.type === 'BOOLEAN' ? <View style={{ flexDirection: 'row', gap: spacing.sm }}>{chip('نعم', attributes[field.key] === true, () => setAttribute(field.key, true), `${field.key}-yes`)}{chip('لا', attributes[field.key] === false, () => setAttribute(field.key, false), `${field.key}-no`)}</View>
           : field.type === 'SELECT' && field.options?.length ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>{field.options.map(option => chip(option.labelAr || option.label || option.value, attributes[field.key] === option.value, () => setAttribute(field.key, option.value), `${field.key}-${option.value}`))}</View>
           : field.type === 'MULTI_SELECT' && field.options?.length ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>{field.options.map(option => { const current = Array.isArray(attributes[field.key]) ? attributes[field.key] as string[] : []; const selected = current.includes(option.value); return chip(option.labelAr || option.label || option.value, selected, () => setAttribute(field.key, selected ? current.filter(value => value !== option.value) : [...current, option.value]), `${field.key}-${option.value}`); })}</View>
           : <Field label="القيمة" value={field.type === 'NUMBER' ? (numberTexts[field.key] ?? String(attributes[field.key] ?? '')) : (attributes[field.key] == null ? '' : String(attributes[field.key]))} onChangeText={value => { if (field.type !== 'NUMBER') { setAttribute(field.key, value); return; } setNumberTexts(current => ({ ...current, [field.key]: value })); const parsed = normalizeNumericInput(value); setAttribute(field.key, !value.trim() ? '' : parsed !== '' && Number.isFinite(Number(parsed)) ? Number(parsed) : value); }} keyboardType={field.type === 'NUMBER' ? 'decimal-pad' : 'default'} multiline={field.type === 'TEXTAREA'} placeholder={field.labelAr || field.label || field.key} />}
       </View>)}</> : null}
-      <Text tone="ink" strong>طريقة التسعير</Text>
+      <SectionHeader title="طريقة التسعير" />
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>{allowedPricing.map(value => chip(value === 'NEGOTIABLE' ? 'قابل للتفاوض' : value === 'FIXED' ? 'سعر محدد' : 'يبدأ من', pricingType === value, () => setPricingType(value), value))}</View>
       {pricingType !== 'NEGOTIABLE' ? <Field label="السعر (شيكل)" value={price} onChangeText={setPrice} keyboardType="decimal-pad" placeholder="0.00" /> : null}
       <Field label="مدة التنفيذ التقريبية (اختياري)" value={duration} onChangeText={setDuration} maxLength={100} placeholder="مثال: ساعتان" />
-      <Text tone="ink" strong>مكان تقديم الخدمة</Text>
+      <SectionHeader title="مكان تقديم الخدمة" />
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>{allowedLocations.map(value => chip(value === 'AT_CUSTOMER' ? 'عند العميل' : value === 'AT_PROVIDER' ? 'عند مقدم الخدمة' : 'عن بُعد', location === value, () => setLocation(value), value))}</View>
-      {!id ? <><Text tone="ink" strong>صور الخدمة (من 1 إلى 10)</Text>{selectedImages.map((image, index) => <View key={`${image.uri}-${index}`} style={{ gap: spacing.xs }}><AppImage uri={image.uri} style={{ width: '100%', height: 170, borderRadius: radius.md, backgroundColor: colors.surface }} />{chip('إزالة الصورة', false, () => setSelectedImages(current => current.filter((_, i) => i !== index)), `remove-${index}`)}</View>)}<PrimaryButton label={pickingImage ? 'جارٍ حفظ الصور…' : `اختيار صور (${selectedImages.length}/10)`} variant="secondary" busy={pickingImage} disabled={selectedImages.length >= 10} onPress={() => void chooseImages()} /></> : <PrimaryButton label="إدارة صور الخدمة" variant="secondary" onPress={() => pushOnce({ pathname: '/service-images', params: { id } })} />}
-      {id ? <Pressable accessibilityRole="button" onPress={() => setStatus(current => current === 'ACTIVE' ? 'PAUSED' : 'ACTIVE')}><Text tone="brand" strong>الحالة الحالية: {status === 'ACTIVE' ? 'نشطة' : 'متوقفة'} (اضغط للتغيير)</Text></Pressable> : null}
+      {!id ? <><SectionHeader title="صور الخدمة (من 1 إلى 10)" />{selectedImages.map((image, index) => <View key={`${image.uri}-${index}`} style={{ gap: spacing.xs }}><AppImage uri={image.uri} style={{ width: '100%', height: 170, borderRadius: radius.md, backgroundColor: colors.surface }} />{chip('إزالة الصورة', false, () => setSelectedImages(current => current.filter((_, i) => i !== index)), `remove-${index}`)}</View>)}<PrimaryButton label={pickingImage ? 'جارٍ حفظ الصور…' : `اختيار صور (${selectedImages.length}/10)`} variant="secondary" busy={pickingImage} disabled={selectedImages.length >= 10} onPress={() => void chooseImages()} /></> : <PrimaryButton label="إدارة صور الخدمة" variant="secondary" onPress={() => pushOnce({ pathname: '/service-images', params: { id } })} />}
+      {id ? <Pressable accessibilityRole="button" style={{ minHeight: sizes.touchTarget, justifyContent: 'center', padding: spacing.sm, backgroundColor: colors.brandSoft, borderRadius: radius.control }} onPress={() => setStatus(current => current === 'ACTIVE' ? 'PAUSED' : 'ACTIVE')}><Text tone="brand" strong>الحالة الحالية: {status === 'ACTIVE' ? 'نشطة' : 'متوقفة'} (اضغط للتغيير)</Text></Pressable> : null}
       {error ? <Notice>{error}</Notice> : null}
       <PrimaryButton label={id ? 'حفظ التعديلات' : 'نشر الخدمة'} onPress={() => void submit()} busy={busy} />
     </>}
