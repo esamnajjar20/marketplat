@@ -10,8 +10,6 @@ import { render, screen } from '@testing-library/react';
 import { CategoriesIndex } from '@/components/categories/CategoriesIndex';
 import { useCategoryItems } from '@/hooks/queries/useCategoryItems';
 import { useAuthStore } from '@/store/auth.store';
-import { useFollowStatus } from '@/hooks/queries/useFollows';
-import { useToggleFollow } from '@/hooks/mutations/useFollowMutations';
 
 vi.mock('@/hooks/queries/useCategoryItems', () => ({
   useCategoryItems: vi.fn(),
