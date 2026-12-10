@@ -1,13 +1,12 @@
-
-import { AppIcon } from '@/components/Icons';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { router } from 'expo-router';
 import { pushOnce } from '@/lib/navigation';
 import { useAuthActions, useAuthSession, useAuthStatus, useAuthUser } from '@/features/auth/AuthContext';
 
 import { fetchMyProfile, updateNotificationPreferences } from '@/features/account/account.api';
-import { LoadingState, Notice, PageShell, PrimaryButton, SectionHeader } from '@/components/ui';
+import { LoadingState, Notice, PageShell, PrimaryButton } from '@/components/ui';
 import { SettingsGroup, SettingsRow } from '@/features/settings/SettingsGroup';
+import { SettingsAccountSummary } from '@/features/settings/SettingsAccountSummary';
 import { ThemeSection } from '@/features/settings/ThemeSection';
 import { NotificationPreferencesSection } from '@/features/settings/NotificationPreferencesSection';
 import { AccountLinksSection } from '@/features/settings/AccountLinksSection';
@@ -15,11 +14,7 @@ import { HelpSection } from '@/features/settings/HelpSection';
 import { DEFAULT_PREFS, getDeviceTimeZone, precheckPreferencesSave, type Preferences } from '@/features/settings/preferences';
 import { isAndroidPushEnabled, requestAndRegisterAndroidPush, unregisterAndroidFcmToken } from '@/features/notifications/native-push';
 
-import { useAppTheme } from '@/theme/ThemeProvider';
-
 export default function SettingsScreen() {
-  const { colors } = useAppTheme();
-
   const { user } = useAuthUser();
   const { accessToken, csrfToken } = useAuthSession();
   const { isBusy, isRestoring } = useAuthStatus();
@@ -180,56 +175,63 @@ export default function SettingsScreen() {
     <PageShell title="الإعدادات">
       {/* التغذية الراجعة أعلى الصفحة: كانت تظهر أسفل زر الخروج خارج الشاشة. */}
       {error ? <Notice>{error}</Notice> : null}
+      {!isRestoring && accessToken ? <SettingsAccountSummary name={user?.name} email={user?.email} avatarUrl={user?.avatarUrl} /> : null}
       <ThemeSection />
       {isRestoring ? <LoadingState message="جاري التحقق من الحساب…" /> : !accessToken ? (
         <>
-          <Notice>سجّل الدخول لإدارة إعدادات الحساب.</Notice>
+          <Notice tone="info">سجّل الدخول لإدارة إعدادات الحساب.</Notice>
           <PrimaryButton label="تسجيل الدخول" onPress={() => pushOnce('/login')} />
         </>
       ) : (
         <>
-          <SectionHeader title="الإشعارات" />
-          <SettingsGroup>
+          <SettingsGroup title="الإشعارات">
             <SettingsRow
-              title="إدارة تفضيلات الإشعارات"
-              description="إعدادات اختيارية؛ افتحها عند الحاجة فقط"
-              glyph={<AppIcon name="notification" size={20} color={colors.brand} />}
-              right={<AppIcon name={showNotificationSettings ? 'chevronUp' : 'chevronDown'} size={18} color={colors.brand} />}
+              title="تفضيلات الإشعارات"
+              description="إشعارات الجهاز والتنبيهات وساعات الهدوء"
+              icon="notification"
+              tile="notification"
               expanded={showNotificationSettings}
               onPress={() => setShowNotificationSettings((value) => !value)}
             />
           </SettingsGroup>
-          {showNotificationSettings ? <>
-          <NotificationPreferencesSection
-            prefs={prefs}
-            setPrefs={setPrefs}
-            toggle={toggle}
-            loadingPreferences={loadingPreferences}
-            preferencesLoaded={preferencesLoaded}
-            busy={busy}
-            pushEnabled={pushEnabled}
-            pushBusy={pushBusy}
-            deviceTimeZone={deviceTimeZone}
-            enableDevicePush={enableDevicePush}
-            disableDevicePush={disableDevicePush}
-            save={save}
-            saveError={saveError}
-            saveMessage={saveMessage}
-            pushMessage={pushMessage}
-            pushError={pushError}
-          />
-          </> : null}
+          {showNotificationSettings ? (
+            <NotificationPreferencesSection
+              prefs={prefs}
+              setPrefs={setPrefs}
+              toggle={toggle}
+              loadingPreferences={loadingPreferences}
+              preferencesLoaded={preferencesLoaded}
+              busy={busy}
+              pushEnabled={pushEnabled}
+              pushBusy={pushBusy}
+              deviceTimeZone={deviceTimeZone}
+              enableDevicePush={enableDevicePush}
+              disableDevicePush={disableDevicePush}
+              save={save}
+              saveError={saveError}
+              saveMessage={saveMessage}
+              pushMessage={pushMessage}
+              pushError={pushError}
+            />
+          ) : null}
 
           <AccountLinksSection />
-
           <HelpSection />
 
-          <SettingsGroup footer={`الحساب الحالي: ${user?.email ?? 'مستخدم مسجل'}`}>
+          <SettingsGroup title="إجراءات الحساب">
             <SettingsRow
               title={isBusy ? 'جارٍ تسجيل الخروج…' : 'تسجيل الخروج'}
-              glyph={<AppIcon name="logout" size={20} color={colors.danger} />}
+              icon="logout"
+              action
               destructive
               onPress={() => void handleLogout()}
+            />
+            <SettingsRow
+              title="حذف الحساب"
+              description="إجراء نهائي لا يمكن التراجع عنه"
+              icon="trash"
+              destructive
+              onPress={() => pushOnce('/delete-account')}
             />
           </SettingsGroup>
         </>

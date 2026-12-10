@@ -2,72 +2,72 @@ import { Children, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { AppText as Text } from '@/components/ui/AppText';
 import { AccessiblePressable as Pressable } from '@/components/AccessiblePressable';
-import { AppIcon } from '@/components/Icons';
-import { SectionCard } from '@/components/ui';
+import { AppIcon, type GlyphName } from '@/components/Icons';
+import { categoryTone } from '@/components/CategoryIcon';
+import { SectionCard, SectionHeader } from '@/components/ui';
 import { useAppTheme } from '@/theme/ThemeProvider';
-import { fontSizes, spacing, typography } from '@/theme/tokens';
+import { radius, sizes, spacing, typography, ux } from '@/theme/tokens';
 
-/**
- * صف قائمة إعدادات بنمط iOS داخل مجموعة مجمّعة: بلاطة أيقونة (نفس مظهر
- * ListRow: brandSoft 52px) + عنوان ووصف + سهم تنقّل أو عنصر لاحق مخصص.
- * مخصص لشاشة الإعدادات؛ ListRow المشترك يبقى بطاقة منفصلة لبقية الشاشات.
- */
-export function SettingsRow({
-  title,
-  description,
-  glyph,
-  onPress,
-  right,
-  destructive = false,
-  expanded,
-}: {
-  title: string;
-  description?: string;
-  glyph?: ReactNode;
-  onPress?: () => void;
-  /** عنصر لاحق مخصص (مثل سهم طيّ)؛ إن غاب وكان الصف قابلًا للضغط يظهر سهم التنقل. */
-  right?: ReactNode;
-  /** نمط هدّام (تسجيل الخروج): العنوان بلون الخطر. */
+export type SettingsTile = 'account' | 'notification' | 'storage' | 'help' | 'information';
+
+const TILE_SLUGS: Record<SettingsTile, string> = {
+  account: 'books-education',
+  notification: 'electronics',
+  storage: 'furniture',
+  help: 'phones',
+  information: 'other',
+};
+
+export function SettingsGlyph({ icon, tile, destructive = false }: {
+  icon: GlyphName;
+  tile: SettingsTile;
   destructive?: boolean;
-  /** حالة التوسيع لصفوف الطيّ (تُمرر إلى accessibilityState). */
-  expanded?: boolean;
 }) {
   const { colors } = useAppTheme();
-  const content = (
-    <View style={styles.inner}>
-      {glyph ? <View style={[styles.glyph, { backgroundColor: colors.brandSoft }]}>{glyph}</View> : null}
-      <View style={styles.textCol}>
-        <Text style={[styles.title, { color: destructive ? colors.danger : colors.ink }]}>{title}</Text>
-        {description ? <Text style={[styles.description, { color: colors.muted }]}>{description}</Text> : null}
-      </View>
-      {right ?? (onPress ? <AppIcon name="forward" size={20} color={colors.mutedSoft} /> : null)}
+  const tone = categoryTone(TILE_SLUGS[tile]);
+  return (
+    <View accessible={false} importantForAccessibility="no-hide-descendants" style={[styles.glyph, { backgroundColor: destructive ? colors.dangerSoft : tone.bg }]}>
+      <AppIcon name={icon} size={20} color={destructive ? colors.dangerText : tone.fg} />
     </View>
   );
-  if (onPress) {
-    return (
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={description ? `${title}. ${description}` : title}
-        accessibilityState={expanded === undefined ? undefined : { expanded }}
-        onPress={onPress}
-        style={({ pressed }) => [pressed && { opacity: 0.6 }]}
-      >
-        {content}
-      </Pressable>
-    );
-  }
-  return content;
 }
 
-/**
- * مجموعة إعدادات مجمّعة بنمط iOS: بطاقة واحدة تحتوي الصفوف وتفصل بينها
- * بخطوط شعرية بدل بطاقات منفصلة متباعدة.
- */
-export function SettingsGroup({ children, footer }: { children: ReactNode; footer?: string }) {
+export function SettingsRow({ title, description, icon, tile = 'information', onPress, destructive = false, expanded, action = false }: {
+  title: string;
+  description?: string;
+  icon: GlyphName;
+  tile?: SettingsTile;
+  onPress: () => void;
+  destructive?: boolean;
+  expanded?: boolean;
+  action?: boolean;
+}) {
   const { colors } = useAppTheme();
-  const rows = Children.toArray(children).filter(Boolean);
+  const trailingIcon = expanded === undefined ? 'forward' : expanded ? 'chevronUp' : 'chevronDown';
   return (
-    <View style={{ gap: spacing.xs }}>
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={description ? `${title}. ${description}` : title}
+      accessibilityState={expanded === undefined ? undefined : { expanded }}
+      onPress={onPress}
+      style={({ pressed }) => [styles.row, pressed && { opacity: ux.pressedOpacity }]}
+    >
+      <SettingsGlyph icon={icon} tile={tile} destructive={destructive} />
+      <View style={styles.textCol}>
+        <Text style={[styles.title, { color: destructive ? colors.dangerText : colors.ink }]}>{title}</Text>
+        {description ? <Text tone="muted" size={12}>{description}</Text> : null}
+      </View>
+      {action ? null : <AppIcon name={trailingIcon} size={18} color={colors.muted} />}
+    </Pressable>
+  );
+}
+
+export function SettingsGroup({ title, subtitle, children }: { title: string; subtitle?: string; children: ReactNode }) {
+  const { colors } = useAppTheme();
+  const rows = Children.toArray(children);
+  return (
+    <View style={styles.group}>
+      <SectionHeader title={title} subtitle={subtitle} />
       <SectionCard style={styles.groupCard}>
         {rows.map((row, index) => (
           <View key={index}>
@@ -76,18 +76,16 @@ export function SettingsGroup({ children, footer }: { children: ReactNode; foote
           </View>
         ))}
       </SectionCard>
-      {footer ? <Text style={[styles.footer, { color: colors.muted }]}>{footer}</Text> : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  inner: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.sm },
-  glyph: { width: 52, height: 52, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
-  textCol: { flex: 1, gap: spacing.xs },
+  group: { gap: spacing.sm },
+  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: sizes.touchTarget, paddingVertical: spacing.sm },
+  glyph: { width: sizes.touchTarget, height: sizes.touchTarget, borderRadius: radius.control, alignItems: 'center', justifyContent: 'center' },
+  textCol: { flex: 1, minWidth: 0, gap: spacing.xxs },
   title: { textAlign: 'right', ...typography.bodyStrong },
-  description: { textAlign: 'right', ...typography.caption },
-  groupCard: { paddingVertical: spacing.xs },
-  separator: { height: StyleSheet.hairlineWidth, marginStart: 52 + spacing.md },
-  footer: { textAlign: 'right', fontSize: fontSizes[12], paddingHorizontal: spacing.sm },
+  groupCard: { paddingVertical: spacing.xxs, gap: 0 },
+  separator: { height: StyleSheet.hairlineWidth, marginStart: sizes.touchTarget + spacing.md },
 });

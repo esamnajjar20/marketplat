@@ -2,15 +2,17 @@ import { useMemo, useState } from 'react';
 import { View } from 'react-native';
 import { AppText as Text } from '@/components/ui/AppText';
 import { AccessiblePressable as Pressable } from '@/components/AccessiblePressable';
-import { SectionCard } from '@/components/ui';
+import { AppIcon } from '@/components/Icons';
+import { Notice, SectionCard, SectionHeader } from '@/components/ui';
 import { useAppTheme, type ThemeMode } from '@/theme/ThemeProvider';
+import { colors as lightColors, darkColors } from '@/theme/tokens';
 import { createSettingsStyles } from './settings.styles';
 
-const OPTIONS: { mode: ThemeMode; label: string }[] = [
-  { mode: 'system', label: 'حسب الجهاز' },
-  { mode: 'light', label: 'فاتح' },
-  { mode: 'dark', label: 'داكن' },
-];
+const OPTIONS = [
+  { mode: 'system', label: 'حسب الجهاز', palette: null },
+  { mode: 'light', label: 'فاتح', palette: lightColors },
+  { mode: 'dark', label: 'داكن', palette: darkColors },
+] as const;
 
 /** اختيار مظهر التطبيق (نظام / فاتح / داكن). يُحفظ عبر `ThemeProvider`. */
 export function ThemeSection() {
@@ -26,30 +28,32 @@ export function ThemeSection() {
 
   return (
     <SectionCard>
-      <View style={styles.groupHeader}>
-        <Text tone="ink" strong>المظهر</Text>
-        <Text tone="muted" size={12}>اختر مظهر التطبيق</Text>
-      </View>
-      <View style={styles.segment} accessibilityRole="radiogroup">
+      <SectionHeader title="المظهر" subtitle="اختر ألوان التطبيق على هذا الجهاز." />
+      <View style={styles.segment} accessibilityRole="radiogroup" accessibilityLabel="مظهر التطبيق">
         {OPTIONS.map((option) => {
           const active = option.mode === mode;
           return (
             <Pressable
               key={option.mode}
               accessibilityRole="radio"
-              accessibilityState={{ selected: active }}
+              accessibilityState={{ checked: active, selected: active }}
               accessibilityLabel={option.label}
               onPress={() => void choose(option.mode)}
-              style={[styles.segmentItem, active && styles.segmentItemActive]}
+              style={({ pressed }) => [styles.segmentItem, active && styles.segmentItemActive, pressed && styles.pressed]}
             >
+              <View style={styles.segmentVisual} accessible={false} importantForAccessibility="no-hide-descendants">
+                {active ? <AppIcon name="check" size={19} color={colors.brandOnSoft} /> : option.palette ? (
+                  <View style={[styles.themeSwatch, { backgroundColor: option.palette.surface, borderColor: colors.borderStrong }]}>
+                    <View style={[styles.swatchLine, { backgroundColor: option.palette.muted }]} />
+                  </View>
+                ) : <AppIcon name="settings" size={19} color={colors.muted} />}
+              </View>
               <Text style={[styles.segmentText, active && styles.segmentTextActive]}>{option.label}</Text>
             </Pressable>
           );
         })}
       </View>
-      {persistFailed ? (
-        <Text tone="muted" size={12}>تعذّر حفظ الاختيار؛ سيبقى مطبّقًا حتى إغلاق التطبيق.</Text>
-      ) : null}
+      {persistFailed ? <Notice tone="warning">تعذّر حفظ الاختيار؛ سيبقى مطبّقًا حتى إغلاق التطبيق.</Notice> : null}
     </SectionCard>
   );
 }
