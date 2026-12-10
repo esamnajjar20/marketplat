@@ -16,7 +16,6 @@ import { fetchMyActiveStoreMemberships } from '@/features/commerce/store-managem
 import { useAuthSession, useAuthUser } from '@/features/auth/AuthContext';
 import { getRouteAccess, resolveNavigationCapabilities, getNavigationCapabilitiesRevision, subscribeNavigationCapabilities, type NavigationCapabilities } from '@/lib/navigation-policy';
 import {
-  ListRow,
   Notice,
   PageShell,
   PrimaryButton,
@@ -26,8 +25,9 @@ import {
 import { QUICK_ACTIONS, ESSENTIALS, groups, canShowStoreItem } from '@/features/account/account-destinations';
 import { Avatar } from '@/components/ui/Avatar';
 import { isAllowedMediaUrl } from '@/lib/safe-media-url';
-import { AppIcon } from '@/components/Icons';
-import { fontSizes, fontWeights, elevation, radius, sizes, spacing, typography, ux } from '@/theme/tokens';
+import type { GlyphName } from '@/components/Icons';
+import { AccountActionRow, AccountGlyph } from '@/components/account/AccountVisuals';
+import { radius, spacing, typography } from '@/theme/tokens';
 
 type AccountActivityStats = {
   activeAds: number | null;
@@ -156,314 +156,166 @@ export default function AccountScreen() {
 
   return (
     <PageShell title="حسابي">
-      {/* بطاقة الملف */}
-      <SectionCard
-        onPress={user ? () => open('/profile') : undefined}
-        style={styles.profileCard}
-      >
-        <View style={styles.profileAccent} />
-        <View style={styles.profileRow}>
-          {user ? (
-            <Avatar uri={isAllowedMediaUrl(user.avatarUrl) ? user.avatarUrl : null} name={displayName} size="lg" style={styles.avatar} />
-          ) : (
-            <View style={styles.avatar}>
-              <AppIcon name="user" size={30} color={colors.brandOnSoft} />
-            </View>
-          )}
-          <View style={styles.profileInfo}>
-            <Text style={styles.profileName} numberOfLines={1}>
-              {user ? displayName : 'مرحبًا بك في سوق غزة'}
-            </Text>
-            <Text style={styles.profileSub} numberOfLines={1}>
-              {user
-                ? user.email || 'اضغط لتعديل ملفك الشخصي'
-                : 'سجّل الدخول للوصول إلى حسابك'}
-            </Text>
-            {user ? (
-              <View style={styles.profileHintRow}>
-                <Text style={styles.profileHint}>عرض الملف</Text>
-                <AppIcon name="forward" size={14} color={colors.brand} />
-              </View>
-            ) : null}
-          </View>
-        </View>
-        {!user ? (
-          <View style={styles.guestBenefits}>
-            {GUEST_BENEFITS.map((b) => (
-              <View key={b.text} style={styles.guestBenefitRow}>
-                <AppIcon name={b.icon} size={18} color={colors.brand} />
-                <Text style={styles.guestBenefitText}>{b.text}</Text>
-              </View>
-            ))}
-          </View>
-        ) : null}
-        {!user ? (
-          <PrimaryButton label="تسجيل الدخول" onPress={() => pushOnce('/login')} />
-        ) : null}
-        {!user ? (
-          <PrimaryButton label="إنشاء حساب جديد" variant="secondary" onPress={() => pushOnce('/register')} />
-        ) : null}
-        {needsProfile ? (
-          <PrimaryButton
-            label="أكمل ملفك الشخصي"
-            variant="secondary"
-            onPress={() => pushOnce('/complete-profile')}
+      <SectionCard style={user ? styles.identity : styles.guestCard}>
+        {user ? (
+          <AccountActionRow
+            title={displayName}
+            accessibilityLabel={`عرض الملف الشخصي: ${displayName}`}
+            description={user.email || 'البيانات الشخصية والصورة'}
+            icon={<Avatar uri={isAllowedMediaUrl(user.avatarUrl) ? user.avatarUrl : null} name={displayName} size="lg" />}
+            onPress={() => open('/profile')}
+            last
           />
+        ) : (
+          <>
+            <AccountGlyph icon="account" tone="phones" large />
+            <Text accessibilityRole="header" style={styles.welcome}>مرحبًا بك في سوق غزة</Text>
+            <Text tone="muted" size={14}>سجّل دخولك لتنشر إعلانًا وتراسل البائعين وتحفظ مفضلتك.</Text>
+            <PrimaryButton label="تسجيل الدخول" onPress={() => pushOnce('/login')} />
+            <PrimaryButton label="إنشاء حساب" variant="secondary" onPress={() => pushOnce('/register')} />
+          </>
+        )}
+        {needsProfile ? (
+          <View style={styles.finishProfile}>
+            <PrimaryButton label="أكمل ملفك الشخصي" variant="secondary" onPress={() => pushOnce('/complete-profile')} />
+          </View>
         ) : null}
       </SectionCard>
 
-      {/* اختصارات سريعة */}
       {user ? (
-        <View style={styles.quickSection}>
-          <SectionHeader title="الوصول السريع" />
-          <View style={styles.quickGrid}>
-            {QUICK_ACTIONS.map((action) => (
-              <Pressable
-                key={action.path}
-                accessibilityRole="button"
-                accessibilityLabel={action.title}
-                onPress={() => open(action.path)}
-                style={({ pressed }) => [styles.quickItem, pressed && styles.pressed]}
-              >
-                <View style={styles.quickIcon}>
-                  <AppIcon name={action.icon as never} size={22} color={colors.brandOnSoft} />
-                </View>
-                <Text style={styles.quickLabel} numberOfLines={1}>
-                  {action.title}
-                </Text>
-              </Pressable>
-            ))}
-          </View>
-        </View>
-      ) : null}
-
-      {user ? (
-        <View style={styles.quickSection}>
-          <SectionHeader title="ملخص نشاطك" subtitle="مؤشرات الإعلانات والرسائل والمفضلة" />
-          <View style={styles.quickGrid}>
-            {([
-              { label: 'إعلانات نشطة', value: activityStats.activeAds, path: '/my-ads' },
-              { label: 'إعلانات مباعة', value: activityStats.soldAds, path: '/my-ads' },
-              { label: 'المشاهدات', value: activityStats.totalViews, path: '/my-ads' },
-              { label: 'المفضلة', value: activityStats.favoritesCount, path: '/favorites' },
-              { label: 'رسائل غير مقروءة', value: activityStats.unreadMessages, path: '/messages' },
-            ]).map((item) => (
-              <Pressable
-                key={item.label}
-                accessibilityRole="button"
-                accessibilityLabel={`${item.label}: ${item.value === null ? 'غير متاح' : item.value}`}
-                onPress={() => open(item.path)}
-                style={({ pressed }) => [styles.statQuickItem, pressed && styles.pressed]}
-              >
-                <Text style={styles.statQuickValue}>{item.value === null ? '—' : formatNumber(item.value)}</Text>
-                <Text style={styles.quickLabel} numberOfLines={2}>{item.label}</Text>
-              </Pressable>
-            ))}
-          </View>
-          {activityStats.loading ? <Notice tone="muted">جارٍ تحميل ملخص النشاط…</Notice> : null}
-          {activityStats.hasError ? (
-            <View style={{ gap: spacing.xs }}>
-              <Notice tone="warning">تعذر تحديث بعض مؤشرات النشاط. تظهر الشرطة بدل الصفر عندما لا تتوفر البيانات.</Notice>
-              <PrimaryButton label="إعادة تحميل ملخص النشاط" variant="secondary" onPress={() => setActivityStatsRetry((value) => value + 1)} />
+        <>
+          <View style={styles.group}>
+            <SectionHeader title="وصول سريع" subtitle="تابع إعلاناتك ورسائلك وطلباتك" />
+            <View style={styles.grid}>
+              {QUICK_ACTIONS.map(({ title, path }) => {
+                const visual = quickVisuals[path] ?? { icon: 'account', tone: 'other' };
+                return (
+                  <Pressable key={path} accessibilityRole="button" accessibilityLabel={title} onPress={() => open(path)}
+                    style={({ pressed }) => [styles.tile, pressed && styles.pressed]}>
+                    <AccountGlyph icon={visual.icon} tone={visual.tone} />
+                    <Text style={styles.tileText}>{title}</Text>
+                  </Pressable>
+                );
+              })}
             </View>
-          ) : null}
-        </View>
-      ) : null}
-
-      {/* أساسيات دائمًا ظاهرة */}
-      {user ? (
-        <View style={styles.group}>
-          <SectionHeader title="الأساسيات" subtitle="ملفك وإعداداتك" />
-          <View style={styles.listCard}>
-            {ESSENTIALS.map((item) => (
-              <View key={item.path}>
-                <ListRow
-                  title={item.title}
-                  description={item.description}
-                  onPress={() => open(item.path)}
-                />
-              </View>
-            ))}
           </View>
-        </View>
-      ) : null}
 
-      {/* بقية الوجهات — مطوية */}
-      {showAllDestinations
-        ? groups.map((group) => {
-            const remainingItems = group.items.filter((item) =>
-              canShowStoreItem(item, user, capabilities, hasOwnedStore, canManageProducts),
-            );
-            if (!remainingItems.length) return null;
-            return (
-              <View key={group.title} style={styles.group}>
-                <SectionHeader title={group.title} subtitle={group.subtitle} />
-                <View style={styles.listCard}>
-                  {remainingItems.map((item) => (
-                    <View key={item.path}>
-                      <ListRow
-                        title={item.title}
-                        description={item.description}
-                        onPress={() => open(item.path)}
-                      />
-                    </View>
-                  ))}
+          <View style={styles.group}>
+            <SectionHeader title="ملخص النشاط" />
+            <View style={[styles.panel, styles.stats]}>
+              {[
+                { label: 'إعلانات نشطة', value: activityStats.activeAds, path: '/my-ads' },
+                { label: 'إعلانات مباعة', value: activityStats.soldAds, path: '/my-ads' },
+                { label: 'المشاهدات', value: activityStats.totalViews, path: '/my-ads' },
+                { label: 'المفضلة', value: activityStats.favoritesCount, path: '/favorites' },
+                { label: 'رسائل غير مقروءة', value: activityStats.unreadMessages, path: '/messages' },
+              ].map(({ label, value, path }) => (
+                <Pressable key={label} accessibilityRole="button"
+                  accessibilityLabel={`${label}: ${value === null ? 'غير متاح' : formatNumber(value)}`}
+                  onPress={() => open(path)} style={({ pressed }) => [styles.stat, pressed && styles.pressed]}>
+                  <Text style={styles.statValue}>{value === null ? '—' : formatNumber(value)}</Text>
+                  <Text style={styles.statLabel}>{label}</Text>
+                </Pressable>
+              ))}
+            </View>
+            {activityStats.loading ? <Notice tone="muted">جارٍ تحميل ملخص النشاط…</Notice> : null}
+            {activityStats.hasError ? (
+              <>
+                <Notice tone="warning">تعذر تحديث بعض الأرقام. تظهر الشرطة عندما لا تتوفر قيمة.</Notice>
+                <PrimaryButton label="إعادة تحميل الملخص" variant="secondary" onPress={() => setActivityStatsRetry((value) => value + 1)} />
+              </>
+            ) : null}
+          </View>
+
+          <View style={styles.group}>
+            <SectionHeader title="ملفك وإعداداتك" />
+            <View style={styles.panel}>
+              {ESSENTIALS.map(({ title, description, path }, index) => {
+                const visual = essentialVisuals[path] ?? { icon: 'account', tone: 'other' };
+                return <AccountActionRow key={path} title={title} description={description}
+                  icon={<AccountGlyph icon={visual.icon} tone={visual.tone} />}
+                  onPress={() => open(path)} last={index === ESSENTIALS.length - 1} />;
+              })}
+            </View>
+          </View>
+
+          <View style={styles.panel}>
+            <AccountActionRow title="المزيد من أدوات الحساب" description="البيع والمتاجر والخدمات والخصوصية"
+              icon={<AccountGlyph icon="menu" tone="other" />} expanded={showAllDestinations} last
+              onPress={() => setShowAllDestinations((value) => !value)} />
+          </View>
+          {showAllDestinations ? (
+            <>
+              {profilesLoading ? <Notice tone="muted">جارٍ التحقق من صلاحيات البائع ومقدم الخدمة…</Notice> : null}
+              {profilesVerificationFailed && !profilesLoading ? (
+                <View style={styles.group}>
+                  <Notice tone="warning">تعذر التحقق من بعض الصلاحيات. لا تظهر الأدوات التي لم نتأكد من إتاحتها لحسابك.</Notice>
+                  <PrimaryButton label="إعادة التحقق من الصلاحيات" variant="secondary" onPress={() => setVerificationRetry((value) => value + 1)} />
                 </View>
-              </View>
-            );
-          })
-        : null}
-
-      {user ? (
-        <PrimaryButton
-          label={showAllDestinations ? 'إخفاء بقية الوجهات' : 'عرض كل وجهات الحساب'}
-          variant="secondary"
-          onPress={() => setShowAllDestinations((value) => !value)}
-        />
-      ) : null}
-
-      {user && profilesLoading ? (
-        <Notice tone="muted">جارٍ التحقق من صلاحيات البائع ومقدم الخدمة…</Notice>
-      ) : null}
-      {user && showAllDestinations && profilesVerificationFailed && !profilesLoading ? (
-        <View style={styles.group}>
-          <Notice tone="warning">تعذر التحقق من بعض صلاحيات المتجر أو الخدمات. أُخفيت الوجهات غير المؤكدة لحماية الحساب.</Notice>
-          <PrimaryButton label="إعادة التحقق من الصلاحيات" variant="secondary" onPress={() => setVerificationRetry((value) => value + 1)} />
-        </View>
+              ) : null}
+              {groups.map(({ title, subtitle, items }) => {
+                const visibleItems = items.filter((item) => canShowStoreItem(item, user, capabilities, hasOwnedStore, canManageProducts));
+                if (!visibleItems.length) return null;
+                return (
+                  <View key={title} style={styles.group}>
+                    <SectionHeader title={title} subtitle={subtitle} />
+                    <View style={styles.panel}>
+                      {visibleItems.map(({ title: rowTitle, description, path }, index) => (
+                        <AccountActionRow key={path} title={rowTitle} description={description}
+                          onPress={() => open(path)} last={index === visibleItems.length - 1} />
+                      ))}
+                    </View>
+                  </View>
+                );
+              })}
+            </>
+          ) : null}
+        </>
       ) : null}
     </PageShell>
   );
 }
 
-const GUEST_BENEFITS = [
-  { icon: 'add', text: 'انشر إعلانك مجانًا في دقائق' },
-  { icon: 'messages', text: 'تواصل مع البائعين داخل التطبيق' },
-  { icon: 'favorite', text: 'احفظ مفضلتك وتابع المتاجر' },
-] as const;
+type ActionVisual = { icon: GlyphName; tone: string };
+const quickVisuals: Partial<Record<string, ActionVisual>> = {
+  '/messages': { icon: 'messages', tone: 'phones' },
+  '/notifications': { icon: 'notification', tone: 'electronics' },
+  '/my-ads': { icon: 'ads', tone: 'books-education' },
+  '/favorites': { icon: 'favorite', tone: 'fashion' },
+  '/my-sales': { icon: 'orders', tone: 'furniture' },
+  '/orders': { icon: 'package', tone: 'vehicles' },
+};
+const essentialVisuals: Partial<Record<string, ActionVisual>> = {
+  '/profile': { icon: 'account', tone: 'phones' },
+  '/settings': { icon: 'settings', tone: 'other' },
+  '/activity': { icon: 'time', tone: 'electronics' },
+  '/following': { icon: 'following', tone: 'vehicles' },
+};
 
 const createThemeStyles = (colors: ColorPalette) => StyleSheet.create({
-  profileCard: {
-    gap: spacing.md,
-    overflow: 'hidden',
-    paddingTop: spacing.lg + 4,
+  identity: { padding: 0, overflow: 'hidden', gap: 0 },
+  finishProfile: { paddingHorizontal: spacing.md, paddingBottom: spacing.md },
+  guestCard: { alignItems: 'stretch', gap: spacing.md, padding: spacing.xl },
+  welcome: { ...typography.title, color: colors.ink, textAlign: 'right' },
+  group: { gap: spacing.sm },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+  panel: {
+    backgroundColor: colors.surface, borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.border, borderRadius: radius.card, overflow: 'hidden',
   },
-  profileAccent: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    height: 6,
-    backgroundColor: colors.brand,
+  tile: {
+    flexGrow: 1, flexBasis: '30%', minWidth: 88, minHeight: 78,
+    alignItems: 'center', justifyContent: 'center', gap: spacing.xs,
+    padding: spacing.sm, backgroundColor: colors.surface, borderRadius: radius.card,
+    borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border,
   },
-  profileRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
+  tileText: { ...typography.captionStrong, textAlign: 'center', color: colors.ink },
+  pressed: { backgroundColor: colors.brandSoft },
+  stats: { flexDirection: 'row', flexWrap: 'wrap', padding: spacing.xs },
+  stat: {
+    flexGrow: 1, flexBasis: '30%', minWidth: 86, minHeight: 58, justifyContent: 'center',
+    alignItems: 'center', gap: spacing.xxs, padding: spacing.sm, borderRadius: radius.control,
   },
-  avatar: {
-    width: sizes.avatarLg ?? 64,
-    height: sizes.avatarLg ?? 64,
-    borderRadius: (sizes.avatarLg ?? 64) / 2,
-    backgroundColor: colors.brandSoft,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 2,
-    borderColor: colors.brandSoftActive ?? colors.border,
-  },
-  profileInfo: {
-    flex: 1,
-    alignItems: 'flex-start',
-    gap: spacing.xs,
-  },
-  profileName: {
-    ...typography.subtitle,
-    color: colors.ink,
-    textAlign: 'right',
-    width: '100%',
-  },
-  profileSub: {
-    ...typography.caption,
-    color: colors.muted,
-    textAlign: 'right',
-    width: '100%',
-  },
-  profileHint: {
-    ...typography.captionStrong,
-    color: colors.brand,
-  },
-  profileHintRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.xxs,
-    marginTop: spacing.xxs,
-  },
-  quickSection: {
-    gap: spacing.md,
-  },
-  quickGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: spacing.sm,
-  },
-  statQuickItem: {
-    width: '31%',
-    minWidth: 100,
-    flexGrow: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: spacing.xs,
-    minHeight: 84,
-    paddingVertical: spacing.sm,
-    paddingHorizontal: spacing.xs,
-    backgroundColor: colors.surface,
-    borderRadius: radius.card ?? radius.lg,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.border,
-    ...elevation.sm,
-  },
-  statQuickValue: {
-    color: colors.ink,
-    fontSize: fontSizes[20],
-    fontWeight: fontWeights.bold,
-    fontVariant: ['tabular-nums'],
-  },
-  quickItem: {
-    width: '31%',
-    minWidth: 100,
-    flexGrow: 1,
-    alignItems: 'center',
-    gap: spacing.sm,
-    paddingVertical: spacing.md,
-    paddingHorizontal: spacing.sm,
-    backgroundColor: colors.surface,
-    borderRadius: radius.card ?? radius.lg,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.border,
-    ...elevation.sm,
-  },
-  quickIcon: {
-    width: 48,
-    height: 48,
-    borderRadius: radius.button,
-    backgroundColor: colors.brandSoft,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  quickLabel: {
-    ...typography.captionStrong,
-    color: colors.ink,
-    textAlign: 'center',
-  },
-  guestBenefits: { gap: spacing.sm, paddingVertical: spacing.xs },
-  guestBenefitRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  guestBenefitText: { color: colors.ink, ...typography.body },
-  group: {
-    gap: spacing.md,
-  },
-  listCard: {
-    gap: spacing.sm,
-  },
-  pressed: {
-    opacity: ux.pressedOpacity,
-  },
+  statValue: { ...typography.title, color: colors.ink, textAlign: 'center', fontVariant: ['tabular-nums'] },
+  statLabel: { ...typography.caption, color: colors.muted, textAlign: 'center' },
 });
