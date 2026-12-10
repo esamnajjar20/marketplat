@@ -208,7 +208,7 @@ export default function StoreCollectionsScreen() {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm
   }}><Text style={{
     flex: 1, textAlign: 'right', color: colors.ink
-  }}>{p.name}</Text><IconButton icon="close" tone="danger" label={`إزالة ${p.name} من المجموعة`} disabled={busy || busyKey === `rm:${item.id}:${p.id}`} onPress={() => void runItem(`rm:${item.id}:${p.id}`, () => removeProductFromCollection(item.id, p.id, accessToken, csrfToken), item.id)} /></View>)}</> : expandedCollections[item.id] ? <Text tone="muted">لا توجد منتجات في هذه المجموعة أو لا يمكن عرضها حاليًا.</Text> : null}{products.length > 0 ? <><Text tone="ink" strong>إضافة منتج إلى هذه المجموعة</Text><View style={{
+  }}>{p.name}</Text><IconButton icon="trash" tone="danger" label={`إزالة ${p.name} من المجموعة`} disabled={busy || busyKey === `rm:${item.id}:${p.id}`} onPress={() => void runItem(`rm:${item.id}:${p.id}`, () => removeProductFromCollection(item.id, p.id, accessToken, csrfToken), item.id)} /></View>)}</> : expandedCollections[item.id] ? <Text tone="muted">لا توجد منتجات في هذه المجموعة أو لا يمكن عرضها حاليًا.</Text> : null}{products.length > 0 ? <><Text tone="ink" strong>إضافة منتج إلى هذه المجموعة</Text><View style={{
     flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm
   }}>{products.map(p => <Chip key={p.id} label={p.name} selected={selectedProduct[item.id] === p.id} onPress={() => setSelectedProduct(v => ({
     ...v, [item.id]: p.id
