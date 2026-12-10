@@ -65,8 +65,11 @@ export function MessageImageViewer({ images, conversationId, initialIndex, open,
     if (!open) return;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') onOpenChange(false);
-      else if (event.key === 'ArrowLeft') goTo(index - 1);
-      else if (event.key === 'ArrowRight') goTo(index + 1);
+      // RTL gallery: left advances to the next image, right goes back —
+      // same convention as AdDetailGallery/ServiceListingGallery and the
+      // swipe gesture below (swipe left = next).
+      else if (event.key === 'ArrowLeft') goTo(index + 1);
+      else if (event.key === 'ArrowRight') goTo(index - 1);
       else if (event.key === '+' || event.key === '=') setScale((v) => Math.min(MAX_SCALE, v + SCALE_STEP));
       else if (event.key === '-') setScale((v) => Math.max(MIN_SCALE, v - SCALE_STEP));
       else if (event.key === '0') resetView();
@@ -145,8 +148,10 @@ export function MessageImageViewer({ images, conversationId, initialIndex, open,
           </div>
 
           {images.length > 1 && <>
-            <button type="button" onClick={() => goTo(index - 1)} className="absolute start-2 top-1/2 z-20 -translate-y-1/2 rounded-full bg-black/55 p-3 backdrop-blur transition hover:bg-black/75" aria-label="الصورة السابقة"><ChevronLeft className="h-6 w-6" /></button>
-            <button type="button" onClick={() => goTo(index + 1)} className="absolute end-2 top-1/2 z-20 -translate-y-1/2 rounded-full bg-black/55 p-3 backdrop-blur transition hover:bg-black/75" aria-label="الصورة التالية"><ChevronRight className="h-6 w-6" /></button>
+            {/* RTL: previous sits at the start edge pointing toward it (ChevronRight),
+                next at the end edge (ChevronLeft) — same as the other galleries. */}
+            <button type="button" onClick={() => goTo(index - 1)} className="absolute start-2 top-1/2 z-20 -translate-y-1/2 rounded-full bg-black/55 p-3 backdrop-blur transition hover:bg-black/75" aria-label="الصورة السابقة"><ChevronRight className="h-6 w-6" /></button>
+            <button type="button" onClick={() => goTo(index + 1)} className="absolute end-2 top-1/2 z-20 -translate-y-1/2 rounded-full bg-black/55 p-3 backdrop-blur transition hover:bg-black/75" aria-label="الصورة التالية"><ChevronLeft className="h-6 w-6" /></button>
           </>}
 
           <div
