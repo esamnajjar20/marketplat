@@ -132,6 +132,7 @@ describe('SavedSearchesList', () => {
     const href = link?.getAttribute('href') ?? '';
     expect(href).toContain('q=');
     expect(href).toContain('city=');
+    expect(href).toContain('type=ads');
   });
 
   it('calls delete with the search id when its delete button is clicked', async () => {

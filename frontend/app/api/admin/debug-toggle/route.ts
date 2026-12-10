@@ -1,40 +1,31 @@
 import { NextResponse, type NextRequest } from 'next/server';
-import { PRODUCTION_API_ORIGIN } from '@/lib/constants';
-import { getRawApiUrl, getRawServerApiBaseUrl } from '@/lib/env';
-import { isSameOriginMutation, NO_STORE_HEADERS, roleFromPayload } from '@/lib/server/gatewayRoute';
+import { callApiWorker, isSameOriginMutation, NO_STORE_HEADERS, readLimitedText, roleFromPayload, runtimeBindings, type WorkerBinding } from '@/lib/server/gatewayRoute';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 
 const COOKIE_NAME = 'mp_debug_console';
 
-function apiAuthUrl(): URL | null {
-  try {
-    const configured = getRawServerApiBaseUrl()?.trim() || getRawApiUrl()?.trim() || PRODUCTION_API_ORIGIN;
-    const url = new URL(configured);
-    if (process.env.NODE_ENV === 'production' && url.protocol !== 'https:') return null;
-    if (url.protocol !== 'https:' && url.protocol !== 'http:') return null;
-    const basePath = url.pathname.replace(/\/api\/v1\/?$/, '').replace(/\/+$/, '');
-    return new URL(`${basePath}/api/v1/auth/me`, url.origin);
-  } catch {
-    return null;
-  }
-}
+type RuntimeBindings = { API_WORKER?: WorkerBinding };
 
+/**
+ * Verifies the caller's admin session through the API service binding. The
+ * previous version fetched `/api/v1/auth/me`, which the API does not expose
+ * (the current-user endpoint is `/api/v1/users/me`), so every real admin got 403.
+ */
 async function verifyAdmin(request: NextRequest): Promise<boolean> {
   const cookieHeader = request.headers.get('cookie');
-  const url = apiAuthUrl();
-  if (!cookieHeader || !url) return false;
+  if (!cookieHeader) return false;
 
   try {
-    const response = await fetch(url, {
+    const response = await callApiWorker('/api/v1/users/me', {
       method: 'GET',
-      headers: { Cookie: cookieHeader, Accept: 'application/json' },
+      headers: { cookie: cookieHeader, accept: 'application/json' },
       cache: 'no-store',
       signal: AbortSignal.timeout(5_000),
-    });
+    }, runtimeBindings<RuntimeBindings>());
     if (!response.ok) return false;
-    const payload: unknown = await response.json();
+    const payload: unknown = JSON.parse(await readLimitedText(response, 16_384));
     const role = roleFromPayload(payload);
     return role === 'ADMIN' || role === 'SUPER_ADMIN';
   } catch {

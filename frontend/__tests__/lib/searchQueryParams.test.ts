@@ -53,3 +53,14 @@ describe('makeSearchQuery', () => {
     expect(query.q).toBe('حذاء');
   });
 });
+
+describe('makeSearchQuery URL sanitizing (W2)', () => {
+  it('drops negative prices, swaps reversed range, ignores unknown condition', () => {
+    const mk = makeSearchQuery;
+    expect(mk({ minPrice: '-3' }).minPrice).toBeUndefined();
+    const r = mk({ minPrice: '50', maxPrice: '10' });
+    expect([r.minPrice, r.maxPrice]).toEqual([10, 50]);
+    expect(mk({ type: 'ads', condition: 'bogus' }).condition).toBeUndefined();
+    expect(mk({ type: 'ads', condition: 'USED' }).condition).toBe('USED');
+  });
+});

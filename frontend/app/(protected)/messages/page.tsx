@@ -10,7 +10,7 @@ export const metadata: Metadata = buildMetadata({ title: 'الرسائل', noInd
 
 export default function MessagesPage() {
   return (
-    <div className="wa-thread hidden h-full flex-col items-center justify-center gap-4 border-b-[6px] border-[var(--wa-accent)] bg-[var(--wa-header)] p-10 text-center lg:flex">
+    <div className="wa-thread hidden h-full flex-col items-center justify-center gap-4 border-b-[6px] border-[var(--wa-accent)] bg-[var(--wa-header)] p-10 text-center md:flex">
       <div className="flex h-20 w-20 items-center justify-center rounded-full bg-[var(--wa-accent)]/15 text-[var(--wa-accent-strong)] dark:text-[var(--wa-accent)]">
         <MessageSquare className="h-10 w-10" aria-hidden />
       </div>

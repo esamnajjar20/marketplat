@@ -26,6 +26,8 @@ import { useOnlineStatus } from '@/hooks/useOnlineStatus';
 import { LocationSourceBadge } from '@/components/home/LocationSourceBadge';
 import { formatRadiusLabel } from '@/lib/progressiveRadius';
 import { ROUTES } from '@/lib/constants';
+import { ALLOWED_SEARCH_SORTS, ALLOWED_SEARCH_TYPES } from '@/lib/searchQueryParams';
+import { normalizePriceRange } from '@/lib/browseSearchParams';
 import { track } from '@/lib/analytics';
 import type { SearchSort, SearchType } from '@/types/search.types';
 import { SearchViewToggle, type SearchViewMode } from '@/components/search/SearchViewToggle';
@@ -49,7 +51,8 @@ export function SearchResults({ pageSize = 10 }: { pageSize?: number }) {
 
   const q          = sp.get('q') ?? undefined;
   const city       = sp.get('city') ?? undefined;
-  const type       = (sp.get('type') as SearchType) ?? 'all';
+  const rawType    = sp.get('type');
+  const type       = (ALLOWED_SEARCH_TYPES as readonly string[]).includes(rawType ?? '') ? (rawType as SearchType) : 'all';
   const categoryId = sp.get('categoryId') ?? undefined;
   const minPriceRaw = sp.get('minPrice');
   const maxPriceRaw = sp.get('maxPrice');
@@ -58,10 +61,10 @@ export function SearchResults({ pageSize = 10 }: { pageSize?: number }) {
     const parsed = Number(value.trim());
     return Number.isFinite(parsed) ? parsed : undefined;
   };
-  const minPrice = parseUrlNumber(minPriceRaw);
-  const maxPrice = parseUrlNumber(maxPriceRaw);
-  const condition = type === 'ads' ? (sp.get('condition') as AdCondition | null) ?? undefined : undefined;
-  const sort       = (sp.get('sort') as SearchSort) ?? 'relevance';
+  const { minPrice, maxPrice } = normalizePriceRange(parseUrlNumber(minPriceRaw), parseUrlNumber(maxPriceRaw));
+  const condition = type === 'ads' ? (['NEW', 'USED', 'REFURBISHED'] as const satisfies readonly AdCondition[]).find((c) => c === sp.get('condition')) : undefined;
+  const rawSort    = sp.get('sort');
+  const sort       = (ALLOWED_SEARCH_SORTS as readonly string[]).includes(rawSort ?? '') ? (rawSort as SearchSort) : 'relevance';
   // TRACK-NEARBY-SEARCH: lat/lng/radius live in the URL like every
   // other filter on this page (SearchNearbyToggle writes them through
   // the native History API, the same "URL is the source of truth" convention

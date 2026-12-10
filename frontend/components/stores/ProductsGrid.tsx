@@ -185,7 +185,10 @@ export function ProductsGrid({ initialPage, initialPageUpdatedAt, searchParams: 
       <div className="space-y-4">
         {/* Directory toolbar; saved searches are managed from the search page. */}
         <div className="space-y-1.5">
-          <BrowseCityHint />
+          {/* The grid only filters by the URL ?city= param, so the hint must
+              describe that filter: show it only when a city filter is active
+              and name that city, never the profile/guest browse city. */}
+          {city ? <BrowseCityHint activeCity={city} /> : null}
           <div className="flex items-center justify-between">
             <p className="min-w-0 text-sm-tight font-extrabold text-foreground">
               {total > 0 ? arabicCount(total, AR_PRODUCT) : 'لا توجد نتائج'}

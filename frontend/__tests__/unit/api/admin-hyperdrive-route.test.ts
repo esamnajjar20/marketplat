@@ -21,6 +21,7 @@ type Settings = { enabled: boolean; maxSamples: number; cooldownSeconds: number 
 const DEFAULT_SETTINGS: Settings = { enabled: true, maxSamples: 5, cooldownSeconds: 4 };
 
 const fetchMock = vi.fn();
+let sessionRole = 'ADMIN';
 
 /**
  * `lastRunAt` (the cooldown guard) is module state, so every test imports a
@@ -40,13 +41,11 @@ function post(body: unknown, options: { origin?: string; cookie?: boolean } = {}
   return new NextRequest(`${APP_ORIGIN}/api/admin/hyperdrive`, { method: 'POST', headers, body: JSON.stringify(body) });
 }
 
-/** Global fetch: admin session check (auth/me) and the probe Worker. */
+/** Global fetch: the probe Worker. The admin session check goes through the API binding. */
 function installFetch(role = 'ADMIN') {
+  sessionRole = role;
   fetchMock.mockImplementation(async (input: URL | string | Request) => {
     const url = new URL(typeof input === 'string' ? input : input instanceof URL ? input.href : input.url);
-    if (url.pathname === '/api/v1/auth/me') {
-      return Response.json({ success: true, data: { user: { id: 'admin-1', role } } });
-    }
     if (url.hostname === 'probe.example' && (url.pathname === '/__internal/db-probe' || url.pathname === '/__internal/direct-db-probe')) {
       return Response.json({ ok: true, connectDurationMs: 1, queryDurationMs: 1, totalDurationMs: 2 });
     }
@@ -58,6 +57,9 @@ function installFetch(role = 'ADMIN') {
 function installSettings(settings: Partial<Settings> | 'error' | 'malformed' = {}) {
   mockBindingFetch.mockImplementation(async (incoming: Request) => {
     const url = new URL(incoming.url);
+    if (url.pathname === '/api/v1/users/me') {
+      return Response.json({ success: true, data: { user: { id: 'admin-1', role: sessionRole } } });
+    }
     if (url.pathname !== '/api/v1/admin/hyperdrive-probe/setting') return new Response('Not Found', { status: 404 });
     if (settings === 'error') return new Response('boom', { status: 500 });
     if (settings === 'malformed') return Response.json({ success: true, data: { enabled: true, maxSamples: 99, cooldownSeconds: 4 } });
@@ -86,7 +88,8 @@ describe('admin hyperdrive route: admin-managed settings enforcement', () => {
     const { POST } = await loadRoute();
     const response = await POST(post({ mode: 'hyperdrive', samples: 1 }));
     expect(response.status).toBe(403);
-    expect(mockBindingFetch).not.toHaveBeenCalled();
+    const paths = mockBindingFetch.mock.calls.map(([r]) => new URL((r as Request).url).pathname);
+    expect(paths).toEqual(['/api/v1/users/me']);
     expect(probeCalls('/__internal/db-probe')).toHaveLength(0);
   });
 
@@ -134,8 +137,8 @@ describe('admin hyperdrive route: admin-managed settings enforcement', () => {
     installSettings();
     const { POST } = await loadRoute();
     await POST(post({ mode: 'hyperdrive', samples: 1 }));
-    expect(mockBindingFetch).toHaveBeenCalledTimes(1);
-    const settingsRequest = mockBindingFetch.mock.calls[0]![0] as Request;
+    expect(mockBindingFetch).toHaveBeenCalledTimes(2);
+    const settingsRequest = mockBindingFetch.mock.calls[1]![0] as Request;
     expect(settingsRequest.method).toBe('GET');
     expect(settingsRequest.headers.get('cookie')).toBe('session=valid-session');
   });

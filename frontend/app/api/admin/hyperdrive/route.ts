@@ -99,7 +99,7 @@ async function verifyAdmin(request: NextRequest): Promise<boolean> {
   if (!cookieHeader) return false;
   try {
     const response = await callApiWorker(
-      '/api/v1/auth/me',
+      '/api/v1/users/me',
       {
         method: 'GET',
         headers: { cookie: cookieHeader, accept: 'application/json' },

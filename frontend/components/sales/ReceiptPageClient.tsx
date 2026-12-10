@@ -87,7 +87,7 @@ export default function ReceiptPage({ id }: { id: string }) {
             <span className="text-muted-foreground">الأصناف</span>
             <div className="mt-2 space-y-2">
               {(sale.items?.length ? sale.items : [{ title: sale.entityTitle, quantity: sale.quantity, lineTotal: sale.totalPrice }]).map((item) => (
-                <div key={`${item.title}-${item.quantity}`} className="flex justify-between gap-3 rounded-lg bg-muted/30 px-3 py-2">
+                <div key={`${'id' in item ? item.id : item.title}-${item.title}-${item.quantity}`} className="flex justify-between gap-3 rounded-lg bg-muted/30 px-3 py-2">
                   <span>{item.title} × {item.quantity}</span>
                   <strong>{formatMoney(Number(item.lineTotal ?? 0))}</strong>
                 </div>
@@ -97,6 +97,9 @@ export default function ReceiptPage({ id }: { id: string }) {
           <div className="flex justify-between"><span>المشتري</span><strong>{sale.buyerName}</strong></div>
           <div className="flex justify-between"><span>التاريخ</span><strong>{formatTimestamp(sale.soldAt)}</strong></div>
           <div className="flex justify-between border-t pt-3"><span>الإجمالي</span><strong>{formatMoney(Number(sale.totalPrice))}</strong></div>
+          {Number(sale.refundedAmount ?? 0) > 0 && (
+            <div className="flex justify-between text-destructive" data-testid="receipt-refunded"><span>المسترجع</span><strong>-{formatMoney(Number(sale.refundedAmount))}</strong></div>
+          )}
           <div className="flex justify-between"><span>المدفوع</span><strong>{formatMoney(Number(sale.paidAmount))}</strong></div>
           <div className="flex justify-between"><span>المتبقي</span><strong>{formatMoney(Number(sale.dueAmount))}</strong></div>
         </div>
