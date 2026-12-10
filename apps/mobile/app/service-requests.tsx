@@ -9,9 +9,9 @@ import { BrandRefreshControl } from '@/components/ui/BrandRefreshControl';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useAuthSession, useAuthStatus, useAuthUser } from '@/features/auth/AuthContext';
 import { fetchMyServiceProvider } from '@/features/services/providers.api';
-import { Chip, EmptyState, ErrorState, LoadingState, Notice, PageShell } from '@/components/ui';
+import { Badge, Chip, EmptyState, ErrorState, LoadingState, Notice, PageShell, PrimaryButton } from '@/components/ui';
 import { createServiceRequest, fetchServiceRequests, type ServiceRequest } from '@/features/services/services.api';
-import { fontSizes, radius, spacing, fontWeights } from '@/theme/tokens';
+import { fontSizes, radius, spacing, fontWeights, ux } from '@/theme/tokens';
 import { showToast } from '@/lib/toast';
 import { AppFlashList } from '@/components/ui/AppFlashList';
 import { ListGapMd } from '@/components/ui/ListSeparator';
@@ -213,7 +213,7 @@ export default function ServiceRequestsScreen() {
                 <Text style={styles.formTitle}>طلب خدمة جديدة</Text>
                 <Text style={styles.formSubtitle} numberOfLines={2}>{listingTitle || 'الخدمة المحددة'}</Text>
                 <Field label="اشرح احتياجك" value={details} onChangeText={setDetails} multiline maxLength={1000} showCharacterCount hint="الحد الأدنى 10 أحرف" placeholder="اكتب التفاصيل المهمة لمقدم الخدمة…" inputStyle={styles.textarea}/>
-                {accessToken ? <Pressable accessibilityRole="button" disabled={saving || details.trim().length < 10} onPress={() => void submit()} style={[styles.primary, (saving || details.trim().length < 10) && styles.disabled]}><Text style={styles.primaryText}>{saving ? 'جارٍ الإرسال…' : 'إرسال الطلب'}</Text></Pressable> : <><Notice>سجّل الدخول لإرسال طلب الخدمة وحفظه في حسابك.</Notice><Pressable accessibilityRole="button" onPress={() => router.push({ pathname: '/login', params: { redirect: `/service-requests?listingId=${encodeURIComponent(listingId)}&listingTitle=${encodeURIComponent(listingTitle || '')}` } })} style={styles.primary}><Text style={styles.primaryText}>تسجيل الدخول</Text></Pressable></>}
+                {accessToken ? <PrimaryButton label="إرسال الطلب" busy={saving} disabled={saving || details.trim().length < 10} onPress={() => void submit()} /> : <><Notice>سجّل الدخول لإرسال طلب الخدمة وحفظه في حسابك.</Notice><PrimaryButton label="تسجيل الدخول" onPress={() => router.push({ pathname: '/login', params: { redirect: `/service-requests?listingId=${encodeURIComponent(listingId)}&listingTitle=${encodeURIComponent(listingTitle || '')}` } })} /></>}
               </View> : undefined}
               {needsLogin && !listingId ? <EmptyState title="سجّل الدخول لمتابعة طلبات الخدمات" description="يمكنك إرسال طلباتك ومتابعة ردود مقدمي الخدمات بعد تسجيل الدخول." actionLabel="تسجيل الدخول" onAction={() => router.push('/login')} /> : undefined}
               {isRestoring || loading ? <LoadingState message="جاري تحميل الطلبات…" /> : undefined}
@@ -223,7 +223,7 @@ export default function ServiceRequestsScreen() {
               </View> : undefined}
               <View style={styles.sectionHeader}>
                 <Text style={styles.sectionTitle}>{incoming ? 'طلبات العملاء الواردة' : user ? 'طلباتي السابقة' : 'طلبات الخدمات'}</Text>
-                {accessToken ? <Pressable accessibilityRole="button" accessibilityLabel="تحديث طلبات الخدمات" onPress={() => void load(true)} style={{ minHeight: 44, justifyContent: 'center' }}><Text style={styles.link}>تحديث</Text></Pressable> : undefined}
+                {accessToken ? <Pressable accessibilityRole="button" accessibilityLabel="تحديث طلبات الخدمات" onPress={() => void load(true)} style={({ pressed }) => [{ minHeight: 44, justifyContent: 'center' }, pressed && styles.pressed]}><Text style={styles.link}>تحديث</Text></Pressable> : undefined}
               </View>
               {visibleError && visibleItems.length > 0 ? <Notice>{visibleError}</Notice> : undefined}
               {visibleError && visibleItems.length === 0 && !needsLogin ? <ErrorState description={visibleError} onAction={() => void load(true)} /> : undefined}
@@ -233,15 +233,15 @@ export default function ServiceRequestsScreen() {
           renderItem={({ item }) => <View style={styles.requestCard}>
             <View style={styles.requestHeader}>
               <Pressable accessibilityRole="button" accessibilityLabel={`عرض تفاصيل طلب ${item.listing?.title || 'خدمة'}`} onPress={() => router.push({ pathname: '/service-requests/[id]', params: { id: item.id } })} style={{ flex: 1 }}><Text style={styles.requestTitle} numberOfLines={2}>{item.listing?.title || 'طلب خدمة'}</Text></Pressable>
-              <Text style={[styles.status, item.status === 'COMPLETED' ? styles.statusSuccess : null]}>{domainLabel('serviceRequest', item.status, item.status || 'قيد المتابعة')}</Text>
+              <Badge label={domainLabel('serviceRequest', item.status, item.status || 'قيد المتابعة')} tone={item.status === 'COMPLETED' ? 'success' : 'brand'} />
             </View>
             <Text style={styles.details} numberOfLines={3}>{item.details || 'لا توجد تفاصيل إضافية.'}</Text>
             <Text style={styles.meta}>{item.createdAt ? formatDate(item.createdAt, 'date') : ''}{item.quotedPrice != null ? ` · السعر المقترح ${formatMoney(item.quotedPrice)}` : ''}</Text>
-            <Pressable accessibilityRole="button" onPress={() => router.push({ pathname: '/service-requests/[id]', params: { id: item.id } })} style={styles.acceptButton}><Text style={styles.acceptText}>عرض تفاصيل الطلب</Text></Pressable>
-            {item.customerId === user?.id && ['ACCEPTED','IN_PROGRESS'].includes(item.status || '') ? <Pressable accessibilityRole="button" onPress={() => router.push({ pathname: '/appointment-create', params: { requestId: item.id } })} style={styles.acceptButton}><Text style={styles.acceptText}>حجز موعد</Text></Pressable> : undefined}
+            <Pressable accessibilityRole="button" onPress={() => router.push({ pathname: '/service-requests/[id]', params: { id: item.id } })} style={({ pressed }) => [styles.acceptButton, pressed && styles.pressed]}><Text style={styles.acceptText}>عرض تفاصيل الطلب</Text></Pressable>
+            {item.customerId === user?.id && ['ACCEPTED','IN_PROGRESS'].includes(item.status || '') ? <Pressable accessibilityRole="button" onPress={() => router.push({ pathname: '/appointment-create', params: { requestId: item.id } })} style={({ pressed }) => [styles.acceptButton, pressed && styles.pressed]}><Text style={styles.acceptText}>حجز موعد</Text></Pressable> : undefined}
           </View>}
           ItemSeparatorComponent={ListGapMd}
-          ListFooterComponent={initialLoading ? undefined : visibleLoadMoreError ? <View style={{ gap: spacing.sm }}><Notice>{visibleLoadMoreError}</Notice><Pressable accessibilityRole="button" disabled={loadingMore} onPress={() => void load(false)} style={[styles.primary, loadingMore && styles.disabled]}><Text style={styles.primaryText}>{loadingMore ? 'جارٍ التحميل…' : 'إعادة محاولة تحميل المزيد'}</Text></Pressable></View> : page < totalPages ? <Pressable accessibilityRole="button" disabled={loadingMore} onPress={() => void load(false)} style={[styles.primary, loadingMore && styles.disabled]}><Text style={styles.primaryText}>{loadingMore ? 'جارٍ تحميل المزيد…' : 'تحميل المزيد من الطلبات'}</Text></Pressable> : undefined}
+          ListFooterComponent={initialLoading ? undefined : visibleLoadMoreError ? <View style={{ gap: spacing.sm }}><Notice>{visibleLoadMoreError}</Notice><PrimaryButton label="إعادة محاولة تحميل المزيد" variant="secondary" busy={loadingMore} onPress={() => void load(false)} /></View> : page < totalPages ? <PrimaryButton label="تحميل المزيد من الطلبات" variant="secondary" busy={loadingMore} onPress={() => void load(false)} /> : undefined}
         />
     </PageShell>
   );
@@ -252,12 +252,9 @@ const createThemeStyles = (colors: ColorPalette) => StyleSheet.create({
   form: { backgroundColor: colors.surface, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.border, padding: spacing.lg, gap: spacing.md },
   formTitle: { color: colors.ink, fontSize: fontSizes[18], fontWeight: fontWeights.bold, textAlign: 'right' },
   formSubtitle: { color: colors.brand, fontSize: fontSizes[13], textAlign: 'right' },
-  label: { color: colors.ink, fontSize: fontSizes[14], fontWeight: fontWeights.bold, textAlign: 'right' },
   textarea: { minHeight: 120, borderWidth: 1, borderColor: colors.border, borderRadius: radius.md, padding: spacing.md, color: colors.ink, fontSize: fontSizes[14], lineHeight: 22, writingDirection: 'rtl' },
   hint: { color: colors.muted, fontSize: fontSizes[11], textAlign: 'right' },
-  primary: { backgroundColor: colors.brand, borderRadius: radius.md, minHeight: 52, alignItems: 'center', justifyContent: 'center', paddingHorizontal: spacing.lg },
-  primaryText: { color: colors.onBrand, fontSize: fontSizes[14], fontWeight: fontWeights.bold },
-  disabled: { opacity: 0.6 },
+  pressed: { opacity: ux.pressedOpacity },
   switchRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   acceptButton: { backgroundColor: colors.brand, borderRadius: radius.sm, paddingHorizontal: spacing.md, paddingVertical: spacing.md, minHeight: 44, justifyContent: 'center' },
   acceptText: { color: colors.onBrand, fontSize: fontSizes[12], fontWeight: fontWeights.bold },
@@ -267,8 +264,6 @@ const createThemeStyles = (colors: ColorPalette) => StyleSheet.create({
   requestCard: { backgroundColor: colors.surface, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.border, padding: spacing.md, gap: spacing.sm },
   requestHeader: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: spacing.sm },
   requestTitle: { flex: 1, color: colors.ink, fontSize: fontSizes[16], fontWeight: fontWeights.bold, textAlign: 'right' },
-  status: { color: colors.brandOnSoft, backgroundColor: colors.brandSoft, overflow: 'hidden', borderRadius: radius.pill, paddingHorizontal: spacing.sm, paddingVertical: spacing.xs, fontSize: fontSizes[11], fontWeight: fontWeights.bold },
-  statusSuccess: { color: colors.brandOnSoft, backgroundColor: colors.successSoft },
   details: { color: colors.ink, fontSize: fontSizes[13], lineHeight: 21, textAlign: 'right' },
   meta: { color: colors.muted, fontSize: fontSizes[11], textAlign: 'right' },
 });
