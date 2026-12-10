@@ -161,14 +161,19 @@ export default function ProductDetailScreen() {
   }, [accessToken, csrfToken, isRestoring, item, sellerUserId, user]);
 
   const messageLabel = !user && !isRestoring ? 'سجّل الدخول لمراسلة المتجر' : contacting ? 'جارٍ فتح المحادثة…' : 'مراسلة المتجر';
+  const pricing = item ? getProductPricing(item) : null;
+  const orderPrice = pricing?.currentPrice ?? item?.price;
+  const orderPriceNumber = Number(orderPrice);
+  const hasOrderPrice = orderPrice !== null && orderPrice !== undefined && orderPrice !== '' && Number.isFinite(orderPriceNumber);
+  const orderLabel = hasOrderPrice ? `اطلب الآن · ${formatMoney(orderPriceNumber)}` : 'اطلب الآن';
 
   const footer = item && !isOwner && !sessionPending ? (
-    <View style={styles.footerRow}>
-      {canOrder ? <PrimaryButton style={styles.footerFlex} label="اطلب الآن · الدفع عند الاستلام" onPress={onOrder} /> : null}
+    <View style={styles.bar}>
+      {canOrder ? <PrimaryButton style={styles.barButton} textStyle={styles.barButtonText} label={orderLabel} onPress={onOrder} /> : null}
       {canMessage ? (
         canOrder
-          ? <SecondaryButton style={styles.footerFlex} label={messageLabel} busy={contacting} onPress={onMessageStore} />
-          : <PrimaryButton style={styles.footerFlex} label={messageLabel} busy={contacting} onPress={onMessageStore} />
+          ? <SecondaryButton style={styles.barButton} textStyle={styles.barButtonText} label={messageLabel} busy={contacting} onPress={onMessageStore} />
+          : <PrimaryButton style={styles.barButton} textStyle={styles.barButtonText} label={messageLabel} busy={contacting} onPress={onMessageStore} />
       ) : null}
     </View>
   ) : null;
@@ -177,7 +182,6 @@ export default function ProductDetailScreen() {
     {products.map((product) => <ProductCard key={product.id} product={product} layout="grid" onPress={() => pushOnce(`/products/${encodeURIComponent(product.id)}`)} />)}
   </ScrollView> : <Text style={styles.muted}>{labelPrefix === 'store' ? 'لا توجد منتجات أخرى منشورة من هذا المتجر.' : 'ستظهر اقتراحات مناسبة عند توفرها.'}</Text>;
 
-  const pricing = item ? getProductPricing(item) : null;
 
   const recommendationProducts: ProductSummary[] = recommendations.map((product) => ({
     id: product.id, name: product.name || product.title || 'منتج', price: (product.price ?? '') as string | number,
@@ -195,7 +199,7 @@ export default function ProductDetailScreen() {
     </View>
   ) : undefined} loading={loading} loadingMessage="جاري تحميل المنتج…" error={error} errorRetryable={!errorPermanent} onRetry={() => { void load(); }} footer={footer}>
     {item ? <>
-      <MediaGallery images={sanitizeGalleryImages(item.images)} title={item.name} />
+      <MediaGallery images={sanitizeGalleryImages(item.images)} title={item.name} showCounter />
       <View style={styles.pad}>
         <View style={styles.hero}>
           <View style={styles.priceRow}>
@@ -281,6 +285,12 @@ const createThemeStyles = (colors: ColorPalette) => StyleSheet.create({
   paymentPill: { paddingHorizontal: spacing.md, paddingVertical: spacing.sm, borderRadius: radius.pill, backgroundColor: colors.brandSoft, borderWidth: 1, borderColor: colors.border },
   paymentText: { ...typography.captionStrong, color: colors.brandOnSoft },
   recommendationList: { flexDirection: 'row', gap: spacing.md, paddingVertical: spacing.xs },
-  footerRow: { flexDirection: 'row', gap: spacing.sm },
-  footerFlex: { flex: 1 },
+  bar: {
+    flexDirection: 'row', gap: spacing.sm,
+    marginHorizontal: -spacing.lg, marginVertical: -spacing.md,
+    paddingHorizontal: spacing.lg, paddingVertical: spacing.md,
+    backgroundColor: colors.mediaControlOverlay,
+  },
+  barButton: { flex: 1, minHeight: 52, borderRadius: radius.xl },
+  barButtonText: { fontSize: fontSizes[16], fontWeight: fontWeights.semibold },
 });
