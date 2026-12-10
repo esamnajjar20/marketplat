@@ -9,10 +9,11 @@ import { useAuthActions, useAuthSession, useAuthStatus, useAuthUser } from '@/fe
 import { createAppointment, fetchProviderAvailability, type ProviderAvailability } from '@/features/appointments/appointments.api';
 import { buildAppointmentSlots, marketDateKey, type AppointmentSlot } from '@/features/appointments/appointment-slots';
 import { fetchServiceRequest } from '@/features/services/services.api';
-import { Field, Notice, PageShell, PrimaryButton, SectionCard } from '@/components/ui';
+import { EmptyState, Field, LoadingState, Notice, PageShell, PrimaryButton, SectionCard } from '@/components/ui';
 import { fontSizes, radius, spacing, fontWeights } from '@/theme/tokens';
 import { onlineOnlyBlockReason } from '@/lib/offline-support';
 import { showToast } from '@/lib/toast';
+import { getAppointmentCreateState } from '@/features/appointments/appointment-create-state';
 
 function makeDateOptions(page: number) {
   const [year, month, day] = marketDateKey(new Date()).split('-').map(Number);
@@ -198,14 +199,16 @@ export default function AppointmentCreateScreen() {
     }
   };
 
+  const formState = getAppointmentCreateState({ isRestoring, signedIn: Boolean(user), loadingProvider, providerId });
+
   return (
     <PageShell title="حجز موعد">
       <Notice tone="muted">اختر تاريخًا ثم إحدى الفترات الشاغرة. مدة كل موعد ساعة، ويتحقق الخادم من الإتاحة مرة أخرى قبل التأكيد.</Notice>
-      {loadingProvider ? <Notice tone="muted">جارٍ تحميل بيانات طلب الخدمة…</Notice> : null}
-      {!user && !isRestoring ? <View style={{ gap: spacing.sm }}><Notice>سجّل الدخول لحجز الموعد.</Notice><PrimaryButton label="تسجيل الدخول" onPress={() => pushOnce({ pathname: '/login', params: { redirect: `/appointment-create?requestId=${encodeURIComponent(requestId ?? '')}` } })} /></View> : null}
-      {providerError ? <Notice tone="error">{providerError}</Notice> : null}
-      {providerError && requestId && user && !loadingProvider ? <PrimaryButton label="إعادة المحاولة" variant="secondary" onPress={() => setProviderReload((n) => n + 1)} /> : null}
-      {providerId ? (
+      {formState === 'loading' ? <LoadingState message={isRestoring ? 'جارٍ التحقق من تسجيل الدخول…' : 'جارٍ تحميل بيانات طلب الخدمة…'} /> : null}
+      {formState === 'sign-in' ? <View style={{ gap: spacing.sm }}><Notice>سجّل الدخول لحجز الموعد.</Notice><PrimaryButton label="تسجيل الدخول" onPress={() => pushOnce({ pathname: '/login', params: { redirect: `/appointment-create?requestId=${encodeURIComponent(requestId ?? '')}` } })} /></View> : null}
+      {formState === 'unavailable' && providerError ? <Notice tone="error">{providerError}</Notice> : null}
+      {formState === 'unavailable' && providerError && requestId ? <PrimaryButton label="إعادة المحاولة" variant="secondary" onPress={() => setProviderReload((n) => n + 1)} /> : null}
+      {formState === 'ready' ? (
         <SectionCard>
           <Text tone="ink" strong size={16}>اختر تاريخ الموعد</Text>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -229,8 +232,8 @@ export default function AppointmentCreateScreen() {
                   onPress={() => { setDate(option.value); setSelectedSlot(null); }}
                   style={{ minWidth: 76, minHeight: 64, paddingHorizontal: spacing.sm, paddingVertical: spacing.sm, borderRadius: radius.md, borderWidth: 1, borderColor: selected ? colors.brand : colors.border, backgroundColor: selected ? colors.brandSoft : colors.surface, justifyContent: 'center', alignItems: 'center', gap: spacing.xs }}
                 >
-                  <Text style={{ color: selected ? colors.brand : colors.muted, fontSize: fontSizes[12], fontWeight: fontWeights.bold }}>{option.weekday}</Text>
-                  <Text style={{ color: selected ? colors.brand : colors.ink, fontWeight: fontWeights.bold }}>{option.day}</Text>
+                  <Text style={{ color: selected ? colors.brandOnSoft : colors.muted, fontSize: fontSizes[12], fontWeight: fontWeights.bold }}>{option.weekday}</Text>
+                  <Text style={{ color: selected ? colors.brandOnSoft : colors.ink, fontWeight: fontWeights.bold }}>{option.day}</Text>
                 </Pressable>
               );
             })}
@@ -238,12 +241,12 @@ export default function AppointmentCreateScreen() {
         </SectionCard>
       ) : null}
 
-      {providerId ? (
+      {formState === 'ready' ? (
         <SectionCard>
           <Text tone="ink" strong size={16}>الفترات المتاحة</Text>
-          {loadingAvailability ? <Notice tone="muted">جارٍ تحميل الأوقات المتاحة…</Notice> : null}
+          {loadingAvailability ? <LoadingState message="جارٍ تحميل الأوقات المتاحة…" /> : null}
           {!loadingAvailability && !availabilityError && slots.length === 0 ? (
-            <Notice tone="muted">لا توجد فترة مدتها ساعة متاحة في هذا اليوم. اختر تاريخًا آخر.</Notice>
+            <EmptyState icon="calendar" title="لا توجد فترات متاحة في هذا اليوم" description="اختر تاريخًا آخر للعثور على فترة مدتها ساعة." />
           ) : null}
           {slots.length ? (
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
@@ -258,7 +261,7 @@ export default function AppointmentCreateScreen() {
                     onPress={() => setSelectedSlot(slot)}
                     style={{ minHeight: 44, minWidth: 112, paddingHorizontal: spacing.md, justifyContent: 'center', alignItems: 'center', borderWidth: 1, borderColor: selected ? colors.brand : colors.border, borderRadius: radius.md, backgroundColor: selected ? colors.brandSoft : colors.surface }}
                   >
-                    <Text style={{ color: selected ? colors.brand : colors.ink, fontWeight: fontWeights.bold }}>{slot.label}</Text>
+                    <Text style={{ color: selected ? colors.brandOnSoft : colors.ink, fontWeight: fontWeights.bold }}>{slot.label}</Text>
                   </Pressable>
                 );
               })}
@@ -267,13 +270,17 @@ export default function AppointmentCreateScreen() {
           <PrimaryButton label="تحديث الأوقات المتاحة" variant="secondary" onPress={() => void loadAvailability()} busy={loadingAvailability} disabled={loadingAvailability} />
         </SectionCard>
       ) : null}
-      {selectedSlot ? <Notice tone="success">الفترة المختارة: {selectedSlot.label} · مدة الموعد ساعة واحدة.</Notice> : null}
-      <SectionCard>
-        <Text tone="ink" strong>ملاحظات (اختياري)</Text>
-        <Field label="تفاصيل إضافية للموعد" value={notes} onChangeText={setNotes} multiline maxLength={500} placeholder="أضف ما يحتاج مقدم الخدمة إلى معرفته" />
-      </SectionCard>
-      {availabilityError ? <Notice tone="error">{availabilityError}</Notice> : null}
-      <PrimaryButton label="تأكيد حجز الموعد" onPress={() => void submit()} busy={busy} disabled={!selectedSlot || loadingProvider || loadingAvailability || busy || !providerId} />
+      {formState === 'ready' ? (
+        <>
+          {selectedSlot ? <Notice tone="success">الفترة المختارة: {selectedSlot.label} · مدة الموعد ساعة واحدة.</Notice> : null}
+          <SectionCard>
+            <Text tone="ink" strong>ملاحظات (اختياري)</Text>
+            <Field label="تفاصيل إضافية للموعد" value={notes} onChangeText={setNotes} multiline maxLength={500} placeholder="أضف ما يحتاج مقدم الخدمة إلى معرفته" />
+          </SectionCard>
+          {availabilityError ? <Notice tone="error">{availabilityError}</Notice> : null}
+          <PrimaryButton label="تأكيد حجز الموعد" onPress={() => void submit()} busy={busy} disabled={!selectedSlot || loadingProvider || loadingAvailability || busy || !providerId} />
+        </>
+      ) : null}
     </PageShell>
   );
 }
