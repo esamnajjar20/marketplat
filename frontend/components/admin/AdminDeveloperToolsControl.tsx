@@ -65,7 +65,7 @@ export function AdminDeveloperToolsControl() {
             {updatedAt && <p className="mt-1 text-2xs-tight text-muted-foreground">آخر تعديل: {formatTimestamp(updatedAt)}</p>}
           </div>
         </div>
-        <button type="button" onClick={() => void toggle()} disabled={!loaded || saving} aria-pressed={enabled} className={`inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-50 ${enabled ? 'bg-success text-white hover:bg-success' : 'border bg-background hover:bg-muted'}`}>
+        <button type="button" onClick={() => void toggle()} disabled={!loaded || saving} aria-pressed={enabled} className={`inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-50 ${enabled ? 'bg-success text-white hover:bg-success/90' : 'border bg-background hover:bg-muted'}`}>
           {saving || !loaded ? <Spinner size="sm" /> : enabled ? <ToggleRight className="h-5 w-5" /> : <ToggleLeft className="h-5 w-5" />}
           {saving ? 'جارٍ الحفظ…' : !loaded ? 'جارٍ التحميل…' : enabled ? 'مفعّلة — اضغط للتعليق' : 'معلّقة — اضغط للتفعيل'}
         </button>

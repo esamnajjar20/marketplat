@@ -39,11 +39,11 @@ export function AdminRecentActivity() {
           عرض الكل ←
         </IntentPrefetchLink>
       </div>
-      <div className="grid grid-cols-[2fr_1.2fr_1fr_1fr] items-center gap-3 border-b border-[var(--color-border)] bg-[var(--color-surface)] px-3.5 text-xs font-bold text-[var(--color-text-primary)] h-10">
+      <div className="grid grid-cols-[1fr_auto] items-center gap-3 border-b border-[var(--color-border)] bg-[var(--color-surface)] px-3.5 text-xs font-bold text-[var(--color-text-primary)] h-10 sm:grid-cols-[2fr_1.2fr_1fr_1fr]">
         <span>الإعلان</span>
-        <span>صاحب الإعلان</span>
+        <span className="hidden sm:block">صاحب الإعلان</span>
         <span>الحالة</span>
-        <span>التاريخ</span>
+        <span className="hidden sm:block">التاريخ</span>
       </div>
       {items.length === 0 && (
         <p className="py-8 text-center text-sm text-muted-foreground">لا توجد إعلانات حديثة</p>
@@ -51,7 +51,7 @@ export function AdminRecentActivity() {
       {items.map((ad) => (
         <div
           key={ad.id}
-          className="grid grid-cols-[2fr_1.2fr_1fr_1fr] items-center gap-3 border-b border-[var(--color-surface-muted)] px-3.5 text-sm-tight h-14 last:border-b-0"
+          className="grid grid-cols-[1fr_auto] items-center gap-3 border-b border-[var(--color-surface-muted)] px-3.5 text-sm-tight h-14 last:border-b-0 sm:grid-cols-[2fr_1.2fr_1fr_1fr]"
         >
           <IntentPrefetchLink
             prefetch={false}
@@ -62,13 +62,13 @@ export function AdminRecentActivity() {
           >
             {ad.title}
           </IntentPrefetchLink>
-          <span className="truncate text-[var(--color-text-primary)]">{ad.user?.name ?? '—'}</span>
+          <span className="hidden truncate text-[var(--color-text-primary)] sm:block">{ad.user?.name ?? '—'}</span>
           <span>
             <span className="inline-flex h-[22px] items-center rounded-full bg-[var(--color-primary-soft)] px-2 text-2xs-tight font-bold text-[var(--color-primary-strong)]">
               {STATUS_LABEL[ad.status] ?? ad.status}
             </span>
           </span>
-          <span className="text-xs text-[var(--color-text-muted)]">
+          <span className="hidden text-xs text-[var(--color-text-muted)] sm:block">
             <HydrationSafeRelativeTime date={ad.createdAt} />
           </span>
         </div>

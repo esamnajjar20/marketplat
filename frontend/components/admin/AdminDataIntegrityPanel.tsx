@@ -94,7 +94,7 @@ export function AdminDataIntegrityPanel() {
                   <div className="flex flex-wrap items-center gap-2">
                     <SeverityLabel severity={check.severity} />
                     <span className="text-xs text-muted-foreground">{check.entityType}</span>
-                    <span className="mr-auto rounded-md bg-muted px-2 py-1 text-xs font-mono" dir="ltr">{check.count}</span>
+                    <span className="ms-auto rounded-md bg-muted px-2 py-1 text-xs font-mono" dir="ltr">{check.count}</span>
                   </div>
                   <h4 className="mt-2 font-semibold">{check.title}</h4>
                   <p className="mt-1 text-sm leading-6 text-muted-foreground">{check.description}</p>
