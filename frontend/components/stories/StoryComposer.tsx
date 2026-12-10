@@ -44,7 +44,12 @@ export function StoryComposer({ onClose }: { onClose: () => void }) {
 
   async function submit() {
     if (!canPublish || createStory.isPending) return;
-    await createStory.mutateAsync({ file, text: text.trim() || undefined, background: file ? undefined : background, visibility });
+    try {
+      await createStory.mutateAsync({ file, text: text.trim() || undefined, background: file ? undefined : background, visibility });
+    } catch {
+      // useCreateStory already toasts the error; keep the composer open so nothing typed is lost.
+      return;
+    }
     onClose();
   }
 

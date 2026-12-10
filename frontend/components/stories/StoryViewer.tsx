@@ -14,7 +14,15 @@ export function StoryViewer({ group, onClose }: { group: StoryGroup; onClose: ()
   const [index, setIndex] = useState(0);
   const [showViewers, setShowViewers] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
-  const story = group.stories[index];
+  // Stories deleted in this session are dropped locally: `group` is a snapshot
+  // from the feed, so without this "previous" navigated back onto a story that
+  // had just been deleted.
+  const [removedIds, setRemovedIds] = useState<string[]>([]);
+  const stories = useMemo(
+    () => group.stories.filter((item) => !removedIds.includes(item.id)),
+    [group.stories, removedIds],
+  );
+  const story = stories[index];
   const { mutate: markViewed } = useViewStory();
   const remove = useDeleteStory();
   const { data: viewers = [] } = useStoryViewers(story?.id ?? '', showViewers && Boolean(story?.isOwner));
@@ -30,7 +38,7 @@ export function StoryViewer({ group, onClose }: { group: StoryGroup; onClose: ()
     markViewedRef.current = markViewed;
   });
   const [filled, setFilled] = useState(false);
-  const lastIndex = group.stories.length - 1;
+  const lastIndex = stories.length - 1;
 
   useEffect(() => {
     setFilled(false);
@@ -44,7 +52,8 @@ export function StoryViewer({ group, onClose }: { group: StoryGroup; onClose: ()
   }, [story?.id, story?.viewed, story?.isOwner]);
 
   useEffect(() => {
-    if (!story || showViewers || confirmDelete) return;
+    // The viewers panel only exists for the owner; a non-owner must never pause the timer.
+    if (!story || (showViewers && story.isOwner) || confirmDelete) return;
     const timer = window.setTimeout(() => {
       if (index < lastIndex) setIndex((i) => i + 1);
       else onCloseRef.current();
@@ -53,8 +62,8 @@ export function StoryViewer({ group, onClose }: { group: StoryGroup; onClose: ()
   }, [story?.id, index, lastIndex, showViewers, confirmDelete]);
 
   const progress = useMemo(
-    () => group.stories.map((_, i) => (i < index ? 100 : i === index && filled ? 100 : 0)),
-    [group.stories, index, filled],
+    () => stories.map((_, i) => (i < index ? 100 : i === index && filled ? 100 : 0)),
+    [stories, index, filled],
   );
 
   if (!story) return null;
@@ -69,15 +78,20 @@ export function StoryViewer({ group, onClose }: { group: StoryGroup; onClose: ()
       return;
     }
     setConfirmDelete(false);
-    if (index < group.stories.length - 1) setIndex((i) => i + 1);
-    else onClose();
+    setShowViewers(false);
+    setRemovedIds((ids) => [...ids, story.id]);
+    // The next story slides into the same index; close when none is left.
+    if (index >= stories.length - 1) {
+      if (stories.length <= 1) onClose();
+      else setIndex(index - 1);
+    }
   }
 
   return (
     <div className="fixed inset-0 z-[90] flex items-center justify-center bg-black/95 p-0 sm:p-4" role="dialog" aria-modal="true" aria-label={`ستوري ${group.user.name}`}>
       <div className="relative h-full w-full max-w-md overflow-hidden bg-black sm:h-[92vh] sm:rounded-3xl sm:shadow-2xl">
         <div className="absolute inset-x-3 top-3 z-20 flex gap-1">
-          {group.stories.map((_, i) => <div key={i} className="h-1 flex-1 overflow-hidden rounded-full bg-white/25">
+          {stories.map((_, i) => <div key={i} className="h-1 flex-1 overflow-hidden rounded-full bg-white/25">
             <div className="h-full rounded-full bg-white" style={{ width: `${progress[i] ?? 0}%`, transition: i === index ? 'width 5s linear' : undefined }} />
           </div>)}
         </div>
@@ -94,9 +108,9 @@ export function StoryViewer({ group, onClose }: { group: StoryGroup; onClose: ()
             </div>
           </div>
           <div className="flex items-center gap-1">
-            <button type="button" onClick={() => setShowViewers((v) => !v)} className="rounded-full bg-black/30 p-2 hover:bg-black/50" aria-label="المشاهدون">
+            {story.isOwner && <button type="button" onClick={() => setShowViewers((v) => !v)} className="rounded-full bg-black/30 p-2 hover:bg-black/50" aria-label="المشاهدون">
               <Eye className="h-5 w-5" />
-            </button>
+            </button>}
             {story.isOwner && <button type="button" onClick={() => setConfirmDelete(true)} className="rounded-full bg-black/30 p-2 hover:bg-destructive/70" aria-label="حذف القصة">
               <Trash2 className="h-5 w-5" />
             </button>}
@@ -113,11 +127,11 @@ export function StoryViewer({ group, onClose }: { group: StoryGroup; onClose: ()
           {story.text}
         </div>}
 
-        <button type="button" onClick={() => setIndex((i) => Math.max(0, i - 1))} disabled={index === 0} className="absolute start-2 top-1/2 z-20 rounded-full bg-black/20 p-2 text-white disabled:invisible">
-          <ChevronLeft className="h-7 w-7" />
-        </button>
-        <button type="button" onClick={() => index < group.stories.length - 1 ? setIndex((i) => i + 1) : onClose()} className="absolute end-2 top-1/2 z-20 rounded-full bg-black/20 p-2 text-white">
+        <button type="button" onClick={() => setIndex((i) => Math.max(0, i - 1))} disabled={index === 0} className="absolute start-2 top-1/2 z-20 rounded-full bg-black/20 p-2 text-white disabled:invisible" aria-label="القصة السابقة">
           <ChevronRight className="h-7 w-7" />
+        </button>
+        <button type="button" onClick={() => index < stories.length - 1 ? setIndex((i) => i + 1) : onClose()} className="absolute end-2 top-1/2 z-20 rounded-full bg-black/20 p-2 text-white" aria-label="القصة التالية">
+          <ChevronLeft className="h-7 w-7" />
         </button>
 
         {confirmDelete && story.isOwner && <div className="absolute inset-0 z-40 flex items-center justify-center bg-black/70 p-6" role="alertdialog" aria-modal="true" aria-label="تأكيد حذف القصة">
