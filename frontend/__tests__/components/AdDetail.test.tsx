@@ -162,14 +162,17 @@ describe('AdDetail', () => {
     it('renders the title, price, city, views, and category', async () => {
       renderWithClient(<AdDetail ad={baseAd} />);
 
-      expect(await screen.findByText('آيفون 14 برو للبيع')).toBeInTheDocument();
+      // DETAILS-DESIGN-01: the title renders twice (mobile metadata + desktop
+      // sidebar), one hidden per breakpoint — assert at least one copy.
+      expect((await screen.findAllByText('آيفون 14 برو للبيع')).length).toBeGreaterThan(0);
       // Price and city render twice on purpose (mobile block + desktop
-      // sticky panel) — use getAllByText so either layout counts.
-      expect(screen.getAllByText(formatPrice(baseAd.price), { exact: false }).length).toBeGreaterThanOrEqual(1);
-      expect(screen.getAllByText('غزة').length).toBeGreaterThanOrEqual(1);
-      expect(screen.getAllByText(/42/).length).toBeGreaterThanOrEqual(1);
+      // sidebar) — and the sidebar title can now resolve before the lazy
+      // metadata chunk, so await each of these instead of asserting sync.
+      expect((await screen.findAllByText(formatPrice(baseAd.price), { exact: false })).length).toBeGreaterThanOrEqual(1);
+      expect((await screen.findAllByText('غزة')).length).toBeGreaterThanOrEqual(1);
+      expect((await screen.findAllByText(/42/)).length).toBeGreaterThanOrEqual(1);
       // The site is Arabic-only: the category link prefers nameAr over the Latin name.
-      expect(screen.getAllByText('إلكترونيات').length).toBeGreaterThanOrEqual(1);
+      expect((await screen.findAllByText('إلكترونيات')).length).toBeGreaterThanOrEqual(1);
       expect(screen.queryByText('Electronics')).toBeNull();
     });
 
@@ -189,7 +192,7 @@ describe('AdDetail', () => {
     it('shows "قابل للتفاوض" only when isNegotiable is true', async () => {
       const { rerender } = renderWithClient(<AdDetail ad={baseAd} />);
       // Wait for the lazy metadata chunk before asserting absence.
-      await screen.findByText('آيفون 14 برو للبيع');
+      await screen.findAllByText('آيفون 14 برو للبيع');
       expect(screen.queryByText('قابل للتفاوض')).not.toBeInTheDocument();
 
       rerender(<AdDetail ad={{ ...baseAd, isNegotiable: true }} />);
@@ -203,7 +206,7 @@ describe('AdDetail', () => {
 
     it('shows a status badge only when the ad is not ACTIVE', async () => {
       const { rerender } = renderWithClient(<AdDetail ad={baseAd} />);
-      await screen.findByText('آيفون 14 برو للبيع');
+      await screen.findAllByText('آيفون 14 برو للبيع');
       expect(screen.queryByText('تم البيع')).not.toBeInTheDocument();
 
       rerender(<AdDetail ad={{ ...baseAd, status: 'SOLD' }} />);

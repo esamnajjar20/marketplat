@@ -46,16 +46,24 @@ describe('AnalyticsConsentBanner', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
-  it('LCP-FIX-02: the copy renders as two separate small text blocks with the privacy link intact', async () => {
+  it('LCP-FIX-02: the copy renders as separate small text blocks with the privacy link intact', async () => {
     render(<AnalyticsConsentBanner />);
-    const first = await screen.findByText(/نستخدم تحليلات أساسية/);
-    const second = screen.getByText(/يمكنك السماح بها أو رفضها/);
-    // Two distinct block elements — never one big paragraph.
-    expect(first.tagName).toBe('P');
-    expect(second.tagName).toBe('P');
-    expect(first).not.toBe(second);
-    expect(first.textContent).not.toContain('يمكنك السماح');
-    expect(second.textContent).not.toContain('نستخدم تحليلات');
-    expect(screen.getByRole('link', { name: 'سياسة الخصوصية' })).toBeInTheDocument();
+    // DETAILS-DESIGN-04: mobile gets its own compact one-line copy
+    // (sm:hidden) and the desktop copy keeps the two-block split — every
+    // block stays far below the 18.7k px^2 that made the banner the LCP.
+    const firstBlocks = await screen.findAllByText(/نستخدم تحليلات أساسية/);
+    expect(firstBlocks).toHaveLength(2); // mobile compact + desktop block 1
+    const mobile = firstBlocks.find((el) => el.className.includes('sm:hidden'))!;
+    const desktopFirst = firstBlocks.find((el) => el.className.includes('sm:block'))!;
+    const desktopSecond = screen.getByText(/يمكنك السماح بها أو رفضها/);
+    expect(mobile.tagName).toBe('P');
+    expect(desktopFirst.tagName).toBe('P');
+    expect(desktopSecond.tagName).toBe('P');
+    expect(desktopFirst).not.toBe(desktopSecond);
+    expect(desktopFirst.textContent).not.toContain('يمكنك السماح');
+    expect(desktopSecond.textContent).not.toContain('نستخدم تحليلات');
+    // The mobile compact copy stays a single short line.
+    expect(mobile.textContent!.length).toBeLessThan(100);
+    expect(screen.getAllByRole('link', { name: 'سياسة الخصوصية' }).length).toBeGreaterThan(0);
   });
 });
