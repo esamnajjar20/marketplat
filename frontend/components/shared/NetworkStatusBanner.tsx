@@ -3,7 +3,11 @@
 /**
  * شريط حالة الشبكة — أسفل الشاشة.
  *
- * - أوفلاين: شريط كامل ثم شارة جانبية «غير متصل».
+ * - أوفلاين: شريط كامل ثم شارة جانبية «غير متصل». الشريط الكامل يظهر مرة واحدة
+ *   لكل فترة انقطاع: التنقلات أوفلاين تتم بتحميل مستند كامل (OfflineNavigationFallback)
+ *   فيُعاد تركيب المكوّن مع كل انتقال، وبدون تثبيت كان الشريط يومض من جديد عند كل صفحة.
+ *   علامة sessionStorage تتخطى الشريط الكامل في إعادات التركيب ضمن نفس فترة الانقطاع
+ *   وتُمسح عند عودة الاتصال لتظهر مرة واحدة في فترة الانقطاع التالية.
  * - عودة الاتصال: شريط أخضر مؤقت.
  * - متصل ظاهرياً لكن الطلبات تفشل (شبكة بلا إنترنت فعلي): شارة تحذير
  *   صفراء، لا تغيّر حالة «متصل» ولا تحجب أي طلب (CONNECTIVITY-SUSPECT-01).
@@ -21,6 +25,20 @@ import { formatOfflineSavedAt } from '@/lib/offlineFreshness';
 
 const BACK_ONLINE_DURATION_MS = 3500;
 const OFFLINE_FULL_DURATION_MS = 3000;
+
+// يثبت أن الشريط الكامل عُرض خلال فترة الانقطاع الحالية (يبقى عبر تحميلات المستند
+// في نفس التبويب، ويُمسح عند عودة الاتصال).
+const OFFLINE_FULL_SHOWN_KEY = 'marketplat:offline-full-banner-shown';
+
+function readOfflineFullShown(): boolean {
+  try { return window.sessionStorage.getItem(OFFLINE_FULL_SHOWN_KEY) === '1'; } catch { return false; }
+}
+function writeOfflineFullShown(): void {
+  try { window.sessionStorage.setItem(OFFLINE_FULL_SHOWN_KEY, '1'); } catch { /* التخزين غير متاح: السلوك السابق */ }
+}
+function clearOfflineFullShown(): void {
+  try { window.sessionStorage.removeItem(OFFLINE_FULL_SHOWN_KEY); } catch { /* ignore */ }
+}
 
 type OfflinePhase = 'full' | 'compact';
 
@@ -52,6 +70,10 @@ export function NetworkStatusBanner() {
   useEffect(() => { setOfflineQuerySavedAt(getLastOfflineQueryCacheSavedAt()); }, [isOnline]);
 
   useEffect(() => {
+    // أي تركيب أو انتقال والشبكة متصلة يمسح علامة فترة الانقطاع السابقة كي
+    // يظهر الشريط الكامل مرة واحدة في فترة الانقطاع القادمة.
+    if (isOnline) clearOfflineFullShown();
+
     if (!wasOnlineRef.current && isOnline) {
       clearHideTimer();
       clearCompactTimer();
@@ -67,12 +89,19 @@ export function NetworkStatusBanner() {
       clearHideTimer();
       setShowBackOnline(false);
       if (wasOnlineRef.current || offlinePhase === null) {
-        setOfflinePhase('full');
-        clearCompactTimer();
-        compactTimerRef.current = setTimeout(() => {
+        if (!wasOnlineRef.current && readOfflineFullShown()) {
+          // إعادة تركيب (تنقّل بمستند كامل) ضمن نفس فترة الانقطاع: الشريط الكامل
+          // عُرض من قبل — انتقل مباشرة إلى الشارة المدمجة بدل إعادة الوميض.
           setOfflinePhase('compact');
-          compactTimerRef.current = null;
-        }, OFFLINE_FULL_DURATION_MS);
+        } else {
+          setOfflinePhase('full');
+          writeOfflineFullShown();
+          clearCompactTimer();
+          compactTimerRef.current = setTimeout(() => {
+            setOfflinePhase('compact');
+            compactTimerRef.current = null;
+          }, OFFLINE_FULL_DURATION_MS);
+        }
       }
     }
 

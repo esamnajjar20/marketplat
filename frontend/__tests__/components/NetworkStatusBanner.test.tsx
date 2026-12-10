@@ -17,6 +17,7 @@ vi.mock('@/hooks/useConnectivitySuspect', () => ({
 
 describe('NetworkStatusBanner', () => {
   beforeEach(() => {
+    window.sessionStorage.clear();
     vi.useFakeTimers();
     vi.mocked(useOnlineStatus).mockReturnValue(true);
     vi.mocked(useConnectivitySuspect).mockReturnValue(false);
@@ -43,6 +44,46 @@ describe('NetworkStatusBanner', () => {
     expect(screen.queryByText('لا يوجد اتصال بالإنترنت')).not.toBeInTheDocument();
     expect(screen.getByText('غير متصل')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'فتح المحفوظات دون اتصال' })).toHaveAttribute('href', '/offline?tab=saved');
+  });
+
+  it('shows the full bar only once per offline episode across remounts', () => {
+    vi.mocked(useOnlineStatus).mockReturnValue(false);
+    const first = render(<NetworkStatusBanner />);
+    expect(screen.getByText('لا يوجد اتصال بالإنترنت')).toBeInTheDocument();
+    act(() => { vi.advanceTimersByTime(3000); });
+    first.unmount();
+
+    // Remount (offline hard navigation) inside the same episode: compact only.
+    render(<NetworkStatusBanner />);
+    expect(screen.queryByText('لا يوجد اتصال بالإنترنت')).not.toBeInTheDocument();
+    expect(screen.getByText('غير متصل')).toBeInTheDocument();
+  });
+
+  it('shows the full bar again in a new offline episode after returning online', () => {
+    vi.mocked(useOnlineStatus).mockReturnValue(false);
+    const first = render(<NetworkStatusBanner />);
+    expect(screen.getByText('لا يوجد اتصال بالإنترنت')).toBeInTheDocument();
+    vi.mocked(useOnlineStatus).mockReturnValue(true);
+    first.rerender(<NetworkStatusBanner />);
+    first.unmount();
+
+    vi.mocked(useOnlineStatus).mockReturnValue(false);
+    render(<NetworkStatusBanner />);
+    expect(screen.getByText('لا يوجد اتصال بالإنترنت')).toBeInTheDocument();
+  });
+
+  it('clears a stale episode marker when mounting online', () => {
+    vi.mocked(useOnlineStatus).mockReturnValue(false);
+    const first = render(<NetworkStatusBanner />);
+    first.unmount();
+    // Hard reload while back online clears the leftover episode marker.
+    vi.mocked(useOnlineStatus).mockReturnValue(true);
+    const second = render(<NetworkStatusBanner />);
+    second.unmount();
+
+    vi.mocked(useOnlineStatus).mockReturnValue(false);
+    render(<NetworkStatusBanner />);
+    expect(screen.getByText('لا يوجد اتصال بالإنترنت')).toBeInTheDocument();
   });
 
   it('shows "عاد الاتصال" after transition offline → online', () => {
