@@ -8,6 +8,7 @@ import { ProductCard } from '@/components/stores/ProductCard';
 import { ServiceListingCard } from '@/components/services/ServiceListingCard';
 import { AdCardSkeleton } from '@/components/shared/skeletons/AdCardSkeleton';
 import { EmptyState } from '@/components/shared/feedback/EmptyState';
+import { Button } from '@/components/shared/ui/Button';
 import { useMixedRecommendations } from '@/hooks/queries/useRecommendations';
 import { useAds } from '@/hooks/queries/useAds';
 import { useProducts } from '@/hooks/queries/useProducts';
@@ -114,6 +115,22 @@ export function SuggestionsPageClient({ mode = 'suggestions' }: { mode?: Suggest
 
   const showLoading = loading && items.length === 0 && !grace;
 
+  // SUGGEST-ERR-01: when the recommendations request AND every per-type
+  // fallback failed, the old copy ("لا اقتراحات حالياً") described an
+  // empty market — misleading. A real failure gets an error-toned state
+  // with an explicit retry of every source.
+  const allSourcesFailed =
+    mixedQ.isError &&
+    fallbackAds.isError &&
+    fallbackProducts.isError &&
+    fallbackServices.isError;
+  const retryAll = () => {
+    void mixedQ.refetch();
+    void fallbackAds.refetch();
+    void fallbackProducts.refetch();
+    void fallbackServices.refetch();
+  };
+
   return (
     <div className="container mx-auto max-w-7xl space-y-5 px-3 py-5 sm:px-4 sm:py-8">
       <PageHeader
@@ -129,19 +146,51 @@ export function SuggestionsPageClient({ mode = 'suggestions' }: { mode?: Suggest
         }
       />
 
+      {/* FOR-YOU-GUEST-01: signed-out visitors get the same public
+          trending feed with a small "سجّل دخولك..." hint in the header
+          description — easy to miss on the page whose whole promise is
+          personalization. A dismissible-free, low-weight banner states
+          the value and links to login. Only for-you: /suggestions and
+          /trending do not promise personalization. */}
+      {mode === 'for-you' && isHydrated && !isAuth && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-primary/25 bg-primary-soft/50 px-4 py-3">
+          <div className="min-w-0 flex-1">
+            <p className="text-sm font-bold">سجّل دخولك لتخصيص هذه الصفحة لك</p>
+            <p className="mt-0.5 text-xs text-muted-foreground">
+              ما تراه الآن هو الرائج العام؛ بعد تسجيل الدخول نرتّب المحتوى حسب نشاطك واهتماماتك.
+            </p>
+          </div>
+          <Button asChild size="sm" className="shrink-0">
+            <IntentPrefetchLink href={ROUTES.login} prefetch={false}>تسجيل الدخول</IntentPrefetchLink>
+          </Button>
+        </div>
+      )}
+
       {showLoading ? (
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
           {Array.from({ length: 8 }).map((_, i) => (
             <AdCardSkeleton key={i} density="compact" />
           ))}
         </div>
+      ) : allSourcesFailed ? (
+        <EmptyState
+          tone="warning"
+          icon={<Sparkles className="h-8 w-8" />}
+          title="تعذّر تحميل الاقتراحات"
+          description="تحقق من اتصالك بالإنترنت ثم أعد المحاولة."
+          action={
+            <Button variant="outline" onClick={retryAll}>
+              إعادة المحاولة
+            </Button>
+          }
+        />
       ) : items.length === 0 ? (
         <EmptyState
           icon={<Sparkles className="h-8 w-8" />}
           title="لا اقتراحات حالياً"
           description="ستظهر هنا اقتراحات عند توفر محتوى في السوق."
           action={
-            <IntentPrefetchLink href={mode === 'trending' ? ROUTES.ads : '/login'} className="text-sm font-medium text-primary hover:underline" prefetch={false}>
+            <IntentPrefetchLink href={mode === 'trending' ? ROUTES.ads : ROUTES.login} className="text-sm font-medium text-primary hover:underline" prefetch={false}>
               {mode === 'trending' ? 'تصفّح الإعلانات' : 'تسجيل الدخول'}
             </IntentPrefetchLink>
           }
