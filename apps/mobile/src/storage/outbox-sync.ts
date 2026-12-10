@@ -108,7 +108,8 @@ async function runNextOutboxMutation(
     // on a repeated DELETE). The goal state is reached, so fall through to the
     // acknowledgement below instead of retrying a replay that can never succeed.
     const alreadyGone =
-      claimed.operation === 'delete-ad' && error instanceof ApiError && error.status === 404;
+      claimed.operation === 'delete-ad' && error instanceof ApiError && error.status === 404 &&
+      error.code === 'AD_NOT_FOUND';
     if (alreadyGone) {
       if (leaseLost) return { status: 'server-succeeded-local-ack-pending', id: claimed.id, acknowledged: false };
       return await finishAcknowledged(claimed.id, leaseOwner);

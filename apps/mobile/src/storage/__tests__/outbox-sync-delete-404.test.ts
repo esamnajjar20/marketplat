@@ -60,7 +60,7 @@ describe('outbox sync: 404 on delete-ad', () => {
     const row = item('delete-ad');
     m.getOldestOutboxMutation.mockResolvedValue(row);
     m.claimMutation.mockResolvedValue({ ...row, state: 'processing' });
-    m.sendOutboxDeleteAd.mockRejectedValue(new ApiError('Ad not found', 404));
+    m.sendOutboxDeleteAd.mockRejectedValue(new ApiError('Ad not found', 404, undefined, 'AD_NOT_FOUND'));
 
     const result = await syncNextOutboxMutation('tok', 'csrf', 'user-1');
 
@@ -82,11 +82,23 @@ describe('outbox sync: 404 on delete-ad', () => {
     expect(m.markMutationFailed).toHaveBeenCalledTimes(1);
   });
 
+  it('does not treat a 404 without AD_NOT_FOUND on delete-ad (proxy/route 404) as success', async () => {
+    const row = item('delete-ad');
+    m.getOldestOutboxMutation.mockResolvedValue(row);
+    m.claimMutation.mockResolvedValue({ ...row, state: 'processing' });
+    m.sendOutboxDeleteAd.mockRejectedValue(new ApiError('Not found', 404));
+
+    const result = await syncNextOutboxMutation('tok', 'csrf', 'user-1');
+
+    expect(result.status).toBe('retry-scheduled');
+    expect(m.acknowledgeMutation).not.toHaveBeenCalled();
+  });
+
   it('does not treat 404 on update-ad as success', async () => {
     const row = item('update-ad');
     m.getOldestOutboxMutation.mockResolvedValue(row);
     m.claimMutation.mockResolvedValue({ ...row, state: 'processing' });
-    m.sendOutboxUpdateAd.mockRejectedValue(new ApiError('Ad not found', 404));
+    m.sendOutboxUpdateAd.mockRejectedValue(new ApiError('Ad not found', 404, undefined, 'AD_NOT_FOUND'));
 
     const result = await syncNextOutboxMutation('tok', 'csrf', 'user-1');
 
