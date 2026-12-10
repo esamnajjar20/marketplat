@@ -200,7 +200,7 @@ export function Timeline() {
         <Input
           value={q}
           onChange={(e) => handleSearchChange(e.target.value)}
-          placeholder="ابحث في نشاطك..."
+          placeholder="ابحث في نشاطك…"
           className="h-10 rounded-[10px] border border-border/80 bg-card ps-9 text-sm-tight shadow-xs focus-visible:border-primary/40"
           aria-label="بحث في النشاط"
         />
