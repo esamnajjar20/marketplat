@@ -6,7 +6,7 @@ import type { ConversationItem } from '@/features/messaging/messaging.api';
 import { Avatar } from '@/components/ui/Avatar';
 import { AppIcon } from '@/components/Icons';
 import { isAllowedMediaUrl } from '@/lib/safe-media-url';
-import { fontSizes, elevation, radius, sizes, spacing, typography, ux, type ColorPalette, fontWeights } from '@/theme/tokens';
+import { categoryTones, fontSizes, radius, sizes, spacing, typography, ux, type ColorPalette, fontWeights } from '@/theme/tokens';
 import { useAppTheme } from '@/theme/ThemeProvider';
 
 type ConversationListItemProps = {
@@ -60,18 +60,21 @@ function ConversationListItemView({
   const other = item.buyerId === currentUserId ? item.seller : item.buyer;
   const unread = item.unreadCount ?? 0;
   const name = other?.name || 'مستخدم';
-  const accessibleName = `${name}${unread > 0 ? `، ${unread} رسالة غير مقروءة` : ''}`;
   const avatarUrl = isAllowedMediaUrl(other?.avatarUrl) ? other.avatarUrl : null;
   const pinned = Boolean(item.mySettings?.pinnedAt);
   const muted = Boolean(item.mySettings?.mutedUntil && Date.parse(item.mySettings.mutedUntil) > Date.now());
   const contextTitle = item.context?.title || item.ad?.title || item.serviceRequest?.listing?.title;
   const timeLabel = formatConversationTime(item.lastMessage?.createdAt || item.updatedAt);
+  const preview = getConversationPreview(item);
+  const accessibleName = [name, unread > 0 ? `غير مقروءة: ${unread}` : '',
+    preview, item.lastMessage ? contextTitle : '', timeLabel, isOnline ? 'متصل الآن' : '',
+    pinned ? 'مثبتة' : '', muted ? 'مكتومة' : ''].filter(Boolean).join('، ');
   const { colors } = useAppTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const [actionsOpen, setActionsOpen] = useState(false);
 
   return (
-    <View style={styles.cardShell}>
+    <View style={[styles.cardShell, unread > 0 && styles.unread]}>
     <View style={styles.row}>
     <Pressable
       accessibilityRole="button"
@@ -80,14 +83,12 @@ function ConversationListItemView({
       onPress={() => onPress(item.id)}
       style={({ pressed }) => [
         styles.card,
-        unread > 0 && styles.unread,
         pressed && styles.pressed,
       ]}
     >
       <View style={styles.avatarWrap}>
-        <Avatar uri={avatarUrl} name={other?.name} size="md" fallbackInitial="?" />
+        <Avatar uri={avatarUrl} name={other?.name} size="md" fallbackInitial="؟" />
         {isOnline ? <View style={styles.onlineDot} accessible accessibilityRole="image" accessibilityLabel="متصل الآن" /> : null}
-        {unread > 0 ? <View style={styles.avatarDot} /> : null}
       </View>
 
       <View style={styles.cardBody}>
@@ -96,6 +97,23 @@ function ConversationListItemView({
             {name}
           </Text>
           <View style={styles.cardMeta}>
+            {timeLabel ? <Text style={styles.time} numberOfLines={1}>{timeLabel}</Text> : null}
+            {unread > 0 ? (
+              <View style={styles.badge} accessibilityLabel={`${unread} رسائل غير مقروءة`}>
+                <Text style={styles.badgeText}>{unread > 99 ? '99+' : unread}</Text>
+              </View>
+            ) : null}
+          </View>
+        </View>
+        <Text style={[styles.preview, unread > 0 && styles.previewUnread]} numberOfLines={1}>
+          {preview}
+        </Text>
+        {contextTitle || pinned || muted ? (
+          <View style={styles.adHintRow}>
+            {contextTitle ? <View style={styles.contextPill}>
+              <AppIcon name="tag" size={12} color={categoryTones.fallback.fg} />
+              <Text style={styles.adHint} numberOfLines={1}>{contextTitle}</Text>
+            </View> : null}
             {pinned ? (
               <View style={styles.flagChip}>
                 <Text style={styles.flagChipText}>مثبتة</Text>
@@ -106,23 +124,6 @@ function ConversationListItemView({
                 <Text style={[styles.flagChipText, styles.flagChipTextMuted]}>مكتومة</Text>
               </View>
             ) : null}
-            {timeLabel ? <Text style={styles.time} numberOfLines={1}>{timeLabel}</Text> : null}
-            {unread > 0 ? (
-              <View style={styles.badge} accessibilityLabel={`${unread} رسائل غير مقروءة`}>
-                <Text style={styles.badgeText}>{unread > 99 ? '99+' : unread}</Text>
-              </View>
-            ) : null}
-          </View>
-        </View>
-        <Text style={[styles.preview, unread > 0 && styles.previewUnread]} numberOfLines={2}>
-          {getConversationPreview(item)}
-        </Text>
-        {contextTitle ? (
-          <View style={styles.adHintRow}>
-            <AppIcon name="tag" size={12} color={colors.brand} />
-            <Text style={styles.adHint} numberOfLines={1}>
-              {contextTitle}
-            </Text>
           </View>
         ) : null}
       </View>
@@ -188,7 +189,6 @@ function createStyles(colors: ColorPalette) {
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.border,
     overflow: 'hidden',
-    ...elevation.sm,
   },
   row: {
     flexDirection: 'row',
@@ -217,18 +217,7 @@ function createStyles(colors: ColorPalette) {
     borderWidth: 2,
     borderColor: colors.surface,
   },
-  avatarDot: {
-    position: 'absolute',
-    top: 2,
-    start: 2,
-    width: spacing.md - 2,
-    height: spacing.md - 2,
-    borderRadius: radius.pill,
-    backgroundColor: colors.brand,
-    borderWidth: 2,
-    borderColor: colors.surface,
-  },
-  cardBody: { flex: 1, gap: spacing.xs, justifyContent: 'center' },
+  cardBody: { flex: 1, minWidth: 0, gap: spacing.xs, justifyContent: 'center' },
   cardTop: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -268,9 +257,10 @@ function createStyles(colors: ColorPalette) {
     alignItems: 'center',
     gap: spacing.xs,
   },
+  contextPill: { flexShrink: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: spacing.xs, borderRadius: radius.pill, paddingHorizontal: spacing.sm, backgroundColor: categoryTones.fallback.bg },
   adHint: {
-    ...typography.overline,
-    color: colors.brand,
+    ...typography.caption,
+    color: categoryTones.fallback.fg,
     textAlign: 'right',
     flexShrink: 1,
   },
