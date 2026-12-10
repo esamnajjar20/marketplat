@@ -20,8 +20,8 @@ export default function OfflinePage() {
   }, []);
 
   return (
-    <main className="mx-auto min-h-screen min-h-dvh w-full max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
-      <div className="w-full rounded-3xl border border-border/70 bg-card/40 p-3 shadow-sm sm:p-5 lg:p-6">
+    <main id="main-content" tabIndex={-1} className="mx-auto min-h-screen min-h-dvh w-full max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
+      <div className="w-full rounded-3xl border border-border/70 bg-card p-3 shadow-sm sm:p-5 lg:p-6">
         <OfflineHub initialTab={initialTab} />
       </div>
     </main>

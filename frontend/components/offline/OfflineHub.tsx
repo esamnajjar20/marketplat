@@ -34,7 +34,7 @@ import {
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { TabsBar } from '@/components/shared/ui/TabsBar';
-import { useAuthStore, selectUser, selectIsHydrated } from '@/store/auth.store';
+import { useAuthStore, selectUser } from '@/store/auth.store';
 import { useOnlineStatus } from '@/hooks/useOnlineStatus';
 import { subscribeNetworkLifecycle } from '@/lib/networkLifecycle';
 import { usePendingDraftsCount } from '@/hooks/usePendingDraftsCount';
@@ -485,7 +485,6 @@ function TabBadge({ count, tone = 'default', label }: { count: number; tone?: 'd
 
 export function OfflineHub({ initialTab }: { initialTab: OfflineTab | null }) {
   const user = useAuthStore(selectUser);
-  const isHydrated = useAuthStore(selectIsHydrated);
   const isSignedIn = user != null;
   const isOnline = useOnlineStatus();
   const draftsCount = usePendingDraftsCount(user?.id);
@@ -553,8 +552,8 @@ export function OfflineHub({ initialTab }: { initialTab: OfflineTab | null }) {
   }, []);
 
   const tabs = visibleOfflineTabs(isSignedIn);
-  const active: OfflineTab =
-    tabs.includes(requested) || !isHydrated ? requested : (tabs[0] ?? DEFAULT_OFFLINE_TAB);
+  // Retain the deep link, but render only an available panel until auth resolves.
+  const active: OfflineTab = tabs.includes(requested) ? requested : (tabs[0] ?? DEFAULT_OFFLINE_TAB);
 
   const select = useCallback((tab: OfflineTab) => {
     setRequested(tab);
@@ -571,7 +570,7 @@ export function OfflineHub({ initialTab }: { initialTab: OfflineTab | null }) {
   useEffect(() => {
     function onPop() {
       const t = resolveOfflineTab(window.location.search, window.location.pathname);
-      if (t) setRequested(t);
+      setRequested(t ?? DEFAULT_OFFLINE_TAB);
     }
     window.addEventListener('popstate', onPop);
     return () => window.removeEventListener('popstate', onPop);
@@ -624,12 +623,12 @@ export function OfflineHub({ initialTab }: { initialTab: OfflineTab | null }) {
   return (
     <section
       aria-label="مركز الأوفلاين"
-      className="mx-auto w-full max-w-6xl bg-[var(--color-page)] text-start dark:bg-background"
+      className="mx-auto w-full max-w-6xl text-start"
       dir="rtl"
     >
       <header className="mb-3 flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <h1 className="text-xl font-extrabold tracking-tight sm:text-2xl">مركز الأوفلاين</h1>
+          <h1 className="text-xl font-extrabold leading-tight sm:text-2xl">مركز الأوفلاين</h1>
           <p className="mt-0.5 max-w-3xl text-xs leading-relaxed text-muted-foreground sm:text-sm">
             كل ما يعمل على جهازك بدون إنترنت في مكان واحد.
           </p>
@@ -677,7 +676,7 @@ export function OfflineHub({ initialTab }: { initialTab: OfflineTab | null }) {
         variant="underline"
         idPrefix="offline"
         fill
-        listClassName="-mx-1 sticky top-2 z-20 mb-5 snap-x snap-mandatory border-[var(--color-border)] bg-[var(--color-page)]/95 dark:border-border dark:bg-background/95 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        listClassName="-mx-1 sticky top-2 z-20 mb-5 snap-x snap-mandatory border-[var(--color-border)] bg-card/95 dark:border-border [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       />
 
       <div
