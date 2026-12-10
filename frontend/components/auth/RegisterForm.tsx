@@ -20,6 +20,24 @@ import { AuthDivider } from '@/components/auth/AuthDivider';
 import { ROUTES, CITIES } from '@/lib/constants';
 type RegisterFormSchema = (typeof import('@marketplat/contracts'))['registerFormSchema'];
 
+// REG-PW-02 (round 2, approved): a live password-strength meter under
+// the password field. Pure client-side heuristics — the shared schema
+// stays the only submit authority; this just gives feedback while typing.
+function passwordStrengthScore(pw: string): number {
+  let score = 0;
+  if (pw.length >= 8) score += 1;
+  if (pw.length >= 12) score += 1;
+  if (/\d/.test(pw) && /[a-zA-Z\u0600-\u06FF]/.test(pw)) score += 1;
+  if (/[^\da-zA-Z\u0600-\u06FF\s]/.test(pw)) score += 1;
+  return score; // 0..4
+}
+
+const STRENGTH_META = {
+  weak: { label: 'ضعيفة', bar: 'bg-destructive', text: 'text-destructive' },
+  medium: { label: 'متوسطة', bar: 'bg-warning', text: 'text-warning-strong' },
+  strong: { label: 'قوية', bar: 'bg-success', text: 'text-success' },
+} as const;
+
 interface Errors {
   name?: string; email?: string; password?: string; confirmPassword?: string; phone?: string;
 }
@@ -94,6 +112,11 @@ export function RegisterForm() {
   // or a Zod validation edge case the client-side checks below don't
   // catch, like a backend-side uniqueness or format rule).
   const [serverErrors, setServerErrors] = useState<Record<string, string[]> | undefined>();
+
+  const strengthScore = password ? passwordStrengthScore(password) : 0;
+  const strength = password
+    ? STRENGTH_META[strengthScore <= 1 ? 'weak' : strengthScore <= 3 ? 'medium' : 'strong']
+    : null;
 
   // Gap #7 (product analytics): fires once on mount — "started signup"
   // is defined as landing on this form, paired with SIGNUP_COMPLETED in
@@ -208,11 +231,36 @@ export function RegisterForm() {
           onChange={(e) => setEmail(e.target.value)} onBlur={() => handleBlur('email')} placeholder="example@email.com" />
       </AuthField>
 
-      <AuthField label="كلمة المرور" htmlFor="password" icon={Lock} iconOnLeft required error={fieldError('password')}
-        hint="8 أحرف على الأقل">
-        <PasswordInput id="password" autoComplete="new-password" dir="ltr" value={password}
-          onChange={(e) => setPassword(e.target.value)} onBlur={() => handleBlur('password')} placeholder="••••••••" />
-      </AuthField>
+      <div className="space-y-2">
+        <AuthField label="كلمة المرور" htmlFor="password" icon={Lock} iconOnLeft required error={fieldError('password')}
+          hint="8 أحرف على الأقل">
+          <PasswordInput id="password" autoComplete="new-password" dir="ltr" value={password}
+            onChange={(e) => setPassword(e.target.value)} onBlur={() => handleBlur('password')} placeholder="••••••••" />
+        </AuthField>
+        {strength && (
+          <div className="space-y-1" aria-live="polite">
+            <div
+              role="meter"
+              aria-valuemin={0}
+              aria-valuemax={4}
+              aria-valuenow={strengthScore}
+              aria-label="قوة كلمة المرور"
+              className="flex gap-1"
+            >
+              {[0, 1, 2, 3].map((i) => (
+                <span
+                  key={i}
+                  aria-hidden="true"
+                  className={`h-1.5 flex-1 rounded-full transition-colors ${
+                    i < Math.max(strengthScore, 1) ? strength.bar : 'bg-muted'
+                  }`}
+                />
+              ))}
+            </div>
+            <p className={`text-xs ${strength.text}`}>قوة كلمة المرور: {strength.label}</p>
+          </div>
+        )}
+      </div>
 
       <AuthField label="تأكيد كلمة المرور" htmlFor="confirmPassword" icon={LockKeyhole} iconOnLeft required error={fieldError('confirmPassword')}>
         <PasswordInput id="confirmPassword" autoComplete="new-password" dir="ltr" value={confirmPassword}
