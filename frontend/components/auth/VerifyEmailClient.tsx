@@ -105,7 +105,7 @@ function VerifyEmailInner() {
   }, [token]);
 
   return (
-    <div className="mx-auto flex w-full max-w-md flex-col items-center gap-4 py-10">
+    <div className="mx-auto flex w-full max-w-md flex-col items-center gap-4 py-10" aria-live="polite">
       <h1 className="text-[24px] font-extrabold tracking-tight text-primary">تأكيد البريد الإلكتروني</h1>
 
       {state.kind === 'idle' && (
@@ -149,13 +149,13 @@ function VerifyEmailInner() {
       {state.kind === 'verifying' && (
         <div className="flex w-full flex-col items-center gap-3 rounded-2xl border border-border bg-card p-8 shadow-[0_1px_3px_rgba(42,36,29,0.06)]">
           <LoadingSpinner />
-          <p className="text-sm-tight text-muted-foreground">جارٍ تأكيد بريدك الإلكتروني...</p>
+          <p className="text-sm-tight text-muted-foreground">جارٍ تأكيد بريدك الإلكتروني…</p>
         </div>
       )}
 
       {state.kind === 'success' && (
         <div className="w-full space-y-4 rounded-2xl border border-border bg-card p-6 text-center shadow-[0_1px_3px_rgba(42,36,29,0.06)]">
-          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-primary-soft text-primary">
+          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-success/10 text-success">
             <CheckCircle2 className="h-7 w-7" aria-hidden />
           </div>
           <p className="text-[18px] font-extrabold text-foreground">تم تأكيد بريدك الإلكتروني بنجاح</p>
@@ -171,7 +171,7 @@ function VerifyEmailInner() {
           <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-destructive-soft text-destructive">
             <XCircle className="h-7 w-7" aria-hidden />
           </div>
-          <p className="text-sm font-bold text-destructive">{state.message}</p>
+          <p className="text-sm font-bold text-destructive" role="alert">{state.message}</p>
           <p className="text-xs text-muted-foreground">
             قد يكون الرابط منتهي الصلاحية. يمكنك طلب رابط جديد من هنا.
           </p>
