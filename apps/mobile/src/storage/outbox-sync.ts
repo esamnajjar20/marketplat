@@ -104,6 +104,15 @@ async function runNextOutboxMutation(
     else throw new Error(`Unsupported outbox operation: ${claimed.operation}`);
     if (leaseLost) return { status: 'server-succeeded-local-ack-pending', id: claimed.id, acknowledged: false };
   } catch (error) {
+    // 404 on delete-ad means the ad is already gone (the server now answers 404
+    // on a repeated DELETE). The goal state is reached, so fall through to the
+    // acknowledgement below instead of retrying a replay that can never succeed.
+    const alreadyGone =
+      claimed.operation === 'delete-ad' && error instanceof ApiError && error.status === 404;
+    if (alreadyGone) {
+      if (leaseLost) return { status: 'server-succeeded-local-ack-pending', id: claimed.id, acknowledged: false };
+      return await finishAcknowledged(claimed.id, leaseOwner);
+    }
     const message = safeErrorMessage(error);
     await markMutationFailed(claimed.id, message, leaseOwner);
     if (error instanceof ApiError && (error.status === 401 || error.status === 403)) {
@@ -116,10 +125,14 @@ async function runNextOutboxMutation(
 
   // The API accepted the operation. If local acknowledgement fails, leave the
   // row recoverable; retrying the same idempotency key must not create a duplicate.
-  const acknowledged = await acknowledgeMutation(claimed.id, leaseOwner);
+  return finishAcknowledged(claimed.id, leaseOwner);
+}
+
+async function finishAcknowledged(id: string, leaseOwner: string): Promise<OutboxSyncResult> {
+  const acknowledged = await acknowledgeMutation(id, leaseOwner);
   return acknowledged
-    ? { status: 'synced', id: claimed.id, acknowledged: true }
-    : { status: 'server-succeeded-local-ack-pending', id: claimed.id, acknowledged: false };
+    ? { status: 'synced', id, acknowledged: true }
+    : { status: 'server-succeeded-local-ack-pending', id, acknowledged: false };
 }
 
 /** Coalesce concurrent triggers so app-resume and connectivity events cannot race. */
