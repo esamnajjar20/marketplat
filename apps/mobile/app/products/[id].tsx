@@ -198,7 +198,7 @@ export default function ProductDetailScreen() {
       <FavoriteButton iconOnly entityType="products" entityId={item.id} label="المنتج" />
       <ShareButton resource="products" id={item.id} title={item.name} iconOnly />
     </View>
-  ) : undefined} loading={loading} loadingMessage="جاري تحميل المنتج…" error={error} errorRetryable={!errorPermanent} onRetry={() => { void load(); }} footer={footer}>
+  ) : undefined} loading={loading} loadingMessage="جاري تحميل المنتج…" error={error} errorRetryable={!errorPermanent} onRetry={() => { void load(); }} footer={footer} footerBlur>
     {item ? <>
       <MediaGallery images={sanitizeGalleryImages(item.images)} title={item.name} showCounter />
       <View style={styles.pad}>
@@ -290,7 +290,6 @@ const createThemeStyles = (colors: ColorPalette) => StyleSheet.create({
     flexDirection: 'row', gap: spacing.sm,
     marginHorizontal: -spacing.lg, marginVertical: -spacing.md,
     paddingHorizontal: spacing.lg, paddingVertical: spacing.md,
-    backgroundColor: colors.mediaControlOverlay,
   },
   barButton: { flex: 1, minHeight: 52, borderRadius: radius.xl },
   barButtonText: { fontSize: fontSizes[16], fontWeight: fontWeights.semibold },
