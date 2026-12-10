@@ -1,7 +1,9 @@
 'use client';
 
 import { useEffect } from 'react';
+import { OfflineErrorNotice } from '@/components/shared/feedback/OfflineErrorNotice';
 import { Button } from '@/components/shared/ui/Button';
+import { useOnlineStatus } from '@/hooks/useOnlineStatus';
 import { reportClientError, isOfflineChunkLoadError} from '@/lib/errorReporter';
 
 interface AdErrorProps {
@@ -20,6 +22,7 @@ interface AdErrorProps {
  * silently dropped.
  */
 export default function AdDetailError({ error, reset }: AdErrorProps) {
+  const isOnline = useOnlineStatus();
 
 useEffect(() => {
     if (!isOfflineChunkLoadError(error)) {
@@ -28,6 +31,11 @@ useEffect(() => {
 
     }
   }, [error]);
+
+  // OFFLINE-ERROR-01: shared offline UI — see OfflineErrorNotice.
+  if (!isOnline) {
+    return <OfflineErrorNotice className="container mx-auto max-w-xl px-4 py-16" />;
+  }
 
   return (
     <div className="container mx-auto flex max-w-xl flex-col items-center gap-4 px-4 py-16 text-center">

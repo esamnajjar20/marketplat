@@ -1,8 +1,10 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { OfflineErrorNotice } from '@/components/shared/feedback/OfflineErrorNotice';
 import { Button } from '@/components/shared/ui/Button';
 import { Spinner } from '@/components/ui/spinner';
+import { useOnlineStatus } from '@/hooks/useOnlineStatus';
 import { reportClientError, handleChunkLoadError, isOfflineChunkLoadError} from '@/lib/errorReporter';
 
 interface AdminErrorProps {
@@ -29,6 +31,7 @@ interface AdminErrorProps {
  */
 export default function AdminError({ error, reset }: AdminErrorProps) {
   const [recovering, setRecovering] = useState(false);
+  const isOnline = useOnlineStatus();
 
 
 useEffect(() => {
@@ -52,6 +55,11 @@ useEffect(() => {
         <button type="button" className="rounded-md border px-4 py-2 text-sm" onClick={() => window.location.reload()}>إعادة تحميل الصفحة</button>
       </div>
     );
+  }
+
+  // OFFLINE-ERROR-01: shared offline UI — see OfflineErrorNotice.
+  if (!isOnline) {
+    return <OfflineErrorNotice className="min-h-[50vh]" />;
   }
 
   return (

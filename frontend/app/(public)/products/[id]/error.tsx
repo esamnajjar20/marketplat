@@ -3,7 +3,9 @@
 import { useEffect } from 'react';
 import IntentPrefetchLink from '@/components/navigation/IntentPrefetchLink';
 import { AlertTriangle } from 'lucide-react';
+import { OfflineErrorNotice } from '@/components/shared/feedback/OfflineErrorNotice';
 import { Button } from '@/components/shared/ui/Button';
+import { useOnlineStatus } from '@/hooks/useOnlineStatus';
 import { ROUTES } from '@/lib/constants';
 import { reportClientError, isOfflineChunkLoadError} from '@/lib/errorReporter';
 
@@ -22,12 +24,18 @@ export default function ProductDetailError({
   error: Error & { digest?: string };
   reset: () => void;
 }) {
+  const isOnline = useOnlineStatus();
 
 useEffect(() => {
     if (!isOfflineChunkLoadError(error)) {
       reportClientError(error, { boundary: 'ProductDetailError', digest: error.digest });
     }
   }, [error]);
+
+  // OFFLINE-ERROR-01: shared offline UI — see OfflineErrorNotice.
+  if (!isOnline) {
+    return <OfflineErrorNotice className="container mx-auto max-w-lg px-4 py-16" />;
+  }
 
   return (
     <div className="container mx-auto flex max-w-lg flex-col items-center gap-4 px-4 py-16 text-center">

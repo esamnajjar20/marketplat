@@ -1,6 +1,8 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { OfflineErrorNotice } from '@/components/shared/feedback/OfflineErrorNotice';
+import { useOnlineStatus } from '@/hooks/useOnlineStatus';
 import { reportClientError, handleChunkLoadError, isChunkLoadError, isOfflineChunkLoadError} from '@/lib/errorReporter';
 
 interface ErrorPageProps {
@@ -27,6 +29,7 @@ interface ErrorPageProps {
  */
 export default function ErrorBoundary({ error, reset }: ErrorPageProps) {
   const [recovering, setRecovering] = useState(false);
+  const isOnline = useOnlineStatus();
 
 
 useEffect(() => {
@@ -52,6 +55,12 @@ useEffect(() => {
         <p className="text-sm text-muted-foreground">جاري تحديث الصفحة…</p>
       </div>
     );
+  }
+
+  // OFFLINE-ERROR-01: same shared offline UI as every other boundary —
+  // see components/shared/feedback/OfflineErrorNotice.tsx.
+  if (!isOnline) {
+    return <OfflineErrorNotice className="min-h-[60vh]" />;
   }
 
   const chunkFailed = isChunkLoadError(error);

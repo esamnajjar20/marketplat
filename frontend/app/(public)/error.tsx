@@ -3,7 +3,9 @@ import { isChunkLoadError } from '@/lib/errorReporter';
 
 import { useEffect, useState } from 'react';
 import IntentPrefetchLink from '@/components/navigation/IntentPrefetchLink';
+import { OfflineErrorNotice } from '@/components/shared/feedback/OfflineErrorNotice';
 import { Button } from '@/components/shared/ui/Button';
+import { useOnlineStatus } from '@/hooks/useOnlineStatus';
 import { Spinner } from '@/components/ui/spinner';
 import { reportClientError, handleChunkLoadError, isOfflineChunkLoadError} from '@/lib/errorReporter';
 import { ROUTES } from '@/lib/constants';
@@ -44,6 +46,7 @@ interface PublicErrorProps {
  */
 export default function PublicError({ error, reset }: PublicErrorProps) {
   const [recovering, setRecovering] = useState(false);
+  const isOnline = useOnlineStatus();
   const chunkFailed = isChunkLoadError(error);
 
 
@@ -67,6 +70,11 @@ useEffect(() => {
         <button type="button" className="rounded-md border px-4 py-2 text-sm" onClick={() => window.location.reload()}>إعادة تحميل الصفحة</button>
       </div>
     );
+  }
+
+  // OFFLINE-ERROR-01: shared offline UI — see OfflineErrorNotice.
+  if (!isOnline) {
+    return <OfflineErrorNotice className="container mx-auto min-h-[50vh] max-w-xl px-4 py-16" />;
   }
 
   return (
