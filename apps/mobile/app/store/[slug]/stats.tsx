@@ -2,7 +2,7 @@ import { useAppTheme } from '@/theme/ThemeProvider';
 import { formatNumber } from '@/lib/formatters';
 import { AppText as Text } from '@/components/ui/AppText';
 import { View } from 'react-native';
-import { Spinner, PageShell, Notice, PrimaryButton, SectionCard } from '@/components/ui';
+import { LoadingState, PageShell, Notice, PrimaryButton, SectionCard } from '@/components/ui';
 import { useLocalSearchParams } from 'expo-router';
 import { pushOnce } from '@/lib/navigation';
 import { apiRequest, ApiError } from '@/api/client';
@@ -51,11 +51,11 @@ export default function PublicStoreStatsScreen() {
     );
     const { data, loading, reload: load } = resource;
     const error = resource.error ?? '';
-    return <PageShell title="إحصاءات المتجر">{loading ? <Spinner color={colors.brand}/> : error ? <><Notice>{error}</Notice><PrimaryButton label="إعادة المحاولة" onPress={() => void load()}/></> : data ? <><SectionCard><Text style={{
+    return <PageShell title="إحصاءات المتجر">{loading ? <LoadingState message="جاري تحميل إحصاءات المتجر..."/> : error ? <><Notice>{error}</Notice><PrimaryButton label="إعادة المحاولة" onPress={() => void load()}/></> : data ? <><SectionCard><Text style={{
         ...typography.title, color: colors.ink, textAlign: 'right'
     }}>{data.storeName}</Text>{data.verifiedSeller ? <Text style={{
-        color: colors.brand, textAlign: 'right', marginTop: spacing.xs
+        color: colors.success, textAlign: 'right', marginTop: spacing.xs
     }}>✓ بائع موثّق</Text> : null}<View style={{ marginTop: spacing.md }}><RatingStars score={data.averageRating} count={data.reviewCount}/></View></SectionCard><View style={{
         flexDirection: 'row', gap: spacing.sm
-    }}><SectionCard><Text tone="muted">المبيعات</Text><Text tone="ink" strong size={26}>{formatNumber(data.totalSales)}</Text></SectionCard><SectionCard><Text tone="muted">التقييمات</Text><Text tone="ink" strong size={26}>{formatNumber(data.reviewCount)}</Text></SectionCard></View><SectionCard><Text tone="muted">آخر عملية بيع</Text><Text tone="ink" strong>{data.lastSaleAt ? formatSafeDate(data.lastSaleAt, 'date') : 'لا توجد مبيعات مسجلة'}</Text></SectionCard><PrimaryButton label="عرض المتجر" variant="secondary" onPress={() => pushOnce(`/stores/${encodeURIComponent(data.storeId)}`)}/></> : null}</PageShell>;
+    }}><SectionCard style={{ flex: 1 }}><Text tone="muted">المبيعات</Text><Text tone="ink" strong size={26}>{formatNumber(data.totalSales)}</Text></SectionCard><SectionCard style={{ flex: 1 }}><Text tone="muted">التقييمات</Text><Text tone="ink" strong size={26}>{formatNumber(data.reviewCount)}</Text></SectionCard></View><SectionCard><Text tone="muted">آخر عملية بيع</Text><Text tone={data.lastSaleAt ? 'ink' : 'muted'} strong>{data.lastSaleAt ? formatSafeDate(data.lastSaleAt, 'date') : 'لا توجد مبيعات مسجلة'}</Text></SectionCard><PrimaryButton label="عرض المتجر" variant="secondary" onPress={() => pushOnce(`/stores/${encodeURIComponent(data.storeId)}`)}/></> : null}</PageShell>;
 }

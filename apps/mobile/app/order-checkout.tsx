@@ -2,7 +2,8 @@ import { secureRandomToken } from '@/lib/operation-id';
 import type { ColorPalette } from '@/theme/tokens';
 import { useAppTheme } from '@/theme/ThemeProvider';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { KeyboardAvoidingView, Platform, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, StyleSheet, View } from 'react-native';
+import { AppIcon } from '@/components/Icons';
 import { Spinner, Field, Notice, PageShell, PrimaryButton, SectionCard } from '@/components/ui';
 import { AccessiblePressable as Pressable } from '@/components/AccessiblePressable';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -11,7 +12,7 @@ import { toAppHref } from '@/lib/typed-navigation';
 import { AppImage } from '@/components/AppImage';
 import type { TextInputHandle } from '@/components/ui/Field';
 import { AppText } from '@/components/ui/AppText';
-import { fontSizes, radius, spacing, typography, fontWeights } from '@/theme/tokens';
+import { fontSizes, radius, spacing, typography, fontWeights, ux } from '@/theme/tokens';
 import { useAuthSession, useAuthStatus, useAuthUser } from '@/features/auth/AuthContext';
 import { ApiError } from '@/api/client';
 import { fetchProduct, type ProductSummary } from '@/features/commerce/commerce.api';
@@ -163,7 +164,7 @@ export default function OrderCheckoutScreen() {
         </> : product ? <>
           <SectionCard>
             <View style={styles.productCard}>
-              {product.images?.[0] ? <AppImage uri={product.images[0]} style={styles.image} resizeMode="cover"/> : <View style={styles.imagePlaceholder}><AppText style={styles.placeholderGlyph}>◇</AppText></View>}
+              {product.images?.[0] ? <AppImage uri={product.images[0]} style={styles.image} resizeMode="cover"/> : <View style={styles.imagePlaceholder}><AppIcon name="image" size={30} color={colors.brandOnSoft} /></View>}
               <View style={styles.productInfo}>
                 <AppText style={styles.productName}>{product.name}</AppText>
                 <AppText style={styles.muted}>{product.store?.name ?? 'المتجر'}</AppText>
@@ -174,11 +175,11 @@ export default function OrderCheckoutScreen() {
                     {product.stockQuantity != null && product.stockQuantity > 0 ? ` · المتبقي ${product.stockQuantity}` : ''}
                   </AppText>
                 ) : null}
-                {outOfStock ? <Notice>نفدت الكمية</Notice> : null}
+                {outOfStock ? <Notice tone="warning">نفدت الكمية</Notice> : null}
                 <View style={styles.qty}>
-                  <Pressable accessibilityRole="button" accessibilityLabel="زيادة الكمية" accessibilityState={{ disabled: outOfStock || quantity >= maxQuantity }} disabled={outOfStock || quantity >= maxQuantity} onPress={() => setQuantity((q) => Math.min(q + 1, maxQuantity))} style={[styles.qtyButton, (outOfStock || quantity >= maxQuantity) && styles.disabled]}><AppText style={styles.qtyText}>+</AppText></Pressable>
+                  <Pressable accessibilityRole="button" accessibilityLabel="زيادة الكمية" accessibilityState={{ disabled: outOfStock || quantity >= maxQuantity }} disabled={outOfStock || quantity >= maxQuantity} onPress={() => setQuantity((q) => Math.min(q + 1, maxQuantity))} style={({ pressed }) => [styles.qtyButton, (outOfStock || quantity >= maxQuantity) && styles.disabled, pressed && styles.pressed]}><AppText style={styles.qtyText}>+</AppText></Pressable>
                   <AppText style={styles.qtyNumber}>{quantity}</AppText>
-                  <Pressable accessibilityRole="button" accessibilityLabel="تقليل الكمية" accessibilityState={{ disabled: quantity <= 1 }} disabled={quantity <= 1} onPress={() => setQuantity((q) => Math.max(1, q - 1))} style={[styles.qtyButton, quantity <= 1 && styles.disabled]}><AppText style={styles.qtyText}>−</AppText></Pressable>
+                  <Pressable accessibilityRole="button" accessibilityLabel="تقليل الكمية" accessibilityState={{ disabled: quantity <= 1 }} disabled={quantity <= 1} onPress={() => setQuantity((q) => Math.max(1, q - 1))} style={({ pressed }) => [styles.qtyButton, quantity <= 1 && styles.disabled, pressed && styles.pressed]}><AppText style={styles.qtyText}>−</AppText></Pressable>
                 </View>
               </View>
             </View>
@@ -217,10 +218,10 @@ const createThemeStyles = (colors: ColorPalette) => ({
   productCard: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: spacing.md },
   image: { width: 104, height: 112, borderRadius: radius.md, backgroundColor: colors.border },
   imagePlaceholder: { width: 104, height: 112, borderRadius: radius.md, backgroundColor: colors.brandSoft, alignItems: 'center' as const, justifyContent: 'center' as const },
-  placeholderGlyph: { fontSize: fontSizes[34], color: colors.brandOnSoft },
   productInfo: { flex: 1, alignItems: 'flex-start' as const, gap: spacing.sm },
   productName: { color: colors.ink, ...typography.bodyStrong, textAlign: 'right' as const },
   price: { color: colors.brand, ...typography.subtitle },
+  pressed: { opacity: ux.pressedOpacity },
   qty: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: spacing.md },
   qtyButton:{width:44,height:44,minWidth:44,minHeight:44, borderRadius: radius.md, backgroundColor: colors.brandSoft, alignItems: 'center' as const, justifyContent: 'center' as const },
   qtyText: { fontSize: fontSizes[20], fontWeight: fontWeights.bold, color: colors.brandOnSoft },
@@ -228,9 +229,9 @@ const createThemeStyles = (colors: ColorPalette) => ({
   sectionTitle: { color: colors.ink, ...typography.subtitle, textAlign: 'right' as const },
   summaryRow: { flexDirection: 'row' as const, alignItems: 'center' as const, justifyContent: 'space-between' as const, gap: spacing.md },
   value: { color: colors.ink, ...typography.captionStrong, textAlign: 'right' as const, flexShrink: 1 },
-  divider: { height: 1, backgroundColor: colors.border },
+  divider: { height: StyleSheet.hairlineWidth, backgroundColor: colors.border },
   totalLabel: { color: colors.ink, ...typography.bodyStrong },
   total: { color: colors.brand, ...typography.subtitle },
-  note: { color: colors.muted, ...typography.caption, textAlign: 'right' as const, lineHeight: 20 },
-  disabled: { opacity: 0.45 },
+  note: { color: colors.muted, ...typography.caption, textAlign: 'right' as const },
+  disabled: { opacity: ux.disabledOpacity },
 });

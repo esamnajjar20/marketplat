@@ -10,8 +10,8 @@ import { pushOnce } from '@/lib/navigation';
 import { useAuthSession, useAuthStatus } from '@/features/auth/AuthContext';
 import { ApiError } from '@/api/client';
 import { fetchServiceProviderAnalytics } from '@/features/services/service-management.api';
-import { Notice, PageShell, SectionCard } from '@/components/ui';
-import { fontWeights, spacing, radius } from '@/theme/tokens';
+import { LoadingState, Notice, PageShell, PrimaryButton, SectionCard } from '@/components/ui';
+import { fontWeights, spacing, radius, ux } from '@/theme/tokens';
 import { useAsyncResource } from '@/hooks/useAsyncResource';
 const metrics: [
   string,
@@ -41,15 +41,13 @@ export default function ServiceProviderAnalyticsScreen() {
   const error = resource.error ?? '';
   const noProvider = !!error && noProviderRef.current;
   return <PageShell title="إحصاءات مقدم الخدمة" refreshControl={<BrandRefreshControl refreshing={refreshing} onRefresh={() => void reload({ soft: true })} />}>
-{!accessToken && isRestoring ? <Notice tone="muted">جارٍ استعادة الجلسة…</Notice> : !accessToken ? <><Notice>سجّل الدخول لعرض الإحصاءات.</Notice><Pressable accessibilityRole="button" onPress={() => pushOnce('/login')}><Text style={{
-    textAlign: 'center', color: colors.brand, fontWeight: fontWeights.bold
-  }}>تسجيل الدخول</Text></Pressable></> : <><View style={{
+{!accessToken && isRestoring ? <Notice tone="muted">جارٍ استعادة الجلسة…</Notice> : !accessToken ? <><Notice>سجّل الدخول لعرض الإحصاءات.</Notice><PrimaryButton label="تسجيل الدخول" onPress={() => pushOnce('/login')} /></> : <><View style={{
     flexDirection: 'row', gap: spacing.md
-  }}>{([['7d', '7 أيام'], ['30d', '30 يومًا'], ['all', 'كل الفترة']] as const).map(([v, l]) => <Pressable accessibilityRole="button" key={v} onPress={() => setPeriod(v)} style={{
+  }}>{([['7d', '7 أيام'], ['30d', '30 يومًا'], ['all', 'كل الفترة']] as const).map(([v, l]) => <Pressable accessibilityRole="button" key={v} onPress={() => setPeriod(v)} style={({ pressed }) => [{
     flex: 1, padding: spacing.md, borderRadius: radius.control, backgroundColor: period === v ? colors.brandSoft : colors.surface, borderWidth: 1, borderColor: period === v ? colors.brand : colors.border
-  }}><Text style={{
+  }, pressed && { opacity: ux.pressedOpacity }]}><Text style={{
     textAlign: 'center', color: colors.ink, fontWeight: fontWeights.bold
-  }}>{l}</Text></Pressable>)}</View>{loading ? <Notice tone="muted">جارٍ تحميل الإحصاءات…</Notice> : noProvider ? <><Notice>لا يوجد ملف مقدم خدمة لحسابك بعد. أنشئ ملفك لتظهر لك الإحصاءات.</Notice><Pressable accessibilityRole="button" onPress={() => pushOnce('/service-provider-profile')}><Text style={{ color: colors.brand, textAlign: 'center', fontWeight: fontWeights.bold, paddingVertical: spacing.md }}>إنشاء ملف مقدم الخدمة</Text></Pressable></> : error ? <><Notice>{error}</Notice><Pressable accessibilityRole="button" onPress={() => void reload()}><Text style={{ color: colors.brand, textAlign: 'center', fontWeight: fontWeights.bold, paddingVertical: spacing.md }}>إعادة محاولة التحميل</Text></Pressable></> : data ? <><Text tone="muted" size={12}>الفترة المختارة تؤثر على الطلبات المكتملة/الملغاة والإيرادات فقط. المشاهدات والخدمات النشطة والطلبات المعلقة والمواعيد القادمة ومتوسط التقييم وعدد التقييمات وقائمة الأكثر مشاهدة هي بيانات تراكمية أو حالة حالية.</Text><View style={{
+  }}>{l}</Text></Pressable>)}</View>{loading ? <LoadingState message="جارٍ تحميل الإحصاءات…" /> : noProvider ? <><Notice>لا يوجد ملف مقدم خدمة لحسابك بعد. أنشئ ملفك لتظهر لك الإحصاءات.</Notice><PrimaryButton label="إنشاء ملف مقدم الخدمة" onPress={() => pushOnce('/service-provider-profile')} /></> : error ? <><Notice>{error}</Notice><PrimaryButton label="إعادة محاولة التحميل" variant="secondary" onPress={() => void reload()} /></> : data ? <><Text tone="muted" size={12}>الفترة المختارة تؤثر على الطلبات المكتملة/الملغاة والإيرادات فقط. المشاهدات والخدمات النشطة والطلبات المعلقة والمواعيد القادمة ومتوسط التقييم وعدد التقييمات وقائمة الأكثر مشاهدة هي بيانات تراكمية أو حالة حالية.</Text><View style={{
     flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md
   }}>{metrics.map(([key, label]) => <View key={key} style={{
     width: '47%', flexGrow: 1
@@ -59,6 +57,6 @@ export default function ServiceProviderAnalyticsScreen() {
       title: string;
       views: number;
     };
-    return <SectionCard key={item.id}><Text tone="ink" strong>{index + 1}. {item.title}</Text><Text tone="muted">{item.views} مشاهدة</Text></SectionCard>;
+    return <SectionCard key={item.id}><Text tone="ink" strong>{index + 1}. {item.title}</Text><Text tone="muted">{formatNumber(item.views)} مشاهدة</Text></SectionCard>;
   }) : <Notice tone="muted">لا توجد بيانات كافية لترتيب الخدمات بعد.</Notice>}</> : null}</>}</PageShell>;
 }

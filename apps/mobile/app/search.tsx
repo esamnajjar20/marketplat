@@ -416,7 +416,7 @@ export default function SearchScreen() {
 
       {/* شريط البحث */}
       <View style={styles.searchBox}>
-        <Text style={styles.searchIcon}>⌕</Text>
+        <AppIcon name="search" size={18} color={colors.muted} />
         <TextInput
           allowFontScaling
           maxFontSizeMultiplier={1.3}
@@ -436,8 +436,9 @@ export default function SearchScreen() {
             accessibilityLabel="مسح البحث"
             onPress={() => setQuery('')}
             hitSlop={8}
+            style={({ pressed }) => [styles.clearBtn, pressed && styles.pressed]}
           >
-            <Text style={styles.clearIcon}>×</Text>
+            <AppIcon name="close" size={18} color={colors.muted} />
           </Pressable>
         ) : null}
         <Pressable
@@ -843,11 +844,6 @@ const createThemeStyles = (colors: ColorPalette) => StyleSheet.create({
     borderColor: colors.controlBorder,
     ...elevation.xs,
   },
-  searchIcon: {
-    color: colors.muted,
-    fontSize: fontSizes[18],
-    fontWeight: fontWeights.semibold,
-  },
   searchInput: {
     flex: 1,
     minWidth: 0,
@@ -855,11 +851,11 @@ const createThemeStyles = (colors: ColorPalette) => StyleSheet.create({
     fontSize: fontSizes[15],
     paddingVertical: spacing.sm,
   },
-  clearIcon: {
-    color: colors.muted,
-    fontSize: fontSizes[22],
-    lineHeight: 26,
-    paddingHorizontal: spacing.xs,
+  clearBtn: {
+    minWidth: sizes.touchTarget,
+    minHeight: sizes.touchTarget,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   searchBtn: {
     backgroundColor: colors.brand,

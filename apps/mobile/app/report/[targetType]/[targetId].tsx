@@ -5,6 +5,7 @@ import { useRef, useState } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
 import { goBack, pushOnce } from '@/lib/navigation';
 import { useAuthSession } from '@/features/auth/AuthContext';
+import { normalizeReportRouteTarget } from '@/features/account/report-screen-target';
 import { submitReport, type ReportReason } from '@/features/account/social.api';
 import { Notice, PageShell, PrimaryButton, SectionCard } from '@/components/ui';
 import { spacing, radius } from '@/theme/tokens';
@@ -18,7 +19,7 @@ export default function ReportTargetScreen() {
     targetType?: string | string[];
     targetId?: string | string[];
   }>();
-  const targetType = Array.isArray(p.targetType) ? p.targetType[0] : p.targetType;
+  const targetType = normalizeReportRouteTarget(Array.isArray(p.targetType) ? p.targetType[0] : p.targetType);
   const targetId = Array.isArray(p.targetId) ? p.targetId[0] : p.targetId;
   const { accessToken, csrfToken } = useAuthSession();
   const [reason, setReason] = useState<ReportReason | null>(null);
@@ -27,9 +28,7 @@ export default function ReportTargetScreen() {
   const [error, setError] = useState('');
   const [success, setSuccess] = useState(false);
   const sendingRef = useRef(false);
-  const validTarget = Boolean(targetId && targetType && [
-    'ads', 'users', 'stores', 'products', 'services'
-  ].includes(targetType));
+  const validTarget = Boolean(targetId && targetType);
   const send = async () => {
     if (!accessToken) {
       pushOnce('/login');
@@ -52,7 +51,7 @@ export default function ReportTargetScreen() {
     setBusy(true);
     setError('');
     try {
-      await submitReport(targetType as 'ads' | 'users' | 'stores' | 'products' | 'services', targetId, reason, notes, accessToken, csrfToken);
+      await submitReport(targetType, targetId, reason, notes, accessToken, csrfToken);
       setError('');
       setSuccess(true);
     }
@@ -69,8 +68,8 @@ export default function ReportTargetScreen() {
   }}>شكرًا لمساعدتك في الحفاظ على سلامة المنصة. سيراجع الفريق البلاغ وفق إجراءات المنصة.</Text><PrimaryButton label="العودة" onPress={() => goBack()}/></SectionCard> : <><SectionCard><Text tone="ink" strong>الإبلاغ عن {targetLabels[targetType as keyof typeof targetLabels] || 'المحتوى'}</Text><Text style={{
     textAlign: 'right', color: colors.muted, lineHeight: 21
   }}>اختر السبب الأقرب للمشكلة. لا ترسل معلومات شخصية لا حاجة لها.</Text>{reasons.map(value => <Pressable key={value} accessibilityRole="radio" accessibilityState={{ selected: reason === value }} accessibilityLabel={DOMAIN_STATUS_LABELS.reportReason[value]} onPress={() => setReason(value)} style={{
-    paddingVertical: spacing.lg, paddingHorizontal: spacing.lg, marginTop: spacing.md, borderWidth: 1, borderColor: reason === value ? colors.brand : colors.border, borderRadius: radius.button, backgroundColor: reason === value ? colors.surface : 'transparent'
+    minHeight: 48, justifyContent: 'center', paddingVertical: spacing.md, paddingHorizontal: spacing.lg, borderWidth: 1, borderColor: reason === value ? colors.brand : colors.border, borderRadius: radius.button, backgroundColor: reason === value ? colors.brandSoft : colors.surface
   }}><Text style={{
-    textAlign: 'right', color: colors.ink, fontWeight: reason === value ? '700' : '400'
+    textAlign: 'right', color: reason === value ? colors.brandOnSoft : colors.ink, fontWeight: reason === value ? '700' : '400'
   }}>{reason === value ? '● ' : '○ '}{DOMAIN_STATUS_LABELS.reportReason[value]}</Text></Pressable>)}<Field label="تفاصيل إضافية (اختياري)" value={notes} onChangeText={setNotes} multiline maxLength={500} showCharacterCount placeholder="اشرح المشكلة بإيجاز (500 حرف كحد أقصى)" inputStyle={{ minHeight: 124, borderWidth: 1, borderColor: colors.border, borderRadius: radius.button, padding: spacing.lg, textAlign: 'right', color: colors.ink }} /><PrimaryButton label="إرسال البلاغ" onPress={() => void send()} busy={busy}/></SectionCard></>}{error ? <Notice>{error}</Notice> : null}</PageShell>;
 }

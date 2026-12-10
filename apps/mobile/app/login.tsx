@@ -234,7 +234,7 @@ const createThemeStyles = (colors: ColorPalette) => StyleSheet.create({
     justifyContent: 'center',
   },
   pressed: { opacity: ux.pressedOpacity },
-  disabled: { opacity: 0.55 },
+  disabled: { opacity: ux.disabledOpacity },
   back: {
     alignSelf: 'flex-start',
     flexDirection: 'row',

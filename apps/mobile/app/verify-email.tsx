@@ -45,7 +45,7 @@ export default function VerifyEmailScreen() {
       setBusy(false);
     }
   };
-  return <PageShell title="تأكيد البريد الإلكتروني"><Notice tone="muted">يمكنك لصق رمز التحقق الذي وصلك بالبريد. إذا فتحت رابط التحقق من خارج التطبيق، انسخ الرمز إلى الحقل أدناه. وإن فتحته داخل التطبيق فالرمز مُدخل تلقائيًا؛ اضغط «تأكيد البريد».</Notice><Field label="رمز التحقق" value={token} onChangeText={setToken} placeholder="رمز التحقق" autoCapitalize="none" autoCorrect={false} editable={!alreadyVerified}/>{error ? <Notice>{error}</Notice> : null}{message ? <Notice tone="success">{message}</Notice> : null}{alreadyVerified ? null : <PrimaryButton label="تأكيد البريد" onPress={() => void verify()} busy={busy}/>}{accessToken && !alreadyVerified ? <PrimaryButton label="إعادة إرسال رسالة التحقق" variant="secondary" onPress={async () => {
+  return <PageShell title="تأكيد البريد الإلكتروني"><Notice tone="info">يمكنك لصق رمز التحقق الذي وصلك بالبريد. إذا فتحت رابط التحقق من خارج التطبيق، انسخ الرمز إلى الحقل أدناه. وإن فتحته داخل التطبيق فالرمز مُدخل تلقائيًا؛ اضغط «تأكيد البريد».</Notice><Field label="رمز التحقق" value={token} onChangeText={setToken} placeholder="رمز التحقق" autoCapitalize="none" autoCorrect={false} editable={!alreadyVerified}/>{alreadyVerified && !message ? <Notice tone="success">بريدك الإلكتروني مؤكّد. يمكنك المتابعة.</Notice> : null}{error ? <Notice>{error}</Notice> : null}{message ? <Notice tone="success">{message}</Notice> : null}{alreadyVerified ? null : <PrimaryButton label="تأكيد البريد" onPress={() => void verify()} busy={busy}/>}{accessToken && !alreadyVerified ? <PrimaryButton label="إعادة إرسال رسالة التحقق" variant="secondary" onPress={async () => {
     setBusy(true);
     setError('');
     setMessage('');

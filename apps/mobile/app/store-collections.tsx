@@ -1,6 +1,5 @@
 import { useAppTheme } from '@/theme/ThemeProvider';
 import { AppText as Text } from '@/components/ui/AppText';
-import { AccessiblePressable as Pressable } from '@/components/AccessiblePressable';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { confirmAlert } from '@/lib/confirm';
@@ -8,8 +7,9 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useAuthSession } from '@/features/auth/AuthContext';
 import { fetchMyProducts, fetchMyStore, fetchStore, type ProductSummary } from '@/features/commerce/commerce.api';
 import { addProductToCollection, createCollection, deleteCollection, fetchMyCollections, fetchManagedCollectionProducts, removeProductFromCollection, updateCollection, type StoreCollection } from '@/features/commerce/store-management.api';
-import { Field, Notice, Badge, PageShell, PrimaryButton, SectionCard } from '@/components/ui';
-import { fontSizes, spacing, fontWeights, radius } from '@/theme/tokens';
+import { Chip, EmptyState, Field, LoadingState, Notice, Badge, PageShell, PrimaryButton, SectionCard } from '@/components/ui';
+import { IconButton } from '@/components/ui/IconButton';
+import { spacing } from '@/theme/tokens';
 export default function StoreCollectionsScreen() {
   const { colors } = useAppTheme();
   const routeParams = useLocalSearchParams<{ storeId?: string | string[] }>();
@@ -196,7 +196,7 @@ export default function StoreCollectionsScreen() {
       setCollectionLoading('');
     }
   };
-  return <PageShell title="مجموعات منتجات المتجر">{!accessToken ? <><Notice>سجّل الدخول لإدارة مجموعات المتجر.</Notice><PrimaryButton label="تسجيل الدخول" onPress={() => router.push('/login')}/></> : loading ? <Notice tone="muted">جارٍ تحميل المجموعات والمنتجات…</Notice> : <><SectionCard><Text tone="ink" strong size={17}>إنشاء مجموعة</Text><Field label="اسم المجموعة" value={name} onChangeText={setName} maxLength={100} placeholder="مثال: العروض المميزة"/><Field label="وصف اختياري" value={description} onChangeText={setDescription} multiline maxLength={500} placeholder="وصف قصير للمجموعة"/><PrimaryButton label="إنشاء المجموعة" onPress={() => void create()} busy={busyKey === 'create'} disabled={busy}/></SectionCard>{error ? <><Notice>{error}</Notice>{errorRetryable ? <PrimaryButton label="إعادة المحاولة" variant="secondary" onPress={() => void load()}/> : null}</> : null}{productsPage < productsTotalPages ? <PrimaryButton label={loadingMoreProducts ? 'جارٍ تحميل المنتجات…' : 'تحميل المزيد من المنتجات المتاحة للإضافة'} variant="secondary" busy={loadingMoreProducts} onPress={() => void loadMoreProducts()}/> : null}{items.length === 0 ? <Notice tone="muted">لم تنشئ مجموعات بعد.</Notice> : items.map(item => <SectionCard key={item.id}><Text tone="ink" strong size={16}>{item.name}</Text><Text tone="muted">{item.description || 'بدون وصف'}</Text><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs }}><Badge label={`${item._count?.products ?? 0} منتج`} tone="muted" /><Badge label={item.isActive ? 'ظاهرة للزوار' : 'مخفية'} tone={item.isActive ? 'success' : 'muted'} /></View><Field label="تعديل اسم المجموعة" value={editNames[item.id] ?? item.name} onChangeText={v => setEditNames(old => ({
+  return <PageShell title="مجموعات منتجات المتجر">{!accessToken ? <><Notice>سجّل الدخول لإدارة مجموعات المتجر.</Notice><PrimaryButton label="تسجيل الدخول" onPress={() => router.push('/login')}/></> : loading ? <LoadingState message="جارٍ تحميل المجموعات والمنتجات…" /> : <><SectionCard><Text tone="ink" strong size={17}>إنشاء مجموعة</Text><Field label="اسم المجموعة" value={name} onChangeText={setName} maxLength={100} placeholder="مثال: العروض المميزة"/><Field label="وصف اختياري" value={description} onChangeText={setDescription} multiline maxLength={500} placeholder="وصف قصير للمجموعة"/><PrimaryButton label="إنشاء المجموعة" onPress={() => void create()} busy={busyKey === 'create'} disabled={busy}/></SectionCard>{error ? <><Notice>{error}</Notice>{errorRetryable ? <PrimaryButton label="إعادة المحاولة" variant="secondary" onPress={() => void load()}/> : null}</> : null}{productsPage < productsTotalPages ? <PrimaryButton label={loadingMoreProducts ? 'جارٍ تحميل المنتجات…' : 'تحميل المزيد من المنتجات المتاحة للإضافة'} variant="secondary" busy={loadingMoreProducts} onPress={() => void loadMoreProducts()}/> : null}{items.length === 0 ? <EmptyState title="لم تنشئ مجموعات بعد" description="نظّم منتجاتك في مجموعات تظهر للزوار في صفحة متجرك، مثل «العروض المميزة»." /> : items.map(item => <SectionCard key={item.id}><Text tone="ink" strong size={16}>{item.name}</Text><Text tone="muted">{item.description || 'بدون وصف'}</Text><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs }}><Badge label={`${item._count?.products ?? 0} منتج`} tone="muted" /><Badge label={item.isActive ? 'ظاهرة للزوار' : 'مخفية'} tone={item.isActive ? 'success' : 'muted'} /></View><Field label="تعديل اسم المجموعة" value={editNames[item.id] ?? item.name} onChangeText={v => setEditNames(old => ({
     ...old, [item.id]: v
   }))} maxLength={100} placeholder="اسم المجموعة"/><PrimaryButton label="حفظ الاسم" variant="secondary" busy={busyKey === `save:${item.id}`} disabled={busy || (editNames[item.id] ?? item.name).trim().length < 2 || (editNames[item.id] ?? item.name).trim() === item.name} onPress={() => void runItem(`save:${item.id}`, () => updateCollection(item.id, { name: (editNames[item.id] ?? item.name).trim() }, accessToken, csrfToken))}/><View style={{
     flexDirection: 'row', gap: spacing.sm, flexWrap: 'wrap'
@@ -208,17 +208,9 @@ export default function StoreCollectionsScreen() {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm
   }}><Text style={{
     flex: 1, textAlign: 'right', color: colors.ink
-  }}>{p.name}</Text><Pressable accessibilityRole="button" disabled={busy} onPress={() => void runItem(`rm:${item.id}:${p.id}`, () => removeProductFromCollection(item.id, p.id, accessToken, csrfToken), item.id)} style={{
-    padding: spacing.sm, borderRadius: radius.sm, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, opacity: busy ? 0.5 : 1
-  }}><Text style={{
-    color: colors.danger, fontWeight: fontWeights.bold
-  }}>{busyKey === `rm:${item.id}:${p.id}` ? 'جارٍ الإزالة…' : 'إزالة'}</Text></Pressable></View>)}</> : expandedCollections[item.id] ? <Text tone="muted">لا توجد منتجات في هذه المجموعة أو لا يمكن عرضها حاليًا.</Text> : null}{products.length > 0 ? <><Text tone="ink" strong>إضافة منتج إلى هذه المجموعة</Text><View style={{
+  }}>{p.name}</Text><IconButton icon="trash" tone="danger" label={`إزالة ${p.name} من المجموعة`} disabled={busy || busyKey === `rm:${item.id}:${p.id}`} onPress={() => void runItem(`rm:${item.id}:${p.id}`, () => removeProductFromCollection(item.id, p.id, accessToken, csrfToken), item.id)} /></View>)}</> : expandedCollections[item.id] ? <Text tone="muted">لا توجد منتجات في هذه المجموعة أو لا يمكن عرضها حاليًا.</Text> : null}{products.length > 0 ? <><Text tone="ink" strong>إضافة منتج إلى هذه المجموعة</Text><View style={{
     flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm
-  }}>{products.map(p => <Pressable accessibilityRole="button" key={p.id} onPress={() => setSelectedProduct(v => ({
+  }}>{products.map(p => <Chip key={p.id} label={p.name} selected={selectedProduct[item.id] === p.id} onPress={() => setSelectedProduct(v => ({
     ...v, [item.id]: p.id
-  }))} style={{
-    padding: spacing.sm, borderRadius: radius.sm, borderWidth: 1, borderColor: selectedProduct[item.id] === p.id ? colors.brand : colors.border, backgroundColor: selectedProduct[item.id] === p.id ? colors.brandSoft : colors.surface
-  }}><Text style={{
-    color: colors.ink, fontSize: fontSizes[12]
-  }}>{p.name}</Text></Pressable>)}</View><PrimaryButton label="إضافة المنتج المحدد" busy={busyKey === `add:${item.id}`} disabled={busy || !selectedProduct[item.id]} onPress={() => void runItem(`add:${item.id}`, () => addProductToCollection(item.id, selectedProduct[item.id]!, accessToken, csrfToken), expandedCollections[item.id] ? item.id : undefined)}/></> : <Text tone="muted">أضف منتجًا أولًا من صفحة منتجاتي.</Text>}</SectionCard>)}{storeId ? <PrimaryButton label="معاينة صفحة المتجر" variant="secondary" onPress={() => router.push(`/stores/${encodeURIComponent(storeId)}`)}/> : null}</>}</PageShell>;
+  }))} />)}</View><PrimaryButton label="إضافة المنتج المحدد" busy={busyKey === `add:${item.id}`} disabled={busy || !selectedProduct[item.id]} onPress={() => void runItem(`add:${item.id}`, () => addProductToCollection(item.id, selectedProduct[item.id]!, accessToken, csrfToken), expandedCollections[item.id] ? item.id : undefined)}/></> : <Text tone="muted">أضف منتجًا أولًا من صفحة منتجاتي.</Text>}</SectionCard>)}{storeId ? <PrimaryButton label="معاينة صفحة المتجر" variant="secondary" onPress={() => router.push(`/stores/${encodeURIComponent(storeId)}`)}/> : null}</>}</PageShell>;
 }

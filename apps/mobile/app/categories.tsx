@@ -55,8 +55,12 @@ export default function CategoriesScreen() {
   const services = useMemo(() => data?.services ?? [], [data?.services]);
   const hasCategories = ads.length + products.length + services.length > 0;
 
-  const productItems = useMemo(() => products, [products]);
-  const serviceItems = useMemo(() => services, [services]);
+  const gridStyle = { flexDirection: 'row', flexWrap: 'wrap', columnGap: '2.5%', rowGap: spacing.md } as const;
+  const tileStyle = {
+    width: '31.5%', backgroundColor: colors.surface, borderRadius: radius.card,
+    paddingVertical: spacing.md, paddingHorizontal: spacing.xs, alignItems: 'center',
+    gap: spacing.sm, borderWidth: 1, borderColor: colors.border, ...elevation.sm,
+  } as const;
 
   return (
     <PageShell title="تصنيفات السوق">
@@ -72,16 +76,16 @@ export default function CategoriesScreen() {
       {ads.length ? (
         <View style={{ gap: spacing.md }}>
           <SectionHeader title="تصنيفات الإعلانات" subtitle="تصفح الإعلانات حسب القسم والتصنيف الفرعي." actionLabel="عرض الكل" onAction={() => pushOnce('/ads')} />
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: spacing.md }}>
+          <View style={gridStyle}>
             {ads.map((category) => (
               <Pressable
                 key={`ad-${category.id}`}
                 accessibilityRole="button"
                 accessibilityLabel={category.nameAr || category.name}
                 onPress={() => pushOnce({ pathname: '/categories/[id]', params: { id: category.id } })}
-                style={({ pressed }) => [{ width: '31.5%', backgroundColor: colors.surface, borderRadius: radius.card, paddingVertical: spacing.lg, paddingHorizontal: spacing.xs, alignItems: 'center', gap: spacing.sm, ...elevation.sm }, pressed && { opacity: 0.75 }]}
+                style={({ pressed }) => [tileStyle, pressed && { opacity: 0.75 }]}
               >
-                <CategoryIcon slug={category.slug} size={60} />
+                <CategoryIcon slug={category.slug} size={48} />
                 <Text numberOfLines={2} style={{ color: colors.ink, fontSize: fontSizes[13], fontWeight: fontWeights.semibold, textAlign: 'center' }}>{category.nameAr || category.name}</Text>
               </Pressable>
             ))}
@@ -89,19 +93,19 @@ export default function CategoriesScreen() {
         </View>
       ) : null}
 
-      {productItems.length ? (
-        <View style={{ gap: spacing.sm, marginTop: spacing.lg }}>
+      {products.length ? (
+        <View style={{ gap: spacing.md, marginTop: spacing.lg }}>
           <SectionHeader title="تصنيفات المنتجات" subtitle="اكتشف المنتجات المعروضة في المتاجر." actionLabel="عرض الكل" onAction={() => pushOnce('/products')} />
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: spacing.md }}>
-            {productItems.map((category) => (
+          <View style={gridStyle}>
+            {products.map((category) => (
               <Pressable
                 key={`product-${category.id}`}
                 accessibilityRole="button"
                 accessibilityLabel={category.nameAr || category.name}
                 onPress={() => pushOnce({ pathname: '/products', params: { categoryId: category.id } })}
-                style={({ pressed }) => [{ width: '31.5%', backgroundColor: colors.surface, borderRadius: radius.card, paddingVertical: spacing.lg, paddingHorizontal: spacing.xs, alignItems: 'center', gap: spacing.sm, ...elevation.sm }, pressed && { opacity: 0.75 }]}
+                style={({ pressed }) => [tileStyle, pressed && { opacity: 0.75 }]}
               >
-                <CategoryIcon slug={category.slug} size={60} />
+                <CategoryIcon slug={category.slug} size={48} />
                 <Text numberOfLines={2} style={{ color: colors.ink, fontSize: fontSizes[13], fontWeight: fontWeights.semibold, textAlign: 'center' }}>{category.nameAr || category.name}</Text>
               </Pressable>
             ))}
@@ -109,19 +113,19 @@ export default function CategoriesScreen() {
         </View>
       ) : null}
 
-      {serviceItems.length ? (
-        <View style={{ gap: spacing.sm, marginTop: spacing.lg }}>
+      {services.length ? (
+        <View style={{ gap: spacing.md, marginTop: spacing.lg }}>
           <SectionHeader title="تصنيفات الخدمات" subtitle="اعثر على الخدمات ومقدميها حسب التخصص." actionLabel="عرض الكل" onAction={() => pushOnce('/services')} />
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: spacing.md }}>
-            {serviceItems.map((category) => (
+          <View style={gridStyle}>
+            {services.map((category) => (
               <Pressable
                 key={`service-${category.id}`}
                 accessibilityRole="button"
                 accessibilityLabel={category.nameAr || category.name}
                 onPress={() => pushOnce({ pathname: '/services', params: { categoryId: category.id } })}
-                style={({ pressed }) => [{ width: '31.5%', backgroundColor: colors.surface, borderRadius: radius.card, paddingVertical: spacing.lg, paddingHorizontal: spacing.xs, alignItems: 'center', gap: spacing.sm, ...elevation.sm }, pressed && { opacity: 0.75 }]}
+                style={({ pressed }) => [tileStyle, pressed && { opacity: 0.75 }]}
               >
-                <CategoryIcon size={60} />
+                <CategoryIcon size={48} />
                 <Text numberOfLines={2} style={{ color: colors.ink, fontSize: fontSizes[13], fontWeight: fontWeights.semibold, textAlign: 'center' }}>{category.nameAr || category.name}</Text>
               </Pressable>
             ))}

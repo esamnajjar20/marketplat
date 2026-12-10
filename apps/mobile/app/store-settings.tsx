@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
-import { Notice, PageShell, Field, PrimaryButton, SectionCard } from '@/components/ui';
+import { LoadingState, Notice, PageShell, Field, PrimaryButton, SectionCard } from '@/components/ui';
 import { AppText as Text } from '@/components/ui/AppText';
 import { useAuthActions, useAuthSession, useAuthUser } from '@/features/auth/AuthContext';
 import { fetchManagedStoreSettings, updateManagedStoreSettings } from '@/features/commerce/store-management.api';
@@ -72,12 +72,12 @@ export default function ManagedStoreSettingsScreen() {
     <PageShell title="إعدادات المتجر">
       {!accessToken ? <><Notice>سجّل الدخول لإدارة إعدادات المتجر.</Notice><PrimaryButton label="تسجيل الدخول" onPress={() => router.push('/login')} /></> : null}
       {accessToken && !storeId ? <Notice>لم يتم تحديد المتجر. افتح هذه الصفحة من قائمة المتاجر التي تعمل بها.</Notice> : null}
-      {resource.loading ? <Notice tone="muted">جارٍ تحميل الإعدادات…</Notice> : null}
+      {resource.loading ? <LoadingState message="جارٍ تحميل الإعدادات…" /> : null}
       {resource.error ? <Notice>{resource.error}</Notice> : null}
       {resource.data ? (
         <SectionCard>
           <Text tone="ink" strong size={16}>{resource.data.name}</Text>
-          <Notice tone="muted">يمكن للمالك والمدير تعديل البيانات الأساسية. تغيير نوع المتجر وخصائصه الأساسية يظل من صلاحيات المالك.</Notice>
+          <Text tone="muted" size={13}>يمكن للمالك والمدير تعديل البيانات الأساسية. تغيير نوع المتجر وخصائصه الأساسية يظل من صلاحيات المالك.</Text>
           <Field label="اسم المتجر" value={name} onChangeText={setName} maxLength={100} />
           <Field label="الوصف" value={description} onChangeText={setDescription} maxLength={1000} multiline />
           <Field label="المدينة" value={city} onChangeText={setCity} maxLength={100} />

@@ -21,12 +21,7 @@ import { ShareButton } from '@/components/ui/ShareButton';
 import { telUrl, whatsappUrl } from '@/lib/contact-links';
 import { serviceAvailabilityLabel } from '@/features/services/service-availability';
 import { domainLabel } from '@/lib/status-labels';
-function price(value: ServiceListing['price'], type?: string): string {
-    if (type === 'NEGOTIABLE' || value == null)
-        return 'السعر عند التواصل';
-    const n = Number(value);
-    return Number.isFinite(n) ? formatMoney(n) : 'السعر غير متاح';
-}
+import { providerServicePrice } from '@/features/services/provider-screen-price';
 const EMPTY_SERVICES: ServiceListing[] = [];
 const serviceKey = (s: ServiceListing) => s.id;
 /** صف خدمة — memo + onPress ثابت لكل id. */
@@ -35,10 +30,10 @@ const ServiceRow = memo(function ServiceRow({ s }: { s: ServiceListing }) {
     const onPress = useCallback(() => pushOnce({ pathname: '/services/[id]', params: { id: s.id } }), [s.id]);
     return <Pressable accessibilityRole="link" onPress={onPress}><SectionCard><View style={{ flexDirection: 'row', gap: spacing.md }}>
       {s.images?.[0] ? <AppImage uri={s.images[0]} variant="list" style={{ width: 56, height: 56, borderRadius: radius.md }} fallback={<View style={{ width: 56, height: 56, borderRadius: radius.md, backgroundColor: colors.brandSoft, alignItems: 'center', justifyContent: 'center' }}><AppIcon name="service" size={24} color={colors.brandOnSoft} /></View>} /> : <View style={{ width: 56, height: 56, borderRadius: radius.md, backgroundColor: colors.brandSoft, alignItems: 'center', justifyContent: 'center' }}><AppIcon name="service" size={24} color={colors.brandOnSoft} /></View>}
-      <View style={{ flex: 1, gap: spacing.xxs }}>
+      <View style={{ flex: 1, minWidth: 0, gap: spacing.xxs }}>
         <Text tone="ink" strong size={16}>{s.title}</Text>
         <Text tone="muted" numberOfLines={2}>{s.description}</Text>
-        <Text tone="brand" strong>{price(s.price, s.pricingType)}</Text>
+        <Text tone="brand" strong>{providerServicePrice(s.price, s.pricingType, formatMoney)}</Text>
         {s.durationEstimate || s.serviceLocation ? (
           <Text tone="muted" size={12}>
             {s.durationEstimate ? `المدة التقريبية: ${s.durationEstimate}` : ''}
@@ -77,7 +72,7 @@ export default function ServiceProviderDetailScreen() {
     const header = loading ? <Spinner color={colors.brand}/> : error && !provider ? <Notice>{error}</Notice> : provider ? <>
   <SectionCard><View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
     {provider.logoUrl ? <AppImage uri={provider.logoUrl} variant="list" style={{ width: 64, height: 64, borderRadius: radius.md, backgroundColor: colors.border }} fallback={<View style={{ width: 64, height: 64, borderRadius: radius.md, backgroundColor: colors.brandSoft, alignItems: 'center', justifyContent: 'center' }}><AppIcon name="service" size={30} color={colors.brandOnSoft} /></View>} /> : <View style={{ width: 64, height: 64, borderRadius: radius.md, backgroundColor: colors.brandSoft, alignItems: 'center', justifyContent: 'center' }}><AppIcon name="service" size={30} color={colors.brandOnSoft} /></View>}
-    <View style={{ flex: 1, gap: spacing.xs }}>
+    <View style={{ flex: 1, minWidth: 0, gap: spacing.xs }}>
       <Text tone="ink" strong size={20}>{provider.businessName || provider.sellerProfile?.displayName || 'مقدم خدمة'}</Text>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs }}>
         {provider.sellerProfile?.verified ? <Badge label="موثّق" tone="success" /> : undefined}
@@ -87,10 +82,10 @@ export default function ServiceProviderDetailScreen() {
     </View>
   </View><Text style={{
             textAlign: 'right', color: colors.muted, lineHeight: 22
-        }}>{provider.description || 'لا يوجد وصف.'}</Text>{provider._count?.serviceListings != null ? <Text tone="muted" size={12}>عدد الخدمات المنشورة: {provider._count.serviceListings}</Text> : null}<RatingStars score={provider.sellerProfile?.averageRating} count={provider.sellerProfile?.totalRatings}/>{provider.sellerProfile?.id ? <Pressable accessibilityRole="link" onPress={() => pushOnce({
+        }}>{provider.description || 'لا يوجد وصف.'}</Text>{provider._count?.serviceListings != null ? <Text tone="muted" size={12}>عدد الخدمات المنشورة: {provider._count.serviceListings}</Text> : null}<RatingStars score={provider.sellerProfile?.averageRating} count={provider.sellerProfile?.totalRatings}/>{provider.sellerProfile?.id ? <Pressable accessibilityRole="link" style={{ minHeight: 44, justifyContent: 'center' }} onPress={() => pushOnce({
             pathname: '/service-reviews', params: { sellerProfileId: provider.sellerProfile?.id }
         })}><View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs }}><Text tone="brand" strong>قراءة التقييمات وإضافة تقييم</Text><AppIcon name="forward" size={15} color={colors.brand} /></View></Pressable> : null}<Text tone="muted">مناطق الخدمة: {provider.serviceAreaCities?.join('، ') || 'غير محددة'}</Text>{provider.contactPhone ? <><Text tone="ink">رقم التواصل: {provider.contactPhone}</Text><View style={{
-            flexDirection: 'row', gap: spacing.sm
+            flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm
         }}><PrimaryButton label="اتصال" disabled={!phoneValid} variant="secondary" onPress={() => {
             if (phoneValid)
                 void Linking.openURL(telUrl(phone));

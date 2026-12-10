@@ -1,4 +1,5 @@
-import { View } from 'react-native';
+import { useState } from 'react';
+import { StyleSheet, View } from 'react-native';
 import { BrandRefreshControl } from '@/components/ui/BrandRefreshControl';
 
 import { pushOnce } from '@/lib/navigation';
@@ -7,10 +8,13 @@ import {
   Badge,
   EmptyState,
   ErrorState,
+  FilterTabs,
   LoadingState,
+  Notice,
   PageShell,
   PrimaryButton,
   SectionCard,
+  type FilterTabOption,
 } from '@/components/ui';
 import { AppIcon } from '@/components/Icons';
 import { AppImage } from '@/components/AppImage';
@@ -23,6 +27,13 @@ import { useAuthSession, useAuthStatus, useAuthUser } from '@/features/auth/Auth
 import { AppFlashList } from '@/components/ui/AppFlashList';
 import { ListGapMd } from '@/components/ui/ListSeparator';
 import { DOMAIN_STATUS_LABELS, type MarketplaceOrderStatus } from '@marketplat/contracts';
+
+type StatusFilter = MarketplaceOrderStatus | '';
+const ORDER_STATUSES: readonly MarketplaceOrderStatus[] = ['PENDING', 'CONFIRMED', 'PROCESSING', 'SHIPPED', 'DELIVERED', 'CANCELLED'];
+const STATUS_FILTER_OPTIONS: FilterTabOption<StatusFilter>[] = [
+  { key: '', label: 'الكل' },
+  ...ORDER_STATUSES.map((status) => ({ key: status, label: DOMAIN_STATUS_LABELS.order[status] ?? status })),
+];
 
 const STATUS_TONE: Record<MarketplaceOrderStatus, 'brand' | 'danger' | 'success' | 'muted' | 'accent'> = {
   PENDING: 'accent',
@@ -38,13 +49,14 @@ export default function SellerOrdersScreen() {
   const { user } = useAuthUser();
   const { accessToken } = useAuthSession();
   const { isRestoring } = useAuthStatus();
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>('');
   const list = usePaginatedList<MarketplaceOrder>({
-    key: `seller-orders:${user?.id ?? 'guest'}`,
+    key: `seller-orders:${user?.id ?? 'guest'}:${statusFilter || 'ALL'}`,
     pageSize: 20,
     enabled: Boolean(accessToken && user && !isRestoring),
     fetchPage: async (page, signal) => {
       if (!accessToken) throw new Error('سجّل الدخول لعرض طلبات متجرك.');
-      const result = await fetchSellerOrders(accessToken, page, undefined, user?.id, signal);
+      const result = await fetchSellerOrders(accessToken, page, statusFilter || undefined, user?.id, signal);
       return { items: result.items, meta: { page: result.page, totalPages: result.totalPages, total: result.total } };
     },
     getItemKey: (order) => order.id,
@@ -70,7 +82,16 @@ export default function SellerOrdersScreen() {
     body = <ErrorState description={list.error ?? undefined} onAction={() => void list.retry()} />;
   } else {
     body = (
-      <AppFlashList
+      <View style={{ flex: 1 }}>
+        <FilterTabs<StatusFilter>
+          options={STATUS_FILTER_OPTIONS}
+          value={statusFilter}
+          onChange={setStatusFilter}
+          scrollable
+          style={{ marginBottom: spacing.md }}
+        />
+        <View style={{ flex: 1 }}>
+          <AppFlashList
         data={list.items}
         keyExtractor={(order) => order.id}
         showsVerticalScrollIndicator={false}
@@ -82,18 +103,22 @@ export default function SellerOrdersScreen() {
         }
         ListHeaderComponent={
           <>
-            <Text style={{ fontSize: fontSizes[13], color: colors.muted, marginBottom: spacing.lg }}>
+            <Text tone="muted" size={13} style={{ marginBottom: spacing.lg }}>
               الطلبات الواردة للمتجر الذي تملكه.
             </Text>
             {list.error ? (
-              <Text accessibilityRole="alert" style={{ color: colors.danger, marginBottom: spacing.md }}>
-                {list.error}
-              </Text>
+              <View style={{ marginBottom: spacing.md }}>
+                <Notice>{list.error}</Notice>
+              </View>
             ) : null}
           </>
         }
         ListEmptyComponent={
-          <EmptyState title="لا توجد طلبات واردة" description="ستظهر هنا الطلبات الجديدة من المشترين." />
+          statusFilter ? (
+            <EmptyState title="لا توجد طلبات بهذه الحالة" description="جرّب حالة أخرى من الشريط أعلاه." />
+          ) : (
+            <EmptyState title="لا توجد طلبات واردة" description="ستظهر هنا الطلبات الجديدة من المشترين." />
+          )
         }
         ItemSeparatorComponent={ListGapMd}
         renderItem={({ item: order }) => {
@@ -151,7 +176,7 @@ export default function SellerOrdersScreen() {
                   flexDirection: 'row',
                   justifyContent: 'space-between',
                   alignItems: 'center',
-                  borderTopWidth: 1,
+                  borderTopWidth: StyleSheet.hairlineWidth,
                   borderTopColor: colors.border,
                   paddingTop: spacing.sm,
                 }}
@@ -175,7 +200,9 @@ export default function SellerOrdersScreen() {
             <PrimaryButton variant="secondary" label="عرض الطلبات الأقدم" onPress={() => void list.loadMore()} />
           ) : undefined
         }
-      />
+          />
+        </View>
+      </View>
     );
   }
 

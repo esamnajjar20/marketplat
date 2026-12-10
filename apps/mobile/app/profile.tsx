@@ -3,12 +3,11 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { useAppTheme } from '@/theme/ThemeProvider';
-import { AppText as Text } from '@/components/ui/AppText';
 import { pushOnce } from '@/lib/navigation';
 import { useAuthActions, useAuthSession, useAuthUser } from '@/features/auth/AuthContext';
 import { fetchMyProfile, updateMyProfile, resendVerification, uploadMyAvatar, type AccountProfile } from '@/features/account/account.api';
-import { Avatar, ErrorState, Field, Notice, PageShell, PrimaryButton, SectionCard } from '@/components/ui';
-import { fontSizes, spacing, fontWeights } from '@/theme/tokens';
+import { Avatar, ErrorState, Field, LoadingState, Notice, PageShell, PrimaryButton, SectionCard, SectionHeader } from '@/components/ui';
+import { radius, spacing } from '@/theme/tokens';
 import { normalizePickedImage } from '@/lib/normalize-image-asset';
 import { normalizePhoneInput } from '@/lib/normalize-phone';
 import { useAsyncResource } from '@/hooks/useAsyncResource';
@@ -153,17 +152,17 @@ export default function ProfileScreen() {
       {!accessToken ? (
         <><Notice>سجّل الدخول لإدارة ملفك الشخصي.</Notice><PrimaryButton label="تسجيل الدخول" onPress={() => pushOnce('/login')} /></>
       ) : loading ? (
-        <Notice tone="muted">جارٍ تحميل بيانات الحساب…</Notice>
+        <LoadingState message="جارٍ تحميل بيانات الحساب…" />
       ) : resource.error || !profile ? (
         <ErrorState title="تعذر تحميل الملف الشخصي" description={resource.error || 'لم تصل بيانات الملف الشخصي من الخادم.'} onAction={() => void reload()} actionLabel="إعادة المحاولة" />
       ) : (
         <>
           <SectionCard>
-            <View style={{ alignItems: 'center', gap: spacing.lg, paddingVertical: spacing.lg }}>
+            <View style={{ alignItems: 'center', gap: spacing.md, padding: spacing.lg, backgroundColor: colors.brandSoft, borderRadius: radius.card }}>
               <Avatar uri={profile.avatarUrl} name={name} size="hero" />
-              <PrimaryButton label={avatarBusy ? 'جارٍ رفع الصورة…' : 'تغيير الصورة الشخصية'} variant="secondary" onPress={() => void chooseAvatar()} busy={avatarBusy} />
+              <PrimaryButton label="تغيير الصورة الشخصية" busyPhase="uploading" variant="secondary" onPress={() => void chooseAvatar()} busy={avatarBusy} />
             </View>
-            <Notice tone="muted">{profile.emailVerified ? 'البريد الإلكتروني مؤكد.' : `البريد ${user?.email || ''} غير مؤكد بعد.`}</Notice>
+            <Notice tone={profile.emailVerified ? 'success' : 'warning'}>{profile.emailVerified ? 'البريد الإلكتروني مؤكد.' : `البريد ${user?.email || ''} غير مؤكد بعد.`}</Notice>
             {profile.emailVerified === false ? <PrimaryButton label="إعادة إرسال رسالة التحقق" variant="secondary" busy={resendBusy} onPress={() => void resendEmailVerification()} /> : null}
             <Field label="الاسم" value={name} onChangeText={(value) => { setName(value); if (nameError) { setNameError(''); setActionError(''); } }} editable={!busy} error={nameError} />
             <Field label="رقم الهاتف" value={phone} onChangeText={(value) => { setPhone(value); if (phoneError) setPhoneError(''); }} keyboardType="phone-pad" maxLength={30} editable={!busy} error={phoneError} hint="تُقبل الأرقام العربية والفارسية؛ مثال: +972591234567" />
@@ -175,8 +174,7 @@ export default function ProfileScreen() {
           {message ? <Notice tone="success">{message}</Notice> : null}
           {error && !resource.error ? <Notice>{error}</Notice> : null}
           <SectionCard>
-            <Text style={{ textAlign: 'right', fontSize: fontSizes[17], fontWeight: fontWeights.bold, color: colors.ink, marginBottom: spacing.xs }}>أمان الحساب</Text>
-            <Notice tone="muted">تغيير كلمة المرور وإدارة الجلسات متاحان من صفحة أمان الحساب.</Notice>
+            <SectionHeader title="أمان الحساب" subtitle="تغيير كلمة المرور وإدارة الجلسات" />
             <PrimaryButton label="إدارة كلمة المرور والأمان" variant="secondary" onPress={() => pushOnce('/security')} />
           </SectionCard>
         </>

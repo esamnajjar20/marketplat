@@ -13,7 +13,7 @@ import { useAuthActions, useAuthStatus, useAuthUser } from '@/features/auth/Auth
 import { fetchFollowingFeed, type FollowingFeedItem } from '@/features/account/social.api';
 import { AppHeader, EmptyState, ErrorState, LoadingState, PrimaryButton } from '@/components/ui';
 import { ScreenFrame } from '@/components/ui/ScreenFrame';
-import { fontSizes, radius, spacing, fontWeights } from '@/theme/tokens';
+import { radius, spacing, fontWeights, ux } from '@/theme/tokens';
 import { usePaginatedList } from '@/hooks/usePaginatedList';
 import { toAppHref } from '@/lib/typed-navigation';
 import { AppFlashList } from '@/components/ui/AppFlashList';
@@ -71,7 +71,10 @@ export default function FollowingFeedScreen() {
               accessibilityRole="button"
               accessibilityLabel={`فتح ${item.type === 'AD' ? 'الإعلان' : item.type === 'PRODUCT' ? 'المنتج' : 'الخدمة'}: ${item.title}`}
               onPress={() => pushOnce(toAppHref(target(item)))}
-              style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: spacing.md, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface }}
+              style={({ pressed }) => [
+                { flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: spacing.md, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface },
+                pressed && { opacity: ux.pressedOpacity },
+              ]}
             >
               {item.images?.[0] ? (
                 <AppImage variant="list" uri={item.images[0]} style={{ width: 76, height: 76, borderRadius: radius.md, backgroundColor: colors.border }} />
@@ -82,11 +85,11 @@ export default function FollowingFeedScreen() {
               )}
               <View style={{ flex: 1, gap: spacing.xs, alignItems: 'flex-start' }}>
                 <Text numberOfLines={2} tone="ink" strong>{item.title}</Text>
-                <Text style={{ color: colors.brand, fontWeight: fontWeights.bold }}>{price(item.price)}</Text>
-                <Text style={{ color: colors.muted, fontSize: fontSizes[12] }}>{item.type === 'AD' ? 'إعلان' : item.type === 'PRODUCT' ? 'منتج' : 'خدمة'}{item.city ? ` · ${item.city}` : ''}</Text>
-                {item.createdAt ? <Text style={{ color: colors.muted, fontSize: fontSizes[12] }}>{formatRelativeTime(item.createdAt)}</Text> : null}
+                <Text tone="brand" strong>{price(item.price)}</Text>
+                <Text tone="muted" size={12}>{item.type === 'AD' ? 'إعلان' : item.type === 'PRODUCT' ? 'منتج' : 'خدمة'}{item.city ? ` · ${item.city}` : ''}</Text>
+                {item.createdAt ? <Text tone="muted" size={12}>{formatRelativeTime(item.createdAt)}</Text> : null}
               </View>
-              <AppIcon name="forward" size={20} color={colors.brand} />
+              <AppIcon name="forward" size={20} color={colors.mutedSoft} />
             </Pressable>
           )}
           ListFooterComponent={

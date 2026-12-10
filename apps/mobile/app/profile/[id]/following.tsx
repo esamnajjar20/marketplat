@@ -1,6 +1,6 @@
 import { useAppTheme } from '@/theme/ThemeProvider';
 import { AppText as Text } from '@/components/ui/AppText';
-import { AccessiblePressable as Pressable } from '@/components/AccessiblePressable';
+import { AppIcon } from '@/components/Icons';
 import { View } from 'react-native';
 import { BrandRefreshControl } from '@/components/ui/BrandRefreshControl';
 import { Avatar, ListEmpty, ListStaleError, PaginatedFooter, Notice, PageShell, SectionCard } from '@/components/ui';
@@ -53,18 +53,16 @@ export default function FollowingScreen() {
         renderItem={({ item }) => {
           const person = item.target!;
           return (
-            <Pressable accessibilityRole="button" accessibilityLabel={`عرض الملف الشخصي لـ ${person.name || 'مستخدم'}`} onPress={() => pushOnce({ pathname: '/profile/[id]', params: { id: person.id } })}>
-              <SectionCard>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.lg, minHeight: 56 }}>
-                  <Avatar uri={person.avatarUrl} name={person.name} size="md" />
-                  <View style={{ flex: 1 }}>
-                    <Text tone="ink" strong size={15}>{person.name || 'مستخدم'}</Text>
-                    {person.city ? <Text tone="muted">{person.city}</Text> : null}
-                  </View>
-                  <Text style={{ color: colors.brand }}>عرض ←</Text>
+            <SectionCard accessibilityLabel={`عرض الملف الشخصي لـ ${person.name || 'مستخدم'}`} onPress={() => pushOnce({ pathname: '/profile/[id]', params: { id: person.id } })}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 56 }}>
+                <Avatar uri={person.avatarUrl} name={person.name} size="md" />
+                <View style={{ flex: 1 }}>
+                  <Text tone="ink" strong size={16}>{person.name || 'مستخدم'}</Text>
+                  {person.city ? <Text tone="muted" size={13}>{person.city}</Text> : null}
                 </View>
-              </SectionCard>
-            </Pressable>
+                <View importantForAccessibility="no-hide-descendants"><AppIcon name="forward" size={20} color={colors.brand} /></View>
+              </View>
+            </SectionCard>
           );
         }}
         ItemSeparatorComponent={ListGapMd}

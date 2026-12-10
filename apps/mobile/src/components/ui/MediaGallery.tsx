@@ -6,9 +6,11 @@ import { FlatList, Modal, ScrollView, StyleSheet, View, useWindowDimensions } fr
 import { fontSizes, radius, spacing, type ColorPalette, fontWeights } from '@/theme/tokens';
 import { useAppTheme } from '@/theme/ThemeProvider';
 /** Compact RTL gallery with an accessible image counter and native fullscreen viewer. */
-export function MediaGallery({ images, title }: {
+export function MediaGallery({ images, title, showCounter = true }: {
     images?: string[] | null;
     title: string;
+    /** عدّاد «1 / ن» فوق الصورة الرئيسية — اختياري، الافتراضي يحافظ على السلوك السابق. */
+    showCounter?: boolean;
 }) {
     const { width: WINDOW_WIDTH } = useWindowDimensions();
     const { colors } = useAppTheme();
@@ -29,7 +31,7 @@ export function MediaGallery({ images, title }: {
     <Pressable accessibilityRole="button" accessibilityLabel={`عرض صور ${title} بملء الشاشة`} onPress={() => setFullscreen(true)}>
       <AppImage uri={validImages[currentIndex]} style={styles.hero} resizeMode="cover" onError={() => markFailed(validImages[currentIndex])} accessibilityLabel={`${title} — الصورة ${currentIndex + 1}`}/>
     </Pressable>
-    {validImages.length > 1 ? <View style={styles.counter}><Text style={styles.counterText}>{currentIndex + 1} / {validImages.length}</Text></View> : null}
+    {showCounter && validImages.length > 1 ? <View style={styles.counter}><Text style={styles.counterText}>{currentIndex + 1} / {validImages.length}</Text></View> : null}
     {validImages.length > 1 ? <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.thumbs}>
       {validImages.map((uri, i) => <Pressable key={`${uri}-${i}`} accessibilityRole="button" accessibilityLabel={`الصورة ${i + 1}`} accessibilityState={{ selected: i === currentIndex }} onPress={() => setIndex(i)} style={[styles.thumbWrap, i === currentIndex && styles.thumbActive]}><AppImage uri={uri} variant="list" style={styles.thumb} resizeMode="cover" onError={() => markFailed(uri)}/></Pressable>)}
     </ScrollView> : null}

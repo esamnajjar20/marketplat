@@ -1,4 +1,3 @@
-import { useAppTheme } from '@/theme/ThemeProvider';
 import { showToast } from '@/lib/toast';
 import { AppText as Text } from '@/components/ui/AppText';
 import { useState } from 'react';
@@ -14,7 +13,6 @@ import { spacing } from '@/theme/tokens';
 import { Field } from '@/components/ui/Field';
 
 export default function DeleteAccountScreen() {
-  const { colors } = useAppTheme();
 
   const { user } = useAuthUser();
   const { accessToken, csrfToken } = useAuthSession();
@@ -93,7 +91,7 @@ export default function DeleteAccountScreen() {
     <Notice tone="warning">الحذف يعطّل حسابك ويخفي الإعلانات النشطة وفق سياسة الخادم. اقرأ سياسة الخصوصية قبل المتابعة.</Notice>
     <SectionCard>
       <Text tone="ink" strong size={17}>إعادة توثيق الحساب</Text>
-      <Text style={{ textAlign: 'right', color: colors.muted, lineHeight: 22 }}>الحساب: {user?.email || 'مستخدم مسجل'}</Text>
+      <Text tone="muted" style={{ lineHeight: 22 }}>الحساب: {user?.email || 'مستخدم مسجل'}</Text>
       <Field label="كلمة المرور الحالية (للحسابات المحلية)" value={password} onChangeText={setPassword} secureTextEntry autoCapitalize="none" autoCorrect={false} editable={!busy && !googleBusy} placeholder="أدخل كلمة المرور الحالية" />
       <Field label="اكتب «حذف» للمتابعة" value={confirmation} onChangeText={setConfirmation} editable={!busy && !googleBusy} placeholder="حذف" />
       <View style={{ gap: spacing.sm }}>

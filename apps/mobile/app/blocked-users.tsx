@@ -2,9 +2,9 @@ import { useAppTheme } from '@/theme/ThemeProvider';
 import { AppText as Text } from '@/components/ui/AppText';
 
 import { useCallback, useState } from 'react';
-import { View } from 'react-native';
+import { useWindowDimensions, View } from 'react-native';
 import { BrandRefreshControl } from '@/components/ui/BrandRefreshControl';
-import { Avatar, Spinner, Notice, PageShell, PrimaryButton, SectionCard, SkeletonList } from '@/components/ui';
+import { Avatar, EmptyState, Spinner, Notice, PageShell, PrimaryButton, SectionCard, SkeletonList } from '@/components/ui';
 import { confirmAlert } from '@/lib/confirm';
 
 import { pushOnce } from '@/lib/navigation';
@@ -21,6 +21,8 @@ const PAGE_SIZE = 50;
 
 export default function BlockedUsersScreen() {
   const { colors } = useAppTheme();
+  const { width, fontScale } = useWindowDimensions();
+  const stackAction = width / Math.max(fontScale, 1) < 360;
 
   const { accessToken, csrfToken } = useAuthSession();
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -93,26 +95,28 @@ export default function BlockedUsersScreen() {
             </View>
           }
           ListEmptyComponent={
-            list.loading && !list.error ? <SkeletonList count={3} /> : !list.error ? <Notice tone="muted">لا يوجد مستخدمون محظورون حاليًا.</Notice> : items.length === 0 ? <PrimaryButton label="إعادة المحاولة" variant="secondary" onPress={refreshList} /> : undefined
+            list.loading && !list.error ? <SkeletonList count={3} /> : !list.error ? <EmptyState icon="shield" title="لا يوجد مستخدمون محظورون" description="سيظهر هنا الأشخاص الذين تحظرهم." /> : items.length === 0 ? <PrimaryButton label="إعادة المحاولة" variant="secondary" onPress={refreshList} /> : undefined
           }
           renderItem={({ item }) => {
             const person = item.blocked!;
             return (
               <SectionCard>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 56 }}>
-                  <Avatar uri={person.avatarUrl} name={person.name} size="md" />
-                  <View style={{ flex: 1, alignItems: 'flex-start' }}>
-                    <Text tone="ink" strong>
-                      {person.name || 'مستخدم'}
-                    </Text>
-                    {item.createdAt && Number.isFinite(Date.parse(item.createdAt)) ? (
-                      <Text tone="muted" size={12}>
-                        حُظر {formatRelativeTime(item.createdAt)}
+                <View style={{ flexDirection: stackAction ? 'column' : 'row', alignItems: stackAction ? 'stretch' : 'center', gap: spacing.md, minHeight: 56 }}>
+                  <View style={{ flex: stackAction ? undefined : 1, flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
+                    <Avatar uri={person.avatarUrl} name={person.name} size="md" />
+                    <View style={{ flex: 1, alignItems: 'flex-start' }}>
+                      <Text tone="ink" strong>
+                        {person.name || 'مستخدم'}
                       </Text>
-                    ) : null}
+                      {item.createdAt && Number.isFinite(Date.parse(item.createdAt)) ? (
+                        <Text tone="muted" size={12}>
+                          حُظر {formatRelativeTime(item.createdAt)}
+                        </Text>
+                      ) : null}
+                    </View>
                   </View>
                   <PrimaryButton
-                    label={busyId === person.id ? '…' : 'إلغاء الحظر'}
+                    label="إلغاء الحظر"
                     variant="secondary"
                     busy={busyId === person.id}
                     onPress={() => unblock(item)}

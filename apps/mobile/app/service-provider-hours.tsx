@@ -1,17 +1,19 @@
 import { useState } from 'react';
 
-import { ErrorState, Notice, PageShell, PrimaryButton } from '@/components/ui';
-import { useAuthActions, useAuthSession, useAuthUser } from '@/features/auth/AuthContext';
+import { EmptyState, ErrorState, LoadingState, Notice, PageShell, PrimaryButton } from '@/components/ui';
+import { useAuthActions, useAuthSession, useAuthStatus, useAuthUser } from '@/features/auth/AuthContext';
 import { WeeklyHoursEditor } from '@/features/hours/WeeklyHoursEditor';
 import { emptyWeeklyHours, normalizeWeeklyHours, validateWeeklyHours, type WeeklyHours } from '@/features/hours/weekly-hours';
 import { fetchMyServiceProvider, updateMyServiceProviderWorkingHours } from '@/features/services/providers.api';
 import { pushOnce } from '@/lib/navigation';
 import { useAsyncResource } from '@/hooks/useAsyncResource';
+import { serviceProviderHoursState } from '@/features/hours/service-provider-hours-state';
 
 export default function ServiceProviderHoursScreen() {
   const { user } = useAuthUser();
   const { accessToken, csrfToken } = useAuthSession();
   const { getAccessToken } = useAuthActions();
+  const { isRestoring } = useAuthStatus();
   const userId = user?.id;
   const [hours, setHours] = useState<WeeklyHours>(emptyWeeklyHours());
   const [busy, setBusy] = useState(false);
@@ -20,26 +22,25 @@ export default function ServiceProviderHoursScreen() {
 
   // دورة الجلب الموحّدة؛ محرّر الساعات يُهيَّأ من ملف مقدم الخدمة المُحمَّل.
   const resource = useAsyncResource<{ hasProfile: boolean }>(
-    async () => {
+    async (signal) => {
       const provider = await fetchMyServiceProvider(getAccessToken() as string);
       if (!provider) return { hasProfile: false };
-      setHours(normalizeWeeklyHours(provider.workingHours));
+      if (!signal?.aborted) setHours(normalizeWeeklyHours(provider.workingHours));
       return { hasProfile: true };
     },
     {
       key: userId ?? '',
-      manual: !userId || !accessToken,
+      manual: !userId || !accessToken || isRestoring,
       tag: 'service-provider-hours',
       mapError: (e) => (e instanceof Error && e.message ? e.message : 'تعذر تحميل ساعات العمل.'),
     },
   );
-  const { loading } = resource;
-  const noProfile = resource.data ? !resource.data.hasProfile : false;
-  const error = actionError || resource.error || '';
+  const state = serviceProviderHoursState({ restoring: isRestoring, signedIn: Boolean(userId && accessToken), loading: resource.loading, profile: resource.data?.hasProfile, error: Boolean(resource.error) });
 
   const save = async () => {
     const token = getAccessToken();
     if (!token) return pushOnce('/login');
+    if (state !== 'editor' || busy) return;
     const invalid = validateWeeklyHours(hours);
     if (invalid) { setActionError(invalid); return; }
     setBusy(true);
@@ -57,17 +58,17 @@ export default function ServiceProviderHoursScreen() {
 
   return (
     <PageShell title="ساعات عمل مقدم الخدمة">
-      {!accessToken ? (
+      {state === 'loading' ? (
+        <LoadingState message="جارٍ تحميل ساعات العمل…" />
+      ) : state === 'sign-in' ? (
         <>
           <Notice>سجّل الدخول لإدارة ساعات العمل.</Notice>
           <PrimaryButton label="تسجيل الدخول" onPress={() => pushOnce('/login')} />
         </>
-      ) : loading ? (
-        <Notice tone="muted">جارٍ تحميل ساعات العمل…</Notice>
-      ) : resource.error && !resource.data ? (
-        <ErrorState title="تعذر تحميل ساعات العمل" description={resource.error} onAction={() => void resource.reload()} />
-      ) : noProfile ? (
-        <Notice>أنشئ ملف مقدم الخدمة أولًا من صفحة «ملف مقدم الخدمة» قبل ضبط ساعات العمل.</Notice>
+      ) : state === 'error' ? (
+        <ErrorState title="تعذر تحميل ساعات العمل" description={resource.error ?? undefined} onAction={() => void resource.reload()} />
+      ) : state === 'no-profile' ? (
+        <EmptyState icon="calendar" title="أنشئ ملف مقدم الخدمة أولًا" description="يمكنك ضبط أوقات الحجوزات بعد إنشاء الملف." actionLabel="فتح ملف مقدم الخدمة" onAction={() => pushOnce('/service-provider-profile')} />
       ) : (
         <>
           <Notice tone="muted">حدد أوقات توفر نشاطك. اترك اليوم مغلقًا إذا لم تكن تستقبل الحجوزات فيه.</Notice>
@@ -75,8 +76,8 @@ export default function ServiceProviderHoursScreen() {
           <PrimaryButton label="حفظ ساعات العمل" onPress={() => void save()} busy={busy} />
         </>
       )}
-      {resource.data && error ? <Notice>{error}</Notice> : null}
-      {message ? <Notice tone="success">{message}</Notice> : null}
+      {state === 'editor' && actionError ? <Notice>{actionError}</Notice> : null}
+      {state === 'editor' && message ? <Notice tone="success">{message}</Notice> : null}
     </PageShell>
   );
 }

@@ -2,7 +2,7 @@ import { useAppTheme } from '@/theme/ThemeProvider';
 import { AppText as Text } from '@/components/ui/AppText';
 import { useState } from 'react';
 import { pushOnce } from '@/lib/navigation';
-import { View } from 'react-native';
+import { useWindowDimensions, View } from 'react-native';
 import { AccessiblePressable as Pressable } from '@/components/AccessiblePressable';
 import { ApiError } from '@/api/client';
 import { useAuthSession, useAuthUser } from '@/features/auth/AuthContext';
@@ -31,6 +31,8 @@ const manageItems: Destination[] = [
 
 export default function AddScreen() {
   const { colors } = useAppTheme();
+  const { width, fontScale } = useWindowDimensions();
+  const tileWidth = width / Math.max(fontScale, 1) >= 360 ? '48.5%' : '100%';
 
   const { user } = useAuthUser();
   const { accessToken } = useAuthSession();
@@ -72,13 +74,13 @@ export default function AddScreen() {
       accessibilityLabel={item.title}
       accessibilityHint={item.description}
       onPress={() => void open(item.path)}
-      style={({ pressed }) => ({ width: '48.5%', backgroundColor: colors.surface, borderRadius: radius.card, padding: spacing.lg, gap: spacing.sm, alignItems: 'flex-start', opacity: pressed ? 0.85 : 1, ...elevation.md })}
+      style={({ pressed }) => ({ width: tileWidth, backgroundColor: pressed ? colors.surfaceSecondary : colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: radius.card, padding: spacing.lg, gap: spacing.sm, alignItems: 'flex-start', ...elevation.sm })}
     >
       <View style={{ width: 44, height: 44, borderRadius: radius.control, backgroundColor: colors.brandSoft, alignItems: 'center', justifyContent: 'center' }}>
-        <AppIcon name={item.icon} size={22} color={colors.brand} />
+        <AppIcon name={item.icon} size={22} color={colors.brandOnSoft} />
       </View>
-      <Text numberOfLines={2} style={{ color: colors.ink, ...typography.bodyStrong }}>{item.title}</Text>
-      <Text numberOfLines={2} style={{ color: colors.muted, ...typography.caption }}>{item.description}</Text>
+      <Text tone="ink" style={typography.bodyStrong}>{item.title}</Text>
+      <Text tone="muted" style={typography.caption}>{item.description}</Text>
     </Pressable>
   );
 
@@ -97,8 +99,8 @@ export default function AddScreen() {
         <View style={{ width: 48, height: 48, borderRadius: 16, backgroundColor: messageOverlays.onBrandMedium, alignItems: 'center', justifyContent: 'center' }}>
           <AppIcon name="megaphone" size={24} color={colors.onBrand} />
         </View>
-        <Text style={{ color: colors.onBrand, ...typography.title }}>إضافة إعلان</Text>
-        <Text style={{ color: colors.onBrand, ...typography.caption }}>انشر إعلانًا جديدًا في السوق وصولًا أسرع للمشترين</Text>
+        <Text tone="onBrand" style={typography.title}>إضافة إعلان</Text>
+        <Text tone="onBrand" style={typography.caption}>انشر إعلانًا جديدًا في السوق وصولًا أسرع للمشترين</Text>
       </Pressable>
       <View style={{ gap: spacing.md }}>
         <SectionHeader title="نشر في السوق" subtitle="محتوى يراه المشترون والزوار" />

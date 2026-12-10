@@ -12,7 +12,7 @@ import { pushOnce } from '@/lib/navigation';
 import { useAuthActions, useAuthSession, useAuthStatus } from '@/features/auth/AuthContext';
 import { fetchMyProducts, type ProductSummary } from '@/features/commerce/commerce.api';
 import { cancelPromotion, createPromotion, fetchMyPromotions, type StorePromotion } from '@/features/commerce/store-management.api';
-import { Field, Notice, Badge, PageShell, PrimaryButton, SectionCard } from '@/components/ui';
+import { EmptyState, Field, Notice, Badge, PageShell, PrimaryButton, SectionCard } from '@/components/ui';
 import { statusLabel } from '@/lib/status-labels';
 import { formatSafeDate } from '@/lib/date-format';
 import { showToast } from '@/lib/toast';
@@ -211,31 +211,31 @@ export default function StorePromotionsScreen() {
       setBusy(false);
     }
   };
-  return <PageShell title="العروض الترويجية">{isRestoring ? <Notice tone="muted">جارٍ استعادة الجلسة…</Notice> : !getAccessToken() ? <><Notice>سجّل الدخول لإدارة عروض متجرك.</Notice><PrimaryButton label="تسجيل الدخول" onPress={() => pushOnce('/login')}/></> : loading ? <Notice tone="muted">جارٍ تحميل العروض والمنتجات…</Notice> : <><SectionCard><Text tone="ink" strong size={17}>إنشاء عرض</Text><Text tone="ink" strong>اختر المنتج</Text><View style={{ gap: spacing.sm }}>{products.map(p => <Pressable accessibilityRole="button" key={p.id} onPress={() => setProductId(p.id)} style={{
-    padding: spacing.md, borderRadius: radius.sm, borderWidth: 1, borderColor: productId === p.id ? colors.brand : colors.border, backgroundColor: productId === p.id ? colors.brandSoft : colors.surface
-  }}><Text tone="ink">{p.name} · {formatMoney(p.price)}</Text></Pressable>)}</View>{productsPage < productsTotalPages ? <PrimaryButton label={loadingMoreProducts ? 'جارٍ تحميل المنتجات…' : 'تحميل المزيد من المنتجات'} variant="secondary" busy={loadingMoreProducts} onPress={() => void loadMoreProducts()}/> : null}<Field label="عنوان العرض" value={title} onChangeText={setTitle} maxLength={200} placeholder="عنوان العرض"/><Field label="الوصف (اختياري)" value={description} onChangeText={setDescription} maxLength={500} multiline placeholder="تفاصيل العرض"/><View style={{
-    flexDirection: 'row', gap: spacing.sm
-  }}>{([['PERCENTAGE', 'خصم نسبة %'], ['FIXED_AMOUNT', 'خصم مبلغ (شيكل)']] as const).map(([v, l]) => <Pressable accessibilityRole="button" key={v} onPress={() => setType(v)} style={{
-    flex: 1, padding: spacing.md, borderRadius: radius.sm, backgroundColor: type === v ? colors.brandSoft : colors.surface, borderWidth: 1, borderColor: type === v ? colors.brand : colors.border
+  return <PageShell title="العروض الترويجية">{isRestoring ? <Notice tone="muted">جارٍ استعادة الجلسة…</Notice> : !getAccessToken() ? <><Notice>سجّل الدخول لإدارة عروض متجرك.</Notice><PrimaryButton label="تسجيل الدخول" onPress={() => pushOnce('/login')}/></> : loading ? <Notice tone="muted">جارٍ تحميل العروض والمنتجات…</Notice> : <><SectionCard><Text tone="ink" strong size={17}>إنشاء عرض</Text><Text tone="ink" strong>اختر المنتج</Text><View style={{ gap: spacing.sm }}>{products.map(p => <Pressable accessibilityRole="radio" accessibilityState={{ selected: productId === p.id }} key={p.id} onPress={() => setProductId(p.id)} style={{
+    minHeight: 44, justifyContent: 'center', padding: spacing.md, borderRadius: radius.sm, borderWidth: 1, borderColor: productId === p.id ? colors.brand : colors.border, backgroundColor: productId === p.id ? colors.brandSoft : colors.surface
+  }}><Text tone="ink" style={productId === p.id ? { color: colors.brandOnSoft } : undefined}>{p.name} · {formatMoney(p.price)}</Text></Pressable>)}</View>{productsPage < productsTotalPages ? <PrimaryButton label={loadingMoreProducts ? 'جارٍ تحميل المنتجات…' : 'تحميل المزيد من المنتجات'} variant="secondary" busy={loadingMoreProducts} onPress={() => void loadMoreProducts()}/> : null}<Field label="عنوان العرض" value={title} onChangeText={setTitle} maxLength={200} placeholder="عنوان العرض"/><Field label="الوصف (اختياري)" value={description} onChangeText={setDescription} maxLength={500} multiline placeholder="تفاصيل العرض"/><View style={{
+    flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm
+  }}>{([['PERCENTAGE', 'خصم نسبة %'], ['FIXED_AMOUNT', 'خصم مبلغ (شيكل)']] as const).map(([v, l]) => <Pressable accessibilityRole="radio" accessibilityState={{ selected: type === v }} key={v} onPress={() => setType(v)} style={{
+    flexGrow: 1, flexBasis: '44%', minWidth: 108, minHeight: 44, justifyContent: 'center', padding: spacing.md, borderRadius: radius.sm, backgroundColor: type === v ? colors.brandSoft : colors.surface, borderWidth: 1, borderColor: type === v ? colors.brand : colors.border
   }}><Text style={{
-    textAlign: 'center', color: colors.ink, fontWeight: fontWeights.bold
+    textAlign: 'center', color: type === v ? colors.brandOnSoft : colors.ink, fontWeight: fontWeights.bold
   }}>{l}</Text></Pressable>)}</View><Field label="قيمة الخصم" value={value} onChangeText={setValue} keyboardType="numeric" placeholder="10"/><Text tone="ink" strong>بداية العرض: {formatSafeDate(startsAt, 'dateTime')}</Text><View style={{
-    flexDirection: 'row', gap: spacing.sm
+    flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm
   }}>{[{
       hours: 0, label: 'بعد دقيقة', minutes: 1
     }, {
       hours: 1, label: 'بعد ساعة', minutes: 0
     }].map(p => <Pressable key={p.label} accessibilityRole="button" onPress={() => setStartsAt(new Date(Date.now() + (p.hours * 3600000) + (p.minutes * 60000)).toISOString())} style={{
-    flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.border, borderRadius: radius.sm, backgroundColor: colors.surface
+    flexGrow: 1, minWidth: 78, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.border, borderRadius: radius.sm, backgroundColor: colors.surface
   }}><Text style={{
     color: colors.brand, fontWeight: fontWeights.bold
   }}>ابدأ {p.label}</Text></Pressable>)}</View><Text tone="ink" strong>نهاية العرض: {formatSafeDate(endsAt, 'dateTime')}</Text><View style={{
-    flexDirection: 'row', gap: spacing.sm
+    flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm
   }}>{datePresets.map(p => <Pressable key={p.days} accessibilityRole="button" onPress={() => setEndsAt(futureDate(p.days))} style={{
-    flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.border, borderRadius: radius.sm, backgroundColor: colors.surface
+    flexGrow: 1, minWidth: 78, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.border, borderRadius: radius.sm, backgroundColor: colors.surface
   }}><Text style={{
     color: colors.brand, fontWeight: fontWeights.bold
-  }}>بعد {p.label}</Text></Pressable>)}</View><Field label="حد الاستخدام (اختياري)" value={maxUses} onChangeText={setMaxUses} keyboardType="numeric" placeholder="اتركه فارغًا دون حد"/><PrimaryButton label="إنشاء العرض" onPress={() => void submit()} busy={busy}/></SectionCard>{staleNotice ? <><Notice tone="warning">{staleNotice}</Notice><PrimaryButton label="تحديث القائمة" variant="secondary" onPress={() => void load()}/></> : null}{error ? <><Notice>{error}</Notice>{errorRetryable ? <PrimaryButton label="إعادة المحاولة" variant="secondary" onPress={() => void load()}/> : null}</> : null}{!loading && !error && items.length === 0 ? <Notice tone="muted">لا توجد عروض ترويجية بعد. أنشئ أول عرض من النموذج أعلاه.</Notice> : null}{items.map(item => <SectionCard key={item.id}><Text tone="ink" strong size={15}>{item.title}</Text><Text tone="muted" size={12}>المنتج: {item.product?.name || 'غير محدد'}</Text><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs }}><Badge label={item.discountType === 'PERCENTAGE' ? `${item.discountValue}% خصم` : `${formatMoney(item.discountValue)} خصم`} tone="brand" /><Badge label={statusLabel(item.status)} tone={promoStatusTone(item.status)} /><Badge label={`الاستخدامات ${item.usageCount}${item.maxUses ? ` / ${item.maxUses}` : ''}`} tone="muted" /></View><Text tone="muted">من {formatSafeDate(item.startsAt, 'dateTime')} إلى {formatSafeDate(item.endsAt, 'dateTime')}</Text>{!['CANCELLED', 'EXPIRED'].includes(item.status) ? <PrimaryButton label="إلغاء العرض" variant="danger" busy={cancellingId === item.id} disabled={Boolean(cancellingId)} onPress={() => confirmAlert('إلغاء العرض', 'هل تريد إلغاء هذا العرض؟', [{
+  }}>بعد {p.label}</Text></Pressable>)}</View><Field label="حد الاستخدام (اختياري)" value={maxUses} onChangeText={setMaxUses} keyboardType="numeric" placeholder="اتركه فارغًا دون حد"/><PrimaryButton label="إنشاء العرض" onPress={() => void submit()} busy={busy}/></SectionCard>{staleNotice ? <><Notice tone="warning">{staleNotice}</Notice><PrimaryButton label="تحديث القائمة" variant="secondary" onPress={() => void load()}/></> : null}{error ? <><Notice>{error}</Notice>{errorRetryable ? <PrimaryButton label="إعادة المحاولة" variant="secondary" onPress={() => void load()}/> : null}</> : null}{!loading && !error && items.length === 0 ? <EmptyState title="لا توجد عروض ترويجية بعد" description="أنشئ أول عرض من النموذج أعلاه." /> : null}{items.map(item => <SectionCard key={item.id}><Text tone="ink" strong size={15}>{item.title}</Text><Text tone="muted" size={12}>المنتج: {item.product?.name || 'غير محدد'}</Text><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs }}><Badge label={item.discountType === 'PERCENTAGE' ? `${item.discountValue}% خصم` : `${formatMoney(item.discountValue)} خصم`} tone="brand" /><Badge label={statusLabel(item.status)} tone={promoStatusTone(item.status)} /><Badge label={`الاستخدامات ${item.usageCount}${item.maxUses ? ` / ${item.maxUses}` : ''}`} tone="muted" /></View><Text tone="muted">من {formatSafeDate(item.startsAt, 'dateTime')} إلى {formatSafeDate(item.endsAt, 'dateTime')}</Text>{!['CANCELLED', 'EXPIRED'].includes(item.status) ? <PrimaryButton label="إلغاء العرض" variant="danger" busy={cancellingId === item.id} disabled={Boolean(cancellingId)} onPress={() => confirmAlert('إلغاء العرض', 'هل تريد إلغاء هذا العرض؟', [{
       text: 'رجوع', style: 'cancel'
     }, {
       text: 'إلغاء العرض', style: 'destructive', onPress: () => { void cancelPromo(item); }

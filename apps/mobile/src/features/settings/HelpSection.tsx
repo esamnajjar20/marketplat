@@ -1,7 +1,8 @@
 import { View } from 'react-native';
 import * as WebBrowser from 'expo-web-browser';
 import { AppIcon } from '@/components/Icons';
-import { ListRow, SectionHeader } from '@/components/ui';
+import { SectionHeader } from '@/components/ui';
+import { SettingsGroup, SettingsRow } from './SettingsGroup';
 import { showToast } from '@/lib/toast';
 import { getConfiguredWebUrl } from '@/lib/web-links';
 import { pushOnce } from '@/lib/navigation';
@@ -24,30 +25,34 @@ function openInfoPage(path: string) {
 /** المساعدة والدعم. */
 export function HelpSection() {
   return (
-    <View style={{ gap: spacing.md }}>
+    <View style={{ gap: spacing.sm }}>
       <SectionHeader title="المساعدة" />
-      <ListRow
-        title="العمليات دون اتصال"
-        description="ما ينتظر المزامنة عند عودة الإنترنت"
-        glyph={<AppIcon name="refresh" size={20} />}
-        onPress={() => pushOnce('/offline-queue')}
-      />
-      <ListRow
-        title="بلاغاتي"
-        description="متابعة البلاغات التي أرسلتها"
-        glyph={<AppIcon name="help" size={20} />}
-        onPress={() => pushOnce('/my-reports')}
-      />
-      <SectionHeader title="معلومات المنصة" />
-      {INFO_PAGES.map((page) => (
-        <ListRow
-          key={page.path}
-          title={page.title}
-          description={page.description}
-          glyph={<AppIcon name={page.glyph} size={20} />}
-          onPress={() => openInfoPage(page.path)}
+      <SettingsGroup>
+        <SettingsRow
+          title="العمليات دون اتصال"
+          description="ما ينتظر المزامنة عند عودة الإنترنت"
+          glyph={<AppIcon name="refresh" size={20} />}
+          onPress={() => pushOnce('/offline-queue')}
         />
-      ))}
+        <SettingsRow
+          title="بلاغاتي"
+          description="متابعة البلاغات التي أرسلتها"
+          glyph={<AppIcon name="help" size={20} />}
+          onPress={() => pushOnce('/my-reports')}
+        />
+      </SettingsGroup>
+      <SectionHeader title="معلومات المنصة" />
+      <SettingsGroup>
+        {INFO_PAGES.map((page) => (
+          <SettingsRow
+            key={page.path}
+            title={page.title}
+            description={page.description}
+            glyph={<AppIcon name={page.glyph} size={20} />}
+            onPress={() => openInfoPage(page.path)}
+          />
+        ))}
+      </SettingsGroup>
     </View>
   );
 }

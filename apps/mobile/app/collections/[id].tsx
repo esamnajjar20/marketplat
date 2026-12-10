@@ -61,18 +61,18 @@ export default function CollectionProductsScreen() {
           !loading && !error ? <Notice tone="muted">لا توجد منتجات متاحة في هذه المجموعة.</Notice> : undefined
         }
         renderItem={({ item }) => (
-          <Pressable accessibilityRole="button" onPress={() => pushOnce({ pathname: '/products/[id]', params: { id: item.id } })}>
+          <Pressable accessibilityRole="button" style={({ pressed }) => ({ opacity: pressed ? 0.88 : 1 })} onPress={() => pushOnce({ pathname: '/products/[id]', params: { id: item.id } })}>
             <SectionCard>
               {item.images?.[0] ? (
                 <AppImage variant="list" uri={item.images[0]} style={{ width: '100%', height: 160, borderRadius: radius.control }} resizeMode="cover" />
               ) : (
-                <View style={{ width: '100%', height: 160, borderRadius: radius.control, backgroundColor: colors.brandSoft, alignItems: 'center', justifyContent: 'center' }}><AppIcon name="product" size={36} color={colors.brandOnSoft} /></View>
+                <View style={{ width: '100%', height: 160, borderRadius: radius.control, backgroundColor: colors.brandSoft, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' }}><AppIcon name="product" size={36} color={colors.brandOnSoft} /></View>
               )}
-              <Text tone="ink" strong size={16}>{item.name}</Text>
-              {item.store?.name ? <Text tone="muted" size={12}>{item.store.name}</Text> : null}
+              <Text tone="ink" strong size={17}>{item.name}</Text>
+              {item.store?.name ? <Text tone="muted" size={13}>{item.store.name}</Text> : null}
               {(() => { const pricing = getProductPricing(item); const rawPrice = pricing.currentPrice ?? item.price; const value = rawPrice == null || (typeof rawPrice === 'string' && rawPrice.trim() === '') ? NaN : Number(rawPrice); return (
                 <>
-                  <Text tone="brand" strong>
+                  <Text tone="brand" strong size={18}>
                     {Number.isFinite(value) ? formatMoney(value) : 'السعر غير متاح'}
                   </Text>
                   {pricing.hasDiscount && pricing.originalPrice != null ? (

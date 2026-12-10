@@ -4,7 +4,7 @@ import { AccessiblePressable as Pressable } from '@/components/AccessiblePressab
 import { memo, useCallback, useState } from 'react';
 import { View } from 'react-native';
 import { BrandRefreshControl } from '@/components/ui/BrandRefreshControl';
-import { Spinner, Field, Notice, Badge, PageShell, PrimaryButton, SectionCard, SkeletonList } from '@/components/ui';
+import { Spinner, Field, Notice, Badge, EmptyState, PageShell, PrimaryButton, SectionCard, SkeletonList } from '@/components/ui';
 import { AppIcon } from '@/components/Icons';
 import { AppImage } from '@/components/AppImage';
 
@@ -25,15 +25,16 @@ const availabilityTone = (status?: string): 'success' | 'accent' | 'muted' => (s
 /** صف مقدم خدمة — memo حتى لا يُعاد رسمه عند تغيّر حالة الشاشة (تحميل/خطأ/فلتر). */
 const ProviderRow = memo(function ProviderRow({ provider: p }: { provider: ProviderSummary }) {
   const { colors } = useAppTheme();
+  const name = p.businessName || p.sellerProfile?.displayName || 'مقدم خدمة';
   const onPress = useCallback(() => pushOnce({ pathname: '/service-providers/[id]', params: { id: p.id } }), [p.id]);
   return (
     <Pressable accessibilityRole="button" onPress={onPress}>
             <SectionCard>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
                 {p.logoUrl ? <AppImage uri={p.logoUrl} variant="list" style={{ width: 56, height: 56, borderRadius: radius.md, backgroundColor: colors.border }} fallback={<View style={{ width: 56, height: 56, borderRadius: radius.md, backgroundColor: colors.brandSoft, alignItems: 'center', justifyContent: 'center' }}><AppIcon name="service" size={26} color={colors.brandOnSoft} /></View>} /> : <View style={{ width: 56, height: 56, borderRadius: radius.md, backgroundColor: colors.brandSoft, alignItems: 'center', justifyContent: 'center' }}><AppIcon name="service" size={26} color={colors.brandOnSoft} /></View>}
-                <View style={{ flex: 1, gap: spacing.xs }}>
+                <View style={{ flex: 1, minWidth: 0, gap: spacing.xs }}>
                   <Text tone="ink" strong size={17}>
-                    {p.businessName || p.sellerProfile?.displayName || 'مقدم خدمة'}
+                    {name}
                   </Text>
                   <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs }}>
                     {p.sellerProfile?.verified ? <Badge label="موثّق" tone="success" /> : undefined}
@@ -42,9 +43,7 @@ const ProviderRow = memo(function ProviderRow({ provider: p }: { provider: Provi
                   </View>
                 </View>
               </View>
-              <Text style={{ textAlign: 'right', color: colors.muted, lineHeight: 21 }} numberOfLines={3}>
-                {p.description || 'لا يوجد وصف.'}
-              </Text>
+              {p.description ? <Text tone="muted" style={{ lineHeight: 21 }} numberOfLines={3}>{p.description}</Text> : null}
               <RatingStars score={p.sellerProfile?.averageRating} count={p.sellerProfile?.totalRatings} />
               <Text tone="muted" size={13}>
                 مناطق الخدمة: {p.serviceAreaCities?.join('، ') || 'غير محددة'}
@@ -98,7 +97,7 @@ export default function ServiceProvidersScreen() {
           </View>
         }
         ListEmptyComponent={
-          loading ? <SkeletonList count={4} /> : !error ? <Notice tone="muted">لا توجد ملفات مقدمي خدمات مطابقة.</Notice> : undefined
+          loading ? <SkeletonList count={4} /> : !error ? <EmptyState icon="service" title={appliedCity ? 'لا يوجد مقدمو خدمة مطابقون' : 'لا يوجد مقدمو خدمات بعد'} description={appliedCity ? 'جرّب اسم مدينة آخر أو امسح الفلتر.' : undefined} /> : undefined
         }
         renderItem={renderItem}
         ItemSeparatorComponent={ListGapMd}
@@ -107,7 +106,8 @@ export default function ServiceProvidersScreen() {
             {(loadMoreError || (error && items.length > 0)) ? <Notice>{loadMoreError ?? error}</Notice> : null}
             {hasNextPage ? (
               <PrimaryButton
-                label={loadingMore ? 'جارٍ تحميل المزيد…' : 'تحميل المزيد'}
+                label="تحميل المزيد"
+                busyPhase="loadingMore"
                 variant="secondary"
                 busy={loadingMore}
                 onPress={onLoadMore}

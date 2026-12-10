@@ -1,6 +1,7 @@
 
 import { AppText as Text } from '@/components/ui/AppText';
-import { AccessiblePressable as Pressable } from '@/components/AccessiblePressable';
+import { AppIcon } from '@/components/Icons';
+import { useAppTheme } from '@/theme/ThemeProvider';
 import { View } from 'react-native';
 import { BrandRefreshControl } from '@/components/ui/BrandRefreshControl';
 import { useLocalSearchParams } from 'expo-router';
@@ -24,6 +25,7 @@ function productsCountLabel(n: number | null | undefined): string {
 }
 
 export default function PublicStoreCollectionsScreen() {
+  const { colors } = useAppTheme();
 
   const p = useLocalSearchParams<{ storeId?: string | string[] }>();
   const storeId = Array.isArray(p.storeId) ? p.storeId[0] : p.storeId;
@@ -48,14 +50,16 @@ export default function PublicStoreCollectionsScreen() {
         }
         ListEmptyComponent={!loading && !error ? <Notice tone="muted">لم ينشر المتجر مجموعات منتجات بعد.</Notice> : undefined}
         renderItem={({ item }) => (
-          <Pressable accessibilityRole="button" onPress={() => pushOnce({ pathname: '/collections/[id]', params: { id: item.id } })}>
-            <SectionCard>
-              {item.imageUrl ? <AppImage variant="list" uri={item.imageUrl} style={{ width: '100%', height: 140, borderRadius: radius.control }} resizeMode="cover" fallback={null} /> : null}
-              <Text tone="ink" strong size={17}>{item.name || 'مجموعة بلا اسم'}</Text>
-              <Text tone="muted">{item.description || 'مجموعة منتجات'} · {productsCountLabel(item._count?.products)}</Text>
-              <Text tone="brand" strong>عرض المنتجات ←</Text>
-            </SectionCard>
-          </Pressable>
+          <SectionCard accessibilityLabel={`عرض منتجات ${item.name || 'المجموعة'}`} onPress={() => pushOnce({ pathname: '/collections/[id]', params: { id: item.id } })}>
+            {item.imageUrl ? <AppImage variant="list" uri={item.imageUrl} style={{ width: '100%', height: 140, borderRadius: radius.control }} resizeMode="cover" /> : null}
+            <Text tone="ink" strong size={17}>{item.name || 'مجموعة بلا اسم'}</Text>
+            {item.description ? <Text tone="muted" size={14}>{item.description}</Text> : null}
+            <Text tone="muted" size={13}>{productsCountLabel(item._count?.products)}</Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs }}>
+              <Text tone="brand" strong size={14}>عرض المنتجات</Text>
+              <View importantForAccessibility="no-hide-descendants"><AppIcon name="forward" size={18} color={colors.brand} /></View>
+            </View>
+          </SectionCard>
         )}
         ItemSeparatorComponent={ListGapMd}
       />

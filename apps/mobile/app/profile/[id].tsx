@@ -354,9 +354,9 @@ export default function PublicProfileScreen() {
           {profile.createdAt ? <Text style={{ color: colors.muted, fontSize: fontSizes[13] }}>انضم في {formatSafeDate(profile.createdAt, 'date', '—')}</Text> : null}
           {profile.bio ? <Text style={{ color: colors.ink, textAlign: 'center', lineHeight: 22 }}>{profile.bio}</Text> : null}
           <Text style={{ color: colors.muted }}>الإعلانات النشطة: {profile._count?.ads ?? ads.length}</Text>
-          <View style={{ flexDirection: 'row', gap: spacing.xl, paddingVertical: spacing.sm }}>
-            <Pressable accessibilityRole="button" onPress={() => pushOnce({ pathname: '/profile/[id]/followers', params: { id: profile.id } })}><Text style={{ color: colors.brand, fontWeight: fontWeights.bold }}>المتابعون {profile.followStats?.followers ?? '—'}</Text></Pressable>
-            <Pressable accessibilityRole="button" onPress={() => pushOnce({ pathname: '/profile/[id]/following', params: { id: profile.id } })}><Text style={{ color: colors.brand, fontWeight: fontWeights.bold }}>يتابع {profile.followStats?.following ?? '—'}</Text></Pressable>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: spacing.sm }}>
+            <Pressable accessibilityRole="button" style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: spacing.md, borderRadius: radius.control, backgroundColor: colors.brandSoft }} onPress={() => pushOnce({ pathname: '/profile/[id]/followers', params: { id: profile.id } })}><Text style={{ color: colors.brandOnSoft, fontWeight: fontWeights.bold }}>المتابعون {profile.followStats?.followers ?? '—'}</Text></Pressable>
+            <Pressable accessibilityRole="button" style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: spacing.md, borderRadius: radius.control, backgroundColor: colors.brandSoft }} onPress={() => pushOnce({ pathname: '/profile/[id]/following', params: { id: profile.id } })}><Text style={{ color: colors.brandOnSoft, fontWeight: fontWeights.bold }}>يتابع {profile.followStats?.following ?? '—'}</Text></Pressable>
           </View>
         </View>
         {!ownProfile ? <>
@@ -370,7 +370,7 @@ export default function PublicProfileScreen() {
       </SectionCard>
       {!ownProfile && interactionError ? <><Notice>{interactionError}</Notice><PrimaryButton label="إعادة التحقق من المتابعة والحظر" variant="secondary" onPress={() => void retryInteractionState()} busy={busy}/></> : null}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs, marginTop: spacing.md, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: radius.md, padding: spacing.xs }}>
-        {[{ key: 'ads' as const, label: 'الإعلانات', show: true }, { key: 'store' as const, label: 'المتجر', show: hasStore }, { key: 'services' as const, label: 'الخدمات', show: hasServices }, { key: 'ratings' as const, label: 'التقييمات', show: hasRatings }].filter((tab) => tab.show).map((tab) => <Pressable key={tab.key} accessibilityRole="tab" accessibilityState={{ selected: activeProfileTab === tab.key }} onPress={() => selectProfileTab(tab.key)} style={{ minHeight: 44, flexGrow: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: spacing.md, borderRadius: radius.sm, backgroundColor: activeProfileTab === tab.key ? colors.brandSoft : 'transparent' }}><Text style={{ fontSize: fontSizes[13], fontWeight: fontWeights.bold, color: activeProfileTab === tab.key ? colors.brand : colors.muted }}>{tab.label}</Text></Pressable>)}
+        {[{ key: 'ads' as const, label: 'الإعلانات', show: true }, { key: 'store' as const, label: 'المتجر', show: hasStore }, { key: 'services' as const, label: 'الخدمات', show: hasServices }, { key: 'ratings' as const, label: 'التقييمات', show: hasRatings }].filter((tab) => tab.show).map((tab) => <Pressable key={tab.key} accessibilityRole="tab" accessibilityState={{ selected: activeProfileTab === tab.key }} onPress={() => selectProfileTab(tab.key)} style={{ minHeight: 44, flexGrow: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: spacing.md, borderRadius: radius.sm, backgroundColor: activeProfileTab === tab.key ? colors.brandSoft : 'transparent' }}><Text style={{ fontSize: fontSizes[13], fontWeight: fontWeights.bold, color: activeProfileTab === tab.key ? colors.brandOnSoft : colors.muted }}>{tab.label}</Text></Pressable>)}
       </View>
       {activeProfileTab === 'ads' ? <Text style={{ textAlign: 'right', fontWeight: fontWeights.bold, fontSize: fontSizes[18], color: colors.ink, marginTop: spacing.md, marginBottom: spacing.md }}>إعلانات المستخدم</Text> : null}
       {activeProfileTab === 'store' && storeDetails ? <SectionCard>
@@ -378,7 +378,7 @@ export default function PublicProfileScreen() {
           {storeDetails.logoUrl ? <AppImage uri={storeDetails.logoUrl} style={{ width: 64, height: 64, borderRadius: 14 }} fallback={<View style={{ width: 64, height: 64, borderRadius: 14, backgroundColor: colors.brandSoft, alignItems: 'center', justifyContent: 'center' }}><AppIcon name="store" size={28} color={colors.brandOnSoft} /></View>}/> : <View style={{ width: 64, height: 64, borderRadius: 14, backgroundColor: colors.brandSoft, alignItems: 'center', justifyContent: 'center' }}><AppIcon name="store" size={28} color={colors.brandOnSoft} /></View>}
           <View style={{ flex: 1, gap: spacing.xs }}><Text tone="ink" strong size={17}>{storeDetails.name}</Text><Text tone="muted">{storeDetails.city || 'متجر على MarketPlat'}</Text></View>
         </View>
-        {storeDetails.description ? <Text>{storeDetails.description}</Text> : null}
+        {storeDetails.description ? <Text tone="ink">{storeDetails.description}</Text> : null}
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs }}><Badge label={`${storeDetails._count?.products ?? 0} منتج`} tone="muted" /><Badge label={`${storeDetails._count?.followers ?? 0} متابع`} tone="muted" /></View>
         <PrimaryButton label="زيارة المتجر" onPress={() => pushOnce({ pathname: '/stores/[id]', params: { id: storeDetails!.id } })}/>
       </SectionCard> : null}
@@ -388,7 +388,7 @@ export default function PublicProfileScreen() {
             {serviceProvider.logoUrl ? <AppImage uri={serviceProvider.logoUrl} style={{ width: 64, height: 64, borderRadius: 32 }} fallback={null}/> : null}
             <View style={{ flex: 1, gap: spacing.xs }}><Text tone="ink" strong size={17}>{serviceProvider.businessName}</Text><Text tone="muted">{serviceAvailabilityLabel(serviceProvider.availabilityStatus)}</Text></View>
           </View>
-          {serviceProvider.description ? <Text>{serviceProvider.description}</Text> : null}
+          {serviceProvider.description ? <Text tone="ink">{serviceProvider.description}</Text> : null}
           {serviceProvider.serviceAreaCities?.length ? <Text tone="muted">مناطق الخدمة: {serviceProvider.serviceAreaCities.join('، ')}</Text> : null}
           <Text tone="muted">{serviceProvider.completedRequestsCount ?? 0} طلب مكتمل</Text>
           <PrimaryButton label="عرض جميع الخدمات" variant="secondary" onPress={() => pushOnce({ pathname: '/service-providers/[id]', params: { id: serviceProvider!.id } })}/>
@@ -396,7 +396,7 @@ export default function PublicProfileScreen() {
         {contentLoading ? <Spinner color={colors.brand}/> : null}
         {contentError ? <Notice>{contentError}</Notice> : null}
         {!profileServices.length && !contentLoading ? <Notice tone="muted">لا توجد خدمات منشورة لهذا المقدم حاليًا.</Notice> : null}
-        {profileServices.map((service) => <Pressable key={service.id} accessibilityRole="button" onPress={() => pushOnce({ pathname: '/services/[id]', params: { id: service.id } })}><SectionCard><Text tone="ink" strong>{service.title}</Text><Text tone="muted" size={12}>{service.category?.nameAr || service.category?.name || 'خدمة'}</Text>{service.description ? <Text numberOfLines={3}>{service.description}</Text> : null}<Text tone="brand" strong>{service.price == null ? 'السعر عند الاتفاق' : formatMoney(service.price)}</Text></SectionCard></Pressable>)}
+        {profileServices.map((service) => <Pressable key={service.id} accessibilityRole="button" onPress={() => pushOnce({ pathname: '/services/[id]', params: { id: service.id } })}><SectionCard><Text tone="ink" strong>{service.title}</Text><Text tone="muted" size={12}>{service.category?.nameAr || service.category?.name || 'خدمة'}</Text>{service.description ? <Text tone="muted" numberOfLines={3}>{service.description}</Text> : null}<Text tone="brand" strong>{service.price == null ? 'السعر عند الاتفاق' : formatMoney(service.price)}</Text></SectionCard></Pressable>)}
         {contentError ? <PrimaryButton label="إعادة المحاولة" variant="secondary" onPress={() => void loadProfileTab('services', true)} busy={contentLoading}/> : null}
       </> : null}
       {activeProfileTab === 'ratings' ? <>
@@ -404,12 +404,12 @@ export default function PublicProfileScreen() {
         {contentError ? <Notice>{contentError}</Notice> : null}
         <Text tone="ink" strong>تقييمات البائع</Text>
         {!sellerRatings.length && !contentLoading ? <Notice tone="muted">لا توجد تقييمات للبائع بعد.</Notice> : null}
-        {sellerRatings.map((rating) => <SectionCard key={`seller-${rating.id}`}><Text tone="ink" strong>{rating.rater?.name || 'مستخدم'}</Text><Text tone="brand">{'★'.repeat(Math.max(0, Math.min(5, rating.score)))}</Text>{rating.comment ? <Text>{rating.comment}</Text> : null}{rating.ad?.title ? <Text tone="muted" size={12}>عن الإعلان: {rating.ad.title}</Text> : null}</SectionCard>)}
+        {sellerRatings.map((rating) => <SectionCard key={`seller-${rating.id}`}><Text tone="ink" strong>{rating.rater?.name || 'مستخدم'}</Text><Text tone="brand">{'★'.repeat(Math.max(0, Math.min(5, rating.score)))}</Text>{rating.comment ? <Text tone="ink">{rating.comment}</Text> : null}{rating.ad?.title ? <Text tone="muted" size={12}>عن الإعلان: {rating.ad.title}</Text> : null}</SectionCard>)}
         {sellerRatingsPage < sellerRatingsPages ? <PrimaryButton label="تحميل تقييمات البائع الإضافية" variant="secondary" onPress={() => void loadMoreSellerRatings()} busy={contentLoading}/> : null}
         {serviceProvider ? <>
           <Text tone="ink" strong>تقييمات الخدمات</Text>
           {!serviceReviews.length && !contentLoading ? <Notice tone="muted">لا توجد تقييمات خدمات بعد.</Notice> : null}
-          {serviceReviews.map((review) => <SectionCard key={`service-${review.id}`}><Text tone="ink" strong>{review.reviewer?.name || review.rater?.name || 'مستخدم'}</Text><Text tone="brand">{'★'.repeat(Math.max(0, Math.min(5, review.score)))}</Text>{review.comment ? <Text>{review.comment}</Text> : null}<Text tone="muted" size={12}>{formatSafeDate(review.createdAt, 'date', '—')}</Text></SectionCard>)}
+          {serviceReviews.map((review) => <SectionCard key={`service-${review.id}`}><Text tone="ink" strong>{review.reviewer?.name || review.rater?.name || 'مستخدم'}</Text><Text tone="brand">{'★'.repeat(Math.max(0, Math.min(5, review.score)))}</Text>{review.comment ? <Text tone="ink">{review.comment}</Text> : null}<Text tone="muted" size={12}>{formatSafeDate(review.createdAt, 'date', '—')}</Text></SectionCard>)}
           {serviceReviewsPage < serviceReviewsPages ? <PrimaryButton label="تحميل تقييمات الخدمات الإضافية" variant="secondary" onPress={() => void loadMoreServiceReviews()} busy={contentLoading}/> : null}
         </> : null}
         {contentError ? <PrimaryButton label="إعادة المحاولة" variant="secondary" onPress={() => void loadProfileTab('ratings', true)} busy={contentLoading}/> : null}

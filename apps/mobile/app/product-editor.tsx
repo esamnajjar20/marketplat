@@ -5,7 +5,7 @@ import { useAppTheme } from '@/theme/ThemeProvider';
 import { AppImage } from '@/components/AppImage';
 import { AppText as Text } from '@/components/ui/AppText';
 import { AccessiblePressable as Pressable } from '@/components/AccessiblePressable';
-import { Chip, ErrorState, Field, LoadingState, Notice, PageShell } from '@/components/ui';
+import { Chip, ErrorState, Field, LoadingState, Notice, PageShell, PrimaryButton } from '@/components/ui';
 import { useCallback, useEffect, useRef, useState, useMemo } from 'react';
 import NetInfo from '@react-native-community/netinfo';
 import { onlineOnlyBlockReason } from '@/lib/offline-support';
@@ -15,7 +15,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { pushOnce } from '@/lib/navigation';
 import { useAuthSession, useAuthUser } from '@/features/auth/AuthContext';
 import { addProductImages, createProduct, fetchMyProduct, fetchProduct, fetchProductCategories, fetchMyStore, fetchStoreTypeFields, removeProductImage, updateProduct, type ProductCategory, type ProductSummary, type StoreTypeFieldSummary } from '@/features/commerce/commerce.api';
-import { fontSizes, radius, spacing, fontWeights, sizes } from '@/theme/tokens';
+import { fontSizes, radius, spacing, fontWeights, sizes, ux } from '@/theme/tokens';
 import { enqueueOfflineCreate } from '@/storage/outbox-manager';
 import { persistSelectedAdImage } from '@/storage/persist-ad-image';
 import type { SelectedAdImage } from '@/features/ads/manage-ads.api';
@@ -327,9 +327,9 @@ export default function ProductEditorScreen() {
         }}/><Pressable accessibilityRole="button" onPress={() => {
             setExistingImages(current => current.filter((_, i) => i !== index));
             setRemovedImages(current => [...current, uri]);
-        }} style={s.removeImage}><Text style={s.removeImageText}>إزالة هذه الصورة عند الحفظ</Text></Pressable></View>)}{selectedImages.map((image, index) => <View key={`${image.uri}-${index}`} style={{ gap: spacing.sm }}><AppImage uri={image.uri} style={{
+        }} style={({ pressed }) => [s.removeImage, pressed && s.pressed]}><Text style={s.removeImageText}>إزالة هذه الصورة عند الحفظ</Text></Pressable></View>)}{selectedImages.map((image, index) => <View key={`${image.uri}-${index}`} style={{ gap: spacing.sm }}><AppImage uri={image.uri} style={{
             width: '100%', height: 170, borderRadius: radius.control
-        }}/><Pressable accessibilityRole="button" onPress={() => setSelectedImages(current => current.filter((_, i) => i !== index))} style={s.removeImage}><Text style={s.removeImageText}>إزالة الصورة الجديدة</Text></Pressable></View>)}<Pressable accessibilityRole="button" disabled={pickingImage || existingImages.length + selectedImages.length >= 10} onPress={() => void (async () => {
+        }}/><Pressable accessibilityRole="button" onPress={() => setSelectedImages(current => current.filter((_, i) => i !== index))} style={({ pressed }) => [s.removeImage, pressed && s.pressed]}><Text style={s.removeImageText}>إزالة الصورة الجديدة</Text></Pressable></View>)}<PrimaryButton onPress={() => void (async () => {
             setPickingImage(true);
             try {
                 const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
@@ -359,25 +359,23 @@ export default function ProductEditorScreen() {
             finally {
                 setPickingImage(false);
             }
-        })()} style={s.primary}><Text style={s.primaryText}>{pickingImage ? 'جارٍ حفظ الصور…' : 'اختيار صور من الهاتف'}</Text></Pressable>
-        <Pressable accessibilityRole="button" disabled={saving} onPress={() => void submit()} style={[s.primary, saving && s.disabled]}><Text style={s.primaryText}>{saving ? 'جاري الحفظ…' : id ? 'حفظ التعديلات' : 'إنشاء المنتج'}</Text></Pressable></>}</View></PageShell>;
+        })()} variant="secondary" label="اختيار صور من الهاتف" busy={pickingImage} disabled={pickingImage || existingImages.length + selectedImages.length >= 10} style={s.pickImages}/>
+        <PrimaryButton label={id ? 'حفظ التعديلات' : 'إنشاء المنتج'} busy={saving} onPress={() => void submit()}/></>}</View></PageShell>;
 }
 const createThemeS = (colors: ColorPalette) => StyleSheet.create({
     content: { gap: spacing.md }, label: {
         fontSize: fontSizes[14], fontWeight: fontWeights.bold, color: colors.ink, textAlign: 'right', marginTop: spacing.sm
-    }, input: {
-        minHeight: 54, paddingHorizontal: spacing.md, paddingVertical: spacing.md, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.controlBorder, borderRadius: radius.md, color: colors.ink, fontSize: fontSizes[15], writingDirection: 'rtl'
-    }, multiline: { minHeight: 120 }, chips: {
+    }, chips: {
         flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm
-    }, primary: {
-        minHeight: 52, backgroundColor: colors.brand, borderRadius: radius.md, paddingHorizontal: spacing.lg, paddingVertical: spacing.md, alignItems: 'center', justifyContent: 'center', marginTop: spacing.md
-    }, primaryText: {
-        color: colors.onBrand, fontWeight: fontWeights.bold
+    }, pickImages: {
+        marginTop: spacing.md
+    }, pressed: {
+        opacity: ux.pressedOpacity
     }, removeImage: {
         minHeight: sizes.touchTarget, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.danger, borderRadius: radius.sm
     }, removeImageText: {
         color: colors.danger, fontWeight: fontWeights.bold
-    }, disabled: { opacity: .6 }, muted: {
+    }, muted: {
         fontSize: fontSizes[13], color: colors.muted, textAlign: 'right'
     }
 });

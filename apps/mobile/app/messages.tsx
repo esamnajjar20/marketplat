@@ -17,6 +17,7 @@ import type { ChatLiveEvent } from '@/features/messaging/chat-live-stream';
 import { AppHeader, Chip, EmptyState, ErrorState, PrimaryButton, SearchBar, SkeletonList } from '@/components/ui';
 import { spacing, typography, insets } from '@/theme/tokens';
 import ConversationListItem from '@/features/messaging/ConversationListItem';
+import { getInboxEmptyCopy } from '@/features/messaging/inbox-empty-copy';
 
 type Filter = 'all' | 'unread' | 'archived';
 type SourceFilter = 'all' | 'users' | 'stores';
@@ -277,7 +278,7 @@ export default function MessagesScreen() {
     <View style={styles.footer}>
       {hasMore ? (
         <PrimaryButton
-          label={loadingMore ? 'جاري التحميل…' : 'تحميل المزيد'}
+          label={loadingMore ? 'جارٍ التحميل…' : loadMoreError ? 'إعادة المحاولة' : 'تحميل المزيد'}
           variant="secondary"
           busy={loadingMore}
           onPress={() => { void loadMore(); }}
@@ -288,10 +289,8 @@ export default function MessagesScreen() {
     </View>
   ), [hasMore, loadMore, loadMoreError, loadingMore, styles.footer, styles.footerStatus, styles.moreError]);
   const listEmpty = useMemo(() => (
-    debouncedSearch.length > 0 && debouncedSearch.length < 3
-      ? <EmptyState title="اكتب ثلاثة أحرف على الأقل" description="يبدأ البحث من ثلاثة أحرف لتقليل الاستعلامات الواسعة." />
-      : <EmptyState title="لا توجد محادثات" description="ابدأ مراسلة بائع من صفحة الإعلان أو المنتج." />
-  ), [debouncedSearch]);
+    <EmptyState icon="messages" {...getInboxEmptyCopy(debouncedSearch, filter, sourceFilter !== 'all')} />
+  ), [debouncedSearch, filter, sourceFilter]);
 
   return (
     <ScreenFrame>

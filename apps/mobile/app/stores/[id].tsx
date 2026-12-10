@@ -374,7 +374,7 @@ export default function StoreDetailScreen() {
     <View style={s.storeCard}>
      {store.logoUrl && !logoFailed ? <AppImage uri={store.logoUrl} style={s.logo} onError={() => setLogoFailed(true)}/> : <View style={s.logoPlaceholder}><AppIcon name="store" size={34} color={colors.brandOnSoft} /></View>}
      <Text style={s.heading}>{store.name}</Text>
-     {store.sellerProfile?.verified || store.isOpen !== null && store.isOpen !== undefined ? <View style={[s.centerBadge, { flexDirection: 'row', gap: spacing.xs }]}>
+     {store.sellerProfile?.verified || store.isOpen !== null && store.isOpen !== undefined ? <View style={[s.centerBadge, { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: spacing.xs }]}>
       {store.sellerProfile?.verified ? <Badge label="متجر موثّق" tone="success" /> : null}
       {store.isOpen === true ? <Badge label="مفتوح الآن" tone="brand" /> : store.isOpen === false ? <Badge label="مغلق الآن" tone="muted" /> : null}
      </View> : null}
@@ -450,7 +450,7 @@ const createThemeS = (colors: ColorPalette) => StyleSheet.create({
   }, centerBadge: {
     alignSelf: 'center'
   }, reportLink: {
-    alignItems: 'center', paddingVertical: spacing.xs
+    alignItems: 'center', justifyContent: 'center', minHeight: 44, paddingVertical: spacing.xs
   }, reportLinkText: {
     fontSize: fontSizes[12], color: colors.muted, textDecorationLine: 'underline'
   }, hero: { gap: 0 }, cover: {
@@ -458,7 +458,7 @@ const createThemeS = (colors: ColorPalette) => StyleSheet.create({
   }, coverFallback: {
     alignItems: 'center', justifyContent: 'center', backgroundColor: colors.brandSoft
   }, coverMark: {
-    fontWeight: fontWeights.bold, letterSpacing: 3, color: colors.brand, opacity: .65
+    fontWeight: fontWeights.bold, letterSpacing: 3, color: colors.brandOnSoft
   }, storeCard: {
     alignItems: 'center', gap: spacing.sm, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderBottomLeftRadius: radius.lg, borderBottomRightRadius: radius.lg, padding: spacing.lg, shadowColor: colors.ink, shadowOpacity: 0.04, shadowRadius: 12, shadowOffset: {
       width: 0, height: 4
@@ -474,9 +474,9 @@ const createThemeS = (colors: ColorPalette) => StyleSheet.create({
   }, location: {
     fontSize: fontSizes[13], color: colors.brand, fontWeight: fontWeights.bold, textAlign: 'center'
   }, stats: {
-    flexDirection: 'row', alignSelf: 'stretch', justifyContent: 'space-around', marginTop: spacing.sm, paddingVertical: spacing.md, borderTopWidth: 1, borderBottomWidth: 1, borderColor: colors.border
+    flexDirection: 'row', flexWrap: 'wrap', alignSelf: 'stretch', justifyContent: 'center', columnGap: spacing.md, rowGap: spacing.sm, marginTop: spacing.sm, paddingVertical: spacing.md, borderTopWidth: 1, borderBottomWidth: 1, borderColor: colors.border
   }, stat: {
-    alignItems: 'center', gap: spacing.xs
+    minWidth: 44, flexGrow: 1, alignItems: 'center', gap: spacing.xs
   }, statValue: {
     fontSize: fontSizes[17], fontWeight: fontWeights.bold, color: colors.ink
   }, statLabel: {
@@ -497,7 +497,7 @@ const createThemeS = (colors: ColorPalette) => StyleSheet.create({
     flexGrow: 1, minWidth: '30%', minHeight: 44, alignItems: 'center', justifyContent: 'center', paddingVertical: spacing.md, borderRadius: radius.sm
   }, activeTab: { backgroundColor: colors.brandSoft }, tabText: {
     fontSize: fontSizes[13], fontWeight: fontWeights.bold, color: colors.muted
-  }, activeTabText: { color: colors.brand }, section: {
+  }, activeTabText: { color: colors.brandOnSoft }, section: {
     flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center'
   }, sectionTitle: {
     fontSize: fontSizes[17], fontWeight: fontWeights.bold, color: colors.ink, textAlign: 'right'
@@ -510,7 +510,7 @@ const createThemeS = (colors: ColorPalette) => StyleSheet.create({
   }, productPlaceholder: {
     width: 76, height: 80, borderRadius: radius.md, backgroundColor: colors.brandSoft, alignItems: 'center', justifyContent: 'center'
   }, productBody: {
-    flex: 1, alignItems: 'flex-start', gap: spacing.xs
+    flex: 1, minWidth: 0, alignItems: 'flex-start', gap: spacing.xs
   }, productTitle: {
     fontSize: fontSizes[15], fontWeight: fontWeights.semibold, color: colors.ink, textAlign: 'right'
   }, price: {
@@ -527,7 +527,7 @@ const createThemeS = (colors: ColorPalette) => StyleSheet.create({
     fontSize: fontSizes[12], color: colors.muted
   }, aboutValue: {
     flex: 1, fontSize: fontSizes[13], fontWeight: fontWeights.bold, color: colors.ink, textAlign: 'left'
-  }, hoursSection: { gap: spacing.sm, borderTopWidth: 1, borderTopColor: colors.border, paddingTop: spacing.md }, paymentChips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs }, paymentChip: { borderWidth: 1, borderColor: colors.border, backgroundColor: colors.brandSoft, borderRadius: radius.pill, paddingHorizontal: spacing.md, paddingVertical: spacing.sm }, paymentChipText: { color: colors.brand, fontSize: fontSizes[12], fontWeight: fontWeights.bold }, reviewCard: {
+  }, hoursSection: { gap: spacing.sm, borderTopWidth: 1, borderTopColor: colors.border, paddingTop: spacing.md }, paymentChips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs }, paymentChip: { borderWidth: 1, borderColor: colors.border, backgroundColor: colors.brandSoft, borderRadius: radius.pill, paddingHorizontal: spacing.md, paddingVertical: spacing.sm }, paymentChipText: { color: colors.brandOnSoft, fontSize: fontSizes[12], fontWeight: fontWeights.bold }, reviewCard: {
     gap: spacing.sm, padding: spacing.md, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: radius.md
   }, reviewHeader: {
     flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center'
@@ -540,7 +540,7 @@ const createThemeS = (colors: ColorPalette) => StyleSheet.create({
   }, reviewForm: {
     gap: spacing.md, padding: spacing.lg, borderWidth: 1, borderColor: colors.border, borderRadius: radius.card, backgroundColor: colors.surface
   }, ratingChoices: {
-    flexDirection: 'row', justifyContent: 'center', gap: spacing.md
+    flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: spacing.sm
   }, ratingStar: {
     fontSize: fontSizes[32], color: colors.muted
   }, ratingSelected: { color: colors.accent }, commentInput: {

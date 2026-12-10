@@ -1,3 +1,4 @@
+import React from 'react';
 import { vi } from 'vitest';
 
 // 1. React Native's package entrypoint contains Flow-only `import typeof` syntax.
@@ -144,3 +145,9 @@ vi.mock('expo-crypto', () => {
     CryptoEncoding: { HEX: 'hex', BASE64: 'base64' },
   };
 });
+
+// 6. Mock expo-blur (native view manager غير متوفر في بيئة الاختبار)
+vi.mock('expo-blur', () => ({
+  BlurView: ({ children }: { children?: React.ReactNode }) =>
+    React.createElement(React.Fragment, null, children),
+}));
