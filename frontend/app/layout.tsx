@@ -138,12 +138,12 @@ export const viewport: Viewport = {
   // Next.js emit both light/dark <meta name="theme-color"> tags with
   // their own media queries, so the chrome always matches whichever
   // .dark or :root --primary is actually active. Hex values computed
-  // directly from the same HSL tokens in globals.css (light: 148.7
-  // 32.9% 27.5%, dark: 148 38% 52%) — keep these two in sync if the
-  // palette ever changes.
+  // directly from the same HSL tokens in globals.css (light: 145
+  // 38% 36%, dark: 145 42% 58%) — keep these two in sync if the
+  // palette ever changes. Guarded by __tests__/ui-ux/themeColorSync.test.ts.
   themeColor: [
-    { media: '(prefers-color-scheme: light)', color: '#2F5D45' },
-    { media: '(prefers-color-scheme: dark)',  color: '#56B381' },
+    { media: '(prefers-color-scheme: light)', color: '#397F56' },
+    { media: '(prefers-color-scheme: dark)',  color: '#67C18C' },
   ],
 };
 
