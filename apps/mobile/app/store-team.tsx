@@ -5,10 +5,10 @@ import { View } from 'react-native';
 import { confirmAlert } from '@/lib/confirm';
 import { useLocalSearchParams } from 'expo-router';
 import { pushOnce } from '@/lib/navigation';
-import { useAuthSession, useAuthUser } from '@/features/auth/AuthContext';
+import { useAuthSession, useAuthStatus, useAuthUser } from '@/features/auth/AuthContext';
 import { fetchMyStore } from '@/features/commerce/commerce.api';
 import { fetchMyActiveStoreMemberships, fetchStoreMembers, inviteStoreMember, removeStoreMember, updateStoreMemberRole, type StoreMember } from '@/features/commerce/store-management.api';
-import { Chip, ErrorState, Field, Notice, Badge, PageShell, PrimaryButton, SectionCard } from '@/components/ui';
+import { Chip, EmptyState, ErrorState, Field, LoadingState, Notice, Badge, PageShell, PrimaryButton, SectionCard } from '@/components/ui';
 import { AppIcon } from '@/components/Icons';
 import { AppImage } from '@/components/AppImage';
 import { spacing, radius } from '@/theme/tokens';
@@ -19,18 +19,28 @@ import { DOMAIN_STATUS_LABELS, STORE_MEMBER_ROLES } from '@marketplat/contracts'
 const roles = STORE_MEMBER_ROLES.map((value) => [value, DOMAIN_STATUS_LABELS.storeMemberRole[value]] as const);
 
 import { useAsyncResource } from '@/hooks/useAsyncResource';
+import { storeTeamScreenState } from '@/features/commerce/store-team-screen-state';
 
 type TeamData = { storeId: string; storeName: string; myRole: StoreMember['role'] | 'OWNER' | ''; items: StoreMember[]; total: number; totalPages: number };
 const EMPTY_MEMBERS: StoreMember[] = [];
 const memberStatusTone = (status: string): 'success' | 'muted' | 'accent' => (status === 'ACTIVE' ? 'success' : status === 'REMOVED' ? 'muted' : 'accent');
 
 export default function StoreTeamScreen() {
-  const { colors } = useAppTheme();
-
   const { user } = useAuthUser();
-  const { accessToken, csrfToken } = useAuthSession();
+  const { accessToken } = useAuthSession();
+  const { isRestoring } = useAuthStatus();
   const routeParams = useLocalSearchParams<{ storeId?: string | string[] }>();
   const requestedStoreId = Array.isArray(routeParams.storeId) ? routeParams.storeId[0] : routeParams.storeId;
+  const { state, key } = storeTeamScreenState(user?.id, Boolean(accessToken), isRestoring, requestedStoreId);
+  if (state === 'loading') return <PageShell title="فريق المتجر"><LoadingState message="جارٍ استعادة الجلسة…" /></PageShell>;
+  if (state === 'sign-in') return <PageShell title="فريق المتجر"><Notice>سجّل الدخول لعرض فريق المتجر.</Notice><PrimaryButton label="تسجيل الدخول" onPress={() => pushOnce('/login')} /></PageShell>;
+  return <StoreTeam key={key} requestedStoreId={requestedStoreId} />;
+}
+
+function StoreTeam({ requestedStoreId }: { requestedStoreId?: string }) {
+  const { colors } = useAppTheme();
+  const { user } = useAuthUser();
+  const { accessToken, csrfToken } = useAuthSession();
   const [email, setEmail] = useState('');
   const [role, setRole] = useState<StoreMember['role']>('STAFF');
   const [busy, setBusy] = useState(false);
@@ -72,7 +82,6 @@ export default function StoreTeamScreen() {
       return { storeId: selectedStoreId, storeName: selectedStoreName, myRole: selectedRole, items: membersPage.items, total: membersPage.total, totalPages: membersPage.totalPages };
     },
     {
-      key: `${accessToken ? 1 : 0}|${requestedStoreId ?? ''}`,
       manual: !accessToken,
       tag: 'store-team',
       mapError: (e) => (e instanceof Error && e.message ? e.message : 'تعذر تحميل فريق المتجر.'),
@@ -184,8 +193,7 @@ export default function StoreTeamScreen() {
   };
 
   return <PageShell title="فريق المتجر">
-    {!accessToken ? <><Notice>سجّل الدخول لعرض فريق المتجر.</Notice><PrimaryButton label="تسجيل الدخول" onPress={() => pushOnce('/login')} /></> : null}
-    {accessToken && loading ? <Notice tone="muted">جارٍ تحميل أعضاء الفريق…</Notice> : null}
+    {accessToken && loading ? <LoadingState message="جارٍ تحميل أعضاء الفريق…" /> : null}
     {accessToken && !loading && !storeId && !resource.error ? <SectionCard><Notice tone="muted">لا يوجد متجر تملكه أو عضوية متجر نشطة مرتبطة بحسابك.</Notice><PrimaryButton label="المتاجر التي أعمل بها" variant="secondary" onPress={() => pushOnce('/my-stores')} /><PrimaryButton label="إنشاء متجر" onPress={() => pushOnce('/my-store')} /></SectionCard> : null}
     {accessToken && !loading && resource.error && !data ? <ErrorState title="تعذر تحميل فريق المتجر" description={resource.error} onAction={() => void reload()} /> : null}
     {accessToken && !loading && storeId ? <>
@@ -201,13 +209,13 @@ export default function StoreTeamScreen() {
           <PrimaryButton label="الدعوات الواردة إليّ" variant="secondary" disabled={busy} onPress={() => pushOnce('/store-invites')} />
         </> : <Notice tone="muted">يمكنك الاطلاع على أعضاء الفريق. تعديل الصلاحيات أو دعوة أعضاء متاح لمالك المتجر والمدير فقط.</Notice>}
       </SectionCard>
-      {items.length === 0 ? <Notice tone="muted">لا يوجد أعضاء آخرون في الفريق حاليًا.</Notice> : items.map((member) => <SectionCard key={member.id}>
+      {items.length === 0 ? <EmptyState icon="user" title="لا يوجد أعضاء آخرون حاليًا" description={canManage ? 'يمكنك دعوة عضو من النموذج أعلاه.' : undefined} /> : items.map((member) => <SectionCard key={member.id}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
           {member.user?.avatarUrl ? <AppImage uri={member.user.avatarUrl} variant="list" style={{ width: 44, height: 44, borderRadius: radius.pill, backgroundColor: colors.border }} fallback={<View style={{ width: 44, height: 44, borderRadius: radius.pill, backgroundColor: colors.brandSoft, alignItems: 'center', justifyContent: 'center' }}><AppIcon name="user" size={22} color={colors.brandOnSoft} /></View>} /> : <View style={{ width: 44, height: 44, borderRadius: radius.pill, backgroundColor: colors.brandSoft, alignItems: 'center', justifyContent: 'center' }}><AppIcon name="user" size={22} color={colors.brandOnSoft} /></View>}
           <View style={{ flex: 1, gap: spacing.xs }}>
             <Text tone="ink" strong size={15}>{member.user?.name || member.user?.email || 'عضو فريق'}</Text>
             <Text tone="muted" size={12}>{member.user?.email || '—'}</Text>
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs }}><Badge label={roleLabel(member.role)} tone="brand" /><Badge label={domainLabel('storeMember', member.status, 'مزال')} tone={memberStatusTone(member.status)} /></View>{member.status === 'PENDING' && member.invitedAt ? <Text tone="muted" size={12}>دُعي {formatRelativeTime(member.invitedAt)}</Text> : member.status === 'ACTIVE' && member.acceptedAt ? <Text tone="muted" size={12}>انضم {formatRelativeTime(member.acceptedAt)}</Text> : null}
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs }}><Badge label={roleLabel(member.role)} tone="brand" /><Badge label={domainLabel('storeMember', member.status, 'حالة غير معروفة')} tone={memberStatusTone(member.status)} /></View>{member.status === 'PENDING' && member.invitedAt ? <Text tone="muted" size={12}>دُعي {formatRelativeTime(member.invitedAt)}</Text> : member.status === 'ACTIVE' && member.acceptedAt ? <Text tone="muted" size={12}>انضم {formatRelativeTime(member.acceptedAt)}</Text> : null}
           </View>
         </View>
         {canManage && member.status !== 'REMOVED' && member.user?.id !== user?.id ? <>
