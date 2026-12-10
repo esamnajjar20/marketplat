@@ -11,7 +11,7 @@ import { AccessiblePressable as Pressable } from '@/components/AccessiblePressab
 import { useCallback, useRef, useState, useMemo } from 'react';
 import { useFocusEffect } from 'expo-router';
 import { pushOnce } from '@/lib/navigation';
-import { FlatList, ScrollView, StyleSheet, View } from 'react-native';
+import { FlatList, StyleSheet, View } from 'react-native';
 import { BrandRefreshControl } from '@/components/ui/BrandRefreshControl';
 import * as ImagePicker from 'expo-image-picker';
 import { EmptyState, ErrorState, LoadingState, Notice, PageShell, StoryAvatar } from '@/components/ui';
@@ -172,7 +172,7 @@ export default function StoriesScreen() {
                 </View>
                 <View style={styles.viewRow}><Text style={styles.link}>عرض</Text><AppIcon name="forward" size={16} color={colors.brand}/></View>
               </Pressable>
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.storyStrip}>
+              <View style={styles.storyGrid}>
                 {group.stories.map((story) => (<Pressable key={story.id} accessibilityRole="button" accessibilityLabel={`فتح قصة ${group.user.name || 'المستخدم'}`} style={({ pressed }) => [styles.storyTile, pressed && { opacity: ux.pressedOpacity }]} onPress={() => pushOnce({
                     pathname: '/stories/[id]', params: {
                         id: story.id, userId: story.userId
@@ -181,7 +181,7 @@ export default function StoriesScreen() {
                     <StoryTileMedia story={story} styles={styles} brandColor={colors.brand} />
                     <Text numberOfLines={1} style={styles.tileCaption}>{story.text || (story.viewed ? 'تمت المشاهدة' : 'قصة جديدة')}</Text>
                   </Pressable>))}
-              </ScrollView>
+              </View>
             </View>)}/>)}
     </PageShell>);
 }
@@ -206,12 +206,12 @@ const createThemeStyles = (colors: ColorPalette) => StyleSheet.create({
         flexDirection: 'row', alignItems: 'center', gap: spacing.xs
     }, cardTitle: {
         fontSize: fontSizes[15], fontWeight: fontWeights.bold, color: colors.ink, textAlign: 'right'
-    }, storyStrip: {
-        gap: spacing.sm, paddingVertical: spacing.xs
+    }, storyGrid: {
+        flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm
     }, storyTile: {
-        width: 108, gap: spacing.sm
+        flexBasis: '30%', flexGrow: 1, gap: spacing.sm
     }, tileImage: {
-        width: 108, height: 152, borderRadius: radius.md, backgroundColor: colors.border
+        width: '100%', height: 152, borderRadius: radius.md, backgroundColor: colors.border
     }, textTile: {
         alignItems: 'center', justifyContent: 'center', padding: spacing.sm
     }, tileText: {
