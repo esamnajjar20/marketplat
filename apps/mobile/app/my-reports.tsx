@@ -1,13 +1,12 @@
-import { useAppTheme } from '@/theme/ThemeProvider';
 import { AppText as Text } from '@/components/ui/AppText';
 import { View } from 'react-native';
 import { BrandRefreshControl } from '@/components/ui/BrandRefreshControl';
-import { ListEmpty, ListStaleError, PaginatedFooter, Notice, PageShell, PrimaryButton, SectionCard } from '@/components/ui';
+import { Badge, ListEmpty, ListStaleError, PaginatedFooter, Notice, PageShell, PrimaryButton, SectionCard } from '@/components/ui';
 
 import { pushOnce } from '@/lib/navigation';
 import { useAuthActions, useAuthUser } from '@/features/auth/AuthContext';
 import { fetchMyReports, type MyReport } from '@/features/account/social.api';
-import { fontSizes, spacing, fontWeights } from '@/theme/tokens';
+import { spacing } from '@/theme/tokens';
 import { formatSafeDate, formatRelativeTime } from '@/lib/date-format';
 import { domainLabel } from '@/lib/status-labels';
 import { usePaginatedList } from '@/hooks/usePaginatedList';
@@ -16,8 +15,6 @@ import { ListGapMd } from '@/components/ui/ListSeparator';
 
 const PAGE_SIZE = 20;
 export default function MyReportsScreen() {
-  const { colors } = useAppTheme();
-
   const { user } = useAuthUser();
   const { getAccessToken } = useAuthActions();
   const list = usePaginatedList<MyReport>({
@@ -50,17 +47,17 @@ export default function MyReportsScreen() {
               <ListStaleError list={list} />
             </View>
           }
-          ListEmptyComponent={<ListEmpty list={list} loadingMessage="جاري تحميل بلاغاتك…" errorTitle="تعذر تحميل البلاغات" emptyTitle="لم ترسل أي بلاغ حتى الآن" />}
+          ListEmptyComponent={<ListEmpty list={list} loadingMessage="جاري تحميل بلاغاتك…" errorTitle="تعذر تحميل البلاغات" emptyTitle="لم ترسل أي بلاغ حتى الآن" emptyDescription="ستظهر هنا البلاغات التي ترسلها وحالة مراجعتها." />}
           renderItem={({ item }) => (
             <SectionCard>
-              <Text style={{ textAlign: 'right', fontWeight: fontWeights.bold, fontSize: fontSizes[15], lineHeight: 22, color: colors.ink }}>
+              <Text tone="ink" size={16} strong style={{ lineHeight: 23 }}>
                 {domainLabel('reportTarget', item.targetType, 'بلاغ')} · {domainLabel('reportReason', item.reason, 'سبب غير محدد')}
               </Text>
-              <Text tone={item.status === 'RESOLVED' ? 'brand' : item.status === 'DISMISSED' ? 'danger' : 'muted'} size={13} style={{ textAlign: 'right' }}>
-                الحالة: {domainLabel('report', item.status, 'غير معروفة')}
-              </Text>
+              <View style={{ alignItems: 'flex-start' }}>
+                <Badge tone={item.status === 'RESOLVED' ? 'success' : item.status === 'DISMISSED' ? 'danger' : 'muted'} label={`الحالة: ${domainLabel('report', item.status, 'غير معروفة')}`} />
+              </View>
               {item.createdAt && Number.isFinite(Date.parse(item.createdAt)) ? <Text tone="muted">التاريخ: {formatSafeDate(item.createdAt, 'date')} · {formatRelativeTime(item.createdAt)}</Text> : null}
-              {item.notes ? <Text style={{ textAlign: 'right', color: colors.ink, lineHeight: 22 }}>{item.notes}</Text> : null}
+              {item.notes ? <Text tone="ink" size={14} style={{ lineHeight: 22 }}>{item.notes}</Text> : null}
             </SectionCard>
           )}
           ListFooterComponent={
