@@ -259,7 +259,14 @@ export function RegisterForm() {
         <IntentPrefetchLink href={ROUTES.privacy} className="font-semibold underline underline-offset-2" prefetch={false}>سياسة الخصوصية</IntentPrefetchLink>.
       </p>
 
-      <Button type="submit" size="lg" className="mt-2 h-12 w-full rounded-2xl text-card-title font-bold" disabled={isFormIncomplete || isPending || (isTurnstileEnabled && !turnstileToken)} loading={isPending} loadingText="جارٍ التسجيل...">
+      {/*
+        REG-UX-01: while the validation schema chunk is still loading
+        (up to ~4s on first visit - see the TBT-REGISTER-01 comment
+        above) the submit button was simply disabled with no visible
+        reason. Show it in its loading state instead so the disabled
+        window reads as "preparing", not "broken".
+      */}
+      <Button type="submit" size="lg" className="mt-2 h-12 w-full rounded-2xl text-card-title font-bold" disabled={isFormIncomplete || isPending || (isTurnstileEnabled && !turnstileToken)} loading={!schema || isPending} loadingText={isPending ? 'جارٍ التسجيل...' : 'جارٍ التجهيز...'}>
         إنشاء الحساب
       </Button>
 
