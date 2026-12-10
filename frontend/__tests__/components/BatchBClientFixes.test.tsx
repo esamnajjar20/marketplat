@@ -100,7 +100,10 @@ describe('InstallmentsPage fetch states', () => {
     expect(refetch).toHaveBeenCalled();
   });
 
-  it('rounds the prefilled remaining amount to 2 decimals', () => {
+  it('allows paying the rounded remainder even when binary subtraction is slightly lower', async () => {
+    const user = setupUser();
+    const mutateAsync = vi.fn().mockResolvedValue({});
+    (usePayInstallment as ReturnType<typeof vi.fn>).mockReturnValue({ mutateAsync });
     overview.mockReturnValue({
       data: {
         overdue: [{ id: 'i1', installmentNo: 1, dueDate: '2026-01-01', amount: 0.3, paidAmount: 0.1, sale: { buyerName: 'سامي' } }],
@@ -112,6 +115,8 @@ describe('InstallmentsPage fetch states', () => {
     });
     render(<InstallmentsPage />);
     // 0.3 - 0.1 = 0.19999999999999998 as a raw float; the input must show 0.2.
-    expect(screen.getByDisplayValue('0.2')).toBeInTheDocument();
+    expect(screen.getByRole('spinbutton', { name: /مبلغ دفعة القسط 1/ })).toHaveValue(0.2);
+    await user.click(screen.getByRole('button', { name: 'دفع القسط' }));
+    expect(mutateAsync).toHaveBeenCalledWith({ id: 'i1', amount: 0.2 });
   });
 });

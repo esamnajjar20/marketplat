@@ -15,7 +15,7 @@ import { deleteMyServiceListing, fetchMyServiceListingsPage, type ServiceListing
 import { onlineOnlyBlockReason } from '@/lib/offline-support';
 import { statusLabel } from '@/lib/status-labels';
 import { formatRelativeTime } from '@/lib/date-format';
-import { fontSizes, radius, spacing } from '@/theme/tokens';
+import { radius, spacing } from '@/theme/tokens';
 import { usePaginatedList } from '@/hooks/usePaginatedList';
 import { showToast } from '@/lib/toast';
 import { AppFlashList } from '@/components/ui/AppFlashList';
@@ -92,8 +92,7 @@ export default function MyServicesScreen() {
         refreshControl={<BrandRefreshControl refreshing={list.refreshing} onRefresh={() => void list.refresh()} />}
         ListHeaderComponent={(
           <View style={{ gap: spacing.md, marginBottom: spacing.md }}>
-            
-            <Text style={{ textAlign: 'right', fontSize: fontSizes[12], lineHeight: 20, color: colors.muted }}>نظّم خدماتك وتابع أسعارها وحالتها من مكان واحد.</Text>
+            <Text tone="muted" size={13}>نظّم خدماتك وتابع أسعارها وحالتها من مكان واحد.</Text>
             {needsLogin ? <><Notice>سجّل الدخول لإدارة خدماتك.</Notice><PrimaryButton label="تسجيل الدخول" onPress={() => pushOnce('/login')} /></> : undefined}
             {!needsLogin && accessToken ? <PrimaryButton label="+ إضافة خدمة" onPress={() => pushOnce('/service-editor')} /> : undefined}
             <ListStaleError list={list} />
@@ -103,11 +102,11 @@ export default function MyServicesScreen() {
         renderItem={({ item }) => (
           <SectionCard>
             <Press accessibilityRole="button" onPress={() => pushOnce({ pathname: '/services/[id]', params: { id: item.id } })}>
-              <View style={{ flexDirection: 'row', gap: spacing.md }}>
+              <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md }}>
                 {item.images?.[0]
                   ? <AppImage variant="list" uri={item.images[0]} style={{ width: 72, height: 72, borderRadius: radius.md }} />
                   : <View style={{ width: 72, height: 72, borderRadius: radius.md, backgroundColor: colors.brandSoft, alignItems: 'center', justifyContent: 'center' }}><AppIcon name="service" size={26} color={colors.brandOnSoft} /></View>}
-                <View style={{ flex: 1, gap: spacing.xxs }}>
+                <View style={{ flex: 1, minWidth: 0, gap: spacing.xs }}>
                   <Text tone="ink" strong size={16}>{item.title}</Text>
                   <Text tone="muted">{item.category?.nameAr || item.category?.name || 'بدون تصنيف'}{item.createdAt ? ` · ${formatRelativeTime(item.createdAt)}` : ''}</Text>
                   <Text tone="brand" strong>{item.pricingType === 'NEGOTIABLE' ? 'السعر قابل للتفاوض' : `${formatMoney(item.price)}${item.pricingType === 'STARTING_FROM' ? ' وما فوق' : ''}`}</Text>
@@ -118,9 +117,9 @@ export default function MyServicesScreen() {
                 </View>
               </View>
             </Press>
-            <View style={{ flexDirection: 'row', gap: spacing.sm }}>
-              <View style={{ flex: 1 }}><PrimaryButton label="تعديل" variant="secondary" onPress={() => pushOnce({ pathname: '/service-editor', params: { id: item.id } })} /></View>
-              <View style={{ flex: 1 }}><PrimaryButton label="حذف" variant="danger" busy={deletingId === item.id} disabled={Boolean(deletingId)} onPress={() => void remove(item.id)} /></View>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
+              <View style={{ flexGrow: 1, flexBasis: '45%' }}><PrimaryButton label="تعديل" variant="secondary" onPress={() => pushOnce({ pathname: '/service-editor', params: { id: item.id } })} /></View>
+              <View style={{ flexGrow: 1, flexBasis: '45%' }}><PrimaryButton label="حذف" variant="danger" busy={deletingId === item.id} disabled={Boolean(deletingId)} onPress={() => void remove(item.id)} /></View>
             </View>
           </SectionCard>
         )}

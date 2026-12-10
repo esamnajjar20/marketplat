@@ -6,7 +6,7 @@ import { useLocalSearchParams } from 'expo-router';
 import { pushOnce } from '@/lib/navigation';
 import { AppText as Text } from '@/components/ui/AppText';
 import { AccessiblePressable as Pressable } from '@/components/AccessiblePressable';
-import { AppHeader, Chip, EmptyState, ErrorState, LoadingState, SectionCard } from '@/components/ui';
+import { AppHeader, Chip, EmptyState, ErrorState, LoadingState, Notice, SectionCard } from '@/components/ui';
 import { useAppTheme } from '@/theme/ThemeProvider';
 import { useAuthActions, useAuthStatus, useAuthUser } from '@/features/auth/AuthContext';
 import { fetchSalesDashboard, fetchSalesReport, fetchSalesSmartInsights, type SalesDashboardData, type SalesReportData, type SalesSmartInsightsData } from '@/features/sales/sales-extra.api';
@@ -14,6 +14,7 @@ import type { SalePaymentStatus } from '@/features/sales/sales.api';
 import { formatMoney, formatNumber, formatDate } from '@/lib/formatters';
 import { useAsyncResource } from '@/hooks/useAsyncResource';
 import { DatePickerField } from '@/components/ui/DatePickerField';
+import { salesInsightsFilterError } from '@/features/sales/sales-insights-filter-validation';
 
 type InsightsData = { dashboard: SalesDashboardData | null; report: SalesReportData | null; smart: SalesSmartInsightsData | null };
 import { fontSizes, radius, spacing, fontWeights, sizes, insets } from '@/theme/tokens';
@@ -62,7 +63,7 @@ export default function SalesInsightsScreen() {
   }>({
     from: '', to: '', status: ''
   });
-  const [actionError, setActionError] = useState('');
+  const [filterError, setFilterError] = useState('');
   // دورة الجلب الموحّدة: هوية المورد = (الوضع، الفلاتر المطبّقة، الحساب). كل وضع يملأ حقله فقط.
   const resource = useAsyncResource<InsightsData>(
     async () => {
@@ -87,7 +88,7 @@ export default function SalesInsightsScreen() {
   const dashboard = data?.dashboard ?? null;
   const report = data?.report ?? null;
   const smart = data?.smart ?? null;
-  const error = actionError || resource.error || '';
+  const error = resource.error || '';
   const load = useCallback((refresh = false) => reload(refresh ? { soft: true } : undefined), [reload]);
   const exportCsv = useCallback(async () => {
     const token = getAccessToken();
@@ -96,7 +97,6 @@ export default function SalesInsightsScreen() {
       return;
     }
     setExporting(true);
-    setActionError('');
     try {
       const filters = {
         from: appliedFilters.from || undefined,
@@ -134,7 +134,6 @@ export default function SalesInsightsScreen() {
       }
     } catch (exportError) {
       const message = exportError instanceof Error ? exportError.message : 'تعذر تجهيز ملف CSV.';
-      setActionError(message);
       Alert.alert('تعذر التصدير', message);
     } finally {
       setExporting(false);
@@ -157,27 +156,17 @@ export default function SalesInsightsScreen() {
     <SectionCard><Text style={styles.heading}>أفضل المنتجات · كل الفترة</Text>{dashboard.topProducts.length ? dashboard.topProducts.slice(0, 8).map((item, index) => <View key={`${item.productId ?? item.title}:${index}`} style={styles.row}><Text style={styles.rowMain}>{item.title}</Text><Text style={styles.rowMeta}>{formatNumber(item.quantity)} · {money(item.revenue)}</Text></View>) : <Text style={styles.muted}>لا توجد بيانات منتجات كافية.</Text>}</SectionCard>
     <SectionCard><Text style={styles.heading}>المنتجات منخفضة المخزون حاليًا</Text>{dashboard.lowStock.length ? dashboard.lowStock.slice(0, 8).map(item => <View key={item.id} style={styles.row}><Text style={styles.rowMain}>{item.name}</Text><Text style={styles.danger}>{item.stockQuantity ?? 'غير محدد'}</Text></View>) : <Text style={styles.muted}>لا توجد منتجات منخفضة المخزون.</Text>}</SectionCard>
    </> : null}
-   {!loading && !error && mode === 'reports' ? <>
-    <SectionCard><Text style={styles.heading}>تصفية التقرير</Text><DatePickerField label="من تاريخ" value={from} onChange={setFrom} /><DatePickerField label="إلى تاريخ" value={to} onChange={setTo} /><Text style={styles.label}>حالة الدفع</Text><ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filters}>{STATUS.map(item => <Chip key={item.value || 'all'} label={item.label} selected={status === item.value} onPress={() => setStatus(item.value)} />)}</ScrollView><Pressable accessibilityRole="button" onPress={() => {
-        const validDate = (value: string) => {
-          if (!value)
-            return true;
-          if (!/^\d{4}-\d{2}-\d{2}$/.test(value))
-            return false;
-          const parsed = new Date(`${value}T00:00:00.000Z`);
-          return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
-        };
-        if (!validDate(from) || !validDate(to) || (from && to && from > to)) {
-          setActionError('أدخل تاريخًا صحيحًا بصيغة YYYY-MM-DD، وتأكد أن تاريخ البداية لا يتجاوز تاريخ النهاية.');
-          return;
-        }
-        setActionError('');
+   {mode === 'reports' ? <>
+    <SectionCard><Text style={styles.heading}>تصفية التقرير</Text><DatePickerField label="من تاريخ" value={from} onChange={(value) => { setFrom(value); setFilterError(''); }} /><DatePickerField label="إلى تاريخ" value={to} onChange={(value) => { setTo(value); setFilterError(''); }} /><Text style={styles.label}>حالة الدفع</Text><ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filters}>{STATUS.map(item => <Chip key={item.value || 'all'} label={item.label} selected={status === item.value} onPress={() => setStatus(item.value)} />)}</ScrollView>{filterError ? <Notice>{filterError}</Notice> : null}<Pressable accessibilityRole="button" onPress={() => {
+        const message = salesInsightsFilterError(from, to);
+        setFilterError(message);
+        if (message) return;
         setReportPage(1);
         setAppliedFilters({
           from, to, status
         });
       }} style={styles.primary}><Text style={styles.primaryText}>تطبيق الفلاتر</Text></Pressable></SectionCard>
-    {report ? <><SectionCard><Text style={styles.heading}>إجماليات التقرير</Text><View style={styles.metrics}>{metric('الإيراد', money(report.totals.revenue))}{metric('التكلفة', money(report.totals.cost))}{metric('الربح', money(report.totals.profit))}{metric('المدفوع', money(report.totals.paid))}{metric('المتبقي', money(report.totals.due), true)}{metric('المسترد', money(report.totals.refunded))}</View><Text style={styles.muted}>الصفحة {report.page ?? reportPage} · عرض {report.count} عملية من أصل {report.totalCount ?? report.count} عملية.</Text><Pressable accessibilityRole="button" disabled={exporting} onPress={() => void exportCsv()} style={[styles.primary, exporting && { opacity: 0.6 }]}><Text style={styles.primaryText}>{exporting ? 'جارٍ تجهيز CSV…' : 'مشاركة التقرير بصيغة CSV'}</Text></Pressable><Text style={styles.muted}>تصدير الموبايل يشارك بيانات CSV كنص عبر قائمة المشاركة، وبحد أقصى 1000 عملية في المرة الواحدة.</Text></SectionCard><SectionCard><Text style={styles.heading}>تفاصيل العمليات</Text>{report.rows.length ? report.rows.map(row => <View key={row.id} style={styles.reportRow}><Text style={styles.rowMain}>{row.title}</Text><Text style={styles.rowMeta}>{row.buyerName} · {formatDate(row.soldAt, 'date')}</Text><View style={styles.rowBetween}><Text style={styles.rowMeta}>الإيراد {money(row.revenue)}</Text><Text style={styles.rowMeta}>الربح {money(row.profit)}</Text></View></View>) : <Text style={styles.muted}>لا توجد عمليات ضمن الفلاتر.</Text>}<View style={styles.rowBetween}>{reportPage > 1 ? <Pressable accessibilityRole="button" onPress={() => setReportPage((page) => Math.max(1, page - 1))} style={styles.filter}><Text style={styles.filterText}>الصفحة السابقة</Text></Pressable> : <View/>}{report.hasMore ? <Pressable accessibilityRole="button" onPress={() => setReportPage((page) => page + 1)} style={styles.filter}><Text style={styles.filterText}>الصفحة التالية</Text></Pressable> : null}</View></SectionCard></> : null}
+    {!loading && !error && report ? <><SectionCard><Text style={styles.heading}>إجماليات التقرير</Text><View style={styles.metrics}>{metric('الإيراد', money(report.totals.revenue))}{metric('التكلفة', money(report.totals.cost))}{metric('الربح', money(report.totals.profit))}{metric('المدفوع', money(report.totals.paid))}{metric('المتبقي', money(report.totals.due), true)}{metric('المسترد', money(report.totals.refunded))}</View><Text style={styles.muted}>الصفحة {report.page ?? reportPage} · عرض {report.count} عملية من أصل {report.totalCount ?? report.count} عملية.</Text><Pressable accessibilityRole="button" disabled={exporting} onPress={() => void exportCsv()} style={[styles.primary, exporting && { opacity: 0.6 }]}><Text style={styles.primaryText}>{exporting ? 'جارٍ تجهيز CSV…' : 'مشاركة التقرير بصيغة CSV'}</Text></Pressable><Text style={styles.muted}>تصدير الموبايل يشارك بيانات CSV كنص عبر قائمة المشاركة، وبحد أقصى 1000 عملية في المرة الواحدة.</Text></SectionCard><SectionCard><Text style={styles.heading}>تفاصيل العمليات</Text>{report.rows.length ? report.rows.map(row => <View key={row.id} style={styles.reportRow}><Text style={styles.rowMain}>{row.title}</Text><Text style={styles.rowMeta}>{row.buyerName} · {formatDate(row.soldAt, 'date')}</Text><View style={styles.rowBetween}><Text style={styles.rowMeta}>الإيراد {money(row.revenue)}</Text><Text style={styles.rowMeta}>الربح {money(row.profit)}</Text></View></View>) : <Text style={styles.muted}>لا توجد عمليات ضمن الفلاتر.</Text>}<View style={styles.rowBetween}>{reportPage > 1 ? <Pressable accessibilityRole="button" onPress={() => setReportPage((page) => Math.max(1, page - 1))} style={styles.filter}><Text style={styles.filterText}>الصفحة السابقة</Text></Pressable> : <View/>}{report.hasMore ? <Pressable accessibilityRole="button" onPress={() => setReportPage((page) => page + 1)} style={styles.filter}><Text style={styles.filterText}>الصفحة التالية</Text></Pressable> : null}</View></SectionCard></> : null}
    </> : null}
    {!loading && !error && mode === 'smart' && smart ? <>
     <SectionCard><Text style={styles.heading}>مؤشرات آخر {smart.periodDays} يومًا</Text><View style={styles.metrics}>{metric('الإيرادات', money(smart.kpis.revenue))}{metric('التغير', `${smart.kpis.revenueChange.toFixed(1)}%`)}{metric('عدد المبيعات', formatNumber(smart.kpis.orders))}{metric('متوسط الفاتورة', money(smart.kpis.averageTicket))}{metric('الديون المتأخرة', money(smart.kpis.overdueAmount), true)}{metric('مخزون منخفض', formatNumber(smart.kpis.lowStockProducts))}</View></SectionCard>
@@ -198,7 +187,7 @@ const createStyles = (c: ReturnType<typeof useAppTheme>['colors']) => StyleSheet
   }, metric: {
     flexGrow: 1, width: '47%', minHeight: 78, padding: spacing.md, borderRadius: radius.md, borderWidth: 1, borderColor: c.border, backgroundColor: c.surface, justifyContent: 'center', gap: spacing.sm
   }, metricLabel: {
-    color: c.muted, fontSize: fontSizes[11], textAlign: 'right'
+    color: c.muted, fontSize: fontSizes[13], textAlign: 'right'
   }, metricValue: {
     color: c.ink, fontSize: fontSizes[16], fontWeight: fontWeights.bold, textAlign: 'right'
   }, danger: {
@@ -210,7 +199,7 @@ const createStyles = (c: ReturnType<typeof useAppTheme>['colors']) => StyleSheet
   }, rowMain: {
     color: c.ink, fontWeight: fontWeights.bold, flex: 1, textAlign: 'right'
   }, rowMeta: {
-    color: c.muted, fontSize: fontSizes[11], textAlign: 'right'
+    color: c.muted, fontSize: fontSizes[13], textAlign: 'right'
   }, label: {
     color: c.ink, fontSize: fontSizes[12], fontWeight: fontWeights.bold, textAlign: 'right', marginTop: spacing.sm
   }, input: {

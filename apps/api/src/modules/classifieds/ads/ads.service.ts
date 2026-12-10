@@ -1057,7 +1057,7 @@ export const adsService = {
     });
   },
 
-  deleteAd: async (adId: string, userId: string, userRole: string): Promise<void> => {
+  deleteAd: async (adId: string, userId: string, userRole: string, offlineOpId?: string | null): Promise<void> => {
     const ad = await adsRepository.findById(adId);
     if (!ad) throw new NotFoundError('Ad not found', 'AD_NOT_FOUND');
     // Keep authorization ahead of the idempotent replay check: a repeated DELETE
@@ -1065,11 +1065,19 @@ export const adsService = {
     if (!(await canManageAd(ad, userId, userRole))) {
       throw new ForbiddenError('You do not have permission to delete this ad', 'NOT_YOUR_AD');
     }
-    // DELETE is naturally idempotent. If the server committed the soft-delete but
-    // the client lost the response, replaying the same request must succeed rather
-    // than blocking an offline outbox forever with AD_NOT_FOUND. Do not repeat cache
-    // invalidation or activity side effects for an already-deleted ad.
-    if (ad.status === 'DELETED') return;
+    // Re-deleting an already soft-deleted ad is 404, matching products and
+    // service listings (live QA finding: a second DELETE used to succeed and the
+    // UI toasted a false "deleted"). Authorization stays first so another
+    // owner's deleted ad still answers 403.
+    // Compatibility: the mobile offline outbox replays DELETE with X-Offline-Op-Id
+    // after a lost response. Already-installed app builds treat 404 as a retryable
+    // failure and would stall their FIFO queue, so a replay that carries the
+    // offline op id keeps the idempotent success. Interactive callers (web) send
+    // no such header and get 404.
+    if (ad.status === 'DELETED') {
+      if (offlineOpId) return;
+      throw new NotFoundError('Ad not found', 'AD_NOT_FOUND');
+    }
     await adsRepository.softDelete(adId);
     // FIX AUDIT-V4-06: a deleted ad must stop appearing in /ads results
     // immediately, not after up to 30s of cache TTL. Also clears the

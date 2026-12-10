@@ -36,10 +36,9 @@
 import { use }      from 'react';
 import dynamic from 'next/dynamic';
 import { notFound } from 'next/navigation';
-import { Spinner } from '@/components/ui/spinner';
 import { EditPageHeader } from '@/components/shared/EditPageHeader';
 import { QueryRetryCard } from '@/components/shared/feedback/QueryRetryCard';
-import { LoadingSpinner } from '@/components/shared/feedback/LoadingSpinner';
+import { LoadingState } from '@/components/shared/feedback/LoadingState';
 import { useAd }          from '@/hooks/queries/useAds';
 import { useMyStore }        from '@/hooks/queries/useStores';
 import { useStoreMembers }   from '@/hooks/queries/useStoreMembers';
@@ -49,7 +48,7 @@ import { ROUTES } from '@/lib/constants';
 
 const EditAdForm = dynamic(
   () => import('@/components/ads/EditAdForm').then((module) => module.EditAdForm),
-  { loading: () => <div className="flex justify-center py-12"><LoadingSpinner /></div> },
+  { loading: () => <LoadingState label="جارٍ تحميل نموذج التعديل" /> },
 );
 
 interface EditAdPageProps {
@@ -65,18 +64,19 @@ export default function EditAdPage({ params }: EditAdPageProps) {
   // TRACK-AD-STORE (phase 2): mirrors ads.service.ts's canManageAd —
   // see my-ads/[id]/page.tsx's identical comment for the full rationale.
   const isCreator = !!ad && !!user && ad.userId === user.id;
-  const { data: myStore } = useMyStore();
+  const { data: myStore, isLoading: storeLoading } = useMyStore();
   const isStoreOwner = !!ad?.store && myStore?.id === ad.store.id;
   const needsMembershipCheck = !!ad?.store && !isCreator && !isAdmin && !isStoreOwner;
-  const { data: members } = useStoreMembers(needsMembershipCheck ? ad!.store!.id : undefined);
+  const { data: members, isLoading: membersLoading } = useStoreMembers(needsMembershipCheck ? ad!.store!.id : undefined);
   const myMembership = members?.items.find((m) => m.userId === user?.id && m.status === 'ACTIVE');
   const canManageAsTeamMember =
     !!myMembership && (myMembership.role === 'MANAGER' || myMembership.role === 'EDITOR');
 
   const isOwner = isCreator || isAdmin || isStoreOwner || canManageAsTeamMember;
-  const isRedirecting = useOwnershipGuard({ isLoading, item: ad, isOwner, redirectTo: ROUTES.myAds });
+  const permissionsLoading = needsMembershipCheck && (storeLoading || membersLoading);
+  const isRedirecting = useOwnershipGuard({ isLoading: isLoading || permissionsLoading, item: ad, isOwner, redirectTo: ROUTES.myAds });
 
-  if (isLoading) return <div className="flex justify-center py-20"><LoadingSpinner /></div>;
+  if (isLoading || permissionsLoading) return <LoadingState variant="page" label="جارٍ تحميل الإعلان" />;
   // Only a confirmed 404 means the ad is gone; a timeout or 5xx must not tell
   // the owner their ad does not exist (the public ad page applies the same rule).
   if (isError && !ad) {
@@ -93,8 +93,8 @@ export default function EditAdPage({ params }: EditAdPageProps) {
       );
     }
   }
-  if (isError || !ad) return notFound();
-  if (isRedirecting) return <div role="status" aria-live="polite" className="flex min-h-[45vh] flex-col items-center justify-center gap-3 p-6 text-center"><Spinner size="lg" /><p className="text-sm text-muted-foreground">جارٍ نقلك إلى الصفحة المناسبة…</p></div>;
+  if (!ad) return notFound();
+  if (isRedirecting) return <LoadingState variant="page" label="جارٍ نقلك إلى الصفحة المناسبة…" />;
 
   return (
     // FIX DESKTOP-WIDTH-02: max-w-2xl → max-w-5xl, matching

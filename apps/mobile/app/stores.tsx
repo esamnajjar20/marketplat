@@ -40,7 +40,7 @@ const StoreRow = memo(function StoreRow({ store, onOpen }: { store: StoreSummary
     <CatalogCard
       id={store.id}
       title={store.name}
-      subtitle={store.description || 'متجر محلي على MarketPlat'}
+      subtitle={store.description || undefined}
       meta={meta}
       badge={badge}
       imageUri={store.logoUrl}
@@ -113,7 +113,11 @@ export default function StoresScreen() {
         }
         ListEmptyComponent={
           !loading && !error && items.length === 0 ? (
-            <EmptyState title="لا توجد متاجر مطابقة" description="جرّب بحثًا آخر أو اسحب الشاشة للتحديث." />
+            <EmptyState
+              icon="store"
+              title={submitted ? 'لا توجد متاجر مطابقة' : 'لا توجد متاجر بعد'}
+              description={submitted ? 'جرّب اسمًا أو وصفًا آخر، أو اسحب الشاشة للتحديث.' : 'اسحب الشاشة للتحديث.'}
+            />
           ) : undefined
         }
         ItemSeparatorComponent={ListGapMd}
@@ -122,7 +126,7 @@ export default function StoresScreen() {
             <View style={styles.listFooter}>
               {loadMoreError ? <ErrorState title="تعذر تحميل المزيد" description={loadMoreError} onAction={onRetry} /> : null}
               {!loadMoreError && hasNextPage ? (
-                <PrimaryButton label={loadingMore ? 'جاري التحميل…' : 'تحميل المزيد'} onPress={onLoadMore} busy={loadingMore} variant="secondary" />
+                <PrimaryButton label="تحميل المزيد" busyPhase="loadingMore" onPress={onLoadMore} busy={loadingMore} variant="secondary" />
               ) : null}
             </View>
           ) : undefined
@@ -142,6 +146,8 @@ const createThemeStyles = (colors: ColorPalette) => StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    flexWrap: 'wrap',
+    gap: spacing.xs,
   },
   sectionTitle: { ...typography.subtitle, color: colors.ink },
   count: { ...typography.caption, color: colors.muted },

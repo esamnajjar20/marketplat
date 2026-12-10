@@ -56,6 +56,13 @@ async function fillDetails(user: ReturnType<typeof userEvent.setup>) {
   await user.type(document.getElementById('req-desc') as HTMLTextAreaElement, 'أحتاج سباكًا لإصلاح تسريب في المطبخ');
 }
 
+describe('StepIndicator mobile caption', () => {
+  it('names the current step and position for small screens', () => {
+    render(<CreateRequestForm />);
+    expect(screen.getByText(/الخطوة 1 من 4: النوع والفئة/)).toBeInTheDocument();
+  });
+});
+
 describe('CreateRequestForm', () => {
   beforeEach(() => {
     vi.clearAllMocks();

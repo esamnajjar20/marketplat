@@ -498,7 +498,7 @@ export default function OfflineQueueScreen() {
     const listHeader = <View style={styles.listHeader}>{error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
         <Text style={styles.summary}>{items.length} عملية إعلانات محفوظة · {favoriteItems.length} تغيير مفضلة معلّق · {requestItems.length} طلب إنشاء محفوظ · {offerItems.length} عرض محفوظ · {orderItems.length} طلب شراء محفوظ · {createItems.length} إضافة منتج/خدمة/بيع محفوظة · {chatMessages.length + chatMedia.length} رسالة/مرفق دردشة</Text>
     </View>;
-    return <PageShell title="العمليات دون اتصال" scroll={false} right={<Pressable onPress={() => void refresh()} accessibilityRole="button" accessibilityLabel="تحديث العمليات"><Text style={styles.link}>تحديث</Text></Pressable>}>
+    return <PageShell title="العمليات دون اتصال" scroll={false} right={<Pressable onPress={() => void refresh()} accessibilityRole="button" accessibilityLabel="تحديث العمليات" style={styles.headerAction}><Text style={styles.link}>تحديث</Text></Pressable>}>
     <View style={styles.notice}><Text style={styles.noticeText}>تُرسل العمليات عند فتح التطبيق أو عودة الاتصال، ولا تُرسل بعد إغلاق التطبيق بالكامل. تعديل وحذف المنتجات والخدمات والحجوزات تتطلب اتصالاً ولا تُحفظ هنا.</Text></View>
     <View style={styles.notice}><Text style={styles.noticeText}>تُحفظ هذه العمليات على الجهاز. قد توقف عملية أقدم غير مدعومة المزامنة، وستتوقف العمليات الأحدث حتى تُحل المشكلة للحفاظ على ترتيب التعديلات. لا تلغِ عملية إلا إذا كنت متأكدًا أنك لا تريد إرسالها.</Text></View>
     {unownedCount > 0 ? <View style={styles.notice}><Text style={styles.noticeText}>توجد {unownedCount} عملية قديمة محفوظة قبل ربط العمليات بالحساب. لم تُرسل تلقائيًا لأن مالكها غير معروف، وذلك لمنع تنفيذها بحساب آخر. راجعها من نسخة التطبيق السابقة أو احذف بيانات التطبيق فقط إذا لم تعد تحتاجها.</Text></View> : null}
@@ -522,6 +522,7 @@ export default function OfflineQueueScreen() {
   </PageShell>;
 }
 const createThemeStyles = (colors: ColorPalette) => StyleSheet.create({
+    headerAction: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
     link: {
         color: colors.brand, ...typography.captionStrong, padding: spacing.sm
     }, notice: {
@@ -531,7 +532,7 @@ const createThemeStyles = (colors: ColorPalette) => StyleSheet.create({
     }, listHeader: {
         gap: spacing.lg, marginBottom: spacing.lg
     }, summary: {
-        fontSize: fontSizes[13], fontWeight: fontWeights.bold, color: colors.ink, textAlign: 'right'
+        fontSize: fontSizes[13], lineHeight: 22, fontWeight: fontWeights.bold, color: colors.ink, textAlign: 'right'
     }, card: {
         padding: spacing.lg, backgroundColor: colors.surface, borderRadius: radius.md, borderWidth: 1, borderColor: colors.border, gap: spacing.sm
     }, adTitle: {
@@ -545,16 +546,16 @@ const createThemeStyles = (colors: ColorPalette) => StyleSheet.create({
     }, warning: {
         fontSize: fontSizes[12], color: colors.warningText, backgroundColor: colors.warningSoft, padding: spacing.sm, borderRadius: radius.sm, textAlign: 'right', lineHeight: 19
     }, error: {
-        fontSize: fontSizes[13], color: colors.danger, backgroundColor: colors.dangerSoft, padding: spacing.md, borderRadius: radius.sm, textAlign: 'right'
+        fontSize: fontSizes[13], color: colors.dangerText, backgroundColor: colors.dangerSoft, padding: spacing.md, borderRadius: radius.sm, textAlign: 'right'
     }, actions: {
-        flexDirection: 'row', gap: spacing.sm, marginTop: spacing.xs
+        flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginTop: spacing.xs
     }, secondary: {
-        borderWidth: 1, borderColor: colors.brand, borderRadius: radius.sm, paddingHorizontal: spacing.lg, paddingVertical: spacing.md
+        borderWidth: 1, borderColor: colors.brand, borderRadius: radius.control, paddingHorizontal: spacing.md, paddingVertical: spacing.sm, minHeight: 44, maxWidth: '100%', justifyContent: 'center'
     }, secondaryText: {
         color: colors.brand, fontWeight: fontWeights.bold
     }, delete: {
-        backgroundColor: colors.dangerSoft, borderRadius: radius.sm, paddingHorizontal: spacing.lg, paddingVertical: spacing.md
+        backgroundColor: colors.dangerSoft, borderRadius: radius.control, paddingHorizontal: spacing.md, paddingVertical: spacing.sm, minHeight: 44, maxWidth: '100%', justifyContent: 'center'
     }, deleteText: {
-        color: colors.danger, fontWeight: fontWeights.bold
+        color: colors.dangerText, fontWeight: fontWeights.bold
     }, disabled: { opacity: .45 },
 });

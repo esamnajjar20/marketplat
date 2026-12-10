@@ -4,6 +4,7 @@ import { useAppTheme } from '@/theme/ThemeProvider';
 import { formatDate, formatMoney } from '@/lib/formatters';
 import { getProductPricing } from '@/features/commerce/product-pricing';
 import { AppIcon, type GlyphName } from '@/components/Icons';
+import { statusTone, statusToneColor, type StatusTone } from '@/lib/status-tone';
 import { AppImage } from '@/components/AppImage';
 import { AppText as Text } from '@/components/ui/AppText';
 import { AccessiblePressable as Pressable } from '@/components/AccessiblePressable';
@@ -62,11 +63,12 @@ function displayPayments(value: unknown): string[] {
   return [];
 }
 
-function Fact({ icon, text, colors }: { icon: GlyphName; text: string; colors: ColorPalette }) {
+function Fact({ icon, text, colors, tone = 'muted' }: { icon: GlyphName; text: string; colors: ColorPalette; tone?: StatusTone }) {
+  const accentColor = statusToneColor(colors, tone);
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: colors.surfaceSecondary, borderRadius: radius.pill, paddingHorizontal: spacing.md, paddingVertical: 7 }}>
-      <AppIcon name={icon} size={14} color={colors.muted} />
-      <Text style={{ color: colors.inkSecondary, fontSize: fontSizes[12], fontWeight: fontWeights.medium }}>{text}</Text>
+      <AppIcon name={icon} size={14} color={accentColor} />
+      <Text style={{ color: tone === 'muted' ? colors.inkSecondary : accentColor, fontSize: fontSizes[12], fontWeight: fontWeights.medium }}>{text}</Text>
     </View>
   );
 }
@@ -160,14 +162,19 @@ export default function ProductDetailScreen() {
   }, [accessToken, csrfToken, isRestoring, item, sellerUserId, user]);
 
   const messageLabel = !user && !isRestoring ? 'سجّل الدخول لمراسلة المتجر' : contacting ? 'جارٍ فتح المحادثة…' : 'مراسلة المتجر';
+  const pricing = item ? getProductPricing(item) : null;
+  const orderPrice = pricing?.currentPrice ?? item?.price;
+  const orderPriceNumber = Number(orderPrice);
+  const hasOrderPrice = orderPrice !== null && orderPrice !== undefined && orderPrice !== '' && Number.isFinite(orderPriceNumber);
+  const orderLabel = hasOrderPrice ? `اطلب الآن · ${formatMoney(orderPriceNumber)}` : 'اطلب الآن';
 
   const footer = item && !isOwner && !sessionPending ? (
-    <View style={styles.footerRow}>
-      {canOrder ? <PrimaryButton style={styles.footerFlex} label="اطلب الآن · الدفع عند الاستلام" onPress={onOrder} /> : null}
+    <View style={styles.bar}>
+      {canOrder ? <PrimaryButton style={styles.barButton} textStyle={styles.barButtonText} label={orderLabel} onPress={onOrder} /> : null}
       {canMessage ? (
         canOrder
-          ? <SecondaryButton style={styles.footerFlex} label={messageLabel} busy={contacting} onPress={onMessageStore} />
-          : <PrimaryButton style={styles.footerFlex} label={messageLabel} busy={contacting} onPress={onMessageStore} />
+          ? <SecondaryButton style={styles.barButton} textStyle={styles.barButtonText} label={messageLabel} busy={contacting} onPress={onMessageStore} />
+          : <PrimaryButton style={styles.barButton} textStyle={styles.barButtonText} label={messageLabel} busy={contacting} onPress={onMessageStore} />
       ) : null}
     </View>
   ) : null;
@@ -176,7 +183,6 @@ export default function ProductDetailScreen() {
     {products.map((product) => <ProductCard key={product.id} product={product} layout="grid" onPress={() => pushOnce(`/products/${encodeURIComponent(product.id)}`)} />)}
   </ScrollView> : <Text style={styles.muted}>{labelPrefix === 'store' ? 'لا توجد منتجات أخرى منشورة من هذا المتجر.' : 'ستظهر اقتراحات مناسبة عند توفرها.'}</Text>;
 
-  const pricing = item ? getProductPricing(item) : null;
 
   const recommendationProducts: ProductSummary[] = recommendations.map((product) => ({
     id: product.id, name: product.name || product.title || 'منتج', price: (product.price ?? '') as string | number,
@@ -192,9 +198,9 @@ export default function ProductDetailScreen() {
       <FavoriteButton iconOnly entityType="products" entityId={item.id} label="المنتج" />
       <ShareButton resource="products" id={item.id} title={item.name} iconOnly />
     </View>
-  ) : undefined} loading={loading} loadingMessage="جاري تحميل المنتج…" error={error} errorRetryable={!errorPermanent} onRetry={() => { void load(); }} footer={footer}>
+  ) : undefined} loading={loading} loadingMessage="جاري تحميل المنتج…" error={error} errorRetryable={!errorPermanent} onRetry={() => { void load(); }} footer={footer} footerBlur>
     {item ? <>
-      <MediaGallery images={sanitizeGalleryImages(item.images)} title={item.name} />
+      <MediaGallery images={sanitizeGalleryImages(item.images)} title={item.name} showCounter />
       <View style={styles.pad}>
         <View style={styles.hero}>
           <View style={styles.priceRow}>
@@ -207,8 +213,8 @@ export default function ProductDetailScreen() {
           <Text style={styles.title}>{item.name}</Text>
           <View style={styles.factRow}>
             {item.category?.nameAr || item.category?.name ? <Fact icon="tag" text={item.category?.nameAr || item.category?.name || ''} colors={colors} /> : null}
-            <Fact icon={item.availability === 'OUT_OF_STOCK' || item.availability === 'LIMITED' ? 'warning' : 'check'} text={availabilityLabel(item.availability)} colors={colors} />
-            {item.availability === 'LIMITED' && typeof item.stockQuantity === 'number' && item.stockQuantity > 0 ? <Fact icon="warning" text={`بقي ${item.stockQuantity} فقط`} colors={colors} /> : null}
+            <Fact icon={item.availability === 'OUT_OF_STOCK' || item.availability === 'LIMITED' ? 'warning' : 'check'} text={availabilityLabel(item.availability)} colors={colors} tone={statusTone('productAvailability', item.availability)} />
+            {item.availability === 'LIMITED' && typeof item.stockQuantity === 'number' && item.stockQuantity > 0 ? <Fact icon="warning" text={`بقي ${item.stockQuantity} فقط`} colors={colors} tone="accent" /> : null}
             {typeof item.views === 'number' ? <Fact icon="eye" text={viewsCountLabel(item.views)} colors={colors} /> : null}
             {dateLabel(item.createdAt) ? <Fact icon="calendar" text={dateLabel(item.createdAt) || ''} colors={colors} /> : null}
           </View>
@@ -280,6 +286,11 @@ const createThemeStyles = (colors: ColorPalette) => StyleSheet.create({
   paymentPill: { paddingHorizontal: spacing.md, paddingVertical: spacing.sm, borderRadius: radius.pill, backgroundColor: colors.brandSoft, borderWidth: 1, borderColor: colors.border },
   paymentText: { ...typography.captionStrong, color: colors.brandOnSoft },
   recommendationList: { flexDirection: 'row', gap: spacing.md, paddingVertical: spacing.xs },
-  footerRow: { flexDirection: 'row', gap: spacing.sm },
-  footerFlex: { flex: 1 },
+  bar: {
+    flexDirection: 'row', gap: spacing.sm,
+    marginHorizontal: -spacing.lg, marginVertical: -spacing.md,
+    paddingHorizontal: spacing.lg, paddingVertical: spacing.md,
+  },
+  barButton: { flex: 1, minHeight: 52, borderRadius: radius.xl },
+  barButtonText: { fontSize: fontSizes[16], fontWeight: fontWeights.semibold },
 });

@@ -58,4 +58,32 @@ describe('AdminPlatformTrends', () => {
     expect(screen.getByText('7 أيام')).toBeInTheDocument();
     expect(screen.getByText('30 يوماً')).toBeInTheDocument();
   });
+
+  it('marks the active range and metric buttons with aria-pressed', () => {
+    render(<AdminPlatformTrends />);
+    // Default state: 30 يوماً range and مستخدمون جدد metric.
+    expect(screen.getByText('30 يوماً')).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByText('7 أيام')).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.getByText('مستخدمون جدد')).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByText('بلاغات')).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  it('exposes the bar chart as an accessible img with a summary', () => {
+    render(<AdminPlatformTrends />);
+    const chart = screen.getByRole('img');
+    expect(chart).toHaveAccessibleName(/مستخدمون جدد/);
+    expect(chart).toHaveAccessibleName(/الإجمالي/);
+  });
+
+  it('shows an explicit empty message instead of a blank chart when the series is empty', () => {
+    vi.mocked(useAdminPlatformTrends).mockReturnValue({
+      data: { series: [] },
+      isLoading: false,
+      isError: false,
+      refetch: vi.fn(),
+    } as never);
+    render(<AdminPlatformTrends />);
+    expect(screen.getByText('لا توجد بيانات لهذه الفترة بعد')).toBeInTheDocument();
+    expect(screen.queryByRole('img')).not.toBeInTheDocument();
+  });
 });

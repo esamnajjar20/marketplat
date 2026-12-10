@@ -52,7 +52,7 @@ export default async function LegacyServiceProviderRedirectPage({ params }: Prop
         description="تم العثور على مقدم الخدمة، لكن بيانات الحساب المرتبط به غير متاحة. يمكنك تصفح مقدمي الخدمة والمحاولة من جديد."
         tone="warning"
         role="alert"
-        action={<IntentPrefetchLink href={ROUTES.serviceProviders} className="text-sm font-semibold text-primary hover:underline" prefetch={false}>تصفح مقدمي الخدمة</IntentPrefetchLink>}
+        action={<IntentPrefetchLink href={ROUTES.serviceProviders} className="inline-flex min-h-11 items-center text-sm font-semibold text-primary hover:underline" prefetch={false}>تصفح مقدمي الخدمة</IntentPrefetchLink>}
       />
     </div>
   );

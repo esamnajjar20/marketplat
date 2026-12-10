@@ -76,10 +76,13 @@ export function CollectionProductsManager({ collectionId }: Props) {
         <div className="flex flex-col items-center gap-3 py-12 text-center">
           <AlertTriangle className="h-10 w-10 text-muted-foreground" />
           <p className="text-destructive">حدث خطأ أثناء تحميل المنتجات</p>
-          <div className="flex items-center gap-3">
-            {collectionError ? <button type="button" onClick={() => void refetchCollection()} className="text-sm text-primary hover:underline">إعادة تحميل بيانات المجموعة</button> : null}
-            {membersError ? <button type="button" onClick={() => refetch()} className="text-sm text-primary hover:underline">إعادة تحميل عضويات المجموعة</button> : null}
-            {productsError ? <button type="button" onClick={() => void productsQuery.refetch()} className="text-sm text-primary hover:underline">إعادة تحميل المنتجات</button> : null}
+          {/* COLLECTION-ERR-01: raw text-link retries (~20px tap
+              targets) -> shared outline Buttons, consistent with the
+              app's 44px control standard (FIX BTN-TOUCH-01). */}
+          <div className="flex flex-wrap items-center justify-center gap-2">
+            {collectionError ? <Button variant="outline" size="sm" onClick={() => void refetchCollection()}>إعادة تحميل بيانات المجموعة</Button> : null}
+            {membersError ? <Button variant="outline" size="sm" onClick={() => refetch()}>إعادة تحميل عضويات المجموعة</Button> : null}
+            {productsError ? <Button variant="outline" size="sm" onClick={() => void productsQuery.refetch()}>إعادة تحميل المنتجات</Button> : null}
           </div>
         </div>
       ) : products.length === 0 ? (

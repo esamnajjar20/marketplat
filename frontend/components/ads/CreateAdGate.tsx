@@ -70,9 +70,13 @@ export function CreateAdGate() {
       <div className="flex flex-col items-center gap-3 py-8 text-center text-muted-foreground">
         <AlertTriangle className="h-8 w-8" />
         <p>تعذّر التحقق من ملف البائع. تحقق من اتصالك بالإنترنت وحاول مرة أخرى.</p>
-        <button type="button" onClick={() => refetch()} className="text-sm text-primary hover:underline">
+        {/* CREATE-GATE-TOUCH-01: was a bare text button — a ~20px-tall
+            tap target inconsistent with the rest of the app (FIX
+            BTN-TOUCH-01 established 44px controls). Same action, now on
+            the shared Button. */}
+        <Button variant="outline" onClick={() => refetch()}>
           إعادة المحاولة
-        </button>
+        </Button>
       </div>
     );
   }

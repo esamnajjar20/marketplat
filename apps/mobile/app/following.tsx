@@ -4,7 +4,7 @@ import { AppImage } from '@/components/AppImage';
 import { AppText as Text } from '@/components/ui/AppText';
 import { AccessiblePressable as Pressable } from '@/components/AccessiblePressable';
 import { memo, useCallback } from 'react';
-import { View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { pushOnce } from '@/lib/navigation';
 import { useAuthUser } from '@/features/auth/AuthContext';
 import { fetchUserFollowList, type FollowListItem } from '@/features/account/social.api';
@@ -17,10 +17,10 @@ import { BrandRefreshControl } from '@/components/ui/BrandRefreshControl';
 const FollowingRow = memo(function FollowingRow({ entry, onOpen }: { entry: FollowListItem; onOpen: (userId: string) => void }) {
   const { colors } = useAppTheme();
   const target = entry.target;
-  return <Pressable accessibilityRole="button" onPress={() => target?.id && onOpen(target.id)} style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1, borderRadius: radius.card, padding: spacing.md, minHeight: 76 }}>
+  return <Pressable accessibilityRole="button" onPress={() => target?.id && onOpen(target.id)} style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, backgroundColor: pressed ? colors.brandSoft : colors.surface, borderColor: colors.border, borderWidth: StyleSheet.hairlineWidth, borderRadius: radius.card, padding: spacing.md, minHeight: 76 }]}>
     {target?.avatarUrl ? <AppImage uri={target.avatarUrl} variant="list" style={{ width: 48, height: 48, borderRadius: radius.hero, backgroundColor: colors.border }} /> : <View style={{ width: 48, height: 48, borderRadius: radius.hero, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.brandSoft }}><Text style={{ color: colors.brandOnSoft, fontWeight: fontWeights.bold, fontSize: fontSizes[18] }}>{(target?.name || '?').slice(0, 1)}</Text></View>}
-    <View style={{ flex: 1, gap: spacing.xs }}><Text tone="ink" strong size={14}>{target?.name || 'حساب مستخدم'}</Text><Text tone="muted" size={12}>{target?.city || 'الموقع غير محدد'}</Text></View>
-    <AppIcon name="forward" size={20} color={colors.brand} />
+    <View style={{ flex: 1, minWidth: 0, gap: spacing.xs }}><Text tone="ink" strong size={14}>{target?.name || 'حساب مستخدم'}</Text><Text tone="muted" size={12}>{target?.city || 'الموقع غير محدد'}</Text></View>
+    <AppIcon name="forward" size={18} color={colors.muted} />
   </Pressable>;
 });
 
@@ -54,7 +54,7 @@ export default function FollowingScreen() {
     {!list.loading && !list.error && user?.id && list.items.length === 0 ? <EmptyState title="لا توجد حسابات تتابعها" description="عند متابعة حسابات من المنصة ستظهر هنا." /> : null}
   </>;
   const footer = <>
-    {!list.loading && !list.error && list.items.length > 0 && list.totalPages > 1 ? <View style={{ flexDirection: 'row', gap: spacing.sm }}><PrimaryButton label="السابق" variant="secondary" disabled={list.page <= 1 || list.loading} onPress={() => void list.goToPage(list.page - 1)} /><PrimaryButton label="التالي" variant="secondary" disabled={!list.hasNextPage || list.loading} onPress={() => void list.goToPage(list.page + 1)} /></View> : null}
+    {!list.loading && !list.error && list.items.length > 0 && list.totalPages > 1 ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}><PrimaryButton label="السابق" variant="secondary" disabled={list.page <= 1 || list.loading} onPress={() => void list.goToPage(list.page - 1)} /><PrimaryButton label="التالي" variant="secondary" disabled={!list.hasNextPage || list.loading} onPress={() => void list.goToPage(list.page + 1)} /></View> : null}
     <Notice tone="muted">هذه القائمة تخص الحسابات الشخصية التي تتابعها. المتاجر التي تتابعها تظهر في صفحة «المتاجر التي أتابعها».</Notice>
   </>;
 

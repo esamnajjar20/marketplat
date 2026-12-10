@@ -7,8 +7,8 @@ import { View } from 'react-native';
 import { pushOnce } from '@/lib/navigation';
 import { useAuthActions, useAuthSession, useAuthUser } from '@/features/auth/AuthContext';
 import { fetchMyServiceTypeProfiles, updateMyServiceTypeProfile, type ProviderServiceTypeField, type ProviderServiceTypeProfile } from '@/features/services/providers.api';
-import { Field, Notice, PageShell, PrimaryButton, SectionCard } from '@/components/ui';
-import { fontSizes, spacing, fontWeights, radius } from '@/theme/tokens';
+import { EmptyState, Field, LoadingState, Notice, PageShell, PrimaryButton, SectionCard, SectionHeader } from '@/components/ui';
+import { fontSizes, spacing, fontWeights, radius, sizes } from '@/theme/tokens';
 
 type AttributesByType = Record<string, Record<string, unknown>>;
 type FieldErrors = Record<string, string>;
@@ -164,19 +164,18 @@ export default function ServiceTypesScreen() {
       {!accessToken ? <><Notice>سجّل الدخول لإدارة أنواع الخدمات.</Notice><PrimaryButton label="تسجيل الدخول" onPress={() => pushOnce('/login')} /></> : null}
       {accessToken && error ? <Notice>{error}</Notice> : null}
       {accessToken && message ? <Notice tone="success">{message}</Notice> : null}
-      {accessToken && loading ? <Notice tone="muted">جارٍ تحميل الأنواع…</Notice> : null}
-      {accessToken && !loading && !resource.error && items.length === 0 ? <Notice tone="muted">لا توجد أنواع خدمات مرتبطة بملفك بعد. أنشئ خدمة لكل نوع تريد إعداده أولًا.</Notice> : null}
+      {accessToken && loading ? <LoadingState message="جارٍ تحميل الأنواع…" /> : null}
+      {accessToken && !loading && !resource.error && items.length === 0 ? <EmptyState icon="service" title="لا توجد أنواع خدمات مرتبطة بملفك" description="أنشئ خدمة لكل نوع تريد إعداده." /> : null}
       {accessToken ? items.map((item) => {
         const fields = item.serviceType.fields ?? [];
         const values = attributes[item.serviceTypeId] ?? {};
         return (
           <SectionCard key={item.serviceTypeId}>
-            <Text tone="ink" strong size={16}>{item.serviceType.nameAr || item.serviceType.name}</Text>
-            <Text tone="muted">أدخل تفاصيل ملفك وفق الحقول التي يحددها هذا النوع.</Text>
-            <Pressable accessibilityRole="switch" accessibilityState={{ checked: active[item.serviceTypeId] ?? item.isActive }} onPress={() => { setDirty((current) => ({ ...current, [item.serviceTypeId]: true })); setActive((current) => ({ ...current, [item.serviceTypeId]: !(current[item.serviceTypeId] ?? item.isActive) })); }} style={{ alignSelf: 'flex-end', padding: spacing.sm, borderRadius: radius.sm, backgroundColor: (active[item.serviceTypeId] ?? item.isActive) ? colors.brandSoft : colors.surface, borderWidth: 1, borderColor: colors.border }}>
-              <Text style={{ color: colors.brand, fontWeight: fontWeights.bold }}>{(active[item.serviceTypeId] ?? item.isActive) ? 'مفعّل — اضغط للتعطيل' : 'معطّل — اضغط للتفعيل'}</Text>
+            <SectionHeader title={item.serviceType.nameAr || item.serviceType.name} subtitle="أدخل تفاصيل ملفك وفق الحقول التي يحددها هذا النوع." />
+            <Pressable accessibilityRole="switch" accessibilityState={{ checked: active[item.serviceTypeId] ?? item.isActive }} onPress={() => { setDirty((current) => ({ ...current, [item.serviceTypeId]: true })); setActive((current) => ({ ...current, [item.serviceTypeId]: !(current[item.serviceTypeId] ?? item.isActive) })); }} style={{ alignSelf: 'stretch', minHeight: sizes.touchTarget, justifyContent: 'center', padding: spacing.sm, borderRadius: radius.sm, backgroundColor: (active[item.serviceTypeId] ?? item.isActive) ? colors.brandSoft : colors.surface, borderWidth: 1, borderColor: colors.border }}>
+              <Text tone="brand" strong>{(active[item.serviceTypeId] ?? item.isActive) ? 'مفعّل — اضغط للتعطيل' : 'معطّل — اضغط للتفعيل'}</Text>
             </Pressable>
-            {dirty[item.serviceTypeId] ? <Text tone="danger" size={12}>تغييرات غير محفوظة</Text> : null}
+            {dirty[item.serviceTypeId] ? <Notice tone="warning">تغييرات غير محفوظة</Notice> : null}
             {fields.length === 0 ? <Notice tone="muted">لا توجد خصائص إضافية قابلة للتحرير لهذا النوع حاليًا.</Notice> : fields.map((field) => {
               const label = field.labelAr || field.label || field.key;
               const type = field.type ?? 'TEXT';
@@ -194,7 +193,7 @@ export default function ServiceTypesScreen() {
                   return <Pressable key={option.value} accessibilityRole="checkbox" accessibilityState={{ checked: isSelected }} onPress={() => {
                     if (type === 'SELECT') setAttribute(item.serviceTypeId, field.key, isSelected ? '' : option.value);
                     else setAttribute(item.serviceTypeId, field.key, isSelected ? selected.filter((entry) => entry !== option.value) : [...selected, option.value]);
-                  }} style={{ paddingHorizontal: spacing.md, paddingVertical: spacing.sm, borderRadius: radius.sm, borderWidth: 1, borderColor: isSelected ? colors.brand : colors.border, backgroundColor: isSelected ? colors.brandSoft : colors.surface }}><Text style={{ color: colors.ink, fontSize: fontSizes[12], fontWeight: fontWeights.bold }}>{option.labelAr}</Text></Pressable>;
+                  }} style={{ minHeight: sizes.touchTarget, justifyContent: 'center', paddingHorizontal: spacing.md, paddingVertical: spacing.sm, borderRadius: radius.sm, borderWidth: 1, borderColor: isSelected ? colors.brand : colors.border, backgroundColor: isSelected ? colors.brandSoft : colors.surface }}><Text style={{ color: colors.ink, fontSize: fontSizes[12], fontWeight: fontWeights.bold }}>{option.labelAr}</Text></Pressable>;
                 })}</View>{fieldError ? <Text tone="danger">{fieldError}</Text> : null}</View>;
               }
               return <Field key={field.key} label={`${label}${field.required ? ' *' : ''}`} value={value == null ? '' : String(value)} onChangeText={(next) => setAttribute(item.serviceTypeId, field.key, next)} multiline={type === 'TEXTAREA'} keyboardType={type === 'NUMBER' ? 'decimal-pad' : 'default'} placeholder={`أدخل ${label}`} error={fieldError} />;

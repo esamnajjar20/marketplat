@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { ServicesPageShell } from '@/components/services/ServicesPageShell';
 import { fetchPublicBrowsePage } from '@/lib/prefetch';
-import { getBrowseEnum, getBrowseNonNegativeNumber, getBrowseParam, SSR_BROWSE_MAX_CACHE_AGE_MS, SSR_BROWSE_PAGE_SIZE, SSR_BROWSE_REVALIDATE_SECONDS, type BrowseSearchParams } from '@/lib/browseSearchParams';
+import { getBrowseEnum, getBrowseNumber, getBrowseParam, normalizePriceRange, SSR_BROWSE_MAX_CACHE_AGE_MS, SSR_BROWSE_PAGE_SIZE, SSR_BROWSE_REVALIDATE_SECONDS, type BrowseSearchParams } from '@/lib/browseSearchParams';
 import { buildMetadata } from '@/lib/seo';
 import type { BrowsePage } from '@/types/browse.types';
 import type { ServiceListingWithProvider } from '@/types/service.types';
@@ -15,6 +15,10 @@ type ServicesPageProps = {
 
 export default async function ServicesPage({ searchParams }: ServicesPageProps) {
   const params: BrowseSearchParams = searchParams ? await searchParams : {};
+  const { minPrice, maxPrice } = normalizePriceRange(
+    getBrowseNumber(params, 'minPrice'),
+    getBrowseNumber(params, 'maxPrice'),
+  );
   const browseParams = {
     page: 1,
     limit: SSR_BROWSE_PAGE_SIZE,
@@ -24,8 +28,8 @@ export default async function ServicesPage({ searchParams }: ServicesPageProps) 
     providerId: getBrowseParam(params, 'providerId'),
     city: getBrowseParam(params, 'city'),
     serviceLocation: getBrowseEnum(params, 'serviceLocation', ['AT_CUSTOMER', 'AT_PROVIDER', 'REMOTE'] as const),
-    minPrice: getBrowseNonNegativeNumber(params, 'minPrice'),
-    maxPrice: getBrowseNonNegativeNumber(params, 'maxPrice'),
+    minPrice,
+    maxPrice,
     sortBy: getBrowseEnum(params, 'sortBy', ['createdAt', 'price', 'views'] as const) ?? 'createdAt',
     sortOrder: getBrowseEnum(params, 'sortOrder', ['asc', 'desc'] as const) ?? 'desc',
   };

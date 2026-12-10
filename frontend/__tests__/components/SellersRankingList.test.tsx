@@ -5,6 +5,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createElement, type ReactNode } from 'react';
+import { setupUser } from '@/test-support/user-event';
 import { SellersRankingList } from '@/components/sellers/SellersRankingList';
 
 function wrapper({ children }: { children: ReactNode }) {
@@ -19,6 +20,18 @@ describe('SellersRankingList', () => {
     // A passing queryFn saves rows into the offline list cache; a later
     // failing queryFn falls back to it and would clobber seeded rows.
     localStorage.clear();
+  });
+
+  it('closes ranking information on Escape and restores focus to its trigger', async () => {
+    vi.mocked(fetch).mockResolvedValue(new Response(JSON.stringify({ data: [] }), { status: 200 }));
+    const user = setupUser();
+    render(<SellersRankingList />, { wrapper });
+    const trigger = screen.getByRole('button', { name: 'كيف يُحسب الترتيب؟' });
+    await user.click(trigger);
+    expect(screen.getByRole('dialog', { name: 'كيف يُحسب الترتيب؟' })).toBeInTheDocument();
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    await waitFor(() => expect(trigger).toHaveFocus());
   });
 
   it('shows loading spinner', () => {

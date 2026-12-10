@@ -9,7 +9,7 @@ export default function NotificationsRoutePage() {
   return (
     <AccountPageShell
       title="الإشعارات"
-      description="تنبيهات الرسائل والتحديثات — يمكن تعليم الكل كمقروء من الشريط أعلاه."
+      description="تابع الرسائل والطلبات والتحديثات من مكان واحد."
     >
       <NotificationsPage />
     </AccountPageShell>

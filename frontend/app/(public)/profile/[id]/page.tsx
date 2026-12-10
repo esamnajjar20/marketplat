@@ -100,7 +100,13 @@ export default async function PublicProfilePage({ params, searchParams }: Props)
   const hasRatings = Boolean(seller && (seller.totalRatings > 0 || seller._count.serviceReviews > 0));
   const sectionCount = [true, hasStore, hasServices, hasRatings].filter(Boolean).length;
   const defaultTab = sectionCount > 1 ? 'overview' : 'ads';
-  const allowedTabs = new Set(['overview', 'ads', 'store', 'services', 'ratings']);
+  const allowedTabs = new Set([
+    'ads',
+    ...(sectionCount > 1 ? ['overview'] : []),
+    ...(hasStore ? ['store'] : []),
+    ...(hasServices ? ['services'] : []),
+    ...(hasRatings ? ['ratings'] : []),
+  ]);
   const selectedTab = requestedTab && allowedTabs.has(requestedTab) ? requestedTab : defaultTab;
   const queryClient = getQueryClient();
 

@@ -14,6 +14,8 @@ export const glyphs = {
   account: '♙',
   back: '›',
   forward: '‹',
+  chevronDown: '▾',
+  chevronUp: '▴',
   close: '×',
   favorite: '♡',
   favoriteActive: '♥',
@@ -58,6 +60,7 @@ export const glyphs = {
   call: '☎',
   whatsapp: '✆',
   time: '◔',
+  trash: '⌫',
 } as const;
 
 export type GlyphName = keyof typeof glyphs;
@@ -70,6 +73,8 @@ const ionNames: Record<GlyphName, keyof typeof Ionicons.glyphMap> = {
   account: 'person-outline',
   back: 'chevron-forward',
   forward: 'chevron-back',
+  chevronDown: 'chevron-down',
+  chevronUp: 'chevron-up',
   close: 'close',
   favorite: 'heart-outline',
   favoriteActive: 'heart',
@@ -114,6 +119,7 @@ const ionNames: Record<GlyphName, keyof typeof Ionicons.glyphMap> = {
   call: 'call-outline',
   whatsapp: 'logo-whatsapp',
   time: 'time-outline',
+  trash: 'trash-outline',
 };
 
 export function AppIcon({

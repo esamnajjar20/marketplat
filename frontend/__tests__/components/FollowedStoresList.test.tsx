@@ -75,6 +75,7 @@ describe('FollowedStoresList', () => {
     // action at all, unlike its FavoritesList/SavedSearchesList siblings.
     const cta = screen.getByText('تصفح المتاجر');
     expect(cta.closest('a')).toHaveAttribute('href', ROUTES.stores);
+    expect(screen.queryByRole('button', { name: 'تصفح المتاجر' })).not.toBeInTheDocument();
   });
 
   it('renders a StoreCard for each followed store', () => {

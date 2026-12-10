@@ -64,7 +64,7 @@ export function PublicProfileHeader({ user }: Props) {
             <div className={ENTITY_IDENTITY}>
               <PublicProfileAvatar user={user} />
 
-              <h1 className="mt-2.5 text-[23px] font-extrabold leading-snug text-foreground">{user.name}</h1>
+              <h1 className="mt-2.5 max-w-full break-words text-[23px] font-extrabold leading-snug text-foreground" dir="auto">{user.name}</h1>
 
               <div className="mt-2 flex flex-wrap items-center justify-center gap-2 lg:justify-start">
                 {seller?.verified && (
@@ -92,7 +92,7 @@ export function PublicProfileHeader({ user }: Props) {
               )}
 
               {user.bio && (
-                <p className="mx-2 mt-2.5 max-w-sm text-sm leading-[1.8] text-foreground/75 lg:mx-0">{user.bio}</p>
+                <p className="mx-2 mt-2.5 w-full max-w-sm whitespace-pre-line break-words text-sm leading-relaxed text-muted-foreground lg:mx-0" dir="auto">{user.bio}</p>
               )}
             </div>
 

@@ -11,7 +11,7 @@ import { confirmAlert } from '@/lib/confirm';
 import { ScreenFrame } from '@/components/ui/ScreenFrame';
 import { useLocalSearchParams } from 'expo-router';
 import { pushOnce } from '@/lib/navigation';
-import { useAuthSession, useAuthUser } from '@/features/auth/AuthContext';
+import { useAuthSession, useAuthStatus, useAuthUser } from '@/features/auth/AuthContext';
 import { fetchServiceRequest, respondToServiceRequest, type ServiceRequest } from '@/features/services/services.api';
 import { MediaGallery } from '@/components/ui/MediaGallery';
 import { ServiceRequestTimeline } from '@/components/ui/ServiceRequestTimeline';
@@ -20,6 +20,7 @@ import { fontSizes, radius, spacing, typography, fontWeights } from '@/theme/tok
 import { showToast } from '@/lib/toast';
 import { useAsyncResource } from '@/hooks/useAsyncResource';
 import { Field } from '@/components/ui/Field';
+import { serviceRequestDetailState } from '@/features/services/service-request-detail-state';
 const money = (v?: string | number | null) => v == null || v === '' ? 'غير محدد' : Number.isFinite(Number(v)) ? formatMoney(Number(v)) : String(v);
 const dateTime = (v?: string | null) => {
     if (!v)
@@ -37,25 +38,27 @@ export default function ServiceRequestDetailScreen() {
     const id = Array.isArray(params.id) ? params.id[0] : params.id;
     const { user } = useAuthUser();
     const { accessToken, csrfToken } = useAuthSession();
+    const { isRestoring } = useAuthStatus();
+    const { state, key } = serviceRequestDetailState(id, user?.id, accessToken, isRestoring);
     const [busy, setBusy] = useState<Action | ''>('');
     const [quote, setQuote] = useState('');
     const [disputeReason, setDisputeReason] = useState('');
     // دورة الجلب الموحّدة؛ حقل السعر المقترح يُهيَّأ من الطلب المُحمَّل.
     const resource = useAsyncResource<ServiceRequest>(
-        async () => {
-            const data = await fetchServiceRequest(id as string, accessToken as string);
-            setQuote(data.quotedPrice == null ? '' : String(data.quotedPrice));
+        async (signal) => {
+            const data = await fetchServiceRequest(id as string, accessToken as string, signal);
+            if (!signal?.aborted) setQuote(data.quotedPrice == null ? '' : String(data.quotedPrice));
             return data;
         },
         {
-            key: `${id ?? ''}|${accessToken ? 1 : 0}`,
-            manual: !id || !accessToken,
+            key,
+            manual: state !== 'ready',
             tag: 'service-request-detail',
             mapError: (e) => (e instanceof Error && e.message ? e.message : 'تعذر تحميل تفاصيل الطلب.'),
         },
     );
     const { data: request, loading, refreshing, reload } = resource;
-    const error = !id ? 'معرّف طلب الخدمة غير صالح.' : !accessToken ? 'سجّل الدخول لعرض تفاصيل طلب الخدمة.' : resource.error ?? '';
+    const error = state === 'invalid' ? 'معرّف طلب الخدمة غير صالح.' : state === 'sign-in' ? 'سجّل الدخول لعرض تفاصيل طلب الخدمة.' : resource.error ?? '';
     const load = useCallback((refresh = false) => reload({ soft: refresh }), [reload]);
     const role = useMemo(() => {
         const providerUserId = request?.listing?.provider?.sellerProfile?.userId ?? request?.provider?.sellerProfile?.userId;
@@ -118,10 +121,10 @@ export default function ServiceRequestDetailScreen() {
         s.action, tone === 'secondary' && s.secondary, tone === 'danger' && s.danger, busy && s.disabled
     ]}><Text style={[s.actionText, tone === 'secondary' && s.secondaryText, tone === 'danger' && s.dangerText]}>{busy === action ? 'جارٍ التحديث…' : label}</Text></Pressable>;
     return <ScreenFrame keyboardAvoiding>
-    <AppHeader title="تفاصيل طلب الخدمة" right={<Pressable accessibilityRole="button" accessibilityLabel="تحديث" onPress={() => void load(true)} style={s.refresh}><Text style={s.refreshText}>{refreshing ? '…' : 'تحديث'}</Text></Pressable>}/>
-    {loading ? <LoadingState message="جارٍ تحميل تفاصيل الطلب…"/> : error ? <ErrorState description={error} actionLabel={accessToken ? 'إعادة المحاولة' : 'تسجيل الدخول'} onAction={() => !accessToken ? pushOnce('/login') : void load()}/> : request ? <ScrollView contentContainerStyle={s.content}>
+    <AppHeader title="تفاصيل طلب الخدمة" right={state === 'ready' ? <Pressable accessibilityRole="button" accessibilityLabel="تحديث" onPress={() => void load(true)} style={s.refresh}><Text style={s.refreshText}>{refreshing ? '…' : 'تحديث'}</Text></Pressable> : undefined}/>
+    {state === 'loading' || (state === 'ready' && (loading || (!request && !error))) ? <LoadingState message="جارٍ تحميل تفاصيل الطلب…"/> : error ? <ErrorState description={error} actionLabel={state === 'sign-in' ? 'تسجيل الدخول' : 'إعادة المحاولة'} onAction={state === 'invalid' ? undefined : () => state === 'sign-in' ? pushOnce('/login') : void load()}/> : request ? <ScrollView contentContainerStyle={s.content}>
       <View style={s.card}>
-        <View style={s.titleRow}><Text style={s.title}>{request.listing?.title || 'طلب خدمة'}</Text><Text style={s.status}>{domainLabel('serviceRequest', status, status)}</Text></View>
+        <View style={s.titleRow}><Text style={s.title}>{request.listing?.title || 'طلب خدمة'}</Text><Text style={s.status}>{domainLabel('serviceRequest', status, 'حالة غير معروفة')}</Text></View>
         <Text style={s.label}>تفاصيل الطلب كاملة</Text><Text style={s.body}>{request.details?.trim() || 'لم تُسجل تفاصيل إضافية لهذا الطلب.'}</Text>
         <View style={s.metaGroup}><Text style={s.meta}>تاريخ الإرسال: {dateTime(request.createdAt) || 'غير متوفر'}</Text><Text style={s.meta}>السعر في الخدمة: {money(request.listing?.price)}</Text>{request.quotedPrice != null ? <Text style={s.meta}>السعر المقترح: {money(request.quotedPrice)}</Text> : null}{request.agreedPrice != null ? <Text style={s.meta}>السعر المتفق عليه: {money(request.agreedPrice)}</Text> : null}{request.listing?.durationEstimate ? <Text style={s.meta}>المدة المتوقعة: {request.listing.durationEstimate}</Text> : null}</View>
         {request.listing?.description ? <><Text style={s.label}>وصف الخدمة</Text><Text style={s.body}>{request.listing.description}</Text></> : null}
@@ -195,7 +198,7 @@ const createThemeS = (colors: ColorPalette) => StyleSheet.create({ refresh: {
     }, danger: {
         backgroundColor: colors.dangerSoft, borderWidth: 1, borderColor: colors.dangerBorder
     }, dangerText: {
-        color: colors.danger, fontWeight: fontWeights.bold, textAlign: 'center'
+        color: colors.dangerText, fontWeight: fontWeights.bold, textAlign: 'center'
     }, disabled: { opacity: 0.55 }, input: {
         minHeight: 52, borderWidth: 1, borderColor: colors.controlBorder, borderRadius: radius.control, paddingHorizontal: spacing.md, color: colors.ink, textAlign: 'right', backgroundColor: colors.canvas
     }, multiline: {

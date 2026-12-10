@@ -17,6 +17,7 @@ import { usePaginatedList } from '@/hooks/usePaginatedList';
 import { AppFlashList } from '@/components/ui/AppFlashList';
 import { ListGapMd } from '@/components/ui/ListSeparator';
 import { domainLabel } from '@/lib/status-labels';
+import { statusTextTone } from '@/lib/status-tone';
 
 
 export default function AppointmentsScreen() {
@@ -105,7 +106,7 @@ export default function AppointmentsScreen() {
     return (
       <SectionCard>
         <Text tone="ink" strong size={17}>{item.request?.listing?.title || 'موعد خدمة'}</Text>
-        <Text tone="brand" strong>{domainLabel('appointment', item.status, item.status || 'مجدول')}</Text>
+        <Text tone={statusTextTone('appointment', item.status)} strong>{domainLabel('appointment', item.status, item.status || 'مجدول')}</Text>
         <Text tone="ink">البداية: {formatted(item.scheduledStart)} ({relative(item.scheduledStart)})</Text>
         <Text tone="ink">النهاية: {formatted(item.scheduledEnd)}</Text>
         {isProvider && item.request?.customer?.name ? <Text tone="muted">مع العميل: {item.request.customer.name}</Text> : undefined}

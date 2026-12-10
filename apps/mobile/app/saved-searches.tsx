@@ -28,6 +28,7 @@ import { fetchServiceCategoryOptions } from '@/features/services/services.api';
 import { useAsyncResource } from '@/hooks/useAsyncResource';
 import { AppFlashList } from '@/components/ui/AppFlashList';
 import { ListGapMd } from '@/components/ui/ListSeparator';
+import { savedSearchCategoryLabel } from '@/features/account/saved-search-category-label';
 
 function savedSearchFilterLabels(item: SavedSearch, categoryLabels: Record<string, string>): string[] {
   const filters = item.filters;
@@ -35,7 +36,7 @@ function savedSearchFilterLabels(item: SavedSearch, categoryLabels: Record<strin
   const labels: string[] = [type === 'ads' ? 'الإعلانات' : type === 'products' ? 'المنتجات' : 'الخدمات'];
   if (filters.q?.trim()) labels.push(`بحث: ${filters.q.trim()}`);
   if (type === 'ads' && filters.city?.trim()) labels.push(`المدينة: ${filters.city.trim()}`);
-  if (filters.categoryId) labels.push(`التصنيف: ${categoryLabels[filters.categoryId] || filters.categoryId}`);
+  if (filters.categoryId) labels.push(`التصنيف: ${savedSearchCategoryLabel(filters.categoryId, categoryLabels)}`);
   if (type === 'ads' && filters.condition) {
     labels.push(filters.condition === 'NEW' ? 'جديد' : filters.condition === 'USED' ? 'مستعمل' : 'مجدد');
   }
@@ -209,7 +210,7 @@ export default function SavedSearchesScreen() {
                   maxLength={100}
                   placeholder="مثال: هواتف بسعر مناسب"
                 />
-                <View style={{ flexDirection: 'row', gap: spacing.md }}>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
                   {(
                     [
                       ['ads', 'الإعلانات'],
@@ -219,6 +220,7 @@ export default function SavedSearchesScreen() {
                   ).map(([v, l]) => (
                     <Pressable accessibilityRole="button"
                       key={v}
+                      accessibilityState={{ selected: type === v }}
                       onPress={() => {
                         if (type === v) return;
                         setType(v);
@@ -226,7 +228,7 @@ export default function SavedSearchesScreen() {
                         if (v !== 'ads') { setCity(''); setCondition(''); }
                       }}
                       style={{
-                        flex: 1,
+                        flexGrow: 1,
                         minHeight: 44,
                         justifyContent: 'center',
                         padding: spacing.md,
@@ -239,7 +241,7 @@ export default function SavedSearchesScreen() {
                       <Text
                         style={{
                           textAlign: 'center',
-                          color: type === v ? colors.white : colors.ink,
+                          color: type === v ? colors.onBrand : colors.ink,
                           fontWeight: fontWeights.bold,
                         }}
                       >
@@ -274,7 +276,7 @@ export default function SavedSearchesScreen() {
                 </View>
                 {categoryId ? (
                   <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
-                    <Chip label={`التصنيف: ${categoryLabels[categoryId] || 'محدد'} ✕`} selected onPress={() => setCategoryId('')} />
+                    <Chip label={`التصنيف: ${savedSearchCategoryLabel(categoryId, categoryLabels)} ✕`} selected onPress={() => setCategoryId('')} />
                   </View>
                 ) : null}
                 <PrimaryButton label="حفظ البحث" onPress={() => void save()} busy={busy} />
@@ -299,10 +301,10 @@ export default function SavedSearchesScreen() {
                   </View>
                 ))}
               </View>
-              <Pressable accessibilityRole="button" onPress={() => pushOnce({ pathname: '/search', params: { q: i.filters.q || '', categoryId: i.filters.categoryId || '', type: i.filters.type || 'ads', city: (i.filters.type || 'ads') === 'ads' ? i.filters.city || '' : '', condition: (i.filters.type || 'ads') === 'ads' ? i.filters.condition || '' : '', minPrice: i.filters.minPrice == null ? '' : String(i.filters.minPrice), maxPrice: i.filters.maxPrice == null ? '' : String(i.filters.maxPrice) } })}>
+              <Pressable accessibilityRole="button" style={{ minHeight: 44, justifyContent: 'center' }} onPress={() => pushOnce({ pathname: '/search', params: { q: i.filters.q || '', categoryId: i.filters.categoryId || '', type: i.filters.type || 'ads', city: (i.filters.type || 'ads') === 'ads' ? i.filters.city || '' : '', condition: (i.filters.type || 'ads') === 'ads' ? i.filters.condition || '' : '', minPrice: i.filters.minPrice == null ? '' : String(i.filters.minPrice), maxPrice: i.filters.maxPrice == null ? '' : String(i.filters.maxPrice) } })}>
                 <Text tone="brand" strong>فتح نتائج البحث</Text>
               </Pressable>
-              <Pressable accessibilityRole="button" onPress={() => remove(i.id)}>
+              <Pressable accessibilityRole="button" style={{ minHeight: 44, justifyContent: 'center' }} onPress={() => remove(i.id)}>
                 <Text tone="danger" strong>حذف البحث</Text>
               </Pressable>
             </SectionCard>

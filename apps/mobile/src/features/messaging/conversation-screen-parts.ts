@@ -191,6 +191,32 @@ export const createThemeStyles = (colors: ColorPalette) => StyleSheet.create({
     backgroundColor: colors.danger,
     borderColor: colors.danger,
   },
+  recordingGlyph: {
+    color: colors.onDanger,
+  },
+  recordingBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'flex-end',
+    gap: spacing.xs,
+    marginHorizontal: spacing.md,
+    marginTop: spacing.sm,
+    padding: spacing.sm,
+    borderRadius: radius.md,
+    backgroundColor: colors.dangerSoft,
+  },
+  recordingDot: {
+    width: 10,
+    height: 10,
+    borderRadius: radius.pill,
+    backgroundColor: colors.danger,
+  },
+  recordingBannerText: {
+    color: colors.dangerText,
+    fontSize: fontSizes[12],
+    fontWeight: fontWeights.bold,
+    textAlign: 'right',
+  },
   composer: {
     flexDirection: 'row',
     alignItems: 'flex-end',

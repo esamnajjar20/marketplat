@@ -167,7 +167,7 @@ export default function AccountScreen() {
             <Avatar uri={isAllowedMediaUrl(user.avatarUrl) ? user.avatarUrl : null} name={displayName} size="lg" style={styles.avatar} />
           ) : (
             <View style={styles.avatar}>
-              <AppIcon name="user" size={30} color={colors.brand} />
+              <AppIcon name="user" size={30} color={colors.brandOnSoft} />
             </View>
           )}
           <View style={styles.profileInfo}>
@@ -180,7 +180,10 @@ export default function AccountScreen() {
                 : 'سجّل الدخول للوصول إلى حسابك'}
             </Text>
             {user ? (
-              <Text style={styles.profileHint}>عرض الملف ←</Text>
+              <View style={styles.profileHintRow}>
+                <Text style={styles.profileHint}>عرض الملف</Text>
+                <AppIcon name="forward" size={14} color={colors.brand} />
+              </View>
             ) : null}
           </View>
         </View>
@@ -387,7 +390,11 @@ const createThemeStyles = (colors: ColorPalette) => StyleSheet.create({
   profileHint: {
     ...typography.captionStrong,
     color: colors.brand,
-    textAlign: 'right',
+  },
+  profileHintRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xxs,
     marginTop: spacing.xxs,
   },
   quickSection: {

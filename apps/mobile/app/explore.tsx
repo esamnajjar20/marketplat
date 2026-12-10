@@ -64,7 +64,7 @@ function ExploreTrendingStrip() {
       <SectionHeader title="الرائج الآن" actionLabel="عرض الكل" onAction={() => pushOnce(toAppHref('/trending'))} />
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: spacing.md, paddingHorizontal: 2, paddingVertical: spacing.xs }}>
         {rows.map(({ item, kind }) => {
-          const title = item.title || item.name || 'عنصر في MarketPlat';
+          const title = item.title || item.name || 'عنصر في سوق غزة';
           const imageUri = item.images?.[0] || item.image || null;
           return (
             <Pressable
@@ -91,7 +91,7 @@ function ExploreTrendingStrip() {
                   <AppIcon name="image" size={22} color={colors.brandOnSoft} />
                 </View>
               )}
-              <Text numberOfLines={2} style={{ color: colors.ink, fontSize: fontSizes[12], fontWeight: fontWeights.medium, lineHeight: 17 }}>{title}</Text>
+              <Text numberOfLines={2} tone="ink" size={13} style={{ fontWeight: fontWeights.medium, lineHeight: 19 }}>{title}</Text>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs }}>
                 <Text numberOfLines={1} style={{ color: colors.brand, fontSize: fontSizes[12], fontWeight: fontWeights.bold, flexShrink: 1 }}>{formatPrice(item.price ?? null)}</Text>
                 <Text style={{ color: colors.muted, fontSize: fontSizes[12] }}>{KIND_LABEL[kind]}</Text>
@@ -116,7 +116,7 @@ export default function ExploreScreen() {
         style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm, backgroundColor: colors.surface, borderRadius: radius.control, padding: spacing.lg, ...elevation.sm }}
       >
         <AppIcon name="search" size={20} color={colors.muted} />
-        <Text style={{ color: colors.muted, ...typography.body }}>ابحث عن إعلان أو منتج أو خدمة أو متجر…</Text>
+        <Text tone="muted" style={{ ...typography.body, flex: 1 }}>ابحث عن إعلان أو منتج أو خدمة أو متجر…</Text>
       </Pressable>
       <ExploreTrendingStrip />
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: spacing.md }}>
@@ -130,10 +130,10 @@ export default function ExploreScreen() {
             style={({ pressed }) => ({ width: '48.5%', backgroundColor: colors.surface, borderRadius: radius.card, padding: spacing.lg, gap: spacing.sm, alignItems: 'flex-start', opacity: pressed ? 0.85 : 1, ...elevation.md })}
           >
             <View style={{ width: 44, height: 44, borderRadius: radius.control, backgroundColor: colors.brandSoft, alignItems: 'center', justifyContent: 'center' }}>
-              <AppIcon name={item.icon} size={22} color={colors.brand} />
+              <AppIcon name={item.icon} size={22} color={colors.brandOnSoft} />
             </View>
-            <Text style={{ color: colors.ink, ...typography.bodyStrong }}>{item.title}</Text>
-            <Text numberOfLines={2} style={{ color: colors.muted, ...typography.caption }}>{item.description}</Text>
+            <Text tone="ink" style={typography.bodyStrong}>{item.title}</Text>
+            <Text tone="muted" style={typography.caption}>{item.description}</Text>
           </Pressable>
         ))}
       </View>

@@ -144,7 +144,7 @@ export default function InstallmentsScreen() {
             <Notice tone="muted">
               تعرض الصفحة الأقساط المرتبطة بمبيعاتك. سجّل فقط المبلغ الذي استلمته فعليًا من العميل.
             </Notice>
-            <View style={{ flexDirection: 'row', gap: spacing.sm }}>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
               <Chip label="القادمة" selected={kind === 'upcoming'} onPress={() => setKind('upcoming')} />
               <Chip label="المتأخرة" selected={kind === 'overdue'} onPress={() => setKind('overdue')} />
             </View>
@@ -171,6 +171,7 @@ export default function InstallmentsScreen() {
                 </Text>
                 <Text
                   style={{
+                    flexShrink: 1, maxWidth: '48%', textAlign: 'right',
                     fontWeight: fontWeights.bold,
                     color: kind === 'overdue' ? colors.danger : colors.brand,
                   }}
@@ -196,6 +197,7 @@ export default function InstallmentsScreen() {
                 onChangeText={(v) => setAmounts((old) => ({ ...old, [item.id]: v }))}
                 keyboardType="decimal-pad"
                 placeholder="مبلغ التحصيل"
+                placeholderTextColor={colors.muted}
                 textAlign="right"
                 style={{
                   borderWidth: 1,
@@ -209,8 +211,8 @@ export default function InstallmentsScreen() {
               <Text tone="muted" strong>وسيلة الدفع الفعلية</Text>
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs }}>
                 {paymentMethods.map((method) => (
-                  <Pressable key={method.value} accessibilityRole="radio" accessibilityState={{ selected: (paymentMethodsById[item.id] ?? 'CASH') === method.value }} onPress={() => setPaymentMethodsById((old) => ({ ...old, [item.id]: method.value }))} style={{ borderWidth: 1, borderColor: (paymentMethodsById[item.id] ?? 'CASH') === method.value ? colors.brand : colors.border, backgroundColor: (paymentMethodsById[item.id] ?? 'CASH') === method.value ? colors.brandSoft : colors.surface, borderRadius: radius.md, paddingHorizontal: spacing.md, paddingVertical: spacing.sm }}>
-                    <Text tone={(paymentMethodsById[item.id] ?? 'CASH') === method.value ? 'brand' : 'ink'}>{method.label}</Text>
+                  <Pressable key={method.value} accessibilityRole="radio" accessibilityState={{ selected: (paymentMethodsById[item.id] ?? 'CASH') === method.value }} onPress={() => setPaymentMethodsById((old) => ({ ...old, [item.id]: method.value }))} style={{ borderWidth: 1, borderColor: (paymentMethodsById[item.id] ?? 'CASH') === method.value ? colors.brand : colors.border, backgroundColor: (paymentMethodsById[item.id] ?? 'CASH') === method.value ? colors.brandSoft : colors.surface, borderRadius: radius.md, paddingHorizontal: spacing.md, paddingVertical: spacing.sm, minHeight: 44, justifyContent: 'center' }}>
+                    <Text tone="ink" style={(paymentMethodsById[item.id] ?? 'CASH') === method.value ? { color: colors.brandOnSoft } : undefined}>{method.label}</Text>
                   </Pressable>
                 ))}
               </View>
@@ -220,6 +222,7 @@ export default function InstallmentsScreen() {
                 onChangeText={(v) => setTransferRefs((old) => ({ ...old, [item.id]: v }))}
                 maxLength={160}
                 placeholder="مرجع التحويل (اختياري)"
+                placeholderTextColor={colors.muted}
                 textAlign="right"
                 style={{ borderWidth: 1, borderColor: colors.border, borderRadius: radius.control, padding: spacing.lg, minHeight: 52, color: colors.ink }}
               /> : null}
@@ -230,7 +233,7 @@ export default function InstallmentsScreen() {
                 disabled={remaining <= 0}
               />
               {saleId ? (
-                <Pressable accessibilityRole="button" onPress={() => pushOnce({ pathname: '/sales/[id]', params: { id: saleId } })}>
+                <Pressable accessibilityRole="button" style={{ minHeight: 44, justifyContent: 'center' }} onPress={() => pushOnce({ pathname: '/sales/[id]', params: { id: saleId } })}>
                   <Text tone="brand" strong>عرض البيع المرتبط ←</Text>
                 </Pressable>
               ) : null}

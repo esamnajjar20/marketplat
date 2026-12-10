@@ -274,7 +274,7 @@ export function ConversationList({ selectedId }: Props = {}) {
                     : 'لا نتائج'}
           </p>
           <p className="mt-1.5 text-sm text-muted-foreground">
-            {searchTooShort ? 'يبدأ البحث من ثلاثة أحرف للاستفادة من فهرسة البحث وتقليل الاستعلامات الواسعة.' : 'محادثة مطابقة للفلاتر الحالية: 0'}
+            {searchTooShort ? 'يبدأ البحث من ثلاثة أحرف للاستفادة من فهرسة البحث وتقليل الاستعلامات الواسعة.' : 'لا توجد محادثات مطابقة للفلاتر الحالية'}
           </p>
           {(query.trim() || unreadOnly || archivedOnly || inbox !== 'all') && (
             <Button type="button" size="sm" variant="outline" className="mt-4 rounded-xl" onClick={clearFilters}>

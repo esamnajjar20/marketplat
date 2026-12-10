@@ -20,6 +20,7 @@ import { fetchAdDetail } from '@/features/ads/ads.api';
 import { fetchMyStore } from '@/features/commerce/commerce.api';
 import { fetchMyActiveStoreMemberships } from '@/features/commerce/store-management.api';
 import { createAd, updateAd, removeAdImage, reorderAdImages, PartialAdUpdateError, type AdDraft, type SelectedAdImage } from '@/features/ads/manage-ads.api';
+import { MAX_AD_IMAGES, adImageTotalCap, remainingAdImageSlots } from '@/features/ads/ad-image-slots';
 import { useAdEditorCategories } from '@/features/ads/useAdEditorCategories';
 import { useAuthSession, useAuthUser } from '@/features/auth/AuthContext';
 import { cleanupStaleUnreferencedAdImages, persistSelectedAdImage, removePersistedAdImageIfUnused } from '@/storage/persist-ad-image';
@@ -449,8 +450,8 @@ export default function AdEditorScreen() {
       <View style={styles.categoryWrap}>{categories.map((category) => <Chip key={category.id} label={category.nameAr || category.name} selected={draft.categoryId === category.id} onPress={() => set('categoryId', category.id)} />)}</View>
       <Text style={styles.label}>حالة المنتج</Text><View style={styles.categoryWrap}>{([{ value: '', label: 'غير محدد' }, { value: 'NEW', label: 'جديد' }, { value: 'USED', label: 'مستعمل' }, { value: 'REFURBISHED', label: 'مجدّد' }] as const).map((option) => <Chip key={option.value || 'unspecified'} label={option.label} selected={(draft.condition || '') === option.value} onPress={() => set('condition', option.value)} />)}</View>
       {!id ? <><Text style={styles.label}>النشر باسم</Text><View style={styles.categoryWrap}><Chip label="حسابي الشخصي" selected={!draft.storeId} onPress={() => setDraft((current) => ({ ...current, storeId: null }))} />{publisherStores.map((store) => <Chip key={store.id} label={store.name} selected={draft.storeId === store.id} onPress={() => setDraft((current) => ({ ...current, storeId: store.id }))} />)}</View>{publisherStoresError ? <Text style={styles.note}>{publisherStoresError}</Text> : null}</> : null}
-      <Text style={styles.sectionLabel}>2) الصور</Text><Text style={styles.sectionHint}>صورة واحدة على الأقل عند النشر الجديد · حتى 10 صور</Text><Text style={styles.label}>صور الإعلان * (بحد أقصى 10، وحجم 5MB لكل صورة)</Text>
-      <Pressable accessibilityRole="button" accessibilityLabel="اختيار صور للإعلان" disabled={pickingImages || draft.images.length >= 10} style={[styles.secondary, (pickingImages || draft.images.length >= 10) && styles.disabled]} onPress={() => void (async () => {
+      <Text style={styles.sectionLabel}>2) الصور</Text><Text style={styles.sectionHint}>صورة واحدة على الأقل عند النشر الجديد · حتى {MAX_AD_IMAGES} صور بحجم 5MB لكل صورة</Text>
+      <Pressable accessibilityRole="button" accessibilityLabel="اختيار صور للإعلان" disabled={pickingImages || remainingAdImageSlots(existingImages.length, draft.images.length) === 0} style={[styles.secondary, (pickingImages || remainingAdImageSlots(existingImages.length, draft.images.length) === 0) && styles.disabled]} onPress={() => void (async () => {
         setPickingImages(true);
         setError(null);
         try {
@@ -460,7 +461,7 @@ export default function AdEditorScreen() {
                 return;
             }
             const result = await ImagePicker.launchImageLibraryAsync({
-                mediaTypes: ['images'], allowsMultipleSelection: true, selectionLimit: Math.max(1, 10 - draft.images.length), quality: getMobileImagePickerQuality(), exif: false
+                mediaTypes: ['images'], allowsMultipleSelection: true, selectionLimit: Math.max(1, remainingAdImageSlots(existingImages.length, draft.images.length)), quality: getMobileImagePickerQuality(), exif: false
             });
             if (!result.canceled) {
                 const picked: SelectedAdImage[] = result.assets.map((asset, index) => ({
@@ -477,7 +478,7 @@ export default function AdEditorScreen() {
                 }));
                 const ready = persisted.filter((image): image is NonNullable<typeof image> => image !== null);
                 setDraft((current) => ({
-                    ...current, images: [...current.images, ...ready].slice(0, 10)
+                    ...current, images: [...current.images, ...ready].slice(0, adImageTotalCap(existingImages.length))
                 }));
                 if (picked.length !== result.assets.length)
                     setError('تم تجاهل بعض الملفات؛ الخادم يقبل JPEG وPNG وWebP فقط.');
@@ -504,7 +505,8 @@ export default function AdEditorScreen() {
             ...current, images: current.images.filter((_, imageIndex) => imageIndex !== index)
         }));
     }} style={styles.removeImage}><Text style={styles.removeImageText}>×</Text></Pressable></View>)}</View></> : !existingImages.length ? <Text style={styles.note}>لم تختر صورًا بعد.</Text> : null}
-      <View style={styles.switchRow}><Text style={styles.sectionLabel}>3) خيارات النشر</Text><Text style={styles.label}>السعر قابل للتفاوض</Text><Switch accessibilityLabel="السعر قابل للتفاوض" value={draft.isNegotiable} onValueChange={(v) => set('isNegotiable', v)} trackColor={{ true: colors.brand }}/></View>
+      <Text style={styles.sectionLabel}>3) خيارات النشر</Text>
+      <View style={styles.switchRow}><Text style={styles.switchLabel}>السعر قابل للتفاوض</Text><Switch accessibilityLabel="السعر قابل للتفاوض" value={draft.isNegotiable} onValueChange={(v) => set('isNegotiable', v)} trackColor={{ true: colors.brand }}/></View>
       {error ? <Notice>{error}</Notice> : null}
       <Text style={styles.note}>عند حفظ إعلان جديد، يجب رفع صورة واحدة على الأقل. عند تعديل إعلان، تُضاف الصور الجديدة وتُحفظ تغييرات حذف/ترتيب الصور الحالية عند الاتصال بالإنترنت.</Text>
       <PrimaryButton label={saving ? 'جاري الحفظ…' : id ? 'حفظ التعديلات' : 'نشر الإعلان'} busy={saving} onPress={() => {
@@ -527,6 +529,8 @@ const createThemeStyles = (colors: ColorPalette) => StyleSheet.create({
         backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.controlBorder, borderRadius: radius.md, paddingHorizontal: spacing.md, paddingVertical: spacing.md, color: colors.ink, fontSize: fontSizes[15], minHeight: 54
     }, multiline: { minHeight: 130 }, switchRow: {
         flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: spacing.sm
+    }, switchLabel: {
+        fontSize: fontSizes[14], fontWeight: fontWeights.bold, color: colors.ink, textAlign: 'right'
     }, error: {
         color: colors.danger, backgroundColor: colors.dangerSoft, padding: spacing.md, borderRadius: radius.sm, textAlign: 'right', lineHeight: 21
     }, note: {

@@ -7,6 +7,7 @@ import { pushOnce } from '@/lib/navigation';
 import { useAuthActions, useAuthUser } from '@/features/auth/AuthContext';
 import { fetchMyRequests, type MarketplaceRequest } from '@/features/requests/requests.api';
 import { domainLabel } from '@/lib/status-labels';
+import { statusTextTone } from '@/lib/status-tone';
 import { formatRelativeTime } from '@/lib/date-format';
 import { formatMoney } from '@/lib/formatters';
 import { spacing } from '@/theme/tokens';
@@ -64,7 +65,7 @@ export default function MyRequestsScreen() {
             <Pressable accessibilityRole="button" onPress={() => pushOnce({ pathname: '/requests/[id]', params: { id: item.id } })}>
               <SectionCard>
                 <Text tone="ink" strong size={17}>{item.title}</Text>
-                <Text tone="brand" strong>الحالة: {domainLabel('request', item.status || 'OPEN', 'قيد المعالجة')}</Text>
+                <Text tone={statusTextTone('request', item.status || 'OPEN')} strong>الحالة: {domainLabel('request', item.status || 'OPEN', 'قيد المعالجة')}</Text>
                 <Text tone="muted">{offersLabel(item._count?.offers ?? item.offers?.length ?? 0)} · {item.city || 'مدينة غير محددة'}</Text>
                 {item.budgetMin != null || item.budgetMax != null ? <Text tone="muted">الميزانية: {item.budgetMin == null ? '—' : formatMoney(item.budgetMin)} – {item.budgetMax == null ? '—' : formatMoney(item.budgetMax)}</Text> : null}
                 {item.createdAt ? <Text tone="muted" size={12}>{formatRelativeTime(item.createdAt)}</Text> : null}

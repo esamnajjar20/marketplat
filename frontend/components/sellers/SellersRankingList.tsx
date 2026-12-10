@@ -17,9 +17,10 @@ import {
   OFFLINE_LIST_KEYS,
   OFFLINE_LIST_LIMITS,
 } from '@/lib/offlineListCache';
-import { Info, Star, RefreshCw, X, Shield, Zap, Users } from 'lucide-react';
+import { Info, Star, RefreshCw, Shield, Zap, Users } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { sameOriginApi } from '@/lib/sameOriginApi';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/shared/ui/Dialog';
 import { Skeleton } from '@/components/shared/ui/Skeleton';
 
 type RankRow = SellerRankingRow;
@@ -29,8 +30,7 @@ function initialLetter(name: string): string {
   return t ? t.charAt(0) : '?';
 }
 
-function RankingInfoSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
-  if (!open) return null;
+function RankingInfoSheet() {
   const items = [
     { title: 'التقييم', desc: 'متوسط تقييمات المشترين وعددها.', icon: Star },
     { title: 'الثقة', desc: 'توثيق الحساب وسلامة السجل.', icon: Shield },
@@ -38,25 +38,13 @@ function RankingInfoSheet({ open, onClose }: { open: boolean; onClose: () => voi
     { title: 'نشاط الحساب', desc: 'انتظام النشر والتفاعل مع المشترين.', icon: Users },
   ];
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center" role="dialog" aria-modal="true" aria-labelledby="ranking-info-title">
-      <button type="button" className="absolute inset-0 bg-foreground/40 backdrop-blur-[2px]" aria-label="إغلاق" onClick={onClose} />
-      <div className="relative z-10 w-full max-w-md rounded-t-[20px] bg-card p-4 pb-[max(1rem,env(safe-area-inset-bottom))] shadow-xl sm:rounded-shell sm:p-5">
-        <div className="mb-1 flex items-start justify-between gap-3">
-          <div>
-            <h2 id="ranking-info-title" className="text-[17px] font-extrabold text-foreground">كيف يُحسب الترتيب؟</h2>
-            <p className="mt-1 text-sm-tight leading-5 text-muted-foreground">
-              الترتيب يعتمد على التقييم، الثقة، سرعة الرد، ونشاط الحساب — وليس عدد الإعلانات فقط.
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-border bg-card text-foreground"
-            aria-label="إغلاق"
-          >
-            <X className="h-4 w-4" />
-          </button>
-        </div>
+    <DialogContent className="rounded-xl bg-card sm:p-5">
+        <DialogHeader className="pe-12 text-start">
+          <DialogTitle>كيف يُحسب الترتيب؟</DialogTitle>
+          <DialogDescription>
+            الترتيب يعتمد على التقييم، الثقة، سرعة الرد، ونشاط الحساب.
+          </DialogDescription>
+        </DialogHeader>
         <ul className="mt-4 space-y-2">
           {items.map(({ title, desc, icon: Icon }) => (
             <li key={title} className="flex items-center gap-3 rounded-card border border-border bg-card px-3 py-3">
@@ -70,8 +58,7 @@ function RankingInfoSheet({ open, onClose }: { open: boolean; onClose: () => voi
             </li>
           ))}
         </ul>
-      </div>
-    </div>
+    </DialogContent>
   );
 }
 
@@ -116,7 +103,7 @@ function Podium({ top3 }: { top3: RankRow[] }) {
             key={row.sellerProfileId}
             href={ROUTES.userProfile(row.userId)}
             className={cn(
-              'relative flex flex-col items-center rounded-[16px] border-2 px-2 pb-3 pt-5 text-center transition-transform hover:-translate-y-0.5',
+              'relative flex min-w-0 flex-col items-center rounded-[16px] border-2 px-2 pb-3 pt-5 text-center transition-transform motion-safe:hover:-translate-y-0.5',
               ring,
               isFirst ? 'min-h-[160px]' : 'min-h-[140px]',
             )} prefetch={false}
@@ -132,7 +119,7 @@ function Podium({ top3 }: { top3: RankRow[] }) {
             >
               {initialLetter(row.displayName)}
             </span>
-            <p className={cn('mt-2 line-clamp-2 font-extrabold leading-tight text-foreground', isFirst ? 'text-sm' : 'text-sm-tight')}>
+            <p className={cn('mt-2 line-clamp-2 max-w-full break-words font-extrabold leading-tight text-foreground', isFirst ? 'text-sm' : 'text-sm-tight')}>
               {row.displayName}
             </p>
             {row.verified && (
@@ -200,19 +187,23 @@ export function SellersRankingList({
     <div className="space-y-4">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <h1 className="text-[22px] font-extrabold tracking-tight text-foreground">أفضل البائعين</h1>
+          <h1 className="text-[22px] font-extrabold leading-tight text-foreground">أفضل البائعين</h1>
           <p className="mt-0.5 text-sm-tight leading-5 text-muted-foreground">
             الترتيب يعتمد على التقييم، الثقة، سرعة الرد، ونشاط الحساب — وليس عدد الإعلانات فقط.
           </p>
         </div>
-        <button
-          type="button"
-          onClick={() => setInfoOpen(true)}
-          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-border bg-card text-foreground"
-          aria-label="كيف يُحسب الترتيب؟"
-        >
-          <Info className="h-4 w-4" />
-        </button>
+        <Dialog open={infoOpen} onOpenChange={setInfoOpen}>
+          <DialogTrigger asChild>
+            <button
+              type="button"
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-border bg-card text-foreground"
+              aria-label="كيف يُحسب الترتيب؟"
+            >
+              <Info className="h-4 w-4" aria-hidden="true" />
+            </button>
+          </DialogTrigger>
+          <RankingInfoSheet />
+        </Dialog>
       </div>
 
       {isLoading && <RankingSkeleton />}
@@ -288,7 +279,6 @@ export function SellersRankingList({
         </>
       )}
 
-      <RankingInfoSheet open={infoOpen} onClose={() => setInfoOpen(false)} />
     </div>
   );
 }

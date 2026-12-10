@@ -28,6 +28,7 @@ export { ProductCard } from './ProductCard';
 export { AppText } from './AppText';
 export { ScreenFrame } from './ScreenFrame';
 export { FilterChip } from './FilterChip';
+export { FilterTabs, type FilterTabOption } from './FilterTabs';
 export { Avatar, avatarInitial, type AvatarSize } from './Avatar';
 export { IconButton } from './IconButton';
 export { BrandRefreshControl } from './BrandRefreshControl';

@@ -11,6 +11,7 @@ import { useBrowseCity } from '@/hooks/useBrowseCity';
 import { ROUTES } from '@/lib/constants';
 import { homeSectionLimit } from '@/lib/listLimits';
 import { useDataSaver } from '@/lib/useDataSaver';
+import { Button } from '@/components/shared/ui/Button';
 
 export function NearbyProvidersSection() {
   const dataSaver = useDataSaver();
@@ -54,14 +55,14 @@ export function NearbyProvidersSection() {
           aria-busy={feed.isFetching}
         >
           <p role="alert" className="text-destructive">تعذّر تحميل مقدمي الخدمات</p>
-          <button
-            type="button"
+          <Button
+            variant="outline"
+            size="sm"
             onClick={() => void feed.refetch()}
             disabled={feed.isFetching}
-            className="text-primary hover:underline disabled:cursor-not-allowed disabled:opacity-60"
           >
             {feed.isFetching ? 'جارٍ إعادة المحاولة…' : 'إعادة المحاولة'}
-          </button>
+          </Button>
         </div>
       </section>
     );

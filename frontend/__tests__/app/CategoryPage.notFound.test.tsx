@@ -19,6 +19,7 @@ vi.mock('@/lib/seo', () => ({ buildCategoryMetadata: (x: { name: string }) => ({
 vi.mock('next/dynamic', () => ({ default: () => () => null }));
 
 import CategoryPage, { generateMetadata } from '@/app/(public)/categories/[slug]/page';
+import { fetchPublicBrowsePage } from '@/lib/prefetch';
 import { ServerApiHttpError } from '@/lib/server/serverApiFetch';
 
 describe('/categories/[slug] unknown slug', () => {
@@ -32,6 +33,17 @@ describe('/categories/[slug] unknown slug', () => {
   it('keeps the soft path (no notFound) on a 500', async () => {
     fetchServerApi.mockRejectedValue(new ServerApiHttpError(500));
     await expect(CategoryPage({ params: Promise.resolve({ slug: 'nope-b' }) })).resolves.toBeTruthy();
+  });
+
+  it('normalizes invalid browse controls before server prefetch', async () => {
+    fetchServerApi.mockResolvedValue({ data: { id: 'cat-1', nameAr: 'الفئة' } });
+    await CategoryPage({
+      params: Promise.resolve({ slug: 'test-filter' }),
+      searchParams: Promise.resolve({ minPrice: '200', maxPrice: '50', sortBy: 'invalid', condition: 'invalid' }),
+    });
+    expect(fetchPublicBrowsePage).toHaveBeenLastCalledWith('/ads', expect.objectContaining({
+      categoryId: 'cat-1', minPrice: 50, maxPrice: 200, sortBy: 'createdAt', condition: undefined,
+    }), expect.anything());
   });
 
   it('titles a 404 slug as not-found', async () => {

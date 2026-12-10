@@ -11,6 +11,10 @@ import { useRouter } from 'next/navigation';
 import { buildWhatsAppUrl } from '@/lib/whatsapp';
 import { openExternal } from '@/lib/openExternal';
 import { formatMoney, formatTimestamp } from '@/lib/formatters';
+import IntentPrefetchLink from '@/components/navigation/IntentPrefetchLink';
+import { ApiError } from '@/components/shared/ApiError';
+import { parseApiError } from '@/lib/errorParser';
+import { LoadingSpinner } from '@/components/shared/feedback/LoadingSpinner';
 
 // PERF-BUNDLE-01: `qrcode` (~20 kB) is only needed for the optional receipt
 // QR and was previously a top-level import that pulled the whole library into
@@ -39,8 +43,20 @@ export default function ReceiptPage({ id }: { id: string }) {
       .catch(() => setQr(''));
   }, [q.data, id]);
 
-  if (q.isLoading) return <main className="p-6" dir="rtl">جارٍ تحميل الإيصال…</main>;
-  if (q.isError || !q.data) return <main className="p-6 text-destructive" dir="rtl">تعذر تحميل الإيصال.</main>;
+  if (q.isLoading) {
+    return (
+      <main className="flex min-h-[50vh] items-center justify-center p-6" dir="rtl">
+        <LoadingSpinner label="جارٍ تحميل الإيصال…" />
+      </main>
+    );
+  }
+  if (q.isError || !q.data) {
+    return (
+      <main className="p-6" dir="rtl">
+        <ApiError error={parseApiError(q.error)} onRetry={() => q.refetch()} variant="inline" />
+      </main>
+    );
+  }
   const sale = q.data.sale;
   const share = () => {
     const text = `فاتورة ${sale.invoiceNumber ?? ''}\n${sale.entityTitle}\nالإجمالي: ${formatMoney(Number(sale.totalPrice))}\nالمدفوع: ${formatMoney(Number(sale.paidAmount))}\nالمتبقي: ${formatMoney(Number(sale.dueAmount))}`;
@@ -50,7 +66,14 @@ export default function ReceiptPage({ id }: { id: string }) {
 
   return (
     <main className="desktop-readable mx-auto max-w-3xl p-4 sm:p-6 lg:p-8" dir="rtl">
-      <div className="print:hidden mb-4 flex flex-wrap gap-2">
+      <div className="print:hidden mb-4 flex flex-wrap items-center gap-2">
+        <IntentPrefetchLink
+          href="/account/sales"
+          prefetch={false}
+          className="inline-flex h-9 items-center rounded-lg px-2 text-sm-tight font-bold text-[var(--color-primary-strong)] hover:underline"
+        >
+          → المبيعات
+        </IntentPrefetchLink>
         <Button onClick={() => window.print()}>طباعة / حفظ PDF</Button>
         <Button variant="outline" onClick={share}>شارك واتساب</Button>
         <Button variant="outline" className="text-destructive" onClick={() => setConfirmDelete(true)}>حذف البيع</Button>

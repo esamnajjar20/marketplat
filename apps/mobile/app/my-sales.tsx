@@ -164,7 +164,7 @@ export default function MySalesScreen() {
       {summaryError ? <Text style={s.error}>{summaryError}</Text> : null}{list.error ? <Pressable accessibilityRole="button" onPress={() => void list.retry()}><Text style={s.error}>{list.error} — إعادة المحاولة</Text></Pressable> : null}
       </>}
     </>}
-ListEmptyComponent={list.error ? <ErrorState title="تعذر تحميل المبيعات" description={list.error} onAction={() => void list.retry()} /> : <EmptyState title={search ? 'لا توجد نتائج للبحث' : 'لا توجد مبيعات هنا بعد'} description={search ? 'جرّب اسمًا أو رقمًا آخر.' : 'ستظهر عمليات البيع المسجلة في حسابك في هذه القائمة.'} actionLabel={search ? undefined : 'بيع جديد'} onAction={search ? undefined : () => pushOnce('/sale-create')} />}
+ListEmptyComponent={list.error ? <ErrorState title="تعذر تحميل المبيعات" description={list.error} onAction={() => void list.retry()} /> : <EmptyState icon={search ? 'search' : 'wallet'} title={search ? 'لا توجد نتائج للبحث' : 'لا توجد مبيعات هنا بعد'} description={search ? 'جرّب اسمًا أو رقمًا آخر.' : 'ستظهر عمليات البيع المسجلة في حسابك في هذه القائمة.'} actionLabel={search ? undefined : 'بيع جديد'} onAction={search ? undefined : () => pushOnce('/sale-create')} />}
 renderItem={({ item: sale }: {
                 item: SaleRecord;
             }) => (<Pressable accessibilityRole="button" accessibilityLabel={`فتح تفاصيل بيع ${sale.entityTitle}، فاتورة ${sale.invoiceNumber || sale.id}`} onPress={() => pushOnce({ pathname: '/sales/[id]', params: { id: sale.id } })} style={({ pressed }) => [s.saleCard, pressed && { opacity: 0.78 }]}>
@@ -209,7 +209,7 @@ const createThemeS = (colors: ColorPalette) => StyleSheet.create({ content: {
     }, segmentActive: {
         backgroundColor: colors.brand, borderColor: colors.brand
     }, segmentText: {
-        color: colors.muted, fontSize: fontSizes[12], fontWeight: fontWeights.bold
+        textAlign: 'center', color: colors.muted, fontSize: fontSizes[12], fontWeight: fontWeights.bold
     }, segmentTextActive: { color: colors.onBrand },
     metrics: {
         flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm
@@ -219,9 +219,9 @@ const createThemeS = (colors: ColorPalette) => StyleSheet.create({ content: {
         fontSize: fontSizes[12], color: colors.muted, textAlign: 'right'
     }, metricValue: {
         fontSize: fontSizes[17], fontWeight: fontWeights.bold, color: colors.ink, textAlign: 'right'
-    }, dueValue: { color: colors.danger },
+    }, dueValue: { color: colors.dangerText },
     listHeading: {
-        flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: spacing.sm
+        flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: spacing.xs, marginTop: spacing.sm
     }, count: {
         fontSize: fontSizes[12], color: colors.muted
     }, filterRow: {
@@ -230,15 +230,15 @@ const createThemeS = (colors: ColorPalette) => StyleSheet.create({ content: {
     saleCard: {
         backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: radius.lg, padding: spacing.lg, gap: spacing.md
     }, saleTop: {
-        flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm
+        flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: spacing.sm
     }, saleTotal: {
         color: colors.brand, fontSize: fontSizes[17], fontWeight: fontWeights.bold
     }, status: {
         overflow: 'hidden', borderRadius: radius.pill, backgroundColor: colors.warningSoft, color: colors.warningText, paddingHorizontal: spacing.md, paddingVertical: spacing.xs, fontSize: fontSizes[11], fontWeight: fontWeights.bold
     }, statusPaid: {
-        backgroundColor: colors.successSoft, color: colors.brandOnSoft
+        backgroundColor: colors.successSoft, color: colors.successText
     }, statusDanger: {
-        backgroundColor: colors.dangerSoft, color: colors.danger
+        backgroundColor: colors.dangerSoft, color: colors.dangerText
     }, saleName: {
         color: colors.ink, fontSize: fontSizes[15], fontWeight: fontWeights.bold, textAlign: 'right'
     }, saleMeta: {

@@ -7,6 +7,8 @@ import { View } from 'react-native';
 import { BrandRefreshControl } from '@/components/ui/BrandRefreshControl';
 import { ListEmpty, ListStaleError, PaginatedFooter, PageShell, SectionCard } from '@/components/ui';
 import { AppImage } from '@/components/AppImage';
+import { AppIcon } from '@/components/Icons';
+import { statusTone, statusToneColor } from '@/lib/status-tone';
 
 import { pushOnce } from '@/lib/navigation';
 import { fetchProducts, type ProductSummary } from '@/features/commerce/commerce.api';
@@ -49,6 +51,7 @@ export default function PromotedScreen() {
   return (
     <PageShell title="العروض والمنتجات المروجة" scroll={false}>
       <AppFlashList ItemSeparatorComponent={ListGapMd}
+        numColumns={2}
         data={list.items}
         keyExtractor={(item) => item.id}
         contentContainerStyle={{ paddingBottom: spacing.x4l }}
@@ -62,29 +65,37 @@ export default function PromotedScreen() {
           </View>
         }
         ListEmptyComponent={<ListEmpty list={list} loadingMessage="جاري تحميل المنتجات المروجة…" errorTitle="تعذر تحميل المنتجات المروجة" emptyTitle="لا توجد منتجات مروجة حاليًا" />}
-        renderItem={({ item }) => (
-          <Pressable accessibilityRole="button" onPress={() => pushOnce(`/products/${encodeURIComponent(item.id)}`)}>
-            <SectionCard>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.lg }}>
+        renderItem={({ item }) => {
+          const pricing = getProductPricing(item);
+          const availabilityColor = statusToneColor(colors, statusTone('productAvailability', item.availability));
+          return (
+          <Pressable accessibilityRole="button" style={{ flex: 1, paddingHorizontal: spacing.xs }} onPress={() => pushOnce(`/products/${encodeURIComponent(item.id)}`)}>
+            <SectionCard style={{ flex: 1 }}>
+              <View>
                 {item.images?.[0] ? (
-                  <AppImage variant="list" uri={item.images[0]} style={{ width: 92, height: 92, borderRadius: radius.button, backgroundColor: colors.border }} resizeMode="cover" />
+                  <AppImage variant="list" uri={item.images[0]} style={{ width: '100%', aspectRatio: 1, borderRadius: radius.button, backgroundColor: colors.border }} resizeMode="cover" />
                 ) : (
-                  <View style={{ width: 92, height: 92, borderRadius: radius.button, backgroundColor: colors.brandSoft, alignItems: 'center', justifyContent: 'center' }}>
-                    <Text style={{ color: colors.brandOnSoft, fontSize: fontSizes[28] }}>◇</Text>
+                  <View style={{ width: '100%', aspectRatio: 1, borderRadius: radius.button, backgroundColor: colors.brandSoft, alignItems: 'center', justifyContent: 'center' }}>
+                    <AppIcon name="product" size={26} color={colors.brandOnSoft} />
                   </View>
                 )}
-                <View style={{ flex: 1, alignItems: 'flex-start', gap: spacing.sm, paddingVertical: spacing.xs }}>
-                  <Text tone="ink" strong size={15} numberOfLines={2}>{item.name}</Text>
-                  <Text tone="muted" size={12}>{[item.store?.name || 'متجر', item.store?.city].filter(Boolean).join(' · ')}</Text>
-                  <Text style={{ color: colors.brand, fontWeight: fontWeights.bold }}>{price(item)}</Text>
-                  {getProductPricing(item).hasDiscount ? <Text style={{ color: colors.muted, fontSize: fontSizes[12], textDecorationLine: 'line-through' }}>{formatMoney(Number(getProductPricing(item).originalPrice))}</Text> : null}
-                  {getProductPricing(item).discountPercentage != null ? <Text style={{ color: colors.brand, fontSize: fontSizes[12], fontWeight: fontWeights.bold }}>خصم {getProductPricing(item).discountPercentage}%</Text> : null}
-                  <Text style={{ color: colors.muted, fontSize: fontSizes[12] }}>{item.availability === 'OUT_OF_STOCK' ? 'غير متوفر' : item.availability === 'LIMITED' ? 'كمية محدودة' : 'عرض ترويجي'}</Text>
-                </View>
+                {pricing.discountPercentage != null ? (
+                  <View style={{ position: 'absolute', top: spacing.sm, start: spacing.sm, backgroundColor: colors.successSoft, borderRadius: radius.pill, paddingHorizontal: spacing.sm, paddingVertical: 2 }}>
+                    <Text style={{ color: colors.successText, fontSize: fontSizes[12], fontWeight: fontWeights.bold }}>خصم {pricing.discountPercentage}%</Text>
+                  </View>
+                ) : null}
+              </View>
+              <View style={{ alignItems: 'flex-start', gap: spacing.sm, paddingTop: spacing.sm }}>
+                <Text tone="ink" strong size={15} numberOfLines={2}>{item.name}</Text>
+                <Text tone="muted" size={12} numberOfLines={1}>{[item.store?.name || 'متجر', item.store?.city].filter(Boolean).join(' · ')}</Text>
+                <Text style={{ color: colors.brand, fontWeight: fontWeights.bold }}>{price(item)}</Text>
+                {pricing.hasDiscount ? <Text style={{ color: colors.muted, fontSize: fontSizes[12], textDecorationLine: 'line-through' }}>{formatMoney(Number(pricing.originalPrice))}</Text> : null}
+                <Text style={{ color: availabilityColor, fontSize: fontSizes[12] }}>{item.availability === 'OUT_OF_STOCK' ? 'غير متوفر' : item.availability === 'LIMITED' ? 'كمية محدودة' : 'عرض ترويجي'}</Text>
               </View>
             </SectionCard>
           </Pressable>
-        )}
+          );
+        }}
         ListFooterComponent={<PaginatedFooter list={list} />}
       />
     </PageShell>

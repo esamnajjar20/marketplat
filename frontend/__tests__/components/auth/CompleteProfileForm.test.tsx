@@ -17,9 +17,9 @@ import { CompleteProfileForm } from '@/components/auth/CompleteProfileForm';
 describe('CompleteProfileForm', () => {
   beforeEach(() => { mutate.mockClear(); replace.mockClear(); });
 
-  it('"لاحقًا" saves the name only, without a city, and leaves the page on success', () => {
+  it('"متابعة دون حفظ المدينة" saves the name only, without a city, and leaves the page on success', () => {
     render(<CompleteProfileForm />);
-    fireEvent.click(screen.getByRole('button', { name: 'لاحقًا' }));
+    fireEvent.click(screen.getByRole('button', { name: 'متابعة دون حفظ المدينة' }));
     expect(mutate).toHaveBeenCalledTimes(1);
     expect(mutate.mock.calls[0][0]).toEqual({ name: 'Esam' });
     mutate.mock.calls[0][1].onSuccess();
@@ -35,7 +35,7 @@ describe('CompleteProfileForm', () => {
   it('a too-short name blocks both buttons', () => {
     render(<CompleteProfileForm />);
     fireEvent.change(screen.getByLabelText(/الاسم الكامل/), { target: { value: 'a' } });
-    fireEvent.click(screen.getByRole('button', { name: 'لاحقًا' }));
+    fireEvent.click(screen.getByRole('button', { name: 'متابعة دون حفظ المدينة' }));
     expect(mutate).not.toHaveBeenCalled();
   });
 });

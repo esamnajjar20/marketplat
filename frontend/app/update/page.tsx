@@ -69,13 +69,13 @@ export default function UpdatePage() {
         {isUpdating ? (
           <Spinner size="xl" className="text-current" />
         ) : hasUpdate ? (
-          <RefreshCw className="h-10 w-10" />
+          <RefreshCw className="h-10 w-10" aria-hidden />
         ) : (
-          <CheckCircle2 className="h-10 w-10" />
+          <CheckCircle2 className="h-10 w-10" aria-hidden />
         )}
       </span>
 
-      <h1 className="text-2xl font-semibold">
+      <h1 className="text-2xl font-semibold" aria-live="polite">
         {isUpdating
           ? STAGE_LABEL[status as UpdateStage]
           : hasUpdate
@@ -109,7 +109,7 @@ export default function UpdatePage() {
             </>
           ) : (
             <>
-              <RefreshCw className="me-2 h-4 w-4" />
+              <RefreshCw className="me-2 h-4 w-4" aria-hidden />
               ابدأ التحديث
             </>
           )}

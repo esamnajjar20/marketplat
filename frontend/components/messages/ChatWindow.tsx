@@ -128,6 +128,7 @@ export function ChatWindow({ conversationId }: Props) {
     data: conversation,
     isLoading: conversationLoading,
     isError: conversationError,
+    refetch: refetchConversation,
     dataUpdatedAt: conversationUpdatedAt,
   } = useConversation(conversationId);
   const {
@@ -539,9 +540,19 @@ export function ChatWindow({ conversationId }: Props) {
       <div className="flex flex-col items-center gap-3 py-12 text-center">
         <AlertTriangle className="h-10 w-10 text-muted-foreground" />
         <p className="text-destructive">تعذّر تحميل المحادثة</p>
-        <IntentPrefetchLink href={ROUTES.messages} className="text-sm text-primary hover:underline" prefetch={false}>
-          العودة للمحادثات
-        </IntentPrefetchLink>
+        <div className="flex items-center gap-2">
+          {/* Same retry affordance the messages-list error branch below
+              already had — a failed conversation fetch previously offered
+              no way back short of leaving the page. */}
+          <Button variant="outline" size="sm" onClick={() => void refetchConversation()}>
+            إعادة المحاولة
+          </Button>
+          <Button variant="ghost" size="sm" asChild>
+            <IntentPrefetchLink href={ROUTES.messages} prefetch={false}>
+              العودة للمحادثات
+            </IntentPrefetchLink>
+          </Button>
+        </div>
       </div>
     );
   }

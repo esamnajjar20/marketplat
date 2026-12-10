@@ -1,5 +1,5 @@
 import { useAppTheme } from '@/theme/ThemeProvider';
-import { Spinner, Field, Notice, PageShell, PrimaryButton, SectionCard } from '@/components/ui';
+import { Field, Notice, PageShell, PrimaryButton, SectionCard, LoadingState } from '@/components/ui';
 import { formatMoney } from '@/lib/formatters';
 import { AppText as Text } from '@/components/ui/AppText';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -15,6 +15,7 @@ import { ApiError } from '@/api/client';
 import { startConversationWithUser } from '@/features/messaging/messaging.api';
 import { formatSafeDate, formatRelativeTime } from '@/lib/date-format';
 import { domainLabel } from '@/lib/status-labels';
+import { statusTextTone } from '@/lib/status-tone';
 import { showToast } from '@/lib/toast';
 import { useAsyncResource } from '@/hooks/useAsyncResource';
 import { MediaGallery } from '@/components/ui/MediaGallery';
@@ -200,13 +201,13 @@ export default function RequestDetailScreen() {
   const offerCountLabel = offerCount === 0 ? 'لا توجد عروض' : offerCount === 1 ? 'عرض واحد' : offerCount === 2 ? 'عرضان' : offerCount <= 10 ? `${offerCount} عروض` : `${offerCount} عرضًا`;
   const offerEditable = myOffer?.status === 'PENDING' || myOffer?.status === 'WITHDRAWN';
   return <PageShell title="تفاصيل الطلب">
-    {loading ? <Spinner color={colors.brand}/> : !item ? <>
+    {loading ? <LoadingState message="جاري تحميل الطلب…"/> : !item ? <>
       <Notice>{notFound ? 'لم يتم العثور على هذا الطلب.' : error || 'تعذر تحميل تفاصيل الطلب.'}</Notice>
       {!notFound && resource.error ? <PrimaryButton label="إعادة المحاولة" variant="secondary" onPress={() => void load()}/> : null}
     </> : <>
       <SectionCard>
         <Text tone="ink" strong size={20}>{item.title}</Text>
-        <Text tone="brand" strong size={12}>{item.type === 'SERVICE' ? 'طلب خدمة' : item.type === 'PRODUCT' ? 'طلب منتج' : 'طلب تأجير'} · {domainLabel('request', item.status || 'OPEN', 'قيد المعالجة')}</Text>
+        <Text tone={statusTextTone('request', item.status || 'OPEN')} strong size={12}>{item.type === 'SERVICE' ? 'طلب خدمة' : item.type === 'PRODUCT' ? 'طلب منتج' : 'طلب تأجير'} · {domainLabel('request', item.status || 'OPEN', 'قيد المعالجة')}</Text>
         <Text style={{ textAlign: 'right', lineHeight: 23, color: colors.ink }}>{item.description}</Text>
         {item.attachedImages?.length ? <MediaGallery images={item.attachedImages} title={`صور طلب ${item.title}`}/> : null}
         <Text tone="muted">المدينة: {item.city || 'غير محددة'}</Text>
@@ -225,13 +226,13 @@ export default function RequestDetailScreen() {
           <Text tone="brand" strong size={18}>{formatMoney(o.price)}</Text>
           <Text tone="muted">{o.message || 'بدون رسالة'}</Text>
           {o.createdAt ? <Text tone="muted" size={12}>{formatRelativeTime(o.createdAt)}</Text> : null}
-          {o.status === 'PENDING' && item.status === 'OPEN' ? <PrimaryButton label="قبول العرض" onPress={() => accept(o.id)} busy={busy}/> : <Text tone="muted">الحالة: {domainLabel('offer', o.status, 'محدّثة')}</Text>}
+          {o.status === 'PENDING' && item.status === 'OPEN' ? <PrimaryButton label="قبول العرض" onPress={() => accept(o.id)} busy={busy}/> : <Text tone={statusTextTone('offer', o.status)}>الحالة: {domainLabel('offer', o.status, 'محدّثة')}</Text>}
         </SectionCard>)}
         {item.status === 'ACCEPTED' && acceptedContactId ? <PrimaryButton label="مراسلة الطرف المقبول" variant="secondary" onPress={() => void messageAcceptedParty()} busy={busy}/> : null}
         {item.status === 'OPEN' ? <PrimaryButton label="إلغاء الطلب" variant="danger" onPress={cancel} busy={busy}/> : null}
       </> : item.status === 'ACCEPTED' && acceptedContactId ? <PrimaryButton label="مراسلة الطرف المقبول" variant="secondary" onPress={() => void messageAcceptedParty()} busy={busy}/> : item.status === 'OPEN' ? <SectionCard>
         <Text tone="ink" strong size={17}>{myOffer ? 'عرضك على هذا الطلب' : 'تقديم عرض'}</Text>
-        {myOffer ? <Text tone="muted" size={12}>حالة عرضك: {domainLabel('offer', myOffer.status, myOffer.status === 'WITHDRAWN' ? 'مسحوب' : 'محدّثة')}{myOffer.createdAt ? ` · ${formatRelativeTime(myOffer.createdAt)}` : ''}</Text> : null}
+        {myOffer ? <Text tone={statusTextTone('offer', myOffer.status)} size={12}>حالة عرضك: {domainLabel('offer', myOffer.status, myOffer.status === 'WITHDRAWN' ? 'مسحوب' : 'محدّثة')}{myOffer.createdAt ? ` · ${formatRelativeTime(myOffer.createdAt)}` : ''}</Text> : null}
         {offerEditable ? <>
           <Field label="السعر المقترح (شيكل)" value={price} onChangeText={setPrice} keyboardType="numeric" placeholder="0.00"/>
           <Field label="رسالة لصاحب الطلب (اختياري)" value={message} onChangeText={setMessage} multiline maxLength={1000} placeholder="وضح ما ستقدمه ومدة التنفيذ…"/>

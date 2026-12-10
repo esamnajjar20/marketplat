@@ -54,6 +54,7 @@ function ListChipsBar({ onOpenLists }: { onOpenLists: () => void }) {
         <button
           type="button"
           onClick={() => selectList(null)}
+          aria-pressed={!activeListId}
           className={cn(
             'h-11 shrink-0 rounded-full border px-3.5 text-xs font-bold transition-colors',
             !activeListId
@@ -68,6 +69,7 @@ function ListChipsBar({ onOpenLists }: { onOpenLists: () => void }) {
             key={list.id}
             type="button"
             onClick={() => selectList(list.id)}
+            aria-pressed={activeListId === list.id}
             className={cn(
               'h-11 shrink-0 rounded-full border px-3.5 text-xs font-bold transition-colors',
               activeListId === list.id
@@ -94,6 +96,7 @@ function ListChipsBar({ onOpenLists }: { onOpenLists: () => void }) {
           <Input
             value={newName}
             onChange={(e) => setNewName(e.target.value)}
+            aria-label="اسم القائمة الجديدة"
             placeholder="مثلاً: سيارات"
             maxLength={40}
             className="h-10 rounded-xl"

@@ -10,7 +10,7 @@ import { confirmAlert } from '@/lib/confirm';
 import { pushOnce } from '@/lib/navigation';
 import { useAuthSession } from '@/features/auth/AuthContext';
 import { acceptStoreInvite, fetchMyStoreInvites, removeStoreMember, type StoreMember } from '@/features/commerce/store-management.api';
-import { Notice, PageShell, PrimaryButton, SectionCard } from '@/components/ui';
+import { Badge, EmptyState, LoadingState, Notice, PageShell, PrimaryButton, SectionCard, SectionHeader } from '@/components/ui';
 import { spacing } from '@/theme/tokens';
 import { useAsyncResource } from '@/hooks/useAsyncResource';
 import { roleLabel } from '@/lib/status-labels';
@@ -97,21 +97,20 @@ export default function StoreInvitesScreen() {
           contentContainerStyle={{ paddingBottom: spacing.x4l }}
           ListHeaderComponent={
             <View style={{ gap: spacing.sm, marginBottom: spacing.sm }}>
-              {loading ? <Notice tone="muted">جارٍ تحميل الدعوات…</Notice> : null}
+              {loading ? <LoadingState message="جارٍ تحميل الدعوات…" /> : null}
               {error ? <Notice>{error}</Notice> : null}
             </View>
           }
-          ListEmptyComponent={!loading ? (error ? <PrimaryButton label="إعادة المحاولة" variant="secondary" onPress={() => { setActionError(''); void reload(); }} /> : <Notice tone="muted">لا توجد دعوات معلقة لحسابك.</Notice>) : undefined}
+          ListEmptyComponent={!loading ? (error ? <PrimaryButton label="إعادة المحاولة" variant="secondary" onPress={() => { setActionError(''); void reload(); }} /> : <EmptyState icon="store" title="لا توجد دعوات معلّقة" description="ستظهر هنا الدعوات التي تصلك للانضمام إلى متجر." />) : undefined}
           renderItem={({ item }) => (
             <SectionCard>
-              <Text tone="ink" strong size={16}>
-                {item.store?.name || 'متجر'}
-              </Text>
-              <Text tone="muted">
-                الداعي: {item.invitedBy?.name || 'صاحب المتجر'} · الدور: {inviteRoleLabel(item.role)}
-              </Text>
+              <SectionHeader title={item.store?.name || 'متجر'} subtitle={`الداعي: ${item.invitedBy?.name || 'صاحب المتجر'}`} />
+              <View style={{ alignItems: 'flex-start' }}>
+                <Badge tone="muted" label={`الدور: ${inviteRoleLabel(item.role)}`} />
+              </View>
               {item.invitedAt && Number.isFinite(Date.parse(item.invitedAt)) ? <Text tone="muted" size={12}>وصلت {formatRelativeTime(item.invitedAt)}</Text> : null}
-              <PrimaryButton label="قبول الدعوة" busy={busyId === item.id} disabled={!!busyId} onPress={() => void accept(item)} /><PrimaryButton label="رفض الدعوة" variant="secondary" disabled={!!busyId || !item.store?.id} onPress={() => decline(item)} />
+              <PrimaryButton label="قبول الدعوة" busy={busyId === item.id} disabled={!!busyId} onPress={() => void accept(item)} />
+              <PrimaryButton label="رفض الدعوة" variant="secondary" disabled={!!busyId || !item.store?.id} onPress={() => decline(item)} />
             </SectionCard>
           )}
           ItemSeparatorComponent={InviteSeparator}

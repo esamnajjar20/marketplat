@@ -12,6 +12,7 @@ import { Button } from '@/components/shared/ui/Button';
 import { Pagination } from '@/components/shared/ui/Pagination';
 import { EmptyState } from '@/components/shared/feedback/EmptyState';
 import { RequestCard } from '@/components/requests/RequestCard';
+import { LoadingState } from '@/components/shared/feedback/LoadingState';
 import { RequestListSkeleton } from '@/components/requests/RequestListSkeleton';
 
 const STATUS_TABS: Array<{ value?: RequestStatus; label: string }> = [
@@ -43,10 +44,10 @@ export default function MyRequestsPage() {
     <div className="mx-auto w-full max-w-5xl space-y-5 px-3 pb-0 md:pb-10 sm:space-y-6 sm:px-4 lg:px-0" dir="rtl">
       <div className="flex flex-col items-start justify-between gap-3 rounded-2xl border border-primary/10 bg-gradient-to-br from-primary/[0.07] to-transparent p-4 sm:flex-row sm:items-center sm:p-5">
         <div>
-          <h1 className="text-xl font-bold tracking-tight sm:text-2xl">طلباتي</h1>
+          <h1 className="text-xl font-extrabold leading-tight sm:text-2xl">طلباتي</h1>
           <p className="mt-1 text-sm leading-6 text-muted-foreground">الطلبات التي نشرتها في السوق، تابع حالتها وعدّل خياراتك بسهولة.</p>
         </div>
-        <Button asChild size="sm" className="min-h-10 w-full sm:w-auto">
+        <Button asChild size="sm" className="min-h-11 w-full sm:w-auto">
           <IntentPrefetchLink href={ROUTES.requestNew} prefetch={false}>طلب جديد</IntentPrefetchLink>
         </Button>
       </div>
@@ -59,7 +60,12 @@ export default function MyRequestsPage() {
         className="-mx-1 px-1"
       />
 
-      {isLoading && <RequestListSkeleton />}
+      {isLoading && (
+        <>
+          <LoadingState label="جارٍ تحميل الطلبات" hideLabel className="sr-only" />
+          <RequestListSkeleton />
+        </>
+      )}
       {isError && (
         <EmptyState
           title="تعذّر التحميل"
@@ -71,7 +77,7 @@ export default function MyRequestsPage() {
         />
       )}
 
-      {!isLoading && !isError && (
+      {!isLoading && !isError && items.length > 0 && (
         <ul className="min-w-0 space-y-3">
           {items.map((r) => (
             <RequestCard key={r.id} request={r} showStatus ownRequest />
@@ -82,12 +88,18 @@ export default function MyRequestsPage() {
       {!isLoading && !isError && items.length === 0 && (
         <EmptyState
           icon={<ClipboardList />}
-          title="لا طلبات هنا"
-          description="انشر احتياجك ليصل للبائعين ومقدّمي الخدمة."
+          title={status ? 'لا طلبات بهذه الحالة' : 'لا طلبات هنا'}
+          description={status ? 'غيّر الحالة لعرض طلبات أخرى.' : 'انشر احتياجك ليصل للبائعين ومقدّمي الخدمة.'}
           action={
-            <Button asChild>
-              <IntentPrefetchLink href={ROUTES.requestNew} prefetch={false}>نشر طلب</IntentPrefetchLink>
-            </Button>
+            status ? (
+              <Button variant="outline" onClick={() => filters.update('status', null, { mode: 'push' })}>
+                عرض كل الطلبات
+              </Button>
+            ) : (
+              <Button asChild>
+                <IntentPrefetchLink href={ROUTES.requestNew} prefetch={false}>نشر طلب</IntentPrefetchLink>
+              </Button>
+            )
           }
         />
       )}

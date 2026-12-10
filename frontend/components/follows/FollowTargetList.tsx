@@ -10,17 +10,18 @@ import { SafeImage } from '@/components/shared/ui/SafeImage';
 import type { FollowCategory, FollowPerson, FollowStore, FollowTargetType } from '@/api/follows.api';
 import type { PaginationMeta } from '@/types/api.types';
 
+import { LoadingState } from '@/components/shared/feedback/LoadingState';
 import { Spinner } from '@/components/ui/spinner';
 function FollowPagination({ meta, page, onPageChange }: { meta?: PaginationMeta; page: number; onPageChange: (page: number) => void }) {
   const totalPages = meta?.totalPages ?? 0;
   if (!meta || totalPages <= 1) return null;
   return (
     <nav aria-label="صفحات المتابعة" className="mt-4 flex items-center justify-between gap-3 rounded-xl border border-border/70 bg-card px-3 py-2">
-      <button type="button" onClick={() => onPageChange(Math.max(1, page - 1))} disabled={page <= 1} className="inline-flex min-h-10 items-center gap-1 rounded-lg px-3 text-sm font-medium transition hover:bg-muted disabled:cursor-not-allowed disabled:opacity-40">
+      <button type="button" onClick={() => onPageChange(Math.max(1, page - 1))} disabled={page <= 1} className="inline-flex min-h-11 items-center gap-1 rounded-lg px-3 text-sm font-medium transition hover:bg-muted disabled:cursor-not-allowed disabled:opacity-40">
         <ChevronRight className="h-4 w-4" /> السابق
       </button>
       <span className="text-xs tabular-nums text-muted-foreground">صفحة {page} من {totalPages}</span>
-      <button type="button" onClick={() => onPageChange(Math.min(totalPages, page + 1))} disabled={!meta.hasNextPage} className="inline-flex min-h-10 items-center gap-1 rounded-lg px-3 text-sm font-medium transition hover:bg-muted disabled:cursor-not-allowed disabled:opacity-40">
+      <button type="button" onClick={() => onPageChange(Math.min(totalPages, page + 1))} disabled={!meta.hasNextPage} className="inline-flex min-h-11 items-center gap-1 rounded-lg px-3 text-sm font-medium transition hover:bg-muted disabled:cursor-not-allowed disabled:opacity-40">
         التالي <ChevronLeft className="h-4 w-4" />
       </button>
     </nav>
@@ -86,7 +87,7 @@ function TargetRow({ type, target }: { type: FollowTargetType; target: FollowPer
         disabled={statusLoading || toggle.isPending}
         aria-pressed={following}
         onClick={() => toggle.mutate({ targetType: type, targetId })}
-        className={`inline-flex min-h-10 shrink-0 items-center justify-center gap-1.5 rounded-xl border px-3 text-xs font-semibold transition disabled:cursor-wait disabled:opacity-60 sm:px-4 ${following ? 'border-border bg-muted/60 text-foreground hover:border-destructive/30 hover:bg-destructive/5 hover:text-destructive' : 'border-primary bg-primary text-primary-foreground hover:bg-primary/90'}`}
+        className={`inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-xl border px-3 text-xs font-semibold transition disabled:cursor-wait disabled:opacity-60 sm:px-4 ${following ? 'border-border bg-muted/60 text-foreground hover:border-destructive/30 hover:bg-destructive/5 hover:text-destructive' : 'border-primary bg-primary text-primary-foreground hover:bg-primary/90'}`}
       >
         {(statusLoading || toggle.isPending) && <Spinner size="xs" />}
         {statusLoading ? 'جارٍ التحقق' : toggle.isPending ? 'جارٍ التحديث' : following ? 'تتابعه' : 'متابعة'}
@@ -99,8 +100,8 @@ export function MyFollowingList() {
   const [page, setPage] = useState(1);
   const { data, isLoading, isFetching, isError, refetch } = useMyFollowing({ page, limit: 20 });
   useClampedPage(page, data?.meta.totalPages, setPage);
-  if (isLoading) return <div className="py-10 text-center text-sm text-muted-foreground">جارٍ تحميل المتابعات…</div>;
-  if (isError) return <div className="rounded-2xl border border-dashed border-border p-8 text-center"><p className="text-sm text-muted-foreground">تعذّر تحميل قائمة المتابعة.</p><button type="button" onClick={() => void refetch()} className="mt-3 rounded-lg border border-border px-4 py-2 text-sm font-medium hover:bg-muted">إعادة المحاولة</button></div>;
+  if (isLoading) return <LoadingState label="جارٍ تحميل المتابعات" />;
+  if (isError) return <div className="rounded-2xl border border-dashed border-border p-8 text-center"><p className="text-sm text-muted-foreground">تعذّر تحميل قائمة المتابعة.</p><button type="button" onClick={() => void refetch()} className="mt-3 min-h-11 rounded-lg border border-border px-4 py-2 text-sm font-medium hover:bg-muted">إعادة المحاولة</button></div>;
   if (!data?.items.length && page === 1) return <div className="rounded-2xl border border-dashed border-border p-10 text-center"><UserRound className="mx-auto mb-3 h-8 w-8 text-muted-foreground" /><p className="font-semibold">لا توجد متابعات بعد</p><p className="mt-1 text-sm text-muted-foreground">عندما تتابع مستخدمًا أو متجرًا أو فئة، ستظهر هنا.</p></div>;
   return <>
     <div className="mb-3 flex items-center justify-between gap-3 text-sm text-muted-foreground"><span>{data?.meta.total ?? 0} متابعة</span>{isFetching && <span className="inline-flex items-center gap-1"><Spinner size="xs" /> تحديث القائمة</span>}</div>

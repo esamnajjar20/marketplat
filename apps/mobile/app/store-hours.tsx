@@ -73,7 +73,10 @@ export default function StoreHoursScreen() {
       ) : resource.error && !store ? (
         <ErrorState title="تعذر تحميل ساعات العمل" description={resource.error} onAction={() => void resource.reload()} />
       ) : !store ? (
-        <Notice>أنشئ متجرك أولًا.</Notice>
+        <>
+          <Notice>لا يوجد متجر باسمك بعد؛ أنشئ متجرك أولًا لتتمكن من ضبط ساعات عمله.</Notice>
+          <PrimaryButton label="إنشاء متجر" onPress={() => pushOnce('/my-store')} />
+        </>
       ) : (
         <>
           <Notice tone="muted">يمكن ترك اليوم مغلقًا. تُستخدم هذه الساعات لعرض حالة «مفتوح الآن» عندما تكون البيانات متاحة.</Notice>

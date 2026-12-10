@@ -71,8 +71,8 @@ export function ForgotPasswordForm() {
         </div>
         <h2 className="text-[18px] font-extrabold text-foreground">تحقق من بريدك الإلكتروني</h2>
         <p className="text-sm-tight leading-relaxed text-muted-foreground">
-          أرسلنا رابط إعادة تعيين كلمة المرور إلى{' '}
-          <span className="font-bold text-foreground">{email}</span>
+          إذا كان البريد مسجّلًا، فستتلقى رابط إعادة تعيين كلمة المرور على{' '}
+          <bdi dir="ltr" className="break-all font-bold text-foreground">{email.trim()}</bdi>
         </p>
         <Button asChild variant="outline" className="h-11 w-full rounded-2xl border-border font-bold">
           <IntentPrefetchLink href={loginHref} prefetch={false}>العودة لتسجيل الدخول</IntentPrefetchLink>
