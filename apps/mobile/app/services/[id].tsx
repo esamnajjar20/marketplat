@@ -10,9 +10,10 @@ import { pushOnce } from '@/lib/navigation';
 import { fetchServiceListing, getCachedServiceListing, type ServiceListing } from '@/features/services/services.api';
 import { useAuthUser } from '@/features/auth/AuthContext';
 import { Badge, DetailScaffold, Notice, PrimaryButton, SectionCard } from '@/components/ui';
+import { Avatar } from '@/components/ui/Avatar';
 import { ShareButton } from '@/components/ui/ShareButton';
 import { AppIcon, type GlyphName } from '@/components/Icons';
-import { fontSizes, elevation, radius, spacing, typography, fontWeights } from '@/theme/tokens';
+import { fontSizes, elevation, radius, spacing, typography, fontWeights, ux } from '@/theme/tokens';
 import { MediaGallery } from '@/components/ui/MediaGallery';
 import { FavoriteButton } from '@/components/ui/FavoriteButton';
 import { RatingStars } from '@/components/ui/RatingStars';
@@ -61,7 +62,7 @@ function locationLabel(value?: string | null): string | null {
 
 function Fact({ icon, text, colors }: { icon: GlyphName; text: string; colors: ColorPalette }) {
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: colors.surfaceSecondary, borderRadius: radius.pill, paddingHorizontal: spacing.md, paddingVertical: 7 }}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: colors.surfaceSecondary, borderRadius: radius.pill, paddingHorizontal: spacing.md, paddingVertical: spacing.sm }}>
       <AppIcon name={icon} size={14} color={colors.muted} />
       <Text style={{ color: colors.inkSecondary, fontSize: fontSizes[12], fontWeight: fontWeights.medium }}>{text}</Text>
     </View>
@@ -163,11 +164,9 @@ export default function ServiceDetailScreen() {
                 accessibilityRole="button"
                 disabled={!item.provider?.id}
                 onPress={() => { if (item.provider?.id) pushOnce({ pathname: '/service-providers/[id]', params: { id: item.provider.id } }); }}
-                style={styles.providerRow}
+                style={({ pressed }) => [styles.providerRow, pressed && styles.pressed]}
               >
-                <View style={styles.providerAvatar}>
-                  <Text style={styles.providerAvatarText}>{(provider.trim() || 'م').charAt(0)}</Text>
-                </View>
+                <Avatar name={provider} size="md" style={styles.providerAvatar} />
                 <View style={styles.providerInfo}>
                   <Text style={styles.providerName}>{provider}</Text>
                   {providerRatings > 0 ? <RatingStars score={providerProfile?.averageRating} count={providerRatings} /> : null}
@@ -175,7 +174,7 @@ export default function ServiceDetailScreen() {
                 <AppIcon name="forward" size={20} color={colors.mutedSoft} />
               </Pressable>
               {providerProfile?.verified ? <Badge label="مقدم موثّق" tone="success" /> : null}
-              {providerProfile?.id ? <Pressable accessibilityRole="link" onPress={() => pushOnce({ pathname: '/service-reviews', params: { sellerProfileId: providerProfile.id } })}><View style={styles.reviewsLink}><Text style={styles.reviewsLinkText}>قراءة التقييمات</Text><AppIcon name="forward" size={16} color={colors.brand} /></View></Pressable> : null}
+              {providerProfile?.id ? <Pressable accessibilityRole="link" onPress={() => pushOnce({ pathname: '/service-reviews', params: { sellerProfileId: providerProfile.id } })} style={({ pressed }) => [styles.reviewsLinkPressable, pressed && styles.pressed]}><View style={styles.reviewsLink}><Text style={styles.reviewsLinkText}>قراءة التقييمات</Text><AppIcon name="forward" size={16} color={colors.brand} /></View></Pressable> : null}
               {!isOwnService ? <PrimaryButton label="الإبلاغ عن الخدمة" variant="ghost" onPress={() => pushOnce({ pathname: '/report/[targetType]/[targetId]', params: { targetType: 'services', targetId: item.id } })} /> : null}
             </SectionCard>
 
@@ -214,28 +213,25 @@ export default function ServiceDetailScreen() {
 
 const createThemeStyles = (colors: ColorPalette) => StyleSheet.create({
   pad: { paddingHorizontal: spacing.lg, gap: spacing.lg, marginTop: -28 },
-  hero: { backgroundColor: colors.surface, borderRadius: 24, padding: spacing.lg, gap: spacing.md, ...elevation.md },
+  hero: { backgroundColor: colors.surface, borderRadius: radius.hero, padding: spacing.lg, gap: spacing.md, ...elevation.md },
   headerActions: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   title: {
-    fontSize: fontSizes[20],
-    fontWeight: fontWeights.bold,
+    ...typography.title,
     color: colors.ink,
     textAlign: 'right',
-    lineHeight: 28,
   },
   price: {
-    fontSize: fontSizes[30],
-    fontWeight: '800',
+    ...typography.display,
     color: colors.brandDark,
     textAlign: 'right',
-    letterSpacing: -0.3,
   },
   factRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   meta: { ...typography.caption, color: colors.muted, textAlign: 'right' },
   sectionTitle: { ...typography.subtitle, color: colors.ink, textAlign: 'right' },
   providerRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
-  providerAvatar: { width: 52, height: 52, borderRadius: 26, backgroundColor: colors.brandSoft, alignItems: 'center', justifyContent: 'center' },
-  providerAvatarText: { color: colors.brandDark, fontSize: fontSizes[20], fontWeight: fontWeights.bold },
+  providerAvatar: { width: 52, height: 52 },
+  pressed: { opacity: ux.pressedOpacity },
+  reviewsLinkPressable: { alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center' },
   providerInfo: { flex: 1, gap: spacing.xxs },
   providerName: { color: colors.ink, ...typography.bodyStrong, textAlign: 'right' },
   reviewsLink: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
@@ -246,7 +242,6 @@ const createThemeStyles = (colors: ColorPalette) => StyleSheet.create({
   description: {
     ...typography.body,
     color: colors.ink,
-    lineHeight: 24,
     textAlign: 'right',
   },
 });
