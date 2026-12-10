@@ -306,7 +306,7 @@ export default function SaleCreateScreen() {
   const chip = (label: string, selected: boolean, onPress: () => void, key: string) => <Chip key={key} label={label} selected={selected} onPress={onPress} />;
   return <PageShell title="تسجيل عملية بيع">
     <Notice tone="muted">يمكنك تسجيل بيع يدوي أو ربطه بمنتج أو إعلان أو خدمة، مع اختيار عميل مسجل وتسجيل وسيلة دفع واحدة أو أكثر وجدولة الأقساط.</Notice>
-    <View style={{ flexDirection: 'row', gap: spacing.md }}>{([{ value: 'single', label: 'بيع أحادي' }, { value: 'multiple', label: 'بيع متعدد الأصناف' }] as const).map(option => chip(option.label, mode === option.value, () => { setMode(option.value); setError(''); }, option.value))}</View>
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md }}>{([{ value: 'single', label: 'بيع أحادي' }, { value: 'multiple', label: 'بيع متعدد الأصناف' }] as const).map(option => chip(option.label, mode === option.value, () => { setMode(option.value); setError(''); }, option.value))}</View>
     {mode === 'single' ? <>
       <Text tone="ink" strong>نوع العنصر</Text><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>{([['FREE','يدوي'],['PRODUCT','منتج'],['AD','إعلان'],['SERVICE','خدمة']] as [SingleEntityType,string][]).map(([value,label]) => chip(label, singleEntityType === value, () => selectEntityType(value), value))}</View>
       {singleEntityType !== 'FREE' ? <><Text tone="ink" strong>اختر العنصر</Text><Field label="بحث" value={entityQuery} onChangeText={setEntityQuery} placeholder="ابحث بالاسم" />{referenceLoading ? <Notice tone="muted">جارٍ تحميل العناصر…</Notice> : null}<View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>{entityChoices.slice(0, 50).map(item => { const itemId = item.id; const label = 'name' in item ? item.name : item.title; return chip(label, selectedEntityId === itemId, () => selectEntity(itemId), itemId); })}</View>{entityChoices.length === 0 && !referenceLoading ? <Notice tone="muted">لا توجد عناصر متاحة في هذا القسم؛ اختر التسجيل اليدوي أو أضف عنصرًا أولًا.</Notice> : null}</> : null}
@@ -315,7 +315,7 @@ export default function SaleCreateScreen() {
       <Field label="سعر الوحدة (شيكل)" value={unitPrice} onChangeText={setUnitPrice} keyboardType="numeric" placeholder="0.00" />
     </> : <>
       <View style={{ gap: spacing.md }}>{lines.map((line, index) => <View key={line.id} style={{ gap: spacing.md, padding: spacing.lg, borderWidth: 1, borderColor: colors.border, borderRadius: radius.lg, backgroundColor: colors.surface }}>
-        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}><Text style={{ color: colors.ink, fontWeight: fontWeights.bold }}>الصنف {index + 1}</Text>{lines.length > 2 ? <Pressable accessibilityRole="button" onPress={() => setLines(current => current.filter(item => item.id !== line.id))}><Text style={{ color: colors.danger, fontWeight: fontWeights.bold }}>حذف الصنف</Text></Pressable> : null}</View>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: spacing.sm }}><Text style={{ color: colors.ink, fontWeight: fontWeights.bold }}>الصنف {index + 1}</Text>{lines.length > 2 ? <Pressable accessibilityRole="button" style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: spacing.sm }} onPress={() => setLines(current => current.filter(item => item.id !== line.id))}><Text style={{ color: colors.danger, fontWeight: fontWeights.bold }}>حذف الصنف</Text></Pressable> : null}</View>
         <Field label="اسم الصنف" value={line.title} onChangeText={value => updateLine(line.id, { title: value })} maxLength={300} placeholder="اسم السلعة أو الخدمة" />
         <Field label="الكمية" value={line.quantity} onChangeText={value => updateLine(line.id, { quantity: value })} keyboardType="numeric" />
         <Field label="سعر الوحدة (شيكل)" value={line.unitPrice} onChangeText={value => updateLine(line.id, { unitPrice: value })} keyboardType="numeric" placeholder="0.00" />
@@ -324,7 +324,7 @@ export default function SaleCreateScreen() {
       <PrimaryButton label="+ إضافة صنف" variant="secondary" disabled={lines.length >= 200} onPress={() => setLines(current => [...current, makeLine()])} />
       <View style={{ padding: spacing.md, backgroundColor: colors.brandSoft, borderRadius: radius.md, gap: spacing.sm }}><Text style={{ color: colors.brandOnSoft, textAlign: 'right', fontWeight: fontWeights.bold }}>عدد الأصناف: {lines.length}</Text><Text style={{ color: colors.brandOnSoft, textAlign: 'right', fontWeight: fontWeights.bold, fontSize: fontSizes[18] }}>إجمالي الفاتورة: {money(total)}</Text></View>
     </>}
-    <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}><Text tone="ink" strong>العميل</Text>{chip(modeCustomerPicker ? 'إخفاء العملاء' : 'اختيار عميل مسجل', modeCustomerPicker, () => setModeCustomerPicker(value => !value), 'customer-toggle')}</View>
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: spacing.sm }}><Text tone="ink" strong>العميل</Text>{chip(modeCustomerPicker ? 'إخفاء العملاء' : 'اختيار عميل مسجل', modeCustomerPicker, () => setModeCustomerPicker(value => !value), 'customer-toggle')}</View>
     {modeCustomerPicker ? <Field label="بحث عن عميل" value={customerQuery} onChangeText={setCustomerQuery} placeholder="الاسم أو رقم الهاتف" /> : null}
     {modeCustomerPicker ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>{customers.map(customer => chip(`${customer.name}${customer.phone ? ` · ${customer.phone}` : ''}`, customerId === customer.id, () => selectCustomer(customer), customer.id))}{customers.length === 0 ? <Text tone="muted">لا يوجد عميل مطابق. يمكنك إدخال الاسم يدويًا.</Text> : null}</View> : null}
     <Field label="اسم المشتري (اختياري للبيع النقدي)" value={buyer} onChangeText={value => { setBuyer(value); if (customerId) { setCustomerId(''); setPhone(''); } }} maxLength={160} placeholder={CASH_CUSTOMER_NAME} />
@@ -342,7 +342,7 @@ export default function SaleCreateScreen() {
       <Notice tone="warning">{referenceError}</Notice>
       <PrimaryButton label="إعادة تحميل القوائم" variant="secondary" busy={referenceLoading} onPress={() => setReferenceReloadKey(key => key + 1)} />
     </View> : null}
-    {error ? <Text tone="danger">{error}</Text> : null}
+    {error ? <Notice tone="error">{error}</Notice> : null}
     <PrimaryButton label={busy ? 'جارٍ الحفظ…' : mode === 'multiple' ? 'تسجيل الفاتورة المتعددة' : 'تسجيل البيع'} onPress={() => void submit()} busy={busy} />
   </PageShell>;
 }
