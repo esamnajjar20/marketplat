@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { statusTone } from '../status-tone';
+import { statusTone, statusToneColor, statusTextTone } from '../status-tone';
+import { colors as lightColors } from '@/theme/tokens';
 import { DOMAIN_STATUS_LABELS } from '@marketplat/contracts';
 import type { LabelDomain } from '../status-labels';
 
@@ -39,6 +40,21 @@ describe('statusTone', () => {
     expect(statusTone('productAvailability', 'IN_STOCK')).toBe('muted');
     expect(statusTone('request', null)).toBe('muted');
     expect(statusTone('request', 'SOME_FUTURE_STATUS')).toBe('muted');
+  });
+
+  it('يحوّل النبرة إلى لون من لوحة الثيم', () => {
+    expect(statusToneColor(lightColors, 'danger')).toBe(lightColors.danger);
+    expect(statusToneColor(lightColors, 'success')).toBe(lightColors.success);
+    expect(statusToneColor(lightColors, 'accent')).toBe(lightColors.accent);
+    expect(statusToneColor(lightColors, 'brand')).toBe(lightColors.brand);
+    expect(statusToneColor(lightColors, 'muted')).toBe(lightColors.muted);
+  });
+
+  it('يحوّل accent إلى danger في نسخة النص ويمرر الباقي كما هو', () => {
+    expect(statusTextTone('productAvailability', 'LIMITED')).toBe('danger');
+    expect(statusTextTone('request', 'OPEN')).toBe('brand');
+    expect(statusTextTone('request', 'ACCEPTED')).toBe('success');
+    expect(statusTextTone('request', 'EXPIRED')).toBe('muted');
   });
 
   it('يتعامل مع أحرف صغيرة ويغطي نطاقات العقود دون رمي أخطاء', () => {

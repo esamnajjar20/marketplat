@@ -1,4 +1,5 @@
 import type { LabelDomain } from './status-labels';
+import type { ColorPalette } from '@/theme/tokens';
 
 /**
  * نبرة لونية دلالية موحّدة لحالات الكيانات — توأم domainLabel في status-labels.
@@ -41,4 +42,22 @@ export function statusTone(domain: LabelDomain, status: string | null | undefine
   }
   // EXPIRED / WITHDRAWN / DISMISSED / DRAFT / PAUSED / ARCHIVED / UNVERIFIED وغيرها: خامل.
   return 'muted';
+}
+
+/** لون النبرة من لوحة الثيم الحالية — للشاشات التي ترسم نصًا/أيقونة بلون الحالة خارج Badge وAppText. */
+export function statusToneColor(colors: ColorPalette, tone: StatusTone): string {
+  switch (tone) {
+    case 'success': return colors.success;
+    case 'danger': return colors.danger;
+    case 'accent': return colors.accent;
+    case 'brand': return colors.brand;
+    default: return colors.muted;
+  }
+}
+
+/** نبرة آمنة لـ AppText (لا يدعم accent): يُحوَّل accent إلى danger لأنه تحذير يستوجب لونًا بارزًا في النص. */
+export type StatusTextTone = 'brand' | 'success' | 'danger' | 'muted';
+export function statusTextTone(domain: LabelDomain, status: string | null | undefined): StatusTextTone {
+  const tone = statusTone(domain, status);
+  return tone === 'accent' ? 'danger' : tone;
 }
