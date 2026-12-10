@@ -282,6 +282,28 @@ describe('AdForm', () => {
       expect(mockCreateMutate).not.toHaveBeenCalled();
     });
 
+    // REGRESSION (live QA): selecting a city used to re-run validation
+    // against the pre-selection values, so "المدينة مطلوبة" stayed on
+    // screen right after the user picked one.
+    it('clears the city error as soon as a city is selected', async () => {
+      const user = setupUser();
+      const { container } = render(<AdForm mode="create" />);
+
+      await user.type(screen.getByLabelText(/عنوان الإعلان/), 'عنوان صالح للإعلان');
+      await user.type(
+        screen.getByLabelText(/الوصف/),
+        'هذا وصف تجريبي طويل بما فيه الكفاية لاجتياز التحقق من طول العشرين حرفاً',
+      );
+      submitForm(container); // step 1 -> step 2
+      submitForm(container); // blocked on step 2: city required
+      expect(screen.getByText('المدينة مطلوبة')).toBeInTheDocument();
+
+      await user.click(screen.getByLabelText(/المدينة/));
+      await user.click(await screen.findByRole('option', { name: 'غزة' }));
+
+      expect(screen.queryByText('المدينة مطلوبة')).not.toBeInTheDocument();
+    });
+
     // REGRESSION (FIX BUG-IMG-REQ-01): mirrors backend/ads.controller.ts's
     // createAd, which unconditionally requires at least one image — this
     // check had been left disabled here from an earlier phase where the

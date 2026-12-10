@@ -691,6 +691,21 @@ describe('productsService', () => {
       ).rejects.toThrow(NotFoundError);
     });
 
+    it('throws NotFoundError when re-deleting an already-DELETED product (no false success)', async () => {
+      (requireStoreAccessForProducts as jest.Mock).mockResolvedValue(mockActiveStore);
+      (productsRepository.findById as jest.Mock).mockResolvedValue({
+        id: 'product-1',
+        storeId: 'store-1',
+        status: 'DELETED',
+        images: [],
+      });
+
+      await expect(
+        productsService.deleteProduct('user-1', 'product-1')
+      ).rejects.toThrow(NotFoundError);
+      expect(productsRepository.softDelete).not.toHaveBeenCalled();
+    });
+
     it('soft-deletes and cleans up associated cloudinary images', async () => {
       (requireStoreAccessForProducts as jest.Mock).mockResolvedValue(mockActiveStore);
       (productsRepository.findById as jest.Mock).mockResolvedValue({

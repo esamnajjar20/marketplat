@@ -214,6 +214,23 @@ describe('ServiceListingsService', () => {
 
       expect(serviceListingsRepository.softDelete).not.toHaveBeenCalled();
     });
+
+    it('throws NotFoundError when re-deleting an already-DELETED listing (no false success)', async () => {
+      (sellersRepository.findByUserId as jest.Mock).mockResolvedValue(mockSellerProfile);
+      (serviceProvidersRepository.findBySellerProfileId as jest.Mock).mockResolvedValue(
+        mockProvider
+      );
+      (serviceListingsRepository.findById as jest.Mock).mockResolvedValue({
+        id: 'listing-1',
+        providerId: mockProvider.id,
+        status: 'DELETED',
+        images: [],
+      });
+
+      await expect(
+        serviceListingsService.deleteServiceListing('user-1', 'listing-1')
+      ).rejects.toThrow(NotFoundError);
+    });
   });
 
   describe('requireOwnProvider — suspension gate', () => {
