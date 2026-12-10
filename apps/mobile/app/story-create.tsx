@@ -2,7 +2,7 @@ import type { ColorPalette } from '@/theme/tokens';
 import { useAppTheme } from '@/theme/ThemeProvider';
 import { AppText as Text } from '@/components/ui/AppText';
 import { AccessiblePressable as Pressable } from '@/components/AccessiblePressable';
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useRef } from 'react';
 import { router } from 'expo-router';
 import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { ScreenFrame } from '@/components/ui/ScreenFrame';
@@ -18,7 +18,12 @@ export default function StoryCreateScreen() {
   const [visibility, setVisibility] = useState<'FOLLOWERS' | 'PUBLIC'>('FOLLOWERS');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  // قفل متزامن ضد الضغط المزدوج: حالة busy لا تكفي لأن نقرتين في نفس
+  // الإطار تمرّان قبل إعادة الرسم، فيُرسَل createStory مرتين. نفس نمط
+  // sendingRef في تدفق البلاغات. (لم يُختبر — لا توجد بيئة رسم للمكوّنات.)
+  const sendingRef = useRef(false);
   const submit = async () => {
+    if (sendingRef.current) return;
     if (!accessToken) {
       router.push('/login');
       return;
@@ -27,6 +32,7 @@ export default function StoryCreateScreen() {
       setError('اكتب نص القصة أولًا (لا يمكن نشر قصة فارغة).');
       return;
     }
+    sendingRef.current = true;
     setBusy(true);
     setError('');
     try {
@@ -43,6 +49,7 @@ export default function StoryCreateScreen() {
       setError(e instanceof Error ? e.message : 'تعذر نشر القصة.');
     }
     finally {
+      sendingRef.current = false;
       setBusy(false);
     }
   };
