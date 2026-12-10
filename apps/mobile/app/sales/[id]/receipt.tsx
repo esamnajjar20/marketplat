@@ -11,6 +11,7 @@ import { fontSizes, spacing, fontWeights } from '@/theme/tokens';
 import { formatDate, formatMoney } from '@/lib/formatters';
 import { domainLabel } from '@/lib/status-labels';
 import { useAsyncResource } from '@/hooks/useAsyncResource';
+import { saleReceiptResourceKey } from '@/features/sales/sale-receipt-key';
 import { shareText } from '@/features/sharing/deep-links';
 type ReceiptSale = SaleRecord & {
   items?: Array<{
@@ -44,7 +45,8 @@ export default function SaleReceiptScreen() {
       return { sale: r.sale as ReceiptSale, invoice: r.invoiceNumber || r.sale.invoiceNumber || null };
     },
     {
-      key: `${id ?? ''}|${accessToken ? 1 : 0}`,
+      // المفتاح مربوط بالحساب لا بوجود جلسة: تبديل الحساب يعيد التحميل ولا يُبقي فاتورة الحساب السابق.
+      key: saleReceiptResourceKey(id, user?.id),
       manual: !canLoad,
       tag: 'sale-receipt',
       mapError: (e) => (e instanceof Error && e.message ? e.message : 'تعذر تحميل الفاتورة.'),

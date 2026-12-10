@@ -23,6 +23,7 @@ import { useNetInfo } from '@react-native-community/netinfo';
 import { showToast } from '@/lib/toast';
 import { syncChatMediaOutbox } from '@/features/messaging/chat-media-outbox-sync';
 import { BrandRefreshControl } from '@/components/ui/BrandRefreshControl';
+import { isSnapshotForCurrentUser, shouldApplyLoadedSnapshot } from '@/lib/owner-refresh-guard';
 type QueueRow =
     | { key: string; kind: 'favorite'; item: PendingFavoriteState }
     | { key: string; kind: 'request'; item: PendingRequestOutboxItem }
@@ -57,6 +58,9 @@ export default function OfflineQueueScreen() {
     const sessionRef = useRef({
         userId: user?.id ?? null, token: accessToken, epoch: 0
     });
+    // الحساب الحالي لحظة الرسم؛ يقارنه refresh قبل تطبيق أي نتيجة بدأت لحساب سابق.
+    const userIdRef = useRef<string | null>(user?.id ?? null);
+    userIdRef.current = user?.id ?? null;
     useEffect(() => {
         if (sessionRef.current.userId !== (user?.id ?? null) || sessionRef.current.token !== accessToken) {
             sessionRef.current = {
@@ -74,6 +78,8 @@ export default function OfflineQueueScreen() {
         return m?.id;
     }, [items]);
     const refresh = useCallback(async (keepError = false) => {
+        // إن تبدّل الحساب أثناء التحميل لا تُطبَّق نتيجة الحساب السابق إطلاقًا.
+        const startedFor = user?.id ?? null;
         setLoading(true);
         if (!keepError)
             setError(null);
@@ -82,6 +88,8 @@ export default function OfflineQueueScreen() {
                 user?.id ? listAllOutboxMutations(user.id) : Promise.resolve([]),
                 countUnownedOutboxMutations(),
             ]);
+            if (!shouldApplyLoadedSnapshot(startedFor, userIdRef.current))
+                return;
             setItems(mutations);
             setUnownedCount(legacyCount);
             const settled = await Promise.allSettled([
@@ -93,6 +101,8 @@ export default function OfflineQueueScreen() {
                 user?.id ? listChatMessagesForOwner(user.id) : Promise.resolve([] as ChatMessageOutboxItem[]),
                 user?.id ? listChatMediaOutbox(user.id) : Promise.resolve([] as ChatMediaOutboxItem[]),
             ]);
+            if (!shouldApplyLoadedSnapshot(startedFor, userIdRef.current))
+                return;
             const [favR, reqR, ordR, offR, creR, chatR, mediaR] = settled;
             if (favR.status === 'fulfilled')
                 setFavoriteItems(favR.value);
@@ -114,11 +124,14 @@ export default function OfflineQueueScreen() {
             }
         }
         catch (e) {
-            setError(e instanceof Error ? e.message : 'تعذر قراءة العمليات المحفوظة.');
+            if (shouldApplyLoadedSnapshot(startedFor, userIdRef.current))
+                setError(e instanceof Error ? e.message : 'تعذر قراءة العمليات المحفوظة.');
         }
         finally {
-            setLoadedUserId(user?.id ?? null);
-            setLoading(false);
+            if (shouldApplyLoadedSnapshot(startedFor, userIdRef.current)) {
+                setLoadedUserId(startedFor);
+                setLoading(false);
+            }
         }
     }, [user?.id]);
     useFocusEffect(useCallback(() => {
@@ -490,7 +503,7 @@ export default function OfflineQueueScreen() {
     <View style={styles.notice}><Text style={styles.noticeText}>تُحفظ هذه العمليات على الجهاز. قد توقف عملية أقدم غير مدعومة المزامنة، وستتوقف العمليات الأحدث حتى تُحل المشكلة للحفاظ على ترتيب التعديلات. لا تلغِ عملية إلا إذا كنت متأكدًا أنك لا تريد إرسالها.</Text></View>
     {unownedCount > 0 ? <View style={styles.notice}><Text style={styles.noticeText}>توجد {unownedCount} عملية قديمة محفوظة قبل ربط العمليات بالحساب. لم تُرسل تلقائيًا لأن مالكها غير معروف، وذلك لمنع تنفيذها بحساب آخر. راجعها من نسخة التطبيق السابقة أو احذف بيانات التطبيق فقط إذا لم تعد تحتاجها.</Text></View> : null}
     {!user ? <EmptyState title="سجّل الدخول لمزامنة العمليات" actionLabel="تسجيل الدخول" onAction={() => pushOnce('/login')}/>
-            : loading && loadedUserId !== (user?.id ?? null) ? <LoadingState message="جاري قراءة العمليات…"/>
+            : !isSnapshotForCurrentUser(loadedUserId, user?.id) ? <LoadingState message="جاري قراءة العمليات…"/>
                 : error && items.length === 0 && favoriteItems.length === 0 && requestItems.length === 0 && offerItems.length === 0 && orderItems.length === 0 && createItems.length === 0 && chatMessages.length === 0 && chatMedia.length === 0 ? <ErrorState title="تعذر تحميل القائمة" description={error ?? undefined} onAction={() => void refresh()}/>
                     : <AppFlashList
                     refreshControl={<BrandRefreshControl refreshing={loading} onRefresh={() => void refresh()} />}
