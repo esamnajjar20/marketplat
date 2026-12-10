@@ -353,8 +353,12 @@ test('Go worker notification types and preference keys remain within the shared 
 
 
 test('mobile and web marketplace views use the canonical status and report labels', async () => {
+  // Each token is either a literal string or a list of acceptable alternatives.
+  // orders.tsx reaches the canonical order labels through the shared
+  // domainStatusLabel('order', ...) fallback helper (which reads
+  // DOMAIN_STATUS_LABELS.order internally) rather than naming the map directly.
   const consumers = {
-    'apps/mobile/app/orders.tsx': ['DOMAIN_STATUS_LABELS.order', 'STATUS_TONE'],
+    'apps/mobile/app/orders.tsx': [['DOMAIN_STATUS_LABELS.order', "domainStatusLabel('order'"], 'STATUS_TONE'],
     'apps/mobile/app/seller-orders.tsx': ['DOMAIN_STATUS_LABELS.order', 'STATUS_TONE'],
     'apps/mobile/app/requests.tsx': ['DOMAIN_STATUS_LABELS.requestType'],
     'apps/mobile/app/store-team.tsx': ['DOMAIN_STATUS_LABELS.storeMemberRole', 'STORE_MEMBER_ROLES'],
@@ -365,7 +369,13 @@ test('mobile and web marketplace views use the canonical status and report label
   };
   for (const [path, tokens] of Object.entries(consumers)) {
     const source = await read(path);
-    for (const token of tokens) assert.ok(source.includes(token), `${path} must use ${token}`);
+    for (const token of tokens) {
+      const alternatives = Array.isArray(token) ? token : [token];
+      assert.ok(
+        alternatives.some((candidate) => source.includes(candidate)),
+        `${path} must use ${alternatives.join(' or ')}`
+      );
+    }
   }
 });
 
