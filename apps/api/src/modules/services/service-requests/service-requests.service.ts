@@ -391,19 +391,41 @@ export const serviceRequestsService = {
       }
     }
 
-    if (action === 'COMPLETED' && extra?.agreedPrice === undefined) {
+    if (action === 'COMPLETED') {
       const fixedListingPrice =
         request.listing.pricingType === 'FIXED' ? request.listing.price : null;
-      if (fixedListingPrice == null && requiresQuote && request.agreedPrice == null) {
+      // (batch-2 audit): agreedPrice is two-party state, not a
+      // provider-writable field. Once the customer approved a quote
+      // (IN_PROGRESS stamped request.agreedPrice) or the listing is
+      // FIXED-price, the provider's COMPLETED body could previously carry
+      // any agreedPrice and silently overwrite the approved/listing price —
+      // the exact total the customer agreed to and the value
+      // sumRevenueByProviderId reports. The fallback below only applied
+      // when the caller OMITTED agreedPrice, so a supplied value always
+      // won. The stored/authoritative price now always wins; a conflicting
+      // caller value is rejected instead of written.
+      const authoritativePrice =
+        request.agreedPrice != null
+          ? Number(request.agreedPrice)
+          : fixedListingPrice != null
+            ? Number(fixedListingPrice)
+            : null;
+      if (authoritativePrice != null) {
+        if (
+          extra?.agreedPrice !== undefined &&
+          Number(extra.agreedPrice) !== authoritativePrice
+        ) {
+          throw new BadRequestError(
+            'The agreed price was already set and cannot be changed at completion.',
+            'AGREED_PRICE_LOCKED'
+          );
+        }
+        extra = { ...extra, agreedPrice: authoritativePrice };
+      } else if (requiresQuote && extra?.agreedPrice === undefined) {
         throw new BadRequestError(
           'agreedPrice is required when completing a quote-based request.',
           'AGREED_PRICE_REQUIRED'
         );
-      }
-      if (request.agreedPrice != null) {
-        extra = { ...extra, agreedPrice: Number(request.agreedPrice) };
-      } else if (fixedListingPrice != null) {
-        extra = { ...extra, agreedPrice: Number(fixedListingPrice) };
       }
     }
 
