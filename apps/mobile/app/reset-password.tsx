@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
-import { Field, Notice, PageShell, PrimaryButton } from '@/components/ui';
+import { Field, Notice, PageShell, PrimaryButton, SectionCard, SectionHeader } from '@/components/ui';
 import { pushOnce } from '@/lib/navigation';
 import { resetPassword } from '@/features/account/account.api';
 import { checkResetPasswordInput, shouldOfferNewResetLink, type ResetPasswordErrorOrigin } from '@/features/auth/reset-password-flow';
@@ -40,5 +40,26 @@ export default function ResetPasswordScreen() {
       setBusy(false);
     }
   };
-  return <PageShell title="تعيين كلمة مرور جديدة">{done ? <Notice tone="success">تم تغيير كلمة المرور. يمكنك تسجيل الدخول بكلمة المرور الجديدة.</Notice> : <>{linkToken ? null : <Field label="رمز الاستعادة" value={token} onChangeText={setToken} placeholder="رمز الاستعادة" autoCapitalize="none" autoCorrect={false}/>}<Field label="كلمة المرور الجديدة" value={pw} onChangeText={setPw} placeholder="8 أحرف على الأقل" secureTextEntry autoComplete="new-password" textContentType="newPassword" autoCapitalize="none"/><Field label="تأكيد كلمة المرور" value={confirm} onChangeText={setConfirm} placeholder="أعد كتابة كلمة المرور" secureTextEntry autoComplete="new-password" textContentType="newPassword" autoCapitalize="none"/>{error ? <Notice>{error}</Notice> : null}{error && shouldOfferNewResetLink(Boolean(linkToken), errorOrigin) ? <PrimaryButton label="طلب رابط جديد" variant="secondary" onPress={() => pushOnce('/forgot-password')}/> : null}<PrimaryButton label="تغيير كلمة المرور" onPress={() => void submit()} busy={busy}/></>}<PrimaryButton label="تسجيل الدخول" variant="secondary" onPress={() => router.replace('/login')}/></PageShell>;
+  return (
+    <PageShell title="تعيين كلمة مرور جديدة">
+      {done ? (
+        <Notice tone="success">تم تغيير كلمة المرور. يمكنك تسجيل الدخول بكلمة المرور الجديدة.</Notice>
+      ) : (
+        <SectionCard>
+          <SectionHeader title="كلمة المرور الجديدة" subtitle="أدخل كلمة المرور ثم أعد كتابتها للتأكيد." />
+          {linkToken ? null : (
+            <Field label="رمز الاستعادة" value={token} onChangeText={setToken} placeholder="رمز الاستعادة" autoCapitalize="none" autoCorrect={false} />
+          )}
+          <Field label="كلمة المرور الجديدة" value={pw} onChangeText={setPw} placeholder="8 أحرف على الأقل" secureTextEntry autoComplete="new-password" textContentType="newPassword" autoCapitalize="none" />
+          <Field label="تأكيد كلمة المرور" value={confirm} onChangeText={setConfirm} placeholder="أعد كتابة كلمة المرور" secureTextEntry autoComplete="new-password" textContentType="newPassword" autoCapitalize="none" />
+          {error ? <Notice tone="error">{error}</Notice> : null}
+          {error && shouldOfferNewResetLink(Boolean(linkToken), errorOrigin) ? (
+            <PrimaryButton label="طلب رابط جديد" variant="secondary" onPress={() => pushOnce('/forgot-password')} />
+          ) : null}
+          <PrimaryButton label="تغيير كلمة المرور" onPress={() => void submit()} busy={busy} />
+        </SectionCard>
+      )}
+      <PrimaryButton label="تسجيل الدخول" variant={done ? 'primary' : 'secondary'} onPress={() => router.replace('/login')} />
+    </PageShell>
+  );
 }
