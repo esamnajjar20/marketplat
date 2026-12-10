@@ -1,3 +1,4 @@
+import { Prisma } from '@prisma/client';
 import { sellersService } from '../../src/modules/identity/sellers/sellers.service';
 import { sellersRepository } from '../../src/modules/identity/sellers/sellers.repository';
 import { usersRepository } from '../../src/modules/identity/users/users.repository';
@@ -59,16 +60,22 @@ describe('SellersService', () => {
       expect(sellersRepository.createRating).toHaveBeenCalled();
     });
 
-    it('translates a duplicate-rating P2002 into ConflictError', async () => {
+    it.each([
+      { label: 'ad-linked', input: { adId: 'ad-1', score: 5 } },
+      { label: 'standalone', input: { score: 5 } },
+    ])('translates a duplicate $label rating into ConflictError', async ({ input }) => {
       (sellersRepository.findById as jest.Mock).mockResolvedValue(mockProfile);
-      jest.spyOn(prisma, '$transaction').mockImplementation().mockRejectedValue({ code: 'P2002' } as any);
+      jest.spyOn(prisma, '$transaction').mockRejectedValue(
+        new Prisma.PrismaClientKnownRequestError('Unique constraint failed', {
+          code: 'P2002',
+          clientVersion: Prisma.prismaVersion.client,
+        })
+      );
 
-      await expect(
-        sellersService.createRating('seller-profile-1', 'other-user', {
-          adId: 'ad-1',
-          score: 5,
-        } as any)
-      ).rejects.toThrow(ConflictError);
+      const result = sellersService.createRating('seller-profile-1', 'other-user', input);
+
+      await expect(result).rejects.toBeInstanceOf(ConflictError);
+      await expect(result).rejects.toMatchObject({ code: 'ALREADY_RATED', statusCode: 409 });
     });
 
     it('throws NotFoundError for a nonexistent seller profile', async () => {
