@@ -77,7 +77,7 @@ export function SharedPayloadView() {
     return (
       <div className="flex flex-col items-center gap-3 py-12 text-center">
         <AlertTriangle className="h-10 w-10 text-destructive" />
-        <p className="font-medium text-destructive">تعذّر قراءة الرمز</p>
+        <h1 className="font-medium text-destructive">تعذّر قراءة الرمز</h1>
         <p className="max-w-xs text-sm text-muted-foreground">
           قد يكون الرمز تالفاً أو صُنع بنسخة أحدث من التطبيق.
           اطلب من المرسل إعادة توليد الرمز.

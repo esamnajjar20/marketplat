@@ -5,6 +5,7 @@ import { useSearchParams } from 'next/navigation';
 import { Heart } from 'lucide-react';
 import { StoreCard } from './StoreCard';
 import { Pagination } from '@/components/shared/ui/Pagination';
+import { QueryRetryCard } from '@/components/shared/feedback/QueryRetryCard';
 import { EmptyState } from '@/components/shared/feedback/EmptyState';
 import { Button } from '@/components/shared/ui/Button';
 import { useMyFollowedStores } from '@/hooks/queries/useStores';
@@ -34,12 +35,10 @@ export function FollowedStoresList() {
 
   if (isError) {
     return (
-      <div className="flex flex-col items-center gap-3 py-12 text-center">
-        <p className="text-destructive">حدث خطأ أثناء تحميل المتاجر المتابَعة</p>
-        <button type="button" onClick={() => refetch()} className="text-sm text-primary hover:underline">
-          إعادة المحاولة
-        </button>
-      </div>
+      <QueryRetryCard
+        title="حدث خطأ أثناء تحميل المتاجر المتابَعة"
+        onRetry={() => void refetch()}
+      />
     );
   }
 
@@ -51,7 +50,7 @@ export function FollowedStoresList() {
         icon={<Heart className="h-10 w-10" />}
         title="هذه الصفحة غير موجودة"
         description="تجاوزتَ آخر صفحة في قائمة المتاجر المتابَعة"
-        action={<IntentPrefetchLink href={ROUTES.myFollowedStores} prefetch={false}><Button variant="outline">العودة إلى الصفحة الأولى</Button></IntentPrefetchLink>}
+        action={<Button asChild variant="outline"><IntentPrefetchLink href={ROUTES.myFollowedStores} prefetch={false}>العودة إلى الصفحة الأولى</IntentPrefetchLink></Button>}
       />
     );
   }
@@ -67,7 +66,7 @@ export function FollowedStoresList() {
         icon={<Heart className="h-10 w-10" />}
         title="لا تتابع أي متجر بعد"
         description="تابع متاجرك المفضلة لتصلك آخر منتجاتها"
-        action={<IntentPrefetchLink href={ROUTES.stores} prefetch={false}><Button variant="outline">تصفح المتاجر</Button></IntentPrefetchLink>}
+        action={<Button asChild variant="outline"><IntentPrefetchLink href={ROUTES.stores} prefetch={false}>تصفح المتاجر</IntentPrefetchLink></Button>}
       />
     );
   }

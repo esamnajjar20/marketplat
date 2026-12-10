@@ -21,23 +21,48 @@ function Group({ title, rows, onPay }: { title: string; rows: any[]; onPay: (id:
   </section>
 }
 function InstallmentRow({ row, onPay }: { row: any; onPay: (id: string, amount: number) => Promise<void> }) {
-  const [amount, setAmount] = useState(String(remainingOf(row)));
-  return <article className="rounded-xl border bg-card p-4">
-    <div className="flex justify-between gap-3">
-      <div>
-        <strong>
-          {row.sale?.customer?.name ?? row.sale?.buyerName ?? 'عميل'}
-        </strong>
+  const remaining = remainingOf(row);
+  const [amount, setAmount] = useState(String(remaining));
+  const [isPaying, setIsPaying] = useState(false);
+  const customerName = row.sale?.customer?.name ?? row.sale?.buyerName ?? 'عميل';
+  const numericAmount = Number(amount);
+  const validAmount = /^\d+(?:\.\d{1,2})?$/.test(amount) && numericAmount >= 0.01 && numericAmount <= remaining;
+
+  async function handlePay() {
+    if (!validAmount || isPaying) return;
+    setIsPaying(true);
+    try {
+      await onPay(row.id, numericAmount);
+    } catch {
+      // The mutation shows the error and the input remains available for retry.
+    } finally {
+      setIsPaying(false);
+    }
+  }
+
+  return <article className="rounded-xl border border-border bg-card p-4 shadow-xs">
+    <div className="flex flex-wrap justify-between gap-x-3 gap-y-1">
+      <div className="min-w-0">
+        <strong className="break-words">{customerName}</strong>
         <p className="text-sm text-muted-foreground">قسط {row.installmentNo} · استحقاق {formatShortDate(row.dueDate)}</p>
       </div>
-      <strong>{formatMoney(remainingOf(row))}</strong>
+      <strong className="tabular-nums">{formatMoney(remaining)}</strong>
     </div>
-    <div className="mt-3 flex gap-2">
-      <Input type="number" min="0.01" max={Number(row.amount) - Number(row.paidAmount ?? 0)} value={amount} onChange={e => setAmount(e.target.value)} />
-      <Button
-        disabled={Number(amount) <= 0 || Number(amount) > Number(row.amount) - Number(row.paidAmount ?? 0)}
-        onClick={() => { void onPay(row.id, Math.min(Number(amount), Number(row.amount) - Number(row.paidAmount ?? 0))).catch(() => undefined); }}
-      >دفع القسط</Button>
+    <div className="mt-3 flex flex-wrap gap-2">
+      <Input
+        aria-label={`مبلغ دفعة القسط ${row.installmentNo}، ${customerName}`}
+        className="min-w-28 flex-1"
+        type="number"
+        inputMode="decimal"
+        min="0.01"
+        max={remaining}
+        step="0.01"
+        value={amount}
+        onChange={e => setAmount(e.target.value)}
+      />
+      <Button disabled={!validAmount || isPaying} loading={isPaying} loadingText="جارٍ تسجيل الدفعة" onClick={() => void handlePay()}>
+        دفع القسط
+      </Button>
     </div>
   </article>
 }
@@ -49,8 +74,8 @@ export default function InstallmentsPage() {
   };
   return <main className="mx-auto max-w-5xl space-y-7 p-4 sm:p-6" dir="rtl">
     <header>
-      <h1 className="text-2xl font-bold">الأقساط</h1>
-      <p className="text-sm text-muted-foreground">تابع الأقساط القادمة والمتأخرة وسجّل الدفعات.</p>
+      <h1 className="text-2xl font-extrabold text-foreground">الأقساط</h1>
+      <p className="mt-1 text-sm leading-relaxed text-muted-foreground">تابع الأقساط القادمة والمتأخرة وسجّل الدفعات.</p>
     </header>
     {overview.isLoading ? (
       <div className="flex justify-center py-8">

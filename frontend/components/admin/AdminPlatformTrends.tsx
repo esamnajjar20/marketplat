@@ -65,6 +65,7 @@ export function AdminPlatformTrends() {
               key={r.days}
               type="button"
               onClick={() => setDays(r.days)}
+              aria-pressed={days === r.days}
               className={cn(
                 'rounded-md border px-2.5 py-1 text-xs',
                 days === r.days && 'bg-primary text-primary-foreground',
@@ -82,6 +83,7 @@ export function AdminPlatformTrends() {
             key={m.key}
             type="button"
             onClick={() => setMetric(m.key)}
+            aria-pressed={metric === m.key}
             className={cn(
               'rounded-full px-3 py-1 text-xs font-medium',
               metric === m.key ? 'bg-muted text-foreground' : 'text-muted-foreground hover:bg-muted/60',
@@ -92,7 +94,16 @@ export function AdminPlatformTrends() {
         ))}
       </div>
 
-      <div className="flex h-36 items-end gap-0.5 sm:gap-1">
+      {series.length === 0 ? (
+        <p className="flex h-36 items-center justify-center rounded-lg bg-muted/40 text-sm text-muted-foreground">
+          لا توجد بيانات لهذه الفترة بعد
+        </p>
+      ) : (
+      <div
+        className="flex h-36 items-end gap-0.5 sm:gap-1"
+        role="img"
+        aria-label={`مخطط ${METRICS.find((m) => m.key === metric)?.label ?? ''} خلال ${days} يوماً. الإجمالي ${formatNumber(total)}، وأعلى قيمة يومية ${formatNumber(max)}.`}
+      >
         {series.map((point) => {
           const v = point[metric] ?? 0;
           const h = Math.max(2, Math.round((v / max) * 100));
@@ -116,10 +127,13 @@ export function AdminPlatformTrends() {
           );
         })}
       </div>
-      <div className="flex justify-between text-2xs text-muted-foreground">
-        <span>{series[0]?.date}</span>
-        <span>{series[series.length - 1]?.date}</span>
+      )}
+      {series.length > 0 && (
+      <div className="flex justify-between text-2xs text-muted-foreground" aria-hidden="true">
+        <span dir="ltr">{series[0]?.date}</span>
+        <span dir="ltr">{series[series.length - 1]?.date}</span>
       </div>
+      )}
     </section>
   );
 }

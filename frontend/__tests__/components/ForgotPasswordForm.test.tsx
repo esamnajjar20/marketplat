@@ -87,7 +87,7 @@ describe('ForgotPasswordForm', () => {
       expect(await screen.findByText('تحقق من بريدك الإلكتروني')).toBeInTheDocument();
     });
 
-    it('shows the submitted email address in the confirmation copy', async () => {
+    it('shows conditional confirmation and isolates the email in the RTL copy', async () => {
       (authApi.forgotPassword as ReturnType<typeof vi.fn>).mockResolvedValue({});
       const user = setupUser();
       renderWithClient(<ForgotPasswordForm />);
@@ -95,7 +95,8 @@ describe('ForgotPasswordForm', () => {
       await user.type(screen.getByLabelText(/البريد الإلكتروني/), 'ahmad@example.com');
       await user.click(screen.getByRole('button', { name: 'إرسال رابط الاسترداد' }));
 
-      expect(await screen.findByText('ahmad@example.com')).toBeInTheDocument();
+      expect(await screen.findByText(/إذا كان البريد مسجّلًا/)).toBeInTheDocument();
+      expect(screen.getByText('ahmad@example.com', { selector: 'bdi' })).toHaveAttribute('dir', 'ltr');
     });
 
     it('shows a link back to login on the confirmation screen', async () => {

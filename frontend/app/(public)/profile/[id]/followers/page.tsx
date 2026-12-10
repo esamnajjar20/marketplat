@@ -48,7 +48,7 @@ export default async function FollowersPage({ params, searchParams }: Props) {
           <p className="text-sm text-muted-foreground">تعذّر تحميل المتابعين.</p>
           <a
             href={`/profile/${encodedId}/followers${page > 1 ? `?page=${page}` : ''}`}
-            className="mt-3 inline-flex rounded-lg border border-border px-4 py-2 text-sm hover:bg-muted"
+            className="mt-3 inline-flex items-center rounded-lg border border-border px-4 py-2 text-sm hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
           >
             إعادة المحاولة
           </a>
@@ -71,7 +71,7 @@ export default async function FollowersPage({ params, searchParams }: Props) {
       <IntentPrefetchLink
         href={`/profile/${encodedId}`}
         prefetch={false}
-        className="mb-3 inline-flex min-h-10 items-center gap-1 text-sm font-semibold text-primary hover:underline"
+        className="mb-3 inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-primary hover:underline"
       >
         العودة إلى الملف الشخصي
       </IntentPrefetchLink>

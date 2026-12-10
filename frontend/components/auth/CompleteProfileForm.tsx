@@ -111,17 +111,18 @@ export function CompleteProfileForm() {
       <FormField label="الاسم الكامل" htmlFor="name" error={fieldError('name')} required>
         <Input
           id="name"
+          dir="auto"
           value={name}
           onChange={(e) => setName(e.target.value)}
           placeholder="اسمك الكامل"
-          className="h-12 rounded-2xl border-[var(--color-border)]"
+          className="h-12 rounded-2xl border-border"
           autoComplete="name"
         />
       </FormField>
 
       <FormField label="المدينة (اختياري)" htmlFor="city">
         <Select value={city} onValueChange={setCity}>
-          <SelectTrigger id="city" className="h-12 rounded-2xl border-[var(--color-border)]">
+          <SelectTrigger id="city" className="h-12 rounded-2xl border-border">
             <SelectValue placeholder="اختر مدينتك" />
           </SelectTrigger>
           <SelectContent>
@@ -134,7 +135,7 @@ export function CompleteProfileForm() {
         متابعة
       </Button>
       <Button type="button" variant="outline" className="h-12 w-full rounded-2xl" disabled={updateProfile.isPending} onClick={() => submit(false)}>
-        لاحقًا
+        متابعة دون حفظ المدينة
       </Button>
     </form>
   );

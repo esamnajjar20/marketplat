@@ -151,6 +151,18 @@ describe('NotificationsPage', () => {
     expect(vi.mocked(useInfiniteMyNotifications).mock.calls.some(([params]) => params?.unreadOnly === true)).toBe(true);
   });
 
+  it('keeps pagination reachable if read rows leave the first unread page empty', async () => {
+    const user = setupUser();
+    mockPage({
+      items: [baseNotification({ readAt: '2026-01-01T13:00:00.000Z' })],
+      hasNextPage: true,
+    });
+    render(<NotificationsPage />);
+    await user.click(screen.getByRole('button', { name: 'غير مقروء (1)' }));
+    expect(screen.getByRole('button', { name: 'تحميل المزيد' })).toBeInTheDocument();
+    expect(screen.queryByText('لا توجد إشعارات غير مقروءة')).not.toBeInTheDocument();
+  });
+
   it('keeps consecutive similar notifications individually actionable', () => {
     mockPage({
       items: [

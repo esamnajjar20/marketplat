@@ -74,6 +74,28 @@ describe('AdDetailSection', () => {
     expect(screen.queryByText(/AdDetail/)).not.toBeInTheDocument();
   });
 
+  // [w1] non-404 fetch failure surfaces an error EmptyState whose retry
+  // is the shared Button (role=button), not a bare <button> without a
+  // focus ring.
+  it('offers a retry control on a non-404 fetch error', () => {
+    const refetch = vi.fn();
+    vi.mocked(useAd).mockReturnValue({
+      data: undefined,
+      isLoading: false,
+      isError: true,
+      error: new Error('server boom'),
+      refetch,
+      isFetching: false,
+    } as never);
+    vi.mocked(useIsFavorited).mockReturnValue(false);
+
+    render(<AdDetailSection id="ad-1" />);
+    expect(screen.getByText('حدث خطأ أثناء تحميل الإعلان')).toBeInTheDocument();
+    const retry = screen.getByRole('button', { name: 'إعادة المحاولة' });
+    retry.click();
+    expect(refetch).toHaveBeenCalled();
+  });
+
   it('calls useIsFavorited with the ad id', () => {
     vi.mocked(useAd).mockReturnValue({ data: baseAd, isLoading: false } as never);
     vi.mocked(useIsFavorited).mockReturnValue(false);

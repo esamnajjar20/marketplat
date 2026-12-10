@@ -141,30 +141,33 @@ export function SalesTabsHub() {
   }, [queryClient]);
   return (
     <PullToRefresh onRefresh={refresh}>
-    <TabsHub<SalesHubTab>
-      idPrefix="sales"
-      sectionLabel="لوحة المبيعات"
-      tabListLabel="أقسام لوحة المبيعات"
-      hubPath={SALES_HUB_PATH}
-      tabs={visibleTabs}
-      defaultTab={DEFAULT_SALES_HUB_TAB}
-      meta={TAB_META}
-      resolveTab={resolveTab}
-      searchForTabSwitch={searchForSalesHubTabSwitch}
-      renderTab={(tab) => <TabBody tab={tab} />}
-      onActiveChange={handleActiveChange}
-    />
-    {/* بيع سريع: متاح من كل تبويبات مبيعاتي. يرتفع فوق الشريط السفلي في الجوال. */}
-    <button
-      type="button"
-      onClick={() => { setSaleMounted(true); setSaleOpen(true); }}
-      className="fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] end-4 z-30 inline-flex h-12 items-center gap-2 rounded-full bg-primary px-4 text-sm font-extrabold text-primary-foreground shadow-lg transition-transform active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 lg:bottom-6"
-      aria-label="تسجيل بيع سريع"
-    >
-      <Plus className="h-5 w-5" aria-hidden="true" />
-      بيع سريع
-    </button>
-    {saleMounted ? <AddSaleDialog open={saleOpen} onOpenChange={setSaleOpen} /> : null}
+      {/* Reserve scroll space so the quick-sale button cannot cover the last row. */}
+      <div className="pb-16">
+        <TabsHub<SalesHubTab>
+          idPrefix="sales"
+          sectionLabel="لوحة المبيعات"
+          tabListLabel="أقسام لوحة المبيعات"
+          hubPath={SALES_HUB_PATH}
+          tabs={visibleTabs}
+          defaultTab={DEFAULT_SALES_HUB_TAB}
+          meta={TAB_META}
+          resolveTab={resolveTab}
+          searchForTabSwitch={searchForSalesHubTabSwitch}
+          renderTab={(tab) => <TabBody tab={tab} />}
+          onActiveChange={handleActiveChange}
+        />
+      </div>
+      {/* بيع سريع: متاح من كل تبويبات مبيعاتي. يرتفع فوق الشريط السفلي في الجوال. */}
+      <button
+        type="button"
+        onClick={() => { setSaleMounted(true); setSaleOpen(true); }}
+        className="fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] end-4 z-30 inline-flex h-12 items-center gap-2 rounded-full bg-primary px-4 text-sm font-extrabold text-primary-foreground shadow-lg transition-transform active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 lg:bottom-6"
+        aria-label="تسجيل بيع سريع"
+      >
+        <Plus className="h-5 w-5" aria-hidden="true" />
+        بيع سريع
+      </button>
+      {saleMounted ? <AddSaleDialog open={saleOpen} onOpenChange={setSaleOpen} /> : null}
     </PullToRefresh>
   );
 }

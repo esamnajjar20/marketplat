@@ -2,6 +2,7 @@
 
 import { SafeImage } from '@/components/shared/ui/SafeImage';
 import { Eye, Users, UserPlus, Package, Tag, TrendingUp } from 'lucide-react';
+import { Button } from '@/components/shared/ui/Button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/shared/ui/Card';
 import { StatCard } from '@/components/shared/ui/StatCard';
 import { LoadingSpinner } from '@/components/shared/feedback/LoadingSpinner';
@@ -42,9 +43,7 @@ export function MyStoreAnalytics() {
     return (
       <div className="flex flex-col items-center gap-3 py-8 text-center text-muted-foreground">
         <p>تعذّر تحميل إحصائيات المتجر. يرجى المحاولة مرة أخرى.</p>
-        <button type="button" onClick={() => refetch()} className="text-sm text-primary hover:underline">
-          إعادة المحاولة
-        </button>
+        <Button variant="outline" size="sm" onClick={() => refetch()}>إعادة المحاولة</Button>
       </div>
     );
   }

@@ -223,7 +223,7 @@ export function LoginForm() {
         aria-disabled={isFormIncomplete || isPending}
         disabled={isFormIncomplete || isPending}
         loading={isPending}
-        loadingText="جارٍ الدخول..."
+        loadingText="جارٍ الدخول…"
       >
         تسجيل الدخول
       </Button>

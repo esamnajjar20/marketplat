@@ -100,6 +100,17 @@ describe('MyRequestsPage', () => {
     expect(screen.getByRole('link', { name: 'نشر طلب' })).toBeInTheDocument();
   });
 
+  it('offers to clear the status filter instead of publishing when the filter has no matches', async () => {
+    const user = setupUser();
+    mockUrl('status=CANCELLED');
+    mockQuery({ data: { data: [] } });
+    render(<MyRequestsPage />);
+    expect(screen.getByText('لا طلبات بهذه الحالة')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'نشر طلب' })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'عرض كل الطلبات' }));
+    expect(mockUpdate).toHaveBeenCalledWith('status', null, { mode: 'push' });
+  });
+
   it('switches the status tab through the filter store', async () => {
     const user = setupUser();
     render(<MyRequestsPage />);

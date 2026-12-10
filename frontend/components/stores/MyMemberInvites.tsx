@@ -82,13 +82,7 @@ export function MyMemberInvites() {
       <div className="flex flex-col items-center gap-2 py-6 text-center text-sm">
         <AlertTriangle className="h-6 w-6 text-muted-foreground" />
         <p className="text-muted-foreground">تعذّر تحميل الدعوات</p>
-        <button
-          type="button"
-          onClick={() => refetch()}
-          className="text-primary hover:underline"
-        >
-          إعادة المحاولة
-        </button>
+        <Button variant="outline" size="sm" onClick={() => refetch()}>إعادة المحاولة</Button>
       </div>
     );
   }

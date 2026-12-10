@@ -51,12 +51,12 @@ export default async function PromotedPage() {
         <div className="container mx-auto max-w-7xl space-y-3 px-3 py-6 sm:px-4 sm:py-8">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="space-y-1.5">
-              <p className="flex items-center gap-1.5 text-xs font-semibold text-accent">
+              <p className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
                 <Flame className="h-3.5 w-3.5" aria-hidden />
                 عروض نشطة
               </p>
-              <h1 className="text-xl font-bold tracking-tight sm:text-2xl">الأكثر ترويجًا</h1>
-              <p className="max-w-lg text-sm text-muted-foreground">
+              <h1 className="text-xl font-extrabold leading-tight sm:text-2xl">الأكثر ترويجًا</h1>
+              <p className="max-w-lg text-sm leading-relaxed text-muted-foreground">
                 منتجات بخصومات وعروض من متاجر سوق غزة — تُحدَّث باستمرار.
               </p>
               {typeof meta?.total === 'number' && meta.total > 0 && (
@@ -70,7 +70,7 @@ export default async function PromotedPage() {
               </IntentPrefetchLink>
               <IntentPrefetchLink href={ROUTES.home} className="inline-flex min-h-11 items-center gap-1 text-sm font-medium text-primary hover:underline" prefetch={false}>
                 الرئيسية
-                <ArrowRight className="h-4 w-4 rtl:rotate-180" aria-hidden />
+                <ArrowRight className="h-4 w-4" aria-hidden />
               </IntentPrefetchLink>
             </div>
           </div>
@@ -86,7 +86,7 @@ export default async function PromotedPage() {
           </div>
         ) : null}
         <HydrationBoundary state={dehydrate(queryClient)}>
-          <PromotedLoadMore hasServerSeed={Boolean(meta)} />
+          <PromotedLoadMore hasServerSeed={Boolean(meta)} serverIds={meta ? items.map((item) => item.id) : []} />
         </HydrationBoundary>
       </div>
     </div>

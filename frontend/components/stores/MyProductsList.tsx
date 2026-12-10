@@ -161,9 +161,7 @@ export function MyProductsList() {
       <div className="flex flex-col items-center gap-3 py-12 text-center">
         <AlertTriangle className="h-10 w-10 text-muted-foreground" />
         <p className="text-destructive">حدث خطأ أثناء تحميل منتجاتك</p>
-        <button type="button" onClick={() => refetch()} className="text-sm text-primary hover:underline">
-          إعادة المحاولة
-        </button>
+        <Button variant="outline" size="sm" onClick={() => refetch()}>إعادة المحاولة</Button>
       </div>
     );
   }

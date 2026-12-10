@@ -170,14 +170,14 @@ export function NotificationsPage() {
               size="sm"
               loading={markAllRead.isPending}
               onClick={() => markAllRead.mutate()}
-              className="min-h-10 gap-1.5"
+              className="min-h-11 gap-1.5"
             >
               <CheckCheck className="h-3.5 w-3.5" />
               تعليم الكل كمقروء
             </Button>
           )}
           <DeleteReadNotificationsAction />
-          <Button asChild variant="ghost" size="sm" className="gap-1.5">
+          <Button asChild variant="ghost" size="sm" className="min-h-11 gap-1.5">
             <IntentPrefetchLink href={ROUTES.settings.notifications} prefetch={false}>
               <Settings className="h-3.5 w-3.5" />
               الإعدادات
@@ -244,7 +244,7 @@ export function NotificationsPage() {
         </div>
       )}
 
-      <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-[0_1px_3px_rgba(42,36,29,0.06)]">
+      <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
         {isLoading ? (
           <div className="divide-y" role="status" aria-label="جارٍ التحميل">
             {Array.from({ length: 6 }).map((_, i) => (
@@ -264,7 +264,7 @@ export function NotificationsPage() {
               إعادة المحاولة
             </Button>
           </div>
-        ) : filteredByRead.length === 0 && !pwaReg ? (
+        ) : filteredByRead.length === 0 && !pwaReg && !hasMore ? (
           <EmptyState
             className="py-12"
             icon={<Bell className="h-10 w-10" />}

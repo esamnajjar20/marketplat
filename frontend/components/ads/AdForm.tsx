@@ -39,6 +39,7 @@ import type { Ad, AdFormValues, AdFormMode, UpdateAdPayload } from '@/types/ad.t
 // RegisterForm. handleSubmit defers briefly until it arrives so no
 // submit can bypass validation.
 type AdComposerFieldsSchema = (typeof import('@marketplat/contracts'))['adComposerFieldsSchema'];
+import { CheckCircle2, Circle } from 'lucide-react';
 import { toast } from 'sonner';
 import { focusFirstInvalid } from '@/lib/focusFirstInvalid';
 
@@ -56,6 +57,18 @@ interface Errors {
   title?: string; description?: string; city?: string;
   images?: string; condition?: string; price?: string;
 }
+
+// ADFORM-READY-01 (round 2, approved): publish-readiness checklist for
+// the wizard sidebar. The submit button is disabled via isFormIncomplete
+// with no hint about what is missing until fields blur/validate; this
+// mirrors that exact rule set live so the seller sees what is left
+// before reaching the last step. The same items control isFormIncomplete.
+const READINESS_ITEMS: { id: string; label: string; ok: (v: AdFormValues) => boolean }[] = [
+  { id: 'title', label: 'عنوان من 5 أحرف على الأقل', ok: (v) => Boolean(v.title.trim()) && v.title.length >= 5 },
+  { id: 'description', label: 'وصف من 20 حرفاً على الأقل', ok: (v) => Boolean(v.description.trim()) && v.description.length >= 20 },
+  { id: 'city', label: 'اختيار المدينة', ok: (v) => Boolean(v.city) },
+  { id: 'images', label: 'صورة واحدة على الأقل', ok: (v) => v.images.length > 0 || v.existingImages.length > 0 },
+];
 
 // FIX P1-11: the persisted slice of AdFormValues — everything except
 // `images`/`existingImages`, which either hold live File objects (not
@@ -379,13 +392,9 @@ export function AdForm({ mode, ad }: Props) {
   // description/city/images — see FIX BUG-IMG-REQ-01 above) so the
   // submit button is disabled before the user even tries, instead of
   // only surfacing the images error after a submit attempt.
-  const isFormIncomplete =
-    !values.title.trim() ||
-    values.title.length < 5 ||
-    !values.description.trim() ||
-    values.description.length < 20 ||
-    !values.city ||
-    (values.images.length === 0 && values.existingImages.length === 0);
+  const readiness = READINESS_ITEMS.map((item) => ({ ...item, complete: item.ok(values) }));
+  const readyCount = readiness.filter((item) => item.complete).length;
+  const isFormIncomplete = readyCount !== readiness.length;
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -608,7 +617,10 @@ export function AdForm({ mode, ad }: Props) {
       <PublishMutationErrorNotice error={mode === 'create' ? createAd.error : updateAd.error} />
 
       {isWizard && (
-        <div className="-mx-1 space-y-3 rounded-xl border border-border bg-card/95 p-3 shadow-sm backdrop-blur supports-[backdrop-filter]:bg-card/90 sm:static sm:shadow-xs">
+        /* ADFORM-STEP-STICKY-01 (round 2): keep the step nav + progress
+           visible while scrolling a long step on mobile (top-14 clears
+           the h-14 ProtectedHeader). */
+        <div className="sticky top-14 z-30 -mx-1 space-y-3 rounded-xl border border-border bg-card/95 p-3 shadow-sm backdrop-blur supports-[backdrop-filter]:bg-card/90 sm:static sm:shadow-xs">
           <FormSteps
             navLabel="خطوات نشر الإعلان"
             steps={[
@@ -865,5 +877,43 @@ export function AdForm({ mode, ad }: Props) {
   // wizard/step-hiding above is still gated on isWizard (mode ===
   // 'create' only) — this only extends the lg+ form+preview split
   // itself, unrelated to the step wizard, to edit mode's flat form too.
-  return <CreateFormLayout form={formElement} preview={<AdFormPreview values={values} />} />;
+  // ADFORM-READY-01: create mode (the wizard) gets the readiness
+  // checklist above the live card preview, so the sidebar answers
+  // "what is left before I can publish" on every step. Edit mode keeps
+  // the plain preview — its requirements differ (images optional) and
+  // the checklist copy is publish-flavored.
+  const previewContent = isWizard ? (
+    <div className="space-y-4">
+      <section
+        aria-labelledby="ad-readiness-heading"
+        className="rounded-xl border border-border bg-card p-3 shadow-sm"
+      >
+        <h2 id="ad-readiness-heading" className="text-xs font-medium text-muted-foreground">
+          جاهزية النشر
+        </h2>
+        <p className="mt-1 text-sm font-semibold" role="status">
+          {readyCount} من {readiness.length} جاهزة
+        </p>
+        <ul className="mt-2 space-y-1.5">
+          {readiness.map(({ id, label, complete }) => {
+            return (
+              <li key={id} className="flex items-center gap-2 text-xs">
+                {complete ? (
+                  <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-success" aria-hidden />
+                ) : (
+                  <Circle className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden />
+                )}
+                <span className={complete ? 'text-foreground' : 'text-muted-foreground'}>{label}</span>
+              </li>
+            );
+          })}
+        </ul>
+      </section>
+      <AdFormPreview values={values} className="rounded-xl border border-primary/20 bg-primary-soft p-3" />
+    </div>
+  ) : (
+    <AdFormPreview values={values} />
+  );
+
+  return <CreateFormLayout form={formElement} preview={previewContent} />;
 }

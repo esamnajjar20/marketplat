@@ -146,6 +146,15 @@ describe('ChatWindow', () => {
     expect(screen.getByText('العودة للمحادثات').closest('a')).toHaveAttribute('href', '/messages');
   });
 
+  it('offers a retry button in the conversation error state that calls refetch', async () => {
+    const refetch = vi.fn();
+    mockUseConversation.mockReturnValue({ data: undefined, isLoading: false, isError: true, refetch } as never);
+    const user = setupUser();
+    render(<ChatWindow conversationId="conv-1" />);
+    await user.click(screen.getByRole('button', { name: 'إعادة المحاولة' }));
+    expect(refetch).toHaveBeenCalledTimes(1);
+  });
+
   it('shows the error state when conversation data is missing even without isError', () => {
     mockUseConversation.mockReturnValue({ data: undefined, isLoading: false, isError: false } as never);
     render(<ChatWindow conversationId="conv-1" />);

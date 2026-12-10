@@ -49,7 +49,7 @@ export default async function UserFollowingPage({ params, searchParams }: Props)
           <p className="text-sm text-muted-foreground">تعذّر تحميل قائمة المتابعة.</p>
           <a
             href={`/profile/${encodedId}/following${page > 1 ? `?page=${page}` : ''}`}
-            className="mt-3 inline-flex rounded-lg border border-border px-4 py-2 text-sm hover:bg-muted"
+            className="mt-3 inline-flex min-h-11 items-center rounded-lg border border-border px-4 py-2 text-sm hover:bg-muted"
           >
             إعادة المحاولة
           </a>

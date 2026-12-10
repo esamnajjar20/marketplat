@@ -58,17 +58,27 @@ export function CategoriesIndex() {
               const Icon = iconFor(item.slug, item.nameAr, item.type);
               return (
                 <li key={item.id}>
-                  <IntentPrefetchLink
-                    href={item.href}
-                    aria-label={`${item.nameAr} — ${TYPE_LABEL[item.type]}`}
-                    className="flex h-full min-h-[5.5rem] flex-col items-center justify-center gap-1.5 rounded-2xl border border-border bg-card px-2 py-3 active:scale-[0.98] sm:gap-2 sm:py-3.5 text-center shadow-xs transition-[border-color,box-shadow,transform] duration-200 hover:-translate-y-0.5 hover:border-primary/40" prefetch={false}
-                  >
-                    <span className="flex h-11 w-11 items-center justify-center rounded-full bg-primary/10 text-primary">
-                      <Icon className="h-5 w-5" aria-hidden />
-                    </span>
-                    <span className="line-clamp-2 text-xs font-medium leading-tight">{item.nameAr}</span>
+                  {/*
+                    CATEGORIES-A11Y-01: CategoryFollowButton used to be a
+                    <button> nested INSIDE the category <a> — invalid
+                    nested-interactive HTML and confusing to assistive
+                    tech (two activations on one control). The card
+                    styling moved to this wrapper; the link and the
+                    follow button are now siblings.
+                  */}
+                  <div className="flex h-full min-h-[5.5rem] flex-col items-center justify-center gap-1.5 rounded-2xl border border-border bg-card px-2 py-3 sm:gap-2 sm:py-3.5 text-center shadow-xs transition-[border-color,box-shadow] duration-200 hover:border-primary/40">
+                    <IntentPrefetchLink
+                      href={item.href}
+                      aria-label={`${item.nameAr} — ${TYPE_LABEL[item.type]}`}
+                      className="flex flex-col items-center gap-1.5 rounded-lg active:scale-[0.98] transition-transform duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:gap-2" prefetch={false}
+                    >
+                      <span className="flex h-11 w-11 items-center justify-center rounded-full bg-primary/10 text-primary">
+                        <Icon className="h-5 w-5" aria-hidden />
+                      </span>
+                      <span className="line-clamp-2 text-xs font-medium leading-tight">{item.nameAr}</span>
+                    </IntentPrefetchLink>
                     <CategoryFollowButton name={item.nameAr} categoryId={item.id} categoryType={item.type === 'ad' ? 'AD' : item.type === 'product' ? 'PRODUCT' : 'SERVICE'} />
-                  </IntentPrefetchLink>
+                  </div>
                 </li>
               );
             })}

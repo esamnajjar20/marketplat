@@ -86,7 +86,7 @@ export default function CustomersPage() {
       </div>)}
     </div>
     <div className="rounded-xl border bg-card p-4">
-      <Input value={q} onChange={e => setQ(e.target.value)} placeholder="ابحث بالاسم أو رقم الجوال…" />
+      <Input value={q} onChange={e => setQ(e.target.value)} placeholder="ابحث بالاسم أو رقم الجوال…" aria-label="ابحث بالاسم أو رقم الجوال" />
     </div>
     {isLoading ? <LoadingGate loading={isLoading} label="جارٍ تحميل العملاء" fallback={<div className="grid gap-3 py-2 md:grid-cols-2" aria-hidden="true">
       {Array.from({ length: 4 }).map((_, i) => <div key={i} className="space-y-3 rounded-xl border bg-card p-4">
@@ -96,7 +96,10 @@ export default function CustomersPage() {
       </div>)}
     </div>}>
       {null}
-    </LoadingGate> : isError ? <div className="py-12 text-center text-destructive">تعذر تحميل العملاء.</div> : items.length === 0 ? <div className="rounded-xl border border-dashed p-12 text-center text-muted-foreground">{debouncedQ ? "لا يوجد عملاء يطابقون بحثك." : "لا يوجد عملاء بعد."}</div> : <div className="grid gap-3 md:grid-cols-2">
+    </LoadingGate> : isError ? <div className="space-y-3 py-12 text-center">
+      <p className="text-destructive">تعذر تحميل العملاء.</p>
+      <Button variant="outline" onClick={() => void refresh()}><RefreshCw className="ms-2 h-4 w-4" />إعادة المحاولة</Button>
+    </div> : items.length === 0 ? <div className="rounded-xl border border-dashed p-12 text-center text-muted-foreground">{debouncedQ ? "لا يوجد عملاء يطابقون بحثك." : "لا يوجد عملاء بعد."}</div> : <div className="grid gap-3 md:grid-cols-2">
       {items.map(c => <article key={c.id} className="rounded-xl border bg-card p-4">
         <div className="flex items-start justify-between gap-3">
           <div>
@@ -155,16 +158,16 @@ export default function CustomersPage() {
           <DialogDescription>أدخل بيانات العميل. الاسم فقط مطلوب.</DialogDescription>
         </DialogHeader>
         <div className="space-y-3">
-          <Input placeholder="الاسم *" value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} />
-          <Input dir="ltr" placeholder="الجوال" value={form.phone} aria-invalid={!isValidBuyerPhone(form.phone)} onChange={e => setForm({ ...form, phone: toAsciiDigits(e.target.value) })} />
+          <Input placeholder="الاسم *" aria-label="اسم العميل" value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} />
+          <Input dir="ltr" placeholder="الجوال" aria-label="جوال العميل" value={form.phone} aria-invalid={!isValidBuyerPhone(form.phone)} onChange={e => setForm({ ...form, phone: toAsciiDigits(e.target.value) })} />
           {!isValidBuyerPhone(form.phone) && <p role="alert" className="text-xs text-destructive">{BUYER_PHONE_ERROR}</p>}
-          <Input dir="ltr" placeholder="البريد" value={form.email} onChange={e => setForm({ ...form, email: e.target.value })} />
-          <Input placeholder="العنوان" value={form.address} onChange={e => setForm({ ...form, address: e.target.value })} />
-          <Input placeholder="ملاحظة" value={form.note} onChange={e => setForm({ ...form, note: e.target.value })} />
+          <Input dir="ltr" placeholder="البريد" aria-label="بريد العميل" value={form.email} onChange={e => setForm({ ...form, email: e.target.value })} />
+          <Input placeholder="العنوان" aria-label="عنوان العميل" value={form.address} onChange={e => setForm({ ...form, address: e.target.value })} />
+          <Input placeholder="ملاحظة" aria-label="ملاحظة عن العميل" value={form.note} onChange={e => setForm({ ...form, note: e.target.value })} />
         </div>
         <DialogFooter className="gap-2">
           <Button variant="outline" onClick={() => setOpen(false)}>إلغاء</Button>
-          <Button disabled={create.isPending || !form.name.trim()} onClick={() => void save()}>
+          <Button disabled={create.isPending || !form.name.trim() || !isValidBuyerPhone(form.phone)} onClick={() => void save()}>
             {create.isPending ? 'جارٍ الحفظ…' : 'حفظ العميل'}
           </Button>
         </DialogFooter>

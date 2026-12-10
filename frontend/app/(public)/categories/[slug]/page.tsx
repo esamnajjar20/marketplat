@@ -7,10 +7,10 @@ import { HydrationBoundary, dehydrate } from '@tanstack/react-query';
 import { getQueryClient }   from '@/lib/queryClient';
 import { fetchPublicBrowsePage, prefetchCategories } from '@/lib/prefetch';
 import { buildCategoryMetadata } from '@/lib/seo';
-import { LoadingSpinner }   from '@/components/shared/feedback/LoadingSpinner';
+import { LoadingState } from '@/components/shared/feedback/LoadingState';
 import { fetchServerApi, ServerApiHttpError } from '@/lib/server/serverApiFetch';
 import { queryKeys } from '@/lib/queryKeys';
-import { SSR_BROWSE_PAGE_SIZE, getBrowseNumber, getBrowseParam } from '@/lib/browseSearchParams';
+import { SSR_BROWSE_PAGE_SIZE, getBrowseEnum, getBrowseNumber, getBrowseParam, normalizePriceRange } from '@/lib/browseSearchParams';
 import type { AdListItem } from '@/types/ad.types';
 import type { Category } from '@/types/category.types';
 import type { BrowsePage } from '@/types/browse.types';
@@ -45,11 +45,7 @@ const SearchSortBarWrapper = dynamic(
 const SearchResults = dynamic(
   () => import('@/components/ads/SearchResults').then((module) => module.SearchResults),
   {
-    loading: () => (
-      <div className="flex justify-center py-12" role="status">
-        <LoadingSpinner />
-      </div>
-    ),
+    loading: () => <LoadingState label="جارٍ تحميل إعلانات الفئة" />,
   },
 );
 
@@ -111,17 +107,21 @@ export default async function CategoryPage({ params, searchParams }: Props) {
   const routeCategoryId = getBrowseParam(routeSearchParams, 'categoryId') ?? category?.id;
   const query = getBrowseParam(routeSearchParams, 'q')?.trim() ?? '';
   const searchEnabled = query.length >= 2;
+  const { minPrice, maxPrice } = normalizePriceRange(
+    getBrowseNumber(routeSearchParams, 'minPrice'),
+    getBrowseNumber(routeSearchParams, 'maxPrice'),
+  );
   const browseParams = {
     page: 1,
     limit: SSR_BROWSE_PAGE_SIZE,
     q: searchEnabled ? query : undefined,
     categoryId: routeCategoryId,
     city: getBrowseParam(routeSearchParams, 'city'),
-    condition: getBrowseParam(routeSearchParams, 'condition'),
-    minPrice: getBrowseNumber(routeSearchParams, 'minPrice'),
-    maxPrice: getBrowseNumber(routeSearchParams, 'maxPrice'),
-    sortBy: getBrowseParam(routeSearchParams, 'sortBy') ?? 'createdAt',
-    sortOrder: getBrowseParam(routeSearchParams, 'sortOrder') ?? 'desc',
+    condition: getBrowseEnum(routeSearchParams, 'condition', ['NEW', 'USED', 'REFURBISHED'] as const),
+    minPrice,
+    maxPrice,
+    sortBy: getBrowseEnum(routeSearchParams, 'sortBy', ['createdAt', 'price', 'views'] as const) ?? 'createdAt',
+    sortOrder: getBrowseEnum(routeSearchParams, 'sortOrder', ['asc', 'desc'] as const) ?? 'desc',
   };
 
   let initialPage: BrowsePage<AdListItem> | null = null;
@@ -148,11 +148,11 @@ export default async function CategoryPage({ params, searchParams }: Props) {
             `lg`, so mobile users see results before they see filters. */}
         {/* FIX P2-08 (audit item #8): sort sits next to the filters
             trigger, independent of it, on every breakpoint. */}
-        <div className="flex items-center gap-2">
+        <div className="flex min-h-11 flex-wrap items-center gap-2">
           <Suspense>
             <SearchFiltersSheet categorySlug={slug} />
           </Suspense>
-          <div className="flex-1 sm:flex-none sm:w-48 lg:ms-auto">
+          <div className="min-w-0 flex-1 sm:w-48 sm:flex-none lg:ms-auto">
             <Suspense>
               <SearchSortBarWrapper />
             </Suspense>
@@ -165,7 +165,7 @@ export default async function CategoryPage({ params, searchParams }: Props) {
             </div>
           </aside>
           <div className="lg:col-span-3">
-            <Suspense fallback={<div className="flex justify-center py-12"><LoadingSpinner /></div>}>
+            <Suspense fallback={<LoadingState label="جارٍ تحميل إعلانات الفئة" />}>
               <SearchResults
                 categorySlug={slug}
                 searchParams={routeSearchParams}

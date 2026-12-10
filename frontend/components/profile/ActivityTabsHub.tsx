@@ -83,10 +83,12 @@ function TabBody({ tab }: { tab: ActivityTab }) {
     case 'requests':
       return (
         <div className="space-y-4">
-          <h2 className="text-[22px] font-extrabold tracking-tight">طلباتي</h2>
-          <p className="mt-0.5 text-sm-tight text-[var(--color-text-muted)]">
-            الطلبات التي أرسلتها لمقدّمي الخدمة.
-          </p>
+          <div>
+            <h2 className="text-[22px] font-extrabold tracking-tight">طلباتي</h2>
+            <p className="mt-0.5 text-sm-tight text-[var(--color-text-muted)]">
+              الطلبات التي أرسلتها لمقدّمي الخدمة.
+            </p>
+          </div>
           <Suspense fallback={<SuspenseFallback />}>
             <MyServiceRequestsList />
           </Suspense>
@@ -108,6 +110,12 @@ function TabBody({ tab }: { tab: ActivityTab }) {
     default:
       return (
         <div className="mx-auto max-w-2xl space-y-4">
+          <div>
+            <h2 className="text-[22px] font-extrabold tracking-tight">سجل النشاط</h2>
+            <p className="mt-0.5 text-sm-tight text-[var(--color-text-muted)]">
+              كل ما حدث في حسابك، مرتّباً من الأحدث إلى الأقدم.
+            </p>
+          </div>
           <Suspense fallback={<SuspenseFallback />}>
             <Timeline />
           </Suspense>

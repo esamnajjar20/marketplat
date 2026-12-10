@@ -3,6 +3,7 @@
 import { CalendarClock } from 'lucide-react';
 import { LoadingSpinner } from '@/components/shared/feedback/LoadingSpinner';
 import { EmptyState } from '@/components/shared/feedback/EmptyState';
+import { Button } from '@/components/shared/ui/Button';
 import { AppointmentsList } from './AppointmentsList';
 import { useMyServiceProvider } from '@/hooks/queries/useServiceProviders';
 import type { ParsedError } from '@/lib/errorParser';
@@ -39,13 +40,12 @@ export function MyAppointmentsSection() {
     return (
       <div className="flex flex-col items-center gap-3 py-12 text-center text-muted-foreground">
         <p>تعذّر تحميل بيانات المواعيد. يرجى المحاولة مرة أخرى.</p>
-        <button
-          type="button"
-          onClick={() => refetch()}
-          className="text-sm text-primary hover:underline"
-        >
+        {/* Shared Button primitive (focus ring + semantics) — same
+            FIX POLISH-NATIVE-BUTTON-01 pattern as the other retry
+            controls. */}
+        <Button variant="outline" size="sm" onClick={() => refetch()}>
           إعادة المحاولة
-        </button>
+        </Button>
       </div>
     );
   }

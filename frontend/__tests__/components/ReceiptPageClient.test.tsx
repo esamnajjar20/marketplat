@@ -23,6 +23,20 @@ describe('ReceiptPageClient store header', () => {
 
   beforeEach(() => { vi.mocked(useDeleteSale).mockReturnValue({ mutate, isPending: false } as never); mutate.mockReset(); push.mockReset(); });
 
+  it('shows a polite loading state (role=status) while the receipt loads', () => {
+    vi.mocked(useSalesReceipt).mockReturnValue({ isLoading: true, isError: false, data: undefined } as never);
+    render(<ReceiptPage id="s1" />);
+    expect(screen.getByRole('status')).toHaveTextContent('جارٍ تحميل الإيصال');
+  });
+
+  it('shows a retryable error state instead of bare red text', () => {
+    const refetch = vi.fn();
+    vi.mocked(useSalesReceipt).mockReturnValue({ isLoading: false, isError: true, error: new Error('x'), data: undefined, refetch } as never);
+    render(<ReceiptPage id="s1" />);
+    fireEvent.click(screen.getByRole('button', { name: /إعادة|حاول/ }));
+    expect(refetch).toHaveBeenCalledTimes(1);
+  });
+
   it('shows store name and phone when the sale has a store', () => {
     vi.mocked(useSalesReceipt).mockReturnValue({ isLoading: false, isError: false, data: { invoiceNumber: 'INV-1', sale: { ...baseSale, store: { id: 'st', name: 'متجر الأمل', phone: '0599000000', logoUrl: null } } } } as never);
     render(<ReceiptPage id="s1" />);

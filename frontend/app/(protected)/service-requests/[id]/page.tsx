@@ -89,13 +89,13 @@ export default function ServiceRequestDetailPage({ params }: Props) {
 
   return (
     <div className="container mx-auto w-full max-w-5xl space-y-6 px-3 py-6 sm:px-4 lg:py-8">
-      <IntentPrefetchLink href={backHref} className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground" prefetch={false}>
-        <ArrowRight className="h-4 w-4" />رجوع
+      <IntentPrefetchLink href={backHref} className="inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 sm:min-h-10" prefetch={false}>
+        <ArrowRight className="h-4 w-4" aria-hidden />رجوع
       </IntentPrefetchLink>
 
       <ServiceRequestTimeline request={request} />
 
-      <div className="space-y-4 rounded-lg border bg-card p-4">
+      <div className="space-y-4 rounded-2xl border bg-card p-4 sm:p-5">
         <div className="flex items-start justify-between gap-3">
           <div className="flex gap-3">
             <div className="relative h-16 w-20 shrink-0 overflow-hidden rounded bg-muted">
@@ -108,9 +108,11 @@ export default function ServiceRequestDetailPage({ params }: Props) {
               />
             </div>
             <div>
-              <IntentPrefetchLink href={ROUTES.serviceDetail(request.listing.id)} className="font-semibold hover:underline" prefetch={false}>
-                {request.listing.title}
-              </IntentPrefetchLink>
+              <h1 className="text-base font-semibold">
+                <IntentPrefetchLink href={ROUTES.serviceDetail(request.listing.id)} className="hover:underline" prefetch={false}>
+                  {request.listing.title}
+                </IntentPrefetchLink>
+              </h1>
               <p className="text-sm text-muted-foreground">
                 {isProvider ? `من ${request.customer.name}` : `إلى ${request.listing.provider.businessName}`}
               </p>

@@ -29,7 +29,10 @@ export default function DebtsPage() {
         {Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-28 rounded-xl" />)}
       </div>}>
         {null}
-      </LoadingGate> : (query.isError || listFailed) ? <div className="text-destructive">تعذر تحميل الديون.</div> : !rows.length ? <div className="rounded-xl border border-dashed p-10 text-center">لا توجد ديون مستحقة.</div> : (
+      </LoadingGate> : (query.isError || listFailed) ? <div className="space-y-3 py-10 text-center">
+        <p className="text-destructive">تعذر تحميل الديون.</p>
+        <Button variant="outline" onClick={() => void query.refetch()}>إعادة المحاولة</Button>
+      </div> : !rows.length ? <div className="rounded-xl border border-dashed p-10 text-center">لا توجد ديون مستحقة.</div> : (
         <div className="grid gap-3 md:grid-cols-2">
           {rows.map((sale) => {
             const text = `مرحبًا ${sale.buyerName}، تذكير بوجود مبلغ مستحق قدره ${formatMoney(Number(sale.dueAmount))} على الفاتورة ${sale.invoiceNumber ?? ''}.`;
@@ -45,7 +48,7 @@ export default function DebtsPage() {
                 <strong>{formatMoney(Number(sale.dueAmount))}</strong>
               </div>
               <div className="mt-4 flex gap-2">
-                <Button size="sm" onClick={() => openExternal(href)}>تذكير واتساب</Button>
+                <Button size="sm" disabled={!sale.buyerPhone} title={sale.buyerPhone ? undefined : 'لا يوجد رقم جوال للمشتري'} onClick={() => openExternal(href)}>تذكير واتساب</Button>
                 <Button size="sm" variant="outline" disabled={openingReceiptId !== null} onClick={() => {
                   if (openingReceiptId) return;
                   const destination = `/account/sales/${sale.id}/receipt`;

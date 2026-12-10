@@ -28,6 +28,12 @@ import { formatClockTime } from '@/lib/formatters';
 
 // ── small presentational bits ───────────────────────────────────
 
+// WARMING-DEBUG-A11Y-01: local buttons here are plain <button>s (not
+// the shared Button primitive) and had no keyboard focus indicator —
+// add the same focus-visible ring the shared Button uses.
+const focusRing =
+  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background';
+
 function StatusPill({ status }: { status: RouteReport['status'] }) {
   const styles: Record<RouteReport['status'], string> = {
     // TOKENS-01 [SEMANTIC]: was bg-success/10 text-success border-success/30
@@ -159,7 +165,7 @@ function ManualTools({ onDone }: { onDone: () => Promise<void> }) {
             type="button"
             disabled={!!busy}
             onClick={() => run('core', () => warmCoreBundle({ force: true }))}
-            className="rounded border px-3 py-1.5 text-xs hover:bg-muted disabled:opacity-50"
+            className={`rounded border px-3 py-1.5 text-xs hover:bg-muted disabled:opacity-50 ${focusRing}`}
           >
             {busy === 'core' ? '…' : 'أعد warming core'}
           </button>
@@ -167,7 +173,7 @@ function ManualTools({ onDone }: { onDone: () => Promise<void> }) {
             type="button"
             disabled={!!busy}
             onClick={() => run('routes', () => warmRouteShellsAtomic())}
-            className="rounded border px-3 py-1.5 text-xs hover:bg-muted disabled:opacity-50"
+            className={`rounded border px-3 py-1.5 text-xs hover:bg-muted disabled:opacity-50 ${focusRing}`}
           >
             {busy === 'routes' ? '…' : 'أعد warming المسارات'}
           </button>
@@ -175,7 +181,7 @@ function ManualTools({ onDone }: { onDone: () => Promise<void> }) {
             type="button"
             disabled={!!busy}
             onClick={() => run('personal', () => warmPersonalShellsAtomic())}
-            className="rounded border px-3 py-1.5 text-xs hover:bg-muted disabled:opacity-50"
+            className={`rounded border px-3 py-1.5 text-xs hover:bg-muted disabled:opacity-50 ${focusRing}`}
           >
             {busy === 'personal' ? '…' : 'أعد warming الشخصي'}
           </button>
@@ -185,7 +191,7 @@ function ManualTools({ onDone }: { onDone: () => Promise<void> }) {
             type="button"
             disabled={!!busy}
             onClick={() => run('staging', clearStaging)}
-            className="rounded border px-3 py-1.5 text-xs hover:bg-muted disabled:opacity-50"
+            className={`rounded border px-3 py-1.5 text-xs hover:bg-muted disabled:opacity-50 ${focusRing}`}
           >
             {busy === 'staging' ? '…' : 'امسح staging'}
           </button>
@@ -193,7 +199,7 @@ function ManualTools({ onDone }: { onDone: () => Promise<void> }) {
             type="button"
             disabled={!!busy}
             onClick={wipeSnapshot}
-            className="rounded border border-destructive/30 px-3 py-1.5 text-xs text-destructive hover:bg-destructive/10 disabled:opacity-50"
+            className={`rounded border border-destructive/30 px-3 py-1.5 text-xs text-destructive hover:bg-destructive/10 disabled:opacity-50 ${focusRing}`}
           >
             امسح snapshot (خطر)
           </button>
@@ -229,8 +235,21 @@ export default function WarmingDebugPage() {
 
   useEffect(() => {
     void refresh();
-    const t = setInterval(() => void refresh(), 10_000);
-    return () => clearInterval(t);
+    // WARMING-DEBUG-VIS-01: skip the 10s poll while the tab is hidden —
+    // the cadence only matters when someone is looking at the page, and
+    // hidden-tab polling wastes battery/radio on a diagnostic surface.
+    // Refresh once when the tab becomes visible again.
+    const t = setInterval(() => {
+      if (document.visibilityState === 'visible') void refresh();
+    }, 10_000);
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') void refresh();
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      clearInterval(t);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
   }, [refresh]);
 
   if (loading && !report) {
@@ -248,7 +267,7 @@ export default function WarmingDebugPage() {
         <button
           type="button"
           onClick={() => void refresh()}
-          className="mt-3 rounded border px-3 py-1 text-xs"
+          className={`mt-3 rounded border px-3 py-1 text-xs ${focusRing}`}
         >
           أعد المحاولة
         </button>
@@ -279,7 +298,7 @@ export default function WarmingDebugPage() {
           type="button"
           onClick={() => void refresh()}
           disabled={loading}
-          className="rounded border px-3 py-1.5 text-xs hover:bg-muted disabled:opacity-50"
+          className={`rounded border px-3 py-1.5 text-xs hover:bg-muted disabled:opacity-50 ${focusRing}`}
         >
           {loading ? '…' : 'تحديث'}
         </button>
@@ -289,7 +308,13 @@ export default function WarmingDebugPage() {
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <div className="rounded-lg border bg-card p-3">
           <p className="text-2xs text-muted-foreground">الشبكة</p>
-          <p className="mt-1 text-sm font-medium">
+          <p className="mt-1 flex items-center gap-1.5 text-sm font-medium">
+            <span
+              aria-hidden="true"
+              className={`inline-block h-2 w-2 rounded-full ${
+                report.online ? 'bg-success' : 'bg-destructive'
+              }`}
+            />
             {report.online ? 'متصل' : 'غير متصل'}
           </p>
         </div>

@@ -75,6 +75,26 @@ describe('OfflineHub', () => {
     expect(screen.getByRole('tabpanel')).toHaveAttribute('id', 'offline-panel-saved');
   });
 
+  it('renders a real selected tab while auth loads, then restores the requested tab', () => {
+    m.user = null;
+    m.hydrated = false;
+    const { rerender } = render(<OfflineHub initialTab="sync" />);
+    expect(screen.getByRole('tabpanel')).toHaveAttribute('id', 'offline-panel-saved');
+    expect(screen.getByRole('tab', { selected: true })).toHaveAttribute('id', 'offline-tab-saved');
+
+    m.user = { id: 'u1' };
+    m.hydrated = true;
+    rerender(<OfflineHub initialTab="sync" />);
+    expect(screen.getByRole('tabpanel')).toHaveAttribute('id', 'offline-panel-sync');
+  });
+
+  it('returns to the default tab when navigation has no tab query', () => {
+    render(<OfflineHub initialTab="sync" />);
+    window.history.replaceState({}, '', '/offline');
+    act(() => window.dispatchEvent(new PopStateEvent('popstate')));
+    expect(screen.getByRole('tabpanel')).toHaveAttribute('id', 'offline-panel-storage');
+  });
+
   it('shows only guest tabs when signed out', () => {
     m.user = null;
     render(<OfflineHub initialTab={null} />);

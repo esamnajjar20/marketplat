@@ -28,6 +28,7 @@ export default function ContactPage() {
         {supportEmail ? (
           <a
             href={buildMailtoUrl(supportEmail)}
+            dir="ltr"
             className="font-medium text-foreground underline underline-offset-4"
           >
             {supportEmail}

@@ -26,7 +26,7 @@ import { queryKeys } from '@/lib/queryKeys';
 import type { BrowsePage } from '@/types/browse.types';
 import type { ServiceListingWithProvider } from '@/types/service.types';
 import { CACHE_TTL } from '@/lib/constants';
-import { canonicalBrowseSearchParams, getBrowseEnum, getBrowseNonNegativeNumber, getBrowseParam, parseBrowseSearchParams, serializeBrowseSearchParams, SSR_BROWSE_PAGE_SIZE, type BrowseSearchParams } from '@/lib/browseSearchParams';
+import { canonicalBrowseSearchParams, getBrowseEnum, getBrowseNumber, getBrowseParam, normalizePriceRange, parseBrowseSearchParams, serializeBrowseSearchParams, SSR_BROWSE_PAGE_SIZE, type BrowseSearchParams } from '@/lib/browseSearchParams';
 import { useMemo } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { Skeleton } from '@/components/shared/ui/Skeleton';
@@ -51,8 +51,10 @@ export function ServiceListingsGrid({ initialPage, initialPageUpdatedAt, searchP
   const providerId = getBrowseParam(searchParams, 'providerId');
   const city = getBrowseParam(searchParams, 'city');
   const serviceLocation = getBrowseEnum(searchParams, 'serviceLocation', ['AT_CUSTOMER', 'AT_PROVIDER', 'REMOTE'] as const);
-  const minPrice = getBrowseNonNegativeNumber(searchParams, 'minPrice');
-  const maxPrice = getBrowseNonNegativeNumber(searchParams, 'maxPrice');
+  const { minPrice, maxPrice } = normalizePriceRange(
+    getBrowseNumber(searchParams, 'minPrice'),
+    getBrowseNumber(searchParams, 'maxPrice'),
+  );
   const sortBy = getBrowseEnum<ServiceListingSortField>(searchParams, 'sortBy', ['createdAt', 'price', 'views']) ?? 'createdAt';
   const sortOrder = getBrowseEnum(searchParams, 'sortOrder', ['asc', 'desc'] as const) ?? 'desc';
   const view = getBrowseParam(searchParams, 'view') === 'list' ? 'list' : 'grid';
@@ -130,10 +132,10 @@ export function ServiceListingsGrid({ initialPage, initialPageUpdatedAt, searchP
       <ListDataStatus isFetching={isFetching} hasData={Boolean(data)} isPlaceholderData={false} />
       <div className="space-y-4">
       {/* Directory toolbar; saved searches are managed from the search page. */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-sm-tight font-extrabold text-foreground">
           {total > 0 ? arabicCount(total, AR_SERVICE) : 'لا توجد نتائج'}
-          {search && <> بحثاً عن «<span className="font-medium">{search}</span>»</>}
+          {search && <> بحثاً عن «<bdi className="break-all font-medium">{search}</bdi>»</>}
         </p>
         <ListViewToggle value={view} searchParamsString={serializeBrowseSearchParams(searchParams)} />
       </div>

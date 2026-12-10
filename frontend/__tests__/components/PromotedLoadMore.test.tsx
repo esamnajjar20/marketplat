@@ -61,6 +61,17 @@ describe('PromotedLoadMore', () => {
     });
   });
 
+  it('does not repeat server-rendered products or duplicate IDs on a later page', async () => {
+    vi.mocked(productsApi.getAll)
+      .mockResolvedValueOnce(page([{ id: 'p-1' }], { page: 1, hasNextPage: true, total: 2 }))
+      .mockResolvedValueOnce(page([{ id: 'p-1' }, { id: 'p-2' }, { id: 'p-2' }], { page: 2, hasNextPage: false, total: 2 }));
+    const user = setupUser();
+    render(<PromotedLoadMore hasServerSeed serverIds={['p-1']} />);
+    await user.click(await screen.findByRole('button', { name: 'تحميل المزيد' }));
+    expect(await screen.findByTestId('product-p-2')).toBeInTheDocument();
+    expect(screen.queryByTestId('product-p-1')).not.toBeInTheDocument();
+  });
+
   it('shows an error and offers retry when the initial load fails', async () => {
     vi.mocked(productsApi.getAll).mockRejectedValue(new Error('network error'));
 
