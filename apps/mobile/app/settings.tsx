@@ -200,7 +200,7 @@ export default function SettingsScreen() {
               onPress={() => setShowNotificationSettings((value) => !value)}
               style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: sizes.touchTargetLg, gap: spacing.md }}
             >
-              <AppIcon name={showNotificationSettings ? 'back' : 'forward'} size={18} color={colors.brand} />
+              <AppIcon name={showNotificationSettings ? 'chevronUp' : 'chevronDown'} size={18} color={colors.brand} />
               <View style={{ flex: 1, gap: spacing.xs }}>
                 <Text tone="ink" strong>إدارة تفضيلات الإشعارات</Text>
                 <Text tone="muted" size={12}>إعدادات اختيارية؛ افتحها عند الحاجة فقط</Text>
