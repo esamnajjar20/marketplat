@@ -6,8 +6,8 @@ import { useCallback, useEffect, useMemo, useState , useRef} from 'react';
 import { pushOnce } from '@/lib/navigation';
 import { View } from 'react-native';
 import { confirmAlert } from '@/lib/confirm';
-import { Chip, Field, Notice, PageShell, PrimaryButton, SectionCard } from '@/components/ui';
-import { radius, spacing, typography, fontWeights } from '@/theme/tokens';
+import { Chip, EmptyState, Field, LoadingState, Notice, PageShell, PrimaryButton, SectionCard } from '@/components/ui';
+import { fontWeights, spacing, typography, ux } from '@/theme/tokens';
 import { useAuthUser } from '@/features/auth/AuthContext';
 import { deleteSavedNetCard, deleteSavedPayee, listSavedNetCards, listSavedPayees, saveNetCard, savePayee, updateSavedNetCard, updateSavedPayee, type SavedNetCard, type SavedPayee } from '@/storage/saved-payments.store';
 type Tab = 'payees' | 'cards';
@@ -167,11 +167,7 @@ export default function SavedPaymentsScreen() {
         ...typography.subtitle, color: colors.ink, textAlign: 'right'
     }}>{editingPayee ? 'تعديل جهة الدفع' : 'إضافة جهة دفع'}</Text><Field label="الاسم" value={name} onChangeText={setName}/><Field label="الرقم أو الحساب" value={number} onChangeText={setNumber}/><View style={{
         flexDirection: 'row', gap: spacing.sm
-    }}>{methods.map(m => <Pressable accessibilityRole="button" key={m.value} onPress={() => setMethod(m.value)} style={{
-        flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderRadius: radius.control, borderWidth: 1, borderColor: method === m.value ? colors.brand : colors.border, backgroundColor: method === m.value ? colors.brandSoft : colors.surface
-    }}><Text style={{
-        color: colors.ink, fontWeight: fontWeights.bold
-    }}>{m.label}</Text></Pressable>)}</View><PrimaryButton label={editingPayee ? 'حفظ التعديلات' : 'حفظ جهة الدفع'} onPress={() => void addPayee()} busy={busy}/>{editingPayee ? <PrimaryButton label="إلغاء التعديل" variant="ghost" onPress={() => {
+    }}>{methods.map(m => <Chip key={m.value} label={m.label} selected={method === m.value} onPress={() => setMethod(m.value)} />)}</View><PrimaryButton label={editingPayee ? 'حفظ التعديلات' : 'حفظ جهة الدفع'} onPress={() => void addPayee()} busy={busy}/>{editingPayee ? <PrimaryButton label="إلغاء التعديل" variant="ghost" onPress={() => {
         setEditingPayee(null);
         setName('');
         setNumber('');
@@ -184,20 +180,20 @@ export default function SavedPaymentsScreen() {
         setUsername('');
     }}/> : null}</SectionCard>}
     {error ? <><Notice>{error}</Notice><PrimaryButton label="إعادة المحاولة" variant="secondary" onPress={() => void refresh()}/></> : null}
-    {loading ? <Notice tone="muted">جارٍ تحميل المحفوظات…</Notice> : tab === 'payees' ? filteredPayees.map(p => <SectionCard key={p.id}><View style={{
+    {loading ? <LoadingState message="جارٍ تحميل المحفوظات…" /> : tab === 'payees' ? filteredPayees.map(p => <SectionCard key={p.id}><View style={{
         flexDirection: 'row', alignItems: 'center', gap: spacing.sm
     }}><View style={{ flex: 1 }}><Text tone="ink" strong>{p.name}</Text><Text tone="muted">{maskIdentifier(p.number)} · {methods.find(m => m.value === p.method)?.label}</Text></View><Pressable accessibilityRole="button" accessibilityLabel={`تعديل ${p.name}`} onPress={() => {
         setEditingPayee(p);
         setName(p.name);
         setNumber(p.number);
         setMethod(p.method);
-    }} style={{
+    }} style={({ pressed }) => [{
         minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center'
-    }}><Text style={{
+    }, pressed && { opacity: ux.pressedOpacity }]}><Text style={{
         color: colors.brand, fontWeight: fontWeights.bold
-    }}>تعديل</Text></Pressable><Pressable accessibilityRole="button" accessibilityLabel={`حذف ${p.name}`} onPress={() => confirmDelete(p.name, async () => { await deleteSavedPayee(p.id, ownerId); if (editingPayee?.id === p.id) { setEditingPayee(null); setName(''); setNumber(''); setMethod('jawwal'); } })} style={{
+    }}>تعديل</Text></Pressable><Pressable accessibilityRole="button" accessibilityLabel={`حذف ${p.name}`} onPress={() => confirmDelete(p.name, async () => { await deleteSavedPayee(p.id, ownerId); if (editingPayee?.id === p.id) { setEditingPayee(null); setName(''); setNumber(''); setMethod('jawwal'); } })} style={({ pressed }) => [{
         minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center'
-    }}><Text style={{
+    }, pressed && { opacity: ux.pressedOpacity }]}><Text style={{
         color: colors.danger, fontWeight: fontWeights.bold
     }}>حذف</Text></Pressable></View></SectionCard>) : filteredCards.map(c => <SectionCard key={c.id}><View style={{
         flexDirection: 'row', alignItems: 'center', gap: spacing.sm
@@ -205,15 +201,15 @@ export default function SavedPaymentsScreen() {
         setEditingCard(c);
         setLabel(c.label);
         setUsername(c.username);
-    }} style={{
+    }} style={({ pressed }) => [{
         minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center'
-    }}><Text style={{
+    }, pressed && { opacity: ux.pressedOpacity }]}><Text style={{
         color: colors.brand, fontWeight: fontWeights.bold
-    }}>تعديل</Text></Pressable><Pressable accessibilityRole="button" accessibilityLabel="حذف البطاقة" onPress={() => confirmDelete(c.label || 'البطاقة', async () => { await deleteSavedNetCard(c.id, ownerId); if (editingCard?.id === c.id) { setEditingCard(null); setLabel(''); setUsername(''); } })} style={{
+    }}>تعديل</Text></Pressable><Pressable accessibilityRole="button" accessibilityLabel="حذف البطاقة" onPress={() => confirmDelete(c.label || 'البطاقة', async () => { await deleteSavedNetCard(c.id, ownerId); if (editingCard?.id === c.id) { setEditingCard(null); setLabel(''); setUsername(''); } })} style={({ pressed }) => [{
         minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center'
-    }}><Text style={{
+    }, pressed && { opacity: ux.pressedOpacity }]}><Text style={{
         color: colors.danger, fontWeight: fontWeights.bold
     }}>حذف</Text></Pressable></View></SectionCard>)}
-    {!loading && !error && (tab === 'payees' ? filteredPayees.length === 0 : filteredCards.length === 0) ? <Notice tone="muted">لا توجد عناصر مطابقة بعد.</Notice> : null}
+    {!loading && !error && (tab === 'payees' ? filteredPayees.length === 0 : filteredCards.length === 0) ? <EmptyState title="لا توجد عناصر محفوظة" description={query.trim() ? 'لا توجد نتائج مطابقة لعبارة البحث.' : 'أضف جهة دفع أو بطاقة من النموذج أعلاه لتظهر هنا.'} /> : null}
   </PageShell>;
 }
