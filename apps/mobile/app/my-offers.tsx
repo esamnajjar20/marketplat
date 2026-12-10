@@ -3,7 +3,7 @@ import { AppText as Text } from '@/components/ui/AppText';
 import { AccessiblePressable as Pressable } from '@/components/AccessiblePressable';
 import { View } from 'react-native';
 import { BrandRefreshControl } from '@/components/ui/BrandRefreshControl';
-import { ListEmpty, ListStaleError, PaginatedFooter, Notice, PageShell, PrimaryButton, SectionCard } from '@/components/ui';
+import { Badge, ListEmpty, ListStaleError, PaginatedFooter, Notice, PageShell, PrimaryButton, SectionCard } from '@/components/ui';
 
 import { pushOnce } from '@/lib/navigation';
 import { useAuthActions, useAuthUser } from '@/features/auth/AuthContext';
@@ -57,9 +57,11 @@ export default function MyOffersScreen() {
           >
             <SectionCard>
               <Text tone="ink" strong size={17} numberOfLines={2}>{item.request?.title || 'عرض على طلب'}</Text>
-              <Text tone="brand" strong size={20}>{formatMoney(item.price)}</Text>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm }}>
+                <Text tone="brand" strong size={20}>{formatMoney(item.price)}</Text>
+                <Badge label={domainLabel('offer', item.status || 'PENDING', 'محدّثة')} tone="muted" />
+              </View>
               <Text tone="muted" numberOfLines={3}>{item.message || 'بدون رسالة'}</Text>
-              <Text tone="muted" size={12}>الحالة: {domainLabel('offer', item.status || 'PENDING', 'محدّثة')}</Text>
               {item.createdAt ? <Text tone="muted" size={12}>{formatRelativeTime(item.createdAt)}</Text> : null}
             </SectionCard>
           </Pressable>
