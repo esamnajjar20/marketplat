@@ -38,6 +38,7 @@ import { FilterChip } from '@/components/ui/FilterChip';
 import { normalizeNumericInput } from '@/lib/normalize-numeric-input';
 import { radius, spacing, typography } from '@/theme/tokens';
 import { resultCountLabel } from '@/lib/result-count';
+import { serviceFilterCount } from '@/features/services/service-screen-filter-count';
 
 type ServiceSort = 'newest' | 'price_asc' | 'price_desc' | 'views';
 type ServiceLocation = 'AT_CUSTOMER' | 'AT_PROVIDER' | 'REMOTE';
@@ -286,8 +287,7 @@ export default function ServicesScreen() {
     [openService],
   );
 
-  const activeFilterCount = [serviceTypeId, categoryId, appliedFilters.city, appliedFilters.serviceLocation, appliedFilters.minPrice, appliedFilters.maxPrice,
-    appliedFilters.sort !== 'newest' ? appliedFilters.sort : ''].filter(Boolean).length + Object.keys(appliedFilters.attributeFilters).length;
+  const activeFilterCount = serviceFilterCount({ ...appliedFilters, serviceTypeId, categoryId });
 
   return (
     <ScreenFrame>
@@ -449,12 +449,12 @@ const createThemeStyles = (colors: ColorPalette) => StyleSheet.create({
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   dynamicFields: { gap: spacing.md, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border, paddingTop: spacing.md },
   dynamicField: { gap: spacing.xs },
-  priceFields: { flexDirection: 'row', gap: spacing.md },
-  priceField: { flex: 1, minWidth: 0 },
+  priceFields: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md },
+  priceField: { flexGrow: 1, flexBasis: '45%', minWidth: 128 },
   filterError: { color: colors.danger, ...typography.caption, textAlign: 'right' },
   filterActions: { gap: spacing.sm },
-  subtitle: { ...typography.caption, color: colors.muted, textAlign: 'right' },
-  sectionRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  subtitle: { ...typography.label, color: colors.muted, textAlign: 'right' },
+  sectionRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', justifyContent: 'space-between', gap: spacing.sm },
   sectionTitle: { ...typography.subtitle, color: colors.ink },
   count: { ...typography.caption, color: colors.muted },
 });
