@@ -26,4 +26,7 @@ export const COPY = {
   /** عنوان حدّ الأخطاء العام وعنوانه الفرعي. */
   unexpectedErrorTitle: 'حدث خطأ غير متوقع',
   unexpectedErrorHint: 'يرجى إعادة المحاولة. إذا استمرت المشكلة فأعد فتح التطبيق.',
+  /** MOBILE-OFFLINE-ERROR-01: حدّ الأخطاء عندما يكون السبب انقطاع الاتصال — يطابق صياغة الويب (OfflineErrorNotice). */
+  offlineErrorTitle: 'لا يتوفر اتصال بالإنترنت',
+  offlineErrorHint: 'تحقّق من اتصالك بالشبكة ثم حاول مجدداً. أي بيانات محفوظة محلياً ستبقى كما هي.',
 } as const;
