@@ -378,6 +378,7 @@ export default function MyAdsScreen() {
           }
           ListEmptyComponent={
             <EmptyState
+              icon="megaphone"
               title="لم تنشر أي إعلان بعد"
               description="ابدأ بنشر إعلانك الأول ليظهر في السوق."
               actionLabel="إضافة إعلان"
@@ -407,10 +408,10 @@ const createThemeStyles = (colors: ColorPalette) => StyleSheet.create({
   listHeader: { gap: spacing.sm, marginBottom: spacing.md },
   listFooter: { gap: spacing.sm, marginTop: spacing.md },
   statsRow: { flexDirection: 'row', gap: spacing.sm },
-  statCard: { flex: 1, backgroundColor: colors.surface, borderRadius: radius.card, paddingVertical: spacing.md, paddingHorizontal: spacing.sm, alignItems: 'center', gap: spacing.xxs, ...elevation.sm },
-  statValue: { ...typography.title, color: colors.brand },
-  statLabel: { ...typography.caption, color: colors.muted },
-  rowCard: { backgroundColor: colors.surface, borderRadius: radius.card, padding: spacing.md, gap: spacing.md, ...elevation.md },
+  statCard: { flex: 1, backgroundColor: colors.brandSoft, borderWidth: 1, borderColor: colors.border, borderRadius: radius.card, paddingVertical: spacing.md, paddingHorizontal: spacing.sm, alignItems: 'center', gap: spacing.xxs },
+  statValue: { ...typography.title, color: colors.brandOnSoft, textAlign: 'center' },
+  statLabel: { ...typography.caption, color: colors.muted, textAlign: 'center' },
+  rowCard: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: radius.card, padding: spacing.md, gap: spacing.md, ...elevation.sm },
   rowMain: { flexDirection: 'row', gap: spacing.md, alignItems: 'flex-start' },
   thumb: { width: 88, height: 88, borderRadius: radius.md, backgroundColor: colors.border },
   thumbFallback: { alignItems: 'center', justifyContent: 'center', backgroundColor: colors.canvasElevated },
