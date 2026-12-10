@@ -1,8 +1,10 @@
 import { useState } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
-import { LoadingState, Notice, PageShell, Field, PrimaryButton, SectionCard } from '@/components/ui';
-import { AppText as Text } from '@/components/ui/AppText';
-import { useAuthActions, useAuthSession, useAuthUser } from '@/features/auth/AuthContext';
+import { EmptyState, ErrorState, LoadingState, Notice, PageShell, PrimaryButton } from '@/components/ui';
+import { StoreIdentity } from '@/components/my-store/StoreIdentity';
+import { StoreDetailsForm } from '@/components/my-store/StoreDetailsForm';
+import { pushOnce } from '@/lib/navigation';
+import { useAuthActions, useAuthSession, useAuthStatus, useAuthUser } from '@/features/auth/AuthContext';
 import { fetchManagedStoreSettings, updateManagedStoreSettings } from '@/features/commerce/store-management.api';
 import type { StoreSummary } from '@/features/commerce/commerce.api';
 import { useAsyncResource } from '@/hooks/useAsyncResource';
@@ -13,6 +15,7 @@ export default function ManagedStoreSettingsScreen() {
   const storeId = Array.isArray(params.storeId) ? params.storeId[0] : params.storeId;
   const { user } = useAuthUser();
   const { accessToken, csrfToken } = useAuthSession();
+  const { isRestoring } = useAuthStatus();
   const { getAccessToken } = useAuthActions();
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
@@ -68,25 +71,30 @@ export default function ManagedStoreSettingsScreen() {
     }
   };
 
+  const details = { name, description, city, address, phone };
+  const setters = { name: setName, description: setDescription, city: setCity, address: setAddress, phone: setPhone };
+
   return (
     <PageShell title="إعدادات المتجر">
-      {!accessToken ? <><Notice>سجّل الدخول لإدارة إعدادات المتجر.</Notice><PrimaryButton label="تسجيل الدخول" onPress={() => router.push('/login')} /></> : null}
-      {accessToken && !storeId ? <Notice>لم يتم تحديد المتجر. افتح هذه الصفحة من قائمة المتاجر التي تعمل بها.</Notice> : null}
-      {resource.loading ? <LoadingState message="جارٍ تحميل الإعدادات…" /> : null}
-      {resource.error ? <Notice>{resource.error}</Notice> : null}
-      {resource.data ? (
-        <SectionCard>
-          <Text tone="ink" strong size={16}>{resource.data.name}</Text>
-          <Text tone="muted" size={13}>يمكن للمالك والمدير تعديل البيانات الأساسية. تغيير نوع المتجر وخصائصه الأساسية يظل من صلاحيات المالك.</Text>
-          <Field label="اسم المتجر" value={name} onChangeText={setName} maxLength={100} />
-          <Field label="الوصف" value={description} onChangeText={setDescription} maxLength={1000} multiline />
-          <Field label="المدينة" value={city} onChangeText={setCity} maxLength={100} />
-          <Field label="العنوان" value={address} onChangeText={setAddress} maxLength={200} />
-          <Field label="رقم الهاتف" value={phone} onChangeText={setPhone} maxLength={20} keyboardType="phone-pad" />
-          <PrimaryButton label="حفظ الإعدادات" busy={busy} onPress={() => void save()} />
-        </SectionCard>
-      ) : null}
-      {resource.error ? <PrimaryButton label="إعادة المحاولة" variant="secondary" onPress={() => void resource.reload()} /> : null}
+      {isRestoring ? (
+        <LoadingState message="جارٍ التحقق من الحساب…" />
+      ) : !accessToken ? (
+        <EmptyState title="سجّل الدخول لإدارة إعدادات المتجر" actionLabel="تسجيل الدخول" onAction={() => router.push('/login')} />
+      ) : !storeId ? (
+        <EmptyState title="لم يتم تحديد المتجر" description="افتح إعدادات المتجر من قائمة المتاجر التي تعمل بها." />
+      ) : resource.loading ? (
+        <LoadingState message="جارٍ تحميل الإعدادات…" />
+      ) : resource.error ? (
+        <ErrorState title="تعذّر تحميل إعدادات المتجر" description={resource.error} onAction={() => void resource.reload()} />
+      ) : resource.data ? (
+        <>
+          <StoreIdentity store={resource.data} />
+          <Notice tone="muted">يمكن للمالك والمدير تعديل البيانات الأساسية. تغيير نوع المتجر وخصائصه الأساسية يظل من صلاحيات المالك.</Notice>
+          <StoreDetailsForm title="بيانات المتجر" details={details} update={(key, value) => setters[key](value)} submitLabel="حفظ الإعدادات" busy={busy} onSubmit={() => void save()} />
+        </>
+      ) : (
+        <PrimaryButton label="العودة إلى المتاجر التي أعمل بها" variant="secondary" onPress={() => pushOnce('/my-stores')} />
+      )}
     </PageShell>
   );
 }
