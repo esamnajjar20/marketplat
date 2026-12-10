@@ -299,7 +299,7 @@ export function SearchBox({ defaultValue = '', inputClassName }: Props) {
             <span className="text-xs font-medium text-muted-foreground">عمليات البحث الأخيرة</span>
             <button
               type="button"
-              className="text-xs text-muted-foreground hover:text-foreground"
+              className="rounded text-xs text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               onClick={() => {
                 clearRecentSearches();
                 setRecent([]);
