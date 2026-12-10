@@ -7,7 +7,10 @@ import { queryKeys } from '@/lib/queryKeys';
 import { fetchServerApi } from '@/lib/server/serverApiFetch';
 import type { PublicStoreSalesStats } from '@/types/public-store-stats.types';
 
-export const metadata: Metadata = buildMetadata({ title: 'إحصائيات المتجر', path: '/store' });
+export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
+  const { slug } = await params;
+  return buildMetadata({ title: 'إحصائيات المتجر', path: `/store/${encodeURIComponent(slug)}/stats` });
+}
 
 export default async function PublicStoreStatsPage({
   params,
