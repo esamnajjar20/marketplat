@@ -7,7 +7,7 @@ import { Chip, Spinner, Notice, PageShell, PrimaryButton, SectionCard, Field, Ba
 import { router, useLocalSearchParams } from 'expo-router';
 import { pushOnce } from '@/lib/navigation';
 import { useAuthActions, useAuthSession, useAuthStatus, useAuthUser } from '@/features/auth/AuthContext';
-import { addSalePayment, addSaleReturn, fetchSaleDetail, fetchSaleReceipt, type SaleReturnReason, type SaleTransferMethod } from '@/features/sales/sales-extra.api';
+import { addSalePayment, addSaleReturn, fetchSaleDetail, fetchSaleReceipt, receiptInvoiceNumber, type SaleReturnReason, type SaleTransferMethod } from '@/features/sales/sales-extra.api';
 import type { SaleRecord } from '@/features/sales/sales.api';
 import { formatDate, formatMoney } from '@/lib/formatters';
 import { fontWeights, spacing } from '@/theme/tokens';
@@ -75,9 +75,11 @@ export default function SaleDetailScreen() {
             const [sR, rR] = await Promise.allSettled([fetchSaleDetail(id, token, user?.id), fetchSaleReceipt(id, token, user?.id)]);
             if (sR.status === 'rejected')
                 throw sR.reason;
+            if (!sR.value || typeof sR.value !== 'object')
+                throw new Error('تعذر تحميل تفاصيل البيع.');
             return {
                 sale: sR.value as SaleDetail,
-                receiptNumber: rR.status === 'fulfilled' ? (rR.value.invoiceNumber || rR.value.sale.invoiceNumber || null) : null,
+                receiptNumber: rR.status === 'fulfilled' ? receiptInvoiceNumber(rR.value) : null,
             };
         },
         {

@@ -5,7 +5,7 @@ import { Spinner, Notice, PageShell, PrimaryButton, SectionCard } from '@/compon
 import { router, useLocalSearchParams } from 'expo-router';
 import { pushOnce } from '@/lib/navigation';
 import { useAuthSession, useAuthStatus, useAuthUser } from '@/features/auth/AuthContext';
-import { fetchSaleReceipt } from '@/features/sales/sales-extra.api';
+import { fetchSaleReceipt, receiptInvoiceNumber } from '@/features/sales/sales-extra.api';
 import type { SaleRecord } from '@/features/sales/sales.api';
 import { fontSizes, spacing, fontWeights } from '@/theme/tokens';
 import { formatDate, formatMoney } from '@/lib/formatters';
@@ -42,7 +42,9 @@ export default function SaleReceiptScreen() {
   const resource = useAsyncResource<{ sale: ReceiptSale; invoice: string | null }>(
     async () => {
       const r = await fetchSaleReceipt(id as string, accessToken as string, user?.id);
-      return { sale: r.sale as ReceiptSale, invoice: r.invoiceNumber || r.sale.invoiceNumber || null };
+      if (!r || !r.sale)
+        throw new Error('تعذر تحميل الفاتورة.');
+      return { sale: r.sale as ReceiptSale, invoice: receiptInvoiceNumber(r) };
     },
     {
       // المفتاح مربوط بالحساب لا بوجود جلسة: تبديل الحساب يعيد التحميل ولا يُبقي فاتورة الحساب السابق.

@@ -179,13 +179,14 @@ const createThemeStyles = (colors: ColorPalette) => StyleSheet.create({
     }, top: {
         height: 52, paddingHorizontal: spacing.md, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between'
     }, action: {
-        color: colors.brandSoft, fontWeight: fontWeights.bold, padding: spacing.sm
+        // الخلفية هنا داكنة دائمًا (fullscreenBackdrop) في كلا المظهرين.
+        color: colors.white, fontWeight: fontWeights.bold, padding: spacing.sm
     }, count: {
         color: colors.white, fontWeight: fontWeights.bold
     }, center: {
         flex: 1, alignItems: 'center', justifyContent: 'center', padding: spacing.xl, gap: spacing.md
-    }, muted: { color: colors.borderStrong }, error: {
-        color: colors.dangerSoft, textAlign: 'center', padding: spacing.md
+    }, muted: { color: colors.white }, error: {
+        color: colors.fullscreenDangerText, textAlign: 'center', padding: spacing.md
     }, button: {
         backgroundColor: colors.brand, padding: spacing.md, borderRadius: radius.md
     }, buttonText: {

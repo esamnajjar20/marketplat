@@ -11,6 +11,15 @@ function unwrap<T>(r: Envelope<T>, fallback: string): T {
   if (r?.success !== true || r.data === undefined) throw new Error(r?.message || fallback);
   return r.data;
 }
+
+/**
+ * يستخرج رقم الفاتورة من استجابة الإيصال دون افتراض وجود `sale`:
+ * استجابة ناجحة بلا `invoiceNumber` وبلا `sale` يجب أن تُعيد null لا أن تسقط بخطأ TypeError خام.
+ */
+export function receiptInvoiceNumber(r: { invoiceNumber?: string | null; sale?: { invoiceNumber?: string | null } | null } | null | undefined): string | null {
+  if (!r) return null;
+  return r.invoiceNumber || r.sale?.invoiceNumber || null;
+}
 export async function addSalePayment(id: string, input: { amount: number; method: SaleTransferMethod; transferRef?: string; offlineOperationId: string }, token: string, csrfToken?: string | null, ownerId?: string | null): Promise<unknown> { return unwrap(await apiRequest<Envelope<unknown>>(`/api/v1/sales/${encodeURIComponent(id)}/payments`, { method: 'POST', token, cacheOwnerId: ownerId ?? undefined, headers: { ...(csrfToken ? { 'X-CSRF-Token': csrfToken } : {}), 'X-Offline-Op-Id': input.offlineOperationId }, body: JSON.stringify(input) }), 'تعذر تسجيل الدفعة.'); }
 export async function addSaleReturn(id: string, input: { itemId?: string; quantity: number; refundAmount: number; reason: SaleReturnReason; reasonNote?: string; restockedToInventory: boolean; offlineOperationId: string }, token: string, csrfToken?: string | null, ownerId?: string | null): Promise<unknown> { return unwrap(await apiRequest<Envelope<unknown>>(`/api/v1/sales/${encodeURIComponent(id)}/return`, { method: 'POST', token, cacheOwnerId: ownerId ?? undefined, headers: { ...(csrfToken ? { 'X-CSRF-Token': csrfToken } : {}), 'X-Offline-Op-Id': input.offlineOperationId }, body: JSON.stringify(input) }), 'تعذر تسجيل المرتجع.'); }
 export type DebtSummary = { totalDue: number; overdueDue: number; dueToday: number; debtorCount: number };
