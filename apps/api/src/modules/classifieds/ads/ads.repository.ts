@@ -197,7 +197,21 @@ export const adsRepository = {
       // SEARCH-INTEL-01: expand synonyms / dialect / light morphology
       // into to_tsquery OR-groups (same helper as unified search).
       const { tsQueryString } = analyzeSearchQuery(search);
-      const effectiveTs = tsQueryString ?? search;
+      // BUGFIX (search 500 on punctuation-only input): when the analyzer
+      // returns no tsQueryString (every token was a stop word or, the
+      // dangerous case, every token sanitized to nothing, e.g.
+      // search="!!!" / "&&&" / "(:*"), the previous `?? search` fallback
+      // fed the RAW user text straight into to_tsquery. Those characters
+      // are tsquery operators, so Postgres raised 42601 "syntax error in
+      // tsquery" and the request surfaced as an unhandled 500. The
+      // fallback now uses plainto_tsquery, which accepts arbitrary text
+      // (it never throws; punctuation is ignored) and preserves the
+      // intended "search literally for the stop word" behavior for the
+      // stop-words-only case. A punctuation-only query simply matches
+      // nothing instead of 500ing.
+      const tsQuerySql = tsQueryString
+        ? Prisma.sql`to_tsquery('simple', arabic_normalize(${tsQueryString}))`
+        : Prisma.sql`plainto_tsquery('simple', arabic_normalize(${search}))`;
       const whereParts: Prisma.Sql[] = [
         Prisma.sql`"status" = 'ACTIVE'::"AdStatus"`,
         Prisma.sql`"flaggedForReview" = false`,
@@ -240,7 +254,7 @@ export const adsRepository = {
         Prisma.sql`(
           setweight(to_tsvector('simple', arabic_normalize(coalesce("title", ''))), 'A') ||
           setweight(to_tsvector('simple', arabic_normalize(coalesce("description", ''))), 'B')
-        ) @@ to_tsquery('simple', arabic_normalize(${effectiveTs}))`,
+        ) @@ ${tsQuerySql}`,
       ];
 
       // city ILIKE '%value%' can never use the existing

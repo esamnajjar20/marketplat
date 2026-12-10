@@ -86,11 +86,21 @@ const ADS_LIST_SOFT_JITTER_MS = ADS_LIST_POLICY.softJitterMs;
 const ADS_LIST_HARD_TTL_SECONDS = ADS_LIST_POLICY.hardTtlSec;
 const ADS_LIST_LOCK_TTL_MS = ADS_LIST_POLICY.lockTtlMs;
 
-function buildAdsListCacheKey(query: GetAdsQuery): string {
+// Exported for tests (tests/unit/ads.cacheKey.test.ts).
+export function buildAdsListCacheKey(query: GetAdsQuery): string {
   // Stable key regardless of object key insertion order.
+  // BUGFIX (cache-key collision/poisoning): values were interpolated raw
+  // and joined with '&'/'='. Both are legal characters in the user-controlled
+  // `city`, `categoryId` and `search` strings, so two DIFFERENT queries
+  // could serialize to the SAME key: {categoryId:'c1', city:'Gaza'} and
+  // {categoryId:'c1&city=Gaza'} both produced "categoryId=c1&city=Gaza".
+  // A single unauthenticated request with a crafted value cached its own
+  // (usually empty) result set under a popular query's key, blanking that
+  // query for every user until the SWR entry refreshed. encodeURIComponent
+  // escapes the delimiters, making the serialization injective again.
   const sorted = Object.keys(query)
     .sort()
-    .map(k => `${k}=${(query as any)[k]}`)
+    .map(k => `${k}=${encodeURIComponent(String((query as any)[k]))}`)
     .join('&');
   // FIX ADS-CACHE-KEY-01: bound the key length (max 200-char `search` + many
   // filters otherwise makes multi-KB Redis keys).

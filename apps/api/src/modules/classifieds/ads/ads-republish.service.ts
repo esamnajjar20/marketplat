@@ -22,6 +22,7 @@ import { NotFoundError } from '../../../shared/errors/NotFoundError';
 import { ForbiddenError } from '../../../shared/errors/ForbiddenError';
 import { BadRequestError } from '../../../shared/errors/BadRequestError';
 import { withUserAdCreationLock } from '../../../shared/locks/adLock';
+import { requireStoreAccess } from '../../commerce/stores/store-members.service';
 import { env } from '../../../config/env';
 import { logger } from '../../../shared/observability/logger';
 import { invalidateCache } from '../../../shared/cache/serverCacheInvalidation';
@@ -52,6 +53,41 @@ export const adsRepublishService = {
     }
     if (source.userId !== userId) {
       throw new ForbiddenError('You can only republish your own ads.', 'NOT_YOUR_AD');
+    }
+    // BUGFIX (store authz bypass): a store-published source ad was cloned
+    // with `storeId: source.storeId` and NO re-check of the store gate
+    // that createAd enforces at publish time (owner-or-manageAds-member +
+    // store.status === 'ACTIVE'). Ownership/membership is evaluated at
+    // source-creation time only, so a member whose store access was later
+    // revoked, or whose store was since blocked by moderation, could
+    // keep publishing fresh ACTIVE ads under that store by republishing
+    // their old SOLD/DELETED/EXPIRED ads. canManageAd already blocks the
+    // same user from EDITING the source ad, so letting them clone it was
+    // an inconsistent hole. Mirror createAd's gate here.
+    if (source.storeId) {
+      const store = await prisma.storeDetails.findUnique({
+        where: { id: source.storeId },
+        include: { sellerProfile: { select: { userId: true } } },
+      });
+      if (!store) {
+        throw new BadRequestError('Store not found.', 'STORE_NOT_FOUND');
+      }
+      if (store.sellerProfile.userId !== userId) {
+        try {
+          await requireStoreAccess(userId, store.id, 'manageAds');
+        } catch {
+          throw new ForbiddenError(
+            'You can only republish under a store you own or manage.',
+            'NOT_YOUR_STORE'
+          );
+        }
+      }
+      if (store.status !== 'ACTIVE') {
+        throw new ForbiddenError(
+          'Your store must be approved before publishing ads under it.',
+          'STORE_NOT_ACTIVE'
+        );
+      }
     }
     if (![AdStatus.SOLD, AdStatus.DELETED, AdStatus.EXPIRED].includes(source.status)) {
       throw new BadRequestError(
