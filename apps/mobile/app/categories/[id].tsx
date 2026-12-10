@@ -1,72 +1,110 @@
 import { useLocalSearchParams } from 'expo-router';
-import { View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { pushOnce } from '@/lib/navigation';
-import { ErrorState, ListRow, LoadingState, PageShell, PrimaryButton, SectionHeader } from '@/components/ui';
+import {
+  EmptyState,
+  ErrorState,
+  LoadingState,
+  PageShell,
+  PrimaryButton,
+  SectionCard,
+  SectionHeader,
+} from '@/components/ui';
 import { CategoryIcon } from '@/components/CategoryIcon';
+import { CategoryGrid } from '@/components/categories/CategoryDirectoryUI';
+import { categoryName, findAdCategory } from '@/components/categories/category-directory';
 import { spacing } from '@/theme/tokens';
-import { fetchPublicCategories, flattenPublicCategories, type PublicCategory } from '@/features/categories/categories.api';
+import { fetchPublicCategories } from '@/features/categories/categories.api';
 import { useAsyncResource } from '@/hooks/useAsyncResource';
 
-type CategoryDetail = { category: PublicCategory; children: PublicCategory[] };
-const EMPTY_CHILDREN: PublicCategory[] = [];
+function openCategory(id: string) {
+  pushOnce({ pathname: '/categories/[id]', params: { id } });
+}
 
 export default function CategoryDetailScreen() {
   const params = useLocalSearchParams<{ id?: string | string[] }>();
   const id = Array.isArray(params.id) ? params.id[0] : params.id;
-  const resource = useAsyncResource<CategoryDetail>(
-    async () => {
-      const tree = await fetchPublicCategories();
-      const all = flattenPublicCategories(tree);
-      const found = all.find((x) => x.id === id || x.slug === id) || null;
-      if (!found) throw new Error('لم يتم العثور على هذا التصنيف أو أنه غير متاح.');
-      const parent = found.parentId ? all.find((x) => x.id === found.parentId) : null;
-      const root = parent ? tree.find((x) => x.id === parent.id) : tree.find((x) => x.id === found.id);
-      return { category: found, children: found.parentId ? EMPTY_CHILDREN : (root?.children ?? EMPTY_CHILDREN) };
-    },
-    {
-      key: id ?? '',
-      tag: 'category-detail',
-      mapError: (e) => (e instanceof Error && e.message ? e.message : 'تعذر تحميل التصنيف.'),
-    },
+  const {
+    data: result,
+    error,
+    reload,
+  } = useAsyncResource(
+    async () => ({ detail: findAdCategory(await fetchPublicCategories(), id ?? '') }),
+    { key: id ?? '', manual: !id, tag: 'category-detail' },
   );
-  const { loading, reload: load } = resource;
-  const category = resource.data?.category ?? null;
-  const children = resource.data?.children ?? EMPTY_CHILDREN;
-  const error = resource.error ?? '';
-
-  const name = category ? category.nameAr || category.name : 'التصنيف';
+  const detail = result?.detail;
+  const parent = detail?.parent;
+  const name = detail ? categoryName(detail.category) : 'التصنيف';
+  const slug = detail?.parent?.slug ?? detail?.category.slug;
 
   return (
     <PageShell title={name}>
-      {loading ? (
-        <LoadingState message="جاري تحميل التصنيف…" />
-      ) : error || !category ? (
-        <ErrorState description={error || undefined} onAction={() => void load()} />
+      {id && !result && !error ? (
+        <LoadingState message="جارٍ تحميل التصنيف…" />
+      ) : error ? (
+        <ErrorState title="تعذر تحميل التصنيف" description={error} onAction={() => void reload()} />
+      ) : !detail ? (
+        <EmptyState
+          icon="tag"
+          title="التصنيف غير متاح"
+          description="ربما تغيّر التصنيف أو لم يعد متاحًا في السوق."
+          actionLabel="كل التصنيفات"
+          onAction={() => pushOnce('/categories')}
+        />
       ) : (
         <>
-          <View style={{ alignItems: 'center', paddingVertical: spacing.sm }}>
-            <CategoryIcon slug={category.slug} size={72} />
-          </View>
-          <SectionHeader title={name} subtitle={children.length > 0 ? 'تصفح الإعلانات ضمن هذا التصنيف أو انتقل إلى التصنيفات الفرعية.' : 'تصفح الإعلانات ضمن هذا التصنيف.'} />
+          <SectionCard style={styles.hero}>
+            <View style={styles.heroHeading} accessible={false}>
+              <View accessible={false} importantForAccessibility="no-hide-descendants">
+                <CategoryIcon slug={slug} size={64} />
+              </View>
+              <View style={styles.heroCopy}>
+                <SectionHeader
+                  title={name}
+                  subtitle={parent ? `ضمن ${categoryName(parent)}` : 'إعلانات السوق حسب التصنيف'}
+                />
+              </View>
+            </View>
+            <PrimaryButton
+              label="عرض إعلانات التصنيف"
+              onPress={() =>
+                pushOnce({
+                  pathname: '/search',
+                  params: { categoryId: detail.category.id, type: 'ads' },
+                })
+              }
+            />
+          </SectionCard>
+          {detail.children.length ? (
+            <View style={styles.subcategories}>
+              <SectionHeader title="التصنيفات الفرعية" subtitle="اختر قسمًا للوصول إلى إعلاناته." />
+              <CategoryGrid
+                items={detail.children.map((child) => ({ ...child, slug }))}
+                onOpen={openCategory}
+              />
+            </View>
+          ) : null}
+          {parent ? (
+            <PrimaryButton
+              label={`الانتقال إلى ${categoryName(parent)}`}
+              variant="secondary"
+              onPress={() => openCategory(parent.id)}
+            />
+          ) : null}
           <PrimaryButton
-            label="عرض إعلانات التصنيف"
-            onPress={() => pushOnce({ pathname: '/search', params: { categoryId: category.id, type: 'ads' } })}
-          />
-          <PrimaryButton
-            variant="secondary"
+            variant="ghost"
             label="البحث عن محتوى مشابه"
             onPress={() => pushOnce({ pathname: '/search', params: { q: name } })}
           />
-          {children.length > 0 ? <SectionHeader title="التصنيفات الفرعية" /> : null}
-          {children.map((child) => (
-            <ListRow
-              key={child.id}
-              title={child.nameAr || child.name}
-              onPress={() => pushOnce({ pathname: '/categories/[id]', params: { id: child.id } })}
-            />
-          ))}
         </>
       )}
     </PageShell>
   );
 }
+
+const styles = StyleSheet.create({
+  hero: { gap: spacing.lg },
+  heroHeading: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  heroCopy: { flex: 1, minWidth: 0 },
+  subcategories: { gap: spacing.md },
+});
