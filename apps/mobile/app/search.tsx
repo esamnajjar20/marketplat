@@ -1,11 +1,9 @@
 import type { ColorPalette } from '@/theme/tokens';
 import { useAppTheme } from '@/theme/ThemeProvider';
-import { formatMoney } from '@/lib/formatters';
 import { AppText as Text } from '@/components/ui/AppText';
 import { AccessiblePressable as Pressable } from '@/components/AccessiblePressable';
 import { AppIcon } from '@/components/Icons';
-import { AppImage } from '@/components/AppImage';
-import { EmptyState, ErrorState, LoadingState, Notice } from '@/components/ui';
+import { EmptyState, ErrorState, LoadingState, Notice, SectionHeader } from '@/components/ui';
 import { fetchPublicCategories, flattenPublicCategories } from '@/features/categories/categories.api';
 import { fetchProductCategories } from '@/features/commerce/commerce.api';
 import { fetchServiceCategoryOptions } from '@/features/services/services.api';
@@ -13,17 +11,23 @@ import { searchMarketplace, type SearchResult } from '@/features/discovery/disco
 import { normalizeNumericInput } from '@/lib/normalize-numeric-input';
 import { usePaginatedList } from '@/hooks/usePaginatedList';
 import { elevation, fontSizes, radius, sizes, spacing, typography, ux, fontWeights, insets } from '@/theme/tokens';
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { KeyboardAvoidingView, Platform, StyleSheet, TextInput, View } from 'react-native';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Keyboard, KeyboardAvoidingView, Platform, StyleSheet, TextInput, View } from 'react-native';
 import { BrandRefreshControl } from '@/components/ui/BrandRefreshControl';
 import { AppFlashList } from '@/components/ui/AppFlashList';
 import { ScreenFrame } from '@/components/ui/ScreenFrame';
 import { useLocalSearchParams, useFocusEffect } from 'expo-router';
 import { goBack, pushOnce } from '@/lib/navigation';
-import { types, conditions, sorts, firstParam, routeFor, typeLabel, type SearchCategoryOption, type SearchFilters } from '@/features/discovery/search-options';
+import { types, conditions, sorts, firstParam, routeFor, type SearchCategoryOption, type SearchFilters } from '@/features/discovery/search-options';
 import { recordRecentSearch, readRecentSearches, clearRecentSearches, type RecentSearch } from '@/features/discovery/recent-searches';
 import { COPY } from '@/lib/copy';
 import { resultCountLabel } from '@/lib/result-count';
+import { ActiveFilterTags } from '@/components/search/ActiveFilterTags';
+import { activeFilterTags, hasSearchCriterion, suggestRecentSearches, withoutFilter, type ActiveFilterTag } from '@/components/search/active-filter-tags';
+import { CategoryBrowseGrid } from '@/components/search/CategoryBrowseGrid';
+import { SearchResultCard } from '@/components/search/SearchResultCard';
+import { SortBar } from '@/components/search/SortBar';
+import type { PublicCategory } from '@/features/categories/categories.api';
 
 function Chip({
   label,
@@ -63,70 +67,6 @@ function Chip({
     </Pressable>
   );
 }
-
-/** نتيجة بحث واحدة — memo: تُعاد فقط عند تغيّر العنصر نفسه (لا عند الكتابة في حقل البحث). */
-const SearchResultCard = memo(function SearchResultCard({
-  item,
-  onOpen,
-}: {
-  item: SearchResult;
-  onOpen: (item: SearchResult) => void;
-}) {
-  const { colors } = useAppTheme();
-  const styles = useMemo(() => createThemeStyles(colors), [colors]);
-  const [imageFailed, setImageFailed] = useState(false);
-  useEffect(() => setImageFailed(false), [item.image]);
-  const handlePress = useCallback(() => onOpen(item), [item, onOpen]);
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={`فتح ${item.title}`}
-      accessibilityHint="عرض تفاصيل النتيجة"
-      onPress={handlePress}
-      style={({ pressed }) => [styles.resultCard, pressed && styles.pressed]}
-    >
-      <View style={styles.resultImageFrame}>
-        {item.image && !imageFailed ? (
-          <AppImage
-            uri={item.image}
-            variant="list"
-            style={styles.resultImage}
-            resizeMode="cover"
-            accessibilityLabel={`صورة ${item.title}`}
-            onError={() => setImageFailed(true)}
-          />
-        ) : (
-          <View style={styles.resultImagePlaceholder}>
-            <Text style={styles.resultImagePlaceholderText}>بدون صورة</Text>
-          </View>
-        )}
-      </View>
-      <View style={styles.resultBody}>
-        <Text style={styles.resultPrice}>
-          {item.price
-            ? formatMoney(item.price)
-            : item.rating > 0
-              ? `★ ${item.rating.toFixed(1)}`
-              : '—'}
-        </Text>
-        <Text style={styles.resultTitle} numberOfLines={2}>
-          {item.title}
-        </Text>
-        <View style={styles.resultMeta}>
-          <AppIcon name="pin" size={14} color={colors.muted} />
-          <Text style={styles.resultCity} numberOfLines={1}>{item.city || 'الموقع غير محدد'}</Text>
-          <View style={styles.typeBadge}>
-            <Text style={styles.typeBadgeText}>{typeLabel(item.type)}</Text>
-          </View>
-          {item.seller?.verified ? (
-            <Text style={styles.verified}>موثّق</Text>
-          ) : null}
-        </View>
-      </View>
-      <AppIcon name="forward" size={20} color={colors.muted} />
-    </Pressable>
-  );
-});
 
 /** FlashList لا يدعم gap: الفاصل يعادل gap(md) + separator(sm) السابقين. */
 function ResultSeparator() {
@@ -178,6 +118,15 @@ export default function SearchScreen() {
   const [submittedFilters, setSubmittedFilters] = useState<SearchFilters | null>(null);
   const [validationError, setValidationError] = useState('');
   const [recentSearches, setRecentSearches] = useState<RecentSearch[]>([]);
+  const [browseCategories, setBrowseCategories] = useState<PublicCategory[]>([]);
+  // تصنيفات الاستكشاف للحالة الخاملة: تُجلب مرة واحدة (ذاكرة مؤقتة داخل fetchPublicCategories).
+  useEffect(() => {
+    let active = true;
+    void fetchPublicCategories()
+      .then((tree) => { if (active) setBrowseCategories(tree.slice(0, 8)); })
+      .catch(() => { /* الاستكشاف اختياري: الفشل يخفي الشبكة فقط */ });
+    return () => { active = false; };
+  }, []);
   // إعادة قراءة السجل عند كل عودة للشاشة لالتقاط ما سُجّل في جلسات البحث الأخيرة.
   useFocusEffect(
     useCallback(() => {
@@ -187,6 +136,8 @@ export default function SearchScreen() {
     }, []),
   );
   const applyRecentSearch = useCallback((f: SearchFilters) => {
+    Keyboard.dismiss();
+    setShowAdvanced(false);
     setQuery(f.query);
     setType(f.type);
     setSort(f.sort);
@@ -295,16 +246,8 @@ export default function SearchScreen() {
     // Categories only exist for ads/products/services; a category id left over from the URL must not
     // silently filter an "all" or "stores" search (and must not be counted as an active filter).
     if (!['ads', 'products', 'services'].includes(filters.type as string)) filters.categoryId = '';
-    const hasCriterion = Boolean(
-      filters.query.trim() ||
-        filters.type !== 'all' ||
-        filters.categoryId ||
-        filters.city.trim() ||
-        filters.minPrice.trim() ||
-        filters.maxPrice.trim() ||
-        ((filters.type as string) === 'ads' && filters.condition),
-    );
-    if (!hasCriterion) {
+    if (filters.type !== 'ads') filters.condition = '';
+    if (!hasSearchCriterion(filters)) {
       setValidationError('أدخل كلمة للبحث أو اختر تصنيفًا أو فلترًا أولًا.');
       setSubmittedFilters(null);
       return;
@@ -324,6 +267,8 @@ export default function SearchScreen() {
       setSubmittedFilters(null);
       return;
     }
+    Keyboard.dismiss();
+    setShowAdvanced(false);
     setValidationError('');
     setHasSearched(true);
     // مزامنة الحالة فورًا حتى تظهر العملية في السجل إذا عاد المستخدم للحالة الفارغة بلا مغادرة الشاشة.
@@ -384,6 +329,30 @@ export default function SearchScreen() {
     setHasSearched(false);
     setValidationError('');
   }, []);
+
+  // إزالة فلتر واحد من الوسم: يصفّر الحقل ويعيد البحث؛ إن لم يبق معيار عاد للحالة الخاملة.
+  const removeFilterTag = useCallback((key: ActiveFilterTag['key']) => {
+    if (!submittedFilters) return;
+    const next = withoutFilter(submittedFilters, key);
+    if (key === 'type') { setType('all'); setCategoryId(''); setCondition(''); }
+    if (key === 'sort') setSort('relevance');
+    if (key === 'city') setCity('');
+    if (key === 'price') { setMinPrice(''); setMaxPrice(''); }
+    if (key === 'condition') setCondition('');
+    if (key === 'category') setCategoryId('');
+    if (!hasSearchCriterion(next)) {
+      setSubmittedFilters(null);
+      setHasSearched(false);
+      setValidationError('');
+      return;
+    }
+    runSearch(next);
+  }, [submittedFilters, runSearch]);
+
+  const suggestions = !showAdvanced && query.trim() !== submittedFilters?.query.trim()
+    ? suggestRecentSearches(query, recentSearches)
+    : [];
+  const selectedCategory = categories.find((category) => category.id === submittedFilters?.categoryId);
 
   const activeFilterCount = [
     type !== 'all',
@@ -451,6 +420,21 @@ export default function SearchScreen() {
         </Pressable>
       </View>
 
+      {suggestions.length > 0 ? (
+        <View style={styles.recentBlock}>
+          <SectionHeader title="اقتراحات من سجل البحث" />
+          {suggestions.map((suggestion) => (
+            <Pressable key={suggestion} accessibilityRole="button" accessibilityLabel={`البحث عن ${suggestion}`} onPress={() => {
+              setQuery(suggestion);
+              runSearch({ query: suggestion });
+            }} style={({ pressed }) => [styles.recentRow, pressed && styles.pressed]}>
+              <AppIcon name="search" size={18} color={colors.muted} />
+              <Text numberOfLines={1} style={styles.recentRowText}>{suggestion}</Text>
+            </Pressable>
+          ))}
+        </View>
+      ) : null}
+
       {/* نوع النتائج — دائمًا ظاهر */}
       <View style={styles.chipRow}>
         {types.map((entry) => (
@@ -505,6 +489,24 @@ export default function SearchScreen() {
         ) : null}
       </View>
 
+      {submittedFilters && !showAdvanced ? (
+        <SortBar value={submittedFilters.sort} onChange={(value) => {
+          if (value === submittedFilters.sort) return;
+          setSort(value);
+          runSearch({ ...submittedFilters, sort: value });
+        }} />
+      ) : null}
+
+      {submittedFilters && !showAdvanced ? (
+        <ActiveFilterTags
+          tags={activeFilterTags(
+            submittedFilters,
+            selectedCategory?.nameAr || selectedCategory?.name,
+          )}
+          onRemove={removeFilterTag}
+        />
+      ) : null}
+
       {showAdvanced ? (
         <View style={styles.advancedPanel}>
           {type === 'ads' ? (
@@ -522,20 +524,6 @@ export default function SearchScreen() {
               </View>
             </View>
           ) : null}
-
-          <View style={styles.fieldGroup}>
-            <Text style={styles.fieldLabel}>ترتيب النتائج</Text>
-            <View style={styles.chipRow}>
-              {sorts.map((entry) => (
-                <Chip
-                  key={entry.value}
-                  label={entry.label}
-                  selected={sort === entry.value}
-                  onPress={() => setSort(entry.value)}
-                />
-              ))}
-            </View>
-          </View>
 
           <View style={styles.fieldGroup}>
             <Text style={styles.fieldLabel}>المدينة</Text>
@@ -665,9 +653,7 @@ export default function SearchScreen() {
         />
       ) : null}
       {items.length > 0 ? (
-        <Text style={styles.resultsMeta}>
-          {resultCountLabel(total)} · الصفحة {page} من {totalPages}
-        </Text>
+        <SectionHeader title="نتائج البحث" subtitle={`${resultCountLabel(total)} · الصفحة ${page} من ${totalPages}`} />
       ) : null}
     </View>
   );
@@ -682,19 +668,20 @@ export default function SearchScreen() {
       />
     ) : !loading && !error && !hasSearched ? (
       <View style={{ gap: spacing.lg }}>
-        {recentSearches.length > 0 ? (
+        {suggestions.length === 0 ? <CategoryBrowseGrid
+          categories={browseCategories}
+          onSelect={(category) => {
+            setType('ads');
+            setCategoryId(category.id);
+            setCondition('');
+            void runSearch({ type: 'ads', categoryId: category.id, condition: '' });
+          }}
+        /> : null}
+        {recentSearches.length > 0 && suggestions.length === 0 ? (
           <View style={styles.recentBlock}>
-            <View style={styles.recentHeader}>
-              <Text style={styles.recentTitle}>عمليات البحث الأخيرة</Text>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="مسح سجل البحث"
-                onPress={() => { void clearRecentSearches().then(() => setRecentSearches([])); }}
-                style={({ pressed }) => pressed && styles.pressed}
-              >
-                <Text style={styles.recentClear}>مسح</Text>
-              </Pressable>
-            </View>
+            <SectionHeader title="عمليات البحث الأخيرة" actionLabel="مسح السجل" onAction={() => {
+              void clearRecentSearches().then(() => setRecentSearches([]));
+            }} />
             {recentSearches.map((entry) => {
               const f = entry.filters;
               const parts: string[] = [];
@@ -719,10 +706,9 @@ export default function SearchScreen() {
             })}
           </View>
         ) : null}
-        <EmptyState
-          title="ابدأ البحث في السوق"
-          description="أدخل كلمة أو اختر نوع النتيجة، ثم اضغط «بحث»."
-        />
+        {suggestions.length === 0 && browseCategories.length === 0 && recentSearches.length === 0 ? (
+          <EmptyState title="ابدأ البحث في السوق" description="أدخل كلمة أو اختر نوع النتيجة، ثم اضغط «بحث»." />
+        ) : null}
       </View>
     ) : null;
 
@@ -797,10 +783,7 @@ const createThemeStyles = (colors: ColorPalette) => StyleSheet.create({
     gap: spacing.xs,
     ...elevation.sm,
   },
-  recentHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: spacing.xs },
-  recentTitle: { color: colors.ink, ...typography.bodyStrong },
-  recentClear: { color: colors.brand, ...typography.caption, fontWeight: fontWeights.bold },
-  recentRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingVertical: spacing.sm },
+  recentRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 44, paddingVertical: spacing.sm },
   recentRowText: { flex: 1, color: colors.ink, ...typography.body },
 
   headerBlock: {
@@ -991,106 +974,12 @@ const createThemeStyles = (colors: ColorPalette) => StyleSheet.create({
     fontSize: fontSizes[13],
   },
 
-  resultsMeta: {
-    color: colors.muted,
-    textAlign: 'right',
-    ...typography.caption,
-  },
-
-  resultCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-    padding: spacing.md,
-    borderWidth: 0,
-    borderRadius: radius.card,
-    backgroundColor: colors.surface,
-    ...elevation.md,
-  },
-  resultBody: {
-    flex: 1,
-    minWidth: 0,
-    alignItems: 'flex-start',
-    gap: spacing.xs,
-  },
-  resultImageFrame: {
-    width: 96,
-    height: 96,
-    flexShrink: 0,
-    overflow: 'hidden',
-    borderRadius: radius.md,
-    backgroundColor: colors.brandSoft,
-  },
-  resultImage: {
-    width: '100%',
-    height: '100%',
-  },
-  resultImagePlaceholder: {
-    width: '100%',
-    height: '100%',
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: spacing.xs,
-  },
-  resultImagePlaceholderText: {
-    color: colors.brandOnSoft,
-    fontSize: fontSizes[10],
-    fontWeight: fontWeights.semibold,
-    textAlign: 'center',
-  },
-
-  resultTop: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    width: '100%',
-  },
-  typeBadge: {
-    backgroundColor: colors.brandSoft,
-    borderRadius: radius.sm,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: spacing.xxs,
-  },
-  typeBadgeText: {
-    ...typography.overline,
-    color: colors.brandOnSoft,
-  },
-  verified: {
-    ...typography.overline,
-    color: colors.success ?? colors.brand,
-  },
-  resultTitle: {
-    color: colors.ink,
-    ...typography.bodyStrong,
-    textAlign: 'right',
-    width: '100%',
-  },
   resultDesc: {
     color: colors.muted,
     textAlign: 'right',
     ...typography.caption,
     width: '100%',
   },
-  resultMeta: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    width: '100%',
-    marginTop: spacing.xxs,
-    gap: spacing.xs,
-  },
-  resultPrice: {
-    color: colors.brand,
-    fontWeight: fontWeights.bold,
-    fontSize: fontSizes[18],
-  },
-  resultCity: {
-    color: colors.muted,
-    flexShrink: 1,
-    ...typography.caption,
-  },
-
-  separator: { height: spacing.sm },
-
   loadMoreBtn: {
     marginTop: spacing.md,
     minHeight: 48,
