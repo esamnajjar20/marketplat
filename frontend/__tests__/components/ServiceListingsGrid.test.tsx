@@ -123,6 +123,14 @@ describe('ServiceListingsGrid', () => {
     expect(fetchNextPage).toHaveBeenCalledTimes(1);
   });
 
+  it('normalizes reversed price bounds from the URL', () => {
+    mockSearchParams = new URLSearchParams('minPrice=300&maxPrice=50');
+    renderGrid();
+    const options = vi.mocked(useInfiniteQuery).mock.calls.at(-1)?.[0];
+    expect(JSON.stringify(options?.queryKey)).toContain('"minPrice":50');
+    expect(JSON.stringify(options?.queryKey)).toContain('"maxPrice":300');
+  });
+
   it('builds its infinite query key from the current URL filters', () => {
     mockSearchParams = new URLSearchParams('search=كهربائي&categoryId=cat-5&city=غزة&serviceLocation=REMOTE&minPrice=50&maxPrice=300&sortBy=price&sortOrder=asc');
     mockQueryState({ data: page([], 0) });
