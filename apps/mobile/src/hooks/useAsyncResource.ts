@@ -5,6 +5,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ApiError } from '@/api/client';
 import { logger } from '@/lib/logger';
+import { createKeyedResourceGate } from '@/lib/keyed-resource-gate';
 
 export type AsyncResourceState<T> = {
   data: T | null;
@@ -59,7 +60,7 @@ export function useAsyncResource<T>(
     readCached,
   } = options;
 
-  const [data, setData] = useState<T | null>(initialData);
+  const [data, setDataState] = useState<T | null>(initialData);
   const [loading, setLoading] = useState(!manual);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -74,6 +75,22 @@ export function useAsyncResource<T>(
   mapErrorRef.current = mapError;
   tagRef.current = tag;
   readCachedRef.current = readCached;
+
+  // Per-account separation: data and errors loaded under a previous key (another
+  // account, entity or filter) must not render under the new key while its first
+  // fetch is in flight — the list counterpart usePaginatedList clears items on key
+  // change for the same reason. The key itself is tracked in a ref because reload
+  // is intentionally key-independent (stable identity).
+  const keyRef = useRef(key);
+  keyRef.current = key;
+  const dataGateRef = useRef(createKeyedResourceGate(initialData != null ? key : null));
+  const errorGateRef = useRef(createKeyedResourceGate());
+
+  const setData = useCallback<React.Dispatch<React.SetStateAction<T | null>>>((value) => {
+    // Local mutations (e.g. removing a row) apply to the currently shown list.
+    dataGateRef.current.markFor(keyRef.current);
+    setDataState(value);
+  }, []);
 
   const reload = useCallback(
     async (opts?: { soft?: boolean }) => {
@@ -92,7 +109,8 @@ export function useAsyncResource<T>(
             const cached = await readCachedRef.current();
             if (cached != null && requestId === seq.current && !controller.signal.aborted) {
               shownCached = true;
-              setData(cached);
+              dataGateRef.current.markFor(keyRef.current);
+              setDataState(cached);
               setLoading(false);
             }
           } catch {
@@ -102,7 +120,8 @@ export function useAsyncResource<T>(
         if (requestId !== seq.current || controller.signal.aborted) return;
         const result = await fetcherRef.current(controller.signal);
         if (requestId !== seq.current || controller.signal.aborted) return;
-        setData(result);
+        dataGateRef.current.markFor(keyRef.current);
+        setDataState(result);
         setStale(false);
       } catch (e) {
         if (requestId !== seq.current || controller.signal.aborted || isAbortError(e)) return;
@@ -111,7 +130,9 @@ export function useAsyncResource<T>(
         // A confirmed moderation response overrides any stale local snapshot.
         // Never keep showing cached public content after the API says its owner is blocked.
         if (e instanceof ApiError && e.code === 'PUBLIC_ACCOUNT_BLOCKED') {
-          setData(null);
+          dataGateRef.current.clear();
+          setDataState(null);
+          errorGateRef.current.markFor(keyRef.current);
           setError('هذا الحساب محظور، ولا يمكن عرض محتواه.');
           return;
         }
@@ -120,6 +141,7 @@ export function useAsyncResource<T>(
           setStale(true);
           return;
         }
+        errorGateRef.current.markFor(keyRef.current);
         setError(message);
       } finally {
         if (requestId === seq.current) {
@@ -143,5 +165,13 @@ export function useAsyncResource<T>(
     // key يُعيد التشغيل عند تغيّر الاعتماديات الخارجية
   }, [key, manual, reload]);
 
-  return { data, loading, refreshing, error, stale, reload, setData };
+  return {
+    data: dataGateRef.current.visible(data, key),
+    loading,
+    refreshing,
+    error: errorGateRef.current.visible(error, key),
+    stale: stale && dataGateRef.current.ownerKey() === key,
+    reload,
+    setData,
+  };
 }
