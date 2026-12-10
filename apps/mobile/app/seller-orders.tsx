@@ -1,4 +1,4 @@
-import { View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { BrandRefreshControl } from '@/components/ui/BrandRefreshControl';
 
 import { pushOnce } from '@/lib/navigation';
@@ -8,6 +8,7 @@ import {
   EmptyState,
   ErrorState,
   LoadingState,
+  Notice,
   PageShell,
   PrimaryButton,
   SectionCard,
@@ -82,13 +83,13 @@ export default function SellerOrdersScreen() {
         }
         ListHeaderComponent={
           <>
-            <Text style={{ fontSize: fontSizes[13], color: colors.muted, marginBottom: spacing.lg }}>
+            <Text tone="muted" size={13} style={{ marginBottom: spacing.lg }}>
               الطلبات الواردة للمتجر الذي تملكه.
             </Text>
             {list.error ? (
-              <Text accessibilityRole="alert" style={{ color: colors.danger, marginBottom: spacing.md }}>
-                {list.error}
-              </Text>
+              <View style={{ marginBottom: spacing.md }}>
+                <Notice>{list.error}</Notice>
+              </View>
             ) : null}
           </>
         }
@@ -151,7 +152,7 @@ export default function SellerOrdersScreen() {
                   flexDirection: 'row',
                   justifyContent: 'space-between',
                   alignItems: 'center',
-                  borderTopWidth: 1,
+                  borderTopWidth: StyleSheet.hairlineWidth,
                   borderTopColor: colors.border,
                   paddingTop: spacing.sm,
                 }}
