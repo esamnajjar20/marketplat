@@ -56,6 +56,36 @@ function mockActivityResult(overrides: Partial<ReturnType<typeof useMyActivity>>
   });
 }
 
+describe('Timeline — legacy HTML-escaped rows (live QA: double-escaped titles)', () => {
+  it('renders old escaped titles/descriptions as readable text', async () => {
+    mockActivityResult({
+      data: {
+        items: [
+          makeActivity({
+            id: 'act-esc',
+            title: 'تم نشر إعلان &quot;قهوة &amp; شاي&quot;',
+            description: 'سعر 5 &lt; 10',
+          }),
+        ],
+        meta: { totalPages: 1, page: 1 },
+      },
+    });
+    render(<Timeline />);
+    expect(await screen.findByText('تم نشر إعلان "قهوة & شاي"')).toBeInTheDocument();
+  });
+
+  it('decodes twice-escaped legacy rows too', async () => {
+    mockActivityResult({
+      data: {
+        items: [makeActivity({ id: 'act-esc2', title: 'قهوة &amp;amp; شاي' })],
+        meta: { totalPages: 1, page: 1 },
+      },
+    });
+    render(<Timeline />);
+    expect(await screen.findByText('قهوة & شاي')).toBeInTheDocument();
+  });
+});
+
 describe('Timeline', () => {
   afterEach(() => {
     cleanup();

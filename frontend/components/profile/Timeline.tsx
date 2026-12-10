@@ -24,6 +24,7 @@ import { FilterChipGroup } from '@/components/shared/filters/FilterChipGroup';
 import { useMyActivity } from '@/hooks/queries/useActivity';
 import { ROUTES } from '@/lib/constants';
 import type { ActivityGroup, UserActivity } from '@/types/activity.types';
+import { decodeHtmlEntities } from '@/lib/decodeHtmlEntities';
 
 /** Matches activity.validation.ts's ACTIVITY_GROUPS exactly — same 8
  * tabs (الكل/الإعلانات/المنتجات/الخدمات/المتاجر/الرسائل/الطلبات/الحساب),
@@ -128,7 +129,7 @@ function ActivityRow({ activity }: { activity: GroupedActivity }) {
       </div>
       <div className="min-w-0 flex-1 space-y-0.5">
         <div className="flex items-center justify-between gap-2">
-          <p className="text-sm font-extrabold text-foreground">{activity.title}</p>
+          <p className="text-sm font-extrabold text-foreground">{decodeHtmlEntities(activity.title)}</p>
           {activity.count > 1 ? (
             <Badge variant="secondary" className="shrink-0 font-normal">
               ×{activity.count}
@@ -142,7 +143,7 @@ function ActivityRow({ activity }: { activity: GroupedActivity }) {
           )}
         </div>
         {activity.description && (
-          <p className="text-sm text-muted-foreground truncate">{activity.description}</p>
+          <p className="text-sm text-muted-foreground truncate">{decodeHtmlEntities(activity.description)}</p>
         )}
         <p className="text-xs text-muted-foreground">{<HydrationSafeRelativeTime date={activity.createdAt} />}</p>
       </div>
