@@ -1,7 +1,8 @@
 import { View } from 'react-native';
 import type { Href } from 'expo-router';
 import { AppIcon, type GlyphName } from '@/components/Icons';
-import { ListRow, SectionHeader } from '@/components/ui';
+import { SectionHeader } from '@/components/ui';
+import { SettingsGroup, SettingsRow } from './SettingsGroup';
 import { pushOnce } from '@/lib/navigation';
 import { spacing } from '@/theme/tokens';
 
@@ -20,17 +21,19 @@ const LINKS: LinkItem[] = [
 /** روابط إدارة الحساب. حذف الحساب في الأخير عمدًا. */
 export function AccountLinksSection() {
   return (
-    <View style={{ gap: spacing.md }}>
+    <View style={{ gap: spacing.sm }}>
       <SectionHeader title="الحساب" />
-      {LINKS.map((item) => (
-        <ListRow
-          key={item.label}
-          title={item.label}
-          description={item.description}
-          glyph={<AppIcon name={item.icon} size={20} />}
-          onPress={() => pushOnce(item.href)}
-        />
-      ))}
+      <SettingsGroup>
+        {LINKS.map((item) => (
+          <SettingsRow
+            key={item.label}
+            title={item.label}
+            description={item.description}
+            glyph={<AppIcon name={item.icon} size={20} />}
+            onPress={() => pushOnce(item.href)}
+          />
+        ))}
+      </SettingsGroup>
     </View>
   );
 }

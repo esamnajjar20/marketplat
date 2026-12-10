@@ -1,29 +1,24 @@
 
-import { AppText as Text } from '@/components/ui/AppText';
 import { AppIcon } from '@/components/Icons';
-import { AccessiblePressable as Pressable } from '@/components/AccessiblePressable';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { View } from 'react-native';
 import { router } from 'expo-router';
 import { pushOnce } from '@/lib/navigation';
 import { useAuthActions, useAuthSession, useAuthStatus, useAuthUser } from '@/features/auth/AuthContext';
 
 import { fetchMyProfile, updateNotificationPreferences } from '@/features/account/account.api';
-import { LoadingState, Notice, PageShell, PrimaryButton, SectionCard } from '@/components/ui';
-import { createSettingsStyles } from '@/features/settings/settings.styles';
+import { LoadingState, Notice, PageShell, PrimaryButton, SectionHeader } from '@/components/ui';
+import { SettingsGroup, SettingsRow } from '@/features/settings/SettingsGroup';
 import { ThemeSection } from '@/features/settings/ThemeSection';
 import { NotificationPreferencesSection } from '@/features/settings/NotificationPreferencesSection';
 import { AccountLinksSection } from '@/features/settings/AccountLinksSection';
 import { HelpSection } from '@/features/settings/HelpSection';
 import { DEFAULT_PREFS, getDeviceTimeZone, precheckPreferencesSave, type Preferences } from '@/features/settings/preferences';
-import { sizes, spacing } from '@/theme/tokens';
 import { isAndroidPushEnabled, requestAndRegisterAndroidPush, unregisterAndroidFcmToken } from '@/features/notifications/native-push';
 
 import { useAppTheme } from '@/theme/ThemeProvider';
 
 export default function SettingsScreen() {
   const { colors } = useAppTheme();
-  const styles = useMemo(() => createSettingsStyles(colors), [colors]);
 
   const { user } = useAuthUser();
   const { accessToken, csrfToken } = useAuthSession();
@@ -193,21 +188,17 @@ export default function SettingsScreen() {
         </>
       ) : (
         <>
-          <SectionCard style={styles.cardPad}>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityState={{ expanded: showNotificationSettings }}
+          <SectionHeader title="الإشعارات" />
+          <SettingsGroup>
+            <SettingsRow
+              title="إدارة تفضيلات الإشعارات"
+              description="إعدادات اختيارية؛ افتحها عند الحاجة فقط"
+              glyph={<AppIcon name="notification" size={20} color={colors.brand} />}
+              right={<AppIcon name={showNotificationSettings ? 'chevronUp' : 'chevronDown'} size={18} color={colors.brand} />}
+              expanded={showNotificationSettings}
               onPress={() => setShowNotificationSettings((value) => !value)}
-              style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: sizes.touchTargetLg, gap: spacing.md }}
-            >
-              <AppIcon name={showNotificationSettings ? 'chevronUp' : 'chevronDown'} size={18} color={colors.brand} />
-              <View style={{ flex: 1, gap: spacing.xs }}>
-                <Text tone="ink" strong>إدارة تفضيلات الإشعارات</Text>
-                <Text tone="muted" size={12}>إعدادات اختيارية؛ افتحها عند الحاجة فقط</Text>
-              </View>
-              <AppIcon name="notification" size={20} color={colors.brand} />
-            </Pressable>
-          </SectionCard>
+            />
+          </SettingsGroup>
           {showNotificationSettings ? <>
           <NotificationPreferencesSection
             prefs={prefs}
@@ -233,13 +224,14 @@ export default function SettingsScreen() {
 
           <HelpSection />
 
-          <PrimaryButton
-            label="تسجيل الخروج"
-            variant="danger"
-            busy={isBusy}
-            onPress={() => void handleLogout()}
-          />
-          <Notice tone="muted">الحساب الحالي: {user?.email ?? 'مستخدم مسجل'}</Notice>
+          <SettingsGroup footer={`الحساب الحالي: ${user?.email ?? 'مستخدم مسجل'}`}>
+            <SettingsRow
+              title={isBusy ? 'جارٍ تسجيل الخروج…' : 'تسجيل الخروج'}
+              glyph={<AppIcon name="logout" size={20} color={colors.danger} />}
+              destructive
+              onPress={() => void handleLogout()}
+            />
+          </SettingsGroup>
         </>
       )}
     </PageShell>
