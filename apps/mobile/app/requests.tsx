@@ -21,6 +21,7 @@ import { spacing, typography } from '@/theme/tokens';
 import { formatRelativeTime } from '@/lib/date-format';
 import { formatMoney } from '@/lib/formatters';
 import { formatRequestOffers } from '@/features/requests/requests.format';
+import { openRequestListKey } from '@/features/requests/open-request-list-key';
 import { AppFlashList } from '@/components/ui/AppFlashList';
 import { DOMAIN_STATUS_LABELS } from '@marketplat/contracts';
 
@@ -48,7 +49,7 @@ export default function RequestsScreen() {
   }, [q, city]);
 
   const list = usePaginatedList<MarketplaceRequest>({
-    key: `${qApplied}|${cityApplied}|${type}|${sort}`,
+    key: openRequestListKey(qApplied, cityApplied, type, sort),
     pageSize: 20,
     fetchPage: async (page, signal) => {
       const result = await fetchOpenRequests({
@@ -117,11 +118,11 @@ export default function RequestsScreen() {
         }
         renderItem={({ item }) => (
           <SectionCard onPress={() => pushOnce(`/requests/${encodeURIComponent(item.id)}`)}>
-            <Text style={{ textAlign: 'right', ...typography.bodyStrong, color: colors.ink }}>
+            <Text tone="ink" size={16} strong>
               {item.title}
             </Text>
             <Text style={{ textAlign: 'right', ...typography.caption, color: colors.muted }}>
-              {[typeLabel[item.type] || item.type, item.city].filter(Boolean).join(' · ')}
+              {[typeLabel[item.type] || 'طلب', item.city].filter(Boolean).join(' · ')}
             </Text>
             {typeof item._count?.offers === 'number' ? (
               <Text style={{ textAlign: 'right', ...typography.caption, color: colors.brand }}>
@@ -129,7 +130,7 @@ export default function RequestsScreen() {
               </Text>
             ) : null}
             {item.budgetMin != null || item.budgetMax != null ? (
-              <Text style={{ textAlign: 'right', ...typography.caption, color: colors.ink }}>
+              <Text tone="ink" size={14} strong>
                 الميزانية: {item.budgetMin != null ? formatMoney(item.budgetMin) : '—'} – {item.budgetMax != null ? formatMoney(item.budgetMax) : '—'}
               </Text>
             ) : null}
