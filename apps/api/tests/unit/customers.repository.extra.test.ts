@@ -72,7 +72,7 @@ describe('list', () => {
   it('orders by recent purchase then name and applies skip/take', async () => {
     await repo.list('s1', { page: 3, limit: 10 });
     const args = prismaMock.customer.findMany.mock.calls[0][0];
-    expect(args.orderBy).toEqual([{ lastPurchaseAt: 'desc' }, { name: 'asc' }]);
+    expect(args.orderBy).toEqual([{ lastPurchaseAt: 'desc' }, { name: 'asc' }, { id: 'asc' }]);
     expect(args.skip).toBe(20);
     expect(args.take).toBe(10);
   });

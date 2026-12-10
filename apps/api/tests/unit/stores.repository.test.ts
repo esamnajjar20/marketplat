@@ -238,7 +238,7 @@ describe('storesRepository', () => {
       expect(prisma.storeDetails.findMany).toHaveBeenCalledWith({
         where: { status: 'ACTIVE', sellerProfile: { suspended: false, user: { isActive: true } } },
         select: storeDirectorySelect,
-        orderBy: [{ plan: 'desc' }, { createdAt: 'desc' }],
+        orderBy: [{ plan: 'desc' }, { createdAt: 'desc' }, { id: 'desc' }],
         skip: 0,
         take: 20,
       });
@@ -343,7 +343,7 @@ describe('storesRepository', () => {
 
       expect(prisma.storeDetails.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
-          orderBy: [{ plan: 'desc' }, { name: 'asc' }],
+          orderBy: [{ plan: 'desc' }, { name: 'asc' }, { id: 'desc' }],
         })
       );
     });

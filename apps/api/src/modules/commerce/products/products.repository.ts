@@ -5,6 +5,7 @@ import { analyzeSearchQuery } from '../../../shared/search/searchQueryIntelligen
 import { GetProductsQuery } from './products.validation';
 import { MAX_IMAGES_PER_ENTITY } from '../../../config/limits';
 import { BadRequestError } from '../../../shared/errors/BadRequestError';
+import { NotFoundError } from '../../../shared/errors/NotFoundError';
 
 export type StockSummary = {
   totalProducts: number;
@@ -268,15 +269,19 @@ export const productsRepository = {
         Prisma.sql`SELECT "id", "storeId", "stockQuantity", "status" FROM "products" WHERE "id" = ${id} FOR UPDATE`
       );
       const current = lockedRows[0];
+      // NotFoundError, not a plain Error: the service layer's own findById
+      // returns soft-deleted rows, so PATCH /products/:id (or /:id/stock) on
+      // an already-DELETED product deterministically reaches this line, and a
+      // plain Error surfaces as a 500 instead of the correct 404.
       if (!current || current.storeId !== storeId || current.status === 'DELETED')
-        throw new Error('PRODUCT_NOT_FOUND');
+        throw new NotFoundError('Product not found', 'PRODUCT_NOT_FOUND');
 
       // Revalidate cross-field pricing constraints against the row locked in
       // this transaction. Service-layer validation alone is vulnerable to
       // concurrent partial updates (e.g. price and discountPrice changed by
       // separate requests that each validated against the same old snapshot).
       const currentProduct = await tx.product.findUnique({ where: { id, storeId } });
-      if (!currentProduct) throw new Error('PRODUCT_NOT_FOUND');
+      if (!currentProduct) throw new NotFoundError('Product not found', 'PRODUCT_NOT_FOUND');
       const finalPrice = data.price ?? Number(currentProduct.price);
       const finalDiscountPrice =
         data.discountPrice === undefined

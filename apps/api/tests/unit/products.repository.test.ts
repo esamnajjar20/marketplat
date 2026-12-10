@@ -4,6 +4,7 @@ import {
   productPublicDetailWithRelations,
 } from '../../src/modules/commerce/products/products.repository';
 import { prisma } from '../../src/config/prisma';
+import { NotFoundError } from '../../src/shared/errors/NotFoundError';
 
 jest.mock('../../src/config/prisma', () => ({
   prisma: {
@@ -14,6 +15,7 @@ jest.mock('../../src/config/prisma', () => ({
       count: jest.fn(),
     },
     $queryRaw: jest.fn().mockResolvedValue([]),
+    $transaction: jest.fn(),
   },
 }));
 
@@ -363,6 +365,58 @@ describe('productsRepository', () => {
       const result = await productsRepository.findManyByStoreId(storeId, {});
 
       expect(result).toEqual({ products: [{ id: 'product-1' }], total: 1 });
+    });
+  });
+
+  // Regression: updateWithStockMovement used to throw
+  // `new Error('PRODUCT_NOT_FOUND')`. The service layer's own findById
+  // returns soft-deleted rows, so PATCH /products/:id or /:id/stock on an
+  // already-DELETED product deterministically reached that line, and the
+  // plain Error surfaced to the client as a 500 (error.middleware has no
+  // mapping for it) instead of the 404 PRODUCT_NOT_FOUND every other
+  // missing-product path returns.
+  describe('updateWithStockMovement — missing/deleted product error shape', () => {
+    const buildTx = (
+      lockedRow: { id: string; storeId: string; stockQuantity: number | null; status: string } | null
+    ) => ({
+      $queryRaw: jest.fn().mockResolvedValue(lockedRow ? [lockedRow] : []),
+      product: { findUnique: jest.fn(), update: jest.fn() },
+      stockMovement: { create: jest.fn() },
+    });
+
+    it('throws NotFoundError (404), not a plain 500 Error, when the product is soft-deleted', async () => {
+      const tx = buildTx({ id: 'product-1', storeId, stockQuantity: 5, status: 'DELETED' });
+      (prisma.$transaction as jest.Mock).mockImplementation((cb: any) => cb(tx));
+
+      await expect(
+        productsRepository.updateWithStockMovement('product-1', storeId, 'user-1', {
+          stockQuantity: 9,
+        })
+      ).rejects.toBeInstanceOf(NotFoundError);
+      expect(tx.product.update).not.toHaveBeenCalled();
+    });
+
+    it('throws NotFoundError when the locked row belongs to another store', async () => {
+      const tx = buildTx({ id: 'product-1', storeId: 'store-2', stockQuantity: 5, status: 'ACTIVE' });
+      (prisma.$transaction as jest.Mock).mockImplementation((cb: any) => cb(tx));
+
+      await expect(
+        productsRepository.updateWithStockMovement('product-1', storeId, 'user-1', {
+          stockQuantity: 9,
+        })
+      ).rejects.toBeInstanceOf(NotFoundError);
+      expect(tx.product.update).not.toHaveBeenCalled();
+    });
+
+    it('throws NotFoundError when the row does not exist at all', async () => {
+      const tx = buildTx(null);
+      (prisma.$transaction as jest.Mock).mockImplementation((cb: any) => cb(tx));
+
+      await expect(
+        productsRepository.updateWithStockMovement('missing', storeId, 'user-1', {
+          stockQuantity: 9,
+        })
+      ).rejects.toBeInstanceOf(NotFoundError);
     });
   });
 });

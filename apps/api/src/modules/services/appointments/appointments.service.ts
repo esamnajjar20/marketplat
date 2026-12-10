@@ -1,4 +1,5 @@
 import { Appointment } from '@prisma/client';
+import { prisma } from '../../../config/prisma';
 import { appointmentsRepository, AppointmentWithRequest } from './appointments.repository';
 import { CreateAppointmentInput, GetAppointmentsQuery } from './appointments.validation';
 import { ConflictError } from '../../../shared/errors/ConflictError';
@@ -382,6 +383,23 @@ export const appointmentsService = {
     const owner = await sellersRepository.findById(provider.sellerProfileId);
     if (owner?.suspended) {
       throw new NotFoundError('Service provider not found', 'SERVICE_PROVIDER_NOT_FOUND');
+    }
+    // (batch-2 audit): the suspended check above was
+    // copied here, but its isActive twin was not — every other public
+    // read path for a provider (getPublicServiceProvider,
+    // getServiceListingById, findNearby, createRequest's
+    // PUBLIC_ACCOUNT_BLOCKED guard) also gates on the owner user's
+    // isActive bit. Without it, an admin-deactivated seller's provider
+    // kept exposing their full working-hours/booked-slot schedule here
+    // while their profile page and listings already answered blocked.
+    if (owner) {
+      const ownerUser = await prisma.user.findUnique({
+        where: { id: owner.userId },
+        select: { isActive: true },
+      });
+      if (!ownerUser?.isActive) {
+        throw new NotFoundError('Service provider not found', 'SERVICE_PROVIDER_NOT_FOUND');
+      }
     }
 
     // (audit H2): working hours are market-local wall-clock

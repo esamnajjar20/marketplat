@@ -117,7 +117,14 @@ test('composer forms delegate static field validation to contracts package', asy
     read('frontend/components/services/ServiceListingForm.tsx'),
     read('packages/contracts/src/validation/forms.ts'),
   ]);
-  assert.match(ad, /adComposerFieldsSchema\.safeParse/);
+  // AdForm lazy-loads the contracts chunk (dynamic import, ~93 KB zod kept out of
+  // first load) and calls schemaRef.current.safeParse once it lands, so the literal
+  // `adComposerFieldsSchema.safeParse` token never appears in the source. Assert the
+  // delegation itself: a dynamic import of the contracts package that resolves
+  // `adComposerFieldsSchema` from it, with no local redefinition of the schema.
+  assert.match(ad, /import\('@marketplat\/contracts'\)/);
+  assert.match(ad, /\.adComposerFieldsSchema\b/);
+  assert.doesNotMatch(ad, /(?:const|let|var)\s+adComposerFieldsSchema\s*=/);
   assert.match(product, /productComposerFieldsSchema\.safeParse/);
   assert.match(service, /serviceListingComposerFieldsSchema\.safeParse/);
   for (const schema of ['adComposerFieldsSchema', 'productComposerFieldsSchema', 'serviceListingComposerFieldsSchema']) {
