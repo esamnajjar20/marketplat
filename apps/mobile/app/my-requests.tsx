@@ -22,6 +22,15 @@ function offersLabel(n: number): string {
   if (n === 2) return 'عرضان';
   return n <= 10 ? `${n} عروض` : `${n} عرضًا`;
 }
+
+// لون الحالة دلالي: المقبول نجاح، الملغى خطر، المنتهي خافت، والمفتوح بلون العلامة.
+function requestStatusTone(status: string | null | undefined): 'brand' | 'success' | 'danger' | 'muted' {
+  if (status === 'ACCEPTED') return 'success';
+  if (status === 'CANCELLED') return 'danger';
+  if (status === 'EXPIRED') return 'muted';
+  if (status === 'OPEN' || !status) return 'brand';
+  return 'muted';
+}
 export default function MyRequestsScreen() {
 
   const { user } = useAuthUser();
@@ -64,7 +73,7 @@ export default function MyRequestsScreen() {
             <Pressable accessibilityRole="button" onPress={() => pushOnce({ pathname: '/requests/[id]', params: { id: item.id } })}>
               <SectionCard>
                 <Text tone="ink" strong size={17}>{item.title}</Text>
-                <Text tone="brand" strong>الحالة: {domainLabel('request', item.status || 'OPEN', 'قيد المعالجة')}</Text>
+                <Text tone={requestStatusTone(item.status || 'OPEN')} strong>الحالة: {domainLabel('request', item.status || 'OPEN', 'قيد المعالجة')}</Text>
                 <Text tone="muted">{offersLabel(item._count?.offers ?? item.offers?.length ?? 0)} · {item.city || 'مدينة غير محددة'}</Text>
                 {item.budgetMin != null || item.budgetMax != null ? <Text tone="muted">الميزانية: {item.budgetMin == null ? '—' : formatMoney(item.budgetMin)} – {item.budgetMax == null ? '—' : formatMoney(item.budgetMax)}</Text> : null}
                 {item.createdAt ? <Text tone="muted" size={12}>{formatRelativeTime(item.createdAt)}</Text> : null}
