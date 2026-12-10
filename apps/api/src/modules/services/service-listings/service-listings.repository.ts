@@ -268,8 +268,15 @@ export const serviceListingsRepository = {
     let ftsIds: string[] | undefined;
     if (search?.trim()) {
       const { tsQueryString } = analyzeSearchQuery(search.trim());
-      const effectiveTs = tsQueryString ?? search.trim();
-      const idRows = await prisma.$queryRaw<{ id: string }[]>`
+      // PERF-DB-FIX (X4): no `?? search.trim()` fallback. A null
+      // tsQueryString (e.g. a stop-words-only query) means "no full-text
+      // filter at all" — the contract documented in
+      // searchQueryIntelligence.ts and honored by search.repository.ts.
+      // Feeding the raw input to to_tsquery instead 500s the endpoint on
+      // any multi-token query (spaces are invalid tsquery syntax) and on
+      // any input containing tsquery metacharacters.
+      if (tsQueryString) {
+        const idRows = await prisma.$queryRaw<{ id: string }[]>`
         SELECT sl."id"
         FROM "service_listings" sl
         INNER JOIN "service_provider_details" p ON sl."providerId" = p."id"
@@ -281,11 +288,12 @@ export const serviceListingsRepository = {
           AND (
             setweight(to_tsvector('simple', arabic_normalize(coalesce(sl."title", ''))), 'A') ||
             setweight(to_tsvector('simple', arabic_normalize(coalesce(sl."description", ''))), 'B')
-          ) @@ to_tsquery('simple', arabic_normalize(${effectiveTs}))
+          ) @@ to_tsquery('simple', arabic_normalize(${tsQueryString}))
       `;
-      ftsIds = idRows.map(r => r.id);
-      if (ftsIds.length === 0) {
-        return { listings: [], total: 0 };
+        ftsIds = idRows.map(r => r.id);
+        if (ftsIds.length === 0) {
+          return { listings: [], total: 0 };
+        }
       }
     }
 
@@ -323,7 +331,10 @@ export const serviceListingsRepository = {
       // ads.repository.ts's city filter, via a relation filter instead
       // of a direct column.
       ...(city && {
-        provider: { serviceAreaCities: { has: city }, sellerProfile: { suspended: false, user: { isActive: true } } },
+        provider: {
+          serviceAreaCities: { has: city },
+          sellerProfile: { suspended: false, user: { isActive: true } },
+        },
       }),
       ...((minPrice !== undefined || maxPrice !== undefined) && {
         price: {

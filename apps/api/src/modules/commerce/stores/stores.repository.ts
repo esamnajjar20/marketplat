@@ -214,7 +214,11 @@ export const storesRepository = {
   // pending or seller-suspended store as a public target.
   findActiveByIdWithSeller: (id: string): Promise<StoreWithSeller | null> =>
     prisma.storeDetails.findFirst({
-      where: { id, status: 'ACTIVE', sellerProfile: { suspended: false, user: { isActive: true } } },
+      where: {
+        id,
+        status: 'ACTIVE',
+        sellerProfile: { suspended: false, user: { isActive: true } },
+      },
       include: storeWithSeller,
     }),
 
@@ -333,8 +337,15 @@ export const storesRepository = {
     let ftsIds: string[] | undefined;
     if (search?.trim()) {
       const { tsQueryString } = analyzeSearchQuery(search.trim());
-      const effectiveTs = tsQueryString ?? search.trim();
-      const idRows = await prisma.$queryRaw<{ id: string }[]>`
+      // PERF-DB-FIX (X4): no `?? search.trim()` fallback. A null
+      // tsQueryString (e.g. a stop-words-only query) means "no full-text
+      // filter at all" — the contract documented in
+      // searchQueryIntelligence.ts and honored by search.repository.ts.
+      // Feeding the raw input to to_tsquery instead 500s the endpoint on
+      // any multi-token query (spaces are invalid tsquery syntax) and on
+      // any input containing tsquery metacharacters.
+      if (tsQueryString) {
+        const idRows = await prisma.$queryRaw<{ id: string }[]>`
         SELECT s."id"
         FROM "store_details" s
         INNER JOIN "seller_profiles" sp ON s."sellerProfileId" = sp."id"
@@ -345,11 +356,12 @@ export const storesRepository = {
           AND (
             setweight(to_tsvector('simple', arabic_normalize(coalesce(s."name", ''))), 'A') ||
             setweight(to_tsvector('simple', arabic_normalize(coalesce(s."description", ''))), 'B')
-          ) @@ to_tsquery('simple', arabic_normalize(${effectiveTs}))
+          ) @@ to_tsquery('simple', arabic_normalize(${tsQueryString}))
       `;
-      ftsIds = idRows.map(r => r.id);
-      if (ftsIds.length === 0) {
-        return { stores: [], total: 0 };
+        ftsIds = idRows.map(r => r.id);
+        if (ftsIds.length === 0) {
+          return { stores: [], total: 0 };
+        }
       }
     }
 
