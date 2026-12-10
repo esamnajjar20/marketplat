@@ -10,8 +10,23 @@ import { formatDateTimeMedium, formatMoney } from '@/lib/formatters';
 import { DOMAIN_STATUS_LABELS } from '@marketplat/contracts/labels';
 import type { MarketplaceOrderStatus } from '@/api/marketplaceOrders.api';
 import { ClipboardList, RefreshCw, ShoppingBag, Store } from 'lucide-react';
+import { Badge } from '@/components/shared/ui/Badge';
 
 const statusLabels: Record<MarketplaceOrderStatus, string> = DOMAIN_STATUS_LABELS.order;
+
+// Semantic status color — same idea as lib/adStatus.ts's
+// AD_STATUS_VARIANT (single mapping instead of every surface picking its
+// own), kept local because this page is currently the only order-list
+// surface. PENDING/PROCESSING read as attention states, CONFIRMED/
+// SHIPPED as in-progress, DELIVERED as done, CANCELLED as destructive.
+const STATUS_BADGE_VARIANT: Record<MarketplaceOrderStatus, 'soft-warning' | 'soft-success' | 'destructive' | 'secondary'> = {
+  PENDING: 'soft-warning',
+  CONFIRMED: 'secondary',
+  PROCESSING: 'soft-warning',
+  SHIPPED: 'secondary',
+  DELIVERED: 'soft-success',
+  CANCELLED: 'destructive',
+};
 const money = (value: number | string, currency: string) => formatMoney(value, currency);
 
 export function MarketplaceOrdersPage() {
@@ -46,7 +61,7 @@ export function MarketplaceOrdersPage() {
       {isLoading ? <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{Array.from({ length: 6 }).map((_, i) => <div key={i} className="h-36 loading-pulse rounded-2xl border bg-muted/40" />)}</div>
         : isError ? <EmptyState tone="warning" icon={<RefreshCw />} title="تعذر تحميل الطلبات" description="تحقق من الاتصال ثم أعد المحاولة." action={<Button variant="outline" onClick={() => void refetch()}>إعادة المحاولة</Button>} />
           : items.length ? <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{items.map((order) => <IntentPrefetchLink key={order.id} href={`/orders/${encodeURIComponent(order.id)}`} prefetch={false} className="block rounded-2xl border bg-card p-4 shadow-sm transition hover:border-primary/50 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-            <div className="flex items-start justify-between gap-2"><div className="min-w-0"><p className="truncate font-bold">{kind === 'seller' ? order.buyer?.name ?? 'مشتري' : order.store?.name ?? 'المتجر'}</p><p className="mt-1 text-xs text-muted-foreground">طلب #{order.id.slice(-8)}</p></div><span className="shrink-0 rounded-full bg-muted px-2.5 py-1 text-xs font-semibold">{statusLabels[order.status]}</span></div>
+            <div className="flex items-start justify-between gap-2"><div className="min-w-0"><p className="truncate font-bold">{kind === 'seller' ? order.buyer?.name ?? 'مشتري' : order.store?.name ?? 'المتجر'}</p><p className="mt-1 text-xs text-muted-foreground">طلب #{order.id.slice(-8)}</p></div><Badge variant={STATUS_BADGE_VARIANT[order.status] ?? 'secondary'} className="shrink-0 text-xs font-semibold">{statusLabels[order.status]}</Badge></div>
             <div className="mt-4 flex items-end justify-between gap-3"><div><p className="text-xs text-muted-foreground">{order.items.length} منتجات · {formatDateTimeMedium(order.createdAt)}</p><p className="mt-1 text-lg font-extrabold tabular-nums">{money(order.total, order.currency)}</p></div><span className="text-sm font-semibold text-primary">التفاصيل ←</span></div>
           </IntentPrefetchLink>)}</div>
             : <EmptyState icon={<ClipboardList />} title={kind === 'seller' ? 'لا توجد طلبات واردة' : 'لم تسجل طلبات شراء بعد'} description={kind === 'seller' ? 'ستظهر طلبات العملاء لمتجرك هنا.' : 'ستظهر طلبات المنتجات التي تشتريها من المتاجر هنا.'} />}
