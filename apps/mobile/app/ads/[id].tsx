@@ -42,7 +42,7 @@ function formatDate(value?: string): string | null {
 
 function Fact({ icon, text, colors }: { icon: GlyphName; text: string; colors: ColorPalette }) {
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: colors.surfaceSecondary, borderRadius: radius.pill, paddingHorizontal: spacing.md, paddingVertical: 7 }}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: colors.surfaceSecondary, borderRadius: radius.pill, paddingHorizontal: spacing.md, paddingVertical: spacing.sm }}>
       <AppIcon name={icon} size={14} color={colors.muted} />
       <Text style={{ color: colors.inkSecondary, fontSize: fontSizes[12], fontWeight: fontWeights.medium }}>{text}</Text>
     </View>
@@ -408,23 +408,19 @@ const createThemeStyles = (colors: ColorPalette) => StyleSheet.create({  pad: { 
   similarPrice: { color: colors.brand, ...typography.caption, fontWeight: fontWeights.bold },
   sellerAvatar: { width: 52, height: 52, borderRadius: 26, backgroundColor: colors.brandSoft, alignItems: 'center', justifyContent: 'center' },
   sellerInfo: { flex: 1, gap: spacing.xxs },
-  price: { color: colors.brandDark, fontSize: fontSizes[30], fontWeight: '800', textAlign: 'right', letterSpacing: -0.3 },
+  price: { color: colors.brandDark, ...typography.display, textAlign: 'right' },
   title: {
     color: colors.ink,
-    fontSize: fontSizes[20],
-    lineHeight: 28,
-    fontWeight: fontWeights.bold,
+    ...typography.title,
     textAlign: 'right',
   },
   meta: { color: colors.muted, ...typography.caption, textAlign: 'right' },
-  date: { color: colors.muted, ...typography.caption, textAlign: 'right' },
   sectionTitle: { color: colors.ink, ...typography.subtitle, textAlign: 'right' },
   description: {
     color: colors.ink,
     ...typography.body,
-    lineHeight: 24,
     textAlign: 'right',
   },
   sellerName: { color: colors.ink, ...typography.bodyStrong, textAlign: 'right' },
-  sellerNote: { color: colors.muted, ...typography.caption, textAlign: 'right', lineHeight: 19 },
+  sellerNote: { color: colors.muted, ...typography.caption, textAlign: 'right' },
 });
