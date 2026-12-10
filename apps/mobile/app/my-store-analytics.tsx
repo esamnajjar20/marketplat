@@ -1,11 +1,11 @@
-import { useCallback, useState } from 'react';
+import { useCallback } from 'react';
 import { View } from 'react-native';
 import { BrandRefreshControl } from '@/components/ui/BrandRefreshControl';
 
 import { pushOnce } from '@/lib/navigation';
 import { AppImage } from '@/components/AppImage';
 import { AppText as Text } from '@/components/ui/AppText';
-import { EmptyState, ErrorState, LoadingState, PageShell, SectionCard, SectionHeader } from '@/components/ui';
+import { EmptyState, ErrorState, LoadingState, Notice, PageShell, SectionCard, SectionHeader } from '@/components/ui';
 import { useAppTheme } from '@/theme/ThemeProvider';
 import { AppIcon, type GlyphName } from '@/components/Icons';
 import { fontSizes, radius, spacing, fontWeights } from '@/theme/tokens';
@@ -14,6 +14,9 @@ import { useAuthActions, useAuthStatus, useAuthUser } from '@/features/auth/Auth
 import { fetchMyStoreAnalytics, type StoreAnalytics } from '@/features/commerce/commerce.api';
 import { ApiError } from '@/api/client';
 import { useAsyncResource } from '@/hooks/useAsyncResource';
+import { getStoreAnalyticsScreenState } from '@/features/commerce/store-analytics-screen-state';
+
+type StoreAnalyticsResult = { kind: 'analytics'; analytics: StoreAnalytics } | { kind: 'no-store' };
 
 const fmt = (n: number | string) => typeof n === 'number' ? formatNumber(n || 0) : n;
 
@@ -22,37 +25,36 @@ export default function MyStoreAnalyticsScreen() {
   const { user } = useAuthUser();
   const { isRestoring } = useAuthStatus();
   const { getAccessToken } = useAuthActions();
-  // الخادم يرجع 400 فقط عند غياب ملف البائع أو المتجر، فيُعرض دعوة إنشاء بدل إعادة محاولة لا تنجح أبدًا.
-  const [noStore, setNoStore] = useState(false);
   // دورة الجلب الموحّدة؛ التحديث بالسحب «ناعم» فيُبقي البيانات ظاهرة.
-  const resource = useAsyncResource<StoreAnalytics>(
+  const resource = useAsyncResource<StoreAnalyticsResult>(
     async (signal) => {
       const token = getAccessToken();
       if (!token) throw new Error('انتهت الجلسة أو لم تكتمل استعادتها. سجّل الدخول مجددًا.');
       try {
         const analytics = await fetchMyStoreAnalytics(token, signal);
-        setNoStore(false);
-        return analytics;
+        return { kind: 'analytics', analytics };
       } catch (e) {
-        if (e instanceof ApiError && e.status === 400) setNoStore(true);
+        if (e instanceof ApiError && e.status === 400) return { kind: 'no-store' };
         throw e;
       }
     },
     {
       key: user?.id ?? '',
-      manual: isRestoring,
+      manual: isRestoring || !user,
       tag: 'my-store-analytics',
       mapError: (e) => (e instanceof Error && e.message ? e.message : 'تعذر تحميل الإحصاءات.'),
     },
   );
-  const { data, loading, refreshing, error, reload } = resource;
+  const { data: result, loading, refreshing, error, reload } = resource;
+  const data = result?.kind === 'analytics' ? result.analytics : null;
+  const screenState = getStoreAnalyticsScreenState({ restoring: isRestoring, signedIn: Boolean(user), loading, hasData: Boolean(result), error: Boolean(error) });
   const retry = useCallback(() => { void reload(); }, [reload]);
   const pullReload = useCallback(() => { void reload({ soft: true }); }, [reload]);
 
   let body;
-  if (isRestoring || loading) {
+  if (screenState === 'loading') {
     body = <LoadingState message={isRestoring ? 'جارٍ استعادة الجلسة…' : 'جاري تحميل الإحصاءات…'} />;
-  } else if (!user) {
+  } else if (screenState === 'sign-in') {
     body = (
       <EmptyState
         title="إحصاءات المتجر"
@@ -61,7 +63,7 @@ export default function MyStoreAnalyticsScreen() {
         onAction={() => pushOnce('/login')}
       />
     );
-  } else if (error && noStore) {
+  } else if (result?.kind === 'no-store' && !error) {
     body = (
       <EmptyState
         title="إحصاءات المتجر"
@@ -71,8 +73,8 @@ export default function MyStoreAnalyticsScreen() {
         icon="store"
       />
     );
-  } else if (error) {
-    body = <ErrorState description={error} onAction={retry} />;
+  } else if (screenState === 'error' || (error && !data)) {
+    body = <ErrorState description={error ?? undefined} onAction={retry} />;
   } else if (data) {
     const metrics: { label: string; value: number | string; icon: GlyphName }[] = [
       { label: 'الزيارات', value: data.views, icon: 'chart' },
@@ -86,6 +88,7 @@ export default function MyStoreAnalyticsScreen() {
     ];
     body = (
       <>
+        {error ? <Notice tone="warning">تعذّر تحديث الإحصاءات. الأرقام المعروضة من آخر تحميل ناجح.</Notice> : null}
         <Text style={{ fontSize: fontSizes[13], color: colors.muted, textAlign: 'right', lineHeight: 21 }}>
           ملخص أداء متجرك بناءً على البيانات المتاحة حاليًا. طلبات الشراء معروضة منفصلة، وقيمتها ليست مبالغ محصّلة ولا تُدمج مع سجل المبيعات اليدوية.
         </Text>
@@ -97,7 +100,7 @@ export default function MyStoreAnalyticsScreen() {
             >
               <View style={{ width: 36, height: 36, borderRadius: radius.pill, backgroundColor: colors.brandSoft, alignItems: 'center', justifyContent: 'center' }}><AppIcon name={item.icon} size={18} color={colors.brandOnSoft} /></View>
               <Text style={{ fontSize: fontSizes[24], fontWeight: fontWeights.bold, color: colors.ink }}>{fmt(item.value)}</Text>
-              <Text tone="muted" size={12}>{item.label}</Text>
+              <Text tone="muted" size={13}>{item.label}</Text>
             </SectionCard>
           ))}
         </View>
@@ -114,7 +117,7 @@ export default function MyStoreAnalyticsScreen() {
             ] as const).map(([label, value]) => (
               <View key={label} style={{ width: '31%', flexGrow: 1, padding: spacing.sm, backgroundColor: colors.surface, borderRadius: radius.md }}>
                 <Text style={{ color: colors.ink, fontSize: fontSizes[18], fontWeight: fontWeights.bold }}>{fmt(value)}</Text>
-                <Text tone="muted" size={11}>{label}</Text>
+                <Text tone="muted" size={12}>{label}</Text>
               </View>
             ))}
           </View>
@@ -162,12 +165,12 @@ export default function MyStoreAnalyticsScreen() {
   return (
     <PageShell
       title="إحصاءات المتجر"
-      refreshControl={
+      refreshControl={user && !isRestoring ? (
         <BrandRefreshControl
           refreshing={refreshing}
           onRefresh={pullReload}
         />
-      }
+      ) : undefined}
     >
       {body}
     </PageShell>
