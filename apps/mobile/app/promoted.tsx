@@ -7,6 +7,7 @@ import { View } from 'react-native';
 import { BrandRefreshControl } from '@/components/ui/BrandRefreshControl';
 import { ListEmpty, ListStaleError, PaginatedFooter, PageShell, SectionCard } from '@/components/ui';
 import { AppImage } from '@/components/AppImage';
+import { AppIcon } from '@/components/Icons';
 
 import { pushOnce } from '@/lib/navigation';
 import { fetchProducts, type ProductSummary } from '@/features/commerce/commerce.api';
@@ -70,7 +71,7 @@ export default function PromotedScreen() {
                   <AppImage variant="list" uri={item.images[0]} style={{ width: 92, height: 92, borderRadius: radius.button, backgroundColor: colors.border }} resizeMode="cover" />
                 ) : (
                   <View style={{ width: 92, height: 92, borderRadius: radius.button, backgroundColor: colors.brandSoft, alignItems: 'center', justifyContent: 'center' }}>
-                    <Text style={{ color: colors.brandOnSoft, fontSize: fontSizes[28] }}>◇</Text>
+                    <AppIcon name="product" size={26} color={colors.brandOnSoft} />
                   </View>
                 )}
                 <View style={{ flex: 1, alignItems: 'flex-start', gap: spacing.sm, paddingVertical: spacing.xs }}>
@@ -79,7 +80,7 @@ export default function PromotedScreen() {
                   <Text style={{ color: colors.brand, fontWeight: fontWeights.bold }}>{price(item)}</Text>
                   {getProductPricing(item).hasDiscount ? <Text style={{ color: colors.muted, fontSize: fontSizes[12], textDecorationLine: 'line-through' }}>{formatMoney(Number(getProductPricing(item).originalPrice))}</Text> : null}
                   {getProductPricing(item).discountPercentage != null ? <Text style={{ color: colors.brand, fontSize: fontSizes[12], fontWeight: fontWeights.bold }}>خصم {getProductPricing(item).discountPercentage}%</Text> : null}
-                  <Text style={{ color: colors.muted, fontSize: fontSizes[12] }}>{item.availability === 'OUT_OF_STOCK' ? 'غير متوفر' : item.availability === 'LIMITED' ? 'كمية محدودة' : 'عرض ترويجي'}</Text>
+                  <Text style={{ color: item.availability === 'OUT_OF_STOCK' ? colors.danger : item.availability === 'LIMITED' ? colors.accent : colors.muted, fontSize: fontSizes[12] }}>{item.availability === 'OUT_OF_STOCK' ? 'غير متوفر' : item.availability === 'LIMITED' ? 'كمية محدودة' : 'عرض ترويجي'}</Text>
                 </View>
               </View>
             </SectionCard>
