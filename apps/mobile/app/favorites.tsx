@@ -7,94 +7,124 @@ import { formatMoney } from '@/lib/formatters';
 import { AppText as Text } from '@/components/ui/AppText';
 import { AccessiblePressable as Pressable } from '@/components/AccessiblePressable';
 import { useCallback, useMemo, useRef, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, View, useWindowDimensions } from 'react-native';
 import { AppFlashList } from '@/components/ui/AppFlashList';
 import { BrandRefreshControl } from '@/components/ui/BrandRefreshControl';
 import { ListGapMd } from '@/components/ui/ListSeparator';
+import { SavedCard } from '@/components/favorites/SavedCard';
+import {
+  FAVORITE_TABS,
+  favoriteDiscovery,
+  favoriteGridColumns,
+  favoriteItemKey as itemKey,
+  favoriteItemTab,
+  isAdRecord,
+  type FavoriteListItem,
+  type FavoriteTab,
+} from '@/components/favorites/favorite-view';
 import { pickRemoteImageUri } from '@/lib/list-image';
 import { useFocusEffect } from 'expo-router';
 import { pushOnce } from '@/lib/navigation';
 import { useNetInfo } from '@react-native-community/netinfo';
 import { ApiError } from '@/api/client';
-import { useAuthActions, useAuthSession, useAuthUser } from '@/features/auth/AuthContext';
+import {
+  useAuthActions,
+  useAuthSession,
+  useAuthStatus,
+  useAuthUser,
+} from '@/features/auth/AuthContext';
 import {
   fetchFavoriteAdsPage,
   fetchFavoriteEntityPage,
   setFavoriteAdState,
   setFavoriteEntityState,
   type FavoriteEntityRecord,
-  type FavoriteEntityType,
   type FavoriteRecord,
 } from '@/features/ads/favorites.api';
-import { enqueueFavoriteState, listPendingFavoriteStates, readFavoriteAdIds, writeFavoriteAdIds } from '@/features/ads/favorites.store';
-import { AppHeader, EmptyState, ErrorState, LoadingState, SkeletonList } from '@/components/ui';
+import {
+  enqueueFavoriteState,
+  listPendingFavoriteStates,
+  readFavoriteAdIds,
+  writeFavoriteAdIds,
+} from '@/features/ads/favorites.store';
+import {
+  AppHeader,
+  EmptyState,
+  ErrorState,
+  FilterTabs,
+  LoadingState,
+  Notice,
+  PrimaryButton,
+  SectionHeader,
+  SkeletonList,
+} from '@/components/ui';
 import { ScreenFrame } from '@/components/ui/ScreenFrame';
-import { AdCard, CatalogCard } from '@/components/MarketCards';
-import { spacing, typography, radius, ux, sizes } from '@/theme/tokens';
+import { spacing, typography, sizes } from '@/theme/tokens';
 import { COPY } from '@/lib/copy';
 import { favoritesCountLabel } from '@/lib/favorites-count-label';
 
-type FavoriteTab = 'ads' | 'products' | 'stores' | 'services';
-type FavoriteListItem = FavoriteRecord | FavoriteEntityRecord;
-
-const FAVORITE_TABS: { value: FavoriteTab; label: string }[] = [
-  { value: 'ads', label: 'الإعلانات' },
-  { value: 'products', label: 'المنتجات' },
-  { value: 'stores', label: 'المتاجر' },
-  { value: 'services', label: 'الخدمات' },
-];
-
-const ENTITY_TYPE: Record<Exclude<FavoriteTab, 'ads'>, FavoriteEntityType> = {
-  products: 'products',
-  stores: 'stores',
-  services: 'services',
-};
-
-function isAdRecord(item: FavoriteListItem): item is FavoriteRecord {
-  return 'adId' in item;
-}
-
-function itemKey(item: FavoriteListItem): string {
-  return isAdRecord(item) ? `ad:${item.adId}` : `${item.entityType}:${item.entityId}`;
-}
-
-function entityPrice(type: Exclude<FavoriteTab, 'ads'>, item: FavoriteEntityRecord['entity']): string | undefined {
-  if (type === 'stores' || item.price == null || item.price === '') return undefined;
-  const amount = Number(item.effectivePrice?.price ?? item.effectivePrice?.amount ?? item.price);
+function entityPrice(
+  type: Exclude<FavoriteTab, 'ads'>,
+  item: FavoriteEntityRecord['entity'],
+): string | undefined {
+  if (type === 'stores') return undefined;
+  if (type === 'services' && item.pricingType === 'NEGOTIABLE') return 'السعر عند الاتفاق';
+  const value = item.effectivePrice?.price ?? item.effectivePrice?.amount ?? item.price;
+  if (value == null || value === '') return undefined;
+  const amount = Number(value);
   if (!Number.isFinite(amount)) return undefined;
   const formatted = formatMoney(amount);
-  if (type === 'services' && item.pricingType === 'NEGOTIABLE') return 'السعر عند الاتفاق';
-  return type === 'services' && item.pricingType === 'STARTING_FROM' ? `ابتداءً من ${formatted}` : formatted;
+  return type === 'services' && item.pricingType === 'STARTING_FROM'
+    ? `ابتداءً من ${formatted}`
+    : formatted;
 }
 
-function entityTitle(type: Exclude<FavoriteTab, 'ads'>, entity: FavoriteEntityRecord['entity']): string {
-  if (type === 'products' || type === 'stores') return entity.name?.trim() || (type === 'products' ? 'منتج محفوظ' : 'متجر محفوظ');
+function entityTitle(
+  type: Exclude<FavoriteTab, 'ads'>,
+  entity: FavoriteEntityRecord['entity'],
+): string {
+  if (type === 'products' || type === 'stores')
+    return entity.name?.trim() || (type === 'products' ? 'منتج محفوظ' : 'متجر محفوظ');
   return entity.title?.trim() || 'خدمة محفوظة';
 }
 
-function entityImage(type: Exclude<FavoriteTab, 'ads'>, entity: FavoriteEntityRecord['entity']): string | null {
+function entityImage(
+  type: Exclude<FavoriteTab, 'ads'>,
+  entity: FavoriteEntityRecord['entity'],
+): string | null {
   if (type === 'stores') return entity.logoUrl || entity.coverImageUrl || null;
   return pickRemoteImageUri(entity.images) ?? null;
 }
 
-function entityMeta(type: Exclude<FavoriteTab, 'ads'>, entity: FavoriteEntityRecord['entity']): string {
-  const parts = type === 'services'
-    ? [entity.category?.nameAr || entity.category?.name, entity.provider?.businessName || entity.provider?.sellerProfile?.displayName, entity.city || entity.provider?.city]
-    : [entity.category?.nameAr || entity.category?.name, entity.city || entity.store?.city];
-  return parts.filter((part): part is string => Boolean(part && String(part).trim())).join(' · ')
-    || (type === 'products' ? 'منتج من متجر MarketPlat' : type === 'stores' ? 'متجر على MarketPlat' : 'خدمة على MarketPlat');
+function entityMeta(
+  type: Exclude<FavoriteTab, 'ads'>,
+  entity: FavoriteEntityRecord['entity'],
+): string {
+  const parts =
+    type === 'services'
+      ? [
+          entity.category?.nameAr || entity.category?.name,
+          entity.provider?.businessName || entity.provider?.sellerProfile?.displayName,
+          entity.city || entity.provider?.city,
+        ]
+      : [entity.category?.nameAr || entity.category?.name, entity.city || entity.store?.city];
+  return parts.filter((part): part is string => Boolean(part?.trim())).join(' · ');
 }
 
-function destination(type: Exclude<FavoriteTab, 'ads'>, id: string) {
-  if (type === 'products') return `/products/${encodeURIComponent(id)}`;
-  if (type === 'stores') return `/stores/${encodeURIComponent(id)}`;
-  return `/services/${encodeURIComponent(id)}`;
+function openEntity(type: Exclude<FavoriteTab, 'ads'>, id: string) {
+  if (type === 'products') pushOnce({ pathname: '/products/[id]', params: { id } });
+  else if (type === 'stores') pushOnce({ pathname: '/stores/[id]', params: { id } });
+  else pushOnce({ pathname: '/services/[id]', params: { id } });
 }
 
 const FAVORITES_PAGE_SIZE = 20;
 
 /** Refresh page one without discarding pages already loaded (same idea as mergeRefreshedAdsPage in my-ads). */
-function mergeRefreshedFavorites(existing: FavoriteListItem[], fresh: FavoriteListItem[], totalPages: number): FavoriteListItem[] {
+function mergeRefreshedFavorites(
+  existing: FavoriteListItem[],
+  fresh: FavoriteListItem[],
+  totalPages: number,
+): FavoriteListItem[] {
   const freshKeys = new Set(fresh.map(itemKey));
   const merged = [...fresh, ...existing.filter((item) => !freshKeys.has(itemKey(item)))];
   return merged.slice(0, Math.max(fresh.length, Math.max(0, totalPages) * FAVORITES_PAGE_SIZE));
@@ -107,9 +137,34 @@ function priceLabel(value: number | string | null | undefined): string {
 }
 
 export default function FavoritesScreen() {
+  const { user } = useAuthUser();
+  const { isRestoring } = useAuthStatus();
+  if (!isRestoring && user?.id) return <SavedFavorites key={user.id} userId={user.id} />;
+  return (
+    <ScreenFrame>
+      <AppHeader title="المفضلة" />
+      <View style={baseStyles.center}>
+        {isRestoring ? (
+          <LoadingState message="جارٍ استعادة الجلسة…" />
+        ) : (
+          <EmptyState
+            icon="favorite"
+            title="سجّل الدخول لعرض مفضلتك"
+            description="ستجد هنا الإعلانات والمنتجات والمتاجر والخدمات التي تحفظها في حسابك."
+            actionLabel="تسجيل الدخول"
+            onAction={() => pushOnce('/login')}
+          />
+        )}
+      </View>
+    </ScreenFrame>
+  );
+}
+
+function SavedFavorites({ userId }: { userId: string }) {
   const { colors } = useAppTheme();
   const styles = useMemo(() => createThemeStyles(colors), [colors]);
-  const { user } = useAuthUser();
+  const { width, fontScale } = useWindowDimensions();
+  const columns = favoriteGridColumns(width, fontScale);
   const { csrfToken } = useAuthSession();
   const { getAccessToken } = useAuthActions();
   const net = useNetInfo();
@@ -181,7 +236,7 @@ export default function FavoritesScreen() {
       if (activeType === 'ads') {
         const [recordsResult, pendingResult] = await Promise.allSettled([
           fetchFavoriteAdsPage(token, 1, 20),
-          user?.id ? listPendingFavoriteStates(user.id) : Promise.resolve([]),
+          listPendingFavoriteStates(userId),
         ]);
         if (current !== requestSequence.current) return;
         if (recordsResult.status === 'rejected') throw recordsResult.reason;
@@ -204,7 +259,7 @@ export default function FavoritesScreen() {
         setRefreshing(false);
       }
     }
-  }, [activeType, applyFirstPage, getAccessToken, user?.id]);
+  }, [activeType, applyFirstPage, getAccessToken, userId]);
 
   const loadMore = useCallback(async () => {
     const token = getAccessToken();
@@ -227,8 +282,8 @@ export default function FavoritesScreen() {
       // Apply the same account-scoped desired-state overlay used by page one.
       // Otherwise an ad removed offline can reappear when its server page loads.
       let pageItems = result.items;
-      if (activeType === 'ads' && user?.id) {
-        const pending = await listPendingFavoriteStates(user.id).catch(() => []);
+      if (activeType === 'ads') {
+        const pending = await listPendingFavoriteStates(userId).catch(() => []);
         if (current !== requestSequence.current) return;
         const desiredState = new Map(pending.map((operation) => [operation.adId, operation.favorited]));
         pageItems = result.items.filter((record) => 'adId' in record ? desiredState.get(record.adId) !== false : true) as typeof result.items;
@@ -249,7 +304,7 @@ export default function FavoritesScreen() {
         setLoadingMore(false);
       }
     }
-  }, [activeType, getAccessToken, loading, loadingMore, online, page, totalPages, user?.id]);
+  }, [activeType, getAccessToken, loading, loadingMore, online, page, totalPages, userId]);
 
   useFocusEffect(
     useCallback(() => {
@@ -259,14 +314,14 @@ export default function FavoritesScreen() {
   );
 
   const onRemoveAd = useCallback((record: FavoriteRecord) => {
-    if (!record.adId || !user?.id || busyId || removeBusyRef.current) return;
+    if (!record.adId || busyId || removeBusyRef.current) return;
     removeBusyRef.current = true;
-    setBusyId(record.adId);
+    setBusyId(itemKey(record));
     const screenRequest = requestSequence.current;
     const operationId = `fav-${Date.now()}-${secureRandomToken(8)}`;
     let queued = !online || !getAccessToken();
     const enqueueOffline = () => enqueueFavoriteState({
-      userId: user.id,
+      userId,
       adId: record.adId,
       favorited: false,
       previousFavorited: true,
@@ -286,13 +341,13 @@ export default function FavoritesScreen() {
       .then(async () => {
         // The server/outbox removal already succeeded; a local id-cache failure must not report it as failed.
         try {
-          const ids = await readFavoriteAdIds(user.id);
-          await writeFavoriteAdIds(ids.filter((id) => id !== record.adId), user.id);
+          const ids = await readFavoriteAdIds(userId);
+          await writeFavoriteAdIds(ids.filter((id) => id !== record.adId), userId);
         } catch { /* best-effort cache sync */ }
         if (screenRequest === requestSequence.current) {
           removedRef.current += 1;
           setItems((current) => {
-            const next = current.filter((item) => itemKey(item) !== `ad:${record.adId}`);
+            const next = current.filter((item) => itemKey(item) !== itemKey(record));
             hasItemsRef.current = next.length > 0;
             return next;
           });
@@ -302,10 +357,10 @@ export default function FavoritesScreen() {
       })
       .catch((cause) => showToast('تعذر إزالة الإعلان', cause instanceof ApiError || cause instanceof Error ? cause.message : COPY.tryAgain, 'error'))
       .finally(() => { removeBusyRef.current = false; setBusyId(null); });
-  }, [busyId, csrfToken, getAccessToken, online, user?.id]);
+  }, [busyId, csrfToken, getAccessToken, online, userId]);
 
   const onRemoveEntity = useCallback(async (record: FavoriteEntityRecord) => {
-    if (!user?.id || busyId || !online) {
+    if (busyId || !online) {
       if (!online) showToast('الاتصال مطلوب', 'أزل عناصر المنتجات والمتاجر والخدمات من المفضلة عند توفر الاتصال.', 'info');
       return;
     }
@@ -314,14 +369,14 @@ export default function FavoritesScreen() {
     if (removeBusyRef.current) return;
     removeBusyRef.current = true;
     const screenRequest = requestSequence.current;
-    setBusyId(record.entityId);
+    setBusyId(itemKey(record));
     try {
-      const type = activeType === 'ads' ? 'ads' : ENTITY_TYPE[activeType];
+      const type = favoriteItemTab(record);
       await setFavoriteEntityState(type, record.entityId, false, token, csrfToken);
       if (screenRequest === requestSequence.current) {
         removedRef.current += 1;
         setItems((current) => {
-          const next = current.filter((item) => itemKey(item) !== `${record.entityType}:${record.entityId}`);
+          const next = current.filter((item) => itemKey(item) !== itemKey(record));
           hasItemsRef.current = next.length > 0;
           return next;
         });
@@ -334,146 +389,198 @@ export default function FavoritesScreen() {
       removeBusyRef.current = false;
       setBusyId(null);
     }
-  }, [activeType, busyId, csrfToken, getAccessToken, online, user?.id]);
+  }, [busyId, csrfToken, getAccessToken, online]);
 
-  const openAd = useCallback((adId: string) => pushOnce(`/ads/${encodeURIComponent(adId)}`), []);
-  const openEntity = useCallback((id: string) => {
-    if (activeType === 'ads') return;
-    pushOnce(destination(activeType, id) as never);
-  }, [activeType]);
+  const switchTab = useCallback(
+    (tab: FavoriteTab) => {
+      if (tab === activeType) return;
+      requestSequence.current += 1;
+      itemsRef.current = [];
+      hasItemsRef.current = false;
+      removedRef.current = 0;
+      setItems([]);
+      setLoading(true);
+      setError(null);
+      setLoadMoreError(null);
+      setPage(1);
+      setTotalPages(1);
+      setTotal(0);
+      setActiveType(tab);
+    },
+    [activeType],
+  );
 
-  const renderItem = useCallback(({ item }: { item: FavoriteListItem }) => {
-    if (isAdRecord(item)) {
-      const ad = item.ad;
+  const renderItem = useCallback(
+    ({ item }: { item: FavoriteListItem }) => {
+      const removing = busyId === itemKey(item);
+      const locked = Boolean(busyId);
+      const ad = isAdRecord(item);
+      const type = ad ? 'ads' : favoriteItemTab(item);
+      const entityType = type === 'ads' ? 'products' : type;
       return (
-        <AdCard
-          id={item.adId}
-          title={ad?.title || 'إعلان محفوظ'}
-          price={priceLabel(ad?.price)}
-          meta={[ad?.city, ad?.category?.nameAr || ad?.category?.name].filter(Boolean).join(' · ') || 'إعلان محلي'}
-          imageUri={pickRemoteImageUri(ad?.images)}
-          isFavorite
-          isNegotiable={Boolean(ad?.isNegotiable)}
-          favoriteBusy={busyId === item.adId}
-          onPressItem={openAd}
-          onToggleFavoriteItem={(id) => {
-            const record = item as FavoriteRecord;
-            if (record.adId === id) onRemoveAd(record);
-          }}
-        />
+        <View style={columns === 2 ? baseStyles.gridCell : undefined}>
+          {ad ? (
+            <SavedCard
+              title={item.ad?.title || 'إعلان محفوظ'}
+              price={item.ad ? priceLabel(item.ad.price) : undefined}
+              meta={[item.ad?.city, item.ad?.category?.nameAr || item.ad?.category?.name]
+                .filter(Boolean)
+                .join(' · ')}
+              imageUri={pickRemoteImageUri(item.ad?.images)}
+              icon="megaphone"
+                negotiable={Boolean(item.ad?.isNegotiable)}
+              removing={removing}
+              removalLocked={locked}
+              onOpen={() => pushOnce({ pathname: '/ads/[id]', params: { id: item.adId } })}
+              onRemove={() => onRemoveAd(item)}
+            />
+          ) : (
+            <SavedCard
+              title={entityTitle(entityType, item.entity)}
+              meta={entityMeta(entityType, item.entity)}
+              price={entityPrice(entityType, item.entity)}
+              imageUri={entityImage(entityType, item.entity)}
+              icon={
+                entityType === 'products'
+                  ? 'product'
+                  : entityType === 'stores'
+                    ? 'store'
+                    : 'service'
+              }
+              isStore={entityType === 'stores'}
+              removing={removing}
+              removalLocked={locked || !online}
+              onOpen={() => openEntity(entityType, item.entityId)}
+              onRemove={() => void onRemoveEntity(item)}
+            />
+          )}
+        </View>
       );
-    }
-    const entityType = activeType === 'ads' ? 'products' : activeType;
-    return (
-      <CatalogCard
-        title={entityTitle(entityType, item.entity)}
-        subtitle={entityType === 'stores' ? item.entity.description || undefined : item.entity.category?.nameAr || item.entity.category?.name || undefined}
-        meta={entityMeta(entityType, item.entity)}
-        price={entityPrice(entityType, item.entity)}
-        imageUri={entityImage(entityType, item.entity)}
-        icon={entityType === 'products' ? 'product' : entityType === 'stores' ? 'store' : 'service'}
-        id={item.entityId}
-        isFavorite
-        favoriteBusy={busyId === item.entityId}
-        onPressItem={openEntity}
-        onToggleFavoriteItem={(id) => {
-          const record = item as FavoriteEntityRecord;
-          if (record.entityId === id) void onRemoveEntity(record);
-        }}
-      />
-    );
-  }, [activeType, busyId, onRemoveAd, onRemoveEntity, openAd, openEntity]);
-
-  const tabs = useMemo(() => (
-    <View style={styles.tabs} accessibilityRole="tablist">
-      {FAVORITE_TABS.map((tab) => (
-        <Pressable
-          key={tab.value}
-          accessibilityRole="tab"
-          accessibilityLabel={tab.label}
-          accessibilityState={{ selected: activeType === tab.value }}
-          onPress={() => {
-            if (activeType === tab.value) return;
-            setItems([]);
-            setLoading(true);
-            hasItemsRef.current = false;
-            setPage(1);
-            setTotalPages(1);
-            setTotal(0);
-            setActiveType(tab.value);
-          }}
-          style={({ pressed }) => [styles.tab, activeType === tab.value && styles.activeTab, pressed && styles.pressed]}
-        >
-          <Text style={[styles.tabText, activeType === tab.value && styles.activeTabText]}>{tab.label}</Text>
-        </Pressable>
-      ))}
-    </View>
-  ), [activeType, styles]);
+    },
+    [busyId, columns, online, onRemoveAd, onRemoveEntity],
+  );
 
   const { refreshing: pullRefreshing, onRefresh: onPullRefresh } = usePullRefresh(() => load(true));
-  const countTitle = favoritesCountLabel(total, activeType);
-  const footer = loadingMore
-    ? <LoadingState message="جارٍ تحميل المزيد…" />
-    : totalPages > page
-      ? <View>{loadMoreError ? <Text style={styles.errorText}>{loadMoreError}</Text> : null}<Pressable accessibilityRole="button" disabled={!online} onPress={() => void loadMore()} style={styles.loadMore}><Text style={styles.loadMoreText}>{loadMoreError ? 'إعادة المحاولة' : 'تحميل المزيد'}</Text></Pressable></View>
-      : null;
+  const discovery = favoriteDiscovery(activeType);
+  const hasMore = totalPages > page;
+  const footer = loadingMore ? (
+    <LoadingState message="جارٍ تحميل المزيد…" />
+  ) : hasMore ? (
+    <View style={baseStyles.footer}>
+      {loadMoreError ? <Notice>{loadMoreError}</Notice> : null}
+      {online ? (
+        <PrimaryButton
+          label={loadMoreError ? 'إعادة المحاولة' : 'تحميل المزيد'}
+          variant="secondary"
+          onPress={() => void loadMore()}
+        />
+      ) : (
+        <Notice tone="muted">اتصل بالإنترنت لتحميل بقية العناصر.</Notice>
+      )}
+    </View>
+  ) : null;
 
   return (
     <ScreenFrame>
-      <View style={styles.screen}>
-      <AppHeader title="المفضلة" right={user ? <Pressable accessibilityRole="button" onPress={() => void load(true)} hitSlop={8} style={styles.headerLink}><Text style={styles.link}>تحديث</Text></Pressable> : undefined} />
-      {tabs}
-      {!user ? (
-        <View style={styles.center}>
-          <EmptyState title="سجّل الدخول لعرض مفضلتك" description="المفضلة تُزامَن مع حسابك عبر الأجهزة." actionLabel="تسجيل الدخول" onAction={() => pushOnce('/login')} />
-        </View>
-      ) : loading && items.length === 0 ? (
-        <SkeletonList count={4} />
-      ) : error && items.length === 0 ? (
-        <ErrorState title="تعذر تحميل المفضلة" description={error} onAction={() => void load()} />
-      ) : items.length === 0 ? (
-        <EmptyState
-          title="لا توجد عناصر في هذا القسم"
-          description={`العناصر التي تحفظها ضمن ${FAVORITE_TABS.find((tab) => tab.value === activeType)?.label} ستظهر هنا.`}
-          actionLabel="اكتشاف المحتوى"
-          onAction={() => pushOnce('/search')}
+      <AppHeader
+        title="المفضلة"
+        right={
+          <Pressable
+            accessibilityRole="button"
+            accessibilityState={{ busy: refreshing, disabled: refreshing }}
+            disabled={refreshing}
+            onPress={() => void onPullRefresh()}
+            style={baseStyles.headerLink}
+          >
+            <Text style={styles.link}>تحديث</Text>
+          </Pressable>
+        }
+      />
+      <View style={baseStyles.toolbar}>
+        <SectionHeader title="محفوظاتك" subtitle="ارجع إلى ما حفظته أثناء التصفّح." />
+        <FilterTabs
+          options={[...FAVORITE_TABS]}
+          value={activeType}
+          onChange={switchTab}
+          scrollable={width / Math.max(1, fontScale) < 310}
         />
-      ) : (
-        <AppFlashList
-          refreshControl={<BrandRefreshControl refreshing={pullRefreshing || refreshing} onRefresh={() => void onPullRefresh()} />}
-          data={items}
-          keyExtractor={itemKey}
-          renderItem={renderItem}
-          extraData={`${busyId ?? ''}:${activeType}`}
-          contentContainerStyle={styles.content}
-          ListHeaderComponent={<View style={styles.listHeader}>{error ? <Text style={styles.errorText}>{error}</Text> : null}<Text style={styles.count}>{countTitle}</Text></View>}
-          ListFooterComponent={footer}
-          ItemSeparatorComponent={ListGapMd}
-          onEndReached={() => { if (totalPages > page) void loadMore(); }}
-          onEndReachedThreshold={0.45}
-        />
-      )}
       </View>
+      <AppFlashList
+        key={`${activeType}:${columns}`}
+        numColumns={columns}
+        refreshControl={
+          <BrandRefreshControl
+            refreshing={pullRefreshing || refreshing}
+            onRefresh={() => void onPullRefresh()}
+          />
+        }
+        data={items}
+        keyExtractor={itemKey}
+        renderItem={renderItem}
+        extraData={`${busyId ?? ''}:${online}`}
+        contentContainerStyle={columns === 2 ? baseStyles.gridContent : baseStyles.content}
+        ListHeaderComponent={
+          items.length > 0 || (!online && activeType !== 'ads') ? (
+            <View style={baseStyles.listHeader}>
+              {error && items.length ? <Notice tone="warning">{error}</Notice> : null}
+              {!online && activeType !== 'ads' ? (
+                <Notice tone="muted">اتصل بالإنترنت لإزالة العناصر من هذا القسم.</Notice>
+              ) : null}
+              {items.length ? (
+                <Text tone="muted" size={12}>
+                  {favoritesCountLabel(total, activeType)}
+                </Text>
+              ) : null}
+            </View>
+          ) : undefined
+        }
+        ListEmptyComponent={
+          loading ? (
+            <SkeletonList count={4} />
+          ) : error ? (
+            <ErrorState
+              title="تعذر تحميل المفضلة"
+              description={error}
+              onAction={() => void load()}
+            />
+          ) : hasMore ? null : (
+            <EmptyState
+              icon="favorite"
+              title={discovery.title}
+              description={discovery.description}
+              actionLabel={discovery.label}
+              onAction={() => pushOnce(discovery.path)}
+            />
+          )
+        }
+        ListFooterComponent={footer}
+        ItemSeparatorComponent={ListGapMd}
+        onEndReached={() => {
+          if (hasMore && !loadMoreError) void loadMore();
+        }}
+        onEndReachedThreshold={0.45}
+      />
     </ScreenFrame>
   );
 }
 
-const createThemeStyles = (colors: ColorPalette) => StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.canvas },
-  headerLink: { minHeight: sizes.touchTarget, justifyContent: 'center' },
-  link: { color: colors.brand, ...typography.captionStrong },
-  center: { flex: 1, justifyContent: 'center' },
-  tabs: { flexDirection: 'row', gap: spacing.xs, paddingHorizontal: spacing.lg, paddingVertical: spacing.sm, borderBottomWidth: 1, borderBottomColor: colors.border, backgroundColor: colors.surface },
-  tab: { flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center', paddingHorizontal: spacing.xs, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface },
-  activeTab: { backgroundColor: colors.brandSoft, borderColor: colors.brand },
-  tabText: { ...typography.captionStrong, color: colors.muted },
-  activeTabText: { color: colors.brandOnSoft },
-  // FlashList: padding only (no gap); separators supply vertical spacing.
-  content: { padding: spacing.lg, paddingBottom: spacing.x4l },
+const baseStyles = StyleSheet.create({
+  headerLink: {
+    minHeight: sizes.touchTarget,
+    minWidth: sizes.touchTarget,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  center: { flex: 1, justifyContent: 'center', paddingHorizontal: spacing.lg },
+  toolbar: { gap: spacing.md, paddingHorizontal: spacing.lg, paddingVertical: spacing.md },
+  content: { paddingHorizontal: spacing.lg, paddingBottom: spacing.x4l },
   listHeader: { gap: spacing.sm, marginBottom: spacing.md },
-  count: { ...typography.caption, color: colors.muted, textAlign: 'right' },
-  errorText: { ...typography.caption, color: colors.danger, textAlign: 'right' },
-  loadMore: { minHeight: 44, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.border, borderRadius: radius.control, marginTop: spacing.md, backgroundColor: colors.surface },
-  loadMoreText: { ...typography.captionStrong, color: colors.brand },
-  pressed: { opacity: ux.pressedOpacity },
+  gridContent: { paddingHorizontal: spacing.lg - spacing.xs, paddingBottom: spacing.x4l },
+  gridCell: { flex: 1, paddingHorizontal: spacing.xs },
+  footer: { gap: spacing.sm, marginTop: spacing.md },
 });
+
+const createThemeStyles = (colors: ColorPalette) =>
+  StyleSheet.create({
+    link: { color: colors.brand, ...typography.captionStrong },
+  });
