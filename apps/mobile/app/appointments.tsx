@@ -94,6 +94,13 @@ export default function AppointmentsScreen() {
 
   const formatted = (value: string) => formatDate(value, 'dateTime');
   const relative = (value: string) => formatRelativeTime(value);
+  // لون الحالة دلالي: الإتمام نجاح، الإلغاء/عدم الحضور خطر، والمجدول بلون العلامة.
+  const statusTone = (status: string | null | undefined): 'brand' | 'success' | 'danger' | 'muted' => {
+    if (status === 'COMPLETED') return 'success';
+    if (status === 'CANCELLED' || status === 'NO_SHOW') return 'danger';
+    if (status === 'SCHEDULED') return 'brand';
+    return 'muted';
+  };
   const needsLogin = !isRestoring && (!accessToken || !user);
   const waitingRole = !needsLogin && !providerResolved;
   const showInitialState = isRestoring || list.loading || needsLogin || waitingRole || (!!list.error && list.items.length === 0);
@@ -105,7 +112,7 @@ export default function AppointmentsScreen() {
     return (
       <SectionCard>
         <Text tone="ink" strong size={17}>{item.request?.listing?.title || 'موعد خدمة'}</Text>
-        <Text tone="brand" strong>{domainLabel('appointment', item.status, item.status || 'مجدول')}</Text>
+        <Text tone={statusTone(item.status)} strong>{domainLabel('appointment', item.status, item.status || 'مجدول')}</Text>
         <Text tone="ink">البداية: {formatted(item.scheduledStart)} ({relative(item.scheduledStart)})</Text>
         <Text tone="ink">النهاية: {formatted(item.scheduledEnd)}</Text>
         {isProvider && item.request?.customer?.name ? <Text tone="muted">مع العميل: {item.request.customer.name}</Text> : undefined}
