@@ -298,14 +298,14 @@ export function AdForm({ mode, ad }: Props) {
   // FIX P1-12: pulled out of validate() so it can run for a single
   // field on blur without needing a full setErrors() pass — validate()
   // below now just calls this for every field at once on submit.
-  function computeErrors(): Errors {
+  function computeErrors(vals: AdFormValues = values): Errors {
     const e: Errors = {};
     const schema = schemaRef.current;
     if (schema) {
       const result = schema.safeParse({
-        title: values.title,
-        description: values.description,
-        city: values.city,
+        title: vals.title,
+        description: vals.description,
+        city: vals.city,
       });
       if (!result.success) {
         for (const issue of result.error.issues) {
@@ -319,8 +319,8 @@ export function AdForm({ mode, ad }: Props) {
     // A negative or non-numeric price used to be dropped silently by the
     // payload builder (price omitted, so an edit appeared to save but kept
     // the old price). Surface it as a field error instead.
-    if (values.price !== '' && values.price != null) {
-      const n = Number(values.price);
+    if (vals.price !== '' && vals.price != null) {
+      const n = Number(vals.price);
       if (!Number.isFinite(n) || n < 0) e.price = 'السعر يجب أن يكون رقمًا صفرًا أو أكبر';
     }
     // FIX BUG-IMG-REQ-01: re-enabled to match backend/ads.controller.ts's
@@ -331,7 +331,7 @@ export function AdForm({ mode, ad }: Props) {
     // request would always fail server-side with a confusing generic
     // error. Edit mode is unaffected: existingImages already covers an
     // ad that had photos before this session's edits.
-    if (values.images.length === 0 && values.existingImages.length === 0)
+    if (vals.images.length === 0 && vals.existingImages.length === 0)
       e.images = 'أضف صورة واحدة على الأقل';
     return e;
   }
@@ -712,7 +712,26 @@ export function AdForm({ mode, ad }: Props) {
           </FormField>
 
           <FormField label="المدينة" htmlFor="city" required error={fieldError('city')}>
-            <Select value={values.city} onValueChange={(v) => { set('city', v); handleBlur('city'); }}>
+            <Select value={values.city} onValueChange={(v) => {
+              // set() is async: validate against the NEXT values, not the
+              // stale closure. handleBlur() here used to recompute errors
+              // with the old empty city, so "المدينة مطلوبة" stayed visible
+              // right after picking a city (live QA finding).
+              const next = { ...values, city: v };
+              set('city', v);
+              setTouched((t) => ({ ...t, city: true }));
+              if (schemaRef.current) {
+                setErrors(computeErrors(next));
+              } else {
+                void ensureSchema()
+                  .then(() => {
+                    if (!isSubmittingRef.current) setErrors(computeErrors(next));
+                  })
+                  .catch(() => {
+                    schemaPromiseRef.current = null;
+                  });
+              }
+            }}>
               <SelectTrigger id="city">
                 <SelectValue placeholder="اختر مدينتك" />
               </SelectTrigger>
