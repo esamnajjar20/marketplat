@@ -673,7 +673,7 @@ export function ProductForm({ mode, product }: Props) {
             maxLength={2000}
             value={values.description}
             onChange={(e) => set('description', e.target.value)}
-            placeholder="اشرح تفاصيل المنتج ومواصفاته..."
+            placeholder="اشرح تفاصيل المنتج ومواصفاته…"
             className="w-full resize-none rounded-md border border-input bg-background px-3 py-2 text-sm shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           />
           <p className="text-xs text-muted-foreground text-end">{values.description.length}/2000</p>
