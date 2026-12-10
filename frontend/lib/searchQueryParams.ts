@@ -1,3 +1,4 @@
+import { normalizePriceRange } from '@/lib/browseSearchParams';
 import type { SearchQuery, SearchSort, SearchType } from '@/types/search.types';
 
 /**
@@ -31,7 +32,7 @@ export function makeSearchQuery(raw: Record<string, string | string[] | undefine
   const city = first(raw.city);
   const categoryId = first(raw.categoryId);
   const condition = type === 'ads'
-    ? first(raw.condition) as SearchQuery['condition']
+    ? (['NEW', 'USED', 'REFURBISHED'] as const).find((c) => c === first(raw.condition))
     : undefined;
   const sort = allowListed(first(raw.sort), ALLOWED_SEARCH_SORTS, 'relevance');
   const rawLat = finiteNumber(first(raw.lat));
@@ -41,13 +42,15 @@ export function makeSearchQuery(raw: Record<string, string | string[] | undefine
   const hasCoordinates = rawLat !== undefined && rawLng !== undefined;
   const radiusValue = finiteNumber(first(raw.radius));
 
+  const { minPrice, maxPrice } = normalizePriceRange(finiteNumber(first(raw.minPrice)), finiteNumber(first(raw.maxPrice)));
+
   return {
     q,
     city,
     type,
     categoryId,
-    minPrice: finiteNumber(first(raw.minPrice)),
-    maxPrice: finiteNumber(first(raw.maxPrice)),
+    minPrice,
+    maxPrice,
     condition,
     sort: hasCoordinates && (sort === 'relevance' || sort === 'distance') ? 'distance' : sort,
     ...(hasCoordinates ? { lat: rawLat, lng: rawLng } : {}),

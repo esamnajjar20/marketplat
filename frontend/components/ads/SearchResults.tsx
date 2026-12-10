@@ -18,7 +18,7 @@ import { EmptyState }     from '@/components/shared/feedback/EmptyState';
 import { Button }        from '@/components/shared/ui/Button';
 import { adsApi } from '@/api/ads.api';
 import { CACHE_TTL, ROUTES } from '@/lib/constants';
-import { canonicalBrowseSearchParams, getBrowseNumber, getBrowseParam, parseBrowseSearchParams, type BrowseSearchParams } from '@/lib/browseSearchParams';
+import { canonicalBrowseSearchParams, getBrowseEnum, getBrowseNumber, normalizePriceRange, getBrowseParam, parseBrowseSearchParams, type BrowseSearchParams } from '@/lib/browseSearchParams';
 import { useCategoryBySlug } from '@/hooks/queries/useCategories';
 import type { AdSortField } from '@/types/ad.types';
 import type { AdCondition } from '@marketplat/contracts';
@@ -96,9 +96,8 @@ export function SearchResults({ categorySlug, initialPage, initialPageUpdatedAt,
   // over the route's own slug so users can still narrow further.
   const categoryId = getBrowseParam(searchParams, 'categoryId') ?? slugCategory?.id ?? undefined;
   const city       = getBrowseParam(searchParams, 'city');
-  const condition  = getBrowseParam(searchParams, 'condition') as AdCondition | undefined;
-  const minPrice   = getBrowseNumber(searchParams, 'minPrice');
-  const maxPrice   = getBrowseNumber(searchParams, 'maxPrice');
+  const condition  = getBrowseEnum(searchParams, 'condition', ['NEW', 'USED', 'REFURBISHED'] as const satisfies readonly AdCondition[]);
+  const { minPrice, maxPrice } = normalizePriceRange(getBrowseNumber(searchParams, 'minPrice'), getBrowseNumber(searchParams, 'maxPrice'));
   // L-4 (audit fix): was hardcoded as 'createdAt' | 'price', excluding
   // 'views' even though AD_SORT_OPTIONS (lib/constants.ts) already
   // offers a "الأكثر مشاهدة" (Most Viewed) option that sets
@@ -109,8 +108,8 @@ export function SearchResults({ categorySlug, initialPage, initialPageUpdatedAt,
   // shared AdSortField type (same one ad.types.ts and constants.ts
   // already use) instead of re-declaring the union here means this
   // can't drift from those again.
-  const sortBy     = (getBrowseParam(searchParams, 'sortBy') as AdSortField) ?? 'createdAt';
-  const sortOrder  = (getBrowseParam(searchParams, 'sortOrder') as 'asc' | 'desc') ?? 'desc';
+  const sortBy     = getBrowseEnum(searchParams, 'sortBy', ['createdAt', 'price', 'views'] as const satisfies readonly AdSortField[]) ?? 'createdAt';
+  const sortOrder  = getBrowseEnum(searchParams, 'sortOrder', ['asc', 'desc'] as const) ?? 'desc';
 
   const hasActiveFilters = Boolean(
     categoryId || city || condition || minPrice != null || maxPrice != null ||

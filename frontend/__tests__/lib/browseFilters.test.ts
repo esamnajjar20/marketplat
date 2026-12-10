@@ -49,3 +49,19 @@ describe('browse filter URL helpers', () => {
     expect(countActiveFilterParams(params, ['city', 'minPrice'])).toBe(1);
   });
 });
+
+import { getBrowseEnum, normalizePriceRange } from '@/lib/browseSearchParams';
+
+describe('URL param sanitizers (W2)', () => {
+  it('drops negative prices and swaps a reversed range', () => {
+    expect(normalizePriceRange(-3, undefined)).toEqual({ minPrice: undefined, maxPrice: undefined });
+    expect(normalizePriceRange(50, 10)).toEqual({ minPrice: 10, maxPrice: 50 });
+    expect(normalizePriceRange(5, 10)).toEqual({ minPrice: 5, maxPrice: 10 });
+    expect(normalizePriceRange(0, undefined)).toEqual({ minPrice: 0, maxPrice: undefined });
+  });
+  it('getBrowseEnum rejects unknown values', () => {
+    expect(getBrowseEnum({ sortBy: 'bogus' }, 'sortBy', ['createdAt', 'price'] as const)).toBeUndefined();
+    expect(getBrowseEnum({ sortBy: 'price' }, 'sortBy', ['createdAt', 'price'] as const)).toBe('price');
+    expect(getBrowseEnum({ sortBy: ['price', 'x'] }, 'sortBy', ['createdAt', 'price'] as const)).toBe('price');
+  });
+});

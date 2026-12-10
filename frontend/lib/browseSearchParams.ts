@@ -36,6 +36,33 @@ export function getBrowseNumber(
   return Number.isFinite(parsed) ? parsed : undefined;
 }
 
+/** Return the value only when it is one of `allowed`; hand-edited URLs with
+ * unknown values fall back instead of reaching the API (which answers 400).
+ */
+export function getBrowseEnum<T extends string>(
+  params: BrowseSearchParams,
+  key: string,
+  allowed: readonly T[],
+): T | undefined {
+  const value = getBrowseParam(params, key);
+  return value !== undefined && (allowed as readonly string[]).includes(value) ? (value as T) : undefined;
+}
+
+/** Sanitize a price range taken from the URL: the API rejects negative prices
+ * and minPrice > maxPrice with a 400, which the lists render as a load error
+ * with a retry that can never succeed. Negatives are dropped and a reversed
+ * range is swapped.
+ */
+export function normalizePriceRange(
+  minPrice: number | undefined,
+  maxPrice: number | undefined,
+): { minPrice: number | undefined; maxPrice: number | undefined } {
+  const min = minPrice !== undefined && minPrice >= 0 ? minPrice : undefined;
+  const max = maxPrice !== undefined && maxPrice >= 0 ? maxPrice : undefined;
+  if (min !== undefined && max !== undefined && min > max) return { minPrice: max, maxPrice: min };
+  return { minPrice: min, maxPrice: max };
+}
+
 /** Serialize the current route query for URL-backed client controls without
  * making result grids call useSearchParams during their server render.
  */

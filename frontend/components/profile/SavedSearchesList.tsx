@@ -33,7 +33,10 @@ function searchUrlFor(filters: SavedSearchFilters): string {
     }, { profile: 'servicesBrowse' }));
   }
 
+  // type=ads keeps the replayed search scoped to ads: without it /search
+  // runs the unified "all" search and silently ignores the saved condition.
   return buildFilterHref(ROUTES.search, buildFilterParams({
+    type: 'ads',
     q: filters.q,
     city: filters.city,
     categoryId: filters.categoryId,

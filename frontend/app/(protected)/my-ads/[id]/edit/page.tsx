@@ -38,6 +38,7 @@ import dynamic from 'next/dynamic';
 import { notFound } from 'next/navigation';
 import { Spinner } from '@/components/ui/spinner';
 import { EditPageHeader } from '@/components/shared/EditPageHeader';
+import { QueryRetryCard } from '@/components/shared/feedback/QueryRetryCard';
 import { LoadingSpinner } from '@/components/shared/feedback/LoadingSpinner';
 import { useAd }          from '@/hooks/queries/useAds';
 import { useMyStore }        from '@/hooks/queries/useStores';
@@ -57,7 +58,7 @@ interface EditAdPageProps {
 
 export default function EditAdPage({ params }: EditAdPageProps) {
   const { id } = use(params);
-  const { data: ad, isLoading, isError } = useAd(id);
+  const { data: ad, isLoading, isError, error, refetch } = useAd(id);
   const user    = useAuthStore(selectUser);
   const isAdmin = useAuthStore(selectIsAdmin);
 
@@ -76,6 +77,22 @@ export default function EditAdPage({ params }: EditAdPageProps) {
   const isRedirecting = useOwnershipGuard({ isLoading, item: ad, isOwner, redirectTo: ROUTES.myAds });
 
   if (isLoading) return <div className="flex justify-center py-20"><LoadingSpinner /></div>;
+  // Only a confirmed 404 means the ad is gone; a timeout or 5xx must not tell
+  // the owner their ad does not exist (the public ad page applies the same rule).
+  if (isError && !ad) {
+    const status = (error as { response?: { status?: number } } | null)?.response?.status;
+    if (status !== 404) {
+      return (
+        <div className="container mx-auto max-w-5xl px-4 py-6">
+          <QueryRetryCard
+            title="تعذّر تحميل الإعلان"
+            description="تحقق من اتصالك ثم أعد المحاولة."
+            onRetry={() => void refetch()}
+          />
+        </div>
+      );
+    }
+  }
   if (isError || !ad) return notFound();
   if (isRedirecting) return <div role="status" aria-live="polite" className="flex min-h-[45vh] flex-col items-center justify-center gap-3 p-6 text-center"><Spinner size="lg" /><p className="text-sm text-muted-foreground">جارٍ نقلك إلى الصفحة المناسبة…</p></div>;
 
