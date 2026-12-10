@@ -4,7 +4,7 @@ import { AppText as Text } from '@/components/ui/AppText';
 import { useCallback, useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { BrandRefreshControl } from '@/components/ui/BrandRefreshControl';
-import { Chip, SearchBar, Spinner, Notice, PageShell, PrimaryButton, SectionCard, SkeletonList } from '@/components/ui';
+import { Chip, EmptyState, ErrorState, SearchBar, Spinner, Notice, PageShell, PrimaryButton, SectionCard, SkeletonList } from '@/components/ui';
 
 import { pushOnce } from '@/lib/navigation';
 import { useAuthSession, useAuthStatus, useAuthUser } from '@/features/auth/AuthContext';
@@ -12,6 +12,7 @@ import { fetchMyActivity, type ActivityRow } from '@/features/sales/sales-extra.
 import { spacing } from '@/theme/tokens';
 import { usePaginatedList } from '@/hooks/usePaginatedList';
 import { AppFlashList } from '@/components/ui/AppFlashList';
+import { getActivityEmptyState } from '@/features/activity/activity-empty-state';
 
 const groups = [
   ['ALL', 'الكل'],
@@ -78,10 +79,11 @@ export default function ActivityScreen() {
     enabled: Boolean(accessToken) && !isRestoring,
     fetchPage: (page) => fetchMyActivity(accessToken as string, group, qApplied, page),
     getItemKey: activityKeyExtractor,
-    mapError: (e) => (e instanceof Error && e.message ? e.message : 'تعذر تحميل سجل النشاط.'),
+    mapError: () => 'تعذر تحميل سجل النشاط.',
   });
   const { items, loading, refreshing, loadingMore: more, hasNextPage: hasMore } = list;
   const { refresh, loadMore: loadMoreItems } = list;
+  const emptyState = getActivityEmptyState({ loading, error: list.error, group, query: qApplied });
   const applySearch = useCallback(() => {
     if (q === qApplied) void refresh();
     else setQApplied(q);
@@ -105,8 +107,7 @@ export default function ActivityScreen() {
         keyExtractor={activityKeyExtractor}
         contentContainerStyle={{ paddingBottom: spacing.x4l }}
         ListHeaderComponent={
-          <View style={{ gap: spacing.md, marginBottom: spacing.sm }}>
-            
+          <View style={{ gap: spacing.md, marginBottom: spacing.md }}>
             <Notice tone="muted">
               هذا السجل خاص بحسابك ويعرض الإجراءات التي سجّلها الخادم، وليس سجلًا عامًا للآخرين.
             </Notice>
@@ -123,20 +124,26 @@ export default function ActivityScreen() {
                 <Chip key={v} label={label} selected={group === v} onPress={() => setGroup(v)} />
               ))}
             </View>
-            {list.error ? <Notice>{list.error}</Notice> : null}
+            {list.error && items.length > 0 ? <Notice>{list.error}</Notice> : null}
             {loading && items.length > 0 ? <Spinner color={colors.brand} /> : null}
           </View>
         }
         ListEmptyComponent={
-          loading ? <SkeletonList count={4} /> : <Notice tone="muted">لا توجد أحداث مطابقة.</Notice>
+          emptyState === 'loading' ? <SkeletonList count={4} /> : emptyState === 'error' ? (
+            <ErrorState title="تعذر تحميل سجل النشاط" onAction={pullRefresh} />
+          ) : emptyState === 'filtered' ? (
+            <EmptyState icon="search" title="لا توجد أحداث مطابقة" description="جرّب عبارة بحث أو فلترًا آخر." />
+          ) : (
+            <EmptyState icon="time" title="لا يوجد نشاط بعد" description="تظهر هنا الإجراءات التي يسجّلها حسابك." />
+          )
         }
         renderItem={({ item }) => (
           <SectionCard>
             <Text tone="ink" strong size={16}>{item.title}</Text>
             {item.description ? (
-              <Text style={{ textAlign: 'right', color: colors.muted, lineHeight: 22 }}>{item.description}</Text>
+              <Text tone="muted" size={14} style={{ lineHeight: 22 }}>{item.description}</Text>
             ) : null}
-            <Text tone="muted" size={11}>
+            <Text tone="muted" size={12}>
               {activityLabels[item.type] || 'نشاط مسجل'} · {dateLabel(item.createdAt)}
             </Text>
             {item.entityType && item.entityId ? (
