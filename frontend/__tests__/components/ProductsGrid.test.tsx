@@ -8,6 +8,7 @@ import { screen } from '@testing-library/react';
 import { setupUser } from '@/test-support/user-event';
 import { ProductsGrid } from '@/components/stores/ProductsGrid';
 import { productsApi } from '@/api/products.api';
+import { writeBrowseCity } from '@/lib/browseCity';
 
 const { mockUseInfiniteQuery } = vi.hoisted(() => ({ mockUseInfiniteQuery: vi.fn() }));
 vi.mock('@tanstack/react-query', async (importOriginal) => {
@@ -68,6 +69,7 @@ describe('ProductsGrid', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockSearchParams = new URLSearchParams();
+    writeBrowseCity(undefined);
     vi.mocked(productsApi.getAll).mockResolvedValue({ data: { data: page() } } as never);
     mockQuery();
   });
@@ -150,5 +152,21 @@ describe('ProductsGrid', () => {
     });
     renderGrid();
     expect(screen.getByRole('button', { name: 'تحميل المزيد' })).toBeInTheDocument();
+  });
+
+  // The grid filters only by the URL ?city= param, so the browse-city hint
+  // must only appear for an active city filter and name that city.
+  it('does not show the browse-city hint when no city filter is active', () => {
+    writeBrowseCity('خان يونس');
+    renderGrid();
+    expect(screen.queryAllByText(/النتائج في/)).toHaveLength(0);
+  });
+
+  it('shows the active URL city in the hint, not the browse preference', () => {
+    writeBrowseCity('خان يونس');
+    mockSearchParams = new URLSearchParams('city=رفح');
+    renderGrid();
+    expect(screen.getAllByText('رفح').length).toBeGreaterThan(0);
+    expect(screen.queryByText('خان يونس')).not.toBeInTheDocument();
   });
 });

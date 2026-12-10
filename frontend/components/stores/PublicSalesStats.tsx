@@ -14,7 +14,7 @@ import { sameOriginApi } from '@/lib/sameOriginApi';
 type Stats = PublicStoreSalesStats;
 
 export function PublicSalesStats({ slug }: { slug: string }) {
-  const { data, isLoading, isError, isFetching } = useQuery({
+  const { data, isLoading, isError, isFetching, refetch } = useQuery({
     queryKey: queryKeys.publicStoreSalesStats(slug),
     queryFn: async ({ signal }) => {
       const payload = await sameOriginApi<Stats>(`/public/stores/${encodeURIComponent(slug)}/stats`, {
@@ -35,7 +35,16 @@ export function PublicSalesStats({ slug }: { slug: string }) {
     </LoadingGate>;
   }
   if (!data) {
-    return <div className="rounded-2xl border p-8 text-center text-sm text-muted-foreground">تعذر تحميل إحصائيات المتجر.</div>;
+    // BUGFIX: this failure state had no way to recover; match MyStoreAnalytics'
+    // retry affordance (the route file already documents a retry path).
+    return (
+      <div className="flex flex-col items-center gap-3 rounded-2xl border p-8 text-center text-sm text-muted-foreground">
+        <p>تعذر تحميل إحصائيات المتجر.</p>
+        <button type="button" onClick={() => refetch()} className="text-sm text-primary hover:underline">
+          إعادة المحاولة
+        </button>
+      </div>
+    );
   }
 
   return (
