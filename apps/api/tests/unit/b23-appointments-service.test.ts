@@ -25,6 +25,7 @@ import { notificationEvents as notif } from '../../src/modules/engagement/notifi
 import { activityService } from '../../src/modules/engagement/activity';
 import { providerSchedulingService as sched } from '../../src/modules/services/service-providers/provider-scheduling';
 import { logger } from '../../src/shared/observability/logger';
+import { prisma } from '../../src/config/prisma';
 
 const m = (f: unknown) => f as jest.Mock;
 const day = { open: '06:00', close: '23:00' };
@@ -277,9 +278,25 @@ describe('getAvailability', () => {
   const D = '2099-08-03'; // Monday
   const free = (d = D) => svc.getAvailability('prov1', d);
   const ap = (s: string, e: string) => ({ scheduledStart: new Date(s), scheduledEnd: new Date(e) });
-  beforeEach(() => { m(sRepo.findById).mockResolvedValue({ suspended: false }); m(aRepo.findManyInRange).mockResolvedValue([]); });
+  // getAvailability also gates on the owner user's isActive bit (batch-2 audit), read via prisma.user.
+  let findUser: jest.SpyInstance;
+  beforeEach(() => {
+    m(sRepo.findById).mockResolvedValue({ suspended: false });
+    m(aRepo.findManyInRange).mockResolvedValue([]);
+    findUser = jest.spyOn(prisma.user, 'findUnique').mockResolvedValue({ isActive: true } as any);
+  });
+  afterEach(() => { findUser.mockRestore(); });
   it('provider missing', async () => { m(pRepo.findById).mockResolvedValue(null); expect((await rej(free())).code).toBe('SERVICE_PROVIDER_NOT_FOUND'); });
   it('suspended owner is hidden as not found', async () => { m(sRepo.findById).mockResolvedValue({ suspended: true }); expect((await rej(free())).code).toBe('SERVICE_PROVIDER_NOT_FOUND'); });
+  it('inactive owner user is hidden as not found', async () => {
+    findUser.mockResolvedValue({ isActive: false });
+    expect((await rej(free())).code).toBe('SERVICE_PROVIDER_NOT_FOUND');
+    expect(aRepo.findManyInRange).not.toHaveBeenCalled();
+  });
+  it('missing owner user row is hidden as not found', async () => {
+    findUser.mockResolvedValue(null);
+    expect((await rej(free())).code).toBe('SERVICE_PROVIDER_NOT_FOUND');
+  });
   it('missing owner row is tolerated', async () => { m(sRepo.findById).mockResolvedValue(null); expect((await free()).available).toBe(true); });
   it.each(['2099-13-40', 'nope', '2099-02-30'])('invalid date %s -> unavailable', async d => {
     expect(await free(d)).toEqual({ date: d, available: false, freeRanges: [] });
