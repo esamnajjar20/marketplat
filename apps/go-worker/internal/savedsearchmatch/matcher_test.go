@@ -178,3 +178,18 @@ func TestMatchesSearchQueryTypeScriptParity(t *testing.T) {
 		})
 	}
 }
+
+func TestQaribaHehVariantIsNotAStopWord(t *testing.T) {
+	// Parity: the TypeScript STOP_WORDS list (searchQueryIntelligence.ts) and
+	// its Go port in internal/search/query_intel.go list "قريب" and "قريبة"
+	// but not the heh-terminated colloquial spelling "قريبه". The saved-search
+	// matcher must keep it as a required concept instead of dropping it.
+	if variants := expandToken("قريبه"); len(variants) == 0 {
+		t.Fatalf("expandToken(قريبه) returned no variants; the word was treated as a stop word")
+	}
+	listing := Listing{Type: ProductEntity, Title: "دراجة هوائية", Description: "بحالة ممتازة"}
+	raw := rawFilters(t, `{"type":"products","q":"دراجة قريبه"}`)
+	if Matches(raw, listing) {
+		t.Errorf("query containing قريبه must not match a listing that lacks the term")
+	}
+}
