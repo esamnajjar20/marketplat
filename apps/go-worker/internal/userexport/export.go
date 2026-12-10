@@ -115,7 +115,7 @@ func WriteJSON(ctx context.Context, db *sql.DB, dst io.Writer, userID string) er
 		{"storeMemberships", `SELECT to_jsonb(x)::text FROM "store_members" x WHERE x."userId"=$1 OR x."invitedById"=$1 ORDER BY x."createdAt", x."id"`},
 		{"stories", `SELECT to_jsonb(x)::text FROM "stories" x WHERE x."userId"=$1 ORDER BY x."createdAt", x."id"`},
 		{"storyViews", `SELECT to_jsonb(x)::text FROM "story_views" x WHERE x."viewerId"=$1 ORDER BY x."viewedAt", x."storyId"`},
-		{"sellerRatingsGiven", `SELECT to_jsonb(x)::text FROM "seller_ratings" x WHERE x."raterId"=$1 ORDER BY x."createdAt", x."id"`},
+		{"sellerRatingsGiven", `SELECT (to_jsonb(x) - 'detachedFromAd')::text FROM "seller_ratings" x WHERE x."raterId"=$1 ORDER BY x."createdAt", x."id"`},
 		{"serviceReviewsGiven", `SELECT to_jsonb(x)::text FROM "service_reviews" x WHERE x."raterId"=$1 ORDER BY x."createdAt", x."id"`},
 		{"storeReviewsGiven", `SELECT to_jsonb(x)::text FROM "store_reviews" x WHERE x."raterId"=$1 ORDER BY x."createdAt", x."id"`},
 		{"salesCustomers", `SELECT to_jsonb(x)::text FROM "sales_customers" x WHERE x."sellerId"=$1 ORDER BY x."createdAt", x."id"`},

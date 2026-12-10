@@ -23,11 +23,20 @@ export type PublicSellerSummary = Omit<SellerProfileWithAds, 'ads'>;
 // service-reviews.repository.ts's ServiceReviewWithRater / stores'
 // StoreReviewWithRater — only id/name/avatarUrl, never email/phone, so
 // this public list can't leak contact info about whoever rated a seller.
+const publicSellerRatingSelect = {
+  id: true,
+  score: true,
+  comment: true,
+  sellerProfileId: true,
+  raterId: true,
+  adId: true,
+  createdAt: true,
+  rater: { select: { id: true, name: true, avatarUrl: true } },
+  ad: { select: { id: true, title: true } },
+} satisfies Prisma.SellerRatingSelect;
+
 export type SellerRatingWithRater = Prisma.SellerRatingGetPayload<{
-  include: {
-    rater: { select: { id: true; name: true; avatarUrl: true } };
-    ad: { select: { id: true; title: true } };
-  };
+  select: typeof publicSellerRatingSelect;
 }>;
 
 export const sellersRepository = {
@@ -247,10 +256,7 @@ export const sellersRepository = {
     const [ratings, total] = await Promise.all([
       prisma.sellerRating.findMany({
         where,
-        include: {
-          rater: { select: { id: true, name: true, avatarUrl: true } },
-          ad: { select: { id: true, title: true } },
-        },
+        select: publicSellerRatingSelect,
         orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
         skip,
         take,

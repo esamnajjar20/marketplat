@@ -618,11 +618,13 @@ model SellerRating {
   sellerProfileId String
   raterId         String
   adId            String?
+  detachedFromAd  Boolean       @default(false)
   createdAt       DateTime      @default(now())
   ad              Ad?           @relation(fields: [adId], references: [id])
   rater           User          @relation(fields: [raterId], references: [id], onDelete: Cascade)
   sellerProfile   SellerProfile @relation(fields: [sellerProfileId], references: [id], onDelete: Cascade)
 
+  // Ad-less ratings have a separate partial unique index in SQL migrations.
   @@unique([sellerProfileId, raterId, adId])
   @@index([sellerProfileId, createdAt, id])
   @@index([raterId])

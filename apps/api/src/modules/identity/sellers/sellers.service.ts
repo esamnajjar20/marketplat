@@ -11,6 +11,7 @@ import {
   CreateRatingInput,
   GetSellerRatingsQuery,
 } from './sellers.validation';
+import { isPrismaError } from '../../../shared/db/prismaErrors';
 import { ConflictError } from '../../../shared/errors/ConflictError';
 import { BadRequestError } from '../../../shared/errors/BadRequestError';
 import { NotFoundError } from '../../../shared/errors/NotFoundError';
@@ -328,12 +329,8 @@ export const sellersService = {
         );
       }
     } else {
-      // The @@unique([sellerProfileId, raterId, adId]) constraint does NOT
-      // dedupe rows where adId is NULL: Postgres treats NULLs as distinct
-      // in unique indexes, so the P2002 backstop below never fires for
-      // ad-less ratings and one rater could submit unlimited duplicates,
-      // skewing averageRating/totalRatings. Enforce the one-rating-per-
-      // rater rule for the null-adId case in the service instead.
+      // Keep the fast pre-check for sequential duplicates. The partial unique
+      // index on ad-less ratings handles concurrent writes that pass this check.
       const existing = await prisma.sellerRating.findFirst({
         where: { sellerProfileId, raterId, adId: null },
         select: { id: true },
@@ -356,13 +353,14 @@ export const sellersService = {
           comment: input.comment,
         });
       });
-    } catch (error: any) {
-      // seller_ratings has @@unique([sellerProfileId, raterId, adId]) —
-      // this is the DB-level backstop against duplicate ratings for the
-      // same seller+deal from the same rater.
-      if (error?.code === 'P2002') {
+    } catch (error) {
+      // Both the existing ad-linked key and the partial standalone key use
+      // the same public conflict code, including when both writes passed the lookup.
+      if (isPrismaError(error, 'P2002')) {
         throw new ConflictError(
-          'You have already rated this seller for this transaction.',
+          input.adId
+            ? 'You have already rated this seller for this transaction.'
+            : 'You have already rated this seller.',
           'ALREADY_RATED'
         );
       }
