@@ -1,6 +1,9 @@
 import { useLocalSearchParams } from 'expo-router';
+import { View } from 'react-native';
 import { pushOnce } from '@/lib/navigation';
 import { ErrorState, ListRow, LoadingState, PageShell, PrimaryButton, SectionHeader } from '@/components/ui';
+import { CategoryIcon } from '@/components/CategoryIcon';
+import { spacing } from '@/theme/tokens';
 import { fetchPublicCategories, flattenPublicCategories, type PublicCategory } from '@/features/categories/categories.api';
 import { useAsyncResource } from '@/hooks/useAsyncResource';
 
@@ -41,6 +44,9 @@ export default function CategoryDetailScreen() {
         <ErrorState description={error || undefined} onAction={() => void load()} />
       ) : (
         <>
+          <View style={{ alignItems: 'center', paddingVertical: spacing.sm }}>
+            <CategoryIcon slug={category.slug} size={72} />
+          </View>
           <SectionHeader title={name} subtitle={children.length > 0 ? 'تصفح الإعلانات ضمن هذا التصنيف أو انتقل إلى التصنيفات الفرعية.' : 'تصفح الإعلانات ضمن هذا التصنيف.'} />
           <PrimaryButton
             label="عرض إعلانات التصنيف"
@@ -51,6 +57,7 @@ export default function CategoryDetailScreen() {
             label="البحث عن محتوى مشابه"
             onPress={() => pushOnce({ pathname: '/search', params: { q: name } })}
           />
+          {children.length > 0 ? <SectionHeader title="التصنيفات الفرعية" /> : null}
           {children.map((child) => (
             <ListRow
               key={child.id}
