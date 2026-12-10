@@ -14,6 +14,7 @@ import { COPY } from '@/lib/copy';
 import { AppThemeProvider, useAppTheme, useAppThemeColors } from '@/theme/ThemeProvider';
 import { AuthProvider, useAuthStatus, useAuthUser } from '@/features/auth/AuthContext';
 import { ConnectivityProvider, useIsOnline } from '@/lib/connectivity';
+import { isNetworkErrorMessage } from '@/lib/network-error';
 import { requiresAuthenticatedUser } from '@/lib/navigation-policy';
 import { OutboxSyncLifecycleBridge } from '@/storage/OutboxSyncLifecycleBridge';
 import { FavoritesSyncLifecycleBridge } from '@/features/ads/FavoritesSyncLifecycleBridge';
@@ -33,10 +34,20 @@ initErrorReporting({ dsn: process.env.EXPO_PUBLIC_SENTRY_DSN });
 
 export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
   const colors = useAppThemeColors();
+  // Defaults to true when ConnectivityProvider is not mounted (this boundary
+  // replaces the tree), so classification then rests on the error message.
+  const isOnline = useIsOnline();
   if (__DEV__) console.error('[ErrorBoundary]', error);
   useEffect(() => {
     captureException(error, { boundary: 'root' });
   }, [error]);
+  // MOBILE-OFFLINE-ERROR-01: on intermittent links the most common cause of
+  // a root-level throw is a failed fetch, not an app bug. Match the web's
+  // OfflineErrorNotice: network-specific copy instead of the generic
+  // "unexpected error" that reads as "the app is broken".
+  const networkRelated = !isOnline || isNetworkErrorMessage(error?.message);
+  const title = networkRelated ? COPY.offlineErrorTitle : COPY.unexpectedErrorTitle;
+  const hint = networkRelated ? COPY.offlineErrorHint : COPY.unexpectedErrorHint;
   return (
     <View
       accessibilityRole="alert"
@@ -49,8 +60,8 @@ export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
         backgroundColor: colors.canvas,
       }}
     >
-      <Text style={{ ...typography.title, color: colors.ink, textAlign: 'center' }}>{COPY.unexpectedErrorTitle}</Text>
-      <Text style={{ ...typography.body, color: colors.muted, textAlign: 'center' }}>{COPY.unexpectedErrorHint}</Text>
+      <Text style={{ ...typography.title, color: colors.ink, textAlign: 'center' }}>{title}</Text>
+      <Text style={{ ...typography.body, color: colors.muted, textAlign: 'center' }}>{hint}</Text>
       <Pressable
         onPress={retry}
         accessibilityRole="button"
