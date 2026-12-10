@@ -34,8 +34,8 @@ const SearchResults = dynamic(
   () => import('@/components/ads/SearchResults').then((module) => module.SearchResults),
   {
     loading: () => (
-      <div className="space-y-3 py-4" role="status" aria-live="polite">
-        <p className="text-sm text-muted-foreground">جارٍ تحميل الإعلانات…</p>
+      <div className="py-4" role="status" aria-live="polite">
+        <p className="sr-only">جارٍ تحميل الإعلانات…</p>
         <div className={LIST_CARD_GRID_CLASS}>
           {Array.from({ length: 6 }, (_, i) => (
             <AdCardSkeleton key={i} />
@@ -60,7 +60,7 @@ export function AdsPageClient({ initialPage, initialPageUpdatedAt, searchParams 
   return (
     <ListPageShell
       title="الإعلانات"
-      description={`تصفح كل الإعلانات المنشورة في ${APP_NAME}`}
+      description={`تصفّح إعلانات ${APP_NAME} حسب الفئة أو المدينة أو السعر.`}
       className="bg-[var(--color-page)] dark:bg-background"
       toolbar={
         <div className="flex w-full flex-col gap-3">
