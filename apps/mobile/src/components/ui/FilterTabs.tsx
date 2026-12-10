@@ -1,7 +1,7 @@
 import { AppText as Text } from '@/components/ui/AppText';
 import { AccessiblePressable as Pressable } from '@/components/AccessiblePressable';
 import { useMemo } from 'react';
-import { StyleSheet, View, type ViewStyle } from 'react-native';
+import { ScrollView, StyleSheet, View, type ViewStyle } from 'react-native';
 import { fontSizes, radius, spacing, fontWeights, ux, type ColorPalette } from '@/theme/tokens';
 import { useAppTheme } from '@/theme/ThemeProvider';
 
@@ -20,38 +20,55 @@ export function FilterTabs<Key extends string = string>({
   value,
   onChange,
   style,
+  scrollable = false,
 }: {
   options: FilterTabOption<Key>[];
   /** مفتاح الخيار المختار حاليًا. */
   value: Key;
   onChange: (key: Key) => void;
   style?: ViewStyle;
+  /** للقوائم الطويلة من الخيارات: شريط أفقي قابل للتمرير بدل تقسيم العرض بالتساوي. */
+  scrollable?: boolean;
 }) {
   const { colors } = useAppTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
+  const tabs = options.map((option) => {
+    const selected = option.key === value;
+    return (
+      <Pressable
+        key={option.key}
+        accessibilityRole="tab"
+        accessibilityLabel={option.label}
+        accessibilityState={{ selected, disabled: !!option.disabled }}
+        disabled={option.disabled}
+        onPress={() => onChange(option.key)}
+        style={({ pressed }) => [
+          scrollable ? styles.tabScroll : styles.tab,
+          selected && styles.tabSelected,
+          option.disabled && styles.tabDisabled,
+          pressed && !option.disabled && !selected ? { opacity: ux.pressedOpacity } : null,
+        ]}
+      >
+        <Text maxFontSizeMultiplier={1.3} style={[styles.tabText, selected && styles.tabTextSelected]}>{option.label}</Text>
+      </Pressable>
+    );
+  });
+  if (scrollable) {
+    return (
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        accessibilityRole="tablist"
+        style={[styles.container, style]}
+        contentContainerStyle={styles.scrollContent}
+      >
+        {tabs}
+      </ScrollView>
+    );
+  }
   return (
     <View accessibilityRole="tablist" style={[styles.container, style]}>
-      {options.map((option) => {
-        const selected = option.key === value;
-        return (
-          <Pressable
-            key={option.key}
-            accessibilityRole="tab"
-            accessibilityLabel={option.label}
-            accessibilityState={{ selected, disabled: !!option.disabled }}
-            disabled={option.disabled}
-            onPress={() => onChange(option.key)}
-            style={({ pressed }) => [
-              styles.tab,
-              selected && styles.tabSelected,
-              option.disabled && styles.tabDisabled,
-              pressed && !option.disabled && !selected ? { opacity: ux.pressedOpacity } : null,
-            ]}
-          >
-            <Text maxFontSizeMultiplier={1.3} style={[styles.tabText, selected && styles.tabTextSelected]}>{option.label}</Text>
-          </Pressable>
-        );
-      })}
+      {tabs}
     </View>
   );
 }
@@ -72,6 +89,16 @@ function createStyles(palette: ColorPalette) {
       borderRadius: radius.pill,
       alignItems: 'center',
       justifyContent: 'center',
+    },
+    tabScroll: {
+      minHeight: 44,
+      paddingHorizontal: spacing.lg,
+      borderRadius: radius.pill,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    scrollContent: {
+      gap: spacing.xxs,
     },
     tabSelected: {
       backgroundColor: palette.brand,
