@@ -12,6 +12,7 @@ import { useAppTheme } from '@/theme/ThemeProvider';
 import { isAllowedMediaUrl } from '@/lib/safe-media-url';
 import { formatDate } from '@/lib/formatters';
 import { showToast } from '@/lib/toast';
+import { messageReceipt } from '@/components/messages/conversation-presentation';
 import * as WebBrowser from 'expo-web-browser';
 
 export type ConversationScreenMessage = ChatMessage & {
@@ -93,11 +94,13 @@ const ConversationMessageRow = memo(function ConversationMessageRow({
   const isCurrentAudio = playingAudioUrl === message.audioUrl;
   const metadataIconColor = imageOnly ? colors.brandOnSoft : isMine ? colors.onBrand : colors.muted;
 
+  const receipt = messageReceipt({ isMine, deleted: Boolean(message.deletedAt), pending, failed: permanentlyFailed, read: Boolean(message.readAt) });
+
   return (
     <>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={`رسالة من ${isMine ? 'أنت' : 'الطرف الآخر'}: ${body}`}
+        accessibilityLabel={`رسالة من ${isMine ? 'أنت' : 'الطرف الآخر'}: ${body}${receipt ? `، ${receipt.label}` : ''}`}
         accessibilityHint="اضغط مطولًا لعرض خيارات الرسالة"
         onLongPress={() => onLongPress(message)}
         delayLongPress={350}
@@ -211,18 +214,11 @@ const ConversationMessageRow = memo(function ConversationMessageRow({
           <Text style={[styles.time, isMine && !imageOnly && styles.mineTime]}>{formatMessageTime(message.createdAt)}</Text>
           {message.isPinned ? <AppIcon name="pin" size={12} color={metadataIconColor} /> : null}
           {message.isStarredByMe ? <AppIcon name="star" size={12} color={metadataIconColor} /> : null}
-          {isMine && !pending && !message.deletedAt ? (
-            <AppIcon
-              name={message.readAt ? 'checkDouble' : 'check'}
-              size={12}
-              color={imageOnly ? colors.brandOnSoft : message.readAt ? colors.brandOnSoft : (isMine ? colors.onBrand : colors.muted)}
-              style={{ marginStart: 2 }}
-            />
-          ) : null}
-          {pending ? (
-              <Text style={[styles.time, isMine && !imageOnly && styles.mineTime]}>
-              {permanentlyFailed ? 'تعذّر الإرسال' : 'بانتظار المزامنة'}
-            </Text>
+          {receipt ? (
+            <>
+              {receipt.icon ? <AppIcon name={receipt.icon} size={13} color={metadataIconColor} /> : null}
+              <Text style={[styles.time, isMine && !imageOnly && styles.mineTime]}>{receipt.label}</Text>
+            </>
           ) : null}
         </View>
 
@@ -304,11 +300,11 @@ export default ConversationMessageRow;
 function createStyles(colors: import('@/theme/tokens').ColorPalette) {
   return StyleSheet.create({
   bubble: {
-    maxWidth: '82%',
+    maxWidth: '86%',
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm + 2,
-    borderRadius: radius.md,
-    gap: spacing.sm,
+    borderRadius: radius.lg,
+    gap: spacing.xs,
     marginVertical: spacing.xs,
   },
   imageOnlyBubble: {

@@ -7,7 +7,10 @@ import { AppText as Text } from '@/components/ui/AppText';
 import { AccessiblePressable as Pressable } from '@/components/AccessiblePressable';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, KeyboardAvoidingView, Platform, TextInput, View } from 'react-native';
-import { Spinner } from '@/components/ui';
+import { EmptyState, IconButton, Spinner } from '@/components/ui';
+import { ConversationContextCard } from '@/components/messages/ConversationContextCard';
+import { ChatComposer } from '@/components/messages/ChatComposer';
+import { getConversationContext } from '@/components/messages/conversation-presentation';
 import { confirmAlert } from '@/lib/confirm';
 import * as ImagePicker from 'expo-image-picker';
 import * as DocumentPicker from 'expo-document-picker';
@@ -557,7 +560,7 @@ export default function ConversationScreen() {
   }, [id, csrfToken, savingConversationFlags]);
   const visibleMessages = searchOpen && normalizedSearch ? messages.filter(message => normalizePhoneDigits(message.body || '').toLocaleLowerCase().includes(normalizedSearch)) : messages;
   const other = conversation && user ? (conversation.buyerId === user.id ? conversation.seller : conversation.buyer) : null;
-  const contextTitle = conversation?.context?.title || conversation?.ad?.title || conversation?.serviceRequest?.listing?.title;
+  const listingContext = getConversationContext(conversation);
   const mutedUntil = conversation?.mySettings?.mutedUntil;
   const isMuted = Boolean(mutedUntil && Date.parse(mutedUntil) > Date.now());
   const otherPresence = conversation?.otherPartyPresence;
@@ -615,49 +618,27 @@ export default function ConversationScreen() {
       ] : []}
     />
     <View style={styles.header}>
-      <Pressable
-        onPress={() => goBack()}
-        accessibilityRole="button"
-        accessibilityLabel="رجوع"
-        style={({ pressed }) => [styles.headerBtn, pressed && styles.pressed]}
-      >
-        <Text style={styles.link}>رجوع</Text>
-      </Pressable>
+      <IconButton icon="back" label="رجوع" onPress={() => goBack('/messages')} />
       <Pressable
         onPress={() => other?.id && pushOnce({ pathname: '/profile/[id]', params: { id: other.id } })}
-        accessibilityRole="button"
-        accessibilityLabel={`عرض الملف الشخصي لـ ${other?.name || 'الطرف الآخر'}`}
+        accessibilityRole={other?.id ? "button" : undefined}
+        disabled={!other?.id}
+        accessibilityLabel={other?.id ? `عرض الملف الشخصي لـ ${other?.name || 'الطرف الآخر'}` : undefined}
         style={({ pressed }) => [styles.headerCenter, pressed && styles.pressed]}
       >
-        <Avatar uri={other?.avatarUrl} name={other?.name} size="sm" />
+        <Avatar uri={isAllowedMediaUrl(other?.avatarUrl) ? other.avatarUrl : null} name={other?.name} size="sm" fallbackInitial="؟" />
         <View style={styles.headerText}>
           <Text numberOfLines={1} style={styles.heading}>{other?.name || 'المحادثة'}</Text>
           {other && presenceLabel ? <Text numberOfLines={1} style={[styles.presence, otherPresence?.online && { color: colors.success }]}>{presenceLabel}</Text> : null}
-          {contextTitle ? <Text numberOfLines={1} style={styles.context}>{`بخصوص: ${contextTitle}`}</Text> : null}
         </View>
       </Pressable>
-      <Pressable
-        onPress={() => setConversationActionsOpen(true)}
-        accessibilityRole="button"
-        accessibilityLabel="خيارات المحادثة"
-        accessibilityState={{ disabled: savingConversationFlags }}
-        disabled={savingConversationFlags}
-        style={({ pressed }) => [styles.headerBtn, pressed && styles.pressed]}
-      >
-        <Text style={styles.link}>خيارات</Text>
-      </Pressable>
-      <Pressable
-        onPress={() => setSearchOpen(value => !value)}
-        accessibilityRole="button"
-        accessibilityLabel={searchOpen ? 'إغلاق البحث' : 'بحث في الرسائل'}
-        style={({ pressed }) => [styles.headerBtn, pressed && styles.pressed]}
-      >
-        <Text style={styles.link}>{searchOpen ? 'إغلاق' : 'بحث'}</Text>
-      </Pressable>
+      <IconButton icon={searchOpen ? 'close' : 'search'} label={searchOpen ? 'إغلاق البحث' : 'بحث في الرسائل'} tone="plain" onPress={() => setSearchOpen(value => !value)} />
+      <IconButton icon="more" label="خيارات المحادثة" tone="plain" disabled={savingConversationFlags} onPress={() => setConversationActionsOpen(true)} />
     </View>
+    {!error && listingContext ? <ConversationContextCard context={listingContext} /> : null}
     {searchOpen ? <View style={styles.searchBar}><TextInput allowFontScaling maxFontSizeMultiplier={1.3} accessibilityLabel="البحث في الرسائل المحمّلة" value={messageSearch} onChangeText={setMessageSearch} placeholder="ابحث في الرسائل المحمّلة…" placeholderTextColor={colors.muted} style={styles.searchInput} textAlign="right"/><Text style={styles.searchCount}>{normalizedSearch ? `${visibleMessages.length} نتيجة` : 'بحث محلي دون طلبات إضافية'}</Text></View> : null}
     {loading ? <View style={styles.center}><Spinner size="large" color={colors.brand}/><Text style={styles.muted}>جاري تحميل الرسائل…</Text></View> : error ? <View style={styles.center}><Text style={styles.title}>تعذر فتح المحادثة</Text><Text style={styles.muted}>{error}</Text><Pressable accessibilityRole="button" style={styles.primary} onPress={() => void load()}><Text style={styles.primaryText}>إعادة المحاولة</Text></Pressable></View> : <>
-      <FlatList {...denseListPerf} ref={listRef} data={visibleMessages} keyExtractor={(item) => item.id} contentContainerStyle={styles.messages} keyboardShouldPersistTaps="handled" maintainVisibleContentPosition={{ minIndexForVisible: 0 }} onContentSizeChange={() => { if (!initialScrollDone.current && messages.length > 0) requestAnimationFrame(() => requestAnimationFrame(() => { if (initialScrollDone.current || loadingOlder || userScrolledAway.current) return; listRef.current?.scrollToEnd({ animated: false }); initialScrollDone.current = true; })); }} onScroll={(event) => { const offset = event.nativeEvent.contentOffset.y; const distanceFromBottom = event.nativeEvent.contentSize.height - event.nativeEvent.layoutMeasurement.height - offset; userScrolledAway.current = distanceFromBottom > 120; if (offset <= 40) void loadOlder(); }} scrollEventThrottle={250} ListHeaderComponent={loadingOlder ? <Spinner size="small" color={colors.brand} /> : nextCursor ? <Text style={styles.olderHint}>اسحب إلى الأعلى لتحميل الرسائل الأقدم</Text> : undefined} ListEmptyComponent={<Text style={styles.muted}>لا توجد رسائل بعد. ابدأ المحادثة برسالة واضحة.</Text>} renderItem={({ item }) => (
+      <FlatList {...denseListPerf} ref={listRef} data={visibleMessages} keyExtractor={(item) => item.id} contentContainerStyle={styles.messages} keyboardShouldPersistTaps="handled" maintainVisibleContentPosition={{ minIndexForVisible: 0 }} onContentSizeChange={() => { if (!initialScrollDone.current && messages.length > 0) requestAnimationFrame(() => requestAnimationFrame(() => { if (initialScrollDone.current || loadingOlder || userScrolledAway.current) return; listRef.current?.scrollToEnd({ animated: false }); initialScrollDone.current = true; })); }} onScroll={(event) => { const offset = event.nativeEvent.contentOffset.y; const distanceFromBottom = event.nativeEvent.contentSize.height - event.nativeEvent.layoutMeasurement.height - offset; userScrolledAway.current = distanceFromBottom > 120; if (offset <= 40) void loadOlder(); }} scrollEventThrottle={250} ListHeaderComponent={loadingOlder ? <Spinner size="small" color={colors.brand} /> : nextCursor ? <Text style={styles.olderHint}>اسحب إلى الأعلى لتحميل الرسائل الأقدم</Text> : undefined} ListEmptyComponent={<EmptyState icon="messages" title={searchOpen && normalizedSearch ? "لا توجد رسائل مطابقة" : "لا توجد رسائل بعد"} description={searchOpen && normalizedSearch ? "جرّب كلمة أخرى في الرسائل المحمّلة." : "ابدأ المحادثة برسالة واضحة."} />} renderItem={({ item }) => (
         <ConversationMessageRow
           message={item}
           isMine={item.senderId === user?.id}
@@ -673,7 +654,34 @@ export default function ConversationScreen() {
           audioDuration={playingAudioUrl === item.audioUrl ? audioPlayerStatus.duration : 0}
         />
       )} />
-      <>{pendingMediaCount > 0 ? <Text style={styles.pendingMedia}>مرفقات محفوظة للإرسال: {pendingMediaCount}</Text> : null}{isRecordingAudio ? <View style={styles.recordingBanner} accessibilityLiveRegion="polite"><Text style={styles.recordingBannerText}>جارٍ تسجيل رسالة صوتية… اضغط زر الإيقاف للإرسال</Text><View style={styles.recordingDot}/></View> : null}{replyingTo ? <View style={styles.replyingBanner}><View style={styles.replyingText}><Text style={styles.replyingTitle}>الرد على رسالة</Text><Text numberOfLines={1} style={styles.replyingBody}>{replyingTo.deletedAt ? 'رسالة محذوفة' : replyingTo.body || 'رسالة أو مرفق'}</Text></View><Pressable accessibilityRole="button" accessibilityLabel="إلغاء الرد" onPress={() => setReplyingTo(null)} style={styles.replyingClose}><Text style={styles.replyingCloseText}>×</Text></Pressable></View> : null}<View style={styles.composer}><Pressable accessibilityRole="button" accessibilityLabel={isRecordingAudio ? 'إيقاف التسجيل الصوتي وإرساله' : 'إضافة صورة أو ملف أو تسجيل صوتي'} disabled={!accessToken || uploadingImage} onPress={() => isRecordingAudio ? void toggleAudioRecording() : setComposerActionsOpen(true)} style={[styles.attach, isRecordingAudio && styles.recording, uploadingImage && styles.disabled]}><Text style={[styles.attachText, isRecordingAudio && styles.recordingGlyph]}>{uploadingImage ? '…' : isRecordingAudio ? '■' : '＋'}</Text></Pressable><Pressable accessibilityRole="button" accessibilityLabel="الردود السريعة" onPress={() => setQuickRepliesOpen(true)} style={styles.quickReplyButton}><Text style={styles.quickReplyText}>رد</Text></Pressable><TextInput allowFontScaling maxFontSizeMultiplier={1.3} value={draft} onChangeText={setDraft} placeholder="اكتب رسالتك…" placeholderTextColor={colors.muted} multiline maxLength={2000} textAlign="right" style={styles.input} accessibilityLabel="نص الرسالة"/><Pressable accessibilityRole="button" accessibilityLabel="إرسال الرسالة" disabled={!draft.trim() || sending} onPress={() => void submit()} style={[styles.send, (!draft.trim() || sending) && styles.disabled]}><Text style={styles.sendText}>{sending ? '…' : 'إرسال'}</Text></Pressable></View></>
+      <ChatComposer
+        draft={draft}
+        onDraft={setDraft}
+        signedIn={Boolean(accessToken)}
+        canAttach={Boolean(accessToken) && !uploadingImage}
+        recording={isRecordingAudio}
+        sending={sending}
+        onAttachment={() => isRecordingAudio ? void toggleAudioRecording() : setComposerActionsOpen(true)}
+        onQuickReplies={() => setQuickRepliesOpen(true)}
+        onSend={() => void submit()}
+      >
+        {pendingMediaCount > 0 ? <Text style={styles.pendingMedia}>مرفقات محفوظة للإرسال: {pendingMediaCount}</Text> : null}
+        {isRecordingAudio ? (
+          <View style={styles.recordingBanner} accessibilityLiveRegion="polite">
+            <Text style={styles.recordingBannerText}>جارٍ تسجيل رسالة صوتية… اضغط زر الإيقاف للإرسال</Text>
+            <View style={styles.recordingDot} />
+          </View>
+        ) : null}
+        {replyingTo ? (
+          <View style={styles.replyingBanner}>
+            <View style={styles.replyingText}>
+              <Text style={styles.replyingTitle}>الرد على رسالة</Text>
+              <Text numberOfLines={1} style={styles.replyingBody}>{replyingTo.deletedAt ? 'رسالة محذوفة' : replyingTo.body || 'رسالة أو مرفق'}</Text>
+            </View>
+            <IconButton icon="close" label="إلغاء الرد" tone="plain" onPress={() => setReplyingTo(null)} />
+          </View>
+        ) : null}
+      </ChatComposer>
     </>}
   </KeyboardAvoidingView></ScreenFrame>;
 }

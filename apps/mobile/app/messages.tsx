@@ -14,7 +14,7 @@ import { fetchConversationsPage, fetchUsersPresence, setConversationFlags, type 
 import { useUnreadCounts } from '@/features/messaging/useUnreadCounts';
 import { useChatInboxLiveStream } from '@/features/messaging/useChatInboxLiveStream';
 import type { ChatLiveEvent } from '@/features/messaging/chat-live-stream';
-import { AppHeader, Chip, EmptyState, ErrorState, PrimaryButton, SearchBar, SkeletonList } from '@/components/ui';
+import { AppHeader, EmptyState, ErrorState, FilterTabs, PrimaryButton, SearchBar, SectionHeader, SkeletonList } from '@/components/ui';
 import { spacing, typography, insets } from '@/theme/tokens';
 import ConversationListItem from '@/features/messaging/ConversationListItem';
 import { getInboxEmptyCopy } from '@/features/messaging/inbox-empty-copy';
@@ -240,40 +240,19 @@ export default function MessagesScreen() {
         value={search}
         onChangeText={setSearch}
         onSubmit={() => setDebouncedSearch(search.trim())}
-        placeholder="ابحث عن شخص أو رسالة…"
+        placeholder="ابحث عن شخص أو إعلان أو رسالة…"
         accessibilityLabel="البحث في المحادثات"
       />
-      <View style={styles.filters}>
-        {([
-          ['all', 'الكل'],
-          ['unread', 'غير مقروءة'],
-          ['archived', 'الأرشيف'],
-        ] as const).map(([value, label]) => (
-          <Chip
-            key={value}
-            label={label}
-            selected={filter === value}
-            onPress={() => setFilter(value)}
-          />
-        ))}
-      </View>
-      <View style={styles.filters}>
-        {([
-          ['all', 'كل المصادر'],
-          ['users', 'أشخاص'],
-          ['stores', 'متاجر'],
-        ] as const).map(([value, label]) => (
-          <Chip
-            key={value}
-            label={label}
-            selected={sourceFilter === value}
-            onPress={() => setSourceFilter(value)}
-          />
-        ))}
-      </View>
+      <FilterTabs<Filter> options={[
+        { key: 'all', label: 'الكل' }, { key: 'unread', label: 'غير مقروءة' }, { key: 'archived', label: 'الأرشيف' },
+      ]} value={filter} onChange={setFilter} />
+      <SectionHeader title="مصدر المحادثة" />
+      <FilterTabs<SourceFilter> options={[
+        { key: 'all', label: 'كل المصادر' }, { key: 'users', label: 'أشخاص' }, { key: 'stores', label: 'متاجر' },
+      ]} value={sourceFilter} onChange={setSourceFilter} />
       {error ? <Text style={styles.moreError}>{error}</Text> : null}
     </View>
-  ), [error, filter, search, sourceFilter, styles.filters, styles.headerContent, styles.moreError]);
+  ), [error, filter, search, sourceFilter, styles.headerContent, styles.moreError]);
   const listFooter = useMemo(() => (
     <View style={styles.footer}>
       {hasMore ? (
@@ -362,11 +341,6 @@ const createThemeStyles = (colors: ColorPalette) => StyleSheet.create({
   headerContent: {
     gap: spacing.md,
     paddingBottom: spacing.md,
-  },
-  filters: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: spacing.sm,
   },
   separator: { height: spacing.sm },
   footer: {
