@@ -11,6 +11,7 @@ import { useEffect, useState } from 'react';
 
 import IntentPrefetchLink from '@/components/navigation/IntentPrefetchLink';
 import { usePathname } from 'next/navigation';
+import { cn } from '@/lib/utils';
 import { Logo }           from './Logo';
 import { ThemeToggle }    from './ThemeToggle';
 // PERF-BUNDLE-HEADER-01: MobileNav/UserMenu/NotificationBell/MessagesLink كسولة — انظر LazyHeaderParts.
@@ -63,6 +64,9 @@ export function PublicHeader({ showSearch = true, showMenuTrigger = false }: Pro
   // Search is a single icon (no inline field) — it opens /search, which owns the input.
   const pathname = usePathname();
   const onSearchPage = pathname === ROUTES.search;
+  // DETAILS-CHROME-01: on detail pages nothing stays pinned to the screen —
+  // the header scrolls away with the page instead of sticking to the top.
+  const isDetailRoute = /^\/(ads|products|services|requests|stores)\/[^/]+/.test(pathname ?? '');
   // @418-FIX: useSearchParams() here wrapped every public route in
   // a Suspense boundary; Next streamed the loading shell and then
   // hydrated against a different tree — React #418 args[]=HTML on
@@ -80,7 +84,7 @@ export function PublicHeader({ showSearch = true, showMenuTrigger = false }: Pro
       : 'text-muted-foreground hover:bg-muted hover:text-foreground';
 
   return (
-    <header className="site-public-header pwa-safe-top sticky top-0 z-50 w-full border-b border-border/80 bg-background/90 shadow-xs backdrop-blur-md supports-[backdrop-filter]:bg-background/75">
+    <header className={cn('site-public-header pwa-safe-top top-0 z-50 w-full border-b border-border/80 bg-background/90 shadow-xs backdrop-blur-md supports-[backdrop-filter]:bg-background/75', !isDetailRoute && 'sticky')}>
       {/* VISUAL (mobile top-bar redesign): a dedicated compact title
           row for < md, replacing the cramped single h-16 row that used
           to squeeze the logo, bell and hamburger together with no

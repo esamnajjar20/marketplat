@@ -122,7 +122,8 @@ export default function RequestDetailPage() {
 
   return (
     <div
-      className={`mx-auto max-w-3xl space-y-5 px-3 py-4 sm:space-y-6 sm:p-4 sm:pb-10 ${!isOwner && request.status === 'OPEN' && !isError ? 'pb-sticky-contact' : 'pb-4'}`}
+      // DETAILS-CHROME-01: fixed CTA bar removed — no bottom reserve.
+      className="mx-auto max-w-3xl space-y-5 px-3 py-4 pb-4 sm:space-y-6 sm:p-4 sm:pb-10"
       dir="rtl"
     >
       {isError && request && isAuthenticated && (
@@ -281,30 +282,8 @@ export default function RequestDetailPage() {
         />
       )}
 
-      {/* Mobile sticky CTA — matches design mockup */}
-      {!isOwner && request.status === 'OPEN' && !isError && (
-        <div
-          className="sticky-contact-bar fixed inset-x-0 z-40 border-t border-border bg-card/95 px-4 py-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))] shadow-[0_-4px_16px_-8px_hsl(var(--shadow-color)/0.12)] backdrop-blur md:hidden"
-        >
-          <div className="mx-auto flex max-w-3xl items-center gap-2.5">
-            <div className="min-w-0 flex-1">
-              <div className="text-2xs-tight text-[var(--color-text-muted)]">الميزانية</div>
-              <b className="text-card-title font-extrabold text-[var(--color-primary-strong)] tabular-nums">
-                {budget ?? 'مفتوحة'}
-              </b>
-            </div>
-            {isAuthenticated ? (
-              <Button asChild className="h-11 flex-[1.6] rounded-xl text-sm font-bold">
-                <a href="#offer-form">قدّم عرضًا</a>
-              </Button>
-            ) : (
-              <Button asChild className="h-11 flex-[1.6] rounded-xl text-sm font-bold">
-                <IntentPrefetchLink href={loginHref} prefetch={false}>سجّل الدخول</IntentPrefetchLink>
-              </Button>
-            )}
-          </div>
-        </div>
-      )}
+      {/* DETAILS-CHROME-01: the mobile fixed CTA bar was removed; the offer
+          form (#offer-form) and login link are inline on this page already. */}
 
       <ConfirmDialog
         open={confirmCancel}

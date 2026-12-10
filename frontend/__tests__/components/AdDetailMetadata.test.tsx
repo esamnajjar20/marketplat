@@ -3,7 +3,8 @@
  *
  * Batch 27 — AdDetailMetadata: title/mobile price, meta row, favorite
  * button state, badge links (status/condition/category), analytics events
- * and the seller-message button gating (own ad / signed out).
+ * The single inline seller-message button lives in the SellerCard (seller info
+ * card), not in this metadata block (DETAILS-CHROME-01: de-duplicated).
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { renderWithProviders as render } from '@/test-support/render';
@@ -124,21 +125,4 @@ describe('AdDetailMetadata', () => {
     expect(track).toHaveBeenCalledWith('AD_VIEW', { adId: ad.id, condition: 'USED' });
   });
 
-  it('shows the seller-message button for signed-in non-owners', () => {
-    const onStartConversation = vi.fn();
-    render(<AdDetailMetadata ad={ad} {...base} onStartConversation={onStartConversation} />);
-    fireEvent.click(screen.getByRole('button', { name: 'مراسلة البائع' }));
-    expect(onStartConversation).toHaveBeenCalledTimes(1);
-  });
-
-  it('hides the seller-message button for the owner', () => {
-    render(<AdDetailMetadata ad={ad} {...base} isOwnAd />);
-    expect(screen.queryByRole('button', { name: 'مراسلة البائع' })).not.toBeInTheDocument();
-  });
-
-  it('hides the seller-message button when signed out', () => {
-    useAuthStore.setState({ isAuthenticated: false });
-    render(<AdDetailMetadata ad={ad} {...base} />);
-    expect(screen.queryByRole('button', { name: 'مراسلة البائع' })).not.toBeInTheDocument();
-  });
 });

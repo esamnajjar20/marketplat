@@ -4,16 +4,14 @@
  * Batch 26 — ad detail page sections:
  *  - AdDetailDescription: description fallback text, mobile-only lazy
  *    SellerCard, report action
- *  - AdDetailStickyCta: hidden for own ads, SOLD state, messaging loading
  *  - PublishedSuccessBanner: appears only with ?published=1 and cleans the
  *    query param so it does not reappear on back navigation
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { renderWithProviders as render } from '@/test-support/render';
-import { screen, fireEvent, cleanup } from '@testing-library/react';
+import { screen, cleanup } from '@testing-library/react';
 import { afterEach } from 'vitest';
 import { AdDetailDescription } from '@/components/ads/AdDetailDescription';
-import { AdDetailStickyCta } from '@/components/ads/AdDetailStickyCta';
 import { PublishedSuccessBanner } from '@/components/ads/PublishedSuccessBanner';
 import { writeClientUrl } from '@/lib/urlWithParams';
 import type { Ad } from '@/types/ad.types';
@@ -91,34 +89,6 @@ describe('AdDetailDescription', () => {
     render(<AdDetailDescription ad={ad} />);
     expect(await screen.findByTestId('seller-card')).toHaveTextContent('ad-1');
     expect(screen.getByTestId('report-ad')).toHaveTextContent('ad-1');
-  });
-});
-
-describe('AdDetailStickyCta', () => {
-  afterEach(() => cleanup());
-
-  const base = {
-    transitionClass: 't',
-    hiddenClass: '',
-    onMessageClick: vi.fn(),
-    isMessaging: false,
-  };
-
-  it('renders nothing for the owner', () => {
-    const { container } = render(<AdDetailStickyCta ad={ad} isOwnAd {...base} />);
-    expect(container.firstChild).toBeNull();
-  });
-
-  it('shows the message button and fires the handler', () => {
-    const onMessageClick = vi.fn();
-    render(<AdDetailStickyCta ad={ad} isOwnAd={false} {...base} onMessageClick={onMessageClick} />);
-    fireEvent.click(screen.getByRole('button', { name: 'مراسلة' }));
-    expect(onMessageClick).toHaveBeenCalledTimes(1);
-  });
-
-  it('disables the button and shows "غير متاح" when the ad is SOLD', () => {
-    render(<AdDetailStickyCta ad={{ ...ad, status: 'SOLD' }} isOwnAd={false} {...base} />);
-    expect(screen.getByRole('button', { name: 'غير متاح' })).toBeDisabled();
   });
 });
 

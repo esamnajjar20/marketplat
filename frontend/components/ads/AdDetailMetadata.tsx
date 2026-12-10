@@ -10,7 +10,6 @@ import { AD_STATUS_VARIANT } from '@/lib/adStatus';
 import { formatRelativeTime, formatPrice } from '@/lib/formatters';
 import { SaveOfflineButton } from '@/components/shared/SaveOfflineButton';
 import { ShareAdButton } from '@/components/ads/ShareAdButton';
-import { useAuthStore, selectIsAuthenticated } from '@/store/auth.store';
 import { useCategories } from '@/hooks/queries/useCategories';
 import { track } from '@/lib/analytics';
 import type { Ad } from '@/types/ad.types';
@@ -22,9 +21,6 @@ interface AdDetailMetadataProps {
   onFavorite: () => void;
   toggleFavoritePending: boolean;
   now: number | null;
-  isOwnAd: boolean;
-  onStartConversation: () => void;
-  startConversationPending: boolean;
 }
 
 export function AdDetailMetadata({
@@ -33,11 +29,7 @@ export function AdDetailMetadata({
   onFavorite,
   toggleFavoritePending,
   now,
-  isOwnAd,
-  onStartConversation,
-  startConversationPending,
 }: AdDetailMetadataProps) {
-  const isAuth = useAuthStore(selectIsAuthenticated);
   const { data: categories } = useCategories();
   const categorySlug = categories?.find((c) => c.id === ad.categoryId)?.slug;
   const categoryUrl = categorySlug ? ROUTES.category(categorySlug) : `/search?categoryId=${ad.categoryId}`;
@@ -142,19 +134,6 @@ export function AdDetailMetadata({
         </IntentPrefetchLink>
       </div>
 
-      {!isOwnAd && isAuth && (
-        <Button
-          variant="default"
-          size="lg"
-          className="w-full gap-2 rounded-xl"
-          loading={startConversationPending}
-          loadingText="جارٍ…"
-          onClick={onStartConversation}
-        >
-          <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" /></svg>
-          مراسلة البائع
-        </Button>
-      )}
     </div>
   );
 }

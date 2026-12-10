@@ -1,13 +1,12 @@
 'use client';
 
 import { signalNavigationStart } from '@/components/shared/NavigationProgress';
-import { useStickyCtaVisible } from '@/hooks/useStickyCtaVisible';
 import { useEffect, useMemo, useState, useCallback } from 'react';
 import { Skeleton } from '@/components/shared/ui/Skeleton';
 import { AdDetailGallery } from '@/components/ads/AdDetailGallery';
 import { ROUTES } from '@/lib/constants';
 import dynamic from 'next/dynamic';
-// BUNDLE-OPT-03: Lazy-load below-fold sections (metadata, description, sidebar, sticky CTA)
+// BUNDLE-OPT-03: Lazy-load below-fold sections (metadata, description, sidebar)
 // These are loaded after initial render to reduce First Load JS
 const AdDetailMetadata = dynamic(
   () => import('@/components/ads/AdDetailMetadata').then((m) => m.AdDetailMetadata),
@@ -24,18 +23,12 @@ const AdDetailSidebar = dynamic(
   // main column into a thin strip while the sidebar chunk was loading.
   { loading: () => <div aria-hidden="true" className="hidden w-full shrink-0 lg:block lg:w-1/3"><Skeleton className="h-48 w-full" /></div> },
 );
-const AdDetailStickyCta = dynamic(
-  () => import('@/components/ads/AdDetailStickyCta').then((m) => m.AdDetailStickyCta),
-  { loading: () => null },
-);
 import { useToggleFavorite } from '@/hooks/mutations/useFavoriteMutations';
 import { useIsFavorited } from '@/hooks/queries/useFavorites';
 import { queryKeys } from '@/lib/queryKeys';
 import { useAuthStore, selectIsAuthenticated, selectUser } from '@/store/auth.store';
 import { useCategories } from '@/hooks/queries/useCategories';
 // PERF-BUNDLE-AD-01: offlineAutoRead (~10 KB) يُحمَّل داخل الـ effect (fire-and-forget أصلًا).
-import { useStartConversation } from '@/hooks/mutations/useStartConversation';
-import { track } from '@/lib/analytics';
 import { toast } from 'sonner';
 import { useRouter } from 'next/navigation';
 import { useQueryClient } from '@tanstack/react-query';
@@ -68,7 +61,6 @@ export function useCategoryHref(categoryId: string | undefined) {
 interface Props { ad: Ad; isFavorited?: boolean; }
 
 export function AdDetail({ ad, isFavorited = false }: Props) {
-  const stickyCta = useStickyCtaVisible();
   const [now, setNow] = useState<number | null>(null);
 
   useEffect(() => {
@@ -80,7 +72,6 @@ export function AdDetail({ ad, isFavorited = false }: Props) {
   const currentUser = useAuthStore(selectUser);
   const [authMounted, setAuthMounted] = useState(false);
   useEffect(() => setAuthMounted(true), []);
-  const startConversation = useStartConversation();
   // Persisted Zustand state is unavailable during SSR. Delay owner-only
   // presentation until mount so server and first client render agree.
   const isOwnAd = authMounted && currentUser?.id === ad.user.id;
@@ -136,25 +127,6 @@ export function AdDetail({ ad, isFavorited = false }: Props) {
     toggleFavorite.mutate(ad.id);
   }, [ad.id, isAuth, toggleFavorite, router, signalNavigationStart, toast]);
 
-  const handleStartConversation = useCallback(() => {
-    if (!isAuth) {
-      toast.error('سجّل الدخول لمراسلة البائع');
-      const destination = `${ROUTES.login}?from=${encodeURIComponent(ROUTES.adDetail(ad.id))}`;
-      signalNavigationStart(destination);
-      router.push(destination);
-      return;
-    }
-    track('CONTACT_CLICK', { adId: ad.id, sellerId: ad.user.id });
-    startConversation.mutate(
-      { adId: ad.id },
-      { onSuccess: (conversation) => {
-        const destination = ROUTES.conversationDetail(conversation!.id);
-        signalNavigationStart(destination);
-        router.push(destination);
-      } }
-    );
-  }, [ad.id, ad.user.id, isAuth, startConversation, router, signalNavigationStart, toast, track]);
-
   // Auto-save visited ad for offline reading (fire-and-forget)
   useEffect(() => {
     void import('@/lib/offlineAutoRead')
@@ -177,9 +149,6 @@ export function AdDetail({ ad, isFavorited = false }: Props) {
                 onFavorite={handleFavorite}
                 toggleFavoritePending={toggleFavorite.isPending}
                 now={now}
-                isOwnAd={isOwnAd}
-                onStartConversation={handleStartConversation}
-                startConversationPending={startConversation.isPending}
               />
 
               {/* Description, mobile seller card and report action */}
@@ -189,16 +158,6 @@ export function AdDetail({ ad, isFavorited = false }: Props) {
         {/* RIGHT: Sidebar (price + seller + safety) - LAZY LOADED */}
         <AdDetailSidebar ad={ad} isOwnAd={isOwnAd} />
       </div>
-
-      {/* Mobile sticky contact CTA - LAZY LOADED */}
-      <AdDetailStickyCta
-        ad={ad}
-        isOwnAd={isOwnAd}
-        transitionClass={stickyCta.transitionClass}
-        hiddenClass={stickyCta.hiddenClass}
-        onMessageClick={handleStartConversation}
-        isMessaging={startConversation.isPending}
-      />
 
     </>
   );
