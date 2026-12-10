@@ -26,7 +26,7 @@ import { queryKeys } from '@/lib/queryKeys';
 import type { BrowsePage } from '@/types/browse.types';
 import type { ServiceListingWithProvider } from '@/types/service.types';
 import { CACHE_TTL } from '@/lib/constants';
-import { canonicalBrowseSearchParams, getBrowseNumber, getBrowseParam, parseBrowseSearchParams, serializeBrowseSearchParams, SSR_BROWSE_PAGE_SIZE, type BrowseSearchParams } from '@/lib/browseSearchParams';
+import { canonicalBrowseSearchParams, getBrowseEnum, getBrowseNonNegativeNumber, getBrowseParam, parseBrowseSearchParams, serializeBrowseSearchParams, SSR_BROWSE_PAGE_SIZE, type BrowseSearchParams } from '@/lib/browseSearchParams';
 import { useMemo } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { Skeleton } from '@/components/shared/ui/Skeleton';
@@ -50,11 +50,11 @@ export function ServiceListingsGrid({ initialPage, initialPageUpdatedAt, searchP
   const serviceTypeId = getBrowseParam(searchParams, 'serviceTypeId');
   const providerId = getBrowseParam(searchParams, 'providerId');
   const city = getBrowseParam(searchParams, 'city');
-  const serviceLocation = (getBrowseParam(searchParams, 'serviceLocation') as 'AT_CUSTOMER' | 'AT_PROVIDER' | 'REMOTE' | undefined) ?? undefined;
-  const minPrice = getBrowseNumber(searchParams, 'minPrice');
-  const maxPrice = getBrowseNumber(searchParams, 'maxPrice');
-  const sortBy = (getBrowseParam(searchParams, 'sortBy') as ServiceListingSortField) ?? 'createdAt';
-  const sortOrder = (getBrowseParam(searchParams, 'sortOrder') as 'asc' | 'desc') ?? 'desc';
+  const serviceLocation = getBrowseEnum(searchParams, 'serviceLocation', ['AT_CUSTOMER', 'AT_PROVIDER', 'REMOTE'] as const);
+  const minPrice = getBrowseNonNegativeNumber(searchParams, 'minPrice');
+  const maxPrice = getBrowseNonNegativeNumber(searchParams, 'maxPrice');
+  const sortBy = getBrowseEnum<ServiceListingSortField>(searchParams, 'sortBy', ['createdAt', 'price', 'views']) ?? 'createdAt';
+  const sortOrder = getBrowseEnum(searchParams, 'sortOrder', ['asc', 'desc'] as const) ?? 'desc';
   const view = getBrowseParam(searchParams, 'view') === 'list' ? 'list' : 'grid';
 
   const networkPolicy = useNetworkPolicy();

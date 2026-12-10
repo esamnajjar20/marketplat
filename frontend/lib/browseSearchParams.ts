@@ -63,6 +63,15 @@ export function normalizePriceRange(
   return { minPrice: min, maxPrice: max };
 }
 
+/** getBrowseNumber that also drops negative values (price filters are >= 0). */
+export function getBrowseNonNegativeNumber(
+  params: BrowseSearchParams,
+  key: string,
+): number | undefined {
+  const parsed = getBrowseNumber(params, key);
+  return parsed !== undefined && parsed >= 0 ? parsed : undefined;
+}
+
 /** Serialize the current route query for URL-backed client controls without
  * making result grids call useSearchParams during their server render.
  */
