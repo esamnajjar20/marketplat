@@ -24,6 +24,7 @@ import { ProductCard } from '@/components/ui/ProductCard';
 import { normalizeNumericInput } from '@/lib/normalize-numeric-input';
 import { radius, spacing, typography } from '@/theme/tokens';
 import { resultCountLabel } from '@/lib/result-count';
+import { countProductListFilters } from '@/features/commerce/product-list-filter-count';
 
 type ProductSort = 'newest' | 'price_asc' | 'price_desc' | 'views';
 const PRODUCT_SORTS: { value: ProductSort; label: string }[] = [
@@ -166,8 +167,7 @@ export default function ProductsScreen() {
     : categoryId
       ? 'تصفح المنتجات ضمن القسم المحدد'
       : 'تصفح المنتجات المعروضة في المتاجر';
-  const activeFilterCount = [categoryId, appliedFilters.city, appliedFilters.minPrice, appliedFilters.maxPrice,
-    appliedFilters.hasPromotion ? 'promotion' : '', appliedFilters.sort !== 'newest' ? appliedFilters.sort : ''].filter(Boolean).length;
+  const activeFilterCount = countProductListFilters(categoryId, appliedFilters);
 
   return (
     <ScreenFrame>
@@ -224,7 +224,7 @@ export default function ProductsScreen() {
                   <View style={styles.priceField}><Field label="السعر من" value={minPriceInput} onChangeText={setMinPriceInput} keyboardType="decimal-pad" placeholder="بدون حد أدنى" /></View>
                   <View style={styles.priceField}><Field label="السعر إلى" value={maxPriceInput} onChangeText={setMaxPriceInput} keyboardType="decimal-pad" placeholder="بدون حد أعلى" /></View>
                 </View>
-                {filterError ? <Text style={styles.filterError}>{filterError}</Text> : null}
+                {filterError ? <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={styles.filterError}>{filterError}</Text> : null}
                 <View style={styles.filterActions}>
                   <PrimaryButton label="تطبيق الفلاتر" onPress={applyFilters} />
                   <SecondaryButton label="مسح الفلاتر" onPress={clearFilters} />
@@ -276,7 +276,7 @@ const createThemeStyles = (colors: ColorPalette) => StyleSheet.create({
   priceField: { flex: 1, minWidth: 0 },
   filterError: { color: colors.danger ?? colors.ink, ...typography.caption, textAlign: 'right' },
   filterActions: { gap: spacing.sm },
-  subtitle: { ...typography.caption, color: colors.muted, textAlign: 'right' },
+  subtitle: { ...typography.body, color: colors.muted, textAlign: 'right' },
   actions: { gap: spacing.sm },
   sectionRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   sectionTitle: { ...typography.subtitle, color: colors.ink },
