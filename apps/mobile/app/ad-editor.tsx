@@ -5,6 +5,10 @@ import type { ColorPalette } from '@/theme/tokens';
 import { useAppTheme } from '@/theme/ThemeProvider';
 import { AppImage } from '@/components/AppImage';
 import { AppIcon } from '@/components/Icons';
+import { AdEditorSection } from '@/components/ad-editor/AdEditorSection';
+import { AdEditorPreview } from '@/components/ad-editor/AdEditorPreview';
+import { buildAdEditorPreview } from '@/components/ad-editor/preview-model';
+import { formatNumber } from '@/lib/formatters';
 import { AppText as Text } from '@/components/ui/AppText';
 import { AccessiblePressable as Pressable } from '@/components/AccessiblePressable';
 import React, { useEffect, useRef, useState, useMemo } from 'react';
@@ -29,9 +33,15 @@ import { enqueueMutation } from '@/storage/outbox-manager';
 import { fontSizes, radius, spacing, fontWeights, insets, sizes } from '@/theme/tokens';
 import { adEditorSchema, validate } from '@/lib/validation';
 import { createMobileOperationId } from '@/lib/operation-id';
-import { AppHeader, Chip, Notice, PrimaryButton, LoadingState } from '@/components/ui';
+import { AppHeader, Badge, Chip, IconButton, Notice, PrimaryButton, LoadingState } from '@/components/ui';
 import { Field } from '@/components/ui/Field';
 import { showToast } from '@/lib/toast';
+const conditionOptions = [
+    { value: '', label: 'غير محدد' },
+    { value: 'NEW', label: 'جديد' },
+    { value: 'USED', label: 'مستعمل' },
+    { value: 'REFURBISHED', label: 'مجدّد' },
+] as const;
 const emptyDraft: AdDraft = {
     title: '', description: '', price: '', city: '', categoryId: '', isNegotiable: false, images: [], condition: '', storeId: null
 };
@@ -44,6 +54,7 @@ export default function AdEditorScreen() {
     const id = Array.isArray(params.id) ? params.id[0] : params.id;
     const { user } = useAuthUser();
     const { accessToken, csrfToken } = useAuthSession();
+    const [previewOpen, setPreviewOpen] = useState(false);
     const [draft, setDraft] = useState<AdDraft>(emptyDraft);
     const [originalImages, setOriginalImages] = useState<string[]>([]);
     const [existingImages, setExistingImages] = useState<string[]>([]);
@@ -51,7 +62,7 @@ export default function AdEditorScreen() {
     const [saving, setSaving] = useState(false);
     const createOperationIdRef = useRef(createMobileOperationId('ad-create'));
     const [error, setError] = useState<string | null>(null);
-    const { categories, categoriesError } = useAdEditorCategories();
+    const { categories, categoriesError, loadingCategories } = useAdEditorCategories();
     const [pickingImages, setPickingImages] = useState(false);
     const [publisherStores, setPublisherStores] = useState<Array<{ id: string; name: string }>>([]);
     const [publisherStoresError, setPublisherStoresError] = useState<string | null>(null);
@@ -426,32 +437,7 @@ export default function AdEditorScreen() {
             setSaving(false);
         }
     };
-    if (!user)
-        return <ScreenFrame><AppHeader title="محرر الإعلان"/><View style={styles.center}><Text style={styles.title}>سجّل الدخول لإدارة إعلاناتك</Text><PrimaryButton label="تسجيل الدخول" onPress={() => router.push('/login')}/></View></ScreenFrame>;
-    if (loading)
-        return <ScreenFrame><AppHeader title="محرر الإعلان"/><LoadingState message="جاري تحميل الإعلان…"/></ScreenFrame>;
-    return <ScreenFrame><AppHeader title={id ? 'تعديل الإعلان' : 'إضافة إعلان'} onBack={() => goBack()}/>
-    <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}><ScrollView ref={scrollRef} contentContainerStyle={styles.form} keyboardShouldPersistTaps="handled">
-      {!id && draftOwnerReady === String(user.id) && draftSaveStatus !== 'idle' ? (<Text accessibilityRole="text" accessibilityLiveRegion="polite" style={[styles.note, draftSaveStatus === 'error' && styles.error]}>
-          {draftSaveStatus === 'saved'
-                ? 'تم حفظ المسودة على الجهاز'
-                : draftSaveStatus === 'error'
-                    ? 'تعذّر حفظ المسودة على الجهاز'
-                    : draftSaveStatus === 'saving'
-                        ? 'جارٍ حفظ المسودة محليًا…'
-                        : 'سيتم حفظ المسودة محليًا…'}
-        </Text>) : null}
-      <Text style={styles.sectionLabel}>1) البيانات الأساسية</Text><Text style={styles.sectionHint}>العنوان والسعر والموقع كما سيظهر للمشترين</Text><Field label="عنوان الإعلان *" value={draft.title} onChangeText={(v) => set('title', v)} maxLength={200} placeholder="مثال: هاتف بحالة ممتازة" labelStyle={styles.label} inputStyle={styles.input} />
-      <Field label="الوصف *" value={draft.description} onChangeText={(v) => set('description', v)} maxLength={5000} multiline placeholder="اكتب تفاصيل الإعلان بوضوح…" labelStyle={styles.label} inputStyle={[styles.input, styles.multiline]} />
-      <Field label="السعر (شيكل)" value={draft.price} onChangeText={(v) => set('price', v)} keyboardType="decimal-pad" placeholder="اتركه فارغًا إذا لم تحدد السعر" labelStyle={styles.label} inputStyle={styles.input} />
-      <Field label="المدينة *" value={draft.city} onChangeText={(v) => set('city', v)} maxLength={100} placeholder="المدينة" labelStyle={styles.label} inputStyle={styles.input} />
-      <Text style={styles.label}>التصنيف</Text>
-      {categoriesError ? <Text style={styles.error}>{categoriesError}</Text> : null}
-      <View style={styles.categoryWrap}>{categories.map((category) => <Chip key={category.id} label={category.nameAr || category.name} selected={draft.categoryId === category.id} onPress={() => set('categoryId', category.id)} />)}</View>
-      <Text style={styles.label}>حالة المنتج</Text><View style={styles.categoryWrap}>{([{ value: '', label: 'غير محدد' }, { value: 'NEW', label: 'جديد' }, { value: 'USED', label: 'مستعمل' }, { value: 'REFURBISHED', label: 'مجدّد' }] as const).map((option) => <Chip key={option.value || 'unspecified'} label={option.label} selected={(draft.condition || '') === option.value} onPress={() => set('condition', option.value)} />)}</View>
-      {!id ? <><Text style={styles.label}>النشر باسم</Text><View style={styles.categoryWrap}><Chip label="حسابي الشخصي" selected={!draft.storeId} onPress={() => setDraft((current) => ({ ...current, storeId: null }))} />{publisherStores.map((store) => <Chip key={store.id} label={store.name} selected={draft.storeId === store.id} onPress={() => setDraft((current) => ({ ...current, storeId: store.id }))} />)}</View>{publisherStoresError ? <Text style={styles.note}>{publisherStoresError}</Text> : null}</> : null}
-      <Text style={styles.sectionLabel}>2) الصور</Text><Text style={styles.sectionHint}>صورة واحدة على الأقل عند النشر الجديد · حتى {MAX_AD_IMAGES} صور بحجم 5MB لكل صورة</Text>
-      <Pressable accessibilityRole="button" accessibilityLabel="اختيار صور للإعلان" disabled={pickingImages || remainingAdImageSlots(existingImages.length, draft.images.length) === 0} style={[styles.secondary, (pickingImages || remainingAdImageSlots(existingImages.length, draft.images.length) === 0) && styles.disabled]} onPress={() => void (async () => {
+    const pickImages = async () => {
         setPickingImages(true);
         setError(null);
         try {
@@ -490,76 +476,200 @@ export default function AdEditorScreen() {
         finally {
             setPickingImages(false);
         }
-    })()}><Text style={styles.secondaryText}>{pickingImages ? 'جاري فتح الصور…' : 'اختيار صور من الهاتف'}</Text></Pressable>
-      {id && existingImages.length ? <><Text style={styles.note}>الصور المنشورة حاليًا — يمكنك حذف صورة أو تحريكها لتغيير ترتيب العرض.</Text><View style={styles.imageGrid}>{existingImages.map((uri, index) => <View key={`${uri}-${index}`} style={styles.imageTile}><AppImage uri={uri} style={styles.previewImage}/><View style={styles.imageControls}><Pressable accessibilityRole="button" accessibilityLabel="تحريك الصورة للأمام" disabled={index === 0} onPress={() => setExistingImages((current) => {
-        const next = [...current];
-        [next[index - 1], next[index]] = [next[index], next[index - 1]];
-        return next;
-    })} style={[styles.imageControl, index === 0 && styles.disabled]}><AppIcon name="forward" size={18} color={colors.brand}/></Pressable><Pressable accessibilityRole="button" accessibilityLabel="تحريك الصورة للخلف" disabled={index === existingImages.length - 1} onPress={() => setExistingImages((current) => {
-        const next = [...current];
-        [next[index], next[index + 1]] = [next[index + 1], next[index]];
-        return next;
-    })} style={[styles.imageControl, index === existingImages.length - 1 && styles.disabled]}><AppIcon name="back" size={18} color={colors.brand}/></Pressable></View><Pressable accessibilityRole="button" accessibilityLabel="حذف الصورة" disabled={existingImages.length <= 1 && draft.images.length === 0} onPress={() => setExistingImages((current) => current.filter((_, imageIndex) => imageIndex !== index))} style={[styles.removeImage, existingImages.length <= 1 && draft.images.length === 0 && styles.disabled]}><Text style={styles.removeImageText}>×</Text></Pressable></View>)}</View></> : null}
-      {draft.images.length ? <><Text style={styles.note}>صور جديدة ستُضاف عند الحفظ</Text><View style={styles.imageGrid}>{draft.images.map((image, index) => <View key={`${image.uri}-${index}`} style={styles.imageTile}><AppImage uri={image.uri} style={styles.previewImage}/><Pressable accessibilityRole="button" accessibilityLabel="إزالة الصورة الجديدة" onPress={() => {
-        setDraft((current) => ({
-            ...current, images: current.images.filter((_, imageIndex) => imageIndex !== index)
-        }));
-    }} style={styles.removeImage}><Text style={styles.removeImageText}>×</Text></Pressable></View>)}</View></> : !existingImages.length ? <Text style={styles.note}>لم تختر صورًا بعد.</Text> : null}
-      <Text style={styles.sectionLabel}>3) خيارات النشر</Text>
-      <View style={styles.switchRow}><Text style={styles.switchLabel}>السعر قابل للتفاوض</Text><Switch accessibilityLabel="السعر قابل للتفاوض" value={draft.isNegotiable} onValueChange={(v) => set('isNegotiable', v)} trackColor={{ true: colors.brand }}/></View>
-      {error ? <Notice>{error}</Notice> : null}
-      <Text style={styles.note}>عند حفظ إعلان جديد، يجب رفع صورة واحدة على الأقل. عند تعديل إعلان، تُضاف الصور الجديدة وتُحفظ تغييرات حذف/ترتيب الصور الحالية عند الاتصال بالإنترنت.</Text>
-      <PrimaryButton label={saving ? 'جاري الحفظ…' : id ? 'حفظ التعديلات' : 'نشر الإعلان'} busy={saving} onPress={() => {
-        void submit();
-    }}/>
-    </ScrollView></KeyboardAvoidingView>
-  </ScreenFrame>;
+    };
+    if (!user)
+        return <ScreenFrame><AppHeader title="محرر الإعلان"/><View style={styles.center}><Text style={styles.title}>سجّل الدخول لإدارة إعلاناتك</Text><PrimaryButton label="تسجيل الدخول" onPress={() => router.push('/login')}/></View></ScreenFrame>;
+    if (loading)
+        return <ScreenFrame><AppHeader title="محرر الإعلان"/><LoadingState message="جاري تحميل الإعلان…"/></ScreenFrame>;
+
+    const photoCount = existingImages.length + draft.images.length;
+    const photosFull = remainingAdImageSlots(existingImages.length, draft.images.length) === 0;
+    const pickedCategory = categories.find((category) => category.id === draft.categoryId);
+    const condition = draft.condition ? conditionOptions.find((option) => option.value === draft.condition)?.label : undefined;
+    const publisher = id ? undefined : draft.storeId
+        ? publisherStores.find((store) => store.id === draft.storeId)
+        : { name: user.name, avatar: user.avatarUrl };
+
+    return (
+        <ScreenFrame>
+            <AppHeader title={id ? 'تعديل الإعلان' : 'إضافة إعلان'} onBack={() => goBack()} />
+            <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+                <ScrollView ref={scrollRef} contentContainerStyle={styles.form} keyboardShouldPersistTaps="handled">
+                    {!id && draftOwnerReady === String(user.id) && draftSaveStatus !== 'idle' ? (
+                        <Text accessibilityRole="text" accessibilityLiveRegion="polite" style={[styles.note, draftSaveStatus === 'error' && styles.error]}>
+                            {draftSaveStatus === 'saved'
+                                ? 'تم حفظ المسودة على الجهاز'
+                                : draftSaveStatus === 'error'
+                                    ? 'تعذّر حفظ المسودة على الجهاز'
+                                    : draftSaveStatus === 'saving'
+                                        ? 'جارٍ حفظ المسودة محليًا…'
+                                        : 'سيتم حفظ المسودة محليًا…'}
+                        </Text>
+                    ) : null}
+
+                    <AdEditorSection step={1} title="صور الإعلان" subtitle={id ? 'أول صورة في الترتيب هي الغلاف.' : 'أضف صورة واحدة على الأقل. الأولى هي الغلاف.'} slug="electronics" icon="image">
+                        <View style={styles.inlineRow}>
+                            <Badge label={`${formatNumber(photoCount, 0)} من ${formatNumber(MAX_AD_IMAGES, 0)} صور`} tone="accent" />
+                            <Text style={styles.note}>حتى {formatNumber(5, 0)} ميغابايت لكل صورة</Text>
+                        </View>
+                        <Pressable
+                            accessibilityRole="button"
+                            accessibilityState={{ disabled: pickingImages || photosFull, busy: pickingImages }}
+                            accessibilityLabel="اختيار صور للإعلان"
+                            disabled={pickingImages || photosFull}
+                            onPress={() => { void pickImages(); }}
+                            style={({ pressed }) => [styles.photoPicker, (pickingImages || photosFull || pressed) && styles.disabled]}
+                        >
+                            <View style={styles.pickerIcon}><AppIcon name="image" size={24} color={colors.brandOnSoft} /></View>
+                            <View style={styles.actionText}>
+                                <Text tone="ink" strong size={15}>{pickingImages ? 'جارٍ فتح الصور…' : photosFull ? 'بلغت الحد الأقصى للصور' : 'اختيار صور من الهاتف'}</Text>
+                                <Text style={styles.note}>{photosFull ? 'احذف صورة لإضافة أخرى.' : 'JPEG أو PNG أو WebP'}</Text>
+                            </View>
+                        </Pressable>
+                        {id && existingImages.length > 0 ? (
+                            <View style={styles.fieldGroup}>
+                                <Text style={styles.label}>الصور المنشورة</Text>
+                                <Text style={styles.note}>احذف صورة أو حرّكها لتغيير ترتيب العرض.</Text>
+                                <View style={styles.imageGrid}>
+                                    {existingImages.map((uri, index) => (
+                                        <View key={`${uri}-${index}`} style={styles.imageTile}>
+                                            <AppImage uri={uri} style={styles.previewImage} accessibilityLabel={`الصورة المنشورة ${formatNumber(index + 1, 0)}`} />
+                                            {index === 0 ? <View style={styles.coverLabel}><Badge label="الغلاف" tone="brand" /></View> : null}
+                                            <View style={styles.imageControls}>
+                                                <IconButton icon="forward" iconSize={18} tone="overlay" label={`تحريك الصورة ${formatNumber(index + 1, 0)} للأمام`} disabled={index === 0} onPress={() => setExistingImages((current) => {
+                                                    const next = [...current];
+                                                    [next[index - 1], next[index]] = [next[index], next[index - 1]];
+                                                    return next;
+                                                })} />
+                                                <IconButton icon="back" iconSize={18} tone="overlay" label={`تحريك الصورة ${formatNumber(index + 1, 0)} للخلف`} disabled={index === existingImages.length - 1} onPress={() => setExistingImages((current) => {
+                                                    const next = [...current];
+                                                    [next[index], next[index + 1]] = [next[index + 1], next[index]];
+                                                    return next;
+                                                })} />
+                                            </View>
+                                            <IconButton icon="close" tone="danger" label={`حذف الصورة المنشورة ${formatNumber(index + 1, 0)}`} disabled={existingImages.length <= 1 && draft.images.length === 0} onPress={() => setExistingImages((current) => current.filter((_, imageIndex) => imageIndex !== index))} style={styles.removeImage} />
+                                        </View>
+                                    ))}
+                                </View>
+                            </View>
+                        ) : null}
+                        {draft.images.length > 0 ? (
+                            <View style={styles.fieldGroup}>
+                                <Text style={styles.label}>{id ? 'صور جديدة ستُضاف عند الحفظ' : 'الصور المختارة'}</Text>
+                                <View style={styles.imageGrid}>
+                                    {draft.images.map((image, index) => (
+                                        <View key={`${image.uri}-${index}`} style={styles.imageTile}>
+                                            <AppImage uri={image.uri} style={styles.previewImage} accessibilityLabel={`الصورة الجديدة ${formatNumber(index + 1, 0)}`} />
+                                            {existingImages.length === 0 && index === 0 ? <View style={styles.coverLabel}><Badge label="الغلاف" tone="brand" /></View> : null}
+                                            <IconButton icon="close" tone="danger" label={`إزالة الصورة الجديدة ${formatNumber(index + 1, 0)}`} onPress={() => {
+                                                setDraft((current) => ({
+                                                    ...current, images: current.images.filter((_, imageIndex) => imageIndex !== index)
+                                                }));
+                                            }} style={styles.removeImage} />
+                                        </View>
+                                    ))}
+                                </View>
+                            </View>
+                        ) : null}
+                    </AdEditorSection>
+
+                    <AdEditorSection step={2} title="تفاصيل الإعلان" subtitle="صِف ما تبيعه واختر التصنيف والحالة." slug={pickedCategory?.slug ?? 'books-education'} icon={pickedCategory ? undefined : 'file'}>
+                        <Field label="عنوان الإعلان *" value={draft.title} onChangeText={(v) => set('title', v)} maxLength={200} placeholder="مثال: هاتف بحالة ممتازة" />
+                        <Field label="الوصف *" value={draft.description} onChangeText={(v) => set('description', v)} maxLength={5000} multiline placeholder="اكتب تفاصيل الإعلان بوضوح…" />
+                        <View style={styles.fieldGroup}>
+                            <Text style={styles.label}>التصنيف</Text>
+                            {categoriesError ? <Notice>{categoriesError}</Notice> : loadingCategories ? <Text style={styles.note}>جارٍ تحميل التصنيفات…</Text> : null}
+                            <View style={styles.inlineRow}>{categories.map((category) => <Chip key={category.id} label={category.nameAr || category.name} selected={draft.categoryId === category.id} onPress={() => set('categoryId', category.id)} />)}</View>
+                        </View>
+                        <View style={styles.fieldGroup}>
+                            <Text style={styles.label}>حالة المنتج</Text>
+                            <View style={styles.inlineRow}>{conditionOptions.map((option) => <Chip key={option.value || 'unspecified'} label={option.label} selected={(draft.condition || '') === option.value} onPress={() => set('condition', option.value)} />)}</View>
+                        </View>
+                    </AdEditorSection>
+
+                    <AdEditorSection step={3} title="السعر والموقع" subtitle="حدّد المدينة، واترك السعر فارغًا إذا كنت تفضّل الاتفاق عند التواصل." slug="furniture" icon="pin">
+                        <Field label="السعر (شيكل)" value={draft.price} onChangeText={(v) => set('price', v)} keyboardType="decimal-pad" placeholder="اختياري" />
+                        <View style={styles.switchRow}>
+                            <Text tone="ink" strong size={14} style={styles.actionText}>السعر قابل للتفاوض</Text>
+                            <Switch accessibilityLabel="السعر قابل للتفاوض" value={draft.isNegotiable} onValueChange={(v) => set('isNegotiable', v)} trackColor={{ true: colors.brand }} />
+                        </View>
+                        <Field label="المدينة *" value={draft.city} onChangeText={(v) => set('city', v)} maxLength={100} placeholder="المدينة" />
+                        {!id ? (
+                            <View style={styles.fieldGroup}>
+                                <Text style={styles.label}>النشر باسم</Text>
+                                <View style={styles.inlineRow}>
+                                    <Chip label="حسابي الشخصي" selected={!draft.storeId} onPress={() => setDraft((current) => ({ ...current, storeId: null }))} />
+                                    {publisherStores.map((store) => <Chip key={store.id} label={store.name} selected={draft.storeId === store.id} onPress={() => setDraft((current) => ({ ...current, storeId: store.id }))} />)}
+                                </View>
+                                {publisherStoresError ? <Text style={styles.note}>{publisherStoresError}</Text> : null}
+                            </View>
+                        ) : null}
+                    </AdEditorSection>
+
+                    <AdEditorSection step={4} title={id ? 'راجع التعديلات' : 'راجع الإعلان'} subtitle="المعاينة اختيارية ولا ترسل الإعلان." slug="other" icon="eye">
+                        <Pressable
+                            accessibilityRole="button"
+                            accessibilityState={{ expanded: previewOpen }}
+                            onPress={() => setPreviewOpen((current) => !current)}
+                            style={({ pressed }) => [styles.previewToggle, pressed && styles.disabled]}
+                        >
+                            <AppIcon name="eye" size={20} color={colors.brand} />
+                            <Text tone="brand" strong size={14} style={styles.actionText}>{previewOpen ? 'إخفاء المعاينة' : 'عرض المعاينة'}</Text>
+                            <AppIcon name={previewOpen ? 'chevronUp' : 'chevronDown'} size={16} color={colors.brand} />
+                        </Pressable>
+                        {previewOpen ? <AdEditorPreview
+                            preview={buildAdEditorPreview(draft, existingImages)}
+                            category={pickedCategory ? { label: pickedCategory.nameAr || pickedCategory.name, slug: pickedCategory.slug } : undefined}
+                            condition={condition}
+                            publisher={publisher}
+                        /> : null}
+                        {error ? <Notice>{error}</Notice> : null}
+                        <Text style={styles.note}>{id ? 'يتطلب حذف الصور المنشورة أو تغيير ترتيبها اتصالًا بالإنترنت.' : 'دون اتصال، يُحفظ الإعلان للمزامنة ولا يُنشر فورًا.'}</Text>
+                        <PrimaryButton label={saving ? 'جاري الحفظ…' : id ? 'حفظ التعديلات' : 'نشر الإعلان'} busy={saving} onPress={() => {
+                            void submit();
+                        }} />
+                    </AdEditorSection>
+                </ScrollView>
+            </KeyboardAvoidingView>
+        </ScreenFrame>
+    );
 }
 const createThemeStyles = (colors: ColorPalette) => StyleSheet.create({
-    sectionLabel: {
-        fontSize: fontSizes[16], fontWeight: fontWeights.bold, color: colors.ink, textAlign: 'right', marginTop: spacing.sm
+    flex: { flex: 1 },
+    form: { padding: spacing.lg, gap: spacing.md, paddingBottom: insets.formBottom },
+    fieldGroup: { gap: spacing.sm },
+    label: { fontSize: fontSizes[14], fontWeight: fontWeights.bold, color: colors.ink, textAlign: 'right' },
+    switchRow: {
+        flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: sizes.touchTarget,
     },
-    sectionHint: {
-        fontSize: fontSizes[12], color: colors.muted, textAlign: 'right', marginBottom: spacing.xs, lineHeight: 18
-    }, flex: { flex: 1 }, form: {
-        padding: spacing.lg, gap: spacing.md, paddingBottom: insets.formBottom
-    }, label: {
-        fontSize: fontSizes[14], fontWeight: fontWeights.bold, color: colors.ink, textAlign: 'right', marginTop: spacing.sm
-    }, input: {
-        backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.controlBorder, borderRadius: radius.md, paddingHorizontal: spacing.md, paddingVertical: spacing.md, color: colors.ink, fontSize: fontSizes[15], minHeight: 54
-    }, multiline: { minHeight: 130 }, switchRow: {
-        flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: spacing.sm
-    }, switchLabel: {
-        fontSize: fontSizes[14], fontWeight: fontWeights.bold, color: colors.ink, textAlign: 'right'
-    }, error: {
-        color: colors.danger, backgroundColor: colors.dangerSoft, padding: spacing.md, borderRadius: radius.sm, textAlign: 'right', lineHeight: 21
-    }, note: {
-        color: colors.muted, fontSize: fontSizes[12], lineHeight: 19, textAlign: 'right'
-    }, imageControls: {
-        position: 'absolute', bottom: 3, left: 3, right: 3, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center'
-    }, imageControl: {
-        width: sizes.touchTarget, height: sizes.touchTarget, borderRadius: radius.pill, backgroundColor: colors.mediaControlOverlay, alignItems: 'center', justifyContent: 'center'
-    }, disabled: { opacity: .6 }, center: {
-        flex: 1, alignItems: 'center', justifyContent: 'center', padding: spacing.xl, gap: spacing.md
-    }, categoryWrap: {
-        flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm
-    }, secondary: {
-        alignItems: 'center', borderWidth: 1, borderColor: colors.brand, borderRadius: radius.md, padding: spacing.md, marginTop: spacing.sm
-    }, secondaryText: {
-        color: colors.brand, fontWeight: fontWeights.bold
-    }, imageGrid: {
-        flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md, marginTop: spacing.sm
-    }, imageTile: {
-        width: 148, height: 148, position: 'relative'
-    }, previewImage: {
-        width: 148, height: 148, borderRadius: radius.md, backgroundColor: colors.border
-    }, removeImage: {
-        position: 'absolute', top: 3, start: 3, width: sizes.touchTarget, height: sizes.touchTarget, borderRadius: radius.pill, backgroundColor: colors.danger, alignItems: 'center', justifyContent: 'center'
-    }, removeImageText: {
-        color: colors.onDanger, fontSize: fontSizes[22], fontWeight: fontWeights.bold, lineHeight: 25
-    }, title: {
-        color: colors.ink, fontWeight: fontWeights.bold, fontSize: fontSizes[17]
-    }, muted: {
-        color: colors.muted, fontSize: fontSizes[13], textAlign: 'center'
-    }
+    error: { color: colors.dangerText, backgroundColor: colors.dangerSoft, padding: spacing.md, borderRadius: radius.sm, textAlign: 'right' },
+    note: { color: colors.muted, fontSize: fontSizes[12], lineHeight: 19, textAlign: 'right' },
+    inlineRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm },
+    photoPicker: {
+        flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: spacing.md,
+        borderWidth: 1, borderStyle: 'dashed', borderColor: colors.brand, borderRadius: radius.input,
+        backgroundColor: colors.brandSoft,
+    },
+    pickerIcon: {
+        width: 44, height: 44, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center',
+        backgroundColor: colors.surface,
+    },
+    actionText: { flex: 1, minWidth: 0, gap: spacing.xxs },
+    previewToggle: {
+        flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: sizes.touchTarget,
+        paddingHorizontal: spacing.md, paddingVertical: spacing.sm, borderRadius: radius.input,
+        borderWidth: StyleSheet.hairlineWidth, borderColor: colors.controlBorder,
+    },
+    disabled: { opacity: 0.6 },
+    center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: spacing.xl, gap: spacing.md },
+    imageGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+    imageTile: { width: '47%', maxWidth: 148, aspectRatio: 1, position: 'relative' },
+    previewImage: { width: '100%', height: '100%', borderRadius: radius.md, backgroundColor: colors.border },
+    coverLabel: { position: 'absolute', top: spacing.xs, end: spacing.xs, maxWidth: '58%' },
+    imageControls: {
+        position: 'absolute', bottom: spacing.xxs, start: spacing.xxs, end: spacing.xxs,
+        flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
+    },
+    removeImage: { position: 'absolute', top: spacing.xxs, start: spacing.xxs },
+    title: { color: colors.ink, fontWeight: fontWeights.bold, fontSize: fontSizes[17] },
 });
