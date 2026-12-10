@@ -49,4 +49,16 @@ describe('ReceiptPageClient store header', () => {
     opts.onSuccess();
     expect(push).toHaveBeenCalledWith('/account/sales');
   });
+
+  it('shows the refunded amount when the sale has a return', () => {
+    vi.mocked(useSalesReceipt).mockReturnValue({ isLoading: false, isError: false, data: { invoiceNumber: 'INV-1', sale: { ...baseSale, refundedAmount: '5', store: null } } } as never);
+    render(<ReceiptPage id="s1" />);
+    expect(screen.getByTestId('receipt-refunded')).toHaveTextContent('المسترجع');
+  });
+
+  it('hides the refunded row when nothing was refunded', () => {
+    vi.mocked(useSalesReceipt).mockReturnValue({ isLoading: false, isError: false, data: { invoiceNumber: 'INV-1', sale: { ...baseSale, refundedAmount: '0', store: null } } } as never);
+    render(<ReceiptPage id="s1" />);
+    expect(screen.queryByTestId('receipt-refunded')).not.toBeInTheDocument();
+  });
 });
