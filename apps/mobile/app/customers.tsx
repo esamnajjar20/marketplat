@@ -4,7 +4,7 @@ import { AppText as Text } from '@/components/ui/AppText';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { BrandRefreshControl } from '@/components/ui/BrandRefreshControl';
-import { Spinner, ListEmpty, ListStaleError, PaginatedFooter, Field, Notice, PageShell, PrimaryButton, SearchBar, SectionCard } from '@/components/ui';
+import { Badge, Spinner, ListEmpty, ListStaleError, PaginatedFooter, Field, Notice, PageShell, PrimaryButton, SearchBar, SectionCard } from '@/components/ui';
 
 import { pushOnce } from '@/lib/navigation';
 import { useAuthActions, useAuthSession, useAuthStatus, useAuthUser } from '@/features/auth/AuthContext';
@@ -228,14 +228,10 @@ export default function CustomersScreen() {
               إدارة العملاء المسجلين في دفتر المبيعات، ومتابعة إجمالي مشترياتهم والمبالغ المستحقة.
             </Notice>
             {visibleSummary ? (
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
-                <SectionCard>
-                  <Text tone="muted">عدد العملاء</Text>
-                  <Text tone="ink" strong>
-                    {visibleSummary.totalCustomers ?? list.items.length}
-                  </Text>
-                </SectionCard>
-              </View>
+              <SectionCard style={{ backgroundColor: colors.brandSoft, borderColor: colors.border }}>
+                <Text tone="muted" size={12}>عدد العملاء</Text>
+                <Text tone="ink" strong size={24}>{visibleSummary.totalCustomers ?? list.items.length}</Text>
+              </SectionCard>
             ) : null}
             <PrimaryButton
               label={showForm ? 'إخفاء نموذج الإضافة' : '+ إضافة عميل'}
@@ -271,10 +267,12 @@ export default function CustomersScreen() {
         renderItem={({ item }) => (
           <SectionCard>
             <Text tone="ink" strong size={16}>{item.name}</Text>
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs }}>
-              {item.isVip ? <Text tone="brand" strong size={12}>عميل VIP</Text> : null}
-              {item.isBlacklisted ? <Text tone="danger" strong size={12}>محظور</Text> : null}
-            </View>
+            {item.isVip || item.isBlacklisted ? (
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs }}>
+                {item.isVip ? <Badge label="عميل مميز" tone="brand" /> : null}
+                {item.isBlacklisted ? <Badge label="محظور" tone="danger" /> : null}
+              </View>
+            ) : null}
             {item.phone ? <Text tone="muted">{item.phone}</Text> : null}
             {item.email ? <Text tone="muted">{item.email}</Text> : null}
             {item.address ? <Text tone="muted">العنوان: {item.address}</Text> : null}
