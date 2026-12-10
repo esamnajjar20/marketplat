@@ -1,134 +1,322 @@
-import { useAppTheme } from '@/theme/ThemeProvider';
-import { AppText as Text } from '@/components/ui/AppText';
+import { useCallback, useMemo, useRef, useState } from 'react';
+import { Keyboard, StyleSheet, View } from 'react-native';
+import { AppIcon } from '@/components/Icons';
 import { AccessiblePressable as Pressable } from '@/components/AccessiblePressable';
-import { useState } from 'react';
-import { showToast } from '@/lib/toast';
-import { useWindowDimensions, View } from 'react-native';
-import { BrandRefreshControl } from '@/components/ui/BrandRefreshControl';
-import { ScreenFrame } from '@/components/ui/ScreenFrame';
-import { router } from 'expo-router';
-import { pushOnce } from '@/lib/navigation';
-import { useAuthActions, useAuthSession, useAuthStatus, useAuthUser } from '@/features/auth/AuthContext';
-import { usePaginatedList } from '@/hooks/usePaginatedList';
-import { fetchMyFollowedStores, toggleStoreFollow, type FollowedStoreRow } from '@/features/commerce/commerce.api';
-import { AppHeader, Badge, EmptyState, ErrorState, LoadingState, PrimaryButton, SearchBar } from '@/components/ui';
-import { AppImage } from '@/components/AppImage';
-import { fontSizes, radius, spacing } from '@/theme/tokens';
+import { AppText as Text } from '@/components/ui/AppText';
 import { AppFlashList } from '@/components/ui/AppFlashList';
+import { BrandRefreshControl } from '@/components/ui/BrandRefreshControl';
 import { ListGapMd } from '@/components/ui/ListSeparator';
+import { RatingStars } from '@/components/ui/RatingStars';
+import { ScreenFrame } from '@/components/ui/ScreenFrame';
+import {
+  AppHeader,
+  Avatar,
+  Badge,
+  EmptyState,
+  ErrorState,
+  ListStaleError,
+  LoadingState,
+  PaginatedFooter,
+  PrimaryButton,
+  SearchBar,
+  SectionCard,
+  SectionHeader,
+  SkeletonList,
+} from '@/components/ui';
+import {
+  useAuthActions,
+  useAuthSession,
+  useAuthStatus,
+  useAuthUser,
+} from '@/features/auth/AuthContext';
+import {
+  fetchMyFollowedStores,
+  toggleStoreFollow,
+  type FollowedStoreRow,
+} from '@/features/commerce/commerce.api';
+import { usePaginatedList } from '@/hooks/usePaginatedList';
+import { formatNumber } from '@/lib/formatters';
+import { pushOnce } from '@/lib/navigation';
+import { showToast } from '@/lib/toast';
+import { useAppTheme } from '@/theme/ThemeProvider';
+import { layout, radius, sizes, spacing } from '@/theme/tokens';
+
+const PAGE_SIZE = 30;
+const rowKey = (row: FollowedStoreRow) => row.store.id;
+
 export default function FollowedStoresScreen() {
-  const { colors } = useAppTheme();
-  const { width, fontScale } = useWindowDimensions();
-  const stackAction = width / Math.max(fontScale, 1) < 390;
-
   const { user } = useAuthUser();
-  const { csrfToken } = useAuthSession();
   const { isRestoring } = useAuthStatus();
-  const { getAccessToken } = useAuthActions();
-  const [query, setQuery] = useState('');
-  const [busyId, setBusyId] = useState<string | null>(null);
-  const {
-    items,
-    loading,
-    refreshing,
-    loadingMore,
-    error,
-    loadMoreError,
-    hasNextPage,
-    refresh,
-    loadMore,
-    updateItems,
-  } = usePaginatedList<FollowedStoreRow>({
-    key: user?.id ?? 'guest',
-    enabled: !isRestoring && Boolean(user),
-    pageSize: 30,
-    fetchPage: async (page, signal) => {
-      const token = getAccessToken();
-      if (!token) throw new Error('انتهت جلسة الدخول. سجّل الدخول مجددًا.');
-      const result = await fetchMyFollowedStores(token, page, 30, signal);
-      return { items: result.items, meta: { page: result.page, totalPages: result.totalPages } };
-    },
-    getItemKey: (item) => item.store.id,
-  });
-
-  const unfollow = async (row: FollowedStoreRow) => {
-    const token = getAccessToken();
-    if (!token || busyId) return;
-    setBusyId(row.store.id);
-    try {
-      await toggleStoreFollow(row.store.id, token, csrfToken);
-      updateItems((current) => current.filter((item) => item.store.id !== row.store.id));
-    } catch (error) {
-      showToast('تعذّر إلغاء المتابعة', error instanceof Error ? error.message : 'تعذر إلغاء متابعة المتجر.', 'error');
-    } finally {
-      setBusyId(null);
-    }
-  };
-
-  const visible = items.filter((item) =>
-    `${item.store.name} ${item.store.city || ''}`.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()),
-  );
-
   return (
-    <ScreenFrame>
+    <ScreenFrame keyboardAvoiding>
       <AppHeader title="المتاجر التي أتابعها" />
       {isRestoring ? (
         <LoadingState message="جارٍ استعادة الجلسة…" />
-      ) : !user ? (
-        <EmptyState title="سجّل الدخول لعرض متابعاتك" actionLabel="تسجيل الدخول" onAction={() => pushOnce('/login')} />
-      ) : loading && items.length === 0 ? (
-        <LoadingState message="جاري تحميل المتاجر…" />
-      ) : error && items.length === 0 ? (
-        <ErrorState title="تعذر تحميل المتاجر" description={error} onAction={() => void refresh()} />
+      ) : user?.id ? (
+        <FollowedStoreList key={user.id} userId={user.id} />
       ) : (
-        <AppFlashList ItemSeparatorComponent={ListGapMd}
-          data={visible}
-          keyExtractor={(item) => item.id}
-          contentContainerStyle={{ padding: spacing.lg, paddingBottom: spacing.x4l }}
-          keyboardShouldPersistTaps="handled"
-          refreshControl={<BrandRefreshControl refreshing={refreshing} onRefresh={() => void refresh()} />}
-          ListHeaderComponent={(
-            <View style={{ gap: spacing.md, marginBottom: spacing.md }}>
-              <SearchBar value={query} onChangeText={setQuery} onSubmit={() => undefined} onClear={() => setQuery('')} placeholder="ابحث باسم المتجر أو المدينة…" />
-              {error ? <ErrorState title="تعذر تحديث القائمة" description={error} onAction={() => void refresh()} /> : null}
-            </View>
-          )}
-          ListEmptyComponent={(
-            <EmptyState
-              icon="store"
-              title={query ? 'لا توجد متاجر مطابقة' : 'لم تتابع أي متجر بعد'}
-              description={query ? (hasNextPage ? 'البحث يشمل المتاجر المحمّلة فقط. اضغط «تحميل المزيد» للبحث في الباقي.' : 'جرّب اسمًا آخر.') : 'اكتشف المتاجر وتابع ما يهمك.'}
-              actionLabel="اكتشاف المتاجر"
-              onAction={() => router.push('/stores')}
-            />
-          )}
-          renderItem={({ item }) => (
-            <View style={{ flexDirection: stackAction ? 'column' : 'row', alignItems: stackAction ? 'stretch' : 'center', gap: spacing.md, padding: spacing.md, borderRadius: radius.card, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface }}>
-              <Pressable accessibilityRole="button" onPress={() => router.push(`/stores/${encodeURIComponent(item.store.id)}`)} style={{ flex: stackAction ? undefined : 1, flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md }}>
-                <AppImage variant="list" uri={item.store.logoUrl} style={{ width: 64, height: 64, borderRadius: radius.md }} />
-                <View style={{ flex: 1, alignItems: 'flex-start', gap: spacing.xs }}>
-                  <Text tone="ink" strong>{item.store.name}</Text>
-                  <Text numberOfLines={2} tone="muted">{item.store.description || 'متجر محلي'}</Text>
-                  <Text tone="brand" size={12}>{item.store.city || 'الموقع غير محدد'}</Text>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs, flexWrap: 'wrap' }}>
-                    {item.store.sellerProfile?.verified ? <Badge label="موثّق" tone="success" /> : null}
-                    {item.store.isOpen === true ? <Badge label="مفتوح الآن" tone="brand" /> : item.store.isOpen === false ? <Badge label="مغلق الآن" tone="muted" /> : null}
-                    {typeof item.store.sellerProfile?.averageRating === 'number' && (item.store.sellerProfile?.totalRatings ?? 0) > 0 ? <Text tone="muted" style={{ fontSize: fontSizes[12] }}>★ {Number(item.store.sellerProfile.averageRating).toFixed(1)} ({item.store.sellerProfile.totalRatings})</Text> : null}
-                    {typeof item.store._count?.followers === 'number' ? <Text tone="muted" style={{ fontSize: fontSizes[12] }}>{item.store._count.followers} متابع</Text> : null}
-                  </View>
-                </View>
-              </Pressable>
-              <PrimaryButton label="إلغاء المتابعة" variant="secondary" disabled={Boolean(busyId)} busy={busyId === item.store.id} onPress={() => void unfollow(item)} />
-            </View>
-          )}
-          ListFooterComponent={hasNextPage || loadMoreError ? (
-            <View style={{ gap: spacing.sm, marginTop: spacing.md }}>
-              {loadMoreError ? <ErrorState title="تعذر تحميل المزيد" description={loadMoreError} onAction={() => void loadMore()} /> : null}
-              {hasNextPage ? <PrimaryButton label={loadingMore ? 'جارٍ التحميل…' : loadMoreError ? 'إعادة المحاولة' : 'تحميل المزيد'} variant="secondary" busy={loadingMore} onPress={() => void loadMore()} /> : null}
-            </View>
-          ) : undefined}
-        />
+        <View style={styles.center}>
+          <EmptyState
+            icon="store"
+            title="سجّل الدخول لعرض متابعاتك"
+            description="ستجد هنا المتاجر التي تتابعها في حسابك."
+            actionLabel="تسجيل الدخول"
+            onAction={() => pushOnce('/login')}
+          />
+        </View>
       )}
     </ScreenFrame>
   );
 }
+
+function FollowedStoreList({ userId }: { userId: string }) {
+  const { csrfToken } = useAuthSession();
+  const { getAccessToken } = useAuthActions();
+  const [query, setQuery] = useState('');
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const busyRef = useRef(false);
+  const list = usePaginatedList<FollowedStoreRow>({
+    key: userId,
+    pageSize: PAGE_SIZE,
+    fetchPage: async (page, signal) => {
+      const token = getAccessToken();
+      if (!token) throw new Error('انتهت جلسة الدخول. سجّل الدخول مجددًا.');
+      const result = await fetchMyFollowedStores(token, page, PAGE_SIZE, signal);
+      return {
+        items: result.items,
+        meta: { page: result.page, totalPages: result.totalPages, total: result.total },
+      };
+    },
+    getItemKey: rowKey,
+  });
+  const { updateItems, refresh } = list;
+  const unfollow = useCallback(
+    async (row: FollowedStoreRow) => {
+      const token = getAccessToken();
+      if (!token || busyRef.current) return;
+      busyRef.current = true;
+      setBusyId(row.store.id);
+      try {
+        const result = await toggleStoreFollow(row.store.id, token, csrfToken);
+        if (result.action === 'unfollowed') {
+          updateItems((current) => current.filter((item) => rowKey(item) !== rowKey(row)));
+          showToast(
+            'تم إلغاء المتابعة',
+            `لن يظهر «${row.store.name}» ضمن المتاجر التي تتابعها.`,
+            'success',
+          );
+        } else {
+          showToast(
+            'تغيّرت حالة المتابعة',
+            'حُدّثت القائمة وفق حالة المتابعة التي أكدها الخادم.',
+            'info',
+          );
+        }
+        // Restart offset-based pagination after a removal so a shifted row is not skipped.
+        await refresh();
+      } catch (cause) {
+        showToast(
+          'تعذّر إلغاء المتابعة',
+          cause instanceof Error ? cause.message : 'حاول مرة أخرى.',
+          'error',
+        );
+      } finally {
+        busyRef.current = false;
+        setBusyId(null);
+      }
+    },
+    [csrfToken, getAccessToken, refresh, updateItems],
+  );
+
+  const term = query.trim().toLocaleLowerCase();
+  const visible = useMemo(
+    () =>
+      term
+        ? list.items.filter(
+            ({ store }) =>
+              store.name.toLocaleLowerCase().includes(term) ||
+              (store.city ?? '').toLocaleLowerCase().includes(term),
+          )
+        : list.items,
+    [list.items, term],
+  );
+  const showFilter = list.items.length > 0 || Boolean(term);
+
+  return (
+    <AppFlashList
+      data={visible}
+      keyExtractor={rowKey}
+      contentContainerStyle={styles.content}
+      ItemSeparatorComponent={ListGapMd}
+      refreshControl={
+        <BrandRefreshControl refreshing={list.refreshing} onRefresh={() => void refresh()} />
+      }
+      ListHeaderComponent={
+        <View style={styles.header}>
+          <SectionHeader title="متابعاتك" subtitle="ارجع بسرعة إلى المتاجر التي تتابعها." />
+          {showFilter ? (
+            <>
+              <SearchBar
+                value={query}
+                onChangeText={setQuery}
+                onSubmit={Keyboard.dismiss}
+                placeholder="اسم المتجر أو المدينة"
+                accessibilityLabel="ابحث في المتابعات باسم المتجر أو المدينة"
+              />
+              {term && list.hasNextPage && !list.error ? (
+                <Text tone="muted" size={12}>
+                  البحث في المتاجر المحمّلة. حمّل المزيد لتوسيع النتائج.
+                </Text>
+              ) : null}
+            </>
+          ) : null}
+          <ListStaleError list={list} />
+        </View>
+      }
+      ListEmptyComponent={
+        list.loading ? (
+          <SkeletonList count={3} />
+        ) : list.error && !list.items.length ? (
+          <ErrorState
+            title="تعذر تحميل المتابعات"
+            description={list.error}
+            onAction={() => void list.retry()}
+          />
+        ) : term ? (
+          <EmptyState
+            icon="search"
+            title="لا توجد متاجر مطابقة"
+            description={
+              list.hasNextPage
+                ? 'يمكنك تحميل المزيد أو تجربة اسم آخر.'
+                : 'جرّب اسم متجر أو مدينة مختلفة.'
+            }
+            actionLabel="مسح البحث"
+            onAction={() => setQuery('')}
+          />
+        ) : list.hasNextPage || list.refreshing ? null : (
+          <EmptyState
+            icon="store"
+            title="لم تتابع أي متجر بعد"
+            description="افتح متجرًا يهمك واضغط «متابعة» ليظهر هنا."
+            actionLabel="اكتشاف المتاجر"
+            onAction={() => pushOnce('/stores')}
+          />
+        )
+      }
+      renderItem={({ item }) => (
+        <FollowedStoreCard
+          store={item.store}
+          busy={busyId === item.store.id}
+          locked={busyId !== null}
+          onUnfollow={() => void unfollow(item)}
+        />
+      )}
+      ListFooterComponent={
+        list.error ? null : <PaginatedFooter list={list} moreLabel="تحميل متاجر إضافية" />
+      }
+    />
+  );
+}
+
+function FollowedStoreCard({
+  store,
+  busy,
+  locked,
+  onUnfollow,
+}: {
+  store: FollowedStoreRow['store'];
+  busy: boolean;
+  locked: boolean;
+  onUnfollow: () => void;
+}) {
+  const { colors } = useAppTheme();
+  const rating = store.sellerProfile?.averageRating;
+  const ratingCount = store.sellerProfile?.totalRatings ?? 0;
+  const followers = store._count?.followers;
+  const showRating = rating != null && Number.isFinite(Number(rating)) && ratingCount > 0;
+  const showTrust = store.sellerProfile?.verified || typeof store.isOpen === 'boolean';
+  return (
+    <SectionCard>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`فتح متجر ${store.name}`}
+        onPress={() => pushOnce({ pathname: '/stores/[id]', params: { id: store.id } })}
+        style={({ pressed }) => [
+          styles.storeLink,
+          pressed && { backgroundColor: colors.surfaceSecondary },
+        ]}
+      >
+        <Avatar name={store.name} uri={store.logoUrl} size="lg" />
+        <View style={styles.storeName}>
+          <Text tone="ink" strong size={16}>
+            {store.name}
+          </Text>
+          {store.city ? (
+            <Text tone="muted" size={13}>
+              {store.city}
+            </Text>
+          ) : null}
+        </View>
+        <View accessible={false} importantForAccessibility="no-hide-descendants">
+          <AppIcon name="forward" size={20} color={colors.muted} />
+        </View>
+      </Pressable>
+      {showTrust ? (
+        <View style={styles.meta}>
+          {store.sellerProfile?.verified ? <Badge label="موثّق" tone="success" /> : null}
+          {typeof store.isOpen === 'boolean' ? (
+            <Badge
+              label={store.isOpen ? 'مفتوح الآن' : 'مغلق الآن'}
+              tone={store.isOpen ? 'brand' : 'muted'}
+            />
+          ) : null}
+        </View>
+      ) : null}
+      {store.description?.trim() ? (
+        <Text tone="muted" size={13} numberOfLines={2}>
+          {store.description}
+        </Text>
+      ) : null}
+      {showRating || typeof followers === 'number' ? (
+        <View style={styles.meta}>
+          {showRating ? <RatingStars score={rating} count={ratingCount} /> : null}
+          {typeof followers === 'number' ? (
+            <Text tone="muted" size={12}>
+              المتابعون: {formatNumber(followers, 0)}
+            </Text>
+          ) : null}
+        </View>
+      ) : null}
+      <View style={[styles.actions, { borderTopColor: colors.border }]}>
+        <PrimaryButton
+          label={`إلغاء متابعة ${store.name}`}
+          variant="ghost"
+          disabled={locked}
+          busy={busy}
+          onPress={onUnfollow}
+        />
+      </View>
+    </SectionCard>
+  );
+}
+
+const styles = StyleSheet.create({
+  center: { flex: 1, justifyContent: 'center', paddingHorizontal: layout.pageHorizontal },
+  content: {
+    paddingHorizontal: layout.pageHorizontal,
+    paddingTop: spacing.md,
+    paddingBottom: spacing.x4l,
+  },
+  header: { gap: spacing.md, marginBottom: spacing.lg },
+  storeLink: {
+    minHeight: sizes.touchTarget,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    borderRadius: radius.control,
+  },
+  storeName: { flex: 1, minWidth: 0, gap: spacing.xxs },
+  meta: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm },
+  actions: { borderTopWidth: StyleSheet.hairlineWidth, paddingTop: spacing.xs },
+});
