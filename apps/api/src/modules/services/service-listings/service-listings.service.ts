@@ -608,6 +608,12 @@ export const serviceListingsService = {
     const provider = await requireOwnProvider(userId);
     const listing = await serviceListingsRepository.findById(id);
     if (!listing) throw new NotFoundError('Service listing not found', 'SERVICE_LISTING_NOT_FOUND');
+    // Same false-success guard as products.deleteProduct: findById returns
+    // soft-deleted rows, so re-deleting a DELETED listing used to succeed
+    // and the UI toasted "تم حذف" for a no-op.
+    if (listing.status === 'DELETED') {
+      throw new NotFoundError('Service listing not found', 'SERVICE_LISTING_NOT_FOUND');
+    }
     if (listing.providerId !== provider.id) {
       throw new ForbiddenError('You do not own this service listing.', 'NOT_YOUR_SERVICE_LISTING');
     }

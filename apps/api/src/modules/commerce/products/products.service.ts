@@ -774,6 +774,13 @@ export const productsService = {
   deleteProduct: async (userId: string, id: string): Promise<void> => {
     const product = await productsRepository.findById(id);
     if (!product) throw new NotFoundError('Product not found', 'PRODUCT_NOT_FOUND');
+    // findById returns soft-deleted rows: without this guard a second DELETE
+    // on an already-DELETED product re-succeeded and the UI toasted a false
+    // "تم حذف" (live QA finding). Treat already-deleted as gone, same 404
+    // the update path returns for deleted rows.
+    if (product.status === 'DELETED') {
+      throw new NotFoundError('Product not found', 'PRODUCT_NOT_FOUND');
+    }
     const store = await requireStoreAccessForProducts(userId, 'manageProducts', product.storeId);
     if (product.storeId !== store.id) {
       throw new ForbiddenError('You do not own this product.', 'NOT_YOUR_PRODUCT');
