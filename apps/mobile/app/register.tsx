@@ -135,8 +135,8 @@ export default function RegisterScreen() {
             <View style={styles.logo}>
               <Text style={styles.logoText}>م</Text>
             </View>
-            <Text style={styles.title}>إنشاء حساب</Text>
-            <Text style={styles.subtitle}>انضم إلى سوقك المحلي خلال دقيقة</Text>
+            <Text accessibilityRole="header" style={styles.title}>إنشاء حساب</Text>
+            <Text style={styles.subtitle}>أنشئ حسابًا للبيع والشراء في سوقك المحلي</Text>
           </View>
 
           <View style={styles.formCard}>
@@ -225,9 +225,9 @@ export default function RegisterScreen() {
 
             <Text style={styles.legalText}>
               بإنشاء حسابك فأنت توافق على{' '}
-              <Text style={styles.legalLink} onPress={() => openLegalPage('/terms')}>شروط الاستخدام</Text>
+              <Text accessibilityRole="link" style={styles.legalLink} onPress={() => openLegalPage('/terms')}>شروط الاستخدام</Text>
               {' '}و{' '}
-              <Text style={styles.legalLink} onPress={() => openLegalPage('/privacy')}>سياسة الخصوصية</Text>.
+              <Text accessibilityRole="link" style={styles.legalLink} onPress={() => openLegalPage('/privacy')}>سياسة الخصوصية</Text>.
             </Text>
           </View>
 
@@ -307,7 +307,7 @@ const createThemeStyles = (colors: ColorPalette) => StyleSheet.create({
   },
   formCard: {
     backgroundColor: colors.surface,
-    borderRadius: radius.card ?? radius.lg,
+    borderRadius: radius.card,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.border,
     padding: spacing.lg,
@@ -345,5 +345,6 @@ const createThemeStyles = (colors: ColorPalette) => StyleSheet.create({
   legalLink: {
     color: colors.brand,
     fontWeight: fontWeights.bold,
+    textDecorationLine: 'underline',
   },
 });
