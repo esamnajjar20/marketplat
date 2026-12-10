@@ -5,6 +5,7 @@ import { Sparkles, AlertTriangle, ChevronLeft } from 'lucide-react';
 import { AdCard } from '@/components/ads/AdCard';
 import { ProductCard } from '@/components/stores/ProductCard';
 import { ServiceListingCard } from '@/components/services/ServiceListingCard';
+import { Button } from '@/components/shared/ui/Button';
 import { SectionHeader } from '@/components/home/SectionHeader';
 import { HomeScrollRail, HomeScrollRailItem } from '@/components/home/HomeScrollRail';
 import { AdCardSkeleton } from '@/components/shared/skeletons/AdCardSkeleton';
@@ -39,7 +40,7 @@ export function ForYouMixedSection() {
         <div className="flex flex-col items-center gap-2 py-6 text-sm">
           <AlertTriangle className="h-5 w-5 text-destructive" aria-hidden />
           <p className="text-destructive">تعذّر تحميل الاقتراحات</p>
-          <button type="button" onClick={() => void feed.refetch()} className="text-primary hover:underline">إعادة المحاولة</button>
+          <Button variant="outline" size="sm" onClick={() => void feed.refetch()}>إعادة المحاولة</Button>
         </div>
       </section>
     );
