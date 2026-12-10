@@ -1,5 +1,4 @@
 import { Request, Response, NextFunction } from 'express';
-import { FollowTargetType } from '@prisma/client';
 import { followsService } from './follows.service';
 import {
   followFeedQuerySchema,
@@ -72,12 +71,10 @@ export const followsController = {
     try {
       const { params } = userIdSchema.parse({ params: req.params });
       const { query } = followListQuerySchema.parse({ query: req.query });
-      const result = await followsService.getFollowers(
-        FollowTargetType.USER,
-        params.id,
-        query.page,
-        query.limit
-      );
+      // getUserFollowers enforces the public-account gates (404 for a missing or
+      // inactive user, 403 for a suspended one); the generic getFollowers did not,
+      // so a non-existent id rendered as an account with no followers.
+      const result = await followsService.getUserFollowers(params.id, query.page, query.limit);
       res.status(200).json(listResponse('Followers fetched', result));
     } catch (error) {
       next(error);
@@ -88,12 +85,7 @@ export const followsController = {
     try {
       const { params } = userIdSchema.parse({ params: req.params });
       const { query } = followListQuerySchema.parse({ query: req.query });
-      const result = await followsService.getFollowing(
-        params.id,
-        FollowTargetType.USER,
-        query.page,
-        query.limit
-      );
+      const result = await followsService.getUserFollowing(params.id, query.page, query.limit);
       res.status(200).json(listResponse('Following fetched', result));
     } catch (error) {
       next(error);
