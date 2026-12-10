@@ -593,10 +593,9 @@ describe('structured error contract metadata', () => {
 
 describe('parseApiError — 429 with known code shows wait time', () => {
   it('appends seconds/minutes from Retry-After to the translated message', () => {
-    const body = { success: false, code: 'RATE_LIMIT_EXCEEDED', message: 'x' };
-    const sec = parseApiError(makeAxiosError(429, body, { 'retry-after': '40' }));
+    const sec = parseApiError(makeAxiosError(429, 'x', { 'retry-after': '40' }, undefined, 'RATE_LIMIT_EXCEEDED'));
     expect(sec.message).toContain('40 ثانية');
-    const min = parseApiError(makeAxiosError(429, body, { 'retry-after': '300' }));
+    const min = parseApiError(makeAxiosError(429, 'x', { 'retry-after': '300' }, undefined, 'RATE_LIMIT_EXCEEDED'));
     expect(min.message).toContain('5 دقيقة');
   });
 });

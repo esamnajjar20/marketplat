@@ -1,6 +1,10 @@
 # Dependencies
 node_modules/
 **/node_modules/
+# Slashless forms also match a node_modules SYMLINK (a trailing slash only matches
+# directories); a committed symlink broke `pnpm install` in CI (ENOENT mkdir).
+node_modules
+**/node_modules
 
 # Environment variables
 .env
