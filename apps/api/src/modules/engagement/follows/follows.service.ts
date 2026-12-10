@@ -356,6 +356,56 @@ export const followsService = {
   getCategoryFollowers: async (categoryId: string, page = 1, limit = 20) =>
     followsService.getFollowers(FollowTargetType.CATEGORY, categoryId, page, limit),
 
+  /**
+   * X3-SEC (mission batch 3): GET /follows/target/:targetType/:targetId/followers
+   * is public (no authenticate) and previously called the ungated getFollowers
+   * for EVERY target type. That bypassed the visibility gates the dedicated
+   * readers enforce, so anonymous callers could list the followers of:
+   *   - a USER who is missing/inactive (getUserFollowers 404s) or whose seller
+   *     profile is suspended (getUserFollowers 403s PUBLIC_ACCOUNT_BLOCKED),
+   *   - a STORE that is PENDING/BLOCKED (findPublicStoreView 404s for any
+   *     non-ACTIVE status) or whose owner is suspended/inactive.
+   * Route USER and STORE targets through those same gates here; CATEGORY
+   * targets stay ungated (public reference data — same rule as
+   * getCategoryFollowers and the public /categories directory).
+   */
+  getTargetFollowers: async (
+    targetType: FollowTargetType,
+    targetId: string,
+    page = 1,
+    limit = 20
+  ) => {
+    if (targetType === FollowTargetType.USER) {
+      return followsService.getUserFollowers(targetId, page, limit);
+    }
+    if (targetType === FollowTargetType.STORE) {
+      // Same gates as stores.service.ts's findPublicStoreView, minus the
+      // actor-specific follow checks in targetExists (self-follow/own-store),
+      // which are meaningless for a read-only public listing.
+      const store = await prisma.storeDetails.findUnique({
+        where: { id: targetId },
+        select: {
+          id: true,
+          status: true,
+          sellerProfile: {
+            select: { suspended: true, user: { select: { isActive: true } } },
+          },
+        },
+      });
+      if (!store || store.status !== 'ACTIVE') {
+        throw new NotFoundError('Store not found', 'STORE_NOT_FOUND');
+      }
+      if (store.sellerProfile.suspended || !store.sellerProfile.user.isActive) {
+        throw new ForbiddenError(
+          'This account is blocked or unavailable.',
+          'PUBLIC_ACCOUNT_BLOCKED'
+        );
+      }
+      return followsService.getFollowers(FollowTargetType.STORE, targetId, page, limit);
+    }
+    return followsService.getCategoryFollowers(targetId, page, limit);
+  },
+
   findFollowerIds: (targetType: FollowTargetType, targetIds: string[]) =>
     followsRepository.findFollowerIds(targetType, targetIds),
 
