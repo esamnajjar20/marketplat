@@ -14,10 +14,10 @@ import { pushOnce } from '@/lib/navigation';
 import { FlatList, ScrollView, StyleSheet, View } from 'react-native';
 import { BrandRefreshControl } from '@/components/ui/BrandRefreshControl';
 import * as ImagePicker from 'expo-image-picker';
-import { EmptyState, ErrorState, LoadingState, PageShell, StoryAvatar } from '@/components/ui';
+import { EmptyState, ErrorState, LoadingState, Notice, PageShell, StoryAvatar } from '@/components/ui';
 import { useAuthActions, useAuthSession, useAuthStatus } from '@/features/auth/AuthContext';
 import { createStory, fetchStoryFeed, type StoryGroup } from '@/features/stories/stories.api';
-import { fontSizes, radius, spacing, fontWeights, typography } from '@/theme/tokens';
+import { fontSizes, radius, spacing, fontWeights, typography, ux } from '@/theme/tokens';
 /** صورة البلاطة مع رجوع للبلاطة النصية عند فشل التحميل بدل بلاطة فارغة. */
 function StoryTileMedia({ story, styles, brandColor }: { story: StoryGroup['stories'][number]; styles: ReturnType<typeof createThemeStyles>; brandColor: string }) {
   const [failed, setFailed] = useState(false);
@@ -131,7 +131,7 @@ export default function StoriesScreen() {
         }
         setShowAddStorySheet(true);
     };
-    return (<PageShell title="القصص" scroll={false} right={(<Pressable accessibilityRole="button" accessibilityLabel="إضافة قصة" disabled={busy} onPress={() => void addStory()}>
+    return (<PageShell title="القصص" scroll={false} right={(<Pressable accessibilityRole="button" accessibilityLabel="إضافة قصة" disabled={busy} onPress={() => void addStory()} style={({ pressed }) => [pressed && { opacity: ux.pressedOpacity }]}>
           <Text style={styles.link}>{busy ? 'جارٍ النشر…' : '+ قصة'}</Text>
         </Pressable>)}>
       <ActionSheet visible={showAddStorySheet} title="إضافة قصة" description="اختر نوع القصة والجمهور الذي يمكنه مشاهدتها." onClose={() => setShowAddStorySheet(false)} options={[
@@ -146,13 +146,13 @@ export default function StoriesScreen() {
             },
         ]}/>
       {!accessToken ? (isRestoring ? (<LoadingState message="جارٍ تحميل القصص…"/>) : (<EmptyState title="سجّل الدخول لمشاهدة القصص" description="يمكنك فتح القصص العامة عبر رابط مشاركة مباشر." actionLabel="تسجيل الدخول" onAction={() => pushOnce('/login')}/>)) : loading && groups.length === 0 ? (<LoadingState message="جارٍ تحميل القصص…"/>) : error && groups.length === 0 ? (<ErrorState description={error} onAction={() => void load()}/>) : (<FlatList refreshControl={<BrandRefreshControl refreshing={pullRefreshing} onRefresh={() => void onPullRefresh()} />} data={groups} keyExtractor={(group) => group.user.id} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false} initialNumToRender={6} maxToRenderPerBatch={6} windowSize={7} ListHeaderComponent={(<View style={{ gap: spacing.lg }}>
-              {error ? (<View style={styles.error}>
-                  <Text style={styles.errorText}>{error}</Text>
-                  <Pressable accessibilityRole="button" onPress={() => void load()}>
+              {error ? (<View style={{ gap: spacing.xs }}>
+                  <Notice>{error}</Notice>
+                  <Pressable accessibilityRole="button" onPress={() => void load()} style={({ pressed }) => [pressed && { opacity: ux.pressedOpacity }]}>
                     <Text style={styles.link}>إعادة المحاولة</Text>
                   </Pressable>
                 </View>) : null}
-              <Pressable accessibilityRole="button" style={styles.addCard} onPress={() => void addStory()}>
+              <Pressable accessibilityRole="button" style={({ pressed }) => [styles.addCard, pressed && { opacity: ux.pressedOpacity }]} onPress={() => void addStory()}>
                 <View style={styles.addCircle}><Text style={styles.plus}>＋</Text></View>
                 <View style={{ flex: 1 }}>
                   <Text style={styles.cardTitle}>أضف قصتك</Text>
@@ -164,18 +164,16 @@ export default function StoriesScreen() {
                 pathname: '/stories/[id]', params: {
                     id: group.stories[0]?.id || 'missing', userId: group.user.id
                 }
-            })} style={styles.person}>
+            })} style={({ pressed }) => [styles.person, pressed && { opacity: ux.pressedOpacity }]}>
                 <StoryAvatar uri={group.user.avatarUrl} name={group.user.name} unseen={group.hasUnseen} />
                 <View style={{ flex: 1 }}>
                   <Text style={styles.cardTitle}>{group.user.name || 'مستخدم MarketPlat'}</Text>
                   <Text style={styles.muted}>{group.stories.length} قصة · {group.hasUnseen ? 'قصص جديدة' : 'تمت المشاهدة'}</Text>
                 </View>
-                <View style={{
-                flexDirection: 'row', alignItems: 'center', gap: spacing.xs
-            }}><Text style={styles.link}>عرض</Text><AppIcon name="forward" size={16} color={colors.brand}/></View>
+                <View style={styles.viewRow}><Text style={styles.link}>عرض</Text><AppIcon name="forward" size={16} color={colors.brand}/></View>
               </Pressable>
               <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.storyStrip}>
-                {group.stories.map((story) => (<Pressable key={story.id} accessibilityRole="button" accessibilityLabel={`فتح قصة ${group.user.name || 'المستخدم'}`} style={styles.storyTile} onPress={() => pushOnce({
+                {group.stories.map((story) => (<Pressable key={story.id} accessibilityRole="button" accessibilityLabel={`فتح قصة ${group.user.name || 'المستخدم'}`} style={({ pressed }) => [styles.storyTile, pressed && { opacity: ux.pressedOpacity }]} onPress={() => pushOnce({
                     pathname: '/stories/[id]', params: {
                         id: story.id, userId: story.userId
                     }
@@ -193,7 +191,7 @@ const createThemeStyles = (colors: ColorPalette) => StyleSheet.create({
     }, content: {
         gap: spacing.lg, paddingBottom: spacing.xl
     }, muted: {
-        fontSize: fontSizes[13], color: colors.muted, textAlign: 'right', lineHeight: 20
+        ...typography.caption, color: colors.muted, textAlign: 'right'
     }, addCard: {
         minHeight: 84, backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1, borderRadius: radius.lg, padding: spacing.md, flexDirection: 'row', alignItems: 'center', gap: spacing.md
     }, addCircle: {
@@ -204,6 +202,8 @@ const createThemeStyles = (colors: ColorPalette) => StyleSheet.create({
         backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1, borderRadius: radius.lg, padding: spacing.md, gap: spacing.md
     }, person: {
         flexDirection: 'row', alignItems: 'center', gap: spacing.sm
+    }, viewRow: {
+        flexDirection: 'row', alignItems: 'center', gap: spacing.xs
     }, cardTitle: {
         fontSize: fontSizes[15], fontWeight: fontWeights.bold, color: colors.ink, textAlign: 'right'
     }, storyStrip: {
@@ -218,9 +218,5 @@ const createThemeStyles = (colors: ColorPalette) => StyleSheet.create({
         color: colors.white, fontWeight: fontWeights.bold, textAlign: 'center'
     }, tileCaption: {
         fontSize: fontSizes[11], color: colors.muted, textAlign: 'right'
-    }, error: {
-        padding: spacing.md, borderRadius: radius.md, backgroundColor: colors.dangerSoft, gap: spacing.xs
-    }, errorText: {
-        color: colors.danger, textAlign: 'right'
     }
 });
