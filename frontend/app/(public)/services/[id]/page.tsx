@@ -73,8 +73,10 @@ export default async function ServiceListingPage({ params }: Props) {
   const providerUserId = listing.provider.sellerProfile?.userId;
   const nonce = (await headers()).get('x-nonce') ?? undefined;
 
+  // DETAILS-CHROME-01: no fixed CTA bar anymore, so no bottom reserve —
+  // the reserve was the dead white band at the end of the page.
   return (
-    <div className={`container mx-auto max-w-7xl space-y-6 px-4 py-6 ${providerUserId ? 'pb-sticky-contact' : 'pb-8'}`}>
+    <div className="container mx-auto max-w-7xl space-y-6 px-4 py-6 pb-8">
       {/* SW-SEO-JSONLD-SERVICE-01: schema.org Service. Provider is a
           Person (not LocalBusiness) because the marketplace represents
           individual service providers, and the listing payload does

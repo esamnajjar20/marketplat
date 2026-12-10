@@ -17,7 +17,6 @@ vi.mock('@/store/auth.store', () => ({
 }));
 vi.mock('@/lib/publicFeatureFlags', () => ({ isPublicFeatureFlagEnabled: () => h.flagOn }));
 
-import { useStickyCtaVisible } from '@/hooks/useStickyCtaVisible';
 import { useUnsavedChangesWarning } from '@/hooks/useUnsavedChangesWarning';
 import { useIsSelf } from '@/hooks/useIsSelf';
 import { usePublicFeatureFlag } from '@/hooks/usePublicFeatureFlag';
@@ -26,21 +25,6 @@ import { useQueryIdSetMembership } from '@/hooks/queries/sharedIdSetStore';
 function wrapperFor(qc: QueryClient) {
   return ({ children }: { children: ReactNode }) => <QueryClientProvider client={qc}>{children}</QueryClientProvider>;
 }
-
-describe('useStickyCtaVisible', () => {
-  it('returns hidden classes when scrolling down', () => {
-    h.hidden = true;
-    const { result } = renderHook(() => useStickyCtaVisible());
-    expect(result.current.hidden).toBe(true);
-    expect(result.current.hiddenClass).toContain('pointer-events-none');
-    expect(result.current.transitionClass).toContain('transition-transform');
-  });
-  it('returns visible class otherwise', () => {
-    h.hidden = false;
-    const { result } = renderHook(() => useStickyCtaVisible());
-    expect(result.current.hiddenClass).toBe('translate-y-0');
-  });
-});
 
 describe('useUnsavedChangesWarning', () => {
   it('registers beforeunload only when enabled and cleans up', () => {

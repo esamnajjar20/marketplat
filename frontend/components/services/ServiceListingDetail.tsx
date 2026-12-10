@@ -1,7 +1,5 @@
 'use client';
 
-import { useStickyCtaVisible } from '@/hooks/useStickyCtaVisible';
-import { useIsSelf } from '@/hooks/useIsSelf';
 import { useMemo, useState, useEffect, type ReactNode } from 'react';
 import { Clock, Eye } from 'lucide-react';
 import { ServiceListingGallery } from '@/components/services/ServiceListingGallery';
@@ -13,7 +11,6 @@ import {
   LazySaveOfflineButton as SaveOfflineButton,
 } from '@/components/shared/LazyDetailActions';
 import { ProviderContactCard } from '@/components/services/ProviderContactCard';
-import { MessageUserButtonGate } from '@/components/profile/MessageUserButtonGate';
 import { DetailSafetyTips } from '@/components/shared/DetailSafetyTips';
 import { ServiceTypeAttributesDisplay } from '@/components/services/ServiceTypeAttributesDisplay';
 import { ServiceListingMatches } from '@/components/services/ServiceListingMatches';
@@ -28,7 +25,6 @@ import {
   TAG_WARNING,
   TAG_OUT,
   TAG_MUTED,
-  STICKY_BAR,
 } from '@/components/shared/detail/detailTokens';
 import type { ServiceListingWithProvider, ServiceLocationType } from '@/types/service.types';
 import { DOMAIN_STATUS_LABELS } from '@marketplat/contracts/labels';
@@ -42,7 +38,6 @@ interface Props {
 const LOCATION_LABELS: Record<ServiceLocationType, string> = DOMAIN_STATUS_LABELS.serviceLocation;
 
 export function ServiceListingDetail({ listing, action }: Props) {
-  const stickyCta = useStickyCtaVisible();
   const [now, setNow] = useState<number | null>(null);
 
   useEffect(() => {
@@ -57,8 +52,6 @@ export function ServiceListingDetail({ listing, action }: Props) {
   );
   const shareUrl = `${APP_URL}${ROUTES.serviceDetail(listing.id)}`;
 
-  const providerUserId = listing.provider.sellerProfile?.userId;
-  const isOwnListing = useIsSelf(providerUserId);
 
   return (
     <>
@@ -161,10 +154,11 @@ export function ServiceListingDetail({ listing, action }: Props) {
 
           <DetailSafetyTips variant="service" />
 
-          {/* CTA + Provider — mobile (desktop has sidebar) */}
+          {/* CTA + Provider — mobile (desktop has sidebar). The primary action
+              renders inline here; the fixed bottom CTA bar was removed
+              (DETAILS-CHROME-01) so nothing is pinned to the screen. */}
           <div className="space-y-3 md:hidden">
-            {/* The primary action lives in the sticky bar below on mobile; a second
-                inline copy rendered the same button twice on screen. */}
+            {action}
             <div>
               <h2 className={cn(DETAIL_SECTION_TITLE, 'mb-2')}>مقدم الخدمة</h2>
               <ProviderContactCard listing={listing} />
@@ -189,24 +183,6 @@ export function ServiceListingDetail({ listing, action }: Props) {
         </aside>
       </div>
 
-
-      {/* Mobile sticky CTA — primary action only (no pinned price) */}
-      {(action || (providerUserId && !isOwnListing)) && (
-        <div className={cn(STICKY_BAR, 'md:hidden', stickyCta.transitionClass, stickyCta.hiddenClass)}>
-          {action ? (
-            <div className="w-full flex-1">{action}</div>
-          ) : providerUserId && !isOwnListing ? (
-            <MessageUserButtonGate
-              targetUserId={providerUserId}
-              size="lg"
-              variant="default"
-              label="راسل مقدم الخدمة"
-              context={{ type: 'service', id: listing.id }}
-              className="w-full flex-1 gap-1.5 rounded-xl font-bold"
-            />
-          ) : null}
-        </div>
-      )}
 
     </>
   );
