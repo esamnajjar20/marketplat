@@ -37,3 +37,33 @@ export function normalizeTimeInput(value: string): string {
   const digitsOnly = /^\d{4}$/.exec(ascii);
   return digitsOnly ? `${ascii.slice(0, 2)}:${ascii.slice(2)}` : ascii;
 }
+
+export const QUIET_HOURS_INVALID_MESSAGE = 'أدخل وقتًا صحيحًا بصيغة 24 ساعة مثل 22:00.';
+
+export type PreferencesSavePrecheck =
+  | { ok: true; payload: Preferences }
+  | { ok: false; feedback: { saveError: string; saveMessage: string } };
+
+/**
+ * يوحّد أوقات ساعات الهدوء (أرقام عربية، نقطتان مفقودتان) ثم يتحقق منها قبل الإرسال.
+ * عند فشل التحقق يعيد رسالة الخطأ مع مسح رسالة النجاح: رسالة «تم الحفظ» من حفظ سابق
+ * لا يجوز أن تبقى ظاهرة إلى جانب خطأ تحقق جديد.
+ */
+export function precheckPreferencesSave(prefs: Preferences): PreferencesSavePrecheck {
+  const quietEnabled = prefs.quietHoursEnabled === true;
+  const quietStart = normalizeTimeInput(String(prefs.quietHoursStart ?? ''));
+  const quietEnd = normalizeTimeInput(String(prefs.quietHoursEnd ?? ''));
+  if (quietEnabled && (!validTime(quietStart) || !validTime(quietEnd))) {
+    return { ok: false, feedback: { saveError: QUIET_HOURS_INVALID_MESSAGE, saveMessage: '' } };
+  }
+  return {
+    ok: true,
+    payload: {
+      ...prefs,
+      // الحقول مخفية عند إيقاف ساعات الهدوء؛ نرسل قيمة صالحة دائمًا كي لا يرفض
+      // الخادم قيمة فارغة ورثها المستخدم من تحرير سابق ولا يراها الآن.
+      quietHoursStart: validTime(quietStart) ? quietStart : DEFAULT_PREFS.quietHoursStart,
+      quietHoursEnd: validTime(quietEnd) ? quietEnd : DEFAULT_PREFS.quietHoursEnd,
+    },
+  };
+}

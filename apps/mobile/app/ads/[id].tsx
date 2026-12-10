@@ -1,7 +1,8 @@
 import { secureRandomToken } from '@/lib/operation-id';
 import type { ColorPalette } from '@/theme/tokens';
 import { useAppTheme } from '@/theme/ThemeProvider';
-import { formatMoney, formatNumber, formatDate as formatSharedDate } from '@/lib/formatters';
+import { formatNumber, formatDate as formatSharedDate } from '@/lib/formatters';
+import { adPriceLabel } from '@/lib/ad-price';
 import { AppText as Text } from '@/components/ui/AppText';
 import { AccessiblePressable as Pressable } from '@/components/AccessiblePressable';
 import { useCallback, useEffect, useRef, useState, useMemo } from 'react';
@@ -29,11 +30,7 @@ import { fontSizes, spacing, typography, fontWeights, radius, elevation, ux } fr
 import { domainLabel } from '@/lib/status-labels';
 
 function formatPrice(price: AdDetail['price']): string {
-  if (price === null || price === undefined || price === '') return 'السعر عند التواصل';
-  const amount = Number(price);
-  return Number.isFinite(amount)
-    ? formatMoney(amount)
-    : String(price);
+  return adPriceLabel(price);
 }
 
 function formatDate(value?: string): string | null {
@@ -394,10 +391,7 @@ function SimilarAdsSection({ ad, styles }: { ad: AdDetail; styles: DetailStyles 
 }
 
 function formatAdListPrice(price: AdListItem['price']): string {
-  if (price === null || price === undefined || price === '') return 'السعر عند التواصل';
-  const numericPrice = Number(price);
-  if (!Number.isFinite(numericPrice)) return String(price);
-  return formatMoney(numericPrice);
+  return adPriceLabel(price);
 }
 
 const createThemeStyles = (colors: ColorPalette) => StyleSheet.create({  pad: { gap: spacing.lg, marginTop: -28 },

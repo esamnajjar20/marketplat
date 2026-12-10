@@ -22,6 +22,7 @@ import { fetchServiceReviews, type ServiceReview } from '@/features/services/ser
 import type { ServiceListing } from '@/features/services/services.api';
 import { serviceAvailabilityLabel } from '@/features/services/service-availability';
 import { startConversationWithUser } from '@/features/messaging/messaging.api';
+import { resolvePublicProfileAdsRetry } from '@/features/account/public-profile-ads-retry';
 import { fontSizes, radius, spacing, fontWeights } from '@/theme/tokens';
 
 function price(value: PublicAd['price']) { if (value === null || value === undefined || value === '') return 'السعر عند التواصل'; const n = Number(value); return Number.isFinite(n) ? formatMoney(n) : 'السعر غير متاح'; }
@@ -197,6 +198,13 @@ export default function PublicProfileScreen() {
     } catch (e) { if (current === seq.current) setAdsError(e instanceof Error ? e.message : 'تعذر تحميل المزيد من الإعلانات.'); }
     finally { if (current === seq.current) setAdsLoading(false); }
   };
+  // فشل الجلب الأول يترك adsPage=1 وadsPages=1 فيصبح loadMoreAds بلا أثر؛
+  // لا عناصر => أعد تحميل الملف كله، وإلا => أعد طلب الصفحة التالية.
+  const retryAds = () => {
+    if (resolvePublicProfileAdsRetry(ads.length) === 'reload-profile') void load();
+    else void loadMoreAds();
+  };
+
   const retryInteractionState = async () => {
     const token = getAccessToken();
     if (!token || !profile?.id || ownProfile || busy) return;
@@ -412,7 +420,7 @@ export default function PublicProfileScreen() {
       {adsError ? <Notice>{adsError}</Notice> : null}
       {!ads.length && !adsLoading && !adsError ? <Notice tone="muted">لا توجد إعلانات نشطة لهذا المستخدم حاليًا.</Notice> : null}
       {adsPage < adsPages ? <PrimaryButton label="تحميل إعلانات أقدم" variant="secondary" busy={adsLoading} onPress={() => void loadMoreAds()} /> : null}
-      {adsError ? <PrimaryButton label="إعادة المحاولة" variant="secondary" onPress={() => void loadMoreAds()} busy={adsLoading} /> : null}
+      {adsError ? <PrimaryButton label="إعادة المحاولة" variant="secondary" onPress={retryAds} busy={adsLoading} /> : null}
       <PrimaryButton label="تحديث الصفحة" variant="secondary" onPress={() => void load()} />
   </> : null;
   return <PageList title="الملف العام" right={profile ? <ShareButton resource="profile" id={profile.id} title={profile.name || 'ملف مستخدم'} iconOnly /> : undefined} data={activeProfileTab === 'ads' ? ads : []} keyExtractor={profileAdKey} renderItem={renderProfileAd} header={header} footer={activeProfileTab === 'ads' ? footer : undefined} />;

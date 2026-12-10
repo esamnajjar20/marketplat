@@ -1,7 +1,7 @@
 import { useAppTheme } from '@/theme/ThemeProvider';
 import { AppText as Text } from '@/components/ui/AppText';
 import { AccessiblePressable as Pressable } from '@/components/AccessiblePressable';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState , useRef} from 'react';
 
 import { pushOnce } from '@/lib/navigation';
 import { View } from 'react-native';
@@ -47,25 +47,35 @@ export default function SavedPaymentsScreen() {
     const [loading, setLoading] = useState(true);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState('');
+    // حارس الملكية: قراءة بدأت للحساب A قد تكتمل بعد التبديل إلى الحساب B،
+    // فلا يجوز أن تكتب بيانات A في شاشة B (نفس نمط summaryOwnerId في
+    // my-sales/debts). (لم يُختبر — لا توجد بيئة رسم للمكوّنات.)
+    const ownerRef = useRef(ownerId);
+    ownerRef.current = ownerId;
     const refresh = useCallback(async () => {
-        if (!ownerId) {
-            setPayees([]);
-            setCards([]);
-            setLoading(false);
+        const forOwner = ownerId;
+        if (!forOwner) {
+            if (ownerRef.current === forOwner) {
+                setPayees([]);
+                setCards([]);
+                setLoading(false);
+            }
             return;
         }
         setLoading(true);
         setError('');
         try {
-            const [p, c] = await Promise.all([listSavedPayees(ownerId), listSavedNetCards(ownerId)]);
+            const [p, c] = await Promise.all([listSavedPayees(forOwner), listSavedNetCards(forOwner)]);
+            if (ownerRef.current !== forOwner) return;
             setPayees(p);
             setCards(c);
         }
         catch (e) {
+            if (ownerRef.current !== forOwner) return;
             setError(e instanceof Error ? e.message : 'تعذر فتح المحفوظات الآمنة.');
         }
         finally {
-            setLoading(false);
+            if (ownerRef.current === forOwner) setLoading(false);
         }
     }, [ownerId]);
     useEffect(() => {

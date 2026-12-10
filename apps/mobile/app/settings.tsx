@@ -15,7 +15,7 @@ import { ThemeSection } from '@/features/settings/ThemeSection';
 import { NotificationPreferencesSection } from '@/features/settings/NotificationPreferencesSection';
 import { AccountLinksSection } from '@/features/settings/AccountLinksSection';
 import { HelpSection } from '@/features/settings/HelpSection';
-import { DEFAULT_PREFS, getDeviceTimeZone, normalizeTimeInput, validTime, type Preferences } from '@/features/settings/preferences';
+import { DEFAULT_PREFS, getDeviceTimeZone, precheckPreferencesSave, type Preferences } from '@/features/settings/preferences';
 import { sizes, spacing } from '@/theme/tokens';
 import { isAndroidPushEnabled, requestAndRegisterAndroidPush, unregisterAndroidFcmToken } from '@/features/notifications/native-push';
 
@@ -103,21 +103,14 @@ export default function SettingsScreen() {
     if (isRestoring || !accessToken || !preferencesLoaded || loadingPreferences || busy) return;
     // أخطاء الحفظ تُعرض داخل القسم فوق زر الحفظ: زر الحفظ عميق داخل الصفحة
     // والتنبيه العام أعلى الشاشة خارج الرؤية عند الضغط.
-    // Read the latest prefs and normalize the quiet-hours times (Arabic digits, missing colon) before validating and sending.
-    const quietEnabled = prefs.quietHoursEnabled === true;
-    const quietStart = normalizeTimeInput(String(prefs.quietHoursStart ?? ''));
-    const quietEnd = normalizeTimeInput(String(prefs.quietHoursEnd ?? ''));
-    if (quietEnabled && (!validTime(quietStart) || !validTime(quietEnd))) {
-      setSaveError('أدخل وقتًا صحيحًا بصيغة 24 ساعة مثل 22:00.');
+    const precheck = precheckPreferencesSave(prefs);
+    if (!precheck.ok) {
+      // امسح رسالة نجاح قديمة: لا يجوز أن تظهر «تم الحفظ» إلى جانب خطأ التحقق.
+      setSaveError(precheck.feedback.saveError);
+      setSaveMessage(precheck.feedback.saveMessage);
       return;
     }
-    const payload: Preferences = {
-      ...prefs,
-      // الحقول مخفية عند إيقاف ساعات الهدوء؛ نرسل قيمة صالحة دائمًا كي لا يرفض
-      // الخادم قيمة فارغة ورثها المستخدم من تحرير سابق ولا يراها الآن.
-      quietHoursStart: validTime(quietStart) ? quietStart : DEFAULT_PREFS.quietHoursStart,
-      quietHoursEnd: validTime(quietEnd) ? quietEnd : DEFAULT_PREFS.quietHoursEnd,
-    };
+    const payload = precheck.payload;
     setBusy(true);
     setSaveError('');
     setSaveMessage('');

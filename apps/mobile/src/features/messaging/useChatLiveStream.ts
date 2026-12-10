@@ -48,9 +48,20 @@ export function useChatLiveStream(options: ChatLiveStreamOptions): void {
         getLastEventId,
         onEvent: (event, eventId) => {
           if (eventId) setLastEventId(eventId);
+          if (event.type === 'connected') {
+            // A healthy stream replaces the REST fallback started by onRetry;
+            // otherwise both keep fetching every 30s for the whole session.
+            stopFallback();
+            return;
+          }
           onEvent(event);
         },
         onUnsupported: startFallback,
+        // Repeated transport failures (for example a proxy that accepts the
+        // stream then drops bytes) must enable the slow REST fallback, the
+        // same as the inbox and notification streams; otherwise an open
+        // conversation goes silently stale until the next refocus.
+        onRetry: startFallback,
       });
     };
 

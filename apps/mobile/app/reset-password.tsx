@@ -3,7 +3,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { Field, Notice, PageShell, PrimaryButton } from '@/components/ui';
 import { pushOnce } from '@/lib/navigation';
 import { resetPassword } from '@/features/account/account.api';
-import { getPasswordPolicyError } from '../../../shared/password-policy';
+import { checkResetPasswordInput, shouldOfferNewResetLink, type ResetPasswordErrorOrigin } from '@/features/auth/reset-password-flow';
 export default function ResetPasswordScreen() {
   const params = useLocalSearchParams<{
     token?: string;
@@ -14,23 +14,18 @@ export default function ResetPasswordScreen() {
   const [confirm, setConfirm] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [errorOrigin, setErrorOrigin] = useState<ResetPasswordErrorOrigin | null>(null);
   const [done, setDone] = useState(false);
   const submit = async () => {
-    if (!token.trim()) {
-      setError('أدخل رمز الاستعادة الموجود في الرابط.');
-      return;
-    }
-    const passwordError = getPasswordPolicyError(pw);
-    if (passwordError) {
-      setError(passwordError);
-      return;
-    }
-    if (pw !== confirm) {
-      setError('كلمتا المرور غير متطابقتين.');
+    const check = checkResetPasswordInput({ token, password: pw, confirm });
+    if (!check.ok) {
+      setError(check.message);
+      setErrorOrigin('local');
       return;
     }
     setBusy(true);
     setError('');
+    setErrorOrigin(null);
     try {
       await resetPassword(token.trim(), pw);
       setDone(true);
@@ -39,10 +34,11 @@ export default function ResetPasswordScreen() {
     }
     catch (e) {
       setError(e instanceof Error ? e.message : 'تعذر تغيير كلمة المرور.');
+      setErrorOrigin('server');
     }
     finally {
       setBusy(false);
     }
   };
-  return <PageShell title="تعيين كلمة مرور جديدة">{done ? <Notice tone="success">تم تغيير كلمة المرور. يمكنك تسجيل الدخول بكلمة المرور الجديدة.</Notice> : <>{linkToken ? null : <Field label="رمز الاستعادة" value={token} onChangeText={setToken} placeholder="رمز الاستعادة" autoCapitalize="none" autoCorrect={false}/>}<Field label="كلمة المرور الجديدة" value={pw} onChangeText={setPw} placeholder="8 أحرف على الأقل" secureTextEntry autoComplete="new-password" textContentType="newPassword" autoCapitalize="none"/><Field label="تأكيد كلمة المرور" value={confirm} onChangeText={setConfirm} placeholder="أعد كتابة كلمة المرور" secureTextEntry autoComplete="new-password" textContentType="newPassword" autoCapitalize="none"/>{error ? <Notice>{error}</Notice> : null}{error && linkToken ? <PrimaryButton label="طلب رابط جديد" variant="secondary" onPress={() => pushOnce('/forgot-password')}/> : null}<PrimaryButton label="تغيير كلمة المرور" onPress={() => void submit()} busy={busy}/></>}<PrimaryButton label="تسجيل الدخول" variant="secondary" onPress={() => router.replace('/login')}/></PageShell>;
+  return <PageShell title="تعيين كلمة مرور جديدة">{done ? <Notice tone="success">تم تغيير كلمة المرور. يمكنك تسجيل الدخول بكلمة المرور الجديدة.</Notice> : <>{linkToken ? null : <Field label="رمز الاستعادة" value={token} onChangeText={setToken} placeholder="رمز الاستعادة" autoCapitalize="none" autoCorrect={false}/>}<Field label="كلمة المرور الجديدة" value={pw} onChangeText={setPw} placeholder="8 أحرف على الأقل" secureTextEntry autoComplete="new-password" textContentType="newPassword" autoCapitalize="none"/><Field label="تأكيد كلمة المرور" value={confirm} onChangeText={setConfirm} placeholder="أعد كتابة كلمة المرور" secureTextEntry autoComplete="new-password" textContentType="newPassword" autoCapitalize="none"/>{error ? <Notice>{error}</Notice> : null}{error && shouldOfferNewResetLink(Boolean(linkToken), errorOrigin) ? <PrimaryButton label="طلب رابط جديد" variant="secondary" onPress={() => pushOnce('/forgot-password')}/> : null}<PrimaryButton label="تغيير كلمة المرور" onPress={() => void submit()} busy={busy}/></>}<PrimaryButton label="تسجيل الدخول" variant="secondary" onPress={() => router.replace('/login')}/></PageShell>;
 }

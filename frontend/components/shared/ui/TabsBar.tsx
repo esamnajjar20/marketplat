@@ -93,6 +93,16 @@ export function TabsBar<T extends string>({
   const listRef = useRef<HTMLDivElement | null>(null);
   const mountedRef = useRef(false);
 
+  // Roving tabindex: normally the selected tab is the single tab stop.
+  // When the selected tab is disabled that would leave every tab at
+  // tabIndex -1 and make the whole tablist unreachable by keyboard
+  // (WCAG 2.1.1), so fall back to the first enabled option.
+  const selectedIndex = options.findIndex((option) => option.value === value);
+  const selectedOption = selectedIndex >= 0 ? options[selectedIndex] : undefined;
+  const tabbableIndex = selectedOption && !selectedOption.disabled
+    ? selectedIndex
+    : options.findIndex((option) => !option.disabled);
+
   // On narrow screens the strip scrolls; keep the active tab visible
   // (also when it is switched from outside, e.g. via a deep link).
   useEffect(() => {
@@ -150,7 +160,7 @@ export function TabsBar<T extends string>({
             aria-controls={option.panelId}
             aria-disabled={option.disabled || undefined}
             disabled={option.disabled}
-            tabIndex={selected && !option.disabled ? 0 : -1}
+            tabIndex={index === tabbableIndex ? 0 : -1}
             ref={(node) => { refs.current[index] = node; }}
             onKeyDown={(event) => handleKeyDown(event, index)}
             onClick={() => onChange(option.value)}

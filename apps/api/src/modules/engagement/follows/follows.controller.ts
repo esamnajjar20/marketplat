@@ -96,7 +96,12 @@ export const followsController = {
     try {
       const { params } = followTargetSchema.parse({ params: req.params });
       const { query } = followListQuerySchema.parse({ query: req.query });
-      const result = await followsService.getFollowers(
+      // getTargetFollowers enforces the same public-visibility gates as the
+      // dedicated readers (getUserFollowers for USER targets, the
+      // findPublicStoreView status/suspension gates for STORE targets); the
+      // generic getFollowers did not, so this public route leaked follower
+      // lists of suspended users and non-ACTIVE stores.
+      const result = await followsService.getTargetFollowers(
         params.targetType,
         params.targetId,
         query.page,

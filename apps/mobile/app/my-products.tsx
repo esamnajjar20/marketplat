@@ -24,8 +24,11 @@ import { onlineOnlyBlockReason } from '@/lib/offline-support';
 import { AppFlashList } from '@/components/ui/AppFlashList';
 import { ListGapMd } from '@/components/ui/ListSeparator';
 function money(value: ProductSummary['price']): string {
+  // القيم الفارغة أو غير الرقمية أو غير الموجبة (مثل null الذي يتحول إلى 0)
+  // لا يجوز أن تظهر كـ «0» — نفس قاعدة adPriceLabel في شاشات الإعلانات.
+  if (value === null || value === undefined || value === '') return 'السعر غير متاح';
   const n = Number(value);
-  return Number.isFinite(n) ? formatMoney(n) : 'السعر غير متاح';
+  return Number.isFinite(n) && n > 0 ? formatMoney(n) : 'السعر غير متاح';
 }
 export default function MyProductsScreen() {
   const { view, storeId: routeStoreId } = useLocalSearchParams<{

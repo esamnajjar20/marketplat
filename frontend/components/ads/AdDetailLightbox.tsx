@@ -49,8 +49,10 @@ export function AdDetailLightbox({
   // Keyboard navigation
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
-      if (e.key === 'ArrowRight') goNext();
-      else if (e.key === 'ArrowLeft') goPrev();
+      // In RTL galleries, left advances and right moves backwards — same
+      // convention as AdDetailGallery and this lightbox's own touch swipe.
+      if (e.key === 'ArrowLeft') goNext();
+      else if (e.key === 'ArrowRight') goPrev();
       else if (e.key === 'Escape') onClose();
     }
     window.addEventListener('keydown', onKeyDown);
