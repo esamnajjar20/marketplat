@@ -39,7 +39,7 @@ const SellerRow = memo(function SellerRow({ seller, onOpen }: { seller: RankedSe
       <View style={{ flex: 1, gap: spacing.xs }}>
         <Text tone="ink" strong>
           {seller.displayName || 'بائع'}
-          {seller.verified ? ' ✓' : ''}
+          {seller.verified ? <Text tone="success" strong>{' ✓'}</Text> : null}
         </Text>
         <Text tone="muted" size={12}>
           {seller.city || 'الموقع غير محدد'} · {seller.activeAds} إعلان نشط
