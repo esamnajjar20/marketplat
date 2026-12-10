@@ -57,6 +57,9 @@ jobs:
           echo "FILE=$FILE" >> "$GITHUB_ENV"
           echo "STAMP=$STAMP" >> "$GITHUB_ENV"
 
+      - name: Check out repository
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
       - name: Restore into an isolated PostgreSQL instance and verify schema
         env:
           POSTGRES_DB: marketplat_restore_verify
@@ -118,7 +121,7 @@ jobs:
           echo "Uploaded release backup-${STAMP} to $BACKUP_REPO"
 
       - name: Prune backup releases older than 30 days
-        if: always()
+        if: success()
         env:
           GH_TOKEN: ${{ secrets.BACKUP_REPO_TOKEN }}
           BACKUP_REPO: ${{ secrets.BACKUP_REPO }}
