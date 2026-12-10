@@ -108,7 +108,7 @@ export default function DebtsScreen() {
                     ['عدد المبيعات المدينة', visibleSummary.debtorCount == null ? 'غير متاح' : String(visibleSummary.debtorCount)],
                   ] as const
                 ).map(([l, v]) => (
-                  <SectionCard key={l}>
+                  <SectionCard key={l} style={{ flexGrow: 1, flexBasis: '46%', minWidth: 132 }}>
                     <Text tone="muted" size={12}>{l}</Text>
                     <Text
                       style={{
@@ -141,7 +141,7 @@ export default function DebtsScreen() {
                 <Text style={{ flex: 1, textAlign: 'right', fontWeight: fontWeights.bold, fontSize: fontSizes[15], color: colors.ink }}>
                   {sale.entityTitle}
                 </Text>
-                <Text style={{ fontWeight: fontWeights.bold, color: colors.danger }}>
+                <Text style={{ flexShrink: 1, maxWidth: '48%', textAlign: 'right', fontWeight: fontWeights.bold, color: colors.danger }}>
                   {money(sale.dueAmount, sale.currency)}
                 </Text>
               </View>
@@ -153,7 +153,7 @@ export default function DebtsScreen() {
                 {sale.dueDate ? formatSafeDate(sale.dueDate, 'date') : 'غير محدد'}
               </Text>
               {sale.dueDate && Number(sale.dueAmount) > 0 && new Date(sale.dueDate).getTime() < Date.now() ? (
-                <Text tone="danger" size={12}>متأخر منذ {formatRelativeTime(sale.dueDate)}</Text>
+                <Text tone="danger" size={12}>متأخر · {formatRelativeTime(sale.dueDate)}</Text>
               ) : null}
               <Text tone="muted" size={12}>
                 المحصّل: {money(sale.paidAmount, sale.currency)} من إجمالي {money(sale.totalPrice, sale.currency)}
