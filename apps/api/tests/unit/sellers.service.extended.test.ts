@@ -193,7 +193,9 @@ describe('sellersService — additional coverage', () => {
       const withAds = { ...mockProfile, ads: [{ id: 'ad-1' }] };
       (sellersRepository.findPublicProfile as jest.Mock).mockResolvedValue(withAds);
       const result = await sellersService.getPublicSellerProfile('seller-profile-1');
-      expect(result).toEqual(withAds);
+      // paymentMethods is always redacted to the display-safe shape on this
+      // public endpoint (SEC-LEAK-02); with none stored it comes back [].
+      expect(result).toEqual({ ...withAds, paymentMethods: [] });
     });
 
     it('throws NotFoundError for a nonexistent seller', async () => {

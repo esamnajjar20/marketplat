@@ -26,6 +26,10 @@ describe('SellersService', () => {
     jest.clearAllMocks();
     (blockedUsersService.isBlockedEitherDirection as jest.Mock).mockResolvedValue(false);
     prismaUserFindUnique = jest.spyOn(prisma.user, 'findUnique').mockResolvedValue({ isActive: true } as any);
+    // createRating now validates the ad anchor belongs to the rated seller
+    // and dedupes ad-less ratings; default both lookups to the happy path.
+    jest.spyOn(prisma.ad, 'findUnique').mockResolvedValue({ userId: 'user-1' } as any);
+    jest.spyOn(prisma.sellerRating, 'findFirst').mockResolvedValue(null);
   });
   afterEach(() => jest.restoreAllMocks());
 

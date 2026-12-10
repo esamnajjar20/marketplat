@@ -28,6 +28,36 @@ import {
 } from '../../../shared/cache/publicListCache';
 import { bumpAdsCacheHard } from '../../classifieds/ads/ads.cache.keys';
 
+/**
+ * SEC-LEAK-02: payment-method rows stored on SellerProfile.paymentMethods
+ * carry accountName + accountNumber (see
+ * shared/utils/paymentMethodSchema.ts — e.g. a bank account or Jawwal
+ * wallet number). Public payloads may show WHICH rails a seller accepts
+ * but must never send the account holder name or number to anonymous
+ * clients — the same rule products.service.ts's
+ * sanitizePublicProductPaymentMethods enforces on public product reads,
+ * service-listings.service.ts / service-providers.service.ts enforce by
+ * nulling the field, and users.service.ts's SEC-LEAK-01 enforces on the
+ * public /users/:id profile. Keep only the display-safe id/kind/label
+ * fields here.
+ */
+function sanitizePublicPaymentMethods(
+  value: unknown
+): Array<{ id: string; kind: string; label: string }> {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap(entry => {
+    if (!entry || typeof entry !== 'object' || Array.isArray(entry)) return [];
+    const row = entry as Record<string, unknown>;
+    if (
+      typeof row.id !== 'string' ||
+      typeof row.kind !== 'string' ||
+      typeof row.label !== 'string'
+    )
+      return [];
+    return [{ id: row.id, kind: row.kind, label: row.label }];
+  });
+}
+
 export const sellersService = {
   createSellerProfile: async (
     userId: string,
@@ -227,7 +257,13 @@ export const sellersService = {
     if (!owner?.isActive) {
       throw new ForbiddenError('This account is blocked or unavailable.', 'PUBLIC_ACCOUNT_BLOCKED');
     }
-    return profile;
+    // SEC-LEAK-02: this endpoint is PUBLIC (sellers.routes.ts mounts it
+    // with no authenticate) and previously returned the full SellerProfile
+    // row, including raw paymentMethods with account names/numbers — while
+    // every sibling public surface (products, service-listings,
+    // service-providers, /users/:id) strips them. Owners still read the
+    // full list via the authenticated GET /sellers/me/profile.
+    return { ...profile, paymentMethods: sanitizePublicPaymentMethods(profile.paymentMethods) };
   },
 
   // Called from ads.service.ts's createAd, before any Cloudinary upload,
@@ -267,6 +303,42 @@ export const sellersService = {
     // the identical hole.
     if (await blockedUsersService.isBlockedEitherDirection(raterId, profile.userId)) {
       throw new ForbiddenError('You cannot rate this seller.', 'USER_BLOCKED');
+    }
+
+    if (input.adId) {
+      // The rating's transaction anchor must actually belong to the rated
+      // seller. Without this check any ad id (including one owned by a
+      // different seller) satisfied the (sellerProfileId, raterId, adId)
+      // uniqueness tuple, letting one rater stack multiple ratings on the
+      // same seller by cycling unrelated ad ids — and attaching ratings to
+      // transactions that never involved this seller.
+      const ad = await prisma.ad.findUnique({
+        where: { id: input.adId },
+        select: { userId: true },
+      });
+      if (!ad || ad.userId !== profile.userId) {
+        throw new BadRequestError(
+          'This ad does not belong to the rated seller.',
+          'RATING_AD_MISMATCH'
+        );
+      }
+    } else {
+      // The @@unique([sellerProfileId, raterId, adId]) constraint does NOT
+      // dedupe rows where adId is NULL: Postgres treats NULLs as distinct
+      // in unique indexes, so the P2002 backstop below never fires for
+      // ad-less ratings and one rater could submit unlimited duplicates,
+      // skewing averageRating/totalRatings. Enforce the one-rating-per-
+      // rater rule for the null-adId case in the service instead.
+      const existing = await prisma.sellerRating.findFirst({
+        where: { sellerProfileId, raterId, adId: null },
+        select: { id: true },
+      });
+      if (existing) {
+        throw new ConflictError(
+          'You have already rated this seller.',
+          'ALREADY_RATED'
+        );
+      }
     }
 
     try {
