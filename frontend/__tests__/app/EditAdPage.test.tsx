@@ -24,6 +24,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor, act } from '@testing-library/react';
 import { Suspense } from 'react';
 import EditAdPage from '@/app/(protected)/my-ads/[id]/edit/page';
+import { useStoreMembers } from '@/hooks/queries/useStoreMembers';
 import { useAd } from '@/hooks/queries/useAds';
 import { useAuthStore } from '@/store/auth.store';
 import { ROUTES } from '@/lib/constants';
@@ -107,6 +108,7 @@ async function renderPage(id = 'ad-1') {
 describe('EditAdPage — ownership check', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.mocked(useStoreMembers).mockReturnValue({ data: undefined } as never);
   });
 
   it('redirects a non-owner away to /my-ads instead of showing the form', async () => {
@@ -137,6 +139,34 @@ describe('EditAdPage — ownership check', () => {
 
     await waitFor(() => expect(screen.getByText('EditAdForm: ad-1')).toBeInTheDocument());
     expect(mockReplace).not.toHaveBeenCalled();
+  });
+
+  it('waits for team access before redirecting the editor', async () => {
+    const storeAd = { ...otherUsersAd, store: { id: 'store-1' } } as Ad;
+    vi.mocked(useAd).mockReturnValue({ data: storeAd, isLoading: false, isError: false } as never);
+    vi.mocked(useStoreMembers).mockReturnValue({ isLoading: true } as never);
+    mockAuth({ id: 'editor-1' });
+
+    const view = await renderPage();
+    expect(screen.getByRole('status')).toHaveTextContent('جارٍ تحميل الإعلان');
+    expect(mockReplace).not.toHaveBeenCalled();
+    expect(screen.queryByText(/EditAdForm/)).not.toBeInTheDocument();
+
+    vi.mocked(useStoreMembers).mockReturnValue({
+      isLoading: false,
+      data: { items: [{ userId: 'editor-1', role: 'EDITOR', status: 'ACTIVE' }] },
+    } as never);
+    const params = Promise.resolve({ id: 'ad-1' });
+    await act(async () => { view.rerender(<Suspense><EditAdPage params={params} /></Suspense>); });
+    expect(await screen.findByText('EditAdForm: ad-1')).toBeInTheDocument();
+    expect(mockReplace).not.toHaveBeenCalled();
+  });
+
+  it('keeps the edit form when an already loaded ad fails to refetch', async () => {
+    vi.mocked(useAd).mockReturnValue({ data: otherUsersAd, isLoading: false, isError: true } as never);
+    mockAuth({ id: 'owner-1' });
+    await renderPage();
+    expect(await screen.findByText('EditAdForm: ad-1')).toBeInTheDocument();
   });
 
   it('does not redirect while still loading', async () => {
