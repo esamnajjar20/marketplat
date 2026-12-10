@@ -10,15 +10,16 @@ import { confirmAlert } from '@/lib/confirm';
 
 import { pushOnce } from '@/lib/navigation';
 import { ApiError } from '@/api/client';
-import { useAuthActions, useAuthSession } from '@/features/auth/AuthContext';
+import { useAuthActions, useAuthSession, useAuthStatus, useAuthUser } from '@/features/auth/AuthContext';
 import { getRegisteredAndroidFcmToken, restoreAndroidPushRegistration, unregisterAndroidFcmToken } from '@/features/notifications/native-push';
 import { fetchActiveSessions, revokeActiveSession, logoutAllSessions, type ActiveSession } from '@/features/auth/sessions.api';
-import { Notice, PrimaryButton, SectionCard } from '@/components/ui';
+import { Badge, EmptyState, LoadingState, Notice, PrimaryButton, SectionCard } from '@/components/ui';
 import { PageList } from '@/components/ui/PageList';
-import { fontSizes, radius, spacing, typography, fontWeights } from '@/theme/tokens';
+import { fontSizes, spacing, typography } from '@/theme/tokens';
 import { showToast } from '@/lib/toast';
 import { useAsyncResource } from '@/hooks/useAsyncResource';
 import { BrandRefreshControl } from '@/components/ui/BrandRefreshControl';
+import { sessionListKey } from '@/features/auth/session-list-key';
 
 const EMPTY_SESSIONS: ActiveSession[] = [];
 
@@ -37,7 +38,7 @@ const SessionRow = memo(function SessionRow({ session, busyId, onRevoke }: { ses
         <Text tone="muted" size={12}>تسجيل الدخول: {dateLabel(session.createdAt)}</Text>
         <Text tone="muted" size={12}>آخر نشاط: {formatRelativeTime(session.lastSeen)} · {dateLabel(session.lastSeen)}</Text>
       </View>
-      <View style={{ borderRadius: radius.pill, backgroundColor: session.isCurrent ? colors.successSoft : colors.brandSoft, paddingHorizontal: spacing.md, paddingVertical: spacing.sm }}><Text style={{ color: colors.brand, fontSize: fontSizes[11], fontWeight: fontWeights.bold }}>{session.isCurrent ? 'حالي' : 'نشط'}</Text></View>
+      <Badge label={session.isCurrent ? 'حالي' : 'نشط'} tone={session.isCurrent ? 'success' : 'brand'} />
     </View>
     {!session.isCurrent ? <PrimaryButton label={busyId === session.sessionId ? 'جارٍ الإنهاء…' : 'إنهاء هذه الجلسة'} variant="danger" busy={busyId === session.sessionId} disabled={!!busyId} onPress={() => onRevoke(session)} /> : null}
   </SectionCard>;
@@ -49,21 +50,25 @@ export default function SessionsScreen() {
   const { colors } = useAppTheme();
 
   const { accessToken, csrfToken } = useAuthSession();
+  const { user } = useAuthUser();
+  const { isRestoring } = useAuthStatus();
+  const canLoad = Boolean(accessToken && user?.id && !isRestoring);
   const { forceLocalSignOut } = useAuthActions();
   const [busyId, setBusyId] = useState('');
   const busyRef = useRef(false);
   const resource = useAsyncResource<ActiveSession[]>(
     () => fetchActiveSessions(accessToken as string),
     {
-      key: accessToken ? '1' : '0',
-      manual: !accessToken,
+      key: sessionListKey(user?.id),
+      manual: !canLoad,
       tag: 'sessions',
       mapError: (e) => (e instanceof Error && e.message ? e.message : 'تعذر تحميل الجلسات.'),
     },
   );
   const { loading, setData: setSessionsData } = resource;
-  const sessions = resource.data ?? EMPTY_SESSIONS;
-  const error = !accessToken ? 'سجّل الدخول لإدارة الجلسات.' : resource.error ?? '';
+  const sessions = canLoad ? resource.data ?? EMPTY_SESSIONS : EMPTY_SESSIONS;
+  const error = isRestoring ? '' : !canLoad ? 'سجّل الدخول لإدارة الجلسات.' : resource.error ?? '';
+  const initialLoading = isRestoring || (canLoad && (loading || (!resource.data && !error)));
   const load = resource.reload;
   const revoke = (session: ActiveSession) => {
     if (session.isCurrent) { showToast('الجلسة الحالية', 'لا يمكن إنهاء الجلسة الحالية من هذه الشاشة. استخدم تسجيل الخروج.', 'error'); return; }
@@ -148,18 +153,18 @@ export default function SessionsScreen() {
   const renderItem = ({ item }: { item: ActiveSession }) => <SessionRow session={item} busyId={busyId} onRevoke={revoke} />;
   const header = <>
     <Notice tone="muted">تعرض هذه القائمة الجلسات النشطة التي سجّلها الخادم. عنوان IP معروض بصيغته المحجوبة من الخادم.</Notice>
-    {accessToken ? <PrimaryButton label={busyId === 'all' ? 'جارٍ إنهاء جميع الجلسات…' : 'تسجيل الخروج من جميع الأجهزة'} variant="danger" busy={busyId === 'all'} disabled={!!busyId} onPress={logoutEverywhere} /> : null}
-    {loading ? <SectionCard><Text style={{ textAlign: 'center', color: colors.muted }}>جارٍ تحميل الجلسات…</Text></SectionCard> : null}
-    {error ? <SectionCard><Notice>{error}</Notice>{accessToken
+    {canLoad ? <PrimaryButton label={busyId === 'all' ? 'جارٍ إنهاء جميع الجلسات…' : 'تسجيل الخروج من جميع الأجهزة'} variant="danger" busy={busyId === 'all'} disabled={!!busyId} onPress={logoutEverywhere} /> : null}
+    {initialLoading ? <LoadingState message="جارٍ تحميل الجلسات…" /> : null}
+    {error ? <SectionCard><Notice>{error}</Notice>{canLoad
       ? <PrimaryButton label="إعادة المحاولة" onPress={() => void load()} />
       : <PrimaryButton label="تسجيل الدخول" onPress={() => pushOnce('/login')} />}</SectionCard> : null}
-    {!loading && !error && sessions.length === 0 ? <SectionCard><Text style={{ textAlign: 'center', color: colors.muted }}>لا توجد جلسات نشطة مسجّلة.</Text></SectionCard> : null}
+    {!initialLoading && !error && sessions.length === 0 ? <EmptyState icon="shield" title="لا توجد جلسات نشطة مسجّلة" /> : null}
   </>;
   const footer = <PrimaryButton label="العودة للإعدادات" variant="secondary" onPress={() => pushOnce('/settings')} />;
   return <PageList
-    refreshControl={<BrandRefreshControl refreshing={resource.refreshing} onRefresh={() => void resource.reload({ soft: true })} />}
+    refreshControl={canLoad ? <BrandRefreshControl refreshing={resource.refreshing} onRefresh={() => void resource.reload({ soft: true })} /> : undefined}
     title="الأجهزة والجلسات"
-    right={<Pressable accessibilityRole="button" onPress={() => void load()} style={{ minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: colors.brand, ...typography.captionStrong }}>تحديث</Text></Pressable>}
+    right={canLoad ? <Pressable accessibilityRole="button" onPress={() => void load()} style={{ minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: colors.brand, ...typography.captionStrong }}>تحديث</Text></Pressable> : undefined}
     data={sessions}
     keyExtractor={sessionKey}
     renderItem={renderItem}
