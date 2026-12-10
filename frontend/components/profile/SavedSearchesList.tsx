@@ -82,14 +82,14 @@ function SavedSearchRow({ search }: { search: SavedSearch }) {
   const chips = filterChips(search.filters);
 
   return (
-    <article className="rounded-card border border-border bg-card p-3.5 shadow-[0_1px_3px_rgba(42,36,29,0.04)]">
+    <article className="rounded-card border border-border bg-card p-3.5 shadow-xs">
       <div className="flex items-start gap-2">
         <button
           type="button"
           aria-label={`حذف البحث المحفوظ ${search.label}`}
           disabled={deleteSavedSearch.isPending}
           onClick={() => setConfirmOpen(true)}
-          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] border border-border bg-card text-muted-foreground hover:bg-destructive-soft hover:text-destructive disabled:opacity-50"
+          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[10px] border border-border bg-card text-muted-foreground hover:bg-destructive-soft hover:text-destructive disabled:opacity-50"
         >
           <Trash2 className="h-4 w-4" />
         </button>
@@ -99,16 +99,16 @@ function SavedSearchRow({ search }: { search: SavedSearch }) {
               {TYPE_LABELS[type]}
             </span>
           </div>
-          <h3 className="mt-1 text-card-title font-extrabold text-foreground">{search.label}</h3>
+          <h3 className="mt-1 break-words text-card-title font-extrabold text-foreground" dir="auto">{search.label}</h3>
           {chips.length > 0 && (
             <div className="mt-2 flex flex-wrap gap-1.5">
-              {chips.map((chip) => (
-                <span
+              {Array.from(new Set(chips)).map((chip) => (
+                <bdi
                   key={chip}
-                  className="inline-flex h-[24px] items-center rounded-full bg-muted px-2.5 text-xs font-bold text-muted-foreground"
+                  className="min-h-6 min-w-0 max-w-full break-words rounded-xl bg-muted px-2.5 py-1 text-xs font-bold text-muted-foreground"
                 >
                   {chip}
-                </span>
+                </bdi>
               ))}
             </div>
           )}
@@ -120,7 +120,7 @@ function SavedSearchRow({ search }: { search: SavedSearch }) {
       </div>
       <IntentPrefetchLink
         href={searchUrlFor(search.filters)}
-        className="mt-3 flex h-10 w-full items-center justify-center rounded-[10px] border border-primary/25 bg-card text-sm-tight font-bold text-primary transition-colors hover:bg-primary-soft" prefetch={false}
+        className="mt-3 flex h-11 w-full items-center justify-center rounded-[10px] border border-primary/25 bg-card text-sm-tight font-bold text-primary transition-colors hover:bg-primary-soft" prefetch={false}
       >
         عرض النتائج المطابقة
       </IntentPrefetchLink>
@@ -144,7 +144,7 @@ function ListSkeleton() {
       {Array.from({ length: 2 }).map((_, i) => (
         <div key={i} className="rounded-card border border-border bg-card p-3.5">
           <div className="flex gap-3">
-            <div className="h-9 w-9 loading-pulse rounded-[10px] bg-border" />
+            <div className="h-11 w-11 loading-pulse rounded-[10px] bg-border" />
             <div className="min-w-0 flex-1 space-y-2">
               <div className="ms-auto h-5 w-16 loading-pulse rounded-full bg-muted" />
               <div className="h-4 w-2/5 loading-pulse rounded bg-border" />
@@ -155,7 +155,7 @@ function ListSkeleton() {
               <div className="h-3 w-1/3 loading-pulse rounded bg-muted" />
             </div>
           </div>
-          <div className="mt-3 h-10 w-full loading-pulse rounded-[10px] bg-muted" />
+          <div className="mt-3 h-11 w-full loading-pulse rounded-[10px] bg-muted" />
         </div>
       ))}
     </div>
@@ -178,7 +178,7 @@ export function SavedSearchesList() {
           <button
             type="button"
             onClick={() => refetch()}
-            className="mt-3 inline-flex h-9 items-center gap-1.5 rounded-full border border-primary/25 bg-card px-3 text-sm-tight font-bold text-primary"
+            className="mt-3 inline-flex h-11 items-center gap-1.5 rounded-full border border-primary/25 bg-card px-3 text-sm-tight font-bold text-primary"
           >
             <RefreshCw className="h-3.5 w-3.5" />
             إعادة المحاولة

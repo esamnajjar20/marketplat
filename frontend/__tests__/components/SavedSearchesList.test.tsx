@@ -105,6 +105,12 @@ describe('SavedSearchesList', () => {
     expect(screen.getByText('غزة')).toBeInTheDocument();
   });
 
+  it('shows a single isolated chip when two filters have the same display text', () => {
+    mockSearches({ data: [{ ...search1, filters: { q: 'غزة', city: 'غزة' } }] });
+    render(<SavedSearchesList />);
+    expect(screen.getAllByText('غزة', { selector: 'bdi' })).toHaveLength(1);
+  });
+
   it('shows the last-notified date when present', () => {
     render(<SavedSearchesList />);
 
