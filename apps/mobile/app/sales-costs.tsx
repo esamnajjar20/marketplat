@@ -2,6 +2,7 @@ import { normalizeNumericInput } from '@/lib/normalize-numeric-input';
 import type { ColorPalette } from '@/theme/tokens';
 import { useAppTheme } from '@/theme/ThemeProvider';
 import { AppText as Text } from '@/components/ui/AppText';
+import { AppIcon } from '@/components/Icons';
 import { AccessiblePressable as Pressable } from '@/components/AccessiblePressable';
 import { useAuthActions, useAuthSession, useAuthStatus, useAuthUser } from '@/features/auth/AuthContext';
 import { fetchSalesCostProducts, fetchSalesCostSettings, updateSalesCostSettings, updateSalesProductCost, type SalesCostProduct } from '@/features/sales/sales-extra.api';
@@ -36,8 +37,9 @@ type CostRowProps = {
 
 /** صف منتج: memo حتى لا تُعاد رسم كل الصفوف مع كل حرف يُكتب في حقل تكلفة واحد. */
 const CostRow = memo(function CostRow({ product, draft, saving, disabled, placeholderColor, styles, onChangeDraft, onSave }: CostRowProps) {
+  const { colors } = useAppTheme();
   return <View style={styles.productCard}>
-    <View style={styles.imagePlaceholder} />
+    <View style={styles.imagePlaceholder}><AppIcon name="product" size={24} color={colors.brandOnSoft} /></View>
     <View style={styles.productBody}>
       <Text style={styles.productName}>{product.name}</Text>
       <Text style={styles.meta}>{product.store?.name ?? 'متجر'} · سعر البيع {formatMoney(product.price)}</Text>
@@ -282,5 +284,5 @@ export default function SalesCostsScreen() {
 const createStyles = (colors: ColorPalette) => StyleSheet.create({ content: { padding: spacing.lg, paddingBottom: spacing.x4l }, listHeader: { gap: spacing.md, marginBottom: spacing.md },
   heading: { color: colors.ink, fontSize: fontSizes[17], fontWeight: fontWeights.bold, textAlign: 'right' }, description: { color: colors.muted, fontSize: fontSizes[13], lineHeight: 21, textAlign: 'right' },
   toggleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: spacing.sm }, toggleLabel: { color: colors.ink, fontWeight: fontWeights.bold }, toggle: { minWidth: 78, minHeight: sizes.touchTarget, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center', paddingHorizontal: spacing.md }, toggleOn: { backgroundColor: colors.brandSoft, borderColor: colors.brand }, toggleText: { color: colors.muted, fontWeight: fontWeights.bold }, toggleTextOn: { color: colors.brand },
-  productCard: { flexDirection: 'row', gap: spacing.md, padding: spacing.md, backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1, borderRadius: radius.lg }, image: { width: 76, height: 82, borderRadius: radius.md, backgroundColor: colors.border }, imagePlaceholder: { width: 76, height: 82, borderRadius: radius.md, backgroundColor: colors.brandSoft }, productBody: { flex: 1, minWidth: 0, gap: spacing.xs, alignItems: 'flex-start' }, productName: { color: colors.ink, fontSize: fontSizes[14], fontWeight: fontWeights.bold, textAlign: 'right' }, meta: { color: colors.muted, fontSize: fontSizes[11], textAlign: 'right' }, editRow: { width: '100%', flexDirection: 'row', alignItems: 'center', gap: spacing.sm }, costInput: { flex: 1, minWidth: 0, minHeight: sizes.inputHeight, borderWidth: 1, borderColor: colors.controlBorder, borderRadius: radius.input, paddingHorizontal: spacing.sm, color: colors.ink, textAlign: 'left' },
+  productCard: { flexDirection: 'row', gap: spacing.md, padding: spacing.md, backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1, borderRadius: radius.lg }, imagePlaceholder: { width: 76, height: 82, borderRadius: radius.md, backgroundColor: colors.brandSoft, alignItems: 'center', justifyContent: 'center' }, productBody: { flex: 1, minWidth: 0, gap: spacing.xs, alignItems: 'flex-start' }, productName: { color: colors.ink, fontSize: fontSizes[14], fontWeight: fontWeights.bold, textAlign: 'right' }, meta: { color: colors.muted, fontSize: fontSizes[11], textAlign: 'right' }, editRow: { width: '100%', flexDirection: 'row', alignItems: 'center', gap: spacing.sm }, costInput: { flex: 1, minWidth: 0, minHeight: sizes.inputHeight, borderWidth: 1, borderColor: colors.controlBorder, borderRadius: radius.input, paddingHorizontal: spacing.sm, color: colors.ink, textAlign: 'left' },
 });
