@@ -42,7 +42,7 @@ export function ResetPasswordForm({ token }: Props) {
   // when an email client mangles or truncates the reset link — instead
   // of letting the user fill in and submit a full password form first
   // only to be told afterward that the link was never valid.
-  const missingToken = !token;
+  const [invalidToken, setInvalidToken] = useState(false);
 
   function fieldError(field: 'password' | 'confirm'): string | undefined {
     return errors[field] ?? serverErrors?.[field === 'password' ? 'newPassword' : field]?.[0];
@@ -82,6 +82,10 @@ export function ResetPasswordForm({ token }: Props) {
         },
         onError: (err) => {
           const parsed = parseApiError(err);
+          if (parsed.code === 'INVALID_RESET_TOKEN') {
+            setInvalidToken(true);
+            return;
+          }
           setServerErrors(parsed.fieldErrors);
           toast.error(parsed.message);
         },
@@ -89,7 +93,7 @@ export function ResetPasswordForm({ token }: Props) {
     );
   }
 
-  if (missingToken) {
+  if (!token || invalidToken) {
     return (
       <div className="space-y-5 text-center">
         <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-destructive-soft text-destructive">
@@ -98,8 +102,8 @@ export function ResetPasswordForm({ token }: Props) {
             <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
           </svg>
         </div>
-        <p className="text-card-title font-bold leading-relaxed text-foreground">
-          رابط إعادة تعيين كلمة المرور غير صالح. يرجى طلب رابط جديد.
+        <p role="alert" className="text-card-title font-bold leading-relaxed text-foreground">
+          رابط إعادة تعيين كلمة المرور غير صالح أو منتهي الصلاحية. يرجى طلب رابط جديد.
         </p>
         <Button asChild className="h-12 w-full rounded-2xl text-card-title font-bold">
           <IntentPrefetchLink href={ROUTES.forgotPassword} prefetch={false}>طلب رابط جديد</IntentPrefetchLink>

@@ -127,8 +127,8 @@ describe('ResetPasswordForm', () => {
       expect(mockPush).toHaveBeenCalledWith(ROUTES.login);
     });
 
-    it('shows a toast error and does NOT redirect when the API call fails (e.g. expired token)', async () => {
-      (authApi.resetPassword as ReturnType<typeof vi.fn>).mockRejectedValue(new Error('Token expired'));
+    it('shows a toast error and does NOT redirect when the API call fails without the invalid token code', async () => {
+      (authApi.resetPassword as ReturnType<typeof vi.fn>).mockRejectedValue(new Error('network error'));
       const user = setupUser();
       renderWithClient(<ResetPasswordForm token="expired-token" />);
 
@@ -139,6 +139,26 @@ describe('ResetPasswordForm', () => {
       await waitFor(() => {
         expect(toast.error).toHaveBeenCalled();
       });
+      expect(mockPush).not.toHaveBeenCalled();
+    });
+
+    it('offers a new reset link when the server rejects the token', async () => {
+      vi.mocked(authApi.resetPassword).mockRejectedValue({
+        isAxiosError: true,
+        response: { status: 400, data: { code: 'INVALID_RESET_TOKEN' }, headers: {} },
+      });
+      const user = setupUser();
+      renderWithClient(<ResetPasswordForm token="expired-token" />);
+
+      await user.type(screen.getByLabelText(/كلمة المرور الجديدة/), 'newpassword123');
+      await user.type(screen.getByLabelText(/تأكيد كلمة المرور/), 'newpassword123');
+      await user.click(screen.getByRole('button', { name: 'تعيين كلمة المرور' }));
+
+      expect(await screen.findByRole('link', { name: 'طلب رابط جديد' })).toHaveAttribute(
+        'href', ROUTES.forgotPassword,
+      );
+      expect(screen.getByRole('alert')).toHaveTextContent('منتهي الصلاحية');
+      expect(screen.queryByLabelText(/كلمة المرور الجديدة/)).not.toBeInTheDocument();
       expect(mockPush).not.toHaveBeenCalled();
     });
 
