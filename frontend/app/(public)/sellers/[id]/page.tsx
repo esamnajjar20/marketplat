@@ -50,7 +50,7 @@ export default async function LegacySellerProfileRedirectPage({ params }: Props)
         tone="warning"
         role="alert"
         titleAs="h1"
-        action={<IntentPrefetchLink href={ROUTES.sellersRanking} className="text-sm font-semibold text-primary hover:underline" prefetch={false}>العودة إلى البائعين</IntentPrefetchLink>}
+        action={<IntentPrefetchLink href={ROUTES.sellersRanking} className="inline-flex min-h-11 items-center text-sm font-semibold text-primary hover:underline" prefetch={false}>العودة إلى البائعين</IntentPrefetchLink>}
       />
     </div>
   );
