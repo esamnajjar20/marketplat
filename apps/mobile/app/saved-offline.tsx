@@ -1,6 +1,7 @@
 import { useAppTheme } from '@/theme/ThemeProvider';
 import { formatMoney } from '@/lib/formatters';
 import { showToast } from '@/lib/toast';
+import { AppIcon } from '@/components/Icons';
 import { AppImage } from '@/components/AppImage';
 import { AppText as Text } from '@/components/ui/AppText';
 import { AccessiblePressable as Pressable } from '@/components/AccessiblePressable';
@@ -19,6 +20,7 @@ import { formatSafeDate } from '@/lib/date-format';
 import { BrandRefreshControl } from '@/components/ui/BrandRefreshControl';
 
 const kindName = (kind: SavedOfflineItem['kind']) => kind === 'ad' ? 'إعلان' : kind === 'product' ? 'منتج' : 'متجر';
+const savedGlyph = { ad: 'tag', product: 'product', store: 'store' } as const;
 const dateLabel = (value: number) => formatSafeDate(value, 'dateTime');
 const savedKey = (item: SavedOfflineItem) => `${item.kind}:${item.id}`;
 
@@ -30,13 +32,14 @@ const SavedRow = memo(function SavedRow({ item, onOpen, onRemove }: { item: Save
   const rawPrice = item.payload.price;
   const priceNumber = typeof rawPrice === 'number' ? rawPrice : typeof rawPrice === 'string' && rawPrice.trim() !== '' ? Number(rawPrice) : NaN;
   const price = Number.isFinite(priceNumber) ? String(priceNumber) : '';
+  const placeholder = <View style={{ width: 72, height: 72, borderRadius: radius.md, backgroundColor: colors.brandSoft, alignItems: 'center', justifyContent: 'center' }}><AppIcon name={savedGlyph[item.kind]} size={22} color={colors.brandOnSoft} /></View>;
   return (
     <SectionCard>
       <View style={{ flexDirection: 'row', gap: spacing.md, alignItems: 'flex-start' }}>
-        {firstImage ? <AppImage uri={firstImage} variant="list" style={{ width: 84, height: 84, borderRadius: radius.md, backgroundColor: colors.border }} /> : null}
-        <View style={{ flex: 1, gap: spacing.xs }}><Text tone="ink" strong size={15}>{item.title}</Text><Text tone="brand" strong size={12}>{kindName(item.kind)}{price ? ` · ${formatMoney(price)}` : ''}</Text>{description ? <Text numberOfLines={3} style={{ textAlign: 'right', color: colors.muted, fontSize: fontSizes[12], lineHeight: 18 }}>{description}</Text> : null}<Text tone="muted" size={11}>تاريخ الحفظ: {dateLabel(item.savedAt)}</Text></View>
+        {firstImage ? <AppImage uri={firstImage} variant="list" style={{ width: 72, height: 72, borderRadius: radius.md, backgroundColor: colors.border }} fallback={placeholder} /> : placeholder}
+        <View style={{ flex: 1, minWidth: 0, gap: spacing.xs }}><Text tone="ink" strong size={15}>{item.title}</Text><Text tone="brand" strong size={12}>{kindName(item.kind)}{price ? ` · ${formatMoney(price)}` : ''}</Text>{description ? <Text numberOfLines={3} style={{ textAlign: 'right', color: colors.muted, fontSize: fontSizes[12], lineHeight: 18 }}>{description}</Text> : null}<Text tone="muted" size={11}>تاريخ الحفظ: {dateLabel(item.savedAt)}</Text></View>
       </View>
-      <View style={{ flexDirection: 'row', gap: spacing.sm }}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
         <PrimaryButton label="فتح التفاصيل" variant="secondary" onPress={() => onOpen(item)} />
         <PrimaryButton label="إزالة الحفظ" variant="danger" onPress={() => onRemove(item)} />
       </View>
