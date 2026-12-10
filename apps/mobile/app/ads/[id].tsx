@@ -8,25 +8,27 @@ import { AccessiblePressable as Pressable } from '@/components/AccessiblePressab
 import { useCallback, useEffect, useRef, useState, useMemo } from 'react';
 import { useLocalSearchParams } from 'expo-router';
 import { pushOnce } from '@/lib/navigation';
-import { StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { useAuthSession, useAuthUser } from '@/features/auth/AuthContext';
 import { enqueueFavoriteState, listPendingFavoriteStates, readFavoriteAdIds, updateFavoriteAdId } from '@/features/ads/favorites.store';
 import { setFavoriteAdState } from '@/features/ads/favorites.api';
 import { ApiError } from '@/api/client';
 import { fetchAdDetail, fetchPublicAds, getCachedAdDetail, type AdDetail, type AdListItem } from '@/features/ads/ads.api';
 import { recordRecentlyViewedAd } from '@/features/ads/recently-viewed';
-import { Avatar } from '@/components/ui/Avatar';
 import { AppImage } from '@/components/AppImage';
 import { isAllowedMediaUrl } from '@/lib/safe-media-url';
 import { useAsyncResource } from '@/hooks/useAsyncResource';
-import { ScrollView } from 'react-native';
 import { startConversationFromAd } from '@/features/messaging/messaging.api';
 import { ShareButton } from '@/components/ui/ShareButton';
 import { AppIcon, type GlyphName } from '@/components/Icons';
-import { MediaGallery } from '@/components/ui/MediaGallery';
+import { AdPhotoGallery } from '@/components/ad-detail/AdPhotoGallery';
+import { AdDetailLayout } from '@/components/ad-detail/AdDetailLayout';
+import { AdSellerCard } from '@/components/ad-detail/AdSellerCard';
+import { getAdFooterAction } from '@/components/ad-detail/presentation';
+import { CategoryIcon, categoryTone } from '@/components/CategoryIcon';
 import { SaveOfflineButton } from '@/components/ui/SaveOfflineButton';
-import { Badge, DetailScaffold, Notice, PrimaryButton, SectionCard } from '@/components/ui';
-import { fontSizes, spacing, typography, fontWeights, radius, elevation, ux } from '@/theme/tokens';
+import { Badge, Notice, PrimaryButton, SectionCard, SectionHeader } from '@/components/ui';
+import { fontSizes, spacing, typography, fontWeights, radius, ux } from '@/theme/tokens';
 import { domainLabel } from '@/lib/status-labels';
 
 function formatPrice(price: AdDetail['price']): string {
@@ -40,23 +42,26 @@ function formatDate(value?: string): string | null {
   return formatSharedDate(date, 'date');
 }
 
-function Fact({ icon, text, colors }: { icon: GlyphName; text: string; colors: ColorPalette }) {
+function Fact({ icon, text, colors, slug }: { icon: GlyphName; text: string; colors: ColorPalette; slug?: string }) {
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: colors.surfaceSecondary, borderRadius: radius.pill, paddingHorizontal: spacing.md, paddingVertical: spacing.sm }}>
-      <AppIcon name={icon} size={14} color={colors.muted} />
-      <Text style={{ color: colors.inkSecondary, fontSize: fontSizes[12], fontWeight: fontWeights.medium }}>{text}</Text>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs, maxWidth: '100%', backgroundColor: colors.surfaceSecondary, borderRadius: radius.pill, paddingHorizontal: spacing.md, paddingVertical: spacing.sm }}>
+      {slug !== undefined ? <CategoryIcon slug={slug} size={23} /> : <AppIcon name={icon} size={14} color={colors.muted} />}
+      <Text style={{ color: colors.inkSecondary, fontSize: fontSizes[12], fontWeight: fontWeights.medium, flexShrink: 1 }}>{text}</Text>
     </View>
   );
 }
 
 export default function AdDetailScreen() {
-  const { colors } = useAppTheme();
-  const styles = useMemo(() => createThemeStyles(colors), [colors]);
-
-  const { user } = useAuthUser();
-  const { accessToken, csrfToken } = useAuthSession();
   const params = useLocalSearchParams<{ id?: string | string[] }>();
   const id = Array.isArray(params.id) ? params.id[0] : params.id;
+  return <AdDetailContent key={id ?? ''} id={id} />;
+}
+
+function AdDetailContent({ id }: { id?: string }) {
+  const { colors } = useAppTheme();
+  const styles = useMemo(() => createThemeStyles(colors), [colors]);
+  const { user } = useAuthUser();
+  const { accessToken, csrfToken } = useAuthSession();
   const [ad, setAd] = useState<AdDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -72,12 +77,14 @@ export default function AdDetailScreen() {
   const load = useCallback(async () => {
     const current = ++loadSequence.current;
     if (!id) {
+      setErrorPermanent(true);
       setErrorMessage('رابط الإعلان غير مكتمل.');
       setLoading(false);
       return;
     }
     setLoading(true);
     setErrorMessage(null);
+    setErrorPermanent(false);
     setCacheNotice(false);
     let hasCachedAd = false;
     try {
@@ -188,9 +195,9 @@ export default function AdDetailScreen() {
     }
   }, [accessToken, csrfToken, favoriteBusy, id, isFavorite, user?.id]);
 
-  const images = (ad?.images ?? []).filter(
+  const images = useMemo(() => (ad?.images ?? []).filter(
     (url) => typeof url === 'string' && /^(https?:|file:|content:)/i.test(url),
-  );
+  ), [ad?.images]);
 
   const onMessageSeller = useCallback(async () => {
     if (!accessToken) {
@@ -213,21 +220,24 @@ export default function AdDetailScreen() {
   }, [accessToken, ad?.user?.id, csrfToken, id, startingConversation, user?.id]);
 
   const isOwner = !!user?.id && ad?.user?.id === user.id;
-
-  const footer =
-    ad && !isOwner ? (
-      <PrimaryButton
-        label={startingConversation ? 'جارٍ فتح المحادثة…' : 'مراسلة البائع'}
-        onPress={() => {
-          void onMessageSeller();
-        }}
-        busy={startingConversation}
-      />
-    ) : null;
+  const sellerId = ad?.user?.id;
+  const footerAction = ad ? getAdFooterAction(isOwner, Boolean(sellerId)) : null;
+  const footer = footerAction === 'edit' && ad ? (
+    <PrimaryButton label="تعديل الإعلان" variant="secondary" onPress={() => pushOnce({ pathname: '/ad-editor', params: { id: ad.id } })} />
+  ) : footerAction === 'message' ? (
+    <>
+      {conversationMessage ? <Notice>{conversationMessage}</Notice> : null}
+      <PrimaryButton label={startingConversation ? 'جارٍ فتح المحادثة…' : 'مراسلة البائع'} onPress={() => void onMessageSeller()} busy={startingConversation} />
+    </>
+  ) : null;
+  const categoryName = ad?.category?.nameAr?.trim() || ad?.category?.name?.trim();
+  // The detail API has no category slug. Match known English category names only;
+  // categoryTone/CategoryIcon fall back to the shared neutral pastel otherwise.
+  const categorySlug = ad?.category?.name?.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') ?? '';
+  const date = formatDate(ad?.createdAt);
 
   return (
-    <DetailScaffold
-      title="تفاصيل الإعلان"
+    <AdDetailLayout
       right={ad ? (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
           <Pressable
@@ -244,91 +254,50 @@ export default function AdDetailScreen() {
         </View>
       ) : undefined}
       loading={loading}
-      loadingMessage="جاري تحميل تفاصيل الإعلان…"
       error={errorMessage}
-      errorRetryable={!errorPermanent}
-      onRetry={() => {
-        void load();
-      }}
+      onRetry={errorPermanent ? undefined : () => void load()}
       footer={footer}
     >
       {ad ? (
         <>
-          <MediaGallery images={images} title={ad.title} />
+          <AdPhotoGallery key={ad.id} images={images} title={ad.title} tone={categoryTone(categorySlug)} />
 
           <View style={styles.pad}>
             <View style={styles.hero}>
               <Text style={styles.price}>{formatPrice(ad.price)}</Text>
-              <Text style={styles.title}>{ad.title}</Text>
+              <Text accessibilityRole="header" style={styles.title}>{ad.title}</Text>
               <View style={styles.factRow}>
                 {ad.city ? <Fact icon="pin" text={ad.city} colors={colors} /> : null}
-                {ad.category?.nameAr || ad.category?.name ? <Fact icon="tag" text={ad.category?.nameAr || ad.category?.name || ''} colors={colors} /> : null}
-                {ad.condition ? <Fact icon="check" text={domainLabel('adCondition', ad.condition, ad.condition || '')} colors={colors} /> : null}
-                {formatDate(ad.createdAt) ? <Fact icon="calendar" text={formatDate(ad.createdAt) || ''} colors={colors} /> : null}
+                {categoryName ? <Fact icon="tag" slug={categorySlug} text={categoryName} colors={colors} /> : null}
+                {ad.condition ? <Fact icon="check" text={domainLabel('adCondition', ad.condition, 'الحالة غير محددة')} colors={colors} /> : null}
+                {date ? <Fact icon="calendar" text={date} colors={colors} /> : null}
                 {typeof ad.views === 'number' ? <Fact icon="eye" text={`${formatNumber(ad.views)} مشاهدة`} colors={colors} /> : null}
               </View>
-              <View style={styles.badgeRow}>
+              {ad.isNegotiable || ad.status ? <View style={styles.badgeRow}>
                 {ad.isNegotiable ? <Badge label="السعر قابل للتفاوض" tone="brand" /> : null}
-                {ad.status ? <Badge label={domainLabel('ad', ad.status, ad.status)} tone={ad.status === 'ACTIVE' ? 'success' : 'muted'} /> : null}
-              </View>
+                {ad.status ? <Badge label={domainLabel('ad', ad.status, 'حالة الإعلان غير معروفة')} tone={ad.status === 'ACTIVE' ? 'success' : 'muted'} /> : null}
+              </View> : null}
               {favoriteMessage ? <Notice tone="muted">{favoriteMessage}</Notice> : null}
               {cacheNotice ? <Notice tone="muted">تعرض هذه البيانات نسخة محفوظة؛ تعذر التحقق من أحدث تحديث.</Notice> : null}
-              {isOwner ? <PrimaryButton label="تعديل الإعلان" variant="secondary" onPress={() => pushOnce({ pathname: '/ad-editor', params: { id: ad.id } })} /> : null}
               <SaveOfflineButton id={ad.id} kind="ad" title={ad.title} payload={{ id: ad.id, title: ad.title, description: ad.description, price: ad.price, city: ad.city, condition: ad.condition, createdAt: ad.createdAt, images }} />
-              {conversationMessage ? <Notice tone="error">{conversationMessage}</Notice> : null}
             </View>
 
             <SectionCard>
-              <Text style={styles.sectionTitle}>وصف الإعلان</Text>
+              <SectionHeader title="وصف الإعلان" />
               <Text style={styles.description}>
                 {ad.description?.trim() || 'لم يضف صاحب الإعلان وصفًا إضافيًا.'}
               </Text>
             </SectionCard>
 
-            <SectionCard>
-              <Text style={styles.sectionTitle}>نصائح السلامة</Text>
-              <Text style={styles.description}>التقِ بالبائع في مكان عام وآمن، وافحص السلعة قبل الدفع. لا تشارك كلمات المرور أو رموز التحقق، وتجنب التحويل المسبق إلى جهة لا تثق بها. احتفظ بالمحادثة وإثبات الدفع.</Text>
-            </SectionCard>
+            <AdSellerCard ad={ad} isOwner={isOwner} onProfile={sellerId ? () => pushOnce({ pathname: '/profile/[id]', params: { id: sellerId } }) : undefined} />
 
             <SectionCard>
-              <Text style={styles.sectionTitle}>معلومات البائع</Text>
-              <Pressable
-                accessibilityRole="button"
-                disabled={!ad.user?.id}
-                onPress={() => {
-                  if (ad.user?.id) {
-                    pushOnce({ pathname: '/profile/[id]', params: { id: ad.user.id } });
-                  }
-                }}
-                style={styles.sellerRow}
-              >
-                <Avatar
-                  uri={isAllowedMediaUrl(ad.user?.avatarUrl) ? ad.user?.avatarUrl : null}
-                  name={ad.user?.name?.trim() || 'بائع'}
-                  size="md"
-                  style={styles.sellerAvatar}
-                />
-                <View style={styles.sellerInfo}>
-                  <Text style={styles.sellerName}>{ad.user?.name?.trim() || 'بائع على MarketPlat'}</Text>
-                  <Text style={styles.meta}>{ad.user?.city || ad.city || 'الموقع غير محدد'}</Text>
-                </View>
-                <AppIcon name="forward" size={20} color={colors.mutedSoft} />
-              </Pressable>
-              {ad.sellerProfile?.verified ? <Badge label="بائع موثّق" tone="success" /> : null}
-              <Text style={styles.sellerNote}>
-                يمكنك التواصل مع البائع عبر المراسلة داخل التطبيق.
-              </Text>
+              <SectionHeader title="نصائح السلامة" />
+              <Text style={styles.description}>التقِ بالبائع في مكان عام وآمن، وافحص السلعة قبل الدفع. لا تشارك كلمات المرور أو رموز التحقق، وتجنب التحويل المسبق إلى جهة لا تثق بها. احتفظ بالمحادثة وإثبات الدفع.</Text>
               {!isOwner ? (
-                <PrimaryButton
-                  label="الإبلاغ عن الإعلان"
-                  variant="ghost"
-                  onPress={() =>
-                    pushOnce({
-                      pathname: '/report/[targetType]/[targetId]',
-                      params: { targetType: 'ads', targetId: ad.id },
-                    })
-                  }
-                />
+                <PrimaryButton label="الإبلاغ عن الإعلان" variant="ghost" onPress={() => pushOnce({
+                  pathname: '/report/[targetType]/[targetId]', params: { targetType: 'ads', targetId: ad.id },
+                })} />
               ) : null}
             </SectionCard>
 
@@ -336,7 +305,7 @@ export default function AdDetailScreen() {
           </View>
         </>
       ) : null}
-    </DetailScaffold>
+    </AdDetailLayout>
   );
 }
 
@@ -355,7 +324,7 @@ function SimilarAdsSection({ ad, styles }: { ad: AdDetail; styles: DetailStyles 
   if (items.length === 0) return null;
   return (
     <SectionCard>
-      <Text style={styles.sectionTitle}>إعلانات مشابهة</Text>
+      <SectionHeader title="إعلانات مشابهة" />
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.similarRow}>
         {items.map((item) => {
           const imageUri = isAllowedMediaUrl(item.images?.[0]) ? item.images[0] : null;
@@ -394,11 +363,11 @@ function formatAdListPrice(price: AdListItem['price']): string {
   return adPriceLabel(price);
 }
 
-const createThemeStyles = (colors: ColorPalette) => StyleSheet.create({  pad: { gap: spacing.lg, marginTop: -28 },
-  hero: { backgroundColor: colors.surface, borderRadius: radius.hero, padding: spacing.lg, gap: spacing.md, ...elevation.md },
+const createThemeStyles = (colors: ColorPalette) => StyleSheet.create({
+  pad: { gap: spacing.lg },
+  hero: { backgroundColor: colors.surface, borderRadius: radius.hero, padding: spacing.lg, gap: spacing.md, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border },
   factRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   badgeRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-  sellerRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   pressed: { opacity: ux.pressedOpacity },
   similarRow: { gap: spacing.md, paddingHorizontal: 2, paddingVertical: spacing.xs },
   similarCard: { width: 132, gap: spacing.xs },
@@ -406,21 +375,15 @@ const createThemeStyles = (colors: ColorPalette) => StyleSheet.create({  pad: { 
   similarImageFallback: { backgroundColor: colors.brandSoft, alignItems: 'center', justifyContent: 'center' },
   similarTitle: { color: colors.ink, ...typography.caption },
   similarPrice: { color: colors.brand, ...typography.caption, fontWeight: fontWeights.bold },
-  sellerAvatar: { width: 52, height: 52, borderRadius: 26, backgroundColor: colors.brandSoft, alignItems: 'center', justifyContent: 'center' },
-  sellerInfo: { flex: 1, gap: spacing.xxs },
   price: { color: colors.brandDark, ...typography.display, textAlign: 'right' },
   title: {
     color: colors.ink,
     ...typography.title,
     textAlign: 'right',
   },
-  meta: { color: colors.muted, ...typography.caption, textAlign: 'right' },
-  sectionTitle: { color: colors.ink, ...typography.subtitle, textAlign: 'right' },
   description: {
     color: colors.ink,
     ...typography.body,
     textAlign: 'right',
   },
-  sellerName: { color: colors.ink, ...typography.bodyStrong, textAlign: 'right' },
-  sellerNote: { color: colors.muted, ...typography.caption, textAlign: 'right' },
 });
