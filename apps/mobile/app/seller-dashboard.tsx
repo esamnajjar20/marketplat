@@ -21,8 +21,8 @@ function Metric({ label, value }: {
 }) {
   const { colors } = useAppTheme();
   return <View style={{
-    flex: 1, minWidth: 120, padding: spacing.md, borderRadius: radius.card, backgroundColor: colors.brandSoft, gap: spacing.xs
-  }}><Text tone="muted" size={12}>{label}</Text><Text style={{
+    flexGrow: 1, flexBasis: '46%', minWidth: 120, padding: spacing.md, borderRadius: radius.card, backgroundColor: colors.brandSoft, borderWidth: 1, borderColor: colors.border, gap: spacing.xs
+  }}><Text size={12} style={{ color: colors.brandOnSoft }}>{label}</Text><Text style={{
     color: colors.brandOnSoft, textAlign: 'right', fontSize: fontSizes[20], fontWeight: fontWeights.bold
   }}>{value}</Text></View>;
 }
@@ -99,7 +99,7 @@ export default function SellerDashboardScreen() {
     }}><View style={{
       borderRadius: radius.pill, paddingHorizontal: spacing.md, paddingVertical: spacing.sm, backgroundColor: profile?.verified || store.sellerProfile?.verified ? colors.successSoft : colors.warningSoft
     }}><Text style={{
-      color: profile?.verified || store.sellerProfile?.verified ? colors.success : colors.warningText, fontWeight: fontWeights.bold, fontSize: fontSizes[12]
+      color: profile?.verified || store.sellerProfile?.verified ? colors.successText : colors.warningText, fontWeight: fontWeights.bold, fontSize: fontSizes[12]
     }}>{profile?.verified || store.sellerProfile?.verified ? '✓ بائع موثّق' : 'التحقق غير مكتمل'}</Text></View><View style={{
       borderRadius: radius.pill, paddingHorizontal: spacing.md, paddingVertical: spacing.sm, backgroundColor: colors.brandSoft
     }}><Text style={{
