@@ -180,7 +180,7 @@ export default function RequestCreateScreen() {
 
   return <PageShell title="إنشاء طلب">
     <View style={{ flexDirection: 'row', gap: spacing.sm }}>{([['SERVICE', 'خدمة'], ['PRODUCT', 'منتج'], ['RENTAL', 'تأجير']] as [Kind, string][]).map(([value, label]) => <Chip key={value} label={label} selected={type === value} onPress={() => { setType(value); setCategoryId(''); }} />)}</View>
-    <Text tone="ink" strong>التصنيف</Text><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>{categories.map(category => <Chip key={category.id} label={category.name} selected={categoryId === category.id} onPress={() => setCategoryId(category.id)} />)}</View>
+    <Text tone="ink" strong>التصنيف</Text>{catLoading ? <Notice tone="muted">جاري تحميل التصنيفات…</Notice> : null}<View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>{categories.map(category => <Chip key={category.id} label={category.name} selected={categoryId === category.id} onPress={() => setCategoryId(category.id)} />)}</View>
     {catError ? <View style={{ gap: spacing.sm }}>
       <Notice tone="warning">{catError}</Notice>
       <PrimaryButton label="إعادة تحميل التصنيفات" variant="secondary" busy={catLoading} onPress={() => setCatReloadKey(key => key + 1)} />
@@ -190,7 +190,7 @@ export default function RequestCreateScreen() {
     <Field label="وصف الطلب" value={description} onChangeText={setDescription} multiline maxLength={1000} placeholder="اشرح المطلوب والمواصفات والموعد المتوقع…" />
     <Field label="المدينة (اختياري)" value={city} onChangeText={setCity} placeholder="المدينة" maxLength={100} />
     <View style={{ flexDirection: 'row', gap: spacing.md }}><View style={{ flex: 1 }}><Field label="أقل ميزانية (شيكل)" value={min} onChangeText={setMin} keyboardType="numeric" placeholder="اختياري" /></View><View style={{ flex: 1 }}><Field label="أعلى ميزانية (شيكل)" value={max} onChangeText={setMax} keyboardType="numeric" placeholder="اختياري" /></View></View>
-    <Text tone="ink" strong>مدة ظهور الطلب</Text><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>{[7, 14, 30, 60].map(days => <Chip key={days} label={`${days} أيام`} selected={expiresInDays === String(days)} onPress={() => setExpiresInDays(String(days))} />)}</View>
+    <Text tone="ink" strong>مدة ظهور الطلب</Text><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>{[7, 14, 30, 60].map(days => <Chip key={days} label={days > 10 ? `${days} يومًا` : `${days} أيام`} selected={expiresInDays === String(days)} onPress={() => setExpiresInDays(String(days))} />)}</View>
     <Text tone="ink" strong>صور مرفقة (اختياري، حتى 5)</Text>{images.map((image, index) => <View key={`${image.uri}-${index}`} style={{ gap: spacing.xs }}><AppImage uri={image.uri} style={{ width: '100%', height: 150, borderRadius: radius.md, backgroundColor: colors.surface }} /><Chip label="إزالة الصورة" onPress={() => setImages(current => current.filter((_, i) => i !== index))} /></View>)}<PrimaryButton label={pickingImages ? 'جارٍ حفظ الصور…' : `اختيار صور (${images.length}/5)`} variant="secondary" busy={pickingImages} disabled={images.length >= 5} onPress={() => void chooseImages()} />
     {error ? <Notice>{error}</Notice> : null}
     <PrimaryButton label="نشر الطلب" onPress={() => void submit()} busy={busy} />
