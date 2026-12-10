@@ -44,8 +44,9 @@ describe('CategoriesIndex', () => {
       isLoading: false,
     } as never);
     // Authenticated so CategoryFollowButton renders.
-    vi.mocked(useAuthStore).mockImplementation((selector: (s: unknown) => unknown) =>
-      selector({ isAuthenticated: true }) as never,
+    vi.mocked(useAuthStore).mockImplementation(
+      (selector: (s: any) => unknown) =>
+        selector({ isAuthenticated: true }),
     );
   });
 
