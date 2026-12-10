@@ -370,7 +370,11 @@ export const storesRepository = {
       prisma.storeDetails.findMany({
         where,
         select: storeDirectorySelect,
-        orderBy: [{ plan: 'desc' }, { [sortBy]: sortOrder }],
+        // A-3 (mission batch 2): unique `id` tiebreaker. Without it,
+        // rows that tie on (plan, sortBy) — common with sortBy=name —
+        // have no defined order, so offset pagination can return the
+        // same store on two pages or skip it entirely.
+        orderBy: [{ plan: 'desc' }, { [sortBy]: sortOrder }, { id: 'desc' }],
         skip,
         take,
       }),
@@ -437,9 +441,10 @@ export const storesRepository = {
       prisma.storeDetails.findMany({
         where,
         include: storeWithSeller,
+        // Same unique-tiebreaker rationale as findMany above.
         orderBy: featureRequested
-          ? [{ featureRequestedAt: 'desc' }, { createdAt: 'desc' }]
-          : { createdAt: 'desc' },
+          ? [{ featureRequestedAt: 'desc' }, { createdAt: 'desc' }, { id: 'desc' }]
+          : [{ createdAt: 'desc' }, { id: 'desc' }],
         skip,
         take,
       }),

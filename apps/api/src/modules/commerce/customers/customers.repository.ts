@@ -38,7 +38,10 @@ export const customersRepository = {
     const [items, total] = await prisma.$transaction([
       prisma.customer.findMany({
         where,
-        orderBy: [{ lastPurchaseAt: 'desc' }, { name: 'asc' }],
+        // A-3 (mission batch 2): unique `id` tiebreaker — most customers
+        // share lastPurchaseAt=NULL, so without it offset pagination
+        // order is undefined and pages can duplicate or skip rows.
+        orderBy: [{ lastPurchaseAt: 'desc' }, { name: 'asc' }, { id: 'asc' }],
         skip,
         take,
       }),
