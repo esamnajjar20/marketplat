@@ -108,7 +108,12 @@ function inferStepFromDraft(d: {
 
 
 function StepIndicator({ current }: { current: number }) {
+  // On mobile the per-step titles are hidden (space), so name the current
+  // step explicitly below the dots — otherwise a phone user only sees
+  // numbered circles with no idea which step they are on.
+  const activeTitle = STEPS.find((s) => s.id === current)?.title;
   return (
+    <>
     <ol className="flex items-center gap-1 sm:gap-2" aria-label="خطوات إنشاء الطلب">
       {STEPS.map((s, i) => {
         const done = current > s.id;
@@ -147,6 +152,12 @@ function StepIndicator({ current }: { current: number }) {
         );
       })}
     </ol>
+    {/* Visible only below sm (display:none removes it from the a11y tree
+        on larger screens, where the per-step titles are visible). */}
+    <p className="mt-2 text-xs text-muted-foreground sm:hidden">
+      الخطوة {current} من {STEPS.length}: {activeTitle}
+    </p>
+    </>
   );
 }
 
