@@ -2,8 +2,10 @@
 
 import { useEffect, useState } from 'react';
 import IntentPrefetchLink from '@/components/navigation/IntentPrefetchLink';
+import { OfflineErrorNotice } from '@/components/shared/feedback/OfflineErrorNotice';
 import { Button } from '@/components/shared/ui/Button';
 import { Spinner } from '@/components/ui/spinner';
+import { useOnlineStatus } from '@/hooks/useOnlineStatus';
 import { reportClientError, handleChunkLoadError, isOfflineChunkLoadError } from '@/lib/errorReporter';
 import { ROUTES } from '@/lib/constants';
 
@@ -26,6 +28,7 @@ interface AuthErrorProps {
  */
 export default function AuthError({ error, reset }: AuthErrorProps) {
   const [recovering, setRecovering] = useState(false);
+  const isOnline = useOnlineStatus();
 
   useEffect(() => {
     if (handleChunkLoadError(error)) {
@@ -45,6 +48,11 @@ export default function AuthError({ error, reset }: AuthErrorProps) {
         <button type="button" className="rounded-md border px-4 py-2 text-sm" onClick={() => window.location.reload()}>إعادة تحميل الصفحة</button>
       </div>
     );
+  }
+
+  // OFFLINE-ERROR-01: shared offline UI — see OfflineErrorNotice.
+  if (!isOnline) {
+    return <OfflineErrorNotice className="rounded-2xl border bg-card shadow-sm" />;
   }
 
   return (

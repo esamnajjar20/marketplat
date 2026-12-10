@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { OfflineErrorNotice } from '@/components/shared/feedback/OfflineErrorNotice';
 import { Button } from '@/components/shared/ui/Button';
 import { Spinner } from '@/components/ui/spinner';
 import { reportClientError, handleChunkLoadError, isChunkLoadError, isOfflineChunkLoadError} from '@/lib/errorReporter';
@@ -63,27 +64,11 @@ useEffect(() => {
     );
   }
 
-  // OFFLINE-ERROR-01: on Gaza's intermittent links the most common
-  // cause of a route-level throw is a failed fetch, not a bug in the
-  // page. React Query's suspense boundary surfaces the network error
-  // as a thrown Error, and the previous generic "حدث خطأ" copy read
-  // as "the app is broken" — misleading when the user simply has no
-  // signal. Detect offline and show a network-specific message with a
-  // reload action; reconnecting fires the browser 'online' event, but
-  // the cleanest recovery is a full reload, which reissues both the
-  // RSC payload and any in-flight query.
+  // OFFLINE-ERROR-01: the offline branch now lives in the shared
+  // OfflineErrorNotice component (see that file for the rationale);
+  // every route-level boundary renders the same network-specific UI.
   if (!isOnline) {
-    return (
-      <div className="flex min-h-[50vh] flex-col items-center justify-center gap-4 p-8 text-center">
-        <span className="text-5xl" aria-hidden>📶</span>
-        <h2 className="text-xl font-semibold">لا يتوفر اتصال بالإنترنت</h2>
-        <p className="max-w-sm text-sm text-muted-foreground">
-          تحقّق من اتصالك بالشبكة ثم حاول مجدداً. أي بيانات محفوظة محلياً
-          ستبقى كما هي.
-        </p>
-        <Button onClick={() => window.location.reload()}>حاول مجدداً</Button>
-      </div>
-    );
+    return <OfflineErrorNotice className="min-h-[50vh]" />;
   }
 
   const chunkFailed = isChunkLoadError(error);
