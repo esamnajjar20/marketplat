@@ -3,7 +3,7 @@ import { useAppTheme } from '@/theme/ThemeProvider';
 import { AppIcon } from '@/components/Icons';
 import { AppText as Text } from '@/components/ui/AppText';
 import { AccessiblePressable as Pressable } from '@/components/AccessiblePressable';
-import { memo, useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { BrandRefreshControl } from '@/components/ui/BrandRefreshControl';
 import { AppFlashList } from '@/components/ui/AppFlashList';
@@ -24,9 +24,13 @@ import {
   EmptyState,
   ErrorState,
   LoadingState,
+  SectionCard,
+  SectionHeader,
 } from '@/components/ui';
-import { fontSizes, radius, spacing, typography } from '@/theme/tokens';
-import { formatRelativeTime } from '@/lib/date-format';
+import { radius, sizes, spacing, typography, ux } from '@/theme/tokens';
+import { formatNumber } from '@/lib/formatters';
+import { NotificationRow } from '@/components/notifications/NotificationRow';
+import { groupNotificationRows } from '@/components/notifications/notification-groups';
 import { toAppHref } from '@/lib/typed-navigation';
 import { usePaginatedList } from '@/hooks/usePaginatedList';
 import { showToast } from '@/lib/toast';
@@ -91,49 +95,13 @@ const NOTIFICATION_GLYPH: Record<NotificationIconKey, Parameters<typeof AppIcon>
 
 function notificationIsRead(item: AppNotification): boolean { return Boolean(item.readAt || item.isRead); }
 
-/** صف إشعار — memo: لا يُعاد رسمه إلا عند تغيّر الإشعار نفسه (مثل حالة القراءة). */
-const NotificationRow = memo(function NotificationRow({
-  item,
-  onOpen,
-}: {
-  item: AppNotification;
-  onOpen: (item: AppNotification) => void;
-}) {
-  const { colors } = useAppTheme();
-  const styles = useMemo(() => createThemeStyles(colors), [colors]);
-  const read = notificationIsRead(item);
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={[read ? 'مقروء' : 'غير مقروء', item.title, item.body, formatRelativeTime(item.createdAt)].filter(Boolean).join('، ')}
-      onPress={() => onOpen(item)}
-      style={[styles.card, !read && styles.unread]}
-    >
-      <View style={[styles.iconWrap, !read && styles.iconUnread]}>
-        <AppIcon
-          name={Object.prototype.hasOwnProperty.call(NOTIFICATION_TYPE_META, item.type)
-            ? NOTIFICATION_GLYPH[NOTIFICATION_TYPE_META[item.type as NotificationType].icon]
-            : 'notification'}
-          size={20}
-          color={colors.brand}
-        />
-      </View>
-      <View style={styles.bodyWrap}>
-        <Text style={styles.itemTitle}>{item.title}</Text>
-        <Text style={styles.body}>{item.body}</Text>
-        <Text style={styles.time}>
-          {formatRelativeTime(item.createdAt)}
-        </Text>
-      </View>
-      {!read ? <View style={styles.dot} /> : null}
-    </Pressable>
-  );
-});
-
-/** FlashList لا يدعم gap: الفاصل يعادل gap(md) + separator(sm) السابقين. */
 function NotificationSeparator() {
-  return <View style={{ height: spacing.md + spacing.sm }} />;
+  return <View style={separatorStyle} />;
 }
+
+const separatorStyle = { height: spacing.sm };
+const getNotificationType = (item: AppNotification) => Object.prototype.hasOwnProperty.call(NOTIFICATION_TYPE_META, item.type)
+  ? NOTIFICATION_TYPE_META[item.type as NotificationType] : undefined;
 
 export default function NotificationsScreen() {
   const { colors } = useAppTheme();
@@ -225,88 +193,70 @@ export default function NotificationsScreen() {
   const openRef = useRef(open);
   openRef.current = open;
   const onOpen = useCallback((item: AppNotification) => { void openRef.current(item); }, []);
-  const categoryChips = (
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0, flexShrink: 0 }} contentContainerStyle={{ paddingHorizontal: spacing.md, paddingTop: spacing.sm, paddingBottom: spacing.sm, gap: spacing.xs, alignItems: 'center' }}>
-          {NOTIFICATION_CATEGORIES.map(category => {
-            const selected = activeCategory === category.id;
-            return <Chip key={category.id} label={category.label} selected={selected} onPress={() => setActiveCategory(category.id)} />;
-          })}
-        </ScrollView>
-  );
-
-  const keyExtractor = useCallback((item: AppNotification) => item.id, []);
-  const renderItem = useCallback(
-    ({ item }: { item: AppNotification }) => <NotificationRow item={item} onOpen={onOpen} />,
-    [onOpen],
-  );
+  const timeline = useMemo(() => groupNotificationRows(list.items), [list.items]);
+  const categoryLabel = NOTIFICATION_CATEGORIES.find(({ id }) => id === activeCategory)?.label;
+  const renderItem = useCallback(({ item: { item, group } }: { item: typeof timeline[number] }) => {
+    const type = getNotificationType(item);
+    return <NotificationRow item={item} group={group} read={notificationIsRead(item)}
+      icon={type ? NOTIFICATION_GLYPH[type.icon] : 'notification'} category={type?.category} typeLabel={type?.label} onOpen={onOpen} />;
+  }, [onOpen]);
+  const keyExtractor = useCallback(({ item }: typeof timeline[number]) => item.id, []);
 
   return (
     <ScreenFrame>
-      <AppHeader
-        title={counts.notifications > 0
-          ? `الإشعارات (${counts.notifications > 99 ? '99+' : counts.notifications})`
-          : 'الإشعارات'}
-        right={
-          user ? (
-            <Pressable
-              accessibilityRole="button"
-              disabled={busy}
-              onPress={() => { void markAll(); }}
-              accessibilityState={{ disabled: busy, busy }}
-              style={styles.markAll}
-              hitSlop={4}
-            >
-              <Text style={[styles.link, busy && styles.disabled]}>قراءة الكل</Text>
-            </Pressable>
-          ) : undefined
-        }
-      />
-
-      {isRestoring ? (
-        <LoadingState message="جارٍ استعادة الجلسة…" />
-      ) : !user ? (
-        <EmptyState
-          title="سجّل الدخول أولًا"
-          actionLabel="تسجيل الدخول"
-          onAction={() => pushOnce('/login')}
-        />
-      ) : list.loading ? (
-        <View style={{ flex: 1 }}>
-          {categoryChips}
-          <LoadingState message="جاري تحميل الإشعارات…" />
+      <AppHeader title="الإشعارات" />
+      {isRestoring ? <LoadingState message="جارٍ استعادة الجلسة…" /> : !user ? (
+        <View style={styles.state}>
+          <EmptyState icon="notification" title="إشعارات حسابك" description="سجّل الدخول لمتابعة رسائلك وطلباتك وتنبيهات السوق."
+            actionLabel="تسجيل الدخول" onAction={() => pushOnce('/login')} />
         </View>
-      ) : list.error && list.items.length === 0 ? (
-        <ErrorState title="تعذر تحميل الإشعارات" description={list.error || undefined} onAction={() => void list.retry()} />
       ) : (
-        <View style={{ flex: 1 }}>
-        {categoryChips}
-        <AppFlashList
-          data={list.items}
-          keyExtractor={keyExtractor}
-          renderItem={renderItem}
-          contentContainerStyle={styles.list}
-          refreshControl={
-            <BrandRefreshControl
-              refreshing={list.refreshing}
-              onRefresh={() => void list.refresh()}
-            />
-          }
-          ListHeaderComponent={list.error ? <View style={styles.listHeader}><ErrorState title="تعذر تحديث الإشعارات" description={list.error} onAction={() => void list.retry()} /></View> : undefined}
-          ListFooterComponent={list.items.length > 0 ? (
-            <View style={styles.listFooter}>
-              {list.hasNextPage ? <Pressable accessibilityRole="button" disabled={list.loadingMore} onPress={() => void list.loadMore()} style={{ minHeight: 48, alignItems: 'center', justifyContent: 'center' }}><Text style={styles.link}>{list.loadingMore ? 'جارٍ تحميل المزيد…' : 'تحميل إشعارات أقدم'}</Text></Pressable> : null}
-              {list.loadMoreError ? <ErrorState title="تعذر تحميل الإشعارات الأقدم" description={list.loadMoreError} onAction={() => void list.retry()} /> : null}
+        <View style={styles.screen}>
+          <View style={styles.summaryWrap}>
+            <SectionCard style={styles.summary}>
+              <View style={styles.summaryCopy}>
+                <SectionHeader title="التحديثات" subtitle={counts.notifications > 0 ? `${formatNumber(counts.notifications)} غير مقروء` : 'رسائلك وطلباتك وتنبيهات السوق'} />
+              </View>
+              <Pressable accessibilityRole="button" accessibilityLabel="تحديد جميع الإشعارات كمقروءة"
+                accessibilityHint="ينطبق على كل الفئات" disabled={busy || !token} accessibilityState={{ disabled: busy || !token, busy }}
+                onPress={() => void markAll()} style={({ pressed }) => [styles.markAll, pressed && styles.pressed, (busy || !token) && styles.disabled]}>
+                <AppIcon name="checkDouble" size={18} color={colors.brandOnSoft} />
+                <Text strong size={13} style={styles.actionText}>{busy ? 'جارٍ التحديد…' : 'قراءة كل الفئات'}</Text>
+              </Pressable>
+            </SectionCard>
+          </View>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.filters} contentContainerStyle={styles.filterContent}>
+            {NOTIFICATION_CATEGORIES.map(({ id, label }) => (
+              <Chip key={id} label={label} selected={activeCategory === id} onPress={() => setActiveCategory(id)} />
+            ))}
+          </ScrollView>
+          {list.loading ? <LoadingState message="جارٍ تحميل الإشعارات…" /> : list.error && list.items.length === 0 ? (
+            <View style={styles.state}>
+              <ErrorState title="تعذر تحميل الإشعارات" description={list.error} onAction={() => void list.retry()} />
             </View>
-          ) : undefined}
-          ListEmptyComponent={
-            <EmptyState
-              icon="notification"
-              title="لا توجد إشعارات بعد"
-              description="ستظهر هنا تحديثات حسابك ونشاطك في MarketPlat."
+          ) : (
+            <AppFlashList data={timeline} keyExtractor={keyExtractor} renderItem={renderItem} style={styles.screen}
+              contentContainerStyle={styles.list} ItemSeparatorComponent={NotificationSeparator}
+              refreshControl={<BrandRefreshControl refreshing={list.refreshing} onRefresh={() => void list.refresh()} />}
+              ListHeaderComponent={list.error ? <View style={styles.error}><ErrorState title="تعذر تحديث الإشعارات" description={list.error} onAction={() => void list.retry()} /></View> : undefined}
+              ListFooterComponent={list.items.length > 0 ? (
+                <View style={styles.footer}>
+                  {list.loadMoreError ? <ErrorState title="تعذر تحميل الإشعارات الأقدم" description={list.loadMoreError} onAction={() => void list.retry()} /> : null}
+                  {list.hasNextPage && !list.loadMoreError ? (
+                    <Pressable accessibilityRole="button" disabled={list.loadingMore} accessibilityState={{ busy: list.loadingMore }}
+                      onPress={() => void list.loadMore()} style={styles.loadMore}>
+                      <Text style={styles.link}>{list.loadingMore ? 'جارٍ تحميل المزيد…' : 'تحميل إشعارات أقدم'}</Text>
+                    </Pressable>
+                  ) : null}
+                </View>
+              ) : undefined}
+              ListEmptyComponent={activeCategory === 'all' ? (
+                <EmptyState icon="notification" title="لا توجد إشعارات بعد" description="ستظهر هنا تحديثات حسابك ونشاطك في سوق غزة." />
+              ) : (
+                <EmptyState icon="notification" title="لا توجد إشعارات في هذه الفئة" description={categoryLabel} />
+              )}
             />
-          }
-          ItemSeparatorComponent={NotificationSeparator}
-        />
+          )}
         </View>
       )}
     </ScreenFrame>
@@ -314,47 +264,23 @@ export default function NotificationsScreen() {
 }
 
 const createThemeStyles = (colors: ColorPalette) => StyleSheet.create({
-  markAll: { minHeight: 44, justifyContent: 'center', paddingHorizontal: spacing.xs },
+  screen: { flex: 1 },
+  summaryWrap: { paddingHorizontal: spacing.lg, paddingTop: spacing.md },
+  summary: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: spacing.sm, padding: spacing.md },
+  summaryCopy: { flexGrow: 1, flexBasis: 130, minWidth: 0 },
+  markAll: {
+    minHeight: sizes.touchTarget, flexDirection: 'row', alignItems: 'center', gap: spacing.xs,
+    paddingHorizontal: spacing.sm, paddingVertical: spacing.xs, borderRadius: radius.control, backgroundColor: colors.brandSoft,
+  },
+  actionText: { color: colors.brandOnSoft },
+  pressed: { opacity: ux.pressedOpacity },
+  disabled: { opacity: ux.disabledOpacity },
+  filters: { flexGrow: 0, flexShrink: 0 },
+  filterContent: { paddingHorizontal: spacing.lg, paddingVertical: spacing.sm, gap: spacing.xs, alignItems: 'center' },
+  state: { padding: spacing.lg },
+  error: { marginBottom: spacing.md },
+  list: { paddingHorizontal: spacing.lg, paddingBottom: spacing.xl },
+  footer: { marginTop: spacing.md },
+  loadMore: { minHeight: sizes.touchTargetLg, alignItems: 'center', justifyContent: 'center' },
   link: { color: colors.brand, ...typography.captionStrong },
-  disabled: { opacity: 0.45 },
-  // FlashList: padding فقط (لا gap).
-  list: { padding: spacing.md, paddingBottom: spacing.xl },
-  listHeader: { marginBottom: spacing.md },
-  listFooter: { gap: spacing.sm, marginTop: spacing.md },
-  card: {
-    minHeight: 78,
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: spacing.md,
-    padding: spacing.md,
-    backgroundColor: colors.surface,
-    borderRadius: radius.card,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  unread: {
-    borderColor: colors.borderStrong,
-    backgroundColor: colors.brandSoft,
-  },
-  iconWrap: {
-    width: 46,
-    height: 46,
-    borderRadius: radius.pill,
-    backgroundColor: colors.canvas,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  iconUnread: { backgroundColor: colors.surface },
-  icon: { fontSize: fontSizes[18] },
-  bodyWrap: { flex: 1, minWidth: 0, gap: spacing.xs },
-  itemTitle: { ...typography.bodyStrong, color: colors.ink, textAlign: 'right' },
-  body: { ...typography.caption, color: colors.muted, textAlign: 'right', lineHeight: 20 },
-  time: { fontSize: fontSizes[12], color: colors.muted, textAlign: 'right', marginTop: spacing.xxs },
-  dot: {
-    width: 8,
-    height: 8,
-    borderRadius: radius.pill,
-    backgroundColor: colors.brand,
-    marginTop: spacing.xs,
-  },
 });
