@@ -1065,11 +1065,12 @@ export const adsService = {
     if (!(await canManageAd(ad, userId, userRole))) {
       throw new ForbiddenError('You do not have permission to delete this ad', 'NOT_YOUR_AD');
     }
-    // DELETE is naturally idempotent. If the server committed the soft-delete but
-    // the client lost the response, replaying the same request must succeed rather
-    // than blocking an offline outbox forever with AD_NOT_FOUND. Do not repeat cache
-    // invalidation or activity side effects for an already-deleted ad.
-    if (ad.status === 'DELETED') return;
+    // Re-deleting an already soft-deleted ad is 404, matching products and
+    // service listings (live QA finding: a second DELETE used to succeed and the
+    // UI toasted a false "deleted"). Authorization stays first so another
+    // owner's deleted ad still answers 403. The mobile offline outbox treats a
+    // 404 on delete-ad as success, so a lost-response replay cannot stall it.
+    if (ad.status === 'DELETED') throw new NotFoundError('Ad not found', 'AD_NOT_FOUND');
     await adsRepository.softDelete(adId);
     // FIX AUDIT-V4-06: a deleted ad must stop appearing in /ads results
     // immediately, not after up to 30s of cache TTL. Also clears the

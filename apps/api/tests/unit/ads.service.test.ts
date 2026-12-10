@@ -646,5 +646,19 @@ describe('AdsService', () => {
       await adsService.deleteAd('ad-1', 'admin-1', ROLES.ADMIN);
       expect(adsRepository.softDelete).toHaveBeenCalledWith('ad-1');
     });
+
+    it('throws NotFoundError when re-deleting an already-DELETED ad (no false success)', async () => {
+      (adsRepository.findById as jest.Mock).mockResolvedValue({ ...mockAd, status: 'DELETED' });
+      (adsRepository.softDelete as jest.Mock).mockClear();
+
+      await expect(adsService.deleteAd('ad-1', 'user-1', ROLES.USER)).rejects.toThrow(NotFoundError);
+      expect(adsRepository.softDelete).not.toHaveBeenCalled();
+    });
+
+    it('still answers 403 for a non-owner on a DELETED ad (authorization first)', async () => {
+      (adsRepository.findById as jest.Mock).mockResolvedValue({ ...mockAd, status: 'DELETED' });
+
+      await expect(adsService.deleteAd('ad-1', 'other-user', ROLES.USER)).rejects.toThrow(ForbiddenError);
+    });
   });
 });
