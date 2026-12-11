@@ -166,10 +166,14 @@ docker run -d \
 
 log "Waiting for the throwaway container to accept connections..."
 ATTEMPTS=0
-until docker exec "$THROWAWAY_CONTAINER_NAME" pg_isready -U postgres > /dev/null 2>&1; do
+# pg_isready alone is not enough: it reports ready while the entrypoint's
+# temporary init server is still running, before POSTGRES_DB is created,
+# which raced the restore below into FATAL: database ... does not exist
+# (run 48773438967). Probe the target database itself instead.
+until docker exec "$THROWAWAY_CONTAINER_NAME" psql -U postgres -d "$POSTGRES_DB_NAME" -tAc 'SELECT 1' > /dev/null 2>&1; do
   ATTEMPTS=$((ATTEMPTS + 1))
   if [ "$ATTEMPTS" -gt 30 ]; then
-    fail "Throwaway Postgres container never became ready after 30s"
+    fail "Throwaway Postgres container never became ready (database $POSTGRES_DB_NAME) after 30s"
   fi
   sleep 1
 done
