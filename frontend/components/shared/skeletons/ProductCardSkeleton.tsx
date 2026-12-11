@@ -13,6 +13,7 @@ export function ProductCardSkeleton({ density = 'default' }: { density?: 'defaul
       <div className={compact ? CARD_SKELETON_BODY_COMPACT : CARD_SKELETON_BODY}>
         <Skeleton className="h-5 w-2/5" />
         <Skeleton className="h-3.5 w-4/5" />
+        <Skeleton className="h-3.5 w-3/5" />
         <Skeleton className="h-3 w-1/2" />
       </div>
     </div>

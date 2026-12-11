@@ -175,6 +175,7 @@ export function MarketCard({
           <CardOfflineBadge />
           {dimmed && overlayLabel && (
             <div
+              role="img"
               className="absolute inset-0 z-[1] flex items-center justify-center bg-foreground/35"
               aria-label={overlayLabel}
             >
@@ -192,7 +193,7 @@ export function MarketCard({
               dir={priceDir}
               className={cn(
                 priceUnset ? CARD_FLAT_PRICE_MUTED : CARD_FLAT_PRICE,
-                dimmed && 'text-muted-foreground',
+                dimmed && 'text-muted-foreground line-through',
               )}
             >
               {price}

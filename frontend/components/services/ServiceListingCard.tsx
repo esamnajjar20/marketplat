@@ -8,6 +8,7 @@ import type { CardContext } from '@/components/shared/cards/cardTypes';
 import {
   CARD_FOCUS,
   CARD_HEART_POSITION,
+  CARD_MAX_BADGES,
   CARD_SHELL_SOFT,
   CARD_TITLE,
   CARD_BADGE_SUCCESS,
@@ -176,13 +177,15 @@ export const ServiceListingCard = memo(function ServiceListingCard({
 
   // ── Grid (unified card shared with ads and products) ──
   const hidePlace = context === 'store' || context === 'owner';
+  // Buyer-relevant availability first; the kind badge only fills an empty slot.
   const badges: React.ReactNode[] = [];
-  if (showKind) badges.push(<CardKindBadge key="kind" kind="service" />);
   badges.push(
     <span key="avail" className={AVAILABILITY_TAG[avail] ?? TAG_MUTED}>
       {AVAILABILITY_LABEL[avail]}
     </span>,
   );
+  if (showKind) badges.push(<CardKindBadge key="kind" kind="service" />);
+
   const serviceCity = listing.provider.serviceAreaCities?.[0];
 
   return (
@@ -193,7 +196,7 @@ export const ServiceListingCard = memo(function ServiceListingCard({
       imageSrc={rawImage}
       placeholderIcon={Wrench}
       priority={priority}
-      badges={badges.slice(0, 2)}
+      badges={badges.slice(0, CARD_MAX_BADGES)}
       price={priceLabel}
       priceDir="auto"
       priceUnset={listing.pricingType === 'NEGOTIABLE' || !listing.price}
