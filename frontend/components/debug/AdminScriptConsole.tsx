@@ -78,6 +78,25 @@ function readStorage(storage: Storage): Array<{ key: string; value: string }> {
   return items;
 }
 
+/**
+ * VISUAL-BATCH1-01: explicit per-session opt-in for the DevTools floater on
+ * production builds. Development builds always allow it; production requires
+ * the mp_debug_console=1 cookie (the middleware's existing debug-session flag)
+ * or localStorage.mp_devtools_session='1'.
+ */
+function isDevToolsDebugSession(): boolean {
+  if (process.env.NODE_ENV !== 'production') return true;
+  if (typeof document !== 'undefined' &&
+      document.cookie.split(';').some((part) => part.trim() === 'mp_debug_console=1')) {
+    return true;
+  }
+  try {
+    return typeof window !== 'undefined' && window.localStorage.getItem('mp_devtools_session') === '1';
+  } catch {
+    return false;
+  }
+}
+
 export function AdminScriptConsole() {
   const pathname = usePathname();
   const isConversationRoute = pathname === '/messages' || pathname.startsWith('/messages/');
@@ -365,7 +384,13 @@ export function AdminScriptConsole() {
     if (tab === 'info') refreshInfo();
   }, [open, tab, refreshStorage, refreshPerformance, refreshInfo]);
 
-  if (!isAdmin || !settingLoaded || !enabled) return null;
+  // VISUAL-BATCH1-01: in production builds the floater renders only in an
+  // explicit debug session (mp_debug_console=1 cookie — the same opt-in the
+  // middleware honors for FloatingDebugConsole — or the mp_devtools_session
+  // localStorage flag, settable from the browser console). The DB-wide admin
+  // setting no longer surfaces the floating button on the deployed site,
+  // where it overlaid page content for every signed-in admin.
+  if (!isAdmin || !settingLoaded || !enabled || !isDevToolsDebugSession()) return null;
 
   return (
     <>

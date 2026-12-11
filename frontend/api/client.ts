@@ -365,9 +365,21 @@ function prepareRequest(config: ApiRequestConfig): ApiRequestConfig {
     const safeRead = isSafeHttpMethod(method);
     const effectivePolicyTimeout = policyTimeout > 0 ? policyTimeout : (safeRead ? 15_000 : 8_000);
     const warmupBudget = isBackendWarmupSuspected() ? 60_000 : 50_000;
-    config.timeout = path.endsWith('/auth/refresh') || safeRead
-      ? Math.max(effectivePolicyTimeout, warmupBudget)
-      : path.includes('/auth/') ? 20_000 : effectivePolicyTimeout;
+    // VISUAL-BATCH1-03: auth requests are excluded from the warmup budget.
+    // /auth/refresh is capped at ~25s: it runs behind a single-flight gate,
+    // so a 50-60s budget pinned every waiting request (and the whole app
+    // shell) on one hung refresh. A cold-start miss is retried by the
+    // refresh backoff instead of holding the gate. Other /auth/* calls keep
+    // their fixed 20s. The warmup budget now applies only to non-auth safe
+    // reads.
+    const isAuthRequest = path.includes('/auth/');
+    config.timeout = path.endsWith('/auth/refresh')
+      ? 25_000
+      : isAuthRequest
+        ? 20_000
+        : safeRead
+          ? Math.max(effectivePolicyTimeout, warmupBudget)
+          : effectivePolicyTimeout;
 
     // FIX WEAK-NET-UPLOAD-02: طلبات الكتابة المتعددة الأجزاء (نشر إعلان/منتج/خدمة،
     // صور الدردشة، الأفاتار...) كانت تأخذ مهلة الكتابة التكيفية (12–25s) مهما كان

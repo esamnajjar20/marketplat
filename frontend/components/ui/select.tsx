@@ -15,14 +15,20 @@ const SelectTrigger = React.forwardRef<
   <SelectPrimitive.Trigger
     ref={ref}
     className={cn(
-      'flex min-h-[var(--control-height)] w-full items-center justify-between whitespace-nowrap rounded-[var(--radius-control)] border border-input bg-background px-3 py-2 text-sm shadow-xs ring-offset-background placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 [&>span]:line-clamp-1',
+      // VISUAL-BATCH1-02 (RTL): align the value text to the inline-start and
+      // pin the chevron to the inline-end in every direction context. The old
+      // line-clamp on the value span used display:-webkit-box, whose legacy
+      // flexbox layout drops RTL text alignment in some engines; truncate is
+      // direction-aware. flex-1 on the span makes the chevron sit at the far
+      // logical edge regardless of justify-between quirks.
+      'flex min-h-[var(--control-height)] w-full items-center justify-between gap-2 whitespace-nowrap rounded-[var(--radius-control)] border border-input bg-background px-3 py-2 text-start text-sm shadow-xs ring-offset-background placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 [&>span]:flex-1 [&>span]:truncate [&>span]:text-start',
       className,
     )}
     {...props}
   >
     {children}
     <SelectPrimitive.Icon asChild>
-      <ChevronDown className="h-4 w-4 opacity-50" />
+      <ChevronDown className="h-4 w-4 shrink-0 opacity-50" />
     </SelectPrimitive.Icon>
   </SelectPrimitive.Trigger>
 ));

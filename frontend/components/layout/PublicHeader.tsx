@@ -25,7 +25,8 @@ import { LazyCreateSheet } from './LazySheets';
 import { Plus } from 'lucide-react';
 import { Button }         from '@/components/shared/ui/Button';
 import { ROUTES }         from '@/lib/constants';
-import { useAuthStore, selectHydratedIsAuthenticated } from '@/store/auth.store';
+import { useAuthStore, selectHydratedIsAuthenticated, selectIsAuthResolving } from '@/store/auth.store';
+import { hasCookie, SESSION_HINT_MIRROR_COOKIE } from '@/lib/authSessionHint';
 
 interface Props {
   /**
@@ -57,9 +58,25 @@ export function PublicHeader({ showSearch = true, showMenuTrigger = false }: Pro
   // The `mounted` gate is applied to the DERIVED value below, not to the
   // hook call itself.
   const isAuthenticatedRaw = useAuthStore(selectHydratedIsAuthenticated);
+  const isAuthResolving = useAuthStore(selectIsAuthResolving);
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
   const isAuthenticated = mounted && isAuthenticatedRaw;
+  // VISUAL-BATCH1-04: when the middleware's session-hint mirror cookie says a
+  // session probably exists but the store hasn't confirmed it yet (fresh tab,
+  // expired access token, /auth/refresh still in flight), the header used to
+  // render the signed-out CTAs for the whole restore window — jarring for a
+  // user who is actually signed in. During that window show a quiet
+  // placeholder instead. If the refresh fails, isAuthResolving flips false
+  // and the real signed-out header returns.
+  const [hasSessionHint, setHasSessionHint] = useState(false);
+  useEffect(() => {
+    const cookies = document.cookie;
+    setHasSessionHint(
+      hasCookie(cookies, SESSION_HINT_MIRROR_COOKIE) || hasCookie(cookies, 'app_access_token'),
+    );
+  }, []);
+  const sessionPending = mounted && !isAuthenticated && hasSessionHint && isAuthResolving;
   const [createOpen, setCreateOpen] = useState(false);
   // Search is a single icon (no inline field) — it opens /search, which owns the input.
   const pathname = usePathname();
@@ -186,6 +203,16 @@ export function PublicHeader({ showSearch = true, showMenuTrigger = false }: Pro
               <MessagesLink />
               <NotificationBell />
               <UserMenu />
+            </>
+          ) : sessionPending ? (
+            <>
+              <Button type="button" size="sm" className="gap-1" onClick={() => setCreateOpen(true)}>
+                <Plus className="h-4 w-4" aria-hidden />
+                أضف
+              </Button>
+              {/* Session restore in flight: reserve the account area's space
+                  without promising either signed-in or signed-out state. */}
+              <span className="inline-flex h-9 w-24 animate-pulse rounded-md bg-muted" aria-hidden />
             </>
           ) : (
             <>
