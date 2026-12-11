@@ -17,6 +17,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
+      # Check out first: actions/checkout cleans the workspace, so it must run
+      # before the dump step writes backup/*.sql.gz into it.
+      - name: Check out repository
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
       - name: Install PostgreSQL 17 client
         run: |
           sudo sh -c 'echo "deb http://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main" > /etc/apt/sources.list.d/pgdg.list'
@@ -56,9 +61,6 @@ jobs:
           echo "Dump size: $SIZE bytes"
           echo "FILE=$FILE" >> "$GITHUB_ENV"
           echo "STAMP=$STAMP" >> "$GITHUB_ENV"
-
-      - name: Check out repository
-        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
 
       - name: Restore into an isolated PostgreSQL instance and verify schema
         env:
