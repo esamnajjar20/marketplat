@@ -81,7 +81,7 @@ func (s *server) startBackgroundWorkers(ctx context.Context) <-chan struct{} {
 }
 
 func (s *server) runOutboxWorker(ctx context.Context) {
-	worker := outboxworker.New(s.db, s.cacheRedisPool, s.logger, outboxworker.Config{APIBaseURL: s.apiBaseURL, APIToken: s.token, LoadTracker: s.load})
+	worker := outboxworker.New(s.db, s.cacheRedisPool, s.logger, outboxworker.Config{APIBaseURL: s.apiBaseURL, APIToken: s.token, LoadTracker: s.load, EdgePurgeURL: s.outboxEdgePurgeURL, EdgePurgeToken: s.outboxEdgePurgeToken})
 	for ctx.Err() == nil {
 		readyCtx, readyCancel := context.WithTimeout(ctx, 5*time.Second)
 		readyErr := worker.CheckReady(readyCtx)

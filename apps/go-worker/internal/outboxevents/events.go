@@ -26,6 +26,10 @@ const (
 	SavedSearchMatchEvent     = "SAVED_SEARCH_MATCH_NOTIFICATION"
 	SavedSearchMatchScanEvent = "SAVED_SEARCH_MATCH_SCAN"
 	CacheGenerationBumpEvent  = "CACHE_GENERATION_BUMP"
+	// EdgeCachePurgeEvent is claimed by the outbox worker directly (not through
+	// this package's transactional Run) because delivering it is a single
+	// external HTTP call with no database writes of its own.
+	EdgeCachePurgeEvent = "EDGE_CACHE_PURGE"
 )
 
 type Request struct {

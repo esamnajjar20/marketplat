@@ -48,6 +48,8 @@ type config struct {
 	Addr                              string
 	APIBaseURL                        string
 	OutboxEnabled                     bool
+	OutboxEdgePurgeURL                string
+	OutboxEdgePurgeToken              string
 	PushDispatchEnabled               bool
 	EmailOutboxEnabled                bool
 	EmailOutboxDisabledReason         string
@@ -96,6 +98,12 @@ func loadConfig() (config, error) {
 	if cfg.OutboxEnabled, err = envBool("GO_WORKER_OUTBOX_ENABLED", false); err != nil {
 		return cfg, fmt.Errorf("invalid GO_WORKER_OUTBOX_ENABLED: %w", err)
 	}
+	// Same variable names as the Express API services so the purge transport can
+	// be mirrored onto this service without renaming anything. Only when both
+	// are set does the Go outbox worker claim EDGE_CACHE_PURGE events; without
+	// them those events stay claimable by the Express fallback worker.
+	cfg.OutboxEdgePurgeURL = strings.TrimSpace(os.Getenv("EDGE_WORKER_PURGE_URL"))
+	cfg.OutboxEdgePurgeToken = strings.TrimSpace(os.Getenv("EDGE_WORKER_PURGE_TOKEN"))
 	if cfg.PushDispatchEnabled, err = envBool("GO_WORKER_PUSH_DISPATCH_ENABLED", false); err != nil {
 		return cfg, fmt.Errorf("invalid GO_WORKER_PUSH_DISPATCH_ENABLED: %w", err)
 	}

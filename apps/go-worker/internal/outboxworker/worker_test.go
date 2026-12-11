@@ -195,3 +195,39 @@ func TestNotificationFanoutEventAllowlist(t *testing.T) {
 		t.Fatal("notification fan-out retry backoff must increase across bounded attempts")
 	}
 }
+
+func TestClaimableEventTypesIncludeEdgePurgeOnlyWhenConfigured(t *testing.T) {
+	withoutPurge := New(nil, nil, nil, Config{})
+	for _, eventType := range withoutPurge.claimableEventTypes() {
+		if eventType == outboxevents.EdgeCachePurgeEvent {
+			t.Fatal("EDGE_CACHE_PURGE must not be claimed without a configured purge transport")
+		}
+	}
+	if got := len(withoutPurge.claimableEventTypes()); got != len(EventTypes) {
+		t.Fatalf("expected %d claimable types without purge config, got %d", len(EventTypes), got)
+	}
+
+	withPurge := New(nil, nil, nil, Config{EdgePurgeURL: "https://edge.example/purge", EdgePurgeToken: "token"})
+	types := withPurge.claimableEventTypes()
+	if len(types) != len(EventTypes)+1 {
+		t.Fatalf("expected %d claimable types with purge config, got %d", len(EventTypes)+1, len(types))
+	}
+	if types[len(types)-1] != outboxevents.EdgeCachePurgeEvent {
+		t.Fatalf("last claimable type = %q, want %q", types[len(types)-1], outboxevents.EdgeCachePurgeEvent)
+	}
+}
+
+func TestValidEdgePurgeTagMatchesExpressContract(t *testing.T) {
+	valid := []string{"route:ads", "ad:abc123", "city:khanyounis"}
+	for _, tag := range valid {
+		if !validEdgePurgeTag(tag) {
+			t.Errorf("tag %q should be valid", tag)
+		}
+	}
+	invalid := []string{"", "has space", "arabic:خانيونس", "line\nbreak", strings.Repeat("a", 257)}
+	for _, tag := range invalid {
+		if validEdgePurgeTag(tag) {
+			t.Errorf("tag %q should be invalid", tag)
+		}
+	}
+}
