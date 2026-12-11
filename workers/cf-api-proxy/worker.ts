@@ -2779,7 +2779,15 @@ async function processUpstream(upstream: Response | null, ms: number, { canon, c
   if (!upstream || isTransientUpstreamFailure(upstream.status)) {
     if (STALE_ON_ERROR) {
       const stale = await safeCacheMatch(cache, cacheKey);
-      if (stale) return storedToDesc(stale, 'STALE-ERROR', ms);
+      if (stale) {
+        const info = storedInfo(stale);
+        // The miss handler may already have rejected this entry after a tag
+        // purge. Looking it up again must not turn that purge into stale data.
+        if (info.storedAt > 0 && !info.neg && info.age <= info.ttl + info.swr + STALE_ERROR_GRACE_SEC &&
+            !await isStoredPurged(stale, env)) {
+          return storedToDesc(stale, 'STALE-ERROR', ms);
+        }
+      }
     }
     if (!upstream) {
       return {
@@ -2897,16 +2905,20 @@ async function tryHotApi(args: OriginLoadArgs): Promise<GatewayRouteResult | nul
   if (!route) return null;
   const t0 = Date.now();
   try {
-    const hotCall = env.HOT_API.fetch(new Request(`https://hot-api.internal${canon.key}`, {
-      method: 'GET',
-      headers: { 'x-gateway-internal': '1', accept: 'application/json' },
-    }));
-    const deadline = upstreamHardDeadline(HOT_API_TIMEOUT_MS);
-    const raced = await Promise.race([hotCall.then((res) => ({ res, ms: 0 }) as UpstreamResult), deadline.promise]);
-    deadline.cancel();
-    const res = raced.res;
-    if (!res || res.status !== 200 || res.headers.get('x-hot-api') !== 'hyperdrive') return null;
-    const body = await res.arrayBuffer();
+    // The Hot service budget covers body delivery, not just response headers.
+    // Never start the view beacon from an abandoned or timed-out Hot response.
+    const hotBudget = upstreamHardDeadline(HOT_API_TIMEOUT_MS);
+    const hotCall = (async () => {
+      const res = await env.HOT_API!.fetch(new Request(`https://hot-api.internal${canon.key}`, {
+        method: 'GET', signal: AbortSignal.timeout(HOT_API_TIMEOUT_MS),
+        headers: { 'x-gateway-internal': '1', accept: 'application/json' },
+      }));
+      if (res.status !== 200 || res.headers.get('x-hot-api') !== 'hyperdrive') return null;
+      return { res, body: await res.arrayBuffer() };
+    })();
+    const result = await Promise.race([hotCall, hotBudget.promise.then(() => null)]).finally(hotBudget.cancel);
+    if (!result) return null;
+    const { res, body } = result;
     const headers = new Headers({
       'content-type': res.headers.get('content-type') || 'application/json; charset=utf-8',
       'cache-control': route.cacheControl,
@@ -3094,7 +3106,7 @@ async function handleCacheable(request: Request, canon: CanonicalUrl, ctx: Execu
             ttl: m.ttl,
             swr: m.swr,
             clientCc,
-            storedAt: Date.now(),
+            storedAt: m.storedAt,
           }),
         ),
       );

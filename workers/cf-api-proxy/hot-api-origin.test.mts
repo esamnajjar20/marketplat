@@ -91,6 +91,17 @@ for (const hot of [
   assert.deepEqual(renderCalls, ['GET /api/v1/categories']);
   assert.ok(ms >= 2400 && ms < 4000, `fallback after ${ms}ms`);
 }
+/* successful headers with a stalled body are bounded by the same deadline */
+{
+  const t0 = Date.now();
+  const stream = new ReadableStream({ start() {} });
+  const desc = await run('/api/v1/ads/abc123', { env: { HOT_API_ENABLED: 'true', HOT_API: {
+    fetch: async () => new Response(stream, {headers:{'x-hot-api':'hyperdrive'}}),
+  } } });
+  assert.deepEqual(renderCalls, ['GET /api/v1/ads/abc123'], 'no extra view beacon from a timed-out Hot response');
+  assert.equal(await text(desc), '{"from":"render"}');
+  assert.ok(Date.now() - t0 < 4000);
+}
 /* never used for authenticated requests, query strings, or other routes */
 {
   const calls = [];

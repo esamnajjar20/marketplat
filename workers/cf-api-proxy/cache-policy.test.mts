@@ -319,11 +319,14 @@ const PUBLIC_LIVE = {
     upstream: async () => (down ? new Response('boom', { status: 503 }) : json({ ok: 1 }, PUBLIC_LIVE)),
   });
   await call('/api/v1/stores?limit=10'); await settle();
-  await ageEntry(() => true, 1000);
+  await ageEntry(() => true, 500);
   down = true;
   const r = await call('/api/v1/stores?limit=10');
   assert.equal(r.status, 200);
   assert.equal(r.headers.get('x-proxy-cache'), 'STALE-ERROR');
+  await ageEntry(() => true, 500);
+  const tooOld = await call('/api/v1/stores?limit=10');
+  assert.equal(tooOld.status, 503, 'stale-on-error never serves beyond the configured grace');
 }
 
 /* ───────────── stale public data also survives a transient rate-limit response ───────────── */
@@ -335,7 +338,7 @@ const PUBLIC_LIVE = {
       : json({ items: [{ id: 'store-1' }] }, PUBLIC_LIVE),
   });
   await call('/api/v1/stores?limit=10'); await settle();
-  await ageEntry(() => true, 1000);
+  await ageEntry(() => true, 500);
   limited = true;
   const response = await call('/api/v1/stores?limit=10');
   assert.equal(response.status, 200);
@@ -457,6 +460,7 @@ const PUBLIC_LIVE = {
   assert.equal(hit.headers.get('x-proxy-cache'), 'KV-HIT');
   assert.deepEqual(await hit.json(), { data: ['cat'] });
   await h.settle();
+  assert.equal(Number([...h.store.values()][0].headers.get('x-mp-stored-at')), [...kvStore.values()][0].metadata.storedAt, 'reference tier hydration must preserve the original age and purge ordering');
   assert.equal(h.upstreamLog.length, 1, 'KV-HIT must not touch the origin (0 Neon queries)');
 
   // Mutable catalog D1/KV older than its 60s fresh window: serve stale, then refresh in background.
@@ -2323,6 +2327,19 @@ assert.ok(wrangler.includes('binding = \"CACHE_METRICS\"') && wrangler.includes(
   assert.deepEqual(await title('/api/v1/ads/a'), ['MISS', 'v3'], 'purged tag must discard the stored Cache API entry'); await h.settle(); await sleep(5);
   assert.deepEqual(await title('/api/v1/ads/a'), ['HIT', 'v3'], 'entry stored after the purge is served again');
   assert.deepEqual(await title('/api/v1/ads/b'), ['HIT', 'v2'], 'an unrelated tag is not purged');
+
+  // A failed origin load may not revive a purged entry by re-reading the Cache API.
+  const failDb = makePurgeDb();
+  let unavailable = false;
+  const fail = harness({nativeCacheUnavailable:true,envOverrides:{DB:failDb,PURGE_TOKEN},
+    upstream: async () => unavailable ? json({ok:false},{},503) : json({data:{id:'c',title:'before'}},PUBLIC_LIVE)});
+  await fail.call('/api/v1/ads/c'); await fail.settle(); await sleep(5);
+  assert.equal((await fail.call('/api/v1/ads/c')).headers.get('x-proxy-cache'),'HIT');
+  assert.equal((await purge(fail,['ad:c'])).status,200);
+  unavailable=true;
+  const purgedDuringFailure=await fail.call('/api/v1/ads/c');
+  assert.equal(purgedDuringFailure.status,503);
+  assert.equal(purgedDuringFailure.headers.get('x-proxy-cache'),'BYPASS-ERROR');
 
   // route-level tag purges every entry under that route.
   await sleep(5);
