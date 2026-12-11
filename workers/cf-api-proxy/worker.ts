@@ -1306,28 +1306,61 @@ function invalidatePublicRegistry(env: Env, registry: GatewayRegistry): void {
   };
 }
 
+type AuthorityRead =
+  | { status: 'ok'; registry: GatewayRegistry }
+  | { status: 'not-configured' | 'empty' | 'invalid' | 'unavailable' | 'timeout' };
+
+// One direct read: no replica, cache, health snapshot, seed or backoff effects.
+async function readAuthoritativePublicRegistry(env: Env): Promise<AuthorityRead> {
+  try {
+    const reply = await callRegistryCoordinator(env, '/registry', { method: 'GET' });
+    if (!reply) return { status: 'not-configured' };
+    if (!reply.ok) return { status: 'unavailable' };
+    const payload: unknown = await reply.json();
+    if (isRecord(payload) && payload.registry === null) return { status: 'empty' };
+    if (!isRecord(payload) || !isRecord(payload.registry) ||
+        !Number.isSafeInteger(payload.registry.version) || Number(payload.registry.version) < 1) return { status: 'invalid' };
+    return { status: 'ok', registry: validateGatewayRegistry(payload.registry, env) };
+  } catch {
+    return { status: 'unavailable' };
+  }
+}
+
+async function diagnoseGatewayRegistryAuthority(env: Env): Promise<Response> {
+  const start = Date.now();
+  const result = await withControlPlaneTimeout(readAuthoritativePublicRegistry(env),
+    (): AuthorityRead => ({ status: 'timeout' }), PUBLIC_REGISTRY_READ_BUDGET_MS);
+  const elapsedMs = Math.max(0, Date.now() - start);
+  const ok = result.status === 'ok' && elapsedMs <= PUBLIC_REGISTRY_READ_BUDGET_MS;
+  return Response.json({
+    ok,
+    source: ok ? 'durable-object' : null,
+    version: result.status === 'ok' ? result.registry.version : null,
+    status: !ok && result.status === 'ok' ? 'timeout' : result.status,
+    elapsedMs,
+    budgetMs: PUBLIC_REGISTRY_READ_BUDGET_MS,
+  }, {
+    status: ok ? 200 : 503,
+    headers: { 'cache-control': 'private, no-store' },
+  });
+}
+
 function refreshPublicRegistry(env: Env, state: PublicRegistryState): Promise<void> | null {
   const checkedAt = Date.now();
   if (state.pending && checkedAt < state.pending.deadline) return state.pending.promise;
   // A canceled owner can leave an isolate-local promise unsettled. A new
   // refresh may replace it after its deadline, but its late reply can't win.
   if (checkedAt < state.retryAt) return null;
-  const read = (async () => {
-    const reply = await callRegistryCoordinator(env, '/registry', { method: 'GET' });
-    if (!reply?.ok) return null;
-    const payload: unknown = await reply.json();
-    if (!isRecord(payload) || !isRecord(payload.registry) ||
-        !Number.isSafeInteger(payload.registry.version) || Number(payload.registry.version) < 1) return null;
-    return validateGatewayRegistry(payload.registry, env);
-  })().catch(() => null);
+  const read = readAuthoritativePublicRegistry(env);
   const ticket = { deadline: checkedAt + PUBLIC_REGISTRY_READ_BUDGET_MS, promise: Promise.resolve() };
   const job = withControlPlaneTimeout(read, () => null, PUBLIC_REGISTRY_READ_BUDGET_MS).then(registry => {
     // Publish after the hard timeout race, never inside the raw RPC callback.
-    if (publicRegistryState !== state || state.pending !== ticket || !registry || Date.now() > ticket.deadline) return;
+    if (publicRegistryState !== state || state.pending !== ticket || registry?.status !== 'ok' || Date.now() > ticket.deadline) return;
+    const { registry: validated } = registry;
     const known = state.lease?.registry;
-    if (known && (registry.version < known.version ||
-        (registry.version === known.version && JSON.stringify(registry) !== JSON.stringify(known)))) return;
-    state.lease = { registry, checkedAt, expiresAt: checkedAt + PUBLIC_REGISTRY_LEASE_MS };
+    if (known && (validated.version < known.version ||
+        (validated.version === known.version && JSON.stringify(validated) !== JSON.stringify(known)))) return;
+    state.lease = { registry: validated, checkedAt, expiresAt: checkedAt + PUBLIC_REGISTRY_LEASE_MS };
   }).finally(() => {
     if (state.pending !== ticket) return;
     state.pending = null;
@@ -1500,7 +1533,7 @@ function addGatewayHeaders(desc: ResponseDescriptor | null, route: Partial<Gatew
   return desc;
 }
 
-async function handleGatewayAdmin(request: Request, env: Env): Promise<Response> {
+async function handleGatewayAdmin(request: Request, env: Env, authorityDiagnostic = false): Promise<Response> {
   const secret = env && env.GATEWAY_ADMIN_TOKEN;
   if (!secret) return new Response(JSON.stringify({ ok: false, error: 'GATEWAY_ADMIN_NOT_CONFIGURED' }), {
     status: 503, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' },
@@ -1509,6 +1542,12 @@ async function handleGatewayAdmin(request: Request, env: Env): Promise<Response>
     return new Response(JSON.stringify({ ok: false, error: 'FORBIDDEN' }), {
       status: 403, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' },
     });
+  }
+  if (authorityDiagnostic) {
+    if (request.method !== 'GET') return new Response(null, {
+      status: 405, headers: { allow: 'GET', 'cache-control': 'private, no-store' },
+    });
+    return diagnoseGatewayRegistryAuthority(env);
   }
   if (request.method !== 'GET' && request.method !== 'PUT' && request.method !== 'POST') {
     return new Response('Method Not Allowed', { status: 405, headers: { allow: 'GET, PUT, POST', 'cache-control': 'no-store' } });
@@ -3997,6 +4036,10 @@ export default {
 
     if (url.pathname === '/__gateway/public-feature-flags') {
       return handleFeatureFlagsPublic(request, env);
+    }
+
+    if (url.pathname === '/__gateway/registry/authority') {
+      return handleGatewayAdmin(request, env, true);
     }
 
     if (url.pathname === '/__gateway/registry') {

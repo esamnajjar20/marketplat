@@ -7,7 +7,7 @@ import path from 'node:path';
 
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const source = await readFile(path.join(root, 'app/api/admin/gateway/registry/route.ts'), 'utf8');
+const source = await readFile(path.join(root, 'app/api/admin/gateway/registry/proxy.ts'), 'utf8');
 
 assert.match(source, /readLimitedJsonBody\(request, maxBytes\)/,
   'Mutating requests must use a bounded streaming JSON reader.');
