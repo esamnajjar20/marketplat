@@ -252,9 +252,9 @@ describe('AdCard', () => {
   });
 
   describe('context rendering', () => {
-    it('shows seller and city in public context (unified card)', () => {
+    it('shows the city but keeps the seller off the flat card in public context', () => {
       render(<AdCard ad={baseAd} context="public" />);
-      expect(screen.getByText('محمد')).toBeInTheDocument();
+      expect(screen.queryByText('محمد')).not.toBeInTheDocument();
       expect(screen.getByText('خان يونس')).toBeInTheDocument();
     });
 

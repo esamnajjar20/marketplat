@@ -184,6 +184,7 @@ export const ProductCard = memo(function ProductCard({
             : undefined
         }
         ownerName={hideStoreAndPlace ? undefined : product.store.name}
+        showOwner={context === 'favorites'}
         city={hideStoreAndPlace ? undefined : product.store.city}
         createdAt={context === 'related' || context === 'store' ? undefined : product.createdAt}
         className={className}

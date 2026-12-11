@@ -84,11 +84,13 @@ describe('ProductCard', () => {
     expect(screen.getByTestId('favorite-button')).toHaveAttribute('data-return-to', '/products/prod-1');
   });
 
-  it('uses the unified 4:3 image frame and compact metadata chips', () => {
+  it('uses the flat square image frame and a plain city · time meta line', () => {
     render(<ProductCard product={baseProduct} storeId="store-1" />);
     const image = screen.getByRole('img', { name: baseProduct.name });
-    expect(image.parentElement).toHaveClass('aspect-[4/3]');
-    expect(screen.getByText('غزة').parentElement).toHaveClass('inline-flex', 'rounded-full');
+    expect(image.parentElement).toHaveClass('aspect-square', 'rounded-xl');
+    // City is plain text in the meta line, not a pill.
+    expect(screen.getByText('غزة')).not.toHaveClass('rounded-full');
+    expect(screen.getByText('غزة').parentElement).not.toHaveClass('rounded-full');
   });
 
   describe('pricing', () => {
@@ -153,7 +155,8 @@ describe('ProductCard', () => {
 
     it('shows "غير متوفر" for OUT_OF_STOCK', () => {
       render(<ProductCard product={{ ...baseProduct, availability: 'OUT_OF_STOCK' }} storeId="store-1" />);
-      expect(screen.getAllByText('غير متوفر')).toHaveLength(2);
+      // One overlay label on the image; the pill is suppressed so it is not repeated.
+      expect(screen.getAllByText('غير متوفر')).toHaveLength(1);
     });
 
     it('makes out-of-stock state unmistakable on the image as well as in the badge', () => {
@@ -228,9 +231,9 @@ describe('ProductCard', () => {
       expect(screen.getByText('منتج')).toBeInTheDocument();
     });
 
-    it('shows the store name via the card owner line in the default context', () => {
+    it('keeps the store name off the flat card in the default context', () => {
       render(<ProductCard product={baseProduct} storeId="store-1" />);
-      expect(screen.getByText('متجر تجريبي')).toBeInTheDocument();
+      expect(screen.queryByText('متجر تجريبي')).not.toBeInTheDocument();
     });
   });
 

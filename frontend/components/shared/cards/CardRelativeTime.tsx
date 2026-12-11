@@ -11,8 +11,16 @@ import { cn } from '@/lib/utils';
  * useSyncExternalStore supplies the same null snapshot on SSR and the first
  * client render, preserving the existing hydration-safe placeholder.
  */
-export function CardRelativeTime({ date }: { date: string }) {
+export function CardRelativeTime({ date, plain = false }: { date: string; plain?: boolean }) {
   const now = useNowAfterMount(true, date);
+  // `plain`: bare text for the flat card's "city · time" meta line (no pill, no icon).
+  if (plain) {
+    return (
+      <span className={cn('shrink-0 whitespace-nowrap tabular-nums', now !== null && freshnessClass(now, date))}>
+        {now === null ? TIME_PLACEHOLDER : formatRelativeTime(date, now)}
+      </span>
+    );
+  }
   if (now === null) {
     return (
       <span className={cn(CARD_META_ITEM, 'ms-auto shrink-0')}>

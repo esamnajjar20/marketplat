@@ -73,10 +73,10 @@ describe('ServiceListingCard', () => {
     expect(screen.getByTestId('favorite-button')).toHaveAttribute('data-return-to', '/services/listing-99');
   });
 
-  it('renders title, provider, city and location hint like ads/products (unified card)', () => {
+  it('renders title, city and location hint on the flat card; the provider stays off it', () => {
     render(<ServiceListingCard listing={makeListing()} />);
     expect(screen.getByText('تصليح مكيفات منزلية')).toBeInTheDocument();
-    expect(screen.getByText('ورشة التبريد الحديثة')).toBeInTheDocument();
+    expect(screen.queryByText('ورشة التبريد الحديثة')).not.toBeInTheDocument();
     expect(screen.getByText('غزة')).toBeInTheDocument();
     expect(screen.getByText('عند العميل')).toBeInTheDocument();
   });
@@ -128,12 +128,13 @@ describe('ServiceListingCard', () => {
           })}
         />
       );
-      expect(screen.getByText(/موثّق/)).toBeInTheDocument();
+      // Verified is a small check icon next to the title, exposed via its label.
+      expect(screen.getByLabelText('موثّق')).toBeInTheDocument();
     });
 
     it('does not render the verified badge when sellerProfile.verified is false', () => {
       render(<ServiceListingCard listing={makeListing()} />);
-      expect(screen.queryByText(/موثّق/)).not.toBeInTheDocument();
+      expect(screen.queryByLabelText('موثّق')).not.toBeInTheDocument();
     });
   });
 

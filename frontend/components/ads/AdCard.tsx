@@ -113,8 +113,8 @@ export const AdCard = memo(function AdCard({
       accent={ad.isFeatured && !isSold}
       price={ad.price == null ? CARD_PRICE_UNSET : formatPrice(ad.price)}
       priceUnset={ad.price == null}
-      priceNote={ad.isNegotiable && !isSold ? 'قابل للتفاوض' : undefined}
       ownerName={hideOwnerAndPlace ? undefined : sellerName}
+      showOwner={context === 'favorites'}
       city={hideOwnerAndPlace ? undefined : ad.city}
       createdAt={showTime ? ad.createdAt : undefined}
       className={cn('[content-visibility:auto] [contain-intrinsic-size:auto_320px]', className)}

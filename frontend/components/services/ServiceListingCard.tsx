@@ -8,7 +8,6 @@ import type { CardContext } from '@/components/shared/cards/cardTypes';
 import {
   CARD_FOCUS,
   CARD_HEART_POSITION,
-  CARD_META_ITEM,
   CARD_SHELL_SOFT,
   CARD_TITLE,
   CARD_BADGE_SUCCESS,
@@ -199,16 +198,11 @@ export const ServiceListingCard = memo(function ServiceListingCard({
       priceDir="auto"
       priceUnset={listing.pricingType === 'NEGOTIABLE' || !listing.price}
       ownerName={context === 'owner' ? undefined : listing.provider.businessName}
+      showOwner={context === 'favorites'}
       ownerVerified={Boolean(verified)}
       rating={rating != null ? Number(rating) : null}
       city={hidePlace ? undefined : serviceCity}
-      extraMeta={
-        SERVICE_LOCATION_HINT[listing.serviceLocation] ? (
-          <span className={CARD_META_ITEM}>
-            <span className="truncate">{SERVICE_LOCATION_HINT[listing.serviceLocation]}</span>
-          </span>
-        ) : null
-      }
+      extraMeta={SERVICE_LOCATION_HINT[listing.serviceLocation] ?? null}
       createdAt={context === 'related' || context === 'store' ? undefined : listing.createdAt}
       className={cn('[content-visibility:auto] [contain-intrinsic-size:auto_320px]', className)}
       heart={

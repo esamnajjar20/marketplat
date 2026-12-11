@@ -28,7 +28,8 @@ export const TIME_PLACEHOLDER = '\u00A0';
 /** Larger hit area for better touch targets on mobile (was -inset-1.5). */
 export const HIT_AREA = "after:absolute after:-inset-2 after:content-['']";
 
-export const CARD_MAX_BADGES = 2;
+/** Facebook-Marketplace style: at most ONE status pill on the image. */
+export const CARD_MAX_BADGES = 1;
 /** Stronger press feedback — more noticeable on touch devices. */
 export const CARD_PRESS = 'active:scale-[0.98] active:brightness-[0.98] motion-reduce:active:scale-100 motion-reduce:active:brightness-100';
 /** Unified hover: lift + warmer border + clearer shadow. Works with shadow-card-hover utility. */
@@ -53,6 +54,26 @@ export const CARD_HEART_ICON_OUTLINE = 'text-foreground/80';
 export const CARD_TITLE = 'line-clamp-2 min-w-0 text-sm font-bold leading-5 text-foreground sm:leading-6';
 /** Grid titles reserve two lines so price/metadata rows align across mixed card content. */
 export const CARD_TITLE_GRID = `${CARD_TITLE} min-h-10 sm:min-h-12`;
+/**
+ * Flat "marketplace" grid card (Facebook-Marketplace style): square image,
+ * no border / shadow / inner padding, three text lines (price, title, meta).
+ * Used by MarketCard (ads, products, services) and its skeletons.
+ */
+export const CARD_IMAGE_SQUARE = 'relative aspect-square w-full overflow-hidden rounded-xl bg-muted';
+export const CARD_FLAT_BODY = 'flex min-w-0 flex-col gap-0.5 pt-2';
+/* Colors (AA on the page background, light mode): price primary 4.7:1, title foreground 16:1,
+   city accent-muted 5.8:1, time muted-foreground 5.8:1 (success 6:1 when posted < 24h). */
+export const CARD_FLAT_PRICE = 'text-base font-extrabold leading-6 tracking-tight tabular-nums text-primary';
+export const CARD_FLAT_PRICE_MUTED = 'text-sm font-medium leading-6 text-muted-foreground';
+export const CARD_FLAT_TITLE = 'line-clamp-1 min-w-0 break-words text-sm font-normal leading-5 text-foreground';
+export const CARD_FLAT_CITY = 'min-w-0 truncate font-medium text-accent-muted';
+export const CARD_FLAT_SEP = 'text-muted-foreground/50';
+export const CARD_FLAT_META = 'flex min-w-0 flex-wrap items-center gap-x-1 text-xs leading-5 text-muted-foreground';
+/** Top-start, clear of the 44px heart at top-end; the offline pill keeps bottom-start. */
+export const CARD_FLAT_BADGES = 'absolute start-2 top-2 z-10 flex max-w-[calc(100%-3.75rem)] flex-col items-start gap-1';
+/** Focus ring + press feedback for the flat card (no shell to carry them). */
+export const CARD_FLAT_LINK = 'group/card flex h-full w-full min-w-0 flex-col rounded-xl';
+
 export const CARD_SELLER_INITIAL = 'flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-primary-soft text-3xs font-extrabold text-primary';
 
 
@@ -68,10 +89,10 @@ export const CARD_COMPACT_ACTIONS = 'min-h-9 rounded-lg px-2.5 text-xs sm:min-h-
 
 
 /** Shared geometry for loading placeholders so skeletons match real cards. */
-export const CARD_SKELETON_SHELL = 'flex h-full min-w-0 flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-[0_1px_3px_hsl(var(--shadow-color)/0.06)]';
-export const CARD_SKELETON_MEDIA = 'relative aspect-[4/3] w-full overflow-hidden bg-muted';
-export const CARD_SKELETON_BODY = 'flex flex-1 flex-col gap-1.5 p-2 sm:gap-2 sm:p-3.5';
-export const CARD_SKELETON_BODY_COMPACT = 'flex min-w-0 flex-1 flex-col gap-1.5 p-2 sm:gap-2 sm:p-3';
+export const CARD_SKELETON_SHELL = 'flex h-full min-w-0 flex-col';
+export const CARD_SKELETON_MEDIA = 'relative aspect-square w-full overflow-hidden rounded-xl';
+export const CARD_SKELETON_BODY = 'flex flex-1 flex-col gap-1.5 pt-2';
+export const CARD_SKELETON_BODY_COMPACT = 'flex min-w-0 flex-1 flex-col gap-1.5 pt-2';
 
 
 

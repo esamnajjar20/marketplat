@@ -1,22 +1,24 @@
+import { Fragment } from 'react';
 import type { ComponentType, ReactNode } from 'react';
-import { MapPin, Star } from 'lucide-react';
+import { BadgeCheck, Star } from 'lucide-react';
 import IntentPrefetchLink from '@/components/navigation/IntentPrefetchLink';
 import { SafeImage } from '@/components/shared/ui/SafeImage';
 import { CardOfflineBadge } from './CardOfflineBadge';
 import { CardRelativeTime } from './CardRelativeTime';
 import {
-  CARD_BADGE_SUCCESS,
-  CARD_BODY_DEFAULT,
+  CARD_FLAT_BADGES,
+  CARD_FLAT_BODY,
+  CARD_FLAT_CITY,
+  CARD_FLAT_LINK,
+  CARD_FLAT_META,
+  CARD_FLAT_PRICE,
+  CARD_FLAT_PRICE_MUTED,
+  CARD_FLAT_SEP,
+  CARD_FLAT_TITLE,
   CARD_FOCUS,
-  CARD_HOVER,
-  CARD_IMAGE_43,
   CARD_IMAGE_HOVER,
-  CARD_META_ITEM,
-  CARD_MUTED_FOOTER,
+  CARD_IMAGE_SQUARE,
   CARD_PRESS,
-  CARD_SELLER_INITIAL,
-  CARD_SHELL,
-  CARD_TITLE_GRID,
   cardPlaceholderToneForId,
 } from './cardTokens';
 import {
@@ -36,12 +38,12 @@ export interface MarketCardProps {
   placeholderIcon: ComponentType<{ className?: string; 'aria-hidden'?: boolean }>;
   priority?: boolean;
 
-  /** Status pills stacked on the image (start corner). Already capped by the caller. */
+  /** Status pill on the image (top start corner). Already capped by the caller. */
   badges?: ReactNode[];
   /** Dim the image + show a centered overlay label (sold / out of stock). */
   dimmed?: boolean;
   overlayLabel?: string;
-  /** Soft accent border (e.g. featured ad). */
+  /** Soft accent ring around the image (e.g. featured ad). */
   accent?: boolean;
 
   /** Price row. */
@@ -50,19 +52,22 @@ export interface MarketCardProps {
   priceUnset?: boolean;
   /** Struck-through original price (discounts). */
   originalPrice?: string;
-  /** Small note beside the price (e.g. قابل للتفاوض). */
+  /** Small note beside the price (e.g. قابل للتفاوض). Not shown by default callers. */
   priceNote?: string;
   /** Small line under the price (e.g. wholesale hint). */
   priceSub?: string;
   /** `ltr` for numeric prices, `auto` when the label itself is Arabic text. */
   priceDir?: 'ltr' | 'auto';
 
-  /** Seller / store / provider row. */
+  /** Seller / store / provider. Only rendered as its own line when `showOwner` is set. */
   ownerName?: string;
+  /** Renders a small verified check icon next to the title. */
   ownerVerified?: boolean;
   rating?: number | null;
+  /** Facebook-style cards leave the seller to the detail page; opt in per context. */
+  showOwner?: boolean;
 
-  /** Footer chips. */
+  /** Meta line: city · extra · relative time. */
   city?: string | null;
   createdAt?: string | null;
   extraMeta?: ReactNode;
@@ -72,19 +77,13 @@ export interface MarketCardProps {
   className?: string;
 }
 
-function initialOf(name: string): string {
-  const t = name.trim();
-  return t ? t.charAt(0) : 'م';
-}
-
 /**
- * One card for ads, products and services.
+ * One flat, Facebook-Marketplace-style card for ads, products and services.
  *
- * Every content type now renders exactly the same slots in the same order:
- *   image (+badges, +overlay, +heart) → title → price → owner row → footer (city · time · extra)
- * Each caller only maps its own data onto these slots, so a slot can never
- * be "forgotten" for one type (the service card used to lack the owner
- * avatar, city, time and placeholder icon).
+ * Every content type renders the same slots in the same order:
+ *   square image (+badge, +overlay, +heart) → price → title (+verified check) → meta line
+ * with the seller line as an opt-in extra (`showOwner`). Each caller only maps
+ * its own data onto these slots, so a slot can never be "forgotten" for one type.
  *
  * Server-safe: the only client behaviour lives in the small CardOfflineBadge /
  * CardRelativeTime islands.
@@ -109,40 +108,54 @@ export function MarketCard({
   ownerName,
   ownerVerified = false,
   rating,
+  showOwner = false,
   city,
   createdAt,
   extraMeta,
   heart,
   className,
 }: MarketCardProps) {
-  const thumb = imageSrc ? getListThumbnailUrl(imageSrc, 320, 240) : PLACEHOLDER_SVG;
+  // Square crop (Cloudinary c_fill + g_auto) so faces/products stay centred.
+  const thumb = imageSrc ? getListThumbnailUrl(imageSrc, 400, 400) : PLACEHOLDER_SVG;
   const blurDataURL = imageSrc && isCloudinaryUrl(imageSrc) ? getPlaceholderUrl(imageSrc) : undefined;
-  const hasFooter = Boolean(city || createdAt || extraMeta);
+  // The overlay already says "sold / unavailable": never repeat it as a pill.
+  const showBadges = badges.length > 0 && !(dimmed && overlayLabel);
+
+  const metaParts: ReactNode[] = [];
+  if (city) {
+    metaParts.push(
+      <span key="city" className={CARD_FLAT_CITY}>
+        {city}
+      </span>,
+    );
+  }
+  if (extraMeta) {
+    metaParts.push(
+      <span key="extra" className="min-w-0 truncate">
+        {extraMeta}
+      </span>,
+    );
+  }
+  if (createdAt) metaParts.push(<CardRelativeTime key="time" date={createdAt} plain />);
 
   return (
     <article
       className={cn(
-        'group relative h-full min-w-0 [content-visibility:auto] [contain-intrinsic-size:auto_300px]',
+        'group relative h-full min-w-0 [content-visibility:auto] [contain-intrinsic-size:auto_240px]',
         className,
       )}
     >
       <IntentPrefetchLink
         href={href}
         prefetch={false}
-        className={cn(
-          CARD_SHELL,
-          'group/card flex flex-col',
-          CARD_HOVER,
-          CARD_FOCUS,
-          CARD_PRESS,
-          accent && 'border-accent/40',
-        )}
+        className={cn(CARD_FLAT_LINK, CARD_FOCUS, CARD_PRESS)}
       >
         <div
           className={cn(
-            CARD_IMAGE_43,
+            CARD_IMAGE_SQUARE,
             'flex items-center justify-center',
-            imageSrc ? 'bg-muted' : cardPlaceholderToneForId(id),
+            !imageSrc && cardPlaceholderToneForId(id),
+            accent && 'ring-2 ring-inset ring-accent/50',
           )}
         >
           {imageSrc ? (
@@ -157,18 +170,12 @@ export function MarketCard({
               {...(blurDataURL && { placeholder: 'blur' as const, blurDataURL })}
             />
           ) : (
-            // VISUAL-BATCH3-D1: an explicit placeholder — the bare tinted
-            // surface with a faint small icon read as a blank/broken
-            // thumbnail on favorites grids.
-            <div className="flex flex-col items-center justify-center gap-1.5">
-              <PlaceholderIcon className="h-10 w-10 text-primary/60" aria-hidden={true} />
-              <span className="text-2xs font-semibold text-muted-foreground">بدون صورة</span>
-            </div>
+            <PlaceholderIcon className="h-12 w-12 text-primary/50" aria-hidden={true} />
           )}
           <CardOfflineBadge />
           {dimmed && overlayLabel && (
             <div
-              className="absolute inset-0 z-[1] flex items-center justify-center bg-foreground/40"
+              className="absolute inset-0 z-[1] flex items-center justify-center bg-foreground/35"
               aria-label={overlayLabel}
             >
               <span className="rounded-full bg-background/95 px-3 py-1 text-sm font-bold text-foreground">
@@ -176,25 +183,16 @@ export function MarketCard({
               </span>
             </div>
           )}
-          {badges.length > 0 && (
-            <div className="absolute start-2 top-2 z-10 flex max-w-[calc(100%-3.5rem)] flex-col items-start gap-1">
-              {badges}
-            </div>
-          )}
+          {showBadges && <div className={CARD_FLAT_BADGES}>{badges}</div>}
         </div>
 
-        <div className={cn(CARD_BODY_DEFAULT, 'gap-1')}>
-          <h3 title={title} className={cn(CARD_TITLE_GRID, 'break-words')}>
-            {title}
-          </h3>
-
-          <div className="flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
+        <div className={CARD_FLAT_BODY}>
+          <div className="flex flex-wrap items-baseline gap-x-1.5">
             <span
               dir={priceDir}
               className={cn(
-                'text-sm font-extrabold tabular-nums tracking-tight text-primary',
-                priceUnset && 'text-xs font-bold text-muted-foreground',
-                dimmed && 'text-muted-foreground line-through',
+                priceUnset ? CARD_FLAT_PRICE_MUTED : CARD_FLAT_PRICE,
+                dimmed && 'text-muted-foreground',
               )}
             >
               {price}
@@ -204,44 +202,49 @@ export function MarketCard({
                 {originalPrice}
               </span>
             )}
-            {priceNote && (
-              <span className="text-2xs font-semibold text-muted-foreground">{priceNote}</span>
-            )}
+            {priceNote && <span className="text-xs text-muted-foreground">{priceNote}</span>}
           </div>
           {priceSub && (
-            <p dir="auto" className="text-2xs-tight text-muted-foreground">
+            <p dir="auto" className="text-xs leading-4 text-muted-foreground">
               {priceSub}
             </p>
           )}
 
-          {ownerName && (
-            <span className="mt-0.5 flex min-w-0 items-center gap-1.5 text-2xs-tight text-muted-foreground">
-              <span className={CARD_SELLER_INITIAL} aria-hidden>
-                {initialOf(ownerName)}
-              </span>
+          <div className="flex min-w-0 items-center gap-1">
+            <h3 title={title} className={CARD_FLAT_TITLE}>
+              {title}
+            </h3>
+            {ownerVerified && (
+              <BadgeCheck className="h-3.5 w-3.5 shrink-0 text-primary" role="img" aria-label="موثّق" />
+            )}
+          </div>
+
+          {showOwner && ownerName && (
+            <p className="flex min-w-0 items-center gap-1 text-xs leading-5 text-muted-foreground">
               <span className="min-w-0 truncate" title={ownerName}>
                 {ownerName}
               </span>
-              {ownerVerified && <span className={cn(CARD_BADGE_SUCCESS, 'shrink-0')}>✓ موثّق</span>}
               {rating != null && (
-                <span className="ms-auto inline-flex shrink-0 items-center gap-0.5 font-medium text-foreground">
+                <span className="inline-flex shrink-0 items-center gap-0.5 font-medium text-foreground">
                   <Star className="h-3 w-3 fill-rating text-rating" aria-hidden />
                   {Number(rating).toFixed(1)}
                 </span>
               )}
-            </span>
+            </p>
           )}
 
-          {hasFooter && (
-            <div className={CARD_MUTED_FOOTER}>
-              {city && (
-                <span className={CARD_META_ITEM}>
-                  <MapPin className="h-3 w-3 shrink-0" aria-hidden />
-                  <span className="truncate">{city}</span>
-                </span>
-              )}
-              {extraMeta}
-              {createdAt && <CardRelativeTime date={createdAt} />}
+          {metaParts.length > 0 && (
+            <div className={CARD_FLAT_META}>
+              {metaParts.map((part, i) => (
+                <Fragment key={i}>
+                  {i > 0 && (
+                    <span aria-hidden className={CARD_FLAT_SEP}>
+                      ·
+                    </span>
+                  )}
+                  {part}
+                </Fragment>
+              ))}
             </div>
           )}
         </div>
