@@ -46,6 +46,12 @@ describe('AnalyticsConsentBanner', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
+  it('VISUAL-BATCH5-01: hides while any dialog or sheet is open (it sits at z-[80], above their z-50)', async () => {
+    render(<AnalyticsConsentBanner />);
+    const banner = await screen.findByRole('dialog', { name: 'إعدادات تحليلات الاستخدام' });
+    expect(banner.className).toContain('[body:has([role=dialog][data-state=open])_&]:hidden');
+  });
+
   it('LCP-FIX-02: the copy renders as separate small text blocks with the privacy link intact', async () => {
     render(<AnalyticsConsentBanner />);
     // DETAILS-DESIGN-04: mobile gets its own compact one-line copy

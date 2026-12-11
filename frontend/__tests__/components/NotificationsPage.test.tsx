@@ -6,7 +6,7 @@
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { renderWithProviders as render } from '@/test-support/render';
-import { screen } from '@testing-library/react';
+import { act, fireEvent, screen } from '@testing-library/react';
 import { setupUser } from '@/test-support/user-event';
 import { NotificationsPage } from '@/components/notifications/NotificationsPage';
 import {
@@ -235,6 +235,25 @@ describe('NotificationsPage', () => {
     render(<NotificationsPage />);
     // EmptyState typically shows a message; assert heading still present and no items
     expect(screen.getByRole('heading', { name: 'آخر التنبيهات' })).toBeInTheDocument();
+  });
+
+  it('VISUAL-BATCH5-02: shows a slow-connection retry notice after 15s of skeleton loading', () => {
+    vi.useFakeTimers();
+    try {
+      mockPage({ isLoading: true });
+      render(<NotificationsPage />);
+      expect(screen.queryByText(/الاتصال أبطأ من المعتاد/)).not.toBeInTheDocument();
+      act(() => {
+        vi.advanceTimersByTime(15_000);
+      });
+      expect(
+        screen.getByText(/الاتصال أبطأ من المعتاد، ما زلنا نحاول تحميل الإشعارات/),
+      ).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: 'إعادة المحاولة' }));
+      expect(mockRefetch).toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('shows hard error only when error and no cached items', () => {
