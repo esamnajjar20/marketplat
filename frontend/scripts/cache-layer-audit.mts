@@ -137,7 +137,7 @@ else pass('W6 cache metrics share the application Prometheus registry');
 const cacheVersionPath = path.join(repoRoot, 'frontend/lib/cacheVersion.ts');
 if (fs.existsSync(cacheVersionPath)) {
   const versions = [
-    read('frontend/lib/cacheVersion.ts').match(/SW_CACHE_VERSION[^=]*=\s*['"]([^'"]+)/)?.[1],
+    read('frontend/lib/cacheVersion.ts').match(/SW_CACHE_VERSION[^=]*=\s*(?:process\.env\.NEXT_PUBLIC_SW_CACHE_VERSION\s*\?\?\s*)?['"]([^'"]+)/)?.[1],
     read('frontend/public/sw.js').match(/const CACHE_VERSION = ['"]([^'"]+)/)?.[1],
   ];
   if (versions[0] !== versions[1]) fail(`SW cache version drift: ${versions.join(' vs ')}`);
@@ -156,7 +156,7 @@ if (!sw.includes('storagePressureRatio') || !sw.includes('ratio >= 0.95') || !sw
 else pass('W7 progressive quota protection is present');
 const cacheVersionText = read('frontend/lib/cacheVersion.ts');
 const swVersion = sw.match(/const CACHE_VERSION = ['\"]([^'\"]+)/)?.[1];
-const tsVersion = cacheVersionText.match(/SW_CACHE_VERSION[^=]*=\s*['\"]([^'\"]+)/)?.[1];
+const tsVersion = cacheVersionText.match(/SW_CACHE_VERSION[^=]*=\s*(?:process\.env\.NEXT_PUBLIC_SW_CACHE_VERSION\s*\?\?\s*)?['"]([^'"]+)/)?.[1];
 if (swVersion !== tsVersion) fail(`W7 cache version drift: ${swVersion} vs ${tsVersion}`);
 else pass(`W7 cache version synchronized: ${swVersion}`);
 
