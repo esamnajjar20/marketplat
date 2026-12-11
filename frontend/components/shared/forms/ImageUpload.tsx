@@ -119,6 +119,19 @@ export function ImageUpload({
 
   // Total photo count across existing (Cloudinary) + new (local File) images.
   const totalCount = existingUrls.length + value.length;
+  // VISUAL-BATCH3-F: touch devices have no drag-and-drop — lead with the tap
+  // action there, keep the drag copy on pointer devices.
+  const [isCoarsePointer, setIsCoarsePointer] = useState(false);
+  useEffect(() => {
+    // jsdom (unit tests) does not implement matchMedia — default to the
+    // pointer (drag) copy there.
+    if (typeof window.matchMedia !== 'function') return;
+    const mq = window.matchMedia('(pointer: coarse)');
+    const update = () => setIsCoarsePointer(mq.matches);
+    update();
+    mq.addEventListener('change', update);
+    return () => mq.removeEventListener('change', update);
+  }, []);
   const remainingSlots = Math.max(0, maxFiles - existingUrls.length - value.length);
 
   function openPicker() { inputRef.current?.click(); }
@@ -322,13 +335,22 @@ export function ImageUpload({
         }}
         role="button"
         tabIndex={0}
-        aria-label="رفع الصور — اضغط أو اسحب الملفات هنا"
+        aria-label={isCoarsePointer ? 'رفع الصور — اضغط لاختيار الملفات' : 'رفع الصور — اضغط أو اسحب الملفات هنا'}
       >
         <p className="text-sm text-muted-foreground">
-          اسحب الصور هنا أو <span className="text-primary underline">تصفّح</span>
+          {isCoarsePointer ? (
+            <>اضغط لإضافة صور من جهازك</>
+          ) : (
+            <>اسحب الصور هنا أو <span className="text-primary underline">تصفّح</span></>
+          )}
         </p>
         <p className="mt-1 text-xs text-muted-foreground">
-          PNG، JPG، WEBP · بحد أقصى {MAX_FILE_SIZE_MB} MB · حتى {maxFiles} صور ({totalCount}/{maxFiles})
+          PNG، JPG، WEBP · بحد أقصى {MAX_FILE_SIZE_MB} MB · حتى {maxFiles} صور
+        </p>
+        {/* VISUAL-BATCH3-F: the count moves off the constraints line so it
+            scans on its own. */}
+        <p className="mt-0.5 text-xs font-semibold text-muted-foreground" aria-live="polite">
+          {totalCount}/{maxFiles} صور
         </p>
       </div>
       <input

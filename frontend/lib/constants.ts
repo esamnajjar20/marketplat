@@ -49,6 +49,8 @@ export const ROUTES = {
   savedSearches: '/saved-searches',
   savedPayments: '/saved-payments',
   activity:      '/activity',
+  // VISUAL-BATCH3-G: people-stories surface (قصص الأشخاص).
+  stories:       '/stories',
   // FEAT-REPORT-USER-STORE: "بلاغاتي" — a reporter's own filed reports.
   myReports:     '/activity?tab=reports',  // ACTIVITY-HUB-01
   messages:      '/messages',

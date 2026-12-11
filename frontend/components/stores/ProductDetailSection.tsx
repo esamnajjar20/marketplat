@@ -106,7 +106,7 @@ export function ProductDetailSection({ id }: { id: string }) {
         <ChevronLeft className="h-3.5 w-3.5 shrink-0" aria-hidden />
         <IntentPrefetchLink href={ROUTES.products} className="inline-flex min-h-11 sm:min-h-6 items-center hover:text-primary" prefetch={false}>المنتجات</IntentPrefetchLink>
         <ChevronLeft className="h-3.5 w-3.5 shrink-0" aria-hidden />
-        <IntentPrefetchLink href={ROUTES.storeDetail(product.store.slug || product.storeId)} className="inline-flex min-h-11 sm:min-h-6 items-center hover:text-primary" prefetch={false}>
+        <IntentPrefetchLink href={ROUTES.storeDetail(product.storeId)} className="inline-flex min-h-11 sm:min-h-6 items-center hover:text-primary" prefetch={false}>
           {product.store.name}
         </IntentPrefetchLink>
         <ChevronLeft className="h-3.5 w-3.5 shrink-0" aria-hidden />

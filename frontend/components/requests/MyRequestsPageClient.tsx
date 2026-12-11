@@ -40,8 +40,10 @@ export default function MyRequestsPage() {
       ?.totalPages ?? 1;
 
 
+  // VISUAL-BATCH3-C1: max-w-3xl matches /requests/offers — at max-w-5xl the
+  // single-column rows stretched to ~945px and the row CTA sat at the far edge.
   return (
-    <div className="mx-auto w-full max-w-5xl space-y-5 px-3 pb-0 md:pb-10 sm:space-y-6 sm:px-4 lg:px-0" dir="rtl">
+    <div className="mx-auto w-full max-w-3xl space-y-5 px-3 pb-0 md:pb-10 sm:space-y-6 sm:px-4 lg:px-0" dir="rtl">
       <div className="flex flex-col items-start justify-between gap-3 rounded-2xl border border-primary/10 bg-gradient-to-br from-primary/[0.07] to-transparent p-4 sm:flex-row sm:items-center sm:p-5">
         <div>
           <h1 className="text-xl font-extrabold leading-tight sm:text-2xl">طلباتي</h1>

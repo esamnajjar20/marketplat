@@ -266,7 +266,7 @@ export function SavedPaymentsPageClient({ embedded = false }: { embedded?: boole
       <div className="flex flex-col gap-2 rounded-2xl border border-[var(--color-border)] bg-card dark:border-border dark:bg-card p-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-start gap-3">
           <KeyRound className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
-          <p className="text-sm leading-6 text-muted-foreground">أضف جهات الدفع وبطاقات النت يدويًا. بيانات البطاقة محفوظة محليًا على هذا الجهاز، لذلك تجنب حفظها على جهاز مشترك.</p>
+          <p className="text-sm leading-6 text-foreground/80">أضف جهات الدفع وبطاقات النت يدويًا. بيانات البطاقة محفوظة محليًا على هذا الجهاز، لذلك تجنب حفظها على جهاز مشترك.</p>
         </div>
         {embedded && (
           <span className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-primary">
@@ -308,7 +308,7 @@ export function SavedPaymentsPageClient({ embedded = false }: { embedded?: boole
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <h3 className="text-base font-semibold">جهات الدفع</h3>
-              <p className="mt-0.5 text-xs text-muted-foreground">انسخ الرقم بسرعة أو افتح USSD للجهات المدعومة.</p>
+              <p className="mt-0.5 text-xs text-foreground/70">انسخ الرقم بسرعة أو افتح USSD للجهات المدعومة.</p>
             </div>
           <Button type="button" className="w-full gap-2 sm:w-auto" size="lg" onClick={() => { resetPayForm(); setAddPayOpen(true); }}>
             <Plus className="h-4 w-4" />
@@ -335,7 +335,7 @@ export function SavedPaymentsPageClient({ embedded = false }: { embedded?: boole
                       <p className="text-sm text-muted-foreground" dir="ltr">
                         {p.number}
                       </p>
-                      <p className="text-xs text-muted-foreground">
+                      <p className="text-xs text-foreground/70">
                         {PAY_METHOD_LABELS[p.method] ?? p.method}
                       </p>
                     </div>
@@ -392,7 +392,7 @@ export function SavedPaymentsPageClient({ embedded = false }: { embedded?: boole
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <h3 className="text-base font-semibold">بطاقات النت</h3>
-              <p className="mt-0.5 text-xs text-muted-foreground">بيانات الدخول مخفية في القوائم وتُنسخ فقط عند طلبك.</p>
+              <p className="mt-0.5 text-xs text-foreground/70">بيانات الدخول مخفية في القوائم وتُنسخ فقط عند طلبك.</p>
             </div>
           <Button type="button" className="w-full gap-2 sm:w-auto" size="lg" onClick={() => { resetCardForm(); setAddCardOpen(true); }}>
             <Plus className="h-4 w-4" />

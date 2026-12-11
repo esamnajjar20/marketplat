@@ -9,6 +9,7 @@ import { useFavorites }  from '@/hooks/queries/useFavorites';
 import { useToggleFavorite } from '@/hooks/mutations/useFavoriteMutations';
 import { useSearchParams } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
+import { AR_SAVED_ITEM, arabicCount } from '@/lib/arabicPlural';
 import { HeartOff, Check } from 'lucide-react';
 import { MoveSelectedToListMenu } from '@/components/favorites/MoveSelectedToListMenu';
 import { Button }        from '@/components/shared/ui/Button';
@@ -161,7 +162,7 @@ export function FavoritesList() {
     <div className={cn('space-y-4', selectionMode && 'pb-28 md:pb-32')}>
       {/* BULK-FAVORITES-REMOVE-01: header row + selection entry. */}
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="text-xs text-muted-foreground">{totalItems} عنصر محفوظ</span>
+        <span className="text-xs text-muted-foreground">{arabicCount(totalItems, AR_SAVED_ITEM)}</span>
         <Button
           type="button"
           variant="outline"

@@ -9,6 +9,13 @@ import { LoadingGate } from '@/components/shared/feedback/LoadingGate';
 import { Skeleton } from '@/components/shared/ui/Skeleton';
 import { cn } from '@/lib/utils';
 import { formatMoney } from '@/lib/formatters';
+import { EmptyState } from '@/components/shared/feedback/EmptyState';
+import { CalendarClock } from 'lucide-react';
+import dynamic from 'next/dynamic';
+
+const AddSaleDialog = dynamic(() =>
+  import('./AddSaleDialog').then((module) => module.AddSaleDialog),
+);
 
 type Installment = {
   id: string;
@@ -94,6 +101,7 @@ function InstallmentRow({
 }
 
 export function SalesInstallmentsSection() {
+  const [addSaleOpen, setAddSaleOpen] = useState(false);
   const overview = useInstallmentsOverview();
   const pay = usePayInstallment();
   const onPay = async (id: string, amount: number) => {
@@ -150,11 +158,21 @@ export function SalesInstallmentsSection() {
           {upcomingRows.map((row) => <InstallmentRow key={row.id} row={row} onPay={onPay} />)}
           </div>
         ) : (
-          <div className="rounded-2xl border border-dashed p-6 text-sm text-muted-foreground">
-            لا توجد أقساط قادمة.
-          </div>
+          // VISUAL-BATCH3-A2: full empty state (icon + heading + helper + CTA)
+          // instead of a bare dashed box.
+          <EmptyState
+            icon={<CalendarClock className="h-10 w-10" />}
+            title="لا توجد أقساط قادمة"
+            description="سجّل بيعًا بالأقساط وستظهر دفعاته القادمة هنا مع مواعيدها."
+            action={
+              <Button type="button" size="sm" onClick={() => setAddSaleOpen(true)}>
+                تسجيل بيع بالأقساط
+              </Button>
+            }
+          />
         )}
       </section>
+      {addSaleOpen ? <AddSaleDialog open={addSaleOpen} onOpenChange={setAddSaleOpen} /> : null}
     </div>
   );
 }

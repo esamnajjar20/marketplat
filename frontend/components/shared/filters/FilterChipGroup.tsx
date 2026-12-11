@@ -2,6 +2,7 @@
 
 import type { ReactNode } from 'react';
 import { cn } from '@/lib/utils';
+import { SCROLL_EDGE_FADE_CLASSES, useScrollEdges } from '@/hooks/useScrollEdges';
 
 export interface FilterChipOption {
   value: string;
@@ -55,9 +56,16 @@ export function FilterChipGroup({
   role = 'group',
 }: FilterChipGroupProps) {
   const styles = VARIANTS[variant];
+  // VISUAL-BATCH3-A4: same scroll-edge fades as TabsBar — a clipped chip row
+  // previously had no affordance at all (scrollbar hidden in some variants).
+  const { listRef, edges } = useScrollEdges();
 
   return (
-    <div
+    <div className="relative">
+      {edges.start ? <div aria-hidden className={SCROLL_EDGE_FADE_CLASSES.start} /> : null}
+      {edges.end ? <div aria-hidden className={SCROLL_EDGE_FADE_CLASSES.end} /> : null}
+      <div
+      ref={listRef}
       className={cn(styles.list, className)}
       role={role}
       aria-label={label}
@@ -85,6 +93,7 @@ export function FilterChipGroup({
           </button>
         );
       })}
+      </div>
     </div>
   );
 }

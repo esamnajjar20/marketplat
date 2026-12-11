@@ -1,7 +1,8 @@
 'use client';
 
-import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useEffect, useId, useRef, type KeyboardEvent, type ReactNode } from 'react';
 import { cn } from '@/lib/utils';
+import { SCROLL_EDGE_FADE_CLASSES, useScrollEdges } from '@/hooks/useScrollEdges';
 
 export type TabsBarVariant = 'underline' | 'pills' | 'segmented';
 
@@ -90,43 +91,12 @@ export function TabsBar<T extends string>({
   const prefix = idPrefix ?? `tabs-${generatedId}`;
   const refs = useRef<Array<HTMLButtonElement | null>>([]);
   const styles = VARIANT_CLASSES[variant];
-  const listRef = useRef<HTMLDivElement | null>(null);
   const mountedRef = useRef(false);
 
-  // VISUAL-BATCH2-02: scroll-edge fades. When the strip can scroll further
-  // in a direction, a gradient mask marks it — previously the only cue was a
-  // thin scrollbar (or none), and edge tabs looked fully visible while being
-  // clipped. Tracked from scroll + resize so the fades disappear the moment
-  // the strip fits.
-  const [scrollEdges, setScrollEdges] = useState({ start: false, end: false });
-  useEffect(() => {
-    const list = listRef.current;
-    if (!list) return;
-    const update = () => {
-      const max = list.scrollWidth - list.clientWidth;
-      if (max <= 1) {
-        setScrollEdges((prev) => (prev.start || prev.end ? { start: false, end: false } : prev));
-        return;
-      }
-      // Math.abs keeps this correct across RTL scroll-origin models.
-      const x = Math.abs(list.scrollLeft);
-      const next = { start: x > 1, end: x < max - 1 };
-      setScrollEdges((prev) => (prev.start === next.start && prev.end === next.end ? prev : next));
-    };
-    update();
-    list.addEventListener('scroll', update, { passive: true });
-    // jsdom (unit tests) and very old browsers have no ResizeObserver —
-    // the scroll listener still covers user scrolling without it.
-    if (typeof ResizeObserver === 'undefined') {
-      return () => list.removeEventListener('scroll', update);
-    }
-    const observer = new ResizeObserver(update);
-    observer.observe(list);
-    return () => {
-      list.removeEventListener('scroll', update);
-      observer.disconnect();
-    };
-  }, []);
+  // VISUAL-BATCH2-02: scroll-edge fades mark further scrollable content (was:
+  // a thin scrollbar or no cue at all). Shared hook with FilterChipGroup;
+  // its ref also serves the active-tab scrollIntoView effect below.
+  const { listRef, edges: scrollEdges } = useScrollEdges();
 
   // Roving tabindex: normally the selected tab is the single tab stop.
   // When the selected tab is disabled that would leave every tab at
@@ -181,13 +151,13 @@ export function TabsBar<T extends string>({
       {scrollEdges.start ? (
         <div
           aria-hidden
-          className="pointer-events-none absolute inset-y-0 start-0 z-10 w-8 bg-gradient-to-l from-background to-transparent"
+          className={SCROLL_EDGE_FADE_CLASSES.start}
         />
       ) : null}
       {scrollEdges.end ? (
         <div
           aria-hidden
-          className="pointer-events-none absolute inset-y-0 end-0 z-10 w-8 bg-gradient-to-r from-background to-transparent"
+          className={SCROLL_EDGE_FADE_CLASSES.end}
         />
       ) : null}
       <div

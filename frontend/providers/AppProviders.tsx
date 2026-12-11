@@ -9,6 +9,12 @@
 
 import { useEffect, useState } from 'react';
 import { QueryClientProvider } from '@tanstack/react-query';
+// VISUAL-BATCH3-RTL: Radix primitives default their internal direction to
+// 'ltr' without a DirectionProvider — SelectTrigger renders dir="ltr" on a
+// dir="rtl" page, which pins value text left and the chevron right on every
+// Radix select in the app (search sort/city, settings city, ...). The app is
+// Arabic-only (html dir="rtl"), so fix the direction once at the root.
+import { DirectionProvider } from '@radix-ui/react-direction';
 import { getQueryClient }      from '@/lib/queryClient';
 import { AuthHydrationProvider } from './AuthHydrationProvider';
 import { AuthenticatedNotificationLayer } from '@/components/notifications/AuthenticatedNotificationLayer';
@@ -209,6 +215,7 @@ export function AppProviders({ children, nonce }: AppProvidersProps) {
     // FIX CSP-02: nonce forwarded to next-themes' pre-hydration inline
     // script (see AppProvidersProps.nonce doc comment above).
     <ThemeProvider attribute="class" defaultTheme="system" enableSystem nonce={nonce}>
+      <DirectionProvider dir="rtl">
       <QueryClientProvider client={queryClient}>
         {/* FIX PERF-01: does not block children — runs auth restore in background */}
         <AuthHydrationProvider>
@@ -252,6 +259,7 @@ export function AppProviders({ children, nonce }: AppProvidersProps) {
             of being duplicated here. */}
         {ReactQueryDevtools && <ReactQueryDevtools initialIsOpen={false} />}
       </QueryClientProvider>
+      </DirectionProvider>
     </ThemeProvider>
   );
 }

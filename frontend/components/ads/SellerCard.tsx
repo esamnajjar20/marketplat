@@ -50,7 +50,9 @@ export function SellerCard({ seller, adId, sellerProfileId, store }: Props) {
   const startConversation = useStartConversation();
 
   const profileHref = isStoreAd
-    ? `/stores/${store!.slug || store!.id}`
+    // VISUAL-BATCH3-M: slugs minted from the store NAME 404 once the name
+    // changes — always link by canonical store id.
+    ? `/stores/${store!.id}`
     : ROUTES.userProfile(seller.id);
 
   const isOwnAd = currentUser?.id === seller.id;

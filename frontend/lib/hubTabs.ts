@@ -69,3 +69,11 @@ export function createHubTabs<T extends string>(config: HubTabsConfig<T>) {
 
   return { isTab, resolveTab, tabHref, searchForTabSwitch };
 }
+
+/**
+ * VISUAL-BATCH3-A5: TabsHub switches tabs with history.replaceState, which
+ * Next.js does not observe (see the TabsHub header comment). Components that
+ * need to react to the live tab query (the account sidebar's active state)
+ * listen for this event and re-read window.location.search.
+ */
+export const HUB_TAB_SWITCH_EVENT = 'mp:hub-tab-switch';

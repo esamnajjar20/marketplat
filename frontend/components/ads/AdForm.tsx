@@ -791,7 +791,17 @@ export function AdForm({ mode, ad }: Props) {
       {/* Images — wizard step 3 */}
       <div className={`space-y-4 rounded-xl border border-border bg-card p-4 shadow-xs ${isWizard && step !== 3 ? "hidden" : ""}`}>
         <h2 className="font-semibold">الصور</h2>
-        <p className="text-xs text-muted-foreground">أضف صورة واحدة على الأقل لنشر الإعلان</p>
+        {/* VISUAL-BATCH3-F: show the met state once the ad has images
+            (edit mode always has existingImages) instead of repeating the
+            requirement as if it were still unmet. */}
+        {values.images.length + values.existingImages.length > 0 ? (
+          <p className="flex items-center gap-1.5 text-xs font-semibold text-success">
+            <CheckCircle2 className="h-4 w-4" aria-hidden />
+            تمت إضافة الصور ({values.images.length + values.existingImages.length}/{MAX_IMAGES}) — يمكنك النشر.
+          </p>
+        ) : (
+          <p className="text-xs text-muted-foreground">أضف صورة واحدة على الأقل لنشر الإعلان</p>
+        )}
         {/* FIX-ADFLOW-01: submit is disabled via isFormIncomplete when there
             are zero images, so the user never reaches validate()/hasSubmitted
             and fieldError('images') stayed invisible. Surface the same rule
@@ -817,8 +827,17 @@ export function AdForm({ mode, ad }: Props) {
             lg+ only shows this once: the CreateFormLayout sidebar handles
             it there (visible across all 3 steps, not just this one), so
             this inline copy is mobile/tablet-only to avoid showing the
-            same card twice on desktop at this step. */}
-        <AdFormPreview values={values} className="pt-2 md:hidden" />
+            same card twice on desktop at this step.
+            VISUAL-BATCH3-F: in edit mode the full preview pushed the sticky
+            save bar below the fold on mobile — it starts collapsed there. */}
+        {mode === 'edit' ? (
+          <details className="pt-2 md:hidden">
+            <summary className="min-h-11 cursor-pointer text-sm font-semibold text-primary">معاينة الإعلان</summary>
+            <AdFormPreview values={values} className="pt-2" />
+          </details>
+        ) : (
+          <AdFormPreview values={values} className="pt-2 md:hidden" />
+        )}
       </div>
 
       {/* Submit / wizard navigation — sticky on mobile for thumb reach */}

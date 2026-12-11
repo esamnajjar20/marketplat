@@ -23,6 +23,7 @@ import { Suspense, useCallback, useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { LucideIcon } from 'lucide-react';
 import { useSearchParams } from 'next/navigation';
+import { HUB_TAB_SWITCH_EVENT } from '@/lib/hubTabs';
 import { TabsBar } from '@/components/shared/ui/TabsBar';
 
 export interface HubTabMeta {
@@ -76,6 +77,9 @@ export function TabsHub<T extends string>({
     (search: string) => {
       try {
         window.history.replaceState(window.history.state, '', `${hubPath}${search}`);
+        // VISUAL-BATCH3-A5: Next does not re-render on replaceState, so notify
+        // listeners (account sidebar active state) that the tab query changed.
+        window.dispatchEvent(new Event(HUB_TAB_SWITCH_EVENT));
       } catch {
         /* non-fatal */
       }

@@ -5,7 +5,7 @@ import { Suspense, useCallback, useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import IntentPrefetchLink from '@/components/navigation/IntentPrefetchLink';
 import { useQueryClient } from '@tanstack/react-query';
-import { BarChart3, Brain, ClipboardList, LayoutDashboard, Plus, ReceiptText, Users, WalletCards, FileSpreadsheet } from 'lucide-react';
+import { BarChart3, Brain, ClipboardList, LayoutDashboard, ReceiptText, Users, WalletCards, FileSpreadsheet } from 'lucide-react';
 import { PullToRefresh } from '@/components/shared/ui/PullToRefresh';
 import { queryKeys } from '@/lib/queryKeys';
 import { invalidateCustomerCaches } from '@/lib/queryInvalidation';
@@ -45,9 +45,6 @@ const SalesDashboard = dynamic(() =>
 );
 const SalesReports = dynamic(() =>
   import('./SalesReports').then((module) => module.SalesReports),
-);
-const AddSaleDialog = dynamic(() =>
-  import('./AddSaleDialog').then((module) => module.AddSaleDialog),
 );
 const SalesAnalyticsKpis = dynamic(() =>
   import('./SalesAnalyticsExtras').then((module) => module.SalesAnalyticsKpis),
@@ -136,9 +133,6 @@ export function SalesTabsHub() {
     return tab === 'costs' && costSettings.data?.enabled === false ? DEFAULT_SALES_HUB_TAB : tab;
   };
   const queryClient = useQueryClient();
-  const [saleOpen, setSaleOpen] = useState(false);
-  // Mount the dialog on first use only; it stays mounted afterwards so closing animates.
-  const [saleMounted, setSaleMounted] = useState(false);
   const refresh = useCallback(async () => {
     await Promise.all([
       queryClient.invalidateQueries({ queryKey: queryKeys.sales.all() }),
@@ -147,8 +141,11 @@ export function SalesTabsHub() {
   }, [queryClient]);
   return (
     <PullToRefresh onRefresh={refresh}>
-      {/* Reserve scroll space so the quick-sale button cannot cover the last row. */}
-      <div className="pb-16">
+      {/* VISUAL-BATCH3-B: the floating quick-sale FAB was removed — it
+          overlapped card content and duplicated the in-content «تسجيل بيع»
+          buttons and the bottom-nav create action. One primary action per
+          surface: the in-content button. pb-2 keeps a small bottom gutter. */}
+      <div className="pb-2">
         <TabsHub<SalesHubTab>
           idPrefix="sales"
           sectionLabel="لوحة المبيعات"
@@ -163,17 +160,6 @@ export function SalesTabsHub() {
           onActiveChange={handleActiveChange}
         />
       </div>
-      {/* بيع سريع: متاح من كل تبويبات مبيعاتي. يرتفع فوق الشريط السفلي في الجوال. */}
-      <button
-        type="button"
-        onClick={() => { setSaleMounted(true); setSaleOpen(true); }}
-        className="fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] end-4 z-30 inline-flex h-12 items-center gap-2 rounded-full bg-primary px-4 text-sm font-extrabold text-primary-foreground shadow-lg transition-transform active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 lg:bottom-6"
-        aria-label="تسجيل بيع سريع"
-      >
-        <Plus className="h-5 w-5" aria-hidden="true" />
-        بيع سريع
-      </button>
-      {saleMounted ? <AddSaleDialog open={saleOpen} onOpenChange={setSaleOpen} /> : null}
     </PullToRefresh>
   );
 }
