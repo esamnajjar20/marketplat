@@ -17,10 +17,21 @@ export function SessionRestorationStatus({
   message = 'جارٍ التحقق من الجلسة…',
 }: SessionRestorationStatusProps) {
   const [slow, setSlow] = useState(false);
+  // VISUAL-BATCH1-03: live elapsed counter next to a 'still trying' line, so
+  // a long restore reads as active progress instead of a frozen spinner.
+  const [elapsedSeconds, setElapsedSeconds] = useState(0);
 
   useEffect(() => {
     const t = setTimeout(() => setSlow(true), SLOW_HINT_AFTER_MS);
     return () => clearTimeout(t);
+  }, []);
+
+  useEffect(() => {
+    const startedAt = Date.now();
+    const t = setInterval(() => {
+      setElapsedSeconds(Math.floor((Date.now() - startedAt) / 1000));
+    }, 1000);
+    return () => clearInterval(t);
   }, []);
 
   return (
@@ -34,7 +45,9 @@ export function SessionRestorationStatus({
       <p className="text-sm text-muted-foreground">{message}</p>
       {slow ? (
         <>
-          <p className="text-xs text-muted-foreground">الاتصال أبطأ من المعتاد، جلستك محفوظة.</p>
+          <p className="text-xs text-muted-foreground">
+            ما زلنا نحاول… الاتصال أبطأ من المعتاد، جلستك محفوظة. (منذ {elapsedSeconds} ث)
+          </p>
           <button
             type="button"
             onClick={() => window.location.reload()}
