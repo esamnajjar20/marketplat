@@ -658,10 +658,10 @@ export function ProductForm({ mode, product }: Props) {
       )}
       <div className={`space-y-4 rounded-xl border border-border bg-card p-4 shadow-xs ${isWizard && step !== 1 ? "hidden" : ""}`}>
         <div>
-          {/* VISUAL-BATCH3-F: idafa with the definite article — «معلومات منتج»
-              read as broken grammar; الـ prefix stays correct for custom
-              store-type labels too. */}
-          <h2 className="font-semibold">معلومات الـ{storeTypeLabels.product}</h2>
+          {/* VISUAL-BATCH7-02: the batch-3 «الـ» prefix renders with a
+              tatweel («معلومات الـمنتج») which reviewers read as broken —
+              attach ال directly for a proper idafa: «معلومات المنتج». */}
+          <h2 className="font-semibold">معلومات ال{storeTypeLabels.product.replace(/^ال/, '')}</h2>
           <p className="mt-1 text-xs text-muted-foreground">اختر التصنيف المناسب ثم أضف بيانات {storeTypeLabels.product} الأساسية.</p>
         </div>
 

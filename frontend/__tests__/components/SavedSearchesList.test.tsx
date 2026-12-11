@@ -71,6 +71,19 @@ describe('SavedSearchesList', () => {
     (useDeleteSavedSearch as ReturnType<typeof vi.fn>).mockReturnValue({ mutate: mockDeleteMutate, isPending: false });
   });
 
+  it('VISUAL-BATCH7-05: collapses exact twins (same label + same filters) into one card', () => {
+    mockSearches({
+      data: [
+        search1,
+        { ...search1, id: 'search-1-twin' },
+        search2,
+      ],
+    });
+    render(<SavedSearchesList />);
+    expect(screen.getAllByText('شقق في غزة')).toHaveLength(1);
+    expect(screen.getByText('سيارات مستعملة')).toBeInTheDocument();
+  });
+
   it('shows a spinner while loading', () => {
     mockSearches({ data: undefined, isLoading: true });
     render(<SavedSearchesList />);

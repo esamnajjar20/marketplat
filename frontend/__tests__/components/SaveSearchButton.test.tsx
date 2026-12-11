@@ -32,6 +32,11 @@ vi.mock('@/hooks/mutations/useSavedSearchMutations', () => ({
   useCreateSavedSearch: vi.fn(),
 }));
 
+// VISUAL-BATCH7-05: the duplicate-save guard reads existing saved searches.
+vi.mock('@/hooks/queries/useSavedSearches', () => ({
+  useSavedSearches: vi.fn(() => ({ data: [] })),
+}));
+
 vi.mock('@/store/auth.store', () => ({
   useAuthStore: vi.fn(),
   selectIsAuthenticated: (s: { isAuthenticated: boolean }) => s.isAuthenticated,
@@ -116,6 +121,25 @@ describe('SaveSearchButton', () => {
       },
       expect.anything()
     );
+  });
+
+  it('VISUAL-BATCH7-05: blocks saving an exact twin and toasts instead', async () => {
+    mockSearchParams = new URLSearchParams('q=iphone');
+    const { useSavedSearches } = await import('@/hooks/queries/useSavedSearches');
+    (useSavedSearches as unknown as ReturnType<typeof vi.fn>).mockReturnValue({
+      data: [{ id: 's1', label: 'iphone', filters: { type: 'ads', q: 'iphone' } }],
+    });
+    const user = setupUser();
+    render(<SaveSearchButton type="ads" />);
+
+    await user.click(screen.getByRole('button', { name: /حفظ البحث/ }));
+    await user.clear(screen.getByLabelText('اسم البحث'));
+    await user.type(screen.getByLabelText('اسم البحث'), 'iphone');
+    await user.click(screen.getByRole('button', { name: 'حفظ' }));
+
+    expect(toast.error).toHaveBeenCalledWith('هذا البحث محفوظ لديك مسبقًا');
+    expect(mockMutate).not.toHaveBeenCalled();
+    (useSavedSearches as unknown as ReturnType<typeof vi.fn>).mockReturnValue({ data: [] });
   });
 
   it('reads the free-text query from `search` (not `q`) when queryParamKey="search"', async () => {

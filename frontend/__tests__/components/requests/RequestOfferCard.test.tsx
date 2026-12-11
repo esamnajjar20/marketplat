@@ -77,7 +77,9 @@ describe('public view', () => {
 
   it('shows the offerer name instead when there is no request', () => {
     render(<RequestOfferCard offer={offerBase} />);
-    expect(screen.getByText('من: أحمد')).toBeInTheDocument();
+    // VISUAL-BATCH7-06b: the name is bidi-isolated inside <bdi>, so the
+    // label and the name are separate text nodes — match by content.
+    expect(screen.getByText((_content, el) => el?.textContent === 'من: أحمد')).toBeInTheDocument();
   });
 
   it('hides the offerer line in the related context', () => {

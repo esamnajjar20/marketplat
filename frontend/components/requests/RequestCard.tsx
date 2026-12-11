@@ -107,7 +107,10 @@ export function RequestCard({ request: r, context = 'public', showStatus = false
           ) : null}
         </div>
 
-        <div className="mt-3 flex items-center justify-between gap-2">
+        {/* VISUAL-BATCH7-06: group the CTA next to the offers count instead
+            of justify-between — on wide cards the button sat at the far end
+            of a nearly full-width row, disconnected from the content. */}
+        <div className="mt-3 flex items-center gap-3">
           <span className="text-xs text-muted-foreground">
             {typeof offers === 'number' ? formatOffersCount(offers) : '0 عروض'}
           </span>

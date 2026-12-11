@@ -161,6 +161,18 @@ export function SavedPaymentsPageClient({ embedded = false }: { embedded?: boole
     setCPass('');
   }
 
+  // VISUAL-BATCH7-03: one Add action under the tabs opens the dialog for
+  // whichever tab is active (the per-section duplicate buttons are gone).
+  function openAddForTab() {
+    if (tab === 'pay') {
+      resetPayForm();
+      setAddPayOpen(true);
+    } else {
+      resetCardForm();
+      setAddCardOpen(true);
+    }
+  }
+
   function handleAddPay() {
     if (!pName.trim() || !pNumber.trim()) {
       toast.error('الاسم والرقم مطلوبان');
@@ -263,17 +275,15 @@ export function SavedPaymentsPageClient({ embedded = false }: { embedded?: boole
         </div>
       )}
 
-      <div className="flex flex-col gap-2 rounded-2xl border border-[var(--color-border)] bg-card dark:border-border dark:bg-card p-4 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex items-start gap-3">
-          <KeyRound className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
-          <p className="text-sm leading-6 text-foreground/80">أضف جهات الدفع وبطاقات النت يدويًا. بيانات البطاقة محفوظة محليًا على هذا الجهاز، لذلك تجنب حفظها على جهاز مشترك.</p>
-        </div>
-        {embedded && (
-          <span className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-primary">
-            جزء من مركز الأوفلاين <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
-          </span>
-        )}
-      </div>
+      {/* VISUAL-BATCH7-03: the full-width bordered privacy card sat between
+          the intro and the tabs and pushed tabs + the Add action below the
+          fold at 390px. Tabs now come first, the Add action sits right under
+          them, and the privacy note is a small line near that action. */}
+      {embedded && (
+        <p className="inline-flex items-center gap-1 text-xs font-medium text-primary">
+          جزء من مركز الأوفلاين <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+        </p>
+      )}
 
       <TabsBar
         value={tab}
@@ -290,6 +300,17 @@ export function SavedPaymentsPageClient({ embedded = false }: { embedded?: boole
         activeItemClassName="bg-primary text-primary-foreground shadow-sm"
         inactiveItemClassName="hover:bg-muted"
       />
+
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+        <Button type="button" className="w-full gap-2 sm:w-auto" size="lg" onClick={openAddForTab}>
+          <Plus className="h-4 w-4" />
+          {tab === 'pay' ? 'إضافة جهة دفع' : 'إضافة بطاقة نت'}
+        </Button>
+        <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+          <KeyRound className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+          بيانات البطاقة محفوظة محليًا على هذا الجهاز، لذلك تجنب حفظها على جهاز مشترك.
+        </p>
+      </div>
 
       <div className="relative">
         <Search className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
@@ -310,10 +331,6 @@ export function SavedPaymentsPageClient({ embedded = false }: { embedded?: boole
               <h3 className="text-base font-semibold">جهات الدفع</h3>
               <p className="mt-0.5 text-xs text-foreground/70">انسخ الرقم بسرعة أو افتح USSD للجهات المدعومة.</p>
             </div>
-          <Button type="button" className="w-full gap-2 sm:w-auto" size="lg" onClick={() => { resetPayForm(); setAddPayOpen(true); }}>
-            <Plus className="h-4 w-4" />
-            إضافة جهة دفع
-          </Button>
           </div>
           {filteredPayees.length === 0 ? (
             <EmptyState
@@ -394,10 +411,6 @@ export function SavedPaymentsPageClient({ embedded = false }: { embedded?: boole
               <h3 className="text-base font-semibold">بطاقات النت</h3>
               <p className="mt-0.5 text-xs text-foreground/70">بيانات الدخول مخفية في القوائم وتُنسخ فقط عند طلبك.</p>
             </div>
-          <Button type="button" className="w-full gap-2 sm:w-auto" size="lg" onClick={() => { resetCardForm(); setAddCardOpen(true); }}>
-            <Plus className="h-4 w-4" />
-            إضافة بطاقة نت
-          </Button>
           </div>
           {filteredCards.length === 0 ? (
             <EmptyState
