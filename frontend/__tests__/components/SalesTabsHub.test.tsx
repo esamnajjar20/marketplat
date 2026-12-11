@@ -148,12 +148,10 @@ describe('SalesTabsHub', () => {
     expect(await screen.findByTestId('customers')).toBeInTheDocument();
   });
 
-  it('mounts the quick-sale dialog only after the first click', async () => {
-    const user = setupUser();
+  it('does not render the removed floating quick-sale FAB (VISUAL-BATCH3-B)', () => {
     render(<SalesTabsHub />);
+    expect(screen.queryByRole('button', { name: 'تسجيل بيع سريع' })).not.toBeInTheDocument();
     expect(screen.queryByTestId('add-sale')).not.toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'تسجيل بيع سريع' }));
-    expect(await screen.findByTestId('add-sale')).toBeInTheDocument();
   });
 
   it('fetches cost settings only for tabs that need them', async () => {
