@@ -3,6 +3,7 @@
 import { useEffect } from 'react';
 import { useQuery, useInfiniteQuery, keepPreviousData } from '@tanstack/react-query';
 import { useOfflineListSeed } from '@/lib/useOfflineListSeed';
+import { useAuthStore, selectUser, selectHasAccessToken } from '@/store/auth.store';
 import { productsApi } from '@/api/products.api';
 import { queryKeys } from '@/lib/queryKeys';
 import { CACHE_TTL } from '@/lib/constants';
@@ -139,6 +140,19 @@ export function useProduct(id: string) {
   }, [id, query.data, query.isFetchedAfterMount]);
 
   return query;
+}
+
+export function useOwnerProduct(id: string) {
+  const userId = useAuthStore(selectUser)?.id ?? null;
+  const hasToken = useAuthStore(selectHasAccessToken);
+  return useQuery({
+    queryKey: queryKeys.products.ownerDetail(userId, id),
+    enabled: Boolean(id && userId && hasToken),
+    queryFn: ({ signal }) => productsApi.getOwnerDetail(id, { signal }).then((r) => {
+      if (!r.data.data) throw new Error('Missing owner product payload');
+      return r.data.data;
+    }),
+  });
 }
 
 /** GET /products/me — caller's own products (my-store products tab). */

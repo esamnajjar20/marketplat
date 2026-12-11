@@ -204,6 +204,19 @@ describe('useToggleFavorite', () => {
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
   });
 
+  it('never invalidates the ad detail or related ads after a favorite toggle', async () => {
+    const queryClient = makeSharedClient();
+    queryClient.setQueryData(queryKeys.ads.detail('ad-1'), { id: 'ad-1' });
+    queryClient.setQueryData(queryKeys.ads.related('ad-1'), [{ id: 'ad-2' }]);
+    vi.mocked(favoritesApi.toggle).mockResolvedValue({ data: { data: { action: 'added' } } } as never);
+    const { result } = renderHook(() => useToggleFavorite(), { wrapper: wrapperFor(queryClient) });
+
+    act(() => { result.current.mutate('ad-1'); });
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(queryClient.getQueryState(queryKeys.ads.detail('ad-1'))?.isInvalidated).toBe(false);
+    expect(queryClient.getQueryState(queryKeys.ads.related('ad-1'))?.isInvalidated).toBe(false);
+  });
+
   it('adds the ad ID to the Set when toggling a not-yet-favorited ad', async () => {
     const queryClient = makeSharedClient();
     queryClient.setQueryData(queryKeys.favorites.ids(), new Set(['ad-1']));

@@ -2,14 +2,17 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, renderHook, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
-import { useProduct } from '@/hooks/queries/useProducts';
+import { useProduct, useOwnerProduct } from '@/hooks/queries/useProducts';
 import { queryKeys } from '@/lib/queryKeys';
 import { productsApi } from '@/api/products.api';
+import { useAuthStore } from '@/store/auth.store';
+import { isOfflinePersistableQueryKey } from '@/lib/offlineQueryCache';
 import { saveVisitedProduct } from '@/lib/offlineVisitedProducts';
 
 vi.mock('@/api/products.api', () => ({
   productsApi: {
     getById: vi.fn(),
+    getOwnerDetail: vi.fn(),
     getAll: vi.fn(),
     getMine: vi.fn(),
   },
@@ -68,5 +71,32 @@ describe('useProduct SSR hydration', () => {
     await waitFor(() => expect(result.current.data).toEqual(snapshot));
     expect(saveVisitedProduct).not.toHaveBeenCalled();
     client.clear();
+  });
+});
+
+describe('useOwnerProduct', () => {
+  it('reads the private item only after authentication, without using public or list caches', async () => {
+    const original = useAuthStore.getState();
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const privateProduct = { id: 'product-1', costPrice: '50', storeTypeId: 'type-1' };
+    vi.mocked(productsApi.getOwnerDetail).mockResolvedValue({ data: { data: privateProduct } } as never);
+    try {
+      useAuthStore.setState({ user: { id: 'owner-1' } as never, accessToken: null });
+      const { result, unmount } = renderHook(() => useOwnerProduct('product-1'), { wrapper: wrapperFor(client) });
+      expect(productsApi.getOwnerDetail).not.toHaveBeenCalled();
+      useAuthStore.setState({ accessToken: 'test-session' });
+      await waitFor(() => expect(result.current.data).toEqual(privateProduct));
+      expect(productsApi.getOwnerDetail).toHaveBeenCalledExactlyOnceWith('product-1', { signal: expect.any(AbortSignal) });
+      expect(productsApi.getMine).not.toHaveBeenCalled();
+      expect(productsApi.getById).not.toHaveBeenCalled();
+      const ownerKey = queryKeys.products.ownerDetail('owner-1', 'product-1');
+      expect(client.getQueryData(ownerKey)).toEqual(privateProduct);
+      expect(client.getQueryData(queryKeys.products.ownerDetail('owner-2', 'product-1'))).toBeUndefined();
+      expect(isOfflinePersistableQueryKey(ownerKey)).toBe(false);
+      unmount();
+    } finally {
+      client.clear();
+      useAuthStore.setState(original);
+    }
   });
 });

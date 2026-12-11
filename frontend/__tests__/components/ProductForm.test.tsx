@@ -203,7 +203,12 @@ describe('ProductForm', () => {
   describe('validation', () => {
     // Step-1 guard: category+name+description must be valid before the
     // wizard advances; the feedback is a single toast, not inline errors.
-    it('marks the empty required fields inline when "التالي" is pressed on step 1', async () => {
+    it('explains why a new product with no image cannot be submitted', () => {
+    render(<ProductForm mode="create" />);
+    expect(screen.getByText('أضف صورة واحدة على الأقل لتتمكّن من حفظ المنتج.')).toBeInTheDocument();
+  });
+
+  it('marks the empty required fields inline when "التالي" is pressed on step 1', async () => {
       const user = setupUser();
       render(<ProductForm mode="create" />);
 

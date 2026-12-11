@@ -95,16 +95,7 @@ async function mapLimit<T, R>(items: T[], limit: number, signal: AbortSignal, fn
   return results;
 }
 
-/** Upload image bytes from the browser straight to Cloudinary. Only opaque
- * public IDs return to the API; it resolves canonical URLs after verifying
- * the signed owner/purpose tags via Cloudinary's Admin API. */
-export async function uploadImagesDirect(
-  files: File[],
-  purpose: DirectImagePurpose,
-  onProgress?: (percent: number) => void,
-  externalSignal?: AbortSignal,
-): Promise<string[]> {
-  if (!files.length) return [];
+function validateImageBatch(files: File[]): number {
   if (files.length > 10) throw new Error('يمكن رفع عشر صور كحد أقصى.');
   let totalBytes = 0;
   for (const file of files) {
@@ -116,18 +107,55 @@ export async function uploadImagesDirect(
   if (totalBytes > MAX_TOTAL_IMAGE_BYTES) {
     throw new Error('إجمالي حجم الصور يتجاوز 20MB؛ قلّل عدد الصور أو اضغطها قبل الرفع لتجنب انقطاع الاتصال.');
   }
+  return totalBytes;
+}
+
+async function requestDirectIntents(purpose: DirectImagePurpose, count: number, signal?: AbortSignal): Promise<DirectUploadIntent[]> {
+  const { data } = await apiClient.post<ApiResponse<DirectIntentResponse>>('/media/direct/intents', {
+    purpose,
+    count,
+  }, { signal });
+  const intents = data.data?.intents;
+  if (!Array.isArray(intents) || intents.length !== count) {
+    throw new Error('لم يصدر الخادم تصاريح رفع كافية.');
+  }
+  return intents;
+}
+
+export type PreparedImageIntents = (count: number) => Promise<DirectUploadIntent[]> | undefined;
+
+/** One best-effort batch per form session. Never recycle used signatures. */
+export function prepareProductImageIntents(files: File[], signal: AbortSignal): PreparedImageIntents | undefined {
+  if (!files.length || signal.aborted || getNetworkPolicy().tier === 'offline') return;
+  try { validateImageBatch(files); } catch { return; }
+  const createdAt = Date.now();
+  const preparation = requestDirectIntents('products', files.length, signal).catch(() => null);
+  let consumed = false;
+  return (count) => {
+    // The API expires intents at 50 minutes; reserve margin for the upload.
+    if (consumed || signal.aborted || count > files.length || Date.now() - createdAt > 40 * 60_000) return;
+    consumed = true;
+    return preparation.then((intents) => intents?.slice(0, count) ?? requestDirectIntents('products', count, signal));
+  };
+}
+
+/** Upload image bytes from the browser straight to Cloudinary. Only opaque
+ * public IDs return to the API; it resolves canonical URLs after verifying
+ * the signed owner/purpose tags via Cloudinary's Admin API. */
+export async function uploadImagesDirect(
+  files: File[],
+  purpose: DirectImagePurpose,
+  onProgress?: (percent: number) => void,
+  externalSignal?: AbortSignal,
+  getPreparedIntents?: PreparedImageIntents,
+): Promise<string[]> {
+  if (!files.length) return [];
+  const totalBytes = validateImageBatch(files);
 
   const policy = getNetworkPolicy();
   if (policy.tier === 'offline') throw new Error('لا يمكن رفع الصور دون اتصال بالإنترنت.');
   if (externalSignal?.aborted) throw new Error('تم إلغاء رفع الصور.');
-  const { data } = await apiClient.post<ApiResponse<DirectIntentResponse>>('/media/direct/intents', {
-    purpose,
-    count: files.length,
-  }, { signal: externalSignal });
-  const intents = data.data?.intents;
-  if (!Array.isArray(intents) || intents.length !== files.length) {
-    throw new Error('لم يصدر الخادم تصاريح رفع كافية.');
-  }
+  const intents = await (getPreparedIntents?.(files.length) ?? requestDirectIntents(purpose, files.length, externalSignal));
   const controller = new AbortController();
   const abortFromCaller = () => controller.abort();
   if (externalSignal?.aborted) controller.abort();

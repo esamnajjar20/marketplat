@@ -52,18 +52,18 @@ export function SuggestionsPageClient({ mode = 'suggestions' }: { mode?: Suggest
   const recServices = mixedQ.data?.services ?? undefined;
 
   const recommendationSettled = mixedQ.isSuccess || mixedQ.isError;
+  const fetchFallbackInParallel = mode === 'for-you';
   const fallbackParams = {
     limit: PER_TYPE,
     sortBy: 'createdAt' as const,
     sortOrder: 'desc' as const,
     ...(city ? { city } : {}),
   };
-  // Fetch a public recent-list fallback only for a type that the completed
-  // recommendation response could not fill. Never issue all three fallback
-  // requests speculatively while recommendations are still in flight.
-  const fallbackAdsEnabled = ready && recommendationSettled && (recAds?.length ?? 0) < PER_TYPE;
-  const fallbackProductsEnabled = ready && recommendationSettled && (recProducts?.length ?? 0) < PER_TYPE;
-  const fallbackServicesEnabled = ready && recommendationSettled && (recServices?.length ?? 0) < PER_TYPE;
+  // On the dedicated feed, overlap the public recent lists with ranking.
+  // Other routes retain the demand-only fallback to avoid extra requests.
+  const fallbackAdsEnabled = ready && (fetchFallbackInParallel || recommendationSettled) && (recAds?.length ?? 0) < PER_TYPE;
+  const fallbackProductsEnabled = ready && (fetchFallbackInParallel || recommendationSettled) && (recProducts?.length ?? 0) < PER_TYPE;
+  const fallbackServicesEnabled = ready && (fetchFallbackInParallel || recommendationSettled) && (recServices?.length ?? 0) < PER_TYPE;
 
   const fallbackAds = useAds(fallbackParams, {
     enabled: fallbackAdsEnabled,

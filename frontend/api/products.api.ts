@@ -18,7 +18,7 @@ import type { ApiRequestConfig } from '@/api/client';
 import { unwrapPaginated } from '@/lib/apiPagination';
 import { OFFLINE_OP_ID_HEADER } from '@/lib/offlineOperationId';
 import type { ApiResponse } from '@/types/api.types';
-import { uploadImagesDirect } from './direct-upload';
+import { uploadImagesDirect, type PreparedImageIntents } from './direct-upload';
 import type {
   Product,
   ProductWithStore,
@@ -41,6 +41,10 @@ export const productsApi = {
       .get<ApiResponse<Product[]>>('/products/me', { ...config, params: params ? buildFilterParams({ ...params } as FilterPatch, { profile: 'myProducts' }) : undefined })
       .then((r) => unwrapPaginated<Product>(r)),
 
+  /** Authenticated detail, including private cost and server-side store permission checks. */
+  getOwnerDetail: (id: string, config?: ApiRequestConfig) =>
+    apiClient.get<ApiResponse<Product & { storeTypeId: string }>>(`/products/${encodeURIComponent(id)}/owner`, config),
+
   /** GET /products/:id — public detail. */
   getById: (id: string, config?: ApiRequestConfig) =>
     (config ? apiClient.get<ApiResponse<ProductWithFullStore>>(`/products/${id}`, config) : apiClient.get<ApiResponse<ProductWithFullStore>>(`/products/${id}`)),
@@ -56,9 +60,12 @@ export const productsApi = {
     payload: CreateProductPayload,
     onUploadProgress?: (percent: number) => void,
     operationId?: string,
+    getPreparedIntents?: PreparedImageIntents,
   ) => {
     const { images, ...fields } = payload;
-    const directImagePublicIds = await uploadImagesDirect(images, 'products', onUploadProgress);
+    const directImagePublicIds = await (getPreparedIntents
+      ? uploadImagesDirect(images, 'products', onUploadProgress, undefined, getPreparedIntents)
+      : uploadImagesDirect(images, 'products', onUploadProgress));
     const response = await apiClient.post<ApiResponse<Product>>('/products', {
       ...fields,
       directImagePublicIds,

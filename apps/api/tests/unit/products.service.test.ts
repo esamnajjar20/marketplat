@@ -375,10 +375,11 @@ describe('productsService', () => {
         status: 'ACTIVE',
         costPrice: '12.50',
       });
-      (requireStoreAccessForProducts as jest.Mock).mockResolvedValue({ id: 'store-1' });
+      (requireStoreAccessForProducts as jest.Mock).mockResolvedValue({ id: 'store-1', storeTypeId: 'type-1' });
 
       await expect(productsService.getMyProductById('user-1', 'product-1')).resolves.toMatchObject({
         costPrice: '12.50',
+        storeTypeId: 'type-1',
       });
     });
 

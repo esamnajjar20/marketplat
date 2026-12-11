@@ -37,7 +37,7 @@ vi.mock('@/components/navigation/IntentPrefetchLink', () => ({
   __esModule: true,
   default: ({ href, children }: any) => <a href={href}>{children}</a>,
 }));
-vi.mock('@/hooks/queries/useSales', () => ({ useSalesCostSettings: vi.fn() }));
+vi.mock('@/hooks/queries/useSales', () => ({ useSalesCostSettings: vi.fn(), useSalesDashboard: vi.fn(), useSalesChart: vi.fn(), useSalesCompare: vi.fn() }));
 vi.mock('@/components/shared/hub/TabsHub', async () => {
   const React = await vi.importActual<typeof import('react')>('react');
   const { useSearchParams } = await import('next/navigation');
@@ -83,7 +83,7 @@ vi.mock('@/components/sales/AddSaleDialog', () => ({
 
 import { SalesTabsHub } from '@/components/sales/SalesTabsHub';
 import { useSearchParams } from 'next/navigation';
-import { useSalesCostSettings } from '@/hooks/queries/useSales';
+import { useSalesCostSettings, useSalesDashboard, useSalesChart, useSalesCompare } from '@/hooks/queries/useSales';
 
 const searchParams = useSearchParams as ReturnType<typeof vi.fn>;
 const costSettings = useSalesCostSettings as ReturnType<typeof vi.fn>;
@@ -101,6 +101,23 @@ describe('SalesTabsHub', () => {
     expect(await screen.findByTestId('dashboard')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'التكلفة الحقيقية' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'التحليلات الذكية' })).toBeInTheDocument();
+  });
+
+  it('starts overview dashboard before lazy panels mount and leaves analytics disabled', () => {
+    render(<SalesTabsHub />);
+    expect(useSalesCostSettings).toHaveBeenCalledWith(true);
+    expect(useSalesDashboard).toHaveBeenCalledWith(true);
+    expect(useSalesChart).toHaveBeenCalledWith('day', undefined, false);
+    expect(useSalesCompare).toHaveBeenCalledWith('month', false);
+  });
+
+  it('starts the three analytics reads without loading cost settings first', () => {
+    searchParams.mockReturnValue(new URLSearchParams('tab=analytics'));
+    render(<SalesTabsHub />);
+    expect(useSalesCostSettings).toHaveBeenCalledWith(false);
+    expect(useSalesDashboard).toHaveBeenCalledWith(true);
+    expect(useSalesChart).toHaveBeenCalledWith('day', undefined, true);
+    expect(useSalesCompare).toHaveBeenCalledWith('month', true);
   });
 
   it('switches tabs and lazily mounts the matching body', async () => {

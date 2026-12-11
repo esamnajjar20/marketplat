@@ -421,7 +421,7 @@ export const productsService = {
   },
 
   /** Owner/manager read of one product including private fields (costPrice). */
-  getMyProductById: async (userId: string, id: string): Promise<Product> => {
+  getMyProductById: async (userId: string, id: string): Promise<Product & { storeTypeId: string }> => {
     const product = await productsRepository.findById(id);
     if (!product || product.status === 'DELETED') {
       throw new NotFoundError('Product not found', 'PRODUCT_NOT_FOUND');
@@ -430,7 +430,7 @@ export const productsService = {
     if (product.storeId !== store.id) {
       throw new ForbiddenError('You do not own this product.', 'NOT_YOUR_PRODUCT');
     }
-    return product;
+    return { ...product, storeTypeId: store.storeTypeId };
   },
 
   getProducts: async (

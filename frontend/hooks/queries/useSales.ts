@@ -37,17 +37,19 @@ export function useSales(params?: SalesListQueryParams) {
 
 
 
-export function useSalesChart(period: 'day' | 'week' | 'month' = 'day', range?: { from?: string; to?: string }) {
+export function useSalesChart(period: 'day' | 'week' | 'month' = 'day', range?: { from?: string; to?: string }, enabled = true) {
   return useQuery({
     queryKey: queryKeys.sales.chart(period, range),
+    enabled,
     queryFn: ({ signal }) => salesApi.chart({ period, ...range }, { signal }).then((r) => r.data.data ?? []),
     staleTime: CACHE_TTL.salesData,
   });
 }
 
-export function useSalesCompare(period: 'week'|'month'|'year' = 'month') {
+export function useSalesCompare(period: 'week'|'month'|'year' = 'month', enabled = true) {
   return useQuery({
     queryKey: queryKeys.sales.compare(period),
+    enabled,
     queryFn: ({ signal }) => salesApi.compare(period, { signal }).then((r) => r.data.data),
     staleTime: CACHE_TTL.salesData,
   });
@@ -88,9 +90,10 @@ export function useSalesCostProducts(enabled = true, search = '') {
 
 
 
-export function useSalesDashboard() {
+export function useSalesDashboard(enabled = true) {
   return useQuery({
     queryKey: queryKeys.sales.dashboard(),
+    enabled,
     queryFn: ({ signal }) => salesApi.dashboard({ signal, skipServerErrorRetry: true }).then(r => r.data.data),
     // A 500 is a deterministic application failure, not a cold-start signal.
     // Avoid retrying this expensive aggregate automatically; the dashboard

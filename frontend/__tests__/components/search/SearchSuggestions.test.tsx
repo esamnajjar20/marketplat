@@ -3,7 +3,7 @@
  *
  * Covers components/search/SearchSuggestions.tsx:
  *   - renders nothing below the 2-char minimum, regardless of hook state.
- *   - debounces the raw `query` prop by 300ms before it reaches
+ *   - debounces the raw `query` prop by 250ms before it reaches
  *     useSearchSuggestions (the hook itself is mocked here, so this
  *     verifies SearchSuggestions' own local useDebouncedValue wiring).
  *   - loading / empty / populated states.
@@ -39,13 +39,13 @@ describe('SearchSuggestions', () => {
     expect(container).toBeEmptyDOMElement();
   });
 
-  it('debounces the query passed to useSearchSuggestions by 500ms', () => {
+  it('debounces the query passed to useSearchSuggestions by 250ms', () => {
     mockHook([], false);
     const { rerender } = render(<SearchSuggestions query="لا" onSelect={vi.fn()} />);
 
     // Immediately after mount, the hook should still have been called
     // with the initial value (debounced value starts equal to query).
-    expect(useSearchSuggestions).toHaveBeenLastCalledWith('لا');
+    expect(useSearchSuggestions).toHaveBeenLastCalledWith('لا', true);
 
     // act() flushes the resulting effect synchronously (registering the
     // new setTimeout and cleaning up the old one) before we assert or
@@ -56,15 +56,15 @@ describe('SearchSuggestions', () => {
     });
     // While the raw input differs from the debounced value, disable the
     // previous prefix immediately instead of querying a stale suggestion.
-    expect(useSearchSuggestions).toHaveBeenLastCalledWith('');
-    expect(useSearchSuggestions).not.toHaveBeenCalledWith('لاب');
+    expect(useSearchSuggestions).toHaveBeenLastCalledWith('لاب', false);
+    expect(useSearchSuggestions).not.toHaveBeenCalledWith('لاب', true);
 
     // Once the debounce window elapses, the internal state update
     // re-renders the component with the new debounced value.
     act(() => {
-      vi.advanceTimersByTime(500);
+      vi.advanceTimersByTime(250);
     });
-    expect(useSearchSuggestions).toHaveBeenLastCalledWith('لاب');
+    expect(useSearchSuggestions).toHaveBeenLastCalledWith('لاب', true);
   });
 
   it('shows a loading indicator while fetching with no suggestions yet', () => {

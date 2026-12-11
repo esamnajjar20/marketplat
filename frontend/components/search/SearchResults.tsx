@@ -6,10 +6,10 @@ import { LIST_CARD_GRID_CLASS } from '@/components/shared/list/ListPageShell';
 import { BrowseCityHint } from '@/components/shared/BrowseCityHint';
 import { OfflineQueryFallback } from '@/components/shared/feedback/OfflineQueryFallback';
 import { ListDataStatus } from '@/components/shared/feedback/ListDataStatus';
-import { useInfiniteQuery, keepPreviousData } from '@tanstack/react-query';
+import { useInfiniteQuery } from '@tanstack/react-query';
 
 import IntentPrefetchLink from '@/components/navigation/IntentPrefetchLink';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useUnifiedFilters } from '@/hooks/useUnifiedFilters';
 import { Search } from 'lucide-react';
 import { UnifiedResultCard } from '@/components/search/UnifiedResultCard';
@@ -44,7 +44,7 @@ import { arabicCount, AR_RESULT } from '@/lib/arabicPlural';
  * SearchTabs/city filter/sort control all just push a new URL rather
  * than lifting shared state up through props.
  */
-export function SearchResults({ pageSize = 10 }: { pageSize?: number }) {
+export function SearchResults({ pageSize = 10, resubmitCount = 0 }: { pageSize?: number; resubmitCount?: number }) {
   const filters = useUnifiedFilters({ basePath: ROUTES.search, profile: 'globalSearch', mode: 'push' });
   const sp = filters.params;
   const isOnline = useOnlineStatus();
@@ -135,7 +135,7 @@ export function SearchResults({ pageSize = 10 }: { pageSize?: number }) {
       };
       try {
         const r = await searchApi.search(params, { signal });
-        return r.data.data;
+        return { ...r.data.data, fromOfflineIndex: false };
       } catch (err) {
         throwIfQueryCancelled(err, signal);
         if (pageParam === 1) {
@@ -143,18 +143,20 @@ export function SearchResults({ pageSize = 10 }: { pageSize?: number }) {
           const offline = await import('@/lib/offlineSearchIndex')
             .then((m) => m.searchOffline(params))
             .catch(() => null);
-          if (offline?.hasBundle) return { items: offline.items, meta: offline.meta };
+          if (offline?.hasBundle) return { items: offline.items, meta: offline.meta, fromOfflineIndex: true };
         }
         throw err;
       }
     },
     getNextPageParam: (lastPage) => lastPage?.meta?.hasNextPage ? (lastPage.meta.page ?? 1) + 1 : undefined,
-    // Keep the previous result grid visible while a new filter/search key
-    // loads. This avoids replacing useful content with a full-page skeleton
-    // on every filter change; pagination stays paused until the new key wins.
-    placeholderData: keepPreviousData,
   });
   const { data, isLoading: searchLoading, isFetching, isError, isPlaceholderData, refetch, fetchNextPage, hasNextPage, isFetchingNextPage, isFetchNextPageError } = infiniteQuery;
+  const lastResubmit = useRef(resubmitCount);
+  useEffect(() => {
+    if (lastResubmit.current === resubmitCount) return;
+    lastResubmit.current = resubmitCount;
+    void refetch({ cancelRefetch: false });
+  }, [refetch, resubmitCount]);
   const isLoading = searchLoading || (Boolean(lat !== undefined && lng !== undefined) && !progressive.resolved);
 
 
@@ -162,6 +164,7 @@ export function SearchResults({ pageSize = 10 }: { pageSize?: number }) {
 
   const [viewMode, setViewMode] = useState<SearchViewMode>('list');
 
+  const fromOfflineIndex = data?.pages[0]?.fromOfflineIndex === true;
   const total = data?.pages[0]?.meta?.total ?? items.length;
   // Gap #7 (product analytics): fires once per resolved query — depends
   // on the actual query params (not `data`) so it doesn't re-fire on
@@ -311,7 +314,7 @@ export function SearchResults({ pageSize = 10 }: { pageSize?: number }) {
           so there is no matcher a stores-typed SavedSearch can fire against. */}
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-card)] border border-border/60 bg-card/70 px-3 py-2.5 sm:px-4">
         <p className="text-sm-tight font-extrabold text-foreground" role="status" aria-live="polite" aria-atomic="true">
-          <span>{total > 0 ? arabicCount(total, AR_RESULT) : 'لا توجد نتائج'}</span>
+          <span>{total > 0 ? arabicCount(total, AR_RESULT) : fromOfflineIndex ? 'لا توجد نتائج محلية' : 'لا توجد نتائج'}</span>
           {q && (
             <span className="mt-0.5 block text-xs font-normal text-muted-foreground">
               بحثاً عن «{q}»
@@ -326,12 +329,15 @@ export function SearchResults({ pageSize = 10 }: { pageSize?: number }) {
         </div>
       </div>
 
+      {fromOfflineIndex && (
+        <p role="status" className="text-sm text-muted-foreground">نتائج من البيانات المحفوظة على هذا الجهاز فقط.</p>
+      )}
       {items.length === 0 ? (
         <>
         {/* Empty state + category escape hatches */}
         <EmptyState
           icon={<Search className="h-10 w-10" />}
-          title={q ? `لم نجد نتائج لـ «${q}»` : 'لا توجد نتائج'}
+          title={fromOfflineIndex ? 'لا توجد نتائج في البيانات المحفوظة' : q ? `لم نجد نتائج لـ «${q}»` : 'لا توجد نتائج'}
           description={
             q
               ? 'جرّب كلمة أقصر، أو امسح الفلاتر، أو اختر تصنيفاً من الاقتراحات بالأسفل.'
