@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { ShieldCheck, Terminal, ToggleLeft, ToggleRight } from 'lucide-react';
+import { ShieldCheck, Terminal, ToggleLeft, ToggleRight, ChevronDown } from 'lucide-react';
 import { adminApi } from '@/api/admin.api';
 import { loadAdminDeveloperToolsSetting, publishAdminDeveloperToolsSetting } from '@/lib/adminDeveloperToolsSetting';
 import { useAuthStore, selectUser } from '@/store/auth.store';
@@ -53,14 +53,25 @@ export function AdminDeveloperToolsControl() {
     }
   }
 
+  // VISUAL-BATCH4-02: collapsed by default — the block used to sit at the
+  // top of the dashboard and push the work queue below the fold on mobile.
   return (
-    <section className="rounded-xl border border-warning/30 bg-card p-4 shadow-sm" aria-labelledby="admin-devtools-heading">
+    <details className="group rounded-xl border border-warning/30 bg-card shadow-sm" aria-labelledby="admin-devtools-heading">
+      <summary className="flex min-h-11 cursor-pointer list-none items-center gap-3 p-4 [&::-webkit-details-marker]:hidden">
+        <span className="rounded-lg bg-warning/10 p-2 text-warning-strong"><Terminal className="h-5 w-5" /></span>
+        <span className="min-w-0 flex-1">
+          <span id="admin-devtools-heading" className="block font-semibold">أدوات المطوّر على مستوى الموقع</span>
+          <span className="mt-0.5 block text-xs text-muted-foreground">
+            {loaded ? (enabled ? 'مفعّلة حالياً — اضغط للإدارة' : 'معلّقة حالياً — اضغط للإدارة') : 'جارٍ التحميل…'}
+          </span>
+        </span>
+        <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180" aria-hidden />
+      </summary>
+      <section className="border-t border-warning/20 p-4">
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div className="flex min-w-0 items-start gap-3">
-          <div className="rounded-lg bg-warning/10 p-2 text-warning-strong"><Terminal className="h-5 w-5" /></div>
           <div className="min-w-0">
-            <h2 id="admin-devtools-heading" className="font-semibold">أدوات المطوّر على مستوى الموقع</h2>
-            <p className="mt-1 text-sm text-muted-foreground">كونسول، طلبات الشبكة، فحص DOM، التخزين، الأداء، وأخطاء JavaScript. تظهر فقط لحسابات ADMIN وSUPER_ADMIN.</p>
+            <p className="text-sm text-muted-foreground">كونسول، طلبات الشبكة، فحص DOM، التخزين، الأداء، وأخطاء JavaScript. تظهر فقط لحسابات ADMIN وSUPER_ADMIN.</p>
             <p className="mt-2 flex items-center gap-1.5 text-xs text-muted-foreground"><ShieldCheck className="h-3.5 w-3.5 shrink-0" /> تنفيذ السكربتات الحرة متاح في بيئة التطوير فقط؛ الإنتاج لا يضعف CSP.</p>
             {updatedAt && <p className="mt-1 text-2xs-tight text-muted-foreground">آخر تعديل: {formatTimestamp(updatedAt)}</p>}
           </div>
@@ -71,6 +82,7 @@ export function AdminDeveloperToolsControl() {
         </button>
       </div>
       <p className="mt-3 text-xs leading-5 text-muted-foreground">التفعيل عام ومحفوظ في قاعدة البيانات. عند التعليق يختفي الزر العائم من صفحات الموقع لدى جميع الإداريين بعد تحديث حالة الإعداد. لا يتم تسجيل أجسام الطلبات أو ترويساتها، وتُخفى مفاتيح التخزين الحساسة.</p>
-    </section>
+      </section>
+    </details>
   );
 }

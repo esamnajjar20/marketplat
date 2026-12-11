@@ -64,7 +64,10 @@ interface Slide {
   href: string;
   title: string;
   subtitle: string;
-  imageUrl: string;
+  imageUrl: string | null;
+  /** VISUAL-BATCH4-06: stores without a cover get a branded gradient +
+      initial instead of the generic image placeholder. */
+  fallbackInitial?: string;
 }
 
 const BADGE: Record<SlideType, { emoji: string; label: string; className: string }> = {
@@ -113,9 +116,11 @@ export function FeaturedCarousel() {
     href: ROUTES.storeDetail(store.id),
     title: store.name,
     subtitle: store.city,
+    // VISUAL-BATCH4-06: no cover → branded fallback, not PLACEHOLDER_SVG.
     imageUrl: store.coverImageUrl
       ? getListThumbnailUrl(store.coverImageUrl, 960, 540)
-      : PLACEHOLDER_SVG,
+      : null,
+    fallbackInitial: (store.name?.trim()?.[0] || 'م').toUpperCase(),
   }));
   // Products come from the featured carousel payload (promoted products),
   // not from the recent-products section.
@@ -304,6 +309,7 @@ export function FeaturedCarousel() {
             aria-roledescription="slide"
             aria-label={`${i + 1} من ${slides.length}: ${slide.title}`}
           >
+            {slide.imageUrl ? (
             <SafeImage
               src={slide.imageUrl}
               alt={slide.title}
@@ -312,6 +318,16 @@ export function FeaturedCarousel() {
               className="object-cover transition-transform duration-500 group-hover:scale-[1.03]"
               priority={i === 0}
             />
+            ) : (
+              <div
+                aria-hidden
+                className="absolute inset-0 flex items-center justify-center bg-gradient-to-br from-primary via-primary to-primary/80"
+              >
+                <span className="text-6xl font-extrabold text-white/25">
+                  {slide.fallbackInitial ?? slide.title.trim()[0] ?? 'م'}
+                </span>
+              </div>
+            )}
             <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/25 to-black/5" />
             <div className="absolute inset-0 bg-gradient-to-r from-black/20 via-transparent to-transparent" />
             <span

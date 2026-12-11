@@ -94,7 +94,10 @@ export function AdminPlatformTrends() {
         ))}
       </div>
 
-      {series.length === 0 ? (
+      {/* VISUAL-BATCH4-01: a series of all-zero days rendered 2%-high bars
+          in a h-36 box — the chart area looked blank with no explanation.
+          Treat "no activity in range" as the empty state. */}
+      {series.length === 0 || total === 0 ? (
         <p className="flex h-36 items-center justify-center rounded-lg bg-muted/40 text-sm text-muted-foreground">
           لا توجد بيانات لهذه الفترة بعد
         </p>
@@ -128,7 +131,7 @@ export function AdminPlatformTrends() {
         })}
       </div>
       )}
-      {series.length > 0 && (
+      {series.length > 0 && total > 0 && (
       <div className="flex justify-between text-2xs text-muted-foreground" aria-hidden="true">
         <span dir="ltr">{series[0]?.date}</span>
         <span dir="ltr">{series[series.length - 1]?.date}</span>

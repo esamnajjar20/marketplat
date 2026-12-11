@@ -76,7 +76,9 @@ export function UnifiedProfileSettings() {
         {active === 'personal' && (
           <div className="mx-auto max-w-lg space-y-3 md:max-w-xl">
             <ProfileSettingsForm />
-            <section className="flex items-center justify-between gap-3 rounded-2xl border border-border/70 bg-card p-4 shadow-xs">
+            {/* VISUAL-BATCH4-05: copy stacked above the full-width switch —
+                the side-by-side row squeezed both on mobile. */}
+            <section className="space-y-3 rounded-2xl border border-border/70 bg-card p-4 shadow-xs">
               <div className="min-w-0">
                 <h2 className="text-sm font-bold">تفضيلات الجهاز</h2>
                 <p className="mt-0.5 text-xs text-muted-foreground">توفير البيانات على الشبكات الضعيفة.</p>

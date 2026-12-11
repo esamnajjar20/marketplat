@@ -80,29 +80,31 @@ export function AdminOpsQueue() {
         )}
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      {/* VISUAL-BATCH4-03: compact rows instead of tall stacked cards —
+          icon + count + label + action on one line, two columns on sm+. */}
+      <div className="grid gap-2 sm:grid-cols-2">
         {ITEMS.map(({ key, label, hint, href, icon: Icon }) => {
           const count = data[key] ?? 0;
           return (
             <div
               key={key}
-              className="flex flex-col rounded-card border border-[var(--color-border)] bg-[var(--color-page)] p-3 shadow-[0_1px_3px_rgba(42,36,29,0.05)]"
+              className="flex items-center gap-2.5 rounded-card border border-[var(--color-border)] bg-[var(--color-page)] px-3 py-2 shadow-[0_1px_3px_rgba(42,36,29,0.05)]"
             >
-              <div className="flex items-center gap-2.5">
-                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-card text-primary">
-                  <Icon className="h-4 w-4" strokeWidth={1.8} />
-                </span>
-                <span className="text-[22px] font-extrabold tabular-nums leading-none">
-                  {formatNumber(count)}
-                </span>
-              </div>
-              <p className="mt-2 text-sm-tight font-bold">{label}</p>
-              <p className="mt-0.5 text-xs text-[var(--color-text-muted)]">{hint}</p>
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-card text-primary">
+                <Icon className="h-4 w-4" strokeWidth={1.8} />
+              </span>
+              <span className="text-[20px] font-extrabold tabular-nums leading-none">
+                {formatNumber(count)}
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-sm-tight font-bold">{label}</span>
+                <span className="block truncate text-2xs-tight text-[var(--color-text-muted)]">{hint}</span>
+              </span>
               <IntentPrefetchLink
                 clientQueryNavigation
                 href={href}
                 className={cn(
-                  'mt-2 inline-flex h-11 w-fit sm:h-[30px] items-center justify-center rounded-lg border border-[var(--color-primary-border)] bg-card px-2.5 text-xs font-bold text-[var(--color-primary-strong)]',
+                  'inline-flex h-9 w-fit shrink-0 items-center justify-center rounded-lg border border-[var(--color-primary-border)] bg-card px-3 text-xs font-bold text-[var(--color-primary-strong)]',
                   'hover:bg-primary-soft transition-colors',
                 )} prefetch={false}
               >
