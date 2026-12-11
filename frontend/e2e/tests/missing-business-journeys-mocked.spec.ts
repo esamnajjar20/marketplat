@@ -61,15 +61,27 @@ test.describe('real low-coverage business journeys (live frontend + backend + te
     await login(page, buyer);
     await page.goto(`/profile/${sellerId}`, { waitUntil: 'domcontentloaded' });
     await expect(page.getByRole('heading', { name: 'E2E Seller' })).toBeVisible({ timeout: 15_000 });
+    // The follow action stays in its "جارٍ تحميل الحالة…" loading state until
+    // the profile interaction-state query resolves after page load. A bare
+    // count() here races that window (a 0 count skips the click silently), so
+    // wait for the button to reach a settled state before deciding to click.
     const follow = page.getByRole('button', { name: 'متابعة', exact: true });
+    const unfollow = page.getByRole('button', { name: 'إلغاء المتابعة', exact: true });
+    await expect(follow.or(unfollow).first()).toBeVisible({ timeout: 15_000 });
     if (await follow.count()) await follow.click();
     await expect(async () => {
-      if (await page.getByRole('button', { name: 'إلغاء المتابعة', exact: true }).count() === 0) {
-        await page.reload({ waitUntil: 'domcontentloaded' });
+      if ((await unfollow.count()) === 0) {
         const again = page.getByRole('button', { name: 'متابعة', exact: true });
-        if (await again.count()) await again.click();
+        if (await again.count()) {
+          await again.click();
+        } else {
+          // Button still in its loading state: reload and wait for a settled
+          // state instead of clicking blind.
+          await page.reload({ waitUntil: 'domcontentloaded' });
+          await expect(again.or(unfollow).first()).toBeVisible({ timeout: 15_000 });
+        }
       }
-      await expect(page.getByRole('button', { name: 'إلغاء المتابعة', exact: true })).toBeVisible({ timeout: 8_000 });
+      await expect(unfollow).toBeVisible({ timeout: 8_000 });
     }).toPass({ timeout: 60_000 });
     await page.goto('/following', { waitUntil: 'domcontentloaded' });
     await expect(page.getByText('E2E Seller')).toBeVisible({ timeout: 15_000 });
