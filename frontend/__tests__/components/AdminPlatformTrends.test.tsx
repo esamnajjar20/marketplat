@@ -75,6 +75,13 @@ describe('AdminPlatformTrends', () => {
     expect(chart).toHaveAccessibleName(/الإجمالي/);
   });
 
+  it('VISUAL-BATCH6-01: bar wrappers carry h-full so percentage bar heights resolve (blank-chart regression)', () => {
+    const { container } = render(<AdminPlatformTrends />);
+    const bars = container.querySelectorAll('[role="img"] > div');
+    expect(bars.length).toBeGreaterThan(0);
+    bars.forEach((wrapper) => expect(wrapper.className).toContain('h-full'));
+  });
+
   it('shows an explicit empty message instead of a blank chart when the series is empty', () => {
     vi.mocked(useAdminPlatformTrends).mockReturnValue({
       data: { series: [] },

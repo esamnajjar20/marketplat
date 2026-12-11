@@ -147,6 +147,13 @@ describe('ProtectedSidebar', () => {
     expect(screen.getByRole('button', { name: /الإعدادات/ })).toBeDefined();
   });
 
+  it('VISUAL-BATCH6-07: القصص is a direct visible link, not buried in the نشاطي disclosure', () => {
+    mockUsePathname.mockReturnValue('/dashboard');
+    renderWithClient(<ProtectedSidebar />);
+    const link = screen.getByRole('link', { name: 'القصص' });
+    expect(link).toHaveAttribute('href', '/stories');
+  });
+
   it('renders a nav landmark with aria-label', () => {
     mockUsePathname.mockReturnValue('/dashboard');
     renderWithClient(<ProtectedSidebar />);

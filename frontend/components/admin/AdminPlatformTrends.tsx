@@ -113,7 +113,12 @@ export function AdminPlatformTrends() {
           return (
             <div
               key={point.date}
-              className="group relative flex flex-1 flex-col items-center justify-end"
+              // VISUAL-BATCH6-01: without h-full this wrapper's height came
+              // from its content, and the bar's `height: X%` resolved
+              // against an auto-height parent — which computes to 0. The
+              // plot rendered completely blank for periods WITH data
+              // (the batch-4 empty state only covered all-zero periods).
+              className="group relative flex h-full flex-1 flex-col items-center justify-end"
               title={`${point.date}: ${v}`}
             >
               <div

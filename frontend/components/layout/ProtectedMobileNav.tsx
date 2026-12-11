@@ -56,7 +56,7 @@ import { createPortal } from 'react-dom';
 import IntentPrefetchLink from '@/components/navigation/IntentPrefetchLink';
 import { usePathname } from 'next/navigation';
 import { WithSearch } from '@/components/layout/WithSearch';
-import { ChevronDown, ChevronLeft, User, ExternalLink, Store } from 'lucide-react';
+import { ChevronDown, ChevronLeft, User, ExternalLink, Store, GalleryVerticalEnd } from 'lucide-react';
 import { useUIStore, selectIsMobileNavOpen } from '@/store/ui.store';
 import { useLogout } from '@/hooks/mutations/useAuthMutations';
 import { useAuthStore, selectIsAdminTier, selectUser } from '@/store/auth.store';
@@ -533,6 +533,26 @@ export function ProtectedMobileNav({ hideTrigger = false }: { hideTrigger?: bool
               )}
             </WithSearch>
           </Suspense>
+
+          {/* VISUAL-BATCH6-07: direct stories entry — it used to sit only
+              inside the collapsed نشاطي disclosure, effectively hidden. */}
+          <li>
+            <IntentPrefetchLink
+              href={ROUTES.stories}
+              prefetch={false}
+              onClick={close}
+              aria-current={pathname.startsWith(ROUTES.stories) ? 'page' : undefined}
+              className={cn(
+                'flex h-11 items-center gap-2 rounded-[10px] px-3 text-card-title font-semibold transition-colors',
+                pathname.startsWith(ROUTES.stories)
+                  ? 'bg-primary/10 font-extrabold text-primary'
+                  : 'text-foreground hover:bg-muted/60',
+              )}
+            >
+              <GalleryVerticalEnd className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
+              القصص
+            </IntentPrefetchLink>
+          </li>
 
           {isAdminTier && (
             <li>

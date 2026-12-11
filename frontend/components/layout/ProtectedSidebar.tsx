@@ -78,6 +78,7 @@ import {
   ExternalLink,
   Store,
   ShoppingBag,
+  GalleryVerticalEnd,
 } from 'lucide-react';
 import { cn }         from '@/lib/utils';
 import { ROUTES }     from '@/lib/constants';
@@ -285,6 +286,10 @@ export function ProtectedSidebar() {
 
         <div className="mt-2 flex flex-col gap-0.5">
             <p className="px-3 pt-1 text-2xs-tight font-bold text-muted-foreground">النشاط والإعدادات</p>
+            {/* VISUAL-BATCH6-07: an always-visible direct entry — القصص sat
+                inside the collapsed نشاطي disclosure before, so the account
+                sidebar never actually showed it. */}
+            <NavLink label="القصص" href={ROUTES.stories} icon={GalleryVerticalEnd} isActive={current(ROUTES.stories)} onNavigate={() => navigate(ROUTES.stories)} />
             {!activityVisible && (
               <Suspense fallback={<DisclosureGroup group={ACTIVITY_GROUP} pathname={pathname} />}>
                 <WithSearch>{(search) => <DisclosureGroup group={ACTIVITY_GROUP} pathname={pathname} search={search} onNavigate={navigate} />}</WithSearch>

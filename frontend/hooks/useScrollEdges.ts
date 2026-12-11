@@ -32,8 +32,18 @@ export function useScrollEdges<T extends HTMLElement = HTMLDivElement>() {
     if (typeof ResizeObserver === 'undefined') {
       return () => list.removeEventListener('scroll', update);
     }
+    // VISUAL-BATCH6-02/05: the first update() can run BEFORE the strip
+    // reaches its final scrollWidth (webfont swap, async children), and a
+    // ResizeObserver on the list alone never refires for that — the list's
+    // own box doesn't change when its CONTENT overflows more. The fades
+    // then stayed off on genuinely-overflowing strips (/favorites,
+    // /settings). Watch the children too (their growth is what raises
+    // scrollWidth) and re-check once fonts settle.
     const observer = new ResizeObserver(update);
     observer.observe(list);
+    for (const child of Array.from(list.children)) observer.observe(child);
+    const fonts = typeof document !== 'undefined' ? document.fonts : undefined;
+    fonts?.ready?.then(update).catch(() => undefined);
     return () => {
       list.removeEventListener('scroll', update);
       observer.disconnect();
