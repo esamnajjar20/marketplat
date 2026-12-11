@@ -58,6 +58,10 @@ export function FavoritesTabs() {
         fill
         sticky
         idPrefix="favorites-type"
+        // VISUAL-BATCH2-03: tighter mobile padding so all four category tabs
+        // get closer to fitting a 334px scroller (was ~451px); the TabsBar
+        // edge fades now mark the remaining overflow.
+        itemClassName="px-2 sm:px-3.5 md:px-5"
       />
 
       <div id={`favorites-panel-${type}`} role="tabpanel" tabIndex={-1} aria-label={TABS.find((tab) => tab.value === type)?.label}>

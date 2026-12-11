@@ -79,14 +79,20 @@ function SavedSearchRow({ search }: { search: SavedSearch }) {
   const deleteSavedSearch = useDeleteSavedSearch();
   const [confirmOpen, setConfirmOpen] = useState(false);
   const type = search.filters.type ?? 'ads';
-  const chips = filterChips(search.filters);
+  // VISUAL-BATCH2-05: the query chip duplicated the card title word-for-word
+  // when the label was the query text. Drop that chip; the remaining filter
+  // chips (city, condition, price) are what tell same-title entries apart.
+  const chips = filterChips(search.filters).filter((chip) => chip !== search.label);
+  // Delete buttons need unique accessible names even when two searches share
+  // a title — append the distinguishing filters.
+  const deleteLabel = `حذف البحث المحفوظ ${search.label}${chips.length > 0 ? ` (${chips.join('، ')})` : ''}`;
 
   return (
     <article className="rounded-card border border-border bg-card p-3.5 shadow-xs">
       <div className="flex items-start gap-2">
         <button
           type="button"
-          aria-label={`حذف البحث المحفوظ ${search.label}`}
+          aria-label={deleteLabel}
           disabled={deleteSavedSearch.isPending}
           onClick={() => setConfirmOpen(true)}
           className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[10px] border border-border bg-card text-muted-foreground hover:bg-destructive-soft hover:text-destructive disabled:opacity-50"

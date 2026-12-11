@@ -49,7 +49,10 @@ function ListChipsBar({ onOpenLists }: { onOpenLists: () => void }) {
   }
 
   return (
-    <div className="space-y-2">
+    // VISUAL-BATCH2-03: mobile-only. On lg the FavoriteListsSidebar renders
+    // alongside, and both bars exposed a 'جديدة' create control — two entry
+    // points for the same action. The sidebar owns creation on desktop.
+    <div className="space-y-2 lg:hidden">
       <div className="flex gap-2 overflow-x-auto overscroll-x-contain pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         <button
           type="button"
