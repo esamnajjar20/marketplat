@@ -20,6 +20,7 @@ function isServerError(statusCode: number | undefined): boolean {
 }
 
 export type ErrorPresentationKind =
+  | 'backend-busy'
   | 'network'
   | 'unauthorized'
   | 'forbidden'
@@ -33,6 +34,7 @@ export type ErrorPresentationKind =
 
 export function classifyError(error: Partial<ParsedError> | null | undefined): ErrorPresentationKind {
   const status = error?.statusCode;
+  if (error?.code === 'BACKEND_BUSY') return 'backend-busy';
   if (isNetworkError(error)) return 'network';
   if (status === 401) return 'unauthorized';
   if (status === 403) return 'forbidden';

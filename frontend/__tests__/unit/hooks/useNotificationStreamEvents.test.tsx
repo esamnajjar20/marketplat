@@ -6,7 +6,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { renderHook, act, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
-import { useNotificationStream, isNotificationStreamConnected, updateMessageReactionInCaches } from '@/hooks/useNotificationStream';
+import { useNotificationStream, isNotificationStreamConnected, updateMessageReactionInCaches, __resetNotificationStreamForTests } from '@/hooks/useNotificationStream';
 import { useAuthStore } from '@/store/auth.store';
 import { queryKeys } from '@/lib/queryKeys';
 
@@ -45,12 +45,16 @@ beforeEach(() => {
   vi.clearAllMocks();
   controllers = [];
   sessionStorage.clear();
+  // RESILIENCE-SSE-01: the stream is a leased module-level session now, so it
+  // must be reset between tests or one test's live session (and its linger
+  // window) would leak into the next test's QueryClient.
+  __resetNotificationStreamForTests();
   qc = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
   useAuthStore.setState({ isAuthenticated: true, accessToken: 'tok', user: { id: 'me', role: 'USER' } } as never);
   fetchMock.mockImplementation(() => Promise.resolve(sse()));
   vi.stubGlobal('fetch', fetchMock);
 });
-afterEach(() => { vi.useRealTimers(); });
+afterEach(() => { __resetNotificationStreamForTests(); vi.useRealTimers(); });
 
 const connect = async (onEvent?: (e: unknown) => void) => {
   const hook = renderHook(() => useNotificationStream({ onEvent }), { wrapper });
@@ -76,10 +80,57 @@ describe('useNotificationStream connection', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it('disconnects on unmount', async () => {
+  it('lingers briefly on unmount, then disconnects', async () => {
+    // RESILIENCE-SSE-01: the connection survives a short linger window so a
+    // navigation remount can adopt it; after the window it really closes.
     const hook = await connect();
+    vi.useFakeTimers({ toFake: ['setTimeout'] });
     hook.unmount();
+    expect(isNotificationStreamConnected()).toBe(true);
+    await act(async () => { await vi.advanceTimersByTimeAsync(8_500); });
     expect(isNotificationStreamConnected()).toBe(false);
+  });
+
+  it('adopts the live connection on a fast remount instead of reconnecting', async () => {
+    // RESILIENCE-SSE-01: this was the audit's duplicate-stream bug — a
+    // remount used to open a second /notifications/stream connection.
+    const first = await connect();
+    first.unmount();
+    const second = renderHook(() => useNotificationStream(), { wrapper });
+    await waitFor(() => expect(second.result.current.connected).toBe(true));
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    second.unmount();
+  });
+
+  it('runs a single shared connection for two concurrent consumers', async () => {
+    const events: unknown[] = [];
+    const first = renderHook(() => useNotificationStream({ onEvent: (e) => events.push(e) }), { wrapper });
+    const second = renderHook(() => useNotificationStream(), { wrapper });
+    await waitFor(() => expect(first.result.current.connected).toBe(true));
+    expect(second.result.current.connected).toBe(true);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    await push(frame({ type: 'notification', action: 'created', notificationType: 'X' }, { event: 'notification' }));
+    expect(events).toHaveLength(1);
+    first.unmount();
+    // One consumer left: the shared connection stays up.
+    expect(isNotificationStreamConnected()).toBe(true);
+    second.unmount();
+  });
+
+  it('does not overlap a pending handshake on resume and aborts it on logout', async () => {
+    vi.useFakeTimers();
+    fetchMock.mockImplementationOnce(() => new Promise(() => undefined));
+    const hook = renderHook(() => useNotificationStream(), { wrapper });
+    const signal = fetchMock.mock.calls[0][1].signal as AbortSignal;
+    await act(async () => {
+      net.listener?.({ type: 'resume' });
+      net.listener?.({ type: 'online' });
+      await vi.advanceTimersByTimeAsync(1);
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    act(() => useAuthStore.setState({ isAuthenticated: false, accessToken: null, user: null }));
+    expect(signal.aborted).toBe(true);
+    expect(hook.result.current.connected).toBe(false);
   });
 
   it('sends Last-Event-ID from session storage on first connect', async () => {

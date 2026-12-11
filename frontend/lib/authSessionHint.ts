@@ -13,14 +13,26 @@
  * JS-readable `app_session_hint` cookie (see SESSION_HINT_MIRROR_COOKIE), and that
  * mirror is what the client checks. The mirror is written on the document response
  * itself, so it is already present in document.cookie when client JS first runs.
+ * The backend sets its httpOnly `app_has_session` with the SAME maxAge as the
+ * refresh-token cookie and clears both together, so "no hint anywhere" really
+ * does mean "no session exists server-side".
+ *
+ * RESILIENCE-ANON-REFRESH-01: a persisted user in the auth store no longer
+ * blocks the skip. The persisted user is localStorage state and says nothing
+ * about whether the server-side session still exists — the hint cookies above
+ * are the only truthful signal, and they exactly track the refresh cookie's
+ * lifetime. This is what stopped the logged-out home page from firing a
+ * doomed /auth/refresh?bootstrap=1 on every load for a visitor whose
+ * localStorage still held a stale user after their cookies expired or were
+ * cleared. AuthHydrationProvider clears that stale user when it skips.
  *
  * Skip the refresh only when there is:
  *   - no session hint (mirror or, if a deployment ever makes it readable, original),
- *   - no `app_access_token` cookie,
- *   - and no persisted user in the auth store.
+ *   - and no `app_access_token` cookie.
  *
- * This is deliberately conservative: any signal of a possible session, and every
- * non-browser / native-app context, still performs the refresh exactly as before.
+ * This is deliberately conservative: any cookie signal of a possible session,
+ * and every non-browser / native-app context (no middleware mirror there),
+ * still performs the refresh exactly as before.
  */
 export const SESSION_HINT_MIRROR_COOKIE = 'app_session_hint';
 
@@ -35,11 +47,9 @@ export function hasCookie(cookieString: string, name: string): boolean {
 
 export function shouldSkipAnonymousRefresh(opts: {
   cookieString: string;
-  hasPersistedUser: boolean;
   isNative: boolean;
 }): boolean {
   if (opts.isNative) return false;
-  if (opts.hasPersistedUser) return false;
   if (hasCookie(opts.cookieString, SESSION_HINT_MIRROR_COOKIE)) return false;
   if (hasCookie(opts.cookieString, 'app_has_session')) return false;
   if (hasCookie(opts.cookieString, 'app_access_token')) return false;

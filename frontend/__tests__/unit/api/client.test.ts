@@ -41,13 +41,14 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { http, HttpResponse } from 'msw';
 import { getMswServer } from '../../../vitest.setup';
-import { apiClient, resumeSession } from '@/api/client';
+import { apiClient, refreshSessionShared, resumeSession } from '@/api/client';
 import { authApi } from '@/api/auth.api';
 import { useAuthStore } from '@/store/auth.store';
 import { API_BASE_URL } from '@/lib/constants';
 import { deleteCookie } from '@/lib/cookies';
 import { clearPendingServerLogout, markPendingServerLogout } from '@/lib/pendingServerLogout';
 import { toast } from 'sonner';
+import { __resetBackendCircuitForTests } from '@/lib/backendCircuit';
 
 // UX-FIX P0-1: client.ts's 401/refresh-failure branch now shows a toast
 // before redirecting — mocked here the same way other test files in
@@ -72,6 +73,7 @@ describe('api/client.ts — request interceptor', () => {
     Object.defineProperty(navigator, 'onLine', { configurable: true, value: true });
     useAuthStore.getState().logout();
     console.log('[client.test.ts] beforeEach: calling resumeSession()');
+    __resetBackendCircuitForTests();
     resumeSession(); // Reset sessionRevoked flag from client.ts module state
     console.log('[client.test.ts] beforeEach: resumeSession() done');
     const server = getMswServer();
@@ -132,6 +134,22 @@ describe('api/client.ts — request interceptor', () => {
     await apiClient.get('/users/me');
 
     expect(capturedAuthHeader).toBeNull();
+  });
+
+  it('keeps one GET on the wire when a StrictMode caller aborts and remounts', async () => {
+    let calls = 0;
+    getMswServer()?.use(http.get(`${API_BASE_URL}/products/me`, () => {
+      calls += 1;
+      return HttpResponse.json({ data: [] });
+    }));
+    const controller = new AbortController();
+    const first = apiClient.get('/products/me', { signal: controller.signal });
+    const firstRejection = expect(first).rejects.toMatchObject({ code: 'ERR_CANCELED' });
+    controller.abort();
+    const second = apiClient.get('/products/me', { signal: new AbortController().signal });
+    await firstRejection;
+    await expect(second).resolves.toMatchObject({ status: 200 });
+    expect(calls).toBe(1);
   });
 
   it('keeps default safe-read timeout above the API Gateway deadline', async () => {
@@ -246,6 +264,7 @@ describe('api/client.ts — silent refresh on 401', () => {
   beforeEach(() => {
     Object.defineProperty(navigator, 'onLine', { configurable: true, value: true });
     useAuthStore.getState().logout();
+    __resetBackendCircuitForTests();
     resumeSession(); // Reset sessionRevoked flag set by logout()->clearSensitiveLocalData()
     // Reset MSW handlers to prevent leakage from previous tests
     const server = getMswServer();
@@ -641,6 +660,40 @@ describe('api/client.ts — silent refresh on 401', () => {
       expect(useAuthStore.getState().accessToken).not.toBe('revived');
     } finally {
       clearPendingServerLogout();
+    }
+  });
+
+  it('backs off refresh failures even when other endpoints answer, then recovers', async () => {
+    setAuthenticatedState('expired-access-token');
+    let refreshCalls = 0;
+    let now = Date.now();
+    const clock = vi.spyOn(Date, 'now').mockImplementation(() => now);
+    getMswServer()?.use(
+      http.get(`${API_BASE_URL}/health`, () => HttpResponse.json({ ok: true })),
+      http.post(REFRESH_URL, () => {
+        refreshCalls += 1;
+        return refreshCalls < 3
+          ? HttpResponse.json({ success: false }, { status: 503 })
+          : HttpResponse.json({ data: { tokens: { accessToken: 'fresh', expiresIn: 900 }, csrfToken: 'csrf' } });
+      }),
+    );
+    try {
+      await expect(refreshSessionShared()).rejects.toMatchObject({ statusCode: 503 });
+      await apiClient.get('/health');
+      now += 2_999;
+      await expect(refreshSessionShared()).rejects.toMatchObject({ statusCode: 503 });
+      expect(refreshCalls).toBe(1);
+      now += 1;
+      await expect(refreshSessionShared()).rejects.toMatchObject({ statusCode: 503 });
+      now += 5_999;
+      await expect(refreshSessionShared()).rejects.toMatchObject({ statusCode: 503 });
+      expect(refreshCalls).toBe(2);
+      now += 1;
+      await refreshSessionShared();
+      expect(refreshCalls).toBe(3);
+      expect(useAuthStore.getState().accessToken).toBe('fresh');
+    } finally {
+      clock.mockRestore();
     }
   });
 

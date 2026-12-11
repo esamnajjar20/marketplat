@@ -70,6 +70,11 @@ import {
   parseRetryAfterMs,
 } from '@/lib/retryPolicy';
 import { isDeviceOffline } from '@/lib/offlineError';
+import {
+  allowBackendRequest,
+  isBackendWarmupSuspected,
+  recordBackendSettled,
+} from '@/lib/backendCircuit';
 
 export type BatchGetRequest = {
   url: string;
@@ -157,16 +162,49 @@ async function dispatchRaw(config: ApiRequestConfig): Promise<TransportResponse>
   return transport.request(config as TransportConfig);
 }
 
+/** RESILIENCE-CIRCUIT-01: marker attached to fail-fast rejections produced
+ * while the backend circuit breaker is open, so parseApiError can word the
+ * message as "backend busy" and the retry policy knows not to auto-retry
+ * (retrying a fail-fast rejection would defeat the breaker). */
+type CircuitOpenError = HttpError & { circuitOpen?: boolean };
+
 /** The full pipeline: request interceptor -> dispatch -> response handlers.
  * Replays (`apiClient(original)` inside the 401/refresh flow) re-enter here,
  * re-running the request interceptor exactly as axios re-ran its request
  * interceptors on a re-dispatched config. */
 async function dispatchWithInterceptors<T>(config: ApiRequestConfig): Promise<ApiResponseWithConfig<T>> {
-  const prepared = prepareRequest(config);
+  // RESILIENCE-CIRCUIT-01: when the backend is known to be down/warming,
+  // fail fast instead of piling another 20–32s hanging request onto it.
+  // The rejection is network-shaped (no response, ERR_NETWORK) so every
+  // downstream path treats it exactly like a connectivity failure: safe
+  // reads surface the "backend busy" message via parseApiError, and the
+  // offline mutation fallback below still queues writes locally. Test
+  // adapters bypass the gate so unit tests keep full control. In offline
+  // mode, let the worker serve cached reads or handle outbox writes.
+  const trackBackend = typeof window !== 'undefined' && !config.adapter && !isDeviceOffline();
+  const permit = trackBackend ? allowBackendRequest() : true;
+  if (permit === false) {
+    const circuitError: CircuitOpenError = new HttpError(
+      'Backend unavailable — circuit open, failing fast',
+      { code: 'ERR_NETWORK', config: config as TransportConfig },
+    );
+    circuitError.circuitOpen = true;
+    return handleRejected(circuitError, config) as unknown as Promise<ApiResponseWithConfig<T>>;
+  }
+  const probe = typeof permit === 'symbol' ? permit : undefined;
+  let prepared = config;
   try {
+    prepared = prepareRequest(config);
     const response = await dispatchRaw(prepared);
+    // A cached/queued worker response does not prove the origin is awake.
+    if (trackBackend) {
+      const workerFallback = response.headers['x-sw-cached-at'] ||
+        (response.status === 202 && (response.data as { queued?: boolean } | undefined)?.queued);
+      recordBackendSettled(workerFallback ? {} : null, probe);
+    }
     return handleFulfilled({ ...response, config: prepared }) as Promise<ApiResponseWithConfig<T>>;
   } catch (error) {
+    if (trackBackend) recordBackendSettled(error, probe);
     return handleRejected(error as HttpError, prepared) as unknown as Promise<ApiResponseWithConfig<T>>;
   }
 }
@@ -228,28 +266,72 @@ function stableValue(value: unknown): unknown {
 
 function getDedupKey(url: string, config?: Partial<ApiRequestConfig>): string {
   const userId = useAuthStore.getState().user?.id ?? 'anonymous';
-  return `${userId}|session:${getSessionCleanupVersion()}|${url}|${JSON.stringify(stableValue(config?.params ?? null))}|${config?.responseType ?? 'json'}`;
+  return `${userId}|session:${getSessionCleanupVersion()}|${url}|${JSON.stringify([config?.params instanceof URLSearchParams ? config.params.toString() : stableValue(config?.params ?? null), stableValue(config?.headers ?? null), config?.timeout, config?.skipServerErrorRetry])}|${config?.responseType ?? 'json'}`;
 }
 
 const rawGet = apiClient.get.bind(apiClient);
+
+/** RESILIENCE-DEDUP-01: a cancel-style rejection for one caller of a shared
+ * in-flight GET. Matches the transport's own cancel shape so React Query and
+ * friends treat it exactly like their own abort. */
+function newSharedGetCancel(): HttpError {
+  return new HttpError('canceled', { code: 'ERR_CANCELED', cancelled: true });
+}
+
+/**
+ * Attach one caller to a shared in-flight GET. The caller's AbortSignal
+ * rejects only that caller's promise — the underlying request keeps running
+ * for the other callers and is never cancelled by a single subscriber
+ * (React StrictMode unmounts one of two identical mounts within 1–2ms;
+ * before this, that abort tore down the request the surviving mount needed,
+ * which is how /products/me and /ads/me fired in duplicate pairs).
+ */
+function attachToSharedGet<T>(
+  shared: Promise<ApiResponseWithConfig<T>>,
+  signal: AbortSignal | null | undefined,
+): Promise<ApiResponseWithConfig<T>> {
+  if (!signal) return shared;
+  if (signal.aborted) return Promise.reject(newSharedGetCancel());
+  return new Promise<ApiResponseWithConfig<T>>((resolve, reject) => {
+    const onAbort = () => reject(newSharedGetCancel());
+    signal.addEventListener('abort', onAbort, { once: true });
+    shared.then(
+      (response) => {
+        signal.removeEventListener('abort', onAbort);
+        if (signal.aborted) reject(newSharedGetCancel());
+        else resolve(response);
+      },
+      (error) => {
+        signal.removeEventListener('abort', onAbort);
+        reject(error);
+      },
+    );
+  });
+}
+
 apiClient.get = ((url: string, config?: Partial<ApiRequestConfig>) => {
-  // Do not share requests carrying an AbortSignal: one caller cancelling its
-  // request must never cancel another caller's request. Blob downloads are
-  // also excluded because they are usually user-initiated media actions.
+  // Blob downloads are excluded because they are usually user-initiated
+  // media actions. Requests carrying an AbortSignal ARE now deduplicated
+  // too (RESILIENCE-DEDUP-01): the shared underlying request runs without a
+  // caller signal (session cleanup can still abort it), and each caller's
+  // signal only detaches that caller via attachToSharedGet.
   const responseType = config?.responseType;
-  if (config?.signal || responseType === 'blob' || responseType === 'arraybuffer') {
+  if (config?.signal?.aborted) return Promise.reject(newSharedGetCancel());
+  if (config?.adapter || responseType === 'blob' || responseType === 'arraybuffer') {
     return rawGet(url, config);
   }
 
   const key = getDedupKey(url, config);
   const existing = inflightGetRequests.get(key);
-  if (existing) return existing as ReturnType<typeof rawGet>;
+  if (existing) {
+    return attachToSharedGet(existing as Promise<ApiResponseWithConfig<unknown>>, config?.signal) as ReturnType<typeof rawGet>;
+  }
 
-  const request = rawGet(url, config).finally(() => {
+  const request = rawGet(url, { ...config, signal: undefined }).finally(() => {
     if (inflightGetRequests.get(key) === request) inflightGetRequests.delete(key);
   });
   inflightGetRequests.set(key, request);
-  return request;
+  return attachToSharedGet(request as Promise<ApiResponseWithConfig<unknown>>, config?.signal) as ReturnType<typeof rawGet>;
 }) as typeof apiClient.get;
 
 // ── Request interceptor — attach access token + CSRF token ────────
@@ -274,26 +356,18 @@ function prepareRequest(config: ApiRequestConfig): ApiRequestConfig {
   // the response interceptor below converts that into OFFLINE_QUEUED,
   // preventing UI code from falsely claiming the server already changed.
 
-  // Respect explicit per-call timeouts (for example, media uploads). For
-  // the default, keep the browser read deadline above the API Gateway's
-  // maximum 30s per-origin timeout. The previous adaptive values could be
-  // 12s (fast) or 18s (unknown), causing the browser to abort a GET before
-  // the Worker finished its upstream attempt and could return a status or
-  // fail over. That surfaced as generic errors across otherwise unrelated
-  // pages; a fresh manual retry often succeeded once the backend was warm.
-  // Mutations retain the adaptive policy because replaying writes is unsafe.
+  // Keep defaults above the API Worker's 45s upstream deadline, and give
+  // the first recovery probe a bounded 60s window. Keep explicit budgets
+  // and the existing adaptive limits for ordinary mutations.
   if (!config.timeout) {
-    const url = config.url ?? '';
-    const isAuthPath = url.includes('/auth/');
+    const path = (config.url ?? '').split('?')[0] ?? '';
     const policyTimeout = getNetworkPolicy().requestTimeoutMs;
-    const effectivePolicyTimeout = policyTimeout > 0
-      ? policyTimeout
-      : (isSafeHttpMethod(method) ? 15_000 : 8_000);
-    config.timeout = isAuthPath
-      ? 20_000
-      : isSafeHttpMethod(method)
-        ? Math.max(effectivePolicyTimeout, 32_000)
-        : effectivePolicyTimeout;
+    const safeRead = isSafeHttpMethod(method);
+    const effectivePolicyTimeout = policyTimeout > 0 ? policyTimeout : (safeRead ? 15_000 : 8_000);
+    const warmupBudget = isBackendWarmupSuspected() ? 60_000 : 50_000;
+    config.timeout = path.endsWith('/auth/refresh') || safeRead
+      ? Math.max(effectivePolicyTimeout, warmupBudget)
+      : path.includes('/auth/') ? 20_000 : effectivePolicyTimeout;
 
     // FIX WEAK-NET-UPLOAD-02: طلبات الكتابة المتعددة الأجزاء (نشر إعلان/منتج/خدمة،
     // صور الدردشة، الأفاتار...) كانت تأخذ مهلة الكتابة التكيفية (12–25s) مهما كان
@@ -527,6 +601,7 @@ export function invalidateRefreshSession(): void {
  */
 export function resumeSession(): void {
   sessionRevoked = false;
+  refreshBackoff = null;
 }
 
 /**
@@ -551,7 +626,11 @@ function processQueue(error: unknown, token: string | null) {
   refreshQueue = [];
 }
 
-let sharedRefreshPromise: ReturnType<typeof import('@/api/auth.api')['authApi']['refresh']> | null = null;
+// A healthy gateway or unrelated endpoint may still answer while refresh is
+// impaired. Keep its cooldown separate from the origin-wide circuit.
+let refreshBackoff: { failures: number; nextAttemptAt: number; error: ReturnType<typeof parseApiError> } | null = null;
+type RefreshPromise = ReturnType<typeof import('@/api/auth.api')['authApi']['refresh']>;
+let sharedRefreshPromise: RefreshPromise | null = null;
 
 export async function refreshSessionShared(opts?: { bootstrap?: boolean }) {
   if (sharedRefreshPromise) {
@@ -570,7 +649,27 @@ export async function refreshSessionShared(opts?: { bootstrap?: boolean }) {
       throw new Error('Server-side logout pending; refusing to restore the session');
     }
     const { authApi } = await import('@/api/auth.api');
-    const res = await authApi.refresh(undefined, opts);
+    if (refreshBackoff && Date.now() < refreshBackoff.nextAttemptAt) {
+      throw refreshBackoff.error;
+    }
+    const sessionVersion = getSessionCleanupVersion();
+    let res: Awaited<RefreshPromise>;
+    try {
+      res = await authApi.refresh(undefined, opts);
+      refreshBackoff = null;
+    } catch (error) {
+      const parsed = parseApiError(error);
+      if (sessionVersion === getSessionCleanupVersion() && !sessionRevoked && !isTransportCancel(error)) {
+        if (isDefiniteSessionRejection(error)) {
+          refreshBackoff = null;
+        } else if (!isDeviceOffline() && (parsed.statusCode === 0 || parsed.statusCode === 408 || parsed.statusCode === 429 || parsed.statusCode >= 500)) {
+          const failures = Math.min((refreshBackoff?.failures ?? 0) + 1, 6);
+          const delay = Math.max(Math.min(60_000, 3_000 * 2 ** (failures - 1)), (parsed.retryAfterSeconds ?? 0) * 1000);
+          refreshBackoff = { failures, nextAttemptAt: Date.now() + delay, error: parsed };
+        }
+      }
+      throw error;
+    }
 
     if (sessionRevoked) {
       throw new Error('Session ended during refresh');
@@ -671,6 +770,7 @@ async function handleRejected(error: HttpError, fallbackConfig?: ApiRequestConfi
     if (isTransportCancel(error)) {
       return Promise.reject(error);
     }
+    const circuitOpenError = (error as CircuitOpenError).circuitOpen === true;
     if (isStaleSessionRequest(failedConfig)) {
       // In particular, don't let a late 401 from the previous account start
       // /auth/refresh or trigger the session-expired redirect.
@@ -786,7 +886,11 @@ async function handleRejected(error: HttpError, fallbackConfig?: ApiRequestConfi
     );
     const retryableStatus = isRetryableHttpStatus(error.response?.status) &&
       !(skipServerErrorRetry && error.response?.status === 500);
-    if (original && isSafeHttpMethod(original.method) && (isNetworkFailure(error) || retryableStatus)) {
+    // RESILIENCE-CIRCUIT-01: never auto-retry the breaker's own fail-fast
+    // rejection — the next real attempt happens when the breaker admits a
+    // probe, driven by the caller's own retry surfaces.
+    const requestTimedOut = error.code === 'ECONNABORTED' || error.code === 'ETIMEDOUT';
+    if (!circuitOpenError && !requestTimedOut && original && isSafeHttpMethod(original.method) && (isNetworkFailure(error) || retryableStatus)) {
       const policy = getNetworkPolicy();
       const maxRetries = getMaxAutoRetries(policy.tier, error.response?.status);
       const attempt = Number(original[NETWORK_RETRY_MARKER] ?? 0);
@@ -989,7 +1093,7 @@ async function handleRejected(error: HttpError, fallbackConfig?: ApiRequestConfi
         isDeviceOffline();
 
       if (offlineOrNoResponse) {
-        return Promise.reject(parseForRequest(error, original));
+        return Promise.reject(parsedRefreshError);
       }
 
       // FIX AUTH-REFRESH-TRANSIENT-01: the comment above used to claim that
@@ -1004,7 +1108,7 @@ async function handleRejected(error: HttpError, fallbackConfig?: ApiRequestConfi
       // original request instead and keep the session; the next request
       // retries the refresh once the server answers again.
       if (!isDefiniteSessionRejection(refreshError)) {
-        return Promise.reject(parseForRequest(error, original));
+        return Promise.reject(parsedRefreshError);
       }
 
       // FIX REFRESH-QUEUE-LOGOUT: if the user already logged out while
@@ -1064,7 +1168,7 @@ async function handleRejected(error: HttpError, fallbackConfig?: ApiRequestConfi
         // classified too. A network error / 5xx / 429 here is still not a
         // verdict on the session — only a second 401/403 is.
         if (!isDefiniteSessionRejection(retryError)) {
-          return Promise.reject(parseForRequest(error, original));
+          return Promise.reject(parseApiError(retryError));
         }
         // Retry also definitively rejected — fall through to real logout.
       }

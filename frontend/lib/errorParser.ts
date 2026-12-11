@@ -24,6 +24,8 @@ function isAxiosErrorValue(error: unknown): error is { isAxiosError: boolean; re
 }
 import { translateFieldIssue, translateLiteralFallback, type FieldIssueMeta } from './i18n/ar/fieldErrors';
 import { getErrorMessage, type ErrorMeta } from './i18n/ar/errors';
+import { resolveServerMessage } from './i18n/ar/serverMessages';
+import { isDeviceOffline } from './offlineError';
 export interface ParsedError {
   message:      string;
   statusCode:   number;
@@ -74,6 +76,21 @@ export interface ParsedError {
 
 /** Backend rate-limit headers */
 const RETRY_AFTER_HEADER = 'retry-after';
+
+/**
+ * RESILIENCE-ERR-SURFACE-01: error codes whose dictionary entry merely
+ * restates the generic status text (see lib/i18n/ar/errors.ts). For these,
+ * a specific backend-provided message (when resolvable to Arabic) is more
+ * helpful than the generic code translation.
+ */
+const GENERIC_STATUS_CODES = new Set([
+  'VALIDATION_ERROR',
+  'BAD_REQUEST',
+  'RESOURCE_NOT_FOUND',
+  'FORBIDDEN',
+  'CONFLICT',
+  'UNPROCESSABLE_ENTITY',
+]);
 
 /** Max length for any backend-supplied error message shown in the UI. */
 const MAX_MSG_LENGTH = 200;
@@ -241,9 +258,50 @@ export function parseApiError(error: unknown): ParsedError {
     // body isn't misread as field-level validation detail.
     const fieldErrors = status === 400 ? parseFieldErrors(data?.errors, data?.errorMeta) : undefined;
 
+    // RESILIENCE-ERR-SURFACE-01: no HTTP response at all. Distinguish the
+    // three very different causes instead of always blaming the user's
+    // connection (the old single message «تحقق من اتصالك بالإنترنت» sent
+    // users the wrong way whenever the *backend* was slow or cold):
+    //   - circuitOpen: the client-side circuit breaker failed this request
+    //     fast because the backend is already known to be down/warming.
+    //   - timeout (ECONNABORTED/ETIMEDOUT) while online: the server is
+    //     slow, not the user's internet.
+    //   - anything else while online (DNS, CORS, connection reset): the
+    //     server is unreachable — again not proof of a local outage.
+    // Only an explicit offline device keeps the connectivity wording.
+    if (!error.response) {
+      const circuitOpen = (error as { circuitOpen?: unknown }).circuitOpen === true;
+      const errorCode = (error as { code?: unknown }).code;
+      const timedOut = errorCode === 'ECONNABORTED' || errorCode === 'ETIMEDOUT';
+      if (isDeviceOffline()) {
+        return { message: 'تعذّر الاتصال بالخادم، تحقق من اتصالك بالإنترنت', statusCode: 0, code: 'NETWORK_ERROR' };
+      }
+      if (circuitOpen) {
+        return {
+          message: 'الخادم بطيء حاليًا. حاول مرة أخرى بعد قليل.',
+          statusCode: 0,
+          code: 'BACKEND_BUSY',
+        };
+      }
+      return {
+        message: timedOut
+          ? 'استغرق الخادم وقتًا أطول من المتوقع. حاول مرة أخرى بعد قليل.'
+          : 'الخادم لا يستجيب حاليًا. حاول مرة أخرى بعد قليل.',
+        statusCode: 0,
+        code: 'BACKEND_BUSY',
+      };
+    }
+
+    // RESILIENCE-ERR-SURFACE-01: codes that only restate the HTTP status
+    // («البيانات المرسلة غير صحيحة» for every 400, …) must not hide a more
+    // specific backend message. When the code is one of these generic
+    // placeholders (or absent), a resolvable server message wins.
+    const specificCodeMsg = code && !GENERIC_STATUS_CODES.has(code) ? codeMsg : undefined;
+    const serverMsg = resolveServerMessage(backendMsg);
+
     switch (status) {
       case 400:
-        return { message: codeMsg ?? backendMsg ?? 'البيانات المرسلة غير صحيحة', statusCode: 400, code, fieldErrors, requestId, meta };
+        return { message: specificCodeMsg ?? serverMsg ?? codeMsg ?? 'البيانات المرسلة غير صحيحة', statusCode: 400, code, fieldErrors, requestId, meta };
       case 401:
         // Deliberately never falls back to backendMsg — only a known code's
         // static Arabic translation, or the generic session-expired string.
@@ -251,13 +309,13 @@ export function parseApiError(error: unknown): ParsedError {
         // that must never reach the UI.
         return { message: codeMsg ?? 'انتهت جلستك، يرجى تسجيل الدخول مجدداً', statusCode: 401, code, requestId, meta };
       case 403:
-        return { message: codeMsg ?? (code ? 'لا تملك صلاحية لهذا الإجراء' : backendMsg ?? 'لا تملك صلاحية لهذا الإجراء'), statusCode: 403, code, requestId, meta };
+        return { message: specificCodeMsg ?? serverMsg ?? codeMsg ?? 'لا تملك صلاحية لهذا الإجراء', statusCode: 403, code, requestId, meta };
       case 404:
-        return { message: codeMsg ?? (code ? 'العنصر المطلوب غير موجود' : backendMsg ?? 'العنصر المطلوب غير موجود'), statusCode: 404, code, requestId, meta };
+        return { message: specificCodeMsg ?? serverMsg ?? codeMsg ?? 'العنصر المطلوب غير موجود', statusCode: 404, code, requestId, meta };
       case 409:
-        return { message: codeMsg ?? (code ? 'يوجد تعارض في البيانات' : backendMsg ?? 'يوجد تعارض في البيانات'), statusCode: 409, code, requestId, meta };
+        return { message: specificCodeMsg ?? serverMsg ?? codeMsg ?? 'يوجد تعارض في البيانات', statusCode: 409, code, requestId, meta };
       case 422:
-        return { message: codeMsg ?? (code ? 'تحقق من صحة البيانات المدخلة' : backendMsg ?? 'تحقق من صحة البيانات المدخلة'), statusCode: 422, code, requestId, meta };
+        return { message: specificCodeMsg ?? serverMsg ?? codeMsg ?? 'تحقق من صحة البيانات المدخلة', statusCode: 422, code, requestId, meta };
       case 429: {
         if (codeMsg) {
           const waitSuffix =
@@ -313,9 +371,6 @@ export function parseApiError(error: unknown): ParsedError {
         }
         return { message: codeMsg ?? 'خطأ في الخادم، يرجى المحاولة لاحقاً', statusCode: 500, code, requestId, meta };
       default:
-        if (!error.response) {
-          return { message: 'تعذّر الاتصال بالخادم، تحقق من اتصالك بالإنترنت', statusCode: 0, code: 'NETWORK_ERROR' };
-        }
         if (status >= 500) {
           // FIX SW-NETWORK-MSG-01: 503 + NETWORK_ERROR من handleMutation
           // (أونلاين + فشل fetch) كان يُعرض كـ «خطأ في الخادم» لأن فرع 5xx

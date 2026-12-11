@@ -196,89 +196,74 @@ export function createHttpTransport(baseUrl: string) {
           }, config.timeout)
         : undefined;
 
-    let response: Response;
     try {
-      response = await fetch(buildUrl(baseUrl, config.url, config.params), {
+      const response = await fetch(buildUrl(baseUrl, config.url, config.params), {
         method,
         headers,
         body,
         credentials: 'include',
         signal: controller.signal,
       });
-    } catch (cause) {
-      if (timer) clearTimeout(timer);
-      callerSignal?.removeEventListener('abort', abortFromCaller);
-      if (timedOut) {
-        throw new HttpError(`timeout of ${config.timeout}ms exceeded`, {
-          code: 'ECONNABORTED',
+      const responseHeaders = headersToRecord(response.headers);
+      const responseType = config.responseType ?? 'json';
+      let data: unknown;
+      try {
+        if (responseType === 'blob') {
+          data = await response.blob();
+        } else if (responseType === 'arraybuffer') {
+          data = await response.arrayBuffer();
+        } else if (responseType === 'text') {
+          data = await response.text();
+        } else {
+          const text = await response.text();
+          data = text ? JSON.parse(text) : undefined;
+        }
+      } catch (cause) {
+        if (controller.signal.aborted) throw cause;
+        // Gateways may send HTML/text on 502/503/504. Preserve the HTTP
+        // status for retry/circuit policy without displaying that body.
+        if (response.ok) {
+          throw new HttpError(
+            cause instanceof Error ? cause.message : 'Failed to read response body',
+            { code: 'ERR_BAD_RESPONSE', config },
+          );
+        }
+      }
+
+      if (!response.ok) {
+        throw new HttpError(`Request failed with status code ${response.status}`, {
+          code: response.status >= 500 ? 'ERR_BAD_RESPONSE' : 'ERR_BAD_REQUEST',
+          status: response.status,
+          response: {
+            status: response.status,
+            statusText: response.statusText,
+            data,
+            headers: responseHeaders,
+          },
           config,
         });
+      }
+
+      return {
+        data: data as T,
+        status: response.status,
+        statusText: response.statusText,
+        headers: responseHeaders,
+        config,
+      };
+    } catch (cause) {
+      if (timedOut) {
+        throw new HttpError(`timeout of ${config.timeout}ms exceeded`, { code: 'ECONNABORTED', config });
       }
       if (controller.signal.aborted) {
-        throw new HttpError('canceled', {
-          code: 'ERR_CANCELED',
-          cancelled: true,
-          config,
-        });
+        throw new HttpError('canceled', { code: 'ERR_CANCELED', cancelled: true, config });
       }
-      // Transport-level failure (DNS, offline, CORS): axios surfaces this
-      // as an error with no response — isNetworkFailure() downstream
-      // keys on exactly that shape.
+      if (cause instanceof HttpError) throw cause;
       throw new HttpError('Network Error', { code: 'ERR_NETWORK', config });
     } finally {
       if (timer) clearTimeout(timer);
       callerSignal?.removeEventListener('abort', abortFromCaller);
     }
-
-    const responseHeaders = headersToRecord(response.headers);
-    const responseType = config.responseType ?? 'json';
-    let data: unknown;
-    try {
-      if (responseType === 'blob') {
-        data = await response.blob();
-      } else if (responseType === 'arraybuffer') {
-        data = await response.arrayBuffer();
-      } else if (responseType === 'text') {
-        data = await response.text();
-      } else {
-        const text = await response.text();
-        data = text ? JSON.parse(text) : undefined;
-      }
-    } catch (cause) {
-      if (controller.signal.aborted) {
-        throw new HttpError('canceled', {
-          code: 'ERR_CANCELED',
-          cancelled: true,
-          config,
-        });
-      }
-      throw new HttpError(
-        cause instanceof Error ? cause.message : 'Failed to read response body',
-        { code: 'ERR_BAD_RESPONSE', config },
-      );
-    }
-
-    if (!response.ok) {
-      throw new HttpError(`Request failed with status code ${response.status}`, {
-        code: response.status >= 500 ? 'ERR_BAD_RESPONSE' : 'ERR_BAD_REQUEST',
-        status: response.status,
-        response: {
-          status: response.status,
-          statusText: response.statusText,
-          data,
-          headers: responseHeaders,
-        },
-        config,
-      });
-    }
-
-    return {
-      data: data as T,
-      status: response.status,
-      statusText: response.statusText,
-      headers: responseHeaders,
-      config,
-    };
   }
 
   const facade = {

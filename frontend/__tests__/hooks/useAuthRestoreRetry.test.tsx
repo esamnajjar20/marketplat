@@ -50,6 +50,17 @@ describe('useAuthRestoreRetry', () => {
     expect(mocks.refreshSessionShared).toHaveBeenCalledTimes(4);
   });
 
+  it('keeps retrying after the initial backoff so a later warmup can recover', async () => {
+    mocks.refreshSessionShared.mockRejectedValue({ statusCode: 503 });
+    renderHook(() => useAuthRestoreRetry(true));
+    await act(async () => { await vi.advanceTimersByTimeAsync(56_000); });
+    expect(mocks.refreshSessionShared).toHaveBeenCalledTimes(4);
+    mocks.refreshSessionShared.mockImplementation(async () => { mocks.isAuthenticated = true; });
+    await act(async () => { await vi.advanceTimersByTimeAsync(60_000); });
+    expect(mocks.refreshSessionShared).toHaveBeenCalledTimes(5);
+    expect(mocks.isAuthenticated).toBe(true);
+  });
+
   it('stops auto-retrying once authenticated', async () => {
     renderHook(() => useAuthRestoreRetry(true));
     await act(async () => { vi.advanceTimersByTime(3_000); });
