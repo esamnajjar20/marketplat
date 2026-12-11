@@ -53,7 +53,7 @@ describe('rateLimit.middleware — makeSendCommand fail-open/fail-closed', () =>
       expect(result).toEqual(['mock', 'reply']);
     });
 
-    it('returns 0 (treated as "not rate limited") instead of throwing when Redis fails', async () => {
+    it('returns a valid [totalHits, ttlMs] script reply (reads as "first hit, fresh window") instead of throwing when Redis fails', async () => {
       (redis.call as jest.Mock).mockRejectedValueOnce(new Error('ECONNREFUSED'));
       const sendCommand = makeSendCommand(true);
 
@@ -61,8 +61,27 @@ describe('rateLimit.middleware — makeSendCommand fail-open/fail-closed', () =>
 
       // this is the actual fail-open contract — a
       // Redis outage must not throw up through express-rate-limit and
-      // 500 every request; it must look like "no hits recorded yet".
-      expect(result).toBe(0);
+      // 500 every request; it must look like "one hit in a fresh window".
+      // The reply must be an ARRAY of exactly two numeric values: anything
+      // else (e.g. the old `return 0`) makes rate-limit-redis's
+      // parseScriptResponse throw TypeError("Expected result to be array of
+      // values") — the opposite of failing open (prod 500s on 2026-12-11).
+      expect(Array.isArray(result)).toBe(true);
+      expect(result).toEqual([1, 60_000]);
+    });
+
+    it('returns a dummy SHA string for SCRIPT LOAD so the NOSCRIPT recovery path survives the outage', async () => {
+      (redis.call as jest.Mock).mockRejectedValueOnce(new Error('ECONNREFUSED'));
+      const sendCommand = makeSendCommand(true);
+
+      const result = await sendCommand('SCRIPT', 'LOAD', 'return 1');
+
+      // RedisStore.loadScript requires a string reply; faking one keeps the
+      // store alive, the following EVALSHA fails too and gets the fail-open
+      // array above, and the first real NOSCRIPT after Redis recovers
+      // reloads the genuine script automatically.
+      expect(typeof result).toBe('string');
+      expect(result).toHaveLength(40);
     });
   });
 
