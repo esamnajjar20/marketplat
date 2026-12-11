@@ -16,22 +16,22 @@ const never = () => new Promise(() => {});
 const servers = ['east', 'west'].map(id => ({ id, url: `https://${id}.example.com`, enabled: true, weight: 100 }));
 const backend = { strategy: 'weighted-random', servers };
 const registry = (version, targets = servers) => ({ version, backend: { ...backend, servers: targets } });
-const fixture = (overrides = {}, failEast = false) => {
+const fixture = (overrides = {}, onFetch = () => 200) => {
   const calls = [], waits = [];
   const clock = { now: Date.now() };
   let nextRandom = 0;
   const math = Object.create(Math);
-  math.random = () => [0.27, 0.86, 0.86, 0.27][nextRandom++ % 4];
+  math.random = () => [0.86, 0.27, 0.27, 0.86][nextRandom++ % 4];
   class Clock extends Date { static now() { return clock.now; } }
   const context = { URL, Request, Response, Headers, Math: math, Date: Clock, setTimeout, clearTimeout, AbortSignal, TextEncoder, TextDecoder, crypto, btoa, Uint8Array, ArrayBuffer,
     console: { log() {}, error() {} },
     fetch: async url => {
       const host = new URL(url).hostname; calls.push(host);
-      return Response.json({ ok: true }, { status: failEast && host === 'east.example.com' ? 503 : 200 });
+      return Response.json({ ok: true }, { status: await onFetch(host, clock) });
     },
   };
-  vm.runInNewContext(`${source}\nglobalThis.__i = {fetchBackend, loadGatewayRegistry, publicReadRouting};`, context);
-  const env = { RENDER_ORIGIN:'https://primary.example.com', GATEWAY_NONBLOCKING_PUBLIC_READS:'true', GATEWAY_PUBLIC_BOOTSTRAP_POOL:JSON.stringify(backend), ...overrides };
+  vm.runInNewContext(`${source}\nglobalThis.__i = {fetchBackend, loadGatewayRegistry, publicReadRouting, invalidatePublicRegistry, validateGatewayRegistry, originLoad, canonicalize, buildStored};`, context);
+  const env = { RENDER_ORIGIN:'https://primary.example.com', GATEWAY_NONBLOCKING_PUBLIC_READS:'true', ...overrides };
   const ctx = { waitUntil: p => waits.push(p) };
   const run = async (fast = true, method = 'GET') => {
     const t = performance.now();
@@ -40,57 +40,130 @@ const fixture = (overrides = {}, failEast = false) => {
   };
   return { run, env, clock, calls, waits, ctx, ...context.__i };
 };
-const before = fixture({REFERENCE_KV:{ get:never }});
-const baseline = await before.run(false);
+
+const disableEast = [{...servers[0], enabled:false}, servers[1]];
+const coordinator = read => ({idFromName:n=>n,get:()=>({fetch: async url => {
+  const parsed = new URL(url);
+  return parsed.hostname === 'gateway-registry.internal' ? read() : Response.json({states:{}});
+}})});
+const reply = (version, targets) => Response.json({registry:registry(version, targets)});
+
+const baseline = await fixture({REFERENCE_KV:{get:never}}).run(false);
 assert.equal(baseline.r.serverId, 'render-primary');
 assert.ok(baseline.ms >= 2800);
-const doHung = {idFromName: n=>n,get:()=>({fetch:never})};
-const after = fixture({REFERENCE_KV:{get:never}, GATEWAY_HEALTH:doHung});
-const first = await after.run();
-assert.ok(first.ms < 500, `public read awaited control plane (${first.ms}ms)`);
-assert.ok(['east','west'].includes(first.r.serverId));
-assert.equal(first.r.res.status, 200);
-const initialWaits = after.waits.length;
-const used = new Set([first.r.serverId]);
-for(let i=0;i<24;i+=1)used.add((await after.run()).r.serverId);
-assert.equal(after.waits.length,initialWaits,'one refresh of each kind in flight');
-assert.deepEqual([...used].sort(), ['east','west']);
-await Promise.all(after.waits);
-console.log(`mock stalled registry: ${baseline.ms}ms before, ${first.ms}ms after`);
 
-// A stalled replica cannot discard a good peer on the background refresh.
-const dbHung = {prepare(){return {run:never}}};
-const oneGood = fixture({REFERENCE_KV:{get:async()=>registry(7)}, DB:dbHung});
-await oneGood.run(); await Promise.all(oneGood.waits);
-assert.equal(oneGood.publicReadRouting(oneGood.env,oneGood.ctx).registry.version,7);
+let replicaReads = 0;
+const hung = fixture({GATEWAY_HEALTH:coordinator(never),
+  REFERENCE_KV:{get:async()=>{replicaReads++;return registry(20);}},
+  GATEWAY_PUBLIC_BOOTSTRAP_POOL:JSON.stringify(backend)});
+const coldFailures = await Promise.all([hung.run(),hung.run(),hung.run()]);
+for (const cold of coldFailures) {
+  assert.ok(cold.ms < 850, `cold safety deadline exceeded (${cold.ms}ms)`);
+  assert.equal(cold.r.res.status,503);
+  assert.equal((await cold.r.res.json()).code,'GATEWAY_REGISTRY_UNAVAILABLE');
+  assert.equal(cold.r.attempts,0);
+}
+assert.equal(replicaReads,0);
+assert.deepEqual(hung.calls,[]);
+assert.equal((await fixture().run()).r.res.status,503,'missing coordinator fails closed');
+assert.equal((await fixture({GATEWAY_HEALTH:coordinator(()=>Response.json({registry:null}))}).run()).r.res.status,503,'empty coordinator does not seed from a replica');
 
-// Newer registry wins; a late older refresh doesn't overwrite it or renew it.
-let version=9; let targets=servers;
-const stable = fixture({REFERENCE_KV:{get:async()=>registry(version,targets)}});
-await stable.run(); await Promise.all(stable.waits);
-version=8; stable.clock.now += 301000;
-let known = stable.publicReadRouting(stable.env,stable.ctx);
-assert.equal(known.registry.version,9);
-await Promise.all(stable.waits);
-assert.equal(stable.publicReadRouting(stable.env,stable.ctx).registry.version,9);
-await Promise.all(stable.waits);
-stable.clock.now += 2100;
-version=10; targets=[{...servers[0],enabled:false},servers[1]];
-await Promise.all((stable.publicReadRouting(stable.env,stable.ctx),stable.waits));
-known=stable.publicReadRouting(stable.env,stable.ctx);
-assert.equal(known.registry.version,10);
-assert.equal((await stable.run()).r.serverId,'west');
-stable.clock.now += 331000;
-assert.equal(stable.publicReadRouting(stable.env,stable.ctx),null,'cold pool must not resurrect a known disabled origin');
+let v=9, targets=servers, readCount=0, release, stall=false;
+const pool=fixture({GATEWAY_HEALTH:coordinator(()=>{
+  readCount++;
+  return stall ? new Promise(resolve=>{release=resolve;}) : reply(v,targets);
+}),REFERENCE_KV:{get:async()=>{replicaReads++;return registry(9);}}});
+const cold = await pool.run();
+const used = new Set([cold.r.serverId]);
+for (let i=0;i<12;i++) used.add((await pool.run()).r.serverId);
+assert.deepEqual([...used].sort(),['east','west']);
+assert.equal(readCount,1);
 
-const invalid = fixture({GATEWAY_PUBLIC_BOOTSTRAP_POOL:JSON.stringify({...backend,servers:[servers[0]]}),REFERENCE_KV:{get:async()=>registry(3)}});
-assert.equal((await invalid.run()).r.mode,'pool','incomplete cold bootstrap uses existing registry behavior');
+pool.clock.now += 10_001; stall=true;
+const warm = await pool.run();
+assert.ok(warm.ms < 150,`warm routing awaited authority (${warm.ms}ms)`);
+for (let i=0;i<6;i++) assert.equal((await pool.run()).r.res.status,200);
+assert.equal(readCount,2,'background refresh is single-flight');
+await Promise.all(pool.waits);
+release(reply(10,disableEast));
+await Promise.resolve();
+assert.deepEqual([...new Set(pool.calls)].sort(),['east.example.com','west.example.com']);
+
+// A timed-out response cannot publish after its deadline. Equal-version replica
+// data cannot renew the original lease, and a stale authority result is rejected.
+pool.clock.now += 5_000; stall=false; v=8;
+assert.equal((await pool.run()).r.res.status,503,'authority rollback cannot renew lease');
+assert.equal(replicaReads,0);
+pool.clock.now += 2_001; v=9; targets=disableEast;
+assert.equal((await pool.run()).r.res.status,503,'conflicting authoritative payload with equal version cannot renew lease');
+pool.clock.now += 2_001; v=10;
+assert.equal((await pool.run()).r.serverId,'west');
+for (let i=0;i<8;i++) assert.equal((await pool.run()).r.serverId,'west');
+
+// A cold isolate consults the current authoritative registry and does not
+// resurrect an origin present in a stale (even equal-version) replica.
+const disabledCold=fixture({GATEWAY_HEALTH:coordinator(()=>reply(10,disableEast)),
+  REFERENCE_KV:{get:async()=>registry(10)}});
+for (let i=0;i<8;i++) assert.equal((await disabledCold.run()).r.serverId,'west');
+
+// An admin save in this isolate fences a concurrent refresh and invalidates
+// the current lease immediately, without waiting for replica writes.
+let finishOld;
+let reads=0;
+const admin=fixture({GATEWAY_HEALTH:coordinator(()=>{
+  reads++;
+  if (reads===2) return new Promise(resolve=>{finishOld=resolve;});
+  return reads===1 ? reply(9,servers) : reply(10,disableEast);
+})});
+await admin.run();
+admin.clock.now+=10_001;
+await admin.run();
+admin.invalidatePublicRegistry(admin.env,admin.validateGatewayRegistry(registry(10,disableEast),admin.env));
+finishOld(reply(9,servers));
+assert.equal((await admin.run()).r.serverId,'west');
+
 const strict = fixture({REFERENCE_KV:{get:async()=>registry(4,[servers[1]])}});
-assert.equal((await strict.run(true,'POST')).r.serverId,'west','mutations use existing registry and never use the bootstrap arm');
-const retry = fixture({}, true);
-const retryResult=await retry.run();
-assert.equal(retryResult.r.serverId,'west');
-assert.equal(retryResult.r.res.status,200);
-// Wait for all locally queued work before the test process exits.
-await Promise.all([...invalid.waits,...strict.waits,...retry.waits]);
+assert.equal((await strict.run(true,'POST')).r.serverId,'west','mutations stay on the existing path');
+const flagOff=fixture({GATEWAY_NONBLOCKING_PUBLIC_READS:'false',REFERENCE_KV:{get:async()=>registry(4,[servers[1]])}});
+assert.equal((await flagOff.run()).r.serverId,'west','default rollback preserves existing path');
+const failover=fixture({GATEWAY_HEALTH:coordinator(()=>reply(11,servers))},host=>host==='east.example.com'?503:200);
+assert.equal((await failover.run()).r.serverId,'west');
+assert.deepEqual(failover.calls, ['east.example.com','west.example.com']);
+// Check the real origin-load wrapper: preserve stale-on-error and never cache
+// the safety response, preserve Hot API priority, and leave cookie reads strict.
+const down = fixture();
+const url = new URL('https://gateway.example.com/api/v1/categories');
+const origin = (f, cache, headers = {}) => f.originLoad({
+  canon:f.canonicalize(url), request:new Request(url,{headers}), cache,
+  cacheKey:new Request(url), ctx:f.ctx, env:f.env, renderOrigin:f.env.RENDER_ORIGIN,
+});
+const missing = await origin(down, {match:async()=>undefined});
+assert.equal(missing.status,503);
+assert.equal(missing.headers.get('x-mp-route-attempts'),'0');
+assert.equal(missing.headers.get('x-mp-route-mode'),'registry-unavailable');
+assert.match(missing.headers.get('cache-control'),/no-store/);
+assert.equal(missing.cacheable,false);
+const cached = await origin(down, {match:async()=>down.buildStored('{"cached":true}',{
+  ttl:1,swr:1,storedAt:down.clock.now-3_000,clientCc:'public, max-age=1',
+})});
+assert.equal(cached.status,200);
+assert.equal(cached.headers.get('x-proxy-cache'),'STALE-ERROR');
+assert.deepEqual(down.calls,[]);
+const hotFirst=fixture({HOT_API_ENABLED:'true',HOT_API:{fetch:async()=>Response.json({ok:true},{headers:{'x-hot-api':'hyperdrive'}})}});
+assert.equal((await origin(hotFirst,{})).headers.get('x-mp-backend-id'),'hot-api');
+assert.deepEqual(hotFirst.calls,[]);
+const cookieRead=fixture({REFERENCE_KV:{get:async()=>registry(4,[servers[1]])}});
+assert.equal((await origin(cookieRead,{}, {cookie:'session=test'})).headers.get('x-mp-backend-id'),'west');
+
+const expiry=fixture({GATEWAY_HEALTH:coordinator(()=>reply(11,servers))},(host, clock)=>{
+  clock.now+=15_001;
+  return host==='east.example.com'?503:200;
+});
+const expired = await expiry.run();
+assert.equal(expired.r.res.status,503);
+assert.equal(expired.r.attempts,1);
+assert.deepEqual(expiry.calls,['east.example.com'],'expired lease cannot begin another upstream attempt');
+
+await Promise.all([hung,pool,admin,disabledCold,strict,flagOff,failover,expiry,down,hotFirst,cookieRead].flatMap(f=>f.waits));
+console.log(`mock routing: ${baseline.ms}ms old hung-registry fallback, ${cold.ms}ms healthy authority cold start, ${warm.ms}ms warm with hung refresh, ${coldFailures[0].ms}ms cold authority timeout (503, no origin called)`);
 console.log('nonblocking public routing tests passed');

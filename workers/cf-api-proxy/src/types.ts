@@ -305,7 +305,6 @@ export interface AnalyticsDatasetLike {
 export interface Env {
   RENDER_ORIGIN?: string;
   GATEWAY_NONBLOCKING_PUBLIC_READS?: string;
-  GATEWAY_PUBLIC_BOOTSTRAP_POOL?: string;
   FRONTEND_ORIGIN?: string;
   FRONTEND_GATEWAY_HOSTS?: string;
   GATEWAY_ALLOWED_HOSTS?: string;
