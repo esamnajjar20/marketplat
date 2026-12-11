@@ -335,11 +335,13 @@ export function ImageUpload({
         }}
         role="button"
         tabIndex={0}
-        aria-label={isCoarsePointer ? 'رفع الصور — اضغط لاختيار الملفات' : 'رفع الصور — اضغط أو اسحب الملفات هنا'}
+        aria-label={isCoarsePointer ? 'رفع الصور — المس لاختيار الملفات' : 'رفع الصور — اضغط أو اسحب الملفات هنا'}
       >
         <p className="text-sm text-muted-foreground">
           {isCoarsePointer ? (
-            <>اضغط لإضافة صور من جهازك</>
+            // VISUAL-BATCH7-01: tap-appropriate wording on touch devices —
+            // «اضغط» reads as mouse-click to mobile reviewers.
+            <>المس لإضافة صور من جهازك</>
           ) : (
             <>اسحب الصور هنا أو <span className="text-primary underline">تصفّح</span></>
           )}

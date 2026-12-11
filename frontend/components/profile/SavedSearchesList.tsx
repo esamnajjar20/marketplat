@@ -10,6 +10,7 @@ import { CONDITION_LABELS, ROUTES } from '@/lib/constants';
 import { formatDate, formatPrice } from '@/lib/formatters';
 import type { SavedSearch, SavedSearchFilters } from '@/types/savedSearch.types';
 import { cn } from '@/lib/utils';
+import { savedSearchDedupeKey } from '@/lib/savedSearchDedupe';
 import { buildFilterParams, buildFilterHref } from '../../../shared/filters';
 
 function searchUrlFor(filters: SavedSearchFilters): string {
@@ -171,6 +172,17 @@ function ListSkeleton() {
 export function SavedSearchesList() {
   const { data: searches, isLoading, isError, refetch } = useSavedSearches();
 
+  // VISUAL-BATCH7-05: collapse exact twins (same label + same filters) —
+  // double saves used to render as indistinguishable duplicate cards with
+  // identical delete labels.
+  const seen = new Set<string>();
+  const uniqueSearches = (searches ?? []).filter((search) => {
+    const key = savedSearchDedupeKey(search.label, search.filters as Record<string, unknown>);
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+
   return (
     <div className="space-y-4">
       {isLoading && <ListSkeleton />}
@@ -225,9 +237,9 @@ export function SavedSearchesList() {
         </div>
       )}
 
-      {!isLoading && !isError && (searches ?? []).length > 0 && (
+      {!isLoading && !isError && uniqueSearches.length > 0 && (
         <div className="space-y-3">
-          {(searches ?? []).map((search) => (
+          {uniqueSearches.map((search) => (
             <SavedSearchRow key={search.id} search={search} />
           ))}
         </div>

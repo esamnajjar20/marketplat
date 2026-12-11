@@ -154,7 +154,7 @@ export function EntityFavoritesList({ type }: Props) {
   if (isLoading) {
     return (
       <div className={type === 'STORE'
-        ? 'grid grid-cols-2 gap-3 sm:grid-cols-[repeat(auto-fill,minmax(11rem,1fr))] sm:gap-4'
+        ? 'grid grid-cols-2 gap-3 sm:grid-cols-[repeat(auto-fit,minmax(11rem,1fr))] sm:gap-4'
         : 'grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4'}>
         {Array.from({ length: 6 }).map((_, i) => <EntityCardSkeleton key={i} type={type} />)}
       </div>
@@ -216,7 +216,9 @@ export function EntityFavoritesList({ type }: Props) {
       <div
         className={
           type === 'STORE'
-            ? 'grid grid-cols-2 gap-3 sm:grid-cols-[repeat(auto-fill,minmax(11rem,1fr))] sm:gap-4' /* FIX ENTLIST-GRID: Rule 11 */
+            // FIX ENTLIST-GRID: Rule 11. VISUAL-BATCH7-04: auto-fit so
+            // empty tracks collapse and cards use the full content width.
+            ? 'grid grid-cols-2 gap-3 sm:grid-cols-[repeat(auto-fit,minmax(11rem,1fr))] sm:gap-4'
             : 'grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4'
         }
       >

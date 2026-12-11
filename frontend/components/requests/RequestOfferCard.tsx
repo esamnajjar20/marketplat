@@ -79,7 +79,9 @@ export function RequestOfferCard({ offer, context = 'public', action, className 
           </div>
 
           {offer.message && (
-            <p className="text-sm-tight leading-relaxed text-[var(--color-text-primary)]">{offer.message}</p>
+            // VISUAL-BATCH7-06b: bidi-isolate user text (same class of fix
+            // as VISUAL-BATCH3-C2 on RequestCard).
+            <p className="text-sm-tight leading-relaxed text-[var(--color-text-primary)]"><bdi>{offer.message}</bdi></p>
           )}
 
           <div className="mt-auto flex flex-wrap gap-2 pt-1">
@@ -128,13 +130,13 @@ export function RequestOfferCard({ offer, context = 'public', action, className 
               CARD_PRESS,
             )}
           >
-            {request.title ?? 'طلب'}
+            <bdi>{request.title ?? 'طلب'}</bdi>
           </IntentPrefetchLink>
         ) : showOfferer ? (
-          <p className="truncate text-sm font-semibold text-foreground">من: {offer.offerer?.name}</p>
+          <p className="truncate text-sm font-semibold text-foreground">من: <bdi>{offer.offerer?.name}</bdi></p>
         ) : null}
         {offer.message && (
-          <p className="line-clamp-2 text-xs leading-relaxed text-muted-foreground">{offer.message}</p>
+          <p className="line-clamp-2 text-xs leading-relaxed text-muted-foreground"><bdi>{offer.message}</bdi></p>
         )}
         <div className="mt-auto flex min-h-5 items-center gap-2 border-t border-border/40 pt-2 text-xs text-muted-foreground">
           {offer.createdAt && (

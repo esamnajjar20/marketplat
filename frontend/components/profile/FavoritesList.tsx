@@ -103,9 +103,11 @@ export function FavoritesList() {
     }
   }
 
+  // VISUAL-BATCH7-04: auto-fit (not auto-fill) so empty tracks collapse —
+  // auto-fill left phantom 11rem tracks the cards could not use.
   if (isLoading) {
     return (
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-[repeat(auto-fill,minmax(11rem,1fr))] sm:gap-4">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-[repeat(auto-fit,minmax(11rem,1fr))] sm:gap-4">
         {Array.from({ length: 6 }).map((_, i) => <AdCardSkeleton key={i} />)}
       </div>
     );
@@ -174,7 +176,7 @@ export function FavoritesList() {
         </Button>
       </div>
 
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-[repeat(auto-fill,minmax(11rem,1fr))] sm:gap-4">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-[repeat(auto-fit,minmax(11rem,1fr))] sm:gap-4">
         {items.map((fav) => {
           const key = fav.ad.id;
           const isSelected = selected.has(key);

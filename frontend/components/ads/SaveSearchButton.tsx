@@ -40,6 +40,8 @@ import { Button } from '@/components/shared/ui/Button';
 import { Input } from '@/components/shared/ui/Input';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/shared/ui/Dialog';
 import { useCreateSavedSearch } from '@/hooks/mutations/useSavedSearchMutations';
+import { useSavedSearches } from '@/hooks/queries/useSavedSearches';
+import { savedSearchDedupeKey } from '@/lib/savedSearchDedupe';
 import { useAuthStore, selectIsAuthenticated } from '@/store/auth.store';
 import { ROUTES } from '@/lib/constants';
 import { signalNavigationStart } from '@/components/shared/NavigationProgress';
@@ -131,6 +133,7 @@ export function SaveSearchButton({ type, queryParamKey = 'q' }: SaveSearchButton
   const [label, setLabel] = useState('');
   const isAuth = useAuthStore(selectIsAuthenticated);
   const createSavedSearch = useCreateSavedSearch();
+  const { data: existingSearches } = useSavedSearches();
 
   // The type actually in effect for building filters/label/notice —
   // the prop when given, otherwise whatever the picker step set.
@@ -184,6 +187,17 @@ export function SaveSearchButton({ type, queryParamKey = 'q' }: SaveSearchButton
     if (!effectiveType) return;
     if (!label.trim()) { toast.error('يرجى إدخال اسم للبحث'); return; }
     const filters = filtersFromParams(sp, effectiveType, queryParamKey);
+    // VISUAL-BATCH7-05: block exact twins up front — a double save used to
+    // create two indistinguishable cards for the same search.
+    const key = savedSearchDedupeKey(label, filters as Record<string, unknown>);
+    const isDuplicate = (existingSearches ?? []).some(
+      (s) => savedSearchDedupeKey(s.label, s.filters as Record<string, unknown>) === key,
+    );
+    if (isDuplicate) {
+      toast.error('هذا البحث محفوظ لديك مسبقًا');
+      setOpen(false);
+      return;
+    }
     createSavedSearch.mutate(
       { label: label.trim(), filters },
       { onSuccess: () => setOpen(false) }
