@@ -417,44 +417,110 @@ const SSE_STABLE_CONNECTION_MS = 25_000;
 const NOTIFICATION_REFRESH_DEBOUNCE_MS = 180;
 const SSE_LAST_EVENT_STORAGE_KEY = 'marketplat:sse:last-event-id';
 
-export function useNotificationStream(options?: Options) {
-  const isAuthenticated = useAuthStore(selectIsAuthenticated);
-  const accessToken = useAuthStore(selectAccessToken);
-  const userId = useAuthStore(selectUser)?.id ?? null;
-  // FIX N4: boolean presence only — avoids SSE restart on every refresh rotation.
-  const hasAccessToken = Boolean(accessToken);
-  const queryClient = useQueryClient();
-  const [connected, setConnected] = useState(false);
-  const onEventRef = useRef(options?.onEvent);
-  const accessTokenRef = useRef(accessToken);
-  const isAuthenticatedRef = useRef(isAuthenticated);
+/**
+ * RESILIENCE-SSE-01 — module-level stream session manager.
+ *
+ * The SSE connection used to live inside a React effect, so its lifetime was
+ * tied to whichever component mounted the hook: a remount (page navigation,
+ * StrictMode's simulated unmount/remount, the runtime chunk re-mounting)
+ * tore the stream down and opened a fresh one, and two concurrent mounts
+ * opened TWO connections (the app's own request journal flagged
+ * concurrentDuplicate:true on /notifications/stream).
+ *
+ * The connection now lives in a module-level session with leases:
+ *   - every mounted hook acquires a lease; the first acquire starts the
+ *     single shared session, later ones adopt it;
+ *   - releasing the last lease starts a short linger window — a remount
+ *     within the window adopts the still-live connection instead of
+ *     reconnecting;
+ *   - an acquire for a different user (account switch) closes the old
+ *     user's session before starting the new one.
+ * Events and connection state are fanned out to every subscriber, so all
+ * consumers observe the same single stream.
+ */
 
-  // SW-SSE-TOKEN-REF-01: keep the refs fresh without triggering the
-  // SSE effect. The connection itself only cares about "is this user
-  // logged in at all" — not which specific access token is currently
-  // in the store. Reading the token from a ref on the retry tick lets
-  // the same connection survive every 14-minute rotation of the access
-  // token, which previously tore down the SSE stream and re-established
-  // it (a 1-3 second window of missed events, six times an hour).
-  useEffect(() => {
-    onEventRef.current = options?.onEvent;
-  }, [options?.onEvent]);
+type StreamQueryClient = ReturnType<typeof useQueryClient>;
 
-  useEffect(() => {
-    accessTokenRef.current = accessToken;
-  }, [accessToken]);
+type StreamSession = {
+  userId: string | null;
+  stop: () => void;
+};
 
-  useEffect(() => {
-    isAuthenticatedRef.current = isAuthenticated;
-  }, [isAuthenticated]);
+let activeSession: StreamSession | null = null;
+let streamLeaseCount = 0;
+let streamLingerTimer: ReturnType<typeof setTimeout> | undefined;
 
-  useEffect(() => {
-    if (!isAuthenticated) {
-      setConnected(false);
-      streamConnected = false;
-      return;
+/** How long the connection survives the last unmount, to cover remounts. */
+const STREAM_LINGER_MS = 8_000;
+
+const streamEventListeners = new Set<(event: LiveStreamPayload) => void>();
+const streamStateListeners = new Set<(connected: boolean) => void>();
+
+function dispatchStreamEvent(event: LiveStreamPayload): void {
+  for (const listener of streamEventListeners) {
+    try {
+      listener(event);
+    } catch {
+      /* one bad listener must not break the stream or other listeners */
     }
+  }
+}
 
+function publishStreamConnected(next: boolean): void {
+  if (streamConnected === next) return;
+  streamConnected = next;
+  for (const listener of streamStateListeners) {
+    try {
+      listener(next);
+    } catch {
+      /* ignore */
+    }
+  }
+}
+
+function acquireNotificationStream(deps: { queryClient: StreamQueryClient; userId: string | null }): void {
+  streamLeaseCount += 1;
+  if (streamLingerTimer) {
+    clearTimeout(streamLingerTimer);
+    streamLingerTimer = undefined;
+  }
+  if (activeSession) {
+    // Same user: adopt the live connection — no second fetch, no reconnect.
+    if (activeSession.userId === deps.userId) return;
+    // Account switch: never mix the old account's stream into the new one.
+    activeSession.stop();
+    activeSession = null;
+    safeStorageRemove(SSE_LAST_EVENT_STORAGE_KEY, 'session');
+  }
+  activeSession = startStreamSession(deps);
+}
+
+function releaseNotificationStream(): void {
+  streamLeaseCount = Math.max(0, streamLeaseCount - 1);
+  if (streamLeaseCount > 0) return;
+  if (streamLingerTimer) clearTimeout(streamLingerTimer);
+  streamLingerTimer = setTimeout(() => {
+    streamLingerTimer = undefined;
+    if (streamLeaseCount > 0) return;
+    activeSession?.stop();
+    activeSession = null;
+  }, STREAM_LINGER_MS);
+}
+
+export function __resetNotificationStreamForTests(): void {
+  if (streamLingerTimer) {
+    clearTimeout(streamLingerTimer);
+    streamLingerTimer = undefined;
+  }
+  activeSession?.stop();
+  activeSession = null;
+  streamLeaseCount = 0;
+  streamEventListeners.clear();
+  streamStateListeners.clear();
+  streamConnected = false;
+}
+
+function startStreamSession({ queryClient, userId }: { queryClient: StreamQueryClient; userId: string | null }): StreamSession {
     const sessionUserId = userId;
     const ac = new AbortController();
     let closed = false;
@@ -470,6 +536,7 @@ export function useNotificationStream(options?: Options) {
     let everConnected = false;
     let failures = 0;
     let connectionStartedAt = 0;
+    let connecting = false;
     let notificationRefreshTimer: ReturnType<typeof setTimeout> | undefined;
     // Poll only as a low-frequency safety net while SSE is unavailable.
     // Healthy streams remain event-driven; background/offline tabs do no work.
@@ -477,7 +544,7 @@ export function useNotificationStream(options?: Options) {
       if (
         closed ||
         streamConnected ||
-        !accessTokenRef.current ||
+        !useAuthStore.getState().accessToken ||
         document.visibilityState === 'hidden' ||
         !navigator.onLine ||
         useAuthStore.getState().user?.id !== sessionUserId
@@ -533,24 +600,28 @@ export function useNotificationStream(options?: Options) {
       Math.min(RECONNECT_MAX_MS, RECONNECT_BASE_MS * 2 ** Math.min(failures, 5)) *
       (0.75 + Math.random() * 0.5); // jitter: don't reconnect a whole fleet in lockstep
 
+    const isCurrentAccount = () => {
+      const state = useAuthStore.getState();
+      return state.isAuthenticated && (state.user?.id ?? null) === sessionUserId;
+    };
     async function connect() {
-      if (closed) return;
-      // Read the token fresh on every connect/reconnect from the ref,
+      retryTimer = undefined;
+      if (closed || connecting || !isCurrentAccount()) return;
+      // Read the token fresh on every connect/reconnect from the store,
       // so a rotation mid-stream does not require tearing down.
-      const token = accessTokenRef.current;
+      const token = useAuthStore.getState().accessToken;
       if (!token) {
         // FIX N4-SSE-OFFLINE-BOOT: app may start offline with
         // isAuthenticated=true and accessToken='' (auth.store
-        // onRehydrateStorage). Previously we returned with no timer, so
-        // when the real token arrived the effect did not re-run (deps
-        // are only isAuthenticated + queryClient). Schedule a soft
-        // retry so connect picks up the token after AuthHydration
-        // finishes without requiring a full page reload.
-        if (!closed && isAuthenticatedRef.current) {
+        // onRehydrateStorage). Schedule a soft retry so connect picks up
+        // the token after AuthHydration finishes without requiring a full
+        // page reload.
+        if (!closed && useAuthStore.getState().isAuthenticated) {
           retryTimer = setTimeout(connect, nextDelay());
         }
         return;
       }
+      connecting = true;
       try {
         const res = await fetch(`${API_BASE_URL}/notifications/stream`, {
           method: 'GET',
@@ -562,11 +633,14 @@ export function useNotificationStream(options?: Options) {
           signal: ac.signal,
           credentials: 'include',
         });
+        if (closed || !isCurrentAccount()) {
+          void res.body?.cancel().catch(() => undefined);
+          return;
+        }
         if (!res.ok || !res.body) {
           throw new Error(`stream HTTP ${res.status}`);
         }
-        setConnected(true);
-        streamConnected = true;
+        publishStreamConnected(true);
         connectionStartedAt = Date.now();
         // Reconnect with no resume point (first drop before any id, or after a
         // server restart) cannot be replayed → refetch once to be safe.
@@ -691,7 +765,7 @@ export function useNotificationStream(options?: Options) {
 
               // FIX-F1-ORDER-01: advance lastEventId only after the handler
               // succeeds; otherwise a throw silently loses the event forever.
-              onEventRef.current?.(payload);
+              dispatchStreamEvent(payload);
               if (eventId) {
                 lastEventId = eventId;
                 try { safeStorageSet(SSE_LAST_EVENT_STORAGE_KEY, eventId, 'session'); } catch { /* storage unavailable */ }
@@ -705,8 +779,8 @@ export function useNotificationStream(options?: Options) {
           }
         }
       } catch {
-        setConnected(false);
-        streamConnected = false;
+        if (closed || !isCurrentAccount()) return;
+        publishStreamConnected(false);
         if (!closed && !ac.signal.aborted) {
           // Only reset the failure streak after a genuinely stable connection.
           // A quick HTTP 200 followed by EOF/timeout is not a healthy session.
@@ -718,9 +792,11 @@ export function useNotificationStream(options?: Options) {
         }
         connectionStartedAt = 0;
         return;
+      } finally {
+        connecting = false;
       }
-      setConnected(false);
-      streamConnected = false;
+      if (closed || !isCurrentAccount()) return;
+      publishStreamConnected(false);
       if (!closed && !ac.signal.aborted) {
         // Some hosting paths close an SSE stream cleanly after a short idle
         // window. Treat a short-lived clean EOF as a reconnect failure too,
@@ -735,38 +811,90 @@ export function useNotificationStream(options?: Options) {
     }
 
     const onOnline = () => {
-      if (!closed && !streamConnected) {
+      if (!closed && !connecting && !streamConnected) {
         if (retryTimer) clearTimeout(retryTimer);
         retryTimer = setTimeout(connect, 0);
       }
     };
+    const unsubscribeAuth = useAuthStore.subscribe(() => {
+      // Logout is not a navigation remount: close this account's stream now.
+      if (!closed && !isCurrentAccount()) {
+        if (activeSession?.userId === sessionUserId) {
+          activeSession.stop();
+          activeSession = null;
+          safeStorageRemove(SSE_LAST_EVENT_STORAGE_KEY, 'session');
+        }
+      }
+    });
     const unsubscribeNetwork = subscribeNetworkLifecycle((event) => {
       if (event.type === 'online' || event.type === 'resume') onOnline();
     });
 
     void connect();
 
-    return () => {
-      unsubscribeNetwork();
-      closed = true;
-      ac.abort();
-      clearInterval(disconnectedFallbackTimer);
-      if (retryTimer) clearTimeout(retryTimer);
-      if (notificationRefreshTimer) {
-        clearTimeout(notificationRefreshTimer);
-        notificationRefreshTimer = undefined;
-        // Do not lose a delivered event just because the stream component
-        // unmounted before its debounce window elapsed (unless account changed).
-        flushNotificationRefresh();
-      }
-      pendingServiceDataRefresh = false;
-      pendingLiveDataKeys.clear();
-      setConnected(false);
-      streamConnected = false;
+    return {
+      userId: sessionUserId,
+      stop: () => {
+        unsubscribeNetwork();
+        unsubscribeAuth();
+        closed = true;
+        ac.abort();
+        clearInterval(disconnectedFallbackTimer);
+        if (retryTimer) clearTimeout(retryTimer);
+        if (notificationRefreshTimer) {
+          clearTimeout(notificationRefreshTimer);
+          notificationRefreshTimer = undefined;
+          // Do not lose a delivered event just because the stream session
+          // stopped before its debounce window elapsed (unless account changed).
+          flushNotificationRefresh();
+        }
+        pendingServiceDataRefresh = false;
+        pendingLiveDataKeys.clear();
+        publishStreamConnected(false);
+      },
     };
+}
+
+export function useNotificationStream(options?: Options) {
+  const isAuthenticated = useAuthStore(selectIsAuthenticated);
+  const accessToken = useAuthStore(selectAccessToken);
+  const userId = useAuthStore(selectUser)?.id ?? null;
+  // FIX N4: boolean presence only — avoids SSE restart on every refresh rotation.
+  const hasAccessToken = Boolean(accessToken);
+  const queryClient = useQueryClient();
+  const [connected, setConnected] = useState(streamConnected);
+  const onEventRef = useRef(options?.onEvent);
+
+  // Keep the event ref fresh without touching the shared session.
+  useEffect(() => {
+    onEventRef.current = options?.onEvent;
+  }, [options?.onEvent]);
+
+  // RESILIENCE-SSE-01: subscribe to the shared stream's events and state.
+  useEffect(() => {
+    const eventListener = (event: LiveStreamPayload) => onEventRef.current?.(event);
+    streamEventListeners.add(eventListener);
+    const stateListener = (next: boolean) => setConnected(next);
+    streamStateListeners.add(stateListener);
+    setConnected(streamConnected);
+    return () => {
+      streamEventListeners.delete(eventListener);
+      streamStateListeners.delete(stateListener);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!isAuthenticated) {
+      setConnected(false);
+      return;
+    }
+    acquireNotificationStream({ queryClient, userId });
+    setConnected(streamConnected);
+    return releaseNotificationStream;
     // SW-SSE-TOKEN-REF-01 + FIX N4-SSE-OFFLINE-BOOT:
     // hasAccessToken (boolean) re-runs the effect when token appears
-    // after offline boot, without restarting on every token rotation.
+    // after offline boot; the manager adopts the live session instead of
+    // restarting the stream.
   }, [isAuthenticated, queryClient, hasAccessToken, userId]);
 
   return { connected };

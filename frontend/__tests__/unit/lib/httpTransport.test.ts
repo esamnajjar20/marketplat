@@ -131,6 +131,13 @@ describe('httpTransport', () => {
     expect(error.response?.status).toBe(503);
   });
 
+  it('preserves gateway status when the error body is HTML', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('<html>Unavailable</html>', { status: 503 })));
+    await expect(createHttpTransport(BASE).get('/x')).rejects.toMatchObject({
+      code: 'ERR_BAD_RESPONSE', response: { status: 503, data: undefined },
+    });
+  });
+
   it('surfaces transport failures as ERR_NETWORK with no response (isNetworkFailure shape)', async () => {
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('fetch failed')));
     const transport = createHttpTransport(BASE);

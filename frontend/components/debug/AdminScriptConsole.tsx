@@ -154,7 +154,10 @@ export function AdminScriptConsole() {
     // PERF: the setting fetch must not compete with first paint on every
     // page (this console mounts site-wide for admin accounts). Schedule
     // the initial read for idle time; focus/visibility refreshes stay
-    // eager (and are coalesced by the shared loader's 5-minute TTL).
+    // eager but are coalesced by the shared loader's 15-minute
+    // sessionStorage-backed TTL (RESILIENCE-ADMIN-SETTING-01), so they no
+    // longer translate into one fetch per navigation — at most one real
+    // network call per 15 minutes reaches this admin-only endpoint.
     let cancelInitial: () => void;
     if (typeof window.requestIdleCallback === 'function') {
       const idleId = window.requestIdleCallback(() => refreshSetting(), { timeout: 3000 });

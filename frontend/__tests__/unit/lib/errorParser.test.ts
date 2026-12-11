@@ -11,7 +11,7 @@
  *  - 5xx never leaks backend message
  *  - 401 never leaks backend message (session details)
  */
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { HttpError } from '@/lib/httpTransport';
 import { parseApiError, getFieldError, type ParsedError } from '@/lib/errorParser';
 
@@ -267,11 +267,71 @@ describe('parseApiError — 429 Retry-After', () => {
 // ── Network error ─────────────────────────────────────────────────
 
 describe('parseApiError — network error (no response)', () => {
-  it('returns Arabic connectivity message with statusCode 0', () => {
+  it('returns the connectivity message when the device is genuinely offline', () => {
+    const onLineSpy = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
     const err = makeNetworkError();
     const result = parseApiError(err);
     expect(result.statusCode).toBe(0);
+    expect(result.code).toBe('NETWORK_ERROR');
     expect(result.message).toBe('تعذّر الاتصال بالخادم، تحقق من اتصالك بالإنترنت');
+    onLineSpy.mockRestore();
+  });
+
+  it('online + no response points at the server, not the user\'s internet', () => {
+    // RESILIENCE-ERR-SURFACE-01: a slow/cold backend used to surface
+    // «تحقق من اتصالك بالإنترنت», sending users the wrong way.
+    const err = makeNetworkError();
+    const result = parseApiError(err);
+    expect(result.statusCode).toBe(0);
+    expect(result.code).toBe('BACKEND_BUSY');
+    expect(result.message).toBe('الخادم لا يستجيب حاليًا. حاول مرة أخرى بعد قليل.');
+  });
+
+  it('online + timeout words it as a slow server', () => {
+    const err = new HttpError('timeout of 20000ms exceeded', { code: 'ECONNABORTED' });
+    const result = parseApiError(err);
+    expect(result.statusCode).toBe(0);
+    expect(result.code).toBe('BACKEND_BUSY');
+    expect(result.message).toBe('استغرق الخادم وقتًا أطول من المتوقع. حاول مرة أخرى بعد قليل.');
+  });
+
+  it('a circuit-open fail-fast rejection reports a slow backend', () => {
+    const err = new HttpError('Backend unavailable — circuit open, failing fast', { code: 'ERR_NETWORK' }) as HttpError & { circuitOpen?: boolean };
+    err.circuitOpen = true;
+    const result = parseApiError(err);
+    expect(result.statusCode).toBe(0);
+    expect(result.code).toBe('BACKEND_BUSY');
+    expect(result.message).toBe('الخادم بطيء حاليًا. حاول مرة أخرى بعد قليل.');
+  });
+});
+
+// ── RESILIENCE-ERR-SURFACE-01: specific backend messages ──────────
+
+describe('parseApiError — specific server messages vs generic codes', () => {
+  it('400 with a generic code surfaces the specific backend message (Arabic)', () => {
+    const err = makeAxiosError(400, 'لا يمكنك الإبلاغ عن إعلانك الخاص', {}, undefined, 'VALIDATION_ERROR');
+    expect(parseApiError(err).message).toBe('لا يمكنك الإبلاغ عن إعلانك الخاص');
+  });
+
+  it('400 translates a known English business-rule message', () => {
+    const err = makeAxiosError(400, 'You cannot report your own ad', {}, undefined, 'BAD_REQUEST');
+    const result = parseApiError(err);
+    expect(result.message).toBe('لا يمكنك الإبلاغ عن إعلانك الخاص');
+  });
+
+  it('400 translates the duplicate-report message', () => {
+    const err = makeAxiosError(400, 'You have already reported this store');
+    expect(parseApiError(err).message).toBe('لقد أبلغت عن هذا المتجر مسبقًا');
+  });
+
+  it('400 never renders an untranslated English backend message', () => {
+    const err = makeAxiosError(400, 'Some brand new English failure nobody mapped');
+    expect(parseApiError(err).message).toBe('البيانات المرسلة غير صحيحة');
+  });
+
+  it('400 keeps the specific dictionary translation when the code is specific', () => {
+    const err = makeAxiosError(400, 'Email already in use', {}, undefined, 'EMAIL_ALREADY_EXISTS');
+    expect(parseApiError(err).message).toBe('البريد الإلكتروني مستخدم بالفعل');
   });
 });
 
@@ -582,12 +642,24 @@ describe('structured error contract metadata', () => {
     expect(parsed.meta).toEqual({ resource: 'product' });
   });
 
-  it('returns a stable NETWORK_ERROR code for a request with no response', () => {
+  it('returns a stable NETWORK_ERROR code for a request with no response while offline', () => {
+    const onLineSpy = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
     const err = makeAxiosError(0, 'Network Error');
     (err as { response?: unknown }).response = undefined;
     const parsed = parseApiError(err);
     expect(parsed.statusCode).toBe(0);
     expect(parsed.code).toBe('NETWORK_ERROR');
+    onLineSpy.mockRestore();
+  });
+
+  it('returns BACKEND_BUSY for a request with no response while online', () => {
+    // RESILIENCE-ERR-SURFACE-01: an unreachable/slow server is not the
+    // user's internet. The code lets UI tell the two apart.
+    const err = makeAxiosError(0, 'Network Error');
+    (err as { response?: unknown }).response = undefined;
+    const parsed = parseApiError(err);
+    expect(parsed.statusCode).toBe(0);
+    expect(parsed.code).toBe('BACKEND_BUSY');
   });
 });
 

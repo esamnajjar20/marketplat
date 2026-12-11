@@ -61,6 +61,7 @@ export function ApiError({ error, onRetry, variant = 'page' }: ApiErrorProps) {
   if (kind === 'forbidden') return <Forbidden />;
 
   const isNetwork = kind === 'network';
+  const isBackendBusy = kind === 'backend-busy';
   const is404 = kind === 'not-found';
   const isConflict = kind === 'conflict';
   const isRateLimited = kind === 'rate-limit';
@@ -69,19 +70,21 @@ export function ApiError({ error, onRetry, variant = 'page' }: ApiErrorProps) {
 
   const title = isNetwork
     ? 'تعذّر الاتصال'
-    : is404
-      ? 'غير موجود'
-      : isConflict
-        ? 'تعارض في البيانات'
-        : isRateLimited
-          ? 'طلبات كثيرة جداً'
-          : isUnavailable
-            ? 'الخدمة غير متاحة مؤقتاً'
-            : isServer
-              ? 'خطأ في الخادم'
-              : statusCode >= 400
-                ? 'تعذّر تنفيذ الطلب'
-                : 'حدث خطأ ما';
+    : isBackendBusy
+      ? 'الخادم لا يستجيب حاليًا'
+      : is404
+        ? 'غير موجود'
+        : isConflict
+          ? 'تعارض في البيانات'
+          : isRateLimited
+            ? 'طلبات كثيرة جداً'
+            : isUnavailable
+              ? 'الخدمة غير متاحة مؤقتاً'
+              : isServer
+                ? 'خطأ في الخادم'
+                : statusCode >= 400
+                  ? 'تعذّر تنفيذ الطلب'
+                  : 'حدث خطأ ما';
 
   // Do not expose raw server/runtime messages for 5xx errors. They can
   // contain implementation details; this surface should stay safe and actionable.
@@ -99,7 +102,7 @@ export function ApiError({ error, onRetry, variant = 'page' }: ApiErrorProps) {
     ? <WifiOff aria-hidden />
     : is404
       ? <SearchX aria-hidden />
-      : isUnavailable
+      : isUnavailable || isBackendBusy
         ? <CloudOff aria-hidden />
         : isConflict
           ? <ShieldAlert aria-hidden />

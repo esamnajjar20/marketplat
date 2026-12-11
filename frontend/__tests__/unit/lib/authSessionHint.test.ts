@@ -12,7 +12,7 @@ describe('hasCookie', () => {
 });
 
 describe('shouldSkipAnonymousRefresh', () => {
-  const base = { cookieString: '', hasPersistedUser: false, isNative: false };
+  const base = { cookieString: '', isNative: false };
 
   it('skips for a visitor with no session signals', () => {
     expect(shouldSkipAnonymousRefresh(base)).toBe(true);
@@ -25,9 +25,6 @@ describe('shouldSkipAnonymousRefresh', () => {
   });
   it('does not skip when an access token cookie exists', () => {
     expect(shouldSkipAnonymousRefresh({ ...base, cookieString: 'app_access_token=abc' })).toBe(false);
-  });
-  it('does not skip when a user is persisted (offline/restore flows)', () => {
-    expect(shouldSkipAnonymousRefresh({ ...base, hasPersistedUser: true })).toBe(false);
   });
   it('never skips inside the native app', () => {
     expect(shouldSkipAnonymousRefresh({ ...base, isNative: true })).toBe(false);

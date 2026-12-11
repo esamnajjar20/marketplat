@@ -220,39 +220,11 @@ export function AuthHydrationProvider({ children }: AuthHydrationProviderProps) 
     if (!isHydrated || hasRunRef.current) return;
     hasRunRef.current = true;
 
-    // API-INT-05 FIX: Wrap the entire auth-restore flow in a timeout.
-    // Without this, a dead network (no response at all) causes the app to
-    // hang in a semi-hydrated state indefinitely — isAuthenticated stays
-    // false (since setAccessToken was never called) but no error is surfaced.
-    // 8 seconds is generous: refresh + /me combined.
-    //
-    // FIX AUTH-05: previously the AbortController's signal was created
-    // but never passed into authApi.refresh()/usersApi.getMe(), so
-    // controller.abort() after 8s did nothing — the real bound was each
-    // axios call's own 15s timeout (up to 30s for both, sequentially).
-    // Now the signal is threaded through both calls so the 8s timeout
-    // documented here is the one that actually applies.
-    //
-    // Declared here (not inside the IIFE below) so the effect's own
-    // cleanup function — which aborts on unmount — can reach the same
-    // controller instance; it previously lived inside the IIFE and was
-    // out of scope for that cleanup, causing a ReferenceError.
-    const controller = new AbortController();
-    // AUTH-RACE-TIMEOUT-01: raised from 8s. Two concurrent
-    // /auth/refresh calls can run at page load (this one and the SW's
-    // queue-replay one). When this request loses the race it receives
-    // a 401 TOKEN_MISMATCH — the retry logic below catches that, but
-    // the request must survive long enough to actually get the 401
-    // response rather than being aborted first. 15s is comfortably
-    // above the backend's normal response time and below the point at
-    // which a user would consider the page hung.
-    const timeout    = setTimeout(() => controller.abort(), 15_000);
-
-    // AUTH-ANON-REFRESH-01: a visitor with no session hint cookie, no access-token
-    // cookie and no persisted user cannot have a refresh token (the backend sets
-    // app_has_session together with it). Skip the guaranteed-401 /auth/refresh so
-    // anonymous page loads stay free of a failed request and console error.
-    // Any doubt (hint present, persisted user, native app) keeps the old behaviour.
+    // The core transport bounds refresh and its optional profile fallback
+    // individually. Do not start a short fallback timer before refresh, or
+    // a successful cold-start refresh would leave the fallback pre-aborted.
+    // With no browser-readable session cookies, skip anonymous restore.
+    // A native shell does not get the middleware's mirror cookie.
     //
     // FIX WEB-PENDING-LOGOUT-01: never skip while a server-side logout is
     // still owed — the pending-logout branch below must get to run even when
@@ -262,14 +234,30 @@ export function AuthHydrationProvider({ children }: AuthHydrationProviderProps) 
       !hasPendingServerLogout() &&
       shouldSkipAnonymousRefresh({
         cookieString: document.cookie,
-        hasPersistedUser: Boolean(useAuthStore.getState().user),
         isNative: Boolean(
           (window as Window & { Capacitor?: { isNativePlatform?: () => boolean } })
             .Capacitor?.isNativePlatform?.(),
         ),
       })
     ) {
-      clearTimeout(timeout);
+      // RESILIENCE-ANON-REFRESH-01: no hint cookies means no server-side
+      // session exists (the hint tracks the refresh cookie's lifetime).
+      // A persisted user in localStorage is then just a stale leftover —
+      // clear it so protected layouts don't park on the "restore stalled"
+      // screen or loop doomed refreshes.
+      const persisted = useAuthStore.getState();
+      if (persisted.user) {
+        if (isDeviceOffline()) {
+          // An offline shell can lack fresh middleware cookies. Preserve
+          // its existing cached-session behavior, without a network call.
+          persisted.setAccessToken(persisted.accessToken ?? '');
+        } else {
+          logout();
+          deleteCookie('app_access_token');
+          deleteCookie('app_user_role');
+          deleteCookie('app_has_session');
+        }
+      }
       setAuthResolved();
       return;
     }
@@ -357,14 +345,12 @@ export function AuthHydrationProvider({ children }: AuthHydrationProviderProps) 
         // queryClient.fetchQuery on the same auth.me() key, so the
         // hook's own request dedupes with this one and the query
         // cache stays in sync from a single source.
-        // controller.signal is still passed through the queryFn so
-        // the outer abort semantics are preserved.
         // BOOTSTRAP-01: one /users/me/bootstrap instead of parallel
         // /me + unread×2 + notifications + seller + stats + favorites.
         let bootstrap = refreshRes.data.data!.bootstrap ?? null;
         if (!bootstrap?.me) {
           bootstrap = await usersApi
-            .getBootstrap({ signal: controller.signal })
+            .getBootstrap()
             .then((r) => r.data.data ?? null);
         }
         if (!bootstrap?.me) throw new Error('empty /users/me/bootstrap response');
@@ -449,9 +435,7 @@ export function AuthHydrationProvider({ children }: AuthHydrationProviderProps) 
         // the user to have visited /dashboard or /my-services once first
         // to populate offlineJsonCache. See lib/offlineSelfWarm.ts's
         // own header for the exact gap this closes. Fire-and-forget:
-        // intentionally NOT threaded through `controller.signal`, so a
-        // slow network doesn't extend this effect's own 8s window and
-        // an early unmount doesn't cancel the warmup for nothing.
+        // a slow network must not extend hydration.
         warmSelfDataLazily(queryClient, user.id);
 
         // AUDIT-FIX M-1: prefetch page 1 of favorites so the ids Set is
@@ -593,7 +577,7 @@ export function AuthHydrationProvider({ children }: AuthHydrationProviderProps) 
             if (isSessionRevoked()) return;
 
             const retryBootstrap = await usersApi
-              .getBootstrap({ signal: controller.signal })
+              .getBootstrap()
               .then((r) => r.data.data);
             const retryUser = retryBootstrap?.me;
             if (retryUser) {
@@ -628,7 +612,15 @@ export function AuthHydrationProvider({ children }: AuthHydrationProviderProps) 
           } catch (retryErr) {
             // Retry also failed. Fall through — the original err is
             // likely a genuine session-expired response.
-            console.warn('[auth] refresh retry failed:', retryErr);
+            // RESILIENCE-LOG-01: retryErr is a ParsedError plain object, so
+            // logging it directly printed "[object Object]". Log the
+            // useful fields instead.
+            const parsedRetryErr = parseApiError(retryErr);
+            console.warn('[auth] refresh retry failed:', {
+              message: parsedRetryErr.message,
+              statusCode: parsedRetryErr.statusCode,
+              code: parsedRetryErr.code,
+            });
           }
         }
 
@@ -660,35 +652,16 @@ export function AuthHydrationProvider({ children }: AuthHydrationProviderProps) 
         }
         // أونلاين + فشل بلا رد سيرفر: اترك isAuthenticated=false؛ user يبقى.
       } finally {
-        clearTimeout(timeout);
         // FIX AUTH-04: always mark the restore flow as settled, success
         // or failure, so ProtectedLayout/AdminLayout stop waiting.
         setAuthResolved();
       }
     })();
 
-    // T737 — deliberately do NOT abort on cleanup. The previous code
-    // called controller.abort() here, which broke auth hydration in dev
-    // under React StrictMode: StrictMode's simulated unmount/remount
-    // fires this cleanup immediately after the effect, and since
-    // hasRunRef.current was already set to true, the effect does not
-    // re-run on the simulated remount. The in-flight IIFE was aborted
-    // mid-flight, its catch treated AbortError as a pure network
-    // failure (no 401/403 status — see isDefiniteSessionRejection), the `finally`
-    // ran setAuthResolved() with isAuthenticated still false, and every
-    // protected page then bounced the user to /login even though their
-    // session was perfectly valid. StrictMode double-invokes ONLY in
-    // development, so this was a dev-only symptom — but it made
-    // signed-in flows nearly untestable under `next dev`.
-    //
-    // Not aborting is safe in production too: this provider sits at the
-    // root of AppProviders, so its real unmount means the whole app is
-    // being torn down (a full page unload kills the IIFE anyway). On a
-    // transient root remount, the IIFE's setters write to the global
-    // Zustand store — harmless, and the store is the single source of
-    // truth for anyone who renders after. The 8s timeout above already
-    // bounds the flow's worst case.
-    return () => clearTimeout(timeout);
+    // StrictMode replays this effect in development; it must not abort
+    // the single shared restore. Session cleanup cancels prior-account
+    // requests independently through the core transport.
+
   }, [
     isHydrated,
     logout,

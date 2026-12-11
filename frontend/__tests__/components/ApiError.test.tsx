@@ -41,6 +41,13 @@ describe('ApiError — status code dispatch', () => {
     expect(screen.getByText('الإعلان غير موجود')).toBeInTheDocument();
   });
 
+  it('does not blame the connection when the backend is slow', () => {
+    const message = 'استغرق الخادم وقتًا أطول من المتوقع. حاول مرة أخرى بعد قليل.';
+    render(<ApiError error={{ statusCode: 0, code: 'BACKEND_BUSY', message }} />);
+    expect(screen.getByText(message)).toBeInTheDocument();
+    expect(screen.queryByText(/تحقق من اتصالك/)).not.toBeInTheDocument();
+  });
+
   it('renders safe reassurance for 500+ without exposing raw server details', () => {
     render(<ApiError error={{ statusCode: 500, message: 'DB_HOST=private.internal stack trace' }} />);
     expect(screen.getByText('خطأ في الخادم')).toBeInTheDocument();
