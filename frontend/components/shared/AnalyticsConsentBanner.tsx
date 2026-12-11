@@ -59,7 +59,12 @@ export function AnalyticsConsentBanner() {
       role="dialog"
       aria-label="إعدادات تحليلات الاستخدام"
       data-analytics-consent
-      className="fixed [html[data-nav-open]_&]:hidden inset-x-3 bottom-[calc(var(--bottom-nav-offset,4.25rem)+0.5rem)] z-[80] mx-auto max-w-2xl rounded-2xl border border-border bg-card p-2.5 shadow-lg sm:p-4 md:bottom-5 sm:inset-x-auto sm:right-5 sm:left-auto"
+      // VISUAL-BATCH5-01: the banner sits at z-[80], above every Radix
+      // dialog/sheet (z-50), so it covered the /search filter sheet and any
+      // open dialog while it was up. Hide it whenever a dialog or sheet is
+      // open. The banner itself is role="dialog" but carries no
+      // data-state attribute, so this selector never matches itself.
+      className="fixed [html[data-nav-open]_&]:hidden [body:has([role=dialog][data-state=open])_&]:hidden inset-x-3 bottom-[calc(var(--bottom-nav-offset,4.25rem)+0.5rem)] z-[80] mx-auto max-w-2xl rounded-2xl border border-border bg-card p-2.5 shadow-lg sm:p-4 md:bottom-5 sm:inset-x-auto sm:right-5 sm:left-auto"
       dir="rtl"
     >
       {/* DETAILS-DESIGN-04: compact on mobile (one short line + slimmer

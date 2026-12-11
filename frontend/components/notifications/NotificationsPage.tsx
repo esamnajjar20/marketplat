@@ -115,6 +115,20 @@ export function NotificationsPage() {
   const groups = useMemo(() => groupNotificationsByDay(filteredByRead), [filteredByRead]);
   const hasMore = Boolean(hasNextPage);
   const loadingMore = isFetchingNextPage;
+  // VISUAL-BATCH5-02: a hung notifications request (saturation episodes)
+  // left the skeletons up indefinitely — isError never fires without a
+  // response. Same 15s slow-connection pattern as VISUAL-BATCH2-06 on
+  // /orders and /search: inline notice + retry under the skeletons.
+  const [slowLoad, setSlowLoad] = useState(false);
+  useEffect(() => {
+    if (!isLoading) {
+      setSlowLoad(false);
+      return;
+    }
+    const t = setTimeout(() => setSlowLoad(true), 15_000);
+    return () => clearTimeout(t);
+  }, [isLoading]);
+
   const showHardError = isError && items.length === 0;
   const showRefreshError = isError && items.length > 0;
   const showStaleNotice = !online && (items.length > 0 || unreadCount > 0);
@@ -256,6 +270,18 @@ export function NotificationsPage() {
                 </div>
               </div>
             ))}
+            {slowLoad ? (
+              <div className="flex flex-wrap items-center justify-between gap-2 bg-warning/10 px-4 py-3 text-sm">
+                <span>الاتصال أبطأ من المعتاد، ما زلنا نحاول تحميل الإشعارات…</span>
+                <button
+                  type="button"
+                  className="shrink-0 rounded-md border border-warning/30 px-3 py-1.5 text-sm font-semibold"
+                  onClick={() => void refetch()}
+                >
+                  إعادة المحاولة
+                </button>
+              </div>
+            ) : null}
           </div>
         ) : showHardError ? (
           <div className="flex flex-col items-center gap-2 py-12 text-center">
