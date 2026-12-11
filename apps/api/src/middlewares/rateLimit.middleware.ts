@@ -170,14 +170,28 @@ const useRedisStore = shouldUseRedisRateLimitStore(
 export const makeSendCommand =
   (failOpen: boolean) =>
   async (...args: string[]): Promise<RedisReply> => {
+    const [commandName, ...commandArgs] = args;
     try {
-      const [commandName, ...commandArgs] = args;
       if (!commandName) throw new Error('Redis rate-limit command is missing');
       return (await redis.call(commandName, ...commandArgs)) as RedisReply;
     } catch (error) {
       if (!failOpen) throw error;
-      // Fail-open: if Redis is unavailable, allow the request through
-      return 0;
+      // Fail-open: if Redis is unavailable, allow the request through.
+      // The fallback MUST keep rate-limit-redis's expected reply shape —
+      // parseScriptResponse() throws TypeError("Expected result to be array
+      // of values") on anything but [totalHits, ttlMs], which is how the old
+      // `return 0` fallback turned a Redis blip into a 500 on every request
+      // (seen in prod 2026-12-11: GET /api/v1/categories and /sellers/:id).
+      //   - EVALSHA/EVAL (the increment): [1 hit, 60s TTL] reads as
+      //     "first hit in a fresh window" -> the request is allowed.
+      //   - SCRIPT LOAD (startup / NOSCRIPT recovery): a dummy SHA string;
+      //     the EVALSHA that follows hits this same catch and gets the array.
+      //     When Redis recovers it answers real NOSCRIPT, and RedisStore
+      //     reloads the genuine script by itself.
+      if ((commandName ?? '').toUpperCase() === 'SCRIPT') {
+        return '0'.repeat(40) as unknown as RedisReply;
+      }
+      return [1, 60_000] as unknown as RedisReply;
     }
   };
 
