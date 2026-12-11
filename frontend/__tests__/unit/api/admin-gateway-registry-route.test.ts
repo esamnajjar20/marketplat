@@ -12,6 +12,7 @@ vi.mock('@opennextjs/cloudflare', () => ({
   }),
 }));
 
+import { GET as GET_AUTHORITY } from '@/app/api/admin/gateway/registry/authority/route';
 import { GET, POST, PUT } from '@/app/api/admin/gateway/registry/route';
 
 const APP_ORIGIN = 'https://marketplat.example';
@@ -35,6 +36,9 @@ function installAdminResponses(role = 'ADMIN') {
     const url = new URL(incoming.url);
     if (url.pathname === '/api/v1/users/me') {
       return Response.json({ success: true, data: { user: { id: 'admin-1', role } } });
+    }
+    if (url.pathname === '/__gateway/registry/authority') {
+      return Response.json({ ok:true, source:'durable-object', version:17, status:'ok', elapsedMs:10, budgetMs:450 });
     }
     if (url.pathname === '/__gateway/registry') {
       return Response.json({ ok: true, registry: { version: 1, backend: { servers: [] } } });
@@ -86,6 +90,26 @@ describe('admin gateway registry route security', () => {
     expect(new URL(gatewayRequest.url).pathname).toBe('/__gateway/registry');
     expect(gatewayRequest.headers.get('x-gateway-admin-token')).toBe('server-only-test-secret');
     expect(await response.text()).not.toContain('server-only-test-secret');
+  });
+
+  it('routes an administrator only to the separate GET-only authority diagnostic', async () => {
+    installAdminResponses('ADMIN');
+    const response = await GET_AUTHORITY(request('GET', {role:'none',accessToken:'browser-access-token'}));
+    expect(response.status).toBe(200);
+    const call = mockBindingFetch.mock.calls[1]![0] as Request;
+    expect(call.method).toBe('GET');
+    expect(new URL(call.url).pathname).toBe('/__gateway/registry/authority');
+    expect(new URL(call.url).search).toBe('');
+    expect(call.headers.get('authorization')).toBeNull();
+    expect(call.headers.get('x-gateway-admin-token')).toBe('server-only-test-secret');
+    expect((await response.json()).version).toBe(17);
+  });
+
+  it('does not call the diagnostic for a non-admin session', async () => {
+    installAdminResponses('MODERATOR');
+    const response = await GET_AUTHORITY(request('GET'));
+    expect(response.status).toBe(403);
+    expect(mockBindingFetch).toHaveBeenCalledTimes(1);
   });
 
   it('rejects cross-origin mutations after authenticating the administrator', async () => {

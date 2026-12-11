@@ -38,7 +38,7 @@ const fixture = (overrides = {}, onFetch = () => 200) => {
     const r = await context.__i.fetchBackend('/api/v1/categories', {method}, env, method === 'GET', ctx, 'backend', null, undefined, fast);
     return { r, ms: Math.round(performance.now()-t) };
   };
-  return { run, env, clock, calls, waits, ctx, ...context.__i };
+  return { run, env, clock, calls, waits, ctx, worker:context.__worker, ...context.__i };
 };
 
 const disableEast = [{...servers[0], enabled:false}, servers[1]];
@@ -163,6 +163,34 @@ const expired = await expiry.run();
 assert.equal(expired.r.res.status,503);
 assert.equal(expired.r.attempts,1);
 assert.deepEqual(expiry.calls,['east.example.com'],'expired lease cannot begin another upstream attempt');
+
+// Diagnostic: no auth, no call; authenticated GET, only one direct registry read.
+const rpc=[];
+let diagnosticsReply=()=>reply(16,disableEast);
+const diagnostics=fixture({GATEWAY_ADMIN_TOKEN:'test-admin',GATEWAY_HEALTH:{idFromName:n=>n,get:name=>({fetch:async (url,init)=>{
+  rpc.push([name,new URL(url).pathname,init.method]);return diagnosticsReply();
+}})},REFERENCE_KV:{get:async()=>{throw new Error('unexpected replica read');}}});
+const diagnosticRequest=(method='GET', token='test-admin') => diagnostics.worker.fetch(new Request(
+  'https://gateway.example.com/__gateway/registry/authority',{method,headers:{'x-gateway-admin-token':token}}),diagnostics.env,diagnostics.ctx);
+assert.equal((await diagnosticRequest('GET','invalid')).status,403);
+assert.equal((await diagnosticRequest('POST')).status,405);
+assert.equal(rpc.length,0);
+const info=await diagnosticRequest();
+assert.equal(info.status,200);
+assert.match(info.headers.get('cache-control'),/no-store/);
+const result=await info.json();
+assert.deepEqual(Object.keys(result).sort(),['budgetMs','elapsedMs','ok','source','status','version']);
+assert.equal(result.source,'durable-object'); assert.equal(result.version,16);
+assert.equal(result.budgetMs,450); assert.ok(result.elapsedMs<=450);
+assert.deepEqual(rpc,[['gateway-registry-v1','/registry','GET']]);
+diagnosticsReply=()=>Response.json({registry:null});
+const empty=await diagnosticRequest(); assert.equal(empty.status,503); assert.equal((await empty.json()).status,'empty');
+diagnosticsReply=()=>Response.json({registry:{version:0}});
+const invalidBody=await diagnosticRequest(); assert.equal(invalidBody.status,503); assert.equal((await invalidBody.json()).status,'invalid');
+diagnosticsReply=never;
+const timeout=await diagnosticRequest(); assert.equal(timeout.status,503); assert.equal((await timeout.json()).status,'timeout');
+assert.deepEqual(rpc,Array(4).fill(['gateway-registry-v1','/registry','GET']),'no diagnostics ever seed or touch health');
+assert.deepEqual(diagnostics.calls,[]);
 
 await Promise.all([hung,pool,admin,disabledCold,strict,flagOff,failover,expiry,down,hotFirst,cookieRead].flatMap(f=>f.waits));
 console.log(`mock routing: ${baseline.ms}ms old hung-registry fallback, ${cold.ms}ms healthy authority cold start, ${warm.ms}ms warm with hung refresh, ${coldFailures[0].ms}ms cold authority timeout (503, no origin called)`);
