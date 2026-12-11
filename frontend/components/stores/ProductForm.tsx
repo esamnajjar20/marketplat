@@ -3,7 +3,7 @@
 import { signalNavigationStart } from '@/components/shared/NavigationProgress';
 import { safeBack } from '@/lib/navigation';
 
-import { useRef, useState, useEffect } from 'react';
+import { useCallback, useRef, useState, useEffect } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { Button } from '@/components/shared/ui/Button';
 import { ConfirmDialog } from '@/components/shared/feedback/ConfirmDialog';
@@ -14,7 +14,7 @@ import { ImageUpload } from '@/components/shared/forms/ImageUpload';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/shared/ui/Select';
 import { useProductCategories } from '@/hooks/queries/useProductCategories';
 import { useMyStore } from '@/hooks/queries/useStores';
-import { useStoreTypeFields } from '@/hooks/queries/useStoreTypes';
+import { useStoreTypeFields, useStoreTypes } from '@/hooks/queries/useStoreTypes';
 import { useFormDraft, readFormDraft } from '@/hooks/useFormDraft';
 import { useFormDraftAttachments } from '@/hooks/useFormDraftAttachments';
 import { useUnsavedChangesWarning } from '@/hooks/useUnsavedChangesWarning';
@@ -44,10 +44,13 @@ import { getStoreTypeLabels, type StoreAttributes, type StoreTypeField } from '@
 import { DOMAIN_STATUS_LABELS } from '@marketplat/contracts/labels';
 import { productComposerFieldsSchema } from '@marketplat/contracts';
 import { focusFirstInvalid } from '@/lib/focusFirstInvalid';
+import { prepareProductImageIntents, type PreparedImageIntents } from '@/api/direct-upload';
+import { useAuthStore, selectUser, selectHasAccessToken } from '@/store/auth.store';
+import { useOnlineStatus } from '@/hooks/useOnlineStatus';
 
 interface Props {
   mode: 'create' | 'edit';
-  product?: Product;
+  product?: Product & { storeTypeId?: string };
 }
 
 interface Errors {
@@ -121,23 +124,27 @@ function ProductTypeFieldInput({
 export function ProductForm({ mode, product }: Props) {
   const { data: categories } = useProductCategories();
   const { data: myStore } = useMyStore();
-  const productStoreType = (product as Product & { store?: { storeType?: { fields?: StoreTypeField[] } } } | undefined)?.store?.storeType;
-  const { data: fetchedStoreTypeFields } = useStoreTypeFields(myStore?.storeTypeId, {
-    enabled: !productStoreType?.fields?.length && !!myStore?.storeTypeId,
+  const storeTypeId = product?.storeTypeId ?? myStore?.storeTypeId;
+  const isOtherStoreType = Boolean(product?.storeTypeId && product.storeTypeId !== myStore?.storeTypeId);
+  const { data: storeTypes } = useStoreTypes({ enabled: isOtherStoreType });
+  const storeType = isOtherStoreType ? storeTypes?.find((type) => type.id === storeTypeId) : myStore?.storeType;
+  const { data: fetchedStoreTypeFields } = useStoreTypeFields(storeTypeId, {
+    enabled: !storeType?.fields?.length && !!storeTypeId,
   });
-  const productFields = (
-    productStoreType?.fields
-    ?? myStore?.storeType?.fields
-    ?? fetchedStoreTypeFields
-    ?? []
-  ).filter((field) => field.scope === 'PRODUCT' && field.isActive !== false);
-  const storeTypeLabels = getStoreTypeLabels(productStoreType ?? myStore?.storeType);
-  const availableCategories = (categories ?? []).filter((cat) => !cat.storeTypeId || cat.storeTypeId === myStore?.storeTypeId);
+  const productFields = (storeType?.fields?.length ? storeType.fields : fetchedStoreTypeFields ?? [])
+    .filter((field) => field.scope === 'PRODUCT' && field.isActive !== false);
+  const storeTypeLabels = getStoreTypeLabels(storeType);
+  const availableCategories = (categories ?? []).filter((cat) => !cat.storeTypeId || cat.storeTypeId === storeTypeId);
   const hasCategories = availableCategories.length > 0;
   const searchParams = useSearchParams();
   const offlineDraftId = searchParams.get('draftId');
   const [uploadProgress, setUploadProgress] = useState<number | null>(null);
-  const create = useCreateProduct((p) => setUploadProgress(p));
+  const userId = useAuthStore(selectUser)?.id;
+  const hasToken = useAuthStore(selectHasAccessToken);
+  const isOnline = useOnlineStatus();
+  const preparedIntents = useRef<PreparedImageIntents | undefined>(undefined);
+  const consumeIntents = useCallback<PreparedImageIntents>((count) => preparedIntents.current?.(count), []);
+  const create = useCreateProduct((p) => setUploadProgress(p), consumeIntents);
   const update = useUpdateProduct(product?.id ?? '');
   // Gap #3 fix: same pattern as AdForm — addImages/removeImage drive the
   // edit-mode image changes, awaited before the field-only PATCH fires.
@@ -261,6 +268,27 @@ export function ProductForm({ mode, product }: Props) {
     (images) => setValues((current) => ({ ...current, images })),
     { enabled: mode === 'create' },
   );
+  const intentSession = useRef<AbortController | null>(null);
+  useEffect(() => {
+    const controller = new AbortController();
+    intentSession.current = controller;
+    return () => {
+      controller.abort();
+      preparedIntents.current = undefined;
+    };
+  }, [mode, userId]);
+
+  useEffect(() => {
+    if (mode !== 'create' || !userId || !hasToken || !isOnline || !values.images.length || preparedIntents.current) return;
+    // Wait briefly for staged file selection to settle. Avoid signing on
+    // form open: each batch is persisted and the endpoint is rate-limited.
+    const timer = window.setTimeout(() => {
+      const signal = intentSession.current?.signal;
+      if (!signal || isSubmittingRef.current || preparedIntents.current) return;
+      preparedIntents.current = prepareProductImageIntents(values.images, signal);
+    }, 300);
+    return () => window.clearTimeout(timer);
+  }, [mode, userId, hasToken, isOnline, values.images]);
   const combinedDraftError = saveError ?? attachmentError;
   const combinedDraftSaving = isSaving || isSavingAttachments;
   async function clearDraftAndAttachments() {
@@ -814,7 +842,11 @@ export function ProductForm({ mode, product }: Props) {
           dedicated add/remove endpoints — same ImageUpload usage as AdForm. */}
       <div className={`space-y-4 rounded-xl border border-border bg-card p-4 shadow-xs ${isWizard && step !== 3 ? "hidden" : ""}`}>
         <h2 className="font-semibold">الصور</h2>
-        {fieldError('images') && <p className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive" role="alert">{fieldError('images')}</p>}
+        {fieldError('images') ? (
+          <p className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive" role="alert">{fieldError('images')}</p>
+        ) : totalImageCount === 0 && (
+          <p id="product-image-required" className="text-sm text-muted-foreground">أضف صورة واحدة على الأقل لتتمكّن من حفظ المنتج.</p>
+        )}
         <ImageUpload
           value={values.images}
           existingUrls={mode === 'edit' ? values.existingImages : undefined}
@@ -853,7 +885,7 @@ export function ProductForm({ mode, product }: Props) {
               </Button>
             )}
             {(!isWizard || step === totalSteps) && (
-              <Button type="submit" className="min-w-[8rem] font-semibold" disabled={isFormIncomplete} loading={isPending} loadingText="جارٍ الحفظ…">
+              <Button type="submit" className="min-w-[8rem] font-semibold" disabled={isFormIncomplete} aria-describedby={totalImageCount === 0 && !fieldError('images') ? 'product-image-required' : undefined} loading={isPending} loadingText="جارٍ الحفظ…">
                 {mode === 'create' ? 'إضافة المنتج' : 'حفظ التعديلات'}
               </Button>
             )}

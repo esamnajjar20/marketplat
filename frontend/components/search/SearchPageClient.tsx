@@ -2,7 +2,7 @@
 
 import dynamic from 'next/dynamic';
 import { DesktopOnly } from '@/components/shared/layout/DesktopOnly';
-import { Suspense } from 'react';
+import { Suspense, useCallback, useState } from 'react';
 import { AdCardSkeleton } from '@/components/shared/skeletons/AdCardSkeleton';
 
 const SearchBox = dynamic(
@@ -49,11 +49,14 @@ const SearchActiveFilters = dynamic(
  * صفحة البحث — مطابقة لتصاميم المرجع (بداية / نتائج / فارغ / بدون اتصال).
  */
 export function SearchPageClient({ query, pageSize = 10 }: { query: string; pageSize?: number }) {
+  const [resubmitCount, setResubmitCount] = useState(0);
+  const resubmit = useCallback(() => setResubmitCount((count) => count + 1), []);
+
   return (
     <div className="bg-[var(--color-page)] pb-0 dark:bg-background md:pb-8">
       <h1 className="sr-only">البحث</h1>
       <div className="container mx-auto max-w-7xl space-y-3 px-3 pt-4 sm:space-y-4 sm:px-4 sm:pt-6">
-        <SearchBox key={query} defaultValue={query} />
+        <SearchBox key={query} defaultValue={query} onResubmit={resubmit} />
         <SearchTabsWrapper />
         <div className="flex flex-wrap items-center gap-2">
           <SearchFiltersSheet />
@@ -74,7 +77,7 @@ export function SearchPageClient({ query, pageSize = 10 }: { query: string; page
             role="tabpanel"
             aria-label="نتائج البحث"
           >
-            <Suspense fallback={<div className="min-h-40" aria-hidden="true" />}><SearchResults pageSize={pageSize} /></Suspense>
+            <Suspense fallback={<div className="min-h-40" aria-hidden="true" />}><SearchResults pageSize={pageSize} resubmitCount={resubmitCount} /></Suspense>
           </section>
         </div>
       </div>

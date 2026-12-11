@@ -59,6 +59,16 @@ describe('SearchBox', () => {
     window.localStorage.clear();
   });
 
+  it('resubmits the current query without an extra history entry', async () => {
+    setSearch({ q: 'هاتف' });
+    const user = setupUser();
+    const onResubmit = vi.fn();
+    render(<SearchBox defaultValue="هاتف" onResubmit={onResubmit} />);
+    await user.click(screen.getByRole('button', { name: 'بحث' }));
+    expect(onResubmit).toHaveBeenCalledTimes(1);
+    expect(historyPush).not.toHaveBeenCalled();
+  });
+
   it('navigates to /search with the trimmed query on submit', async () => {
     const user = setupUser();
     render(<SearchBox />);

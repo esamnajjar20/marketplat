@@ -58,6 +58,16 @@ describe('SuggestionsPageClient', () => {
     vi.mocked(useServiceListings).mockReturnValue({ ...emptyQuery, data: { items: [] } } as never);
   });
 
+  it('starts recent listings in parallel with ranked recommendations on /for-you', () => {
+    vi.mocked(useMixedRecommendations).mockReturnValue({ ...emptyQuery, isSuccess: false, isLoading: true } as never);
+    mockAuth({ isAuthenticated: true });
+    render(<SuggestionsPageClient mode="for-you" />);
+    expect(useMixedRecommendations).toHaveBeenCalledWith(expect.any(Object), expect.objectContaining({ enabled: true }));
+    for (const hook of [useAds, useProducts, useServiceListings]) {
+      expect(hook).toHaveBeenCalledWith(expect.any(Object), expect.objectContaining({ enabled: true }));
+    }
+  });
+
   it('shows an error state with retry when recommendations and all fallbacks fail (SUGGEST-ERR-01)', async () => {
     const refetchMixed = vi.fn();
     vi.mocked(useMixedRecommendations).mockReturnValue({

@@ -87,7 +87,7 @@ function mockSearchState(overrides: Record<string, any> = {}) {
 
 function renderResults(ui: React.ReactElement = <SearchResults />) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(<QueryClientProvider client={qc}>{ui}</QueryClientProvider>);
+  return render(ui, { wrapper: ({ children }) => <QueryClientProvider client={qc}>{children}</QueryClientProvider> });
 }
 
 describe('SearchResults', () => {
@@ -121,20 +121,24 @@ describe('SearchResults', () => {
     expect(queryKey[2]).toEqual(expect.objectContaining({ type: 'all', sort: 'relevance', lat: undefined, lng: undefined }));
   });
 
-  it('keeps previous results visible while a new filter query is fetching', () => {
-    mockSearchState({
-      data: { items: [baseResult], meta: { total: 1, totalPages: 4 } },
-      isFetching: true,
-      isPlaceholderData: true,
-      hasNextPage: true,
-    });
+  it('does not label the previous browse results as matches while a new search loads', () => {
+    mockSearchParams = new URLSearchParams({ q: 'هاتف' });
+    mockSearchState({ isLoading: true, isFetching: true });
     renderResults();
 
-    expect(screen.getByTestId('result-card')).toHaveTextContent('لابتوب ديل');
-    // Do not allow pagination from the previous filter set to run against the new key.
-    expect(screen.queryByTestId('infinite-scroll-trigger')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('result-card')).not.toBeInTheDocument();
+    expect(screen.queryByText(/بحثاً عن/)).not.toBeInTheDocument();
     const options = vi.mocked(useInfiniteQuery).mock.calls.at(-1)?.[0];
-    expect(options?.placeholderData).toBeTypeOf('function');
+    expect(options?.placeholderData).toBeUndefined();
+  });
+
+  it('retries the same query after manual resubmission without restarting an in-flight request', () => {
+    const refetch = vi.fn();
+    mockSearchState({ isError: true, refetch });
+    const { rerender } = renderResults();
+    expect(refetch).not.toHaveBeenCalled();
+    rerender(<SearchResults resubmitCount={1} />);
+    expect(refetch).toHaveBeenCalledExactlyOnceWith({ cancelRefetch: false });
   });
 
   it('shows a loading spinner while isLoading is true', () => {
@@ -162,6 +166,15 @@ describe('SearchResults', () => {
 
     expect(screen.getByText('لا توجد نتائج')).toBeInTheDocument();
     expect(screen.getByText(/لم نجد نتائج لـ/)).toBeInTheDocument();
+  });
+
+  it('distinguishes an empty device index from a confirmed online zero', () => {
+    mockSearchParams = new URLSearchParams({ q: 'هاتف' });
+    mockSearchState({ data: { items: [], meta: { total: 0, totalPages: 1 }, fromOfflineIndex: true } });
+    renderResults();
+    expect(screen.getByText('لا توجد نتائج محلية')).toBeInTheDocument();
+    expect(screen.getByText('لا توجد نتائج في البيانات المحفوظة')).toBeInTheDocument();
+    expect(screen.queryByText('لا توجد نتائج', { exact: true })).not.toBeInTheDocument();
   });
 
   it('shows a generic empty description when there is no query (filter-only search)', () => {

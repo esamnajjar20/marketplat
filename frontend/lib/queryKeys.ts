@@ -303,6 +303,7 @@ export const queryKeys = {
     detailRoot: () => ['products', 'detail'] as const,
     detail: (id: string)      => ['products', 'detail', id] as const,
     mine:   (params?: ProductsQuery) => ['products', 'me', params ?? {}] as const,
+    ownerDetail: (userId: string | null, id: string) => ['products', 'me', 'detail', userId, id] as const,
     mineInfinite: (params: Omit<ProductsQuery, 'page'>) => ['products', 'me', 'infinite', params] as const,
     stockSummary: () => ['products', 'stock', 'summary'] as const,
     stockHistoryRoot: () => ['products', 'stock', 'history'] as const,

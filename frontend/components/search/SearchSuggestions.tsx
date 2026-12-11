@@ -40,7 +40,7 @@ function useDebouncedValue(value: string, delayMs: number): string {
 
 /**
  * Autocomplete dropdown for the search input. Debounces the raw
- * keystroke value by 300ms before it ever reaches useSearchSuggestions
+ * keystroke value by 250ms before it ever reaches useSearchSuggestions
  * — without this, every keystroke would fire its own GET
  * /search/suggestions request (the hook's own `enabled` gate only
  * guards the 2-character minimum, not typing speed).
@@ -54,10 +54,10 @@ export function SearchSuggestions({
 }: Props) {
   // A slightly longer pause avoids issuing a request for each intermediate
   // prefix when users type multi-character Arabic words.
-  const debouncedQuery = useDebouncedValue(query, 500);
+  const debouncedQuery = useDebouncedValue(query, 250);
   const trimmed = query.trim();
   const isSettled = trimmed.replace(/\s+/g, ' ').toLocaleLowerCase() === debouncedQuery.trim().replace(/\s+/g, ' ').toLocaleLowerCase();
-  const { data: suggestions, isFetching } = useSearchSuggestions(isSettled ? debouncedQuery : '');
+  const { data: suggestions, isFetching } = useSearchSuggestions(query, isSettled);
   const willRender = trimmed.length >= 2 && (isFetching || (suggestions && suggestions.length > 0));
 
   // SW-SUGGESTIONS-KBD-01: report list to parent whenever it changes.
@@ -91,6 +91,7 @@ export function SearchSuggestions({
                 id={`search-suggestion-${i}`}
                 role="option"
                 aria-selected={i === activeIndex}
+                onMouseDown={(event) => event.preventDefault()}
                 onClick={() => onSelect(suggestion)}
                 className={cn(
                   'flex w-full items-center gap-2 px-3 py-2 text-start text-sm',

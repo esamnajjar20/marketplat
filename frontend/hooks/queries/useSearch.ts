@@ -73,7 +73,7 @@ export function useSearch(params?: SearchQuery) {
  * to be a useful suggestion list and would fire on literally the first
  * keystroke.
  */
-export function useSearchSuggestions(q: string) {
+export function useSearchSuggestions(q: string, enabled = true) {
   // Suggestions are case-insensitive on the server. Normalize the key and
   // request value so whitespace/case-only edits reuse the same cache entry.
   const normalizedQuery = q.trim().replace(/\s+/g, ' ').toLocaleLowerCase();
@@ -81,6 +81,6 @@ export function useSearchSuggestions(q: string) {
     queryKey:  queryKeys.search.suggestions(normalizedQuery),
     queryFn:   ({ signal }) => searchApi.suggest({ q: normalizedQuery }, { signal }).then((r) => r.data.data?.suggestions ?? []),
     staleTime: CACHE_TTL.searchSuggestions,
-    enabled:   normalizedQuery.length >= 2,
+    enabled:   enabled && normalizedQuery.length >= 2,
   });
 }

@@ -77,7 +77,8 @@ export function AdDetailMetadata({
             variant={favorited ? 'default' : 'outline'}
             size="sm"
             onClick={onFavorite}
-            loading={toggleFavoritePending}
+            disabled={toggleFavoritePending}
+            aria-busy={toggleFavoritePending}
             aria-label={favorited ? 'إزالة من المفضلة' : 'إضافة إلى المفضلة'}
             aria-pressed={favorited}
             className="gap-1.5"

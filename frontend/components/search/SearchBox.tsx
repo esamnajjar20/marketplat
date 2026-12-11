@@ -18,6 +18,7 @@ import { arabicNormalize } from '@/lib/arabicNormalize';
 
 interface Props {
   defaultValue?: string;
+  onResubmit?: () => void;
   /** Applied to the underlying Input — e.g. light-on-dark styling when rendered on a tinted band. */
   inputClassName?: string;
 }
@@ -27,7 +28,7 @@ interface Props {
  * Unified search box — suggestions + recent local history when the
  * field is focused with an empty / short query.
  */
-export function SearchBox({ defaultValue = '', inputClassName }: Props) {
+export function SearchBox({ defaultValue = '', inputClassName, onResubmit }: Props) {
   const filters = useUnifiedFilters({ basePath: ROUTES.search, profile: 'globalSearch', mode: 'push' });
   const sp = filters.params;
   const urlQuery = filters.get('q');
@@ -156,6 +157,8 @@ export function SearchBox({ defaultValue = '', inputClassName }: Props) {
     // Keep the controlled field in sync immediately. This also prevents a
     // submit racing the next React render from leaving the old value visible.
     setValue(trimmed);
+    const currentQ = new URLSearchParams(window.location.search).get('q');
+    if ((trimmed || null) === currentQ && currentQ === urlQuery) onResubmit?.();
     filters.update('q', trimmed || null, { mode: 'push' });
     if (trimmed) {
       addRecentSearch(trimmed);
@@ -216,7 +219,7 @@ export function SearchBox({ defaultValue = '', inputClassName }: Props) {
     // and the underlying setters are React-stable. If this ever needs
     // a stale-safe call, refactor handleSelectSuggestion to a ref.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [activeListLength, activeIndex, showRecent, showSuggestions, recent, suggestionsList],
+    [activeListLength, activeIndex, showRecent, showSuggestions, recent, suggestionsList, onResubmit, urlQuery],
   );
 
   function handleSelectSuggestion(suggestion: string) {

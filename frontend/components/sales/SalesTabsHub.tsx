@@ -11,7 +11,7 @@ import { queryKeys } from '@/lib/queryKeys';
 import { invalidateCustomerCaches } from '@/lib/queryInvalidation';
 import { TabsHub } from '@/components/shared/hub/TabsHub';
 import { Button } from '@/components/shared/ui/Button';
-import { useSalesCostSettings } from '@/hooks/queries/useSales';
+import { useSalesChart, useSalesCompare, useSalesCostSettings, useSalesDashboard } from '@/hooks/queries/useSales';
 import {
   DEFAULT_SALES_HUB_TAB,
   SALES_HUB_PATH,
@@ -124,6 +124,12 @@ export function SalesTabsHub() {
   // Do not fetch them while the user is viewing customers/debts/installments/reports/analytics/smart.
   const needsCostSettings = activeTab === 'overview' || activeTab === 'sales' || activeTab === 'costs';
   const costSettings = useSalesCostSettings(needsCostSettings);
+  const needsAnalytics = activeTab === 'analytics';
+  // Start requests together as soon as the protected route mounts, without
+  // waiting for the lazy panel chunks. Each panel subscribes to the same key.
+  useSalesDashboard(activeTab === 'overview' || needsAnalytics);
+  useSalesChart('day', undefined, needsAnalytics);
+  useSalesCompare('month', needsAnalytics);
   const visibleTabs = costSettings.data?.enabled === false ? SALES_HUB_TABS.filter((tab) => tab !== 'costs') : SALES_HUB_TABS;
   const resolveTab = (value: string | null | undefined): SalesHubTab => {
     const tab = resolveSalesHubTab(value ?? '') ?? DEFAULT_SALES_HUB_TAB;

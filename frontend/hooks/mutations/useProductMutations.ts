@@ -4,6 +4,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { productsApi } from '@/api/products.api';
+import type { PreparedImageIntents } from '@/api/direct-upload';
 import { queryKeys } from '@/lib/queryKeys';
 import { invalidateProductBrowseCaches } from '@/lib/queryInvalidation';
 import { parseApiError } from '@/lib/errorParser';
@@ -35,7 +36,7 @@ import { isDeviceOffline } from '@/lib/offlineError';
  * (kind:'product') بنفس نمط useCreateAd — عنوان + وصف + معاينات مضغوطة
  * تظهر بمركز المزامنة بدل «طلب عام».
  */
-export function useCreateProduct(onUploadProgress?: (percent: number) => void) {
+export function useCreateProduct(onUploadProgress?: (percent: number) => void, getPreparedIntents?: PreparedImageIntents) {
   const queryClient = useQueryClient();
   const router = useRouter();
   const userId = useAuthStore(selectUser)?.id ?? null;
@@ -50,9 +51,10 @@ export function useCreateProduct(onUploadProgress?: (percent: number) => void) {
         operationFingerprintRef.current = fingerprint;
       }
       // FIX TRIPLE-COMPRESS-01: removed dead compression step (see useAdMutations.ts for full rationale). Compression now runs once, in onError.
-      return productsApi
-        .create(payload, onUploadProgress, operationIdRef.current)
-        .then((r) => r.data.data);
+      const response = await (getPreparedIntents
+        ? productsApi.create(payload, onUploadProgress, operationIdRef.current, getPreparedIntents)
+        : productsApi.create(payload, onUploadProgress, operationIdRef.current));
+      return response.data.data;
     },
     onSuccess: () => {
       operationIdRef.current = null;

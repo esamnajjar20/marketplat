@@ -9,9 +9,10 @@ import { queryKeys }        from '@/lib/queryKeys';
 import { prefetchAdDetail as prefetchAd } from '@/lib/prefetch';
 import { buildAdMetadata }  from '@/lib/seo';
 import { headers }          from 'next/headers';
-import type { Ad }          from '@/types/ad.types';
+import type { PublicSellerSummary } from '@/types/seller.types';
+import type { Ad, AdListItem }          from '@/types/ad.types';
 import { buildAdJsonLd, safeJsonLd } from '@/lib/structuredData';
-import { ServerApiHttpError } from '@/lib/server/serverApiFetch';
+import { fetchServerApi, ServerApiHttpError } from '@/lib/server/serverApiFetch';
 
 interface Props { params: Promise<{ id: string }> }
 
@@ -29,6 +30,12 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function AdDetailPage({ params }: Props) {
   const { id } = await params;
   const qc = getQueryClient();
+  // Related ads only need the route ID, not the detail payload.
+  void qc.prefetchQuery({
+    queryKey: queryKeys.ads.related(id),
+    queryFn: () => fetchServerApi<AdListItem[]>(`/ads/${encodeURIComponent(id)}/related`, { mode: 'no-store', timeoutMs: 2_500 }).then((r) => r.data ?? []),
+    retry: false,
+  });
   // prefetchQuery never throws: it stores the failure on the query instead.
   // Reading the query state is the only way to see a confirmed 404 here;
   // before this the catch below was dead code and a deleted ad rendered the
@@ -51,6 +58,17 @@ export default async function AdDetailPage({ params }: Props) {
   // The Ad is typed as the full interface; missing optional fields
   // (sellerProfile, category, images) are handled by the builder.
   const ad = qc.getQueryData<Ad>(queryKeys.ads.detail(id));
+  const sellerId = ad?.store?.id ? null : ad?.sellerProfileId;
+  if (sellerId) void qc.prefetchQuery({
+    queryKey: queryKeys.sellers.summary(sellerId),
+    queryFn: () => fetchServerApi<PublicSellerSummary>(`/sellers/${encodeURIComponent(sellerId)}?includeAds=false`, { mode: 'no-store', timeoutMs: 2_500 }).then((r) => r.data),
+    retry: false,
+  });
+  // Keep the first screen independent of slower secondary or failed reads.
+  // Pending queries stream through the boundary; clients retain their fallback.
+  const state = dehydrate(qc, {
+    shouldDehydrateQuery: (query) => query.state.status === 'success' || query.state.status === 'pending',
+  });
   const nonce = (await headers()).get('x-nonce') ?? undefined;
 
   return (
@@ -68,7 +86,7 @@ export default async function AdDetailPage({ params }: Props) {
           dangerouslySetInnerHTML={{ __html: safeJsonLd(buildAdJsonLd(ad)) }}
         />
       )}
-      <HydrationBoundary state={dehydrate(qc)}>
+      <HydrationBoundary state={state}>
         <Suspense fallback={null}><PublishedSuccessBanner /></Suspense>
         <AdDetailSection id={id} />
       </HydrationBoundary>
