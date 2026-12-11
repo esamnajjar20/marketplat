@@ -36,9 +36,10 @@ describe('single image', () => {
     expect(screen.getByTestId('main-image')).toHaveAttribute('data-src', 'detail:only.jpg');
   });
 
-  it('falls back to the placeholder when the list is empty', () => {
+  it('shows an explicit empty-image panel when the list is empty (VISUAL-BATCH3-L)', () => {
     render(<ProductDetailGallery images={[]} title="منتج" discountPercentage={null} />);
-    expect(screen.getByTestId('main-image')).toHaveAttribute('data-src', 'detail:placeholder.svg');
+    expect(screen.queryByTestId('main-image')).not.toBeInTheDocument();
+    expect(screen.getByText('لا توجد صورة لهذا المنتج')).toBeInTheDocument();
   });
 });
 

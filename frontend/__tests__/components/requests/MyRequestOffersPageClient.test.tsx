@@ -86,10 +86,10 @@ beforeEach(() => {
 });
 
 describe('MyRequestOffersPage', () => {
-  it('renders the header, market link and offer cards', () => {
+  it('renders the header and offer cards (market link lives in the empty state, VISUAL-BATCH3-C4)', () => {
     render(<MyRequestOffersPage />);
     expect(screen.getByText('عروضي')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'سوق الطلبات' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'سوق الطلبات' })).not.toBeInTheDocument();
     expect(screen.getByTestId('offer-o1')).toBeInTheDocument();
     expect(screen.getByTestId('offer-o2')).toBeInTheDocument();
   });

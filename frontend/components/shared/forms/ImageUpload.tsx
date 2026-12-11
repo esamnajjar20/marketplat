@@ -123,6 +123,9 @@ export function ImageUpload({
   // action there, keep the drag copy on pointer devices.
   const [isCoarsePointer, setIsCoarsePointer] = useState(false);
   useEffect(() => {
+    // jsdom (unit tests) does not implement matchMedia — default to the
+    // pointer (drag) copy there.
+    if (typeof window.matchMedia !== 'function') return;
     const mq = window.matchMedia('(pointer: coarse)');
     const update = () => setIsCoarsePointer(mq.matches);
     update();
