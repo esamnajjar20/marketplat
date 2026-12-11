@@ -70,6 +70,10 @@ type Config struct {
 	APIBaseURL  string
 	APIToken    string
 	LoadTracker *loadtracker.Tracker
+	// EdgePurgeURL/EdgePurgeToken enable claiming EDGE_CACHE_PURGE events.
+	// Without both, those events are left for the Express fallback worker.
+	EdgePurgeURL   string
+	EdgePurgeToken string
 }
 
 type Worker struct {
@@ -78,6 +82,8 @@ type Worker struct {
 	logger         *slog.Logger
 	apiBaseURL     string
 	apiToken       string
+	edgePurgeURL   string
+	edgePurgeToken string
 	httpClient     *http.Client
 	workerID       string
 	loadTracker    *loadtracker.Tracker
@@ -111,6 +117,8 @@ func New(db *sql.DB, cacheRedisPool *rediswire.Pool, logger *slog.Logger, config
 		logger:         logger,
 		apiBaseURL:     strings.TrimRight(strings.TrimSpace(config.APIBaseURL), "/"),
 		apiToken:       strings.TrimSpace(config.APIToken),
+		edgePurgeURL:   strings.TrimSpace(config.EdgePurgeURL),
+		edgePurgeToken: strings.TrimSpace(config.EdgePurgeToken),
 		httpClient:     &http.Client{Timeout: 8 * time.Second},
 		workerID:       fmt.Sprintf("go-outbox-%d-%d", os.Getpid(), time.Now().UnixNano()),
 		loadTracker:    config.LoadTracker,
@@ -256,9 +264,14 @@ func (w *Worker) processOne(ctx context.Context) (bool, error) {
 
 	workCtx, workCancel := context.WithTimeout(ctx, processingTimeout)
 	leaseCtx, stopHeartbeat := w.startLeaseHeartbeat(workCtx, event.ID)
-	_, runErr := outboxevents.RunWithCacheRedisPool(leaseCtx, w.db, outboxevents.Request{
-		EventID: event.ID, WorkerID: w.workerID, DeferNotificationFanout: true,
-	}, w.cacheRedisPool)
+	var runErr error
+	if event.EventType == outboxevents.EdgeCachePurgeEvent {
+		runErr = w.processEdgeCachePurge(leaseCtx, event)
+	} else {
+		_, runErr = outboxevents.RunWithCacheRedisPool(leaseCtx, w.db, outboxevents.Request{
+			EventID: event.ID, WorkerID: w.workerID, DeferNotificationFanout: true,
+		}, w.cacheRedisPool)
+	}
 	stopHeartbeat()
 	workCancel()
 	if runErr != nil {
@@ -529,6 +542,18 @@ func (w *Worker) scheduleNotificationFanoutRetry(eventID string, attempts int, c
 	return nil
 }
 
+// claimableEventTypes adds EDGE_CACHE_PURGE only when the purge transport is
+// configured on this service. Without URL+token the events stay claimable by
+// the Express fallback worker instead of being acked here without delivery.
+func (w *Worker) claimableEventTypes() []string {
+	if w.edgePurgeURL == "" || w.edgePurgeToken == "" {
+		return EventTypes
+	}
+	types := make([]string, 0, len(EventTypes)+1)
+	types = append(types, EventTypes...)
+	return append(types, outboxevents.EdgeCachePurgeEvent)
+}
+
 func (w *Worker) claim(ctx context.Context) (*claimedEvent, error) {
 	var event claimedEvent
 	err := w.db.QueryRowContext(ctx, `
@@ -544,7 +569,7 @@ func (w *Worker) claim(ctx context.Context) (*claimedEvent, error) {
 		SET "lockedAt" = NOW(), "lockedBy" = $3, "attempts" = event."attempts" + 1
 		FROM candidate WHERE event."id" = candidate."id"
 		RETURNING event."id", event."eventType", event."attempts"
-	`, int(leaseDuration.Seconds()), EventTypes, w.workerID).Scan(&event.ID, &event.EventType, &event.Attempts)
+	`, int(leaseDuration.Seconds()), w.claimableEventTypes(), w.workerID).Scan(&event.ID, &event.EventType, &event.Attempts)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
 	}

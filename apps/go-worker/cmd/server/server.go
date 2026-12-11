@@ -28,6 +28,8 @@ type server struct {
 	token                              string
 	apiBaseURL                         string
 	outboxEnabled                      bool
+	outboxEdgePurgeURL                 string
+	outboxEdgePurgeToken               string
 	outboxWorkerActive                 atomic.Bool
 	emailOutboxWorkerActive            atomic.Bool
 	pushDispatchEnabled                bool
@@ -88,6 +90,8 @@ func newServer(cfg config, db *sql.DB, logger *slog.Logger) *server {
 		token:                           cfg.Token,
 		apiBaseURL:                      cfg.APIBaseURL,
 		outboxEnabled:                   cfg.OutboxEnabled,
+		outboxEdgePurgeURL:              cfg.OutboxEdgePurgeURL,
+		outboxEdgePurgeToken:            cfg.OutboxEdgePurgeToken,
 		pushDispatchEnabled:             cfg.PushDispatchEnabled,
 		emailOutboxEnabled:              cfg.EmailOutboxEnabled,
 		notificationQueueEnabled:        cfg.NotificationQueueEnabled,
