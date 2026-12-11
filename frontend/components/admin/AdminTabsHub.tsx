@@ -37,6 +37,7 @@ import {
 } from '@/lib/adminHubTabs';
 import { writeClientUrl } from '@/lib/urlWithParams';
 import { AdminPageShell } from '@/components/admin/AdminPageShell';
+import { AdminGatewayAuthorityCheck } from '@/components/admin/AdminGatewayAuthorityCheck';
 import { PageLoadingState } from '@/components/shared/feedback/PageLoadingState';
 
 const adminTabLoading = () => (
@@ -271,6 +272,7 @@ function TabBody({ tab }: { tab: AdminTab }) {
               to lead the dashboard and push the queue below the fold on
               mobile. Dev tools now render last and collapsed by default. */}
           <AdminOpsQueue />
+          <AdminGatewayAuthorityCheck />
           <AdminPlatformTrends />
           <AdminStatsGrid />
           <div className="grid gap-3 lg:grid-cols-[1.6fr_1fr]">
