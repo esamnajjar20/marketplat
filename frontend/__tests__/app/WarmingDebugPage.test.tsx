@@ -95,7 +95,7 @@ describe('WarmingDebugPage', () => {
   it('loads the report once on mount', async () => {
     render(<WarmingDebugPage />);
     await flush();
-    expect(screen.getByText('تشخيص warming')).toBeInTheDocument();
+    expect(screen.getByText('تشخيص التسخين')).toBeInTheDocument();
     expect(buildWarmingReport).toHaveBeenCalledTimes(1);
   });
 
