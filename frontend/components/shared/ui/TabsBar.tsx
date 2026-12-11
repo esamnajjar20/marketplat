@@ -115,6 +115,11 @@ export function TabsBar<T extends string>({
     };
     update();
     list.addEventListener('scroll', update, { passive: true });
+    // jsdom (unit tests) and very old browsers have no ResizeObserver —
+    // the scroll listener still covers user scrolling without it.
+    if (typeof ResizeObserver === 'undefined') {
+      return () => list.removeEventListener('scroll', update);
+    }
     const observer = new ResizeObserver(update);
     observer.observe(list);
     return () => {
