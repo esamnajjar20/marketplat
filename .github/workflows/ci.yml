@@ -153,7 +153,9 @@ jobs:
       - name: Build API Worker
         run: pnpm --filter @marketplat/cf-api-proxy run build
       - name: API Worker cache tests
-        run: node workers/cf-api-proxy/cache-policy.test.mts
+        run: |
+          node workers/cf-api-proxy/cache-policy.test.mts
+          node workers/cf-api-proxy/nonblocking-public-routing.test.mts
       - name: Policy copies are in sync with shared/cache-policy.json
         working-directory: frontend
         run: |

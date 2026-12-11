@@ -563,7 +563,7 @@ async function callRegistryCoordinator(env: Env, path: string, init?: RequestIni
   return response;
 }
 
-async function loadGatewayRegistry(env: Env, force = false): Promise<GatewayRegistryLoad> {
+async function loadGatewayRegistry(env: Env, force = false, fastRefresh = false): Promise<GatewayRegistryLoad> {
   const cacheBinding = `${Boolean(env && env.REFERENCE_KV)}:${Boolean(env && env.DB)}:${Boolean(env && env.GATEWAY_HEALTH)}`;
 
   // An isolate may be reused with a different set of bindings in tests or during
@@ -586,7 +586,7 @@ async function loadGatewayRegistry(env: Env, force = false): Promise<GatewayRegi
   }
 
   const generation = gatewayRegistryGeneration;
-  if (!force && gatewayRegistryInflight &&
+  if (!force && !fastRefresh && gatewayRegistryInflight &&
       gatewayRegistryInflight.binding === cacheBinding &&
       gatewayRegistryInflight.generation === generation) {
     // With no_handle_cross_request_promise_resolution, if the request that
@@ -604,8 +604,14 @@ async function loadGatewayRegistry(env: Env, force = false): Promise<GatewayRegi
   }
 
   const promise = withControlPlaneTimeout(
-    loadGatewayRegistryUncached(env, cacheBinding, generation, force),
+    loadGatewayRegistryUncached(env, cacheBinding, generation, force, fastRefresh),
     () => {
+      if (fastRefresh && gatewayRegistryGeneration === generation) {
+        gatewayRegistryGeneration += 1;
+        if (publicRegistryRefresh?.binding === cacheBinding && publicRegistryRefresh.generation === generation) {
+          publicRegistryRefresh.generation = gatewayRegistryGeneration;
+        }
+      }
       console.error('[gateway] registry load timed out; serving cached or env-fallback registry');
       const stale = gatewayRegistryCache && gatewayRegistryCache.binding === cacheBinding ? gatewayRegistryCache.value : null;
       return stale || { registry: fallbackGatewayRegistry(env), source: 'env-fallback' as RegistrySource, coordinatorStatus: 'unavailable', readOnly: true } as GatewayRegistryLoad;
@@ -613,9 +619,11 @@ async function loadGatewayRegistry(env: Env, force = false): Promise<GatewayRegi
     force ? 15000 : GATEWAY_CONTROL_PLANE_TIMEOUT_MS,
   );
   const entry = { binding: cacheBinding, generation, promise };
-  gatewayRegistryInflight = entry;
-  const clear = () => { if (gatewayRegistryInflight === entry) gatewayRegistryInflight = null; };
-  promise.then(clear, clear);
+  if (!fastRefresh) {
+    gatewayRegistryInflight = entry;
+    const clear = () => { if (gatewayRegistryInflight === entry) gatewayRegistryInflight = null; };
+    promise.then(clear, clear);
+  }
   return promise;
 }
 
@@ -638,7 +646,7 @@ function chooseNewestRegistryReplica(candidates: RegistryReplicaCandidate[]): Re
   })[0] || null;
 }
 
-async function readGatewayRegistryReplicas(env: Env): Promise<RegistryReplicaCandidate | null> {
+async function readGatewayRegistryReplicas(env: Env, bounded = false): Promise<RegistryReplicaCandidate | null> {
   const reads: Array<Promise<RegistryReplicaCandidate | null>> = [];
   const readD1 = async (): Promise<RegistryReplicaCandidate | null> => {
     if (!env || !env.DB) return null;
@@ -674,7 +682,8 @@ async function readGatewayRegistryReplicas(env: Env): Promise<RegistryReplicaCan
   }
 
   if (reads.length === 0) return null;
-  const candidates = (await Promise.all(reads)).filter((candidate): candidate is RegistryReplicaCandidate => candidate !== null);
+  const budgeted = bounded ? reads.map(read => withControlPlaneTimeout(read, () => null, PUBLIC_REGISTRY_REPLICA_BUDGET_MS)) : reads;
+  const candidates = (await Promise.all(budgeted)).filter((candidate): candidate is RegistryReplicaCandidate => candidate !== null);
   return chooseNewestRegistryReplica(candidates);
 }
 
@@ -715,11 +724,24 @@ function markGatewayCoordinatorHealthy(): void {
   gatewayCoordinatorRetryAt = 0;
 }
 
+function cacheGatewayRegistry(binding: string, generation: number, value: GatewayRegistryLoad): void {
+  if (gatewayRegistryBinding !== binding || gatewayRegistryGeneration !== generation) return;
+  const current = gatewayRegistryCache?.binding === binding ? gatewayRegistryCache : null;
+  // A timed-out/degraded refresh must not replace a known registry or revive
+  // its freshness, and an older replica must not roll back a newer version.
+  if (current && (current.value.registry.version > value.registry.version ||
+      (current.value.source !== 'env-fallback' && value.source === 'env-fallback') ||
+      (current.value.registry.version === value.registry.version &&
+        (Date.parse(current.value.registry.updatedAt || '') || 0) > (Date.parse(value.registry.updatedAt || '') || 0)))) return;
+  gatewayRegistryCache = { binding, expiresAt: Date.now() + GATEWAY_REGISTRY_CACHE_MS, value };
+}
+
 async function loadGatewayRegistryUncached(
   env: Env,
   cacheBinding: string,
   generation: number,
   forceCoordinatorRead = false,
+  fastRefresh = false,
 ): Promise<GatewayRegistryLoad> {
   let value: GatewayRegistry | null = null;
   let source: RegistrySource = 'env-fallback';
@@ -729,7 +751,7 @@ async function loadGatewayRegistryUncached(
   let coordinatorCanSeed = false;
 
   if (!forceCoordinatorRead) {
-    const primaryReplica = await readGatewayRegistryReplicas(env);
+    const primaryReplica = await readGatewayRegistryReplicas(env, fastRefresh);
     if (primaryReplica) {
       const replicaResult: GatewayRegistryLoad = {
         registry: primaryReplica.registry,
@@ -737,9 +759,7 @@ async function loadGatewayRegistryUncached(
         coordinatorStatus: gatewayRegistryObject(env) ? 'not-checked' : 'not-configured',
         readOnly: true,
       };
-      if (gatewayRegistryBinding === cacheBinding && gatewayRegistryGeneration === generation) {
-        gatewayRegistryCache = { binding: cacheBinding, expiresAt: Date.now() + GATEWAY_REGISTRY_CACHE_MS, value: replicaResult };
-      }
+      cacheGatewayRegistry(cacheBinding, generation, replicaResult);
       return replicaResult;
     }
   }
@@ -773,14 +793,14 @@ async function loadGatewayRegistryUncached(
 
   let replica: RegistryReplicaCandidate | null = null;
   if (!value) {
-    replica = await readGatewayRegistryReplicas(env);
+    replica = await readGatewayRegistryReplicas(env, fastRefresh);
     if (replica) {
       value = replica.registry;
       source = replica.source;
     }
   }
 
-  if (coordinatorCanSeed && replica && gatewayRegistryObject(env)) {
+  if (!fastRefresh && coordinatorCanSeed && replica && gatewayRegistryObject(env)) {
     try {
       const seedResponse = await callRegistryCoordinator(env, '/registry/seed', {
         method: 'POST',
@@ -808,9 +828,7 @@ async function loadGatewayRegistryUncached(
     readOnly: source !== 'durable-object' && !(source === 'env-fallback' && coordinatorStatus === 'available'),
   };
   // Only the newest read for the active bindings may publish to the cache.
-  if (gatewayRegistryBinding === cacheBinding && gatewayRegistryGeneration === generation) {
-    gatewayRegistryCache = { binding: cacheBinding, expiresAt: Date.now() + GATEWAY_REGISTRY_CACHE_MS, value: result };
-  }
+  cacheGatewayRegistry(cacheBinding, generation, result);
   return result;
 }
 
@@ -1281,18 +1299,69 @@ async function probeGatewayServers(env: Env, targetRefs?: GatewayProbeTarget[], 
   };
 }
 
+// Keep a stale pool briefly while refreshing, but do not serve it indefinitely
+// after an operator may have disabled an origin.
+const PUBLIC_ROUTING_STALE_GRACE_MS = 30_000;
+const PUBLIC_REGISTRY_RETRY_MS = 2_000;
+const PUBLIC_REGISTRY_REPLICA_BUDGET_MS = 450;
+let publicRegistryRefresh: { binding: string; generation: number; active: boolean; retryAt: number } | null = null;
+
+function publicReadRouting(env: Env, ctx: ExecutionContextLike): GatewayRegistryLoad | null {
+  if (env.GATEWAY_NONBLOCKING_PUBLIC_READS !== 'true') return null;
+  const binding = `${Boolean(env.REFERENCE_KV)}:${Boolean(env.DB)}:${Boolean(env.GATEWAY_HEALTH)}`;
+  const now = Date.now();
+  const entry = gatewayRegistryCache?.binding === binding ? gatewayRegistryCache : null;
+  const fresh = entry && entry.expiresAt > now;
+  const known = entry && entry.value.source !== 'env-fallback' && entry.expiresAt + PUBLIC_ROUTING_STALE_GRACE_MS > now;
+  let fallback: GatewayRegistry | null = null;
+  if (!known) {
+    // A one-origin cold fallback would move traffic to primary on every cold
+    // isolate. Require an explicitly reviewed multi-origin bootstrap pool.
+    try {
+      const backend = validateGatewayRegistry({ backend: JSON.parse(env.GATEWAY_PUBLIC_BOOTSTRAP_POOL || '') }, env).backend;
+      // Do not resurrect targets that this isolate already saw removed or disabled.
+      if (entry && entry.value.source !== 'env-fallback') {
+        const active = entry.value.registry.backend.servers.filter(server => server.enabled);
+        backend.servers = backend.servers.filter(server => active.some(target => target.id === server.id && target.url === server.url));
+      }
+      if (backend.servers.filter(server => server.enabled).length < 2 ||
+          new Set(backend.servers.filter(server => server.enabled).map(server => server.url)).size < 2) return null;
+      fallback = { ...fallbackGatewayRegistry(env), backend };
+    } catch { return null; }
+  }
+  const refresh = publicRegistryRefresh;
+  if (!fresh && (!refresh || refresh.binding !== binding || refresh.generation !== gatewayRegistryGeneration ||
+      (!refresh.active && refresh.retryAt <= now))) {
+    const promise = loadGatewayRegistry(env, false, true);
+    const next = { binding, generation: gatewayRegistryGeneration, active: true, retryAt: 0 };
+    publicRegistryRefresh = next;
+    ctx.waitUntil(promise.catch(() => undefined).finally(() => {
+      next.active = false;
+      next.retryAt = Date.now() + PUBLIC_REGISTRY_RETRY_MS;
+    }));
+  }
+  if ((!gatewayHealthSnapshotCache || gatewayHealthSnapshotCache.binding !== env.GATEWAY_HEALTH ||
+      gatewayHealthSnapshotCache.expiresAt <= now) &&
+      (!gatewayHealthInflight || gatewayHealthInflight.binding !== env.GATEWAY_HEALTH)) {
+    ctx.waitUntil(loadGatewayHealthSnapshot(env).catch(() => undefined));
+  }
+  return known ? entry!.value : { registry: fallback!, source: 'env-fallback' };
+}
+
 /**
  * Route one request through the configured backend pool. Only GET/HEAD are retried
  * automatically; mutating requests are never replayed because the first upstream
  * may have committed the operation before the connection failed.
  */
-async function fetchBackend(pathAndSearch: string, initFactory: RequestInit | ((server: GatewayServer) => RequestInit), env: Env, retrySafe = false, ctx: ExecutionContextLike | null = null, poolKind: GatewayKind = 'backend', preferredServerId: string | null = null, poolOverride?: GatewayServer[]): Promise<GatewayRouteResult> {
-  const { registry, source } = await loadGatewayRegistry(env);
-  await loadGatewayHealthSnapshot(env);
+async function fetchBackend(pathAndSearch: string, initFactory: RequestInit | ((server: GatewayServer) => RequestInit), env: Env, retrySafe = false, ctx: ExecutionContextLike | null = null, poolKind: GatewayKind = 'backend', preferredServerId: string | null = null, poolOverride?: GatewayServer[], nonblockingPublicRead = false): Promise<GatewayRouteResult> {
   let requestTarget;
   try { requestTarget = normalizeGatewayRequestTarget(pathAndSearch); } catch (error) {
     return { res: new Response(JSON.stringify({ success: false, code: 'INVALID_PROXY_PATH', message: 'The requested path is not a valid same-origin path.' }), { status: 400, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } }), serverId: null, attempts: 0, ms: 0, mode: 'rejected', error: errorMessage(error) };
   }
+  const fast = nonblockingPublicRead && retrySafe && ctx && poolKind === 'backend' && !poolOverride
+    ? publicReadRouting(env, ctx) : null;
+  const { registry, source } = fast ?? await loadGatewayRegistry(env);
+  if (!fast) await loadGatewayHealthSnapshot(env);
   const poolServers: GatewayServer[] = poolOverride || (poolKind === 'frontend' ? registry.frontend.servers : poolKind === 'go' ? registry.go.servers : registry.backend.servers);
   const goWeights = poolKind === 'go'
     ? goAdaptiveWeightMap(poolServers.filter((server): server is GoWorkerServer => server.healthKind === 'go'), registry.go.adaptive, gatewayHealthSnapshotCache?.value.states || {})
@@ -2830,7 +2899,8 @@ async function originLoad(args: OriginLoadArgs): Promise<ResponseDescriptor> {
     headers.delete('if-none-match');
     headers.delete('if-modified-since');
     return { method: 'GET', headers, redirect: 'manual' };
-  }, args.env, true, args.ctx);
+  }, args.env, true, args.ctx, 'backend', null, undefined,
+    !args.request.headers.has('authorization') && !args.request.headers.has('cookie'));
   const desc = await processUpstream(routed.res, routed.ms, args);
   return addGatewayHeaders(desc, routed) ?? desc;
 }
