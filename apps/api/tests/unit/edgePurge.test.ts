@@ -103,14 +103,19 @@ describe('worker purge credential validation', () => {
 });
 
 describe('durable purge outbox routing', () => {
-  it('processes EDGE_CACHE_PURGE in Express and keeps it off the Go allowlist until implemented there', () => {
+  it('processes EDGE_CACHE_PURGE in Express as fallback while Go claims it only when configured', () => {
     const workerSource = readFileSync(join(__dirname, '../../src/shared/outbox/outbox.worker.ts'), 'utf8');
-    const goAllowlist = readFileSync(join(__dirname, '../../../go-worker/internal/outboxworker/worker.go'), 'utf8');
+    const goWorker = readFileSync(join(__dirname, '../../../go-worker/internal/outboxworker/worker.go'), 'utf8');
+    const goEvents = readFileSync(join(__dirname, '../../../go-worker/internal/outboxevents/events.go'), 'utf8');
     const goStatus = readFileSync(join(__dirname, '../../../go-worker/cmd/server/outbox_handlers.go'), 'utf8');
     expect(workerSource).toContain("event.eventType === 'EDGE_CACHE_PURGE'");
     expect(workerSource).toContain('await processEdgeCachePurgeEvent(event, workerId)');
-    expect(goAllowlist).toContain('EventTypes is deliberately allowlisted');
-    expect(goAllowlist).not.toContain('EDGE_CACHE_PURGE');
+    // Go consumes purge events natively, but only claims them when the purge
+    // transport is configured on the Go service; otherwise they stay with the
+    // Express fallback path asserted above.
+    expect(goEvents).toContain('EdgeCachePurgeEvent = "EDGE_CACHE_PURGE"');
+    expect(goWorker).toContain('claimableEventTypes');
+    expect(goWorker).toContain('outboxevents.EdgeCachePurgeEvent');
     expect(goStatus).toContain('AND "availableAt" <= NOW()');
   });
 
