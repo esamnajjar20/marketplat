@@ -17,10 +17,8 @@ import {
   WifiOff,
   Search,
   Pencil,
-  ShieldCheck,
   KeyRound,
   ArrowUpRight,
-  CreditCard,
 } from 'lucide-react';
 import { Button } from '@/components/shared/ui/Button';
 import { TabsBar } from '@/components/shared/ui/TabsBar';
@@ -254,35 +252,10 @@ export function SavedPaymentsPageClient({ embedded = false }: { embedded?: boole
 
   return (
     <div className={cn('space-y-6', embedded && 'space-y-5')}>
-      <div className={cn('grid gap-3 sm:grid-cols-3', embedded ? 'lg:grid-cols-3' : 'lg:grid-cols-3')}>
-        <div className="rounded-2xl border border-[var(--color-border)] bg-card dark:border-border dark:bg-card p-4">
-          <div className="flex items-center justify-between gap-3">
-            <div>
-              <p className="text-xs font-medium text-muted-foreground">جهات الدفع</p>
-              <p className="mt-1 text-2xl font-bold tabular-nums">{payees.length}</p>
-            </div>
-            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10 text-primary"><Banknote className="h-5 w-5" /></span>
-          </div>
-        </div>
-        <div className="rounded-2xl border border-[var(--color-border)] bg-card dark:border-border dark:bg-card p-4">
-          <div className="flex items-center justify-between gap-3">
-            <div>
-              <p className="text-xs font-medium text-muted-foreground">بطاقات النت</p>
-              <p className="mt-1 text-2xl font-bold tabular-nums">{cards.length}</p>
-            </div>
-            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10 text-primary"><CreditCard className="h-5 w-5" /></span>
-          </div>
-        </div>
-        <div className="rounded-2xl border border-primary/15 bg-primary/[0.04] p-4">
-          <div className="flex items-start gap-3">
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary"><ShieldCheck className="h-5 w-5" /></span>
-            <div className="min-w-0">
-              <p className="text-sm font-semibold">محفوظة محليًا</p>
-              <p className="mt-1 text-xs leading-5 text-muted-foreground">لا تُرسل هذه المحفوظات إلى الخادم. استخدمها فقط على جهاز تثق به.</p>
-            </div>
-          </div>
-        </div>
-      </div>
+      {/* VISUAL-BATCH2-04: the zero-count stat cards + privacy card used to
+          fill the whole first mobile screen above the fold, pushing tabs and
+          the Add action out of view. Tab labels already carry the counts, so
+          the cards are gone; one privacy notice stays near the actions. */}
       {!online && (
         <div className="flex items-center gap-2 rounded-xl border border-warning/30 bg-warning/10 px-3 py-2 text-sm text-warning-strong dark:text-warning">
           <WifiOff className="h-4 w-4 shrink-0" />
@@ -302,18 +275,6 @@ export function SavedPaymentsPageClient({ embedded = false }: { embedded?: boole
         )}
       </div>
 
-      <div className="relative">
-        <Search className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-        <Input
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder={tab === 'pay' ? 'بحث في جهات الدفع…' : 'بحث في البطاقات…'}
-          className="h-11 ps-10"
-          aria-label="بحث في المحفوظات"
-          autoComplete="off"
-        />
-      </div>
-
       <TabsBar
         value={tab}
         onChange={setTab}
@@ -329,6 +290,18 @@ export function SavedPaymentsPageClient({ embedded = false }: { embedded?: boole
         activeItemClassName="bg-primary text-primary-foreground shadow-sm"
         inactiveItemClassName="hover:bg-muted"
       />
+
+      <div className="relative">
+        <Search className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+        <Input
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder={tab === 'pay' ? 'بحث في جهات الدفع…' : 'بحث في البطاقات…'}
+          className="h-11 ps-10"
+          aria-label="بحث في المحفوظات"
+          autoComplete="off"
+        />
+      </div>
 
       {tab === 'pay' && (
         <section className="space-y-4" role="tabpanel" aria-label="جهات الدفع المحفوظة">

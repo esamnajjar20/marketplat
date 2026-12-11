@@ -145,7 +145,7 @@ describe('SavedSearchesList', () => {
     const user = setupUser();
     render(<SavedSearchesList />);
 
-    await user.click(screen.getByRole('button', { name: 'حذف البحث المحفوظ شقق في غزة' }));
+    await user.click(screen.getByRole('button', { name: /^حذف البحث المحفوظ شقق في غزة/ }));
     // Delete now asks for confirmation first: nothing is sent until the dialog is confirmed.
     expect(mockDeleteMutate).not.toHaveBeenCalled();
     await user.click(await screen.findByRole('button', { name: 'حذف' }));
@@ -157,7 +157,7 @@ describe('SavedSearchesList', () => {
     (useDeleteSavedSearch as ReturnType<typeof vi.fn>).mockReturnValue({ mutate: mockDeleteMutate, isPending: true });
     render(<SavedSearchesList />);
 
-    expect(screen.getByRole('button', { name: 'حذف البحث المحفوظ شقق في غزة' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /^حذف البحث المحفوظ شقق في غزة/ })).toBeDisabled();
   });
 
   // PLATFORM-WIDE-01

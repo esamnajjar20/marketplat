@@ -116,7 +116,11 @@ export function AdDetailSection({ id }: { id: string }) {
   if (!ad) {
     const parsedError = isError ? parseApiError(error) : null;
     if (parsedError?.code === 'PUBLIC_ACCOUNT_BLOCKED') return <PublicAccountBlockedState />;
-    const status = parsedError?.statusCode ?? 404;
+    // VISUAL-BATCH2-01: never default an unknown status to 404. A timeout or
+    // client-aborted request carries no statusCode at all, and the old
+    // `?? 404` showed the full "not found" page for a purely transient
+    // failure. Only a REAL 404 from the API means the ad is gone.
+    const status = parsedError?.statusCode;
 
     if (status === 404) {
       return (

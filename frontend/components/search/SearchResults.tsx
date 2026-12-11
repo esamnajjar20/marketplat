@@ -158,6 +158,18 @@ export function SearchResults({ pageSize = 10, resubmitCount = 0 }: { pageSize?:
     void refetch({ cancelRefetch: false });
   }, [refetch, resubmitCount]);
   const isLoading = searchLoading || (Boolean(lat !== undefined && lng !== undefined) && !progressive.resolved);
+  // VISUAL-BATCH2-06: a hung search request left skeletons up for the whole
+  // network budget (60s+) with no in-page feedback. After 15s, add an inline
+  // slow-connection state with retry under the skeletons.
+  const [slowLoad, setSlowLoad] = useState(false);
+  useEffect(() => {
+    if (!isLoading) {
+      setSlowLoad(false);
+      return;
+    }
+    const t = setTimeout(() => setSlowLoad(true), 15_000);
+    return () => clearTimeout(t);
+  }, [isLoading]);
 
 
   const items = useMemo(() => data?.pages.flatMap((pageData) => pageData?.items ?? []) ?? [], [data?.pages]);
@@ -191,17 +203,21 @@ export function SearchResults({ pageSize = 10, resubmitCount = 0 }: { pageSize?:
         fallback={
       <div className="space-y-4">
         <Skeleton className="h-5 w-32 rounded" />
-        {/* UX-FIX: this grid sits in a 3-of-4-column <main> next to the
-            filters <aside> (see (public)/search/page.tsx), so it had
-            real width to work with but was capped at xl:grid-cols-3 —
-            stuck at just 2 columns for the whole lg range (1024–1279px,
-            a very common desktop width) despite the space, while every
-            other ad grid in the app (RecentAds/FeaturedAds/etc.) reaches
-            4 columns. Same fix mirrored below and in ads/SearchResults.tsx
-            (categories/[slug] uses the identical 1-col-sidebar layout). */}
         <div className={cn(LIST_CARD_GRID_CLASS)}>
           {Array.from({ length: 9 }).map((_, i) => <AdCardSkeleton key={i} />)}
         </div>
+        {slowLoad ? (
+          <div role="status" className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-warning/30 bg-warning/10 px-4 py-3 text-sm">
+            <span>الاتصال أبطأ من المعتاد، ما زلنا نحاول تحميل النتائج…</span>
+            <button
+              type="button"
+              className="shrink-0 rounded-md border px-3 py-1.5 text-sm font-semibold"
+              onClick={() => void refetch({ cancelRefetch: false })}
+            >
+              إعادة المحاولة
+            </button>
+          </div>
+        ) : null}
       </div>
         }
       />

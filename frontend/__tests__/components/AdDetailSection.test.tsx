@@ -62,16 +62,33 @@ describe('AdDetailSection', () => {
     expect(screen.queryByText(/AdDetail/)).not.toBeInTheDocument();
   });
 
-  // a missing ad (no data, no explicit error) now renders
-  // a "not found" EmptyState instead of a blank page — see the
-  // component's own comment on the isError || !ad branch.
-  it('shows a "not found" state once loaded if there is no ad', () => {
-    vi.mocked(useAd).mockReturnValue({ data: undefined, isLoading: false, isError: false } as never);
+  // VISUAL-BATCH2-01 changed the contract: only a REAL 404 from the API
+  // shows the "not found" page — an unknown/no-status state (timeout,
+  // aborted request, or a settled query with no data) must fall through to
+  // the recoverable error UI instead of masquerading as a deleted ad.
+  it('shows a "not found" state only on a real 404 response', () => {
+    vi.mocked(useAd).mockReturnValue({
+      data: undefined,
+      isLoading: false,
+      isError: true,
+      error: { message: 'Not Found', statusCode: 404 },
+      refetch: vi.fn(),
+      isFetching: false,
+    } as never);
     vi.mocked(useIsFavorited).mockReturnValue(false);
 
     render(<AdDetailSection id="ad-1" />);
     expect(screen.getByText('الإعلان غير موجود')).toBeInTheDocument();
     expect(screen.queryByText(/AdDetail/)).not.toBeInTheDocument();
+  });
+
+  it('does not show "not found" when the query settles with no data and no error status', () => {
+    vi.mocked(useAd).mockReturnValue({ data: undefined, isLoading: false, isError: false } as never);
+    vi.mocked(useIsFavorited).mockReturnValue(false);
+
+    render(<AdDetailSection id="ad-1" />);
+    expect(screen.queryByText('الإعلان غير موجود')).not.toBeInTheDocument();
+    expect(screen.getByText('حدث خطأ أثناء تحميل الإعلان')).toBeInTheDocument();
   });
 
   // [w1] non-404 fetch failure surfaces an error EmptyState whose retry

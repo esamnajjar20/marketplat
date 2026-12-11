@@ -104,7 +104,7 @@ export function FavoritesList() {
 
   if (isLoading) {
     return (
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-[repeat(auto-fill,minmax(11rem,1fr))] sm:gap-4">
         {Array.from({ length: 6 }).map((_, i) => <AdCardSkeleton key={i} />)}
       </div>
     );
@@ -173,7 +173,7 @@ export function FavoritesList() {
         </Button>
       </div>
 
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-[repeat(auto-fill,minmax(11rem,1fr))] sm:gap-4">
         {items.map((fav) => {
           const key = fav.ad.id;
           const isSelected = selected.has(key);

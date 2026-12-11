@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useId, useRef, type KeyboardEvent, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { cn } from '@/lib/utils';
 
 export type TabsBarVariant = 'underline' | 'pills' | 'segmented';
@@ -93,6 +93,41 @@ export function TabsBar<T extends string>({
   const listRef = useRef<HTMLDivElement | null>(null);
   const mountedRef = useRef(false);
 
+  // VISUAL-BATCH2-02: scroll-edge fades. When the strip can scroll further
+  // in a direction, a gradient mask marks it — previously the only cue was a
+  // thin scrollbar (or none), and edge tabs looked fully visible while being
+  // clipped. Tracked from scroll + resize so the fades disappear the moment
+  // the strip fits.
+  const [scrollEdges, setScrollEdges] = useState({ start: false, end: false });
+  useEffect(() => {
+    const list = listRef.current;
+    if (!list) return;
+    const update = () => {
+      const max = list.scrollWidth - list.clientWidth;
+      if (max <= 1) {
+        setScrollEdges((prev) => (prev.start || prev.end ? { start: false, end: false } : prev));
+        return;
+      }
+      // Math.abs keeps this correct across RTL scroll-origin models.
+      const x = Math.abs(list.scrollLeft);
+      const next = { start: x > 1, end: x < max - 1 };
+      setScrollEdges((prev) => (prev.start === next.start && prev.end === next.end ? prev : next));
+    };
+    update();
+    list.addEventListener('scroll', update, { passive: true });
+    // jsdom (unit tests) and very old browsers have no ResizeObserver —
+    // the scroll listener still covers user scrolling without it.
+    if (typeof ResizeObserver === 'undefined') {
+      return () => list.removeEventListener('scroll', update);
+    }
+    const observer = new ResizeObserver(update);
+    observer.observe(list);
+    return () => {
+      list.removeEventListener('scroll', update);
+      observer.disconnect();
+    };
+  }, []);
+
   // Roving tabindex: normally the selected tab is the single tab stop.
   // When the selected tab is disabled that would leave every tab at
   // tabIndex -1 and make the whole tablist unreachable by keyboard
@@ -139,7 +174,23 @@ export function TabsBar<T extends string>({
   }
 
   return (
-    <div
+    <div className="relative">
+      {/* Scroll-edge fades: solid page background over the clipped edge,
+          fading toward the visible content. RTL: inline-start is the right
+          edge, so the start fade runs leftward (bg-gradient-to-l). */}
+      {scrollEdges.start ? (
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-y-0 start-0 z-10 w-8 bg-gradient-to-l from-background to-transparent"
+        />
+      ) : null}
+      {scrollEdges.end ? (
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-y-0 end-0 z-10 w-8 bg-gradient-to-r from-background to-transparent"
+        />
+      ) : null}
+      <div
       ref={listRef}
       role="tablist"
       aria-label={ariaLabel}
@@ -177,6 +228,7 @@ export function TabsBar<T extends string>({
           </button>
         );
       })}
+      </div>
     </div>
   );
 }

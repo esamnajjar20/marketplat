@@ -181,6 +181,17 @@ export function SearchResults({ categorySlug, initialPage, initialPageUpdatedAt,
   }, [seededInitialPage, isSearch, q, categoryId, city, condition, minPrice, maxPrice, sortBy, sortOrder, isBaseOfflineBrowse]);
 
   const { data, isLoading, isFetching, isError, refetch, fetchNextPage, hasNextPage, isFetchingNextPage, isFetchNextPageError } = infiniteQuery;
+  // VISUAL-BATCH2-06: inline slow-connection state after 15s of first-load
+  // waiting (same pattern as the unified SearchResults and /orders).
+  const [slowLoad, setSlowLoad] = useState(false);
+  useEffect(() => {
+    if (!isLoading) {
+      setSlowLoad(false);
+      return;
+    }
+    const t = setTimeout(() => setSlowLoad(true), 15_000);
+    return () => clearTimeout(t);
+  }, [isLoading]);
   const items = data?.pages.flatMap((pageData) => pageData?.items ?? []) ?? [];
   const total = data?.pages[0]?.meta?.total ?? items.length;
   const loadMore = () => { void fetchNextPage(); };
@@ -212,6 +223,20 @@ export function SearchResults({ categorySlug, initialPage, initialPageUpdatedAt,
             {Array.from({ length: 6 }).map((_, i) => <AdListItemSkeleton key={i} />)}
           </div>
         )}
+        {/* VISUAL-BATCH2-06: same slow-connection inline state as the main
+            search results — skeletons alone gave no feedback during hangs. */}
+        {slowLoad ? (
+          <div role="status" className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-warning/30 bg-warning/10 px-4 py-3 text-sm">
+            <span>الاتصال أبطأ من المعتاد، ما زلنا نحاول تحميل الإعلانات…</span>
+            <button
+              type="button"
+              className="shrink-0 rounded-md border px-3 py-1.5 text-sm font-semibold"
+              onClick={() => void refetch({ cancelRefetch: false })}
+            >
+              إعادة المحاولة
+            </button>
+          </div>
+        ) : null}
       </div>
         }
       />
