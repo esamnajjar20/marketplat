@@ -1281,18 +1281,119 @@ async function probeGatewayServers(env: Env, targetRefs?: GatewayProbeTarget[], 
   };
 }
 
+// Only the authoritative Durable Object can create or renew this short lease.
+// Replicas remain available to the pre-existing routing paths, never this path.
+const PUBLIC_REGISTRY_LEASE_MS = 15_000;
+const PUBLIC_REGISTRY_REFRESH_AFTER_MS = 10_000;
+const PUBLIC_REGISTRY_RETRY_MS = 2_000;
+const PUBLIC_REGISTRY_READ_BUDGET_MS = 450;
+type PublicRegistryState = {
+  binding: Env['GATEWAY_HEALTH'];
+  lease: { registry: GatewayRegistry; checkedAt: number; expiresAt: number } | null;
+  pending: { deadline: number; promise: Promise<void> } | null;
+  retryAt: number;
+};
+let publicRegistryState: PublicRegistryState | null = null;
+
+function invalidatePublicRegistry(env: Env, registry: GatewayRegistry): void {
+  if (publicRegistryState?.binding !== env.GATEWAY_HEALTH) return;
+  // Replace the state object, fencing off any pre-commit coordinator read.
+  publicRegistryState = {
+    binding: env.GATEWAY_HEALTH,
+    lease: { registry, checkedAt: 0, expiresAt: 0 },
+    pending: null,
+    retryAt: 0,
+  };
+}
+
+function refreshPublicRegistry(env: Env, state: PublicRegistryState): Promise<void> | null {
+  const checkedAt = Date.now();
+  if (state.pending && checkedAt < state.pending.deadline) return state.pending.promise;
+  // A canceled owner can leave an isolate-local promise unsettled. A new
+  // refresh may replace it after its deadline, but its late reply can't win.
+  if (checkedAt < state.retryAt) return null;
+  const read = (async () => {
+    const reply = await callRegistryCoordinator(env, '/registry', { method: 'GET' });
+    if (!reply?.ok) return null;
+    const payload: unknown = await reply.json();
+    if (!isRecord(payload) || !isRecord(payload.registry) ||
+        !Number.isSafeInteger(payload.registry.version) || Number(payload.registry.version) < 1) return null;
+    return validateGatewayRegistry(payload.registry, env);
+  })().catch(() => null);
+  const ticket = { deadline: checkedAt + PUBLIC_REGISTRY_READ_BUDGET_MS, promise: Promise.resolve() };
+  const job = withControlPlaneTimeout(read, () => null, PUBLIC_REGISTRY_READ_BUDGET_MS).then(registry => {
+    // Publish after the hard timeout race, never inside the raw RPC callback.
+    if (publicRegistryState !== state || state.pending !== ticket || !registry || Date.now() > ticket.deadline) return;
+    const known = state.lease?.registry;
+    if (known && (registry.version < known.version ||
+        (registry.version === known.version && JSON.stringify(registry) !== JSON.stringify(known)))) return;
+    state.lease = { registry, checkedAt, expiresAt: checkedAt + PUBLIC_REGISTRY_LEASE_MS };
+  }).finally(() => {
+    if (state.pending !== ticket) return;
+    state.pending = null;
+    state.retryAt = Date.now() + PUBLIC_REGISTRY_RETRY_MS;
+  });
+  ticket.promise = job;
+  state.pending = ticket;
+  return job;
+}
+
+async function publicReadRouting(env: Env, ctx: ExecutionContextLike): Promise<PublicRegistryState['lease']> {
+  if (!env.GATEWAY_HEALTH) return null;
+  if (!publicRegistryState || publicRegistryState.binding !== env.GATEWAY_HEALTH) {
+    publicRegistryState = { binding: env.GATEWAY_HEALTH, lease: null, pending: null, retryAt: 0 };
+  }
+  const state = publicRegistryState;
+  const now = Date.now();
+  if (state.lease && now < state.lease.expiresAt) {
+    if (now >= state.lease.checkedAt + PUBLIC_REGISTRY_REFRESH_AFTER_MS) {
+      const refresh = refreshPublicRegistry(env, state);
+      if (refresh) ctx.waitUntil(refresh);
+    }
+  } else {
+    const refresh = refreshPublicRegistry(env, state);
+    if (refresh) {
+      ctx.waitUntil(refresh);
+      // A request joining another request's promise still owns its deadline.
+      await withControlPlaneTimeout(refresh, () => undefined, PUBLIC_REGISTRY_READ_BUDGET_MS);
+    }
+  }
+  const lease = publicRegistryState?.binding === env.GATEWAY_HEALTH ? publicRegistryState.lease : null;
+  if (!lease || Date.now() >= lease.expiresAt) return null;
+  if ((!gatewayHealthSnapshotCache || gatewayHealthSnapshotCache.binding !== env.GATEWAY_HEALTH ||
+      gatewayHealthSnapshotCache.expiresAt <= Date.now()) &&
+      (!gatewayHealthInflight || gatewayHealthInflight.binding !== env.GATEWAY_HEALTH)) {
+    ctx.waitUntil(loadGatewayHealthSnapshot(env).catch(() => undefined));
+  }
+  return lease;
+}
+
+function unavailablePublicRegistry(ms: number): GatewayRouteResult {
+  return {
+    res: new Response(JSON.stringify({ success: false, code: 'GATEWAY_REGISTRY_UNAVAILABLE' }), {
+      status: 503, headers: { 'content-type': 'application/json', 'cache-control': 'no-store', 'retry-after': '2' },
+    }),
+    serverId: null, attempts: 0, ms, mode: 'registry-unavailable',
+  };
+}
+
 /**
  * Route one request through the configured backend pool. Only GET/HEAD are retried
  * automatically; mutating requests are never replayed because the first upstream
  * may have committed the operation before the connection failed.
  */
-async function fetchBackend(pathAndSearch: string, initFactory: RequestInit | ((server: GatewayServer) => RequestInit), env: Env, retrySafe = false, ctx: ExecutionContextLike | null = null, poolKind: GatewayKind = 'backend', preferredServerId: string | null = null, poolOverride?: GatewayServer[]): Promise<GatewayRouteResult> {
-  const { registry, source } = await loadGatewayRegistry(env);
-  await loadGatewayHealthSnapshot(env);
+async function fetchBackend(pathAndSearch: string, initFactory: RequestInit | ((server: GatewayServer) => RequestInit), env: Env, retrySafe = false, ctx: ExecutionContextLike | null = null, poolKind: GatewayKind = 'backend', preferredServerId: string | null = null, poolOverride?: GatewayServer[], nonblockingPublicRead = false): Promise<GatewayRouteResult> {
   let requestTarget;
   try { requestTarget = normalizeGatewayRequestTarget(pathAndSearch); } catch (error) {
     return { res: new Response(JSON.stringify({ success: false, code: 'INVALID_PROXY_PATH', message: 'The requested path is not a valid same-origin path.' }), { status: 400, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } }), serverId: null, attempts: 0, ms: 0, mode: 'rejected', error: errorMessage(error) };
   }
+  const publicMode = env.GATEWAY_NONBLOCKING_PUBLIC_READS === 'true' && nonblockingPublicRead &&
+    retrySafe && ctx && poolKind === 'backend' && !poolOverride;
+  const startedAt = Date.now();
+  const lease = publicMode ? await publicReadRouting(env, ctx) : null;
+  if (publicMode && !lease) return unavailablePublicRegistry(Date.now() - startedAt);
+  const { registry, source } = lease ? { registry: lease.registry, source: 'durable-object' } : await loadGatewayRegistry(env);
+  if (!lease) await loadGatewayHealthSnapshot(env);
   const poolServers: GatewayServer[] = poolOverride || (poolKind === 'frontend' ? registry.frontend.servers : poolKind === 'go' ? registry.go.servers : registry.backend.servers);
   const goWeights = poolKind === 'go'
     ? goAdaptiveWeightMap(poolServers.filter((server): server is GoWorkerServer => server.healthKind === 'go'), registry.go.adaptive, gatewayHealthSnapshotCache?.value.states || {})
@@ -1316,6 +1417,11 @@ async function fetchBackend(pathAndSearch: string, initFactory: RequestInit | ((
 
   const attemptServers = candidates.slice(0, maxAttempts);
   for (const [attemptIndex, server] of attemptServers.entries()) {
+    // Do not start another attempt using an expired or replaced routing snapshot.
+    // An attempt already sent cannot be recalled.
+    if (lease && (Date.now() >= lease.expiresAt || publicRegistryState?.binding !== env.GATEWAY_HEALTH || publicRegistryState?.lease?.registry.version !== lease.registry.version)) {
+      return last ? { ...last, ms: totalMs } : unavailablePublicRegistry(Date.now() - startedAt);
+    }
     try {
       const init = typeof initFactory === 'function' ? initFactory(server) : initFactory;
       const targetUrl = buildGatewayTargetUrl(server.url, requestTarget);
@@ -1389,7 +1495,7 @@ async function fetchBackend(pathAndSearch: string, initFactory: RequestInit | ((
 function addGatewayHeaders(desc: ResponseDescriptor | null, route: Partial<GatewayRouteResult> | null): ResponseDescriptor | null {
   if (!desc || !desc.headers || !route) return desc;
   if (route.serverId) desc.headers.set('x-mp-backend-id', route.serverId);
-  desc.headers.set('x-mp-route-attempts', String(route.attempts || 1));
+  desc.headers.set('x-mp-route-attempts', String(route.attempts ?? 1));
   desc.headers.set('x-mp-route-mode', route.mode || 'fallback');
   return desc;
 }
@@ -1614,6 +1720,7 @@ async function handleGatewayAdmin(request: Request, env: Env): Promise<Response>
       if (!commit.ok) throw new Error(`registry coordinator returned ${commit.status}`);
       markGatewayCoordinatorHealthy();
       registrySource = 'durable-object';
+      invalidatePublicRegistry(env, next);
       // Keep both explicitly configured recovery stores current. Do not route this
       // key through getKv(): that abstraction intentionally selects D1 first.
       replicaStatus = await writeGatewayRegistryReplicas(env, next);
@@ -1625,6 +1732,7 @@ async function handleGatewayAdmin(request: Request, env: Env): Promise<Response>
         throw new Error('No writable registry replica is configured');
       }
       registrySource = 'kv-compatibility-fallback';
+      invalidatePublicRegistry(env, next);
     } else {
       throw new Error('No registry coordinator or replica is configured');
     }
@@ -2671,7 +2779,15 @@ async function processUpstream(upstream: Response | null, ms: number, { canon, c
   if (!upstream || isTransientUpstreamFailure(upstream.status)) {
     if (STALE_ON_ERROR) {
       const stale = await safeCacheMatch(cache, cacheKey);
-      if (stale) return storedToDesc(stale, 'STALE-ERROR', ms);
+      if (stale) {
+        const info = storedInfo(stale);
+        // The miss handler may already have rejected this entry after a tag
+        // purge. Looking it up again must not turn that purge into stale data.
+        if (info.storedAt > 0 && !info.neg && info.age <= info.ttl + info.swr + STALE_ERROR_GRACE_SEC &&
+            !await isStoredPurged(stale, env)) {
+          return storedToDesc(stale, 'STALE-ERROR', ms);
+        }
+      }
     }
     if (!upstream) {
       return {
@@ -2789,16 +2905,20 @@ async function tryHotApi(args: OriginLoadArgs): Promise<GatewayRouteResult | nul
   if (!route) return null;
   const t0 = Date.now();
   try {
-    const hotCall = env.HOT_API.fetch(new Request(`https://hot-api.internal${canon.key}`, {
-      method: 'GET',
-      headers: { 'x-gateway-internal': '1', accept: 'application/json' },
-    }));
-    const deadline = upstreamHardDeadline(HOT_API_TIMEOUT_MS);
-    const raced = await Promise.race([hotCall.then((res) => ({ res, ms: 0 }) as UpstreamResult), deadline.promise]);
-    deadline.cancel();
-    const res = raced.res;
-    if (!res || res.status !== 200 || res.headers.get('x-hot-api') !== 'hyperdrive') return null;
-    const body = await res.arrayBuffer();
+    // The Hot service budget covers body delivery, not just response headers.
+    // Never start the view beacon from an abandoned or timed-out Hot response.
+    const hotBudget = upstreamHardDeadline(HOT_API_TIMEOUT_MS);
+    const hotCall = (async () => {
+      const res = await env.HOT_API!.fetch(new Request(`https://hot-api.internal${canon.key}`, {
+        method: 'GET', signal: AbortSignal.timeout(HOT_API_TIMEOUT_MS),
+        headers: { 'x-gateway-internal': '1', accept: 'application/json' },
+      }));
+      if (res.status !== 200 || res.headers.get('x-hot-api') !== 'hyperdrive') return null;
+      return { res, body: await res.arrayBuffer() };
+    })();
+    const result = await Promise.race([hotCall, hotBudget.promise.then(() => null)]).finally(hotBudget.cancel);
+    if (!result) return null;
+    const { res, body } = result;
     const headers = new Headers({
       'content-type': res.headers.get('content-type') || 'application/json; charset=utf-8',
       'cache-control': route.cacheControl,
@@ -2830,7 +2950,8 @@ async function originLoad(args: OriginLoadArgs): Promise<ResponseDescriptor> {
     headers.delete('if-none-match');
     headers.delete('if-modified-since');
     return { method: 'GET', headers, redirect: 'manual' };
-  }, args.env, true, args.ctx);
+  }, args.env, true, args.ctx, 'backend', null, undefined,
+    !args.request.headers.has('authorization') && !args.request.headers.has('cookie'));
   const desc = await processUpstream(routed.res, routed.ms, args);
   return addGatewayHeaders(desc, routed) ?? desc;
 }
@@ -2985,7 +3106,7 @@ async function handleCacheable(request: Request, canon: CanonicalUrl, ctx: Execu
             ttl: m.ttl,
             swr: m.swr,
             clientCc,
-            storedAt: Date.now(),
+            storedAt: m.storedAt,
           }),
         ),
       );
