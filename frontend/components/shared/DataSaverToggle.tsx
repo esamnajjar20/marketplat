@@ -17,13 +17,17 @@ export function DataSaverToggle({ className }: { className?: string }) {
       role="switch"
       aria-checked={enabled}
       onClick={() => setEnabled(!enabled)}
+      // VISUAL-BATCH6-04: the copy sat inline beside the switch, so the
+      // description wrapped into fragments on 390px. Stack copy above the
+      // full-width switch row (the batch-4 section-level stack alone didn't
+      // reach this row — the toggle carries its own copy).
       className={cn(
-        'flex w-full items-center justify-between gap-3 rounded-lg border bg-card px-4 py-3 text-start transition-colors hover:bg-muted/50',
+        'flex w-full flex-col gap-3 rounded-lg border bg-card px-4 py-3 text-start transition-colors hover:bg-muted/50',
         className,
       )}
     >
       <span className="flex items-center gap-3">
-        <WifiOff className="h-4 w-4 text-primary" aria-hidden />
+        <WifiOff className="h-4 w-4 shrink-0 text-primary" aria-hidden />
         <span>
           <span className="block text-sm font-medium">توفير البيانات</span>
           <span className="block text-xs text-muted-foreground">
@@ -31,6 +35,7 @@ export function DataSaverToggle({ className }: { className?: string }) {
           </span>
         </span>
       </span>
+      <span className="flex items-center justify-end">
       <span
         className={cn(
           'relative h-6 w-11 shrink-0 rounded-full transition-colors',
@@ -51,6 +56,7 @@ export function DataSaverToggle({ className }: { className?: string }) {
             enabled ? 'start-5' : 'start-0.5',
           )}
         />
+      </span>
       </span>
     </button>
   );

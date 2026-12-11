@@ -76,8 +76,9 @@ export const ACTIVITY_GROUP = {
     { label: 'بلاغاتي', href: ROUTES.myReports },
     { label: 'المفضلة', href: ROUTES.favorites },
     { label: 'عمليات البحث المحفوظة', href: ROUTES.savedSearches },
-    // VISUAL-BATCH3-G: /stories had no account-sidebar entry at all.
-    { label: 'القصص', href: ROUTES.stories },
+    // VISUAL-BATCH6-07: القصص moved out of this collapsed group to an
+    // always-visible direct link in the sidebar's bottom section — inside
+    // the disclosure it was effectively invisible (verifier confirmed).
   ],
 } as const;
 
