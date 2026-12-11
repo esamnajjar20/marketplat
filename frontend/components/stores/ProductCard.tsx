@@ -87,7 +87,8 @@ export const ProductCard = memo(function ProductCard({
   // Design mockup tags: متوفر / كمية محدودة / عرض خاص
   const candidates: { order: number; priority: number; node: React.ReactNode }[] = [];
   if (showKind) {
-    candidates.push({ order: 0, priority: 4, node: <CardKindBadge key="kind" kind="product" /> });
+    // Lowest priority: the kind badge only shows when no buyer-relevant badge exists.
+    candidates.push({ order: 0, priority: 0, node: <CardKindBadge key="kind" kind="product" /> });
   }
   if (effectivePrice.hasActivePromotion) {
     candidates.push({
@@ -163,7 +164,7 @@ export const ProductCard = memo(function ProductCard({
 
   // ── Grid (every context): the unified card shared with ads and services ──
   if (layout === 'grid') {
-    const hideStoreAndPlace = context === 'store' || context === 'owner';
+    const hidePlace = context === 'store' || context === 'owner';
     return (
       <MarketCard
         id={product.id}
@@ -183,9 +184,9 @@ export const ProductCard = memo(function ProductCard({
             ? `${formatPrice(product.wholesalePrice)} عند شراء ${product.wholesaleMinQty}+`
             : undefined
         }
-        ownerName={hideStoreAndPlace ? undefined : product.store.name}
+        ownerName={hidePlace ? undefined : product.store.name}
         showOwner={context === 'favorites'}
-        city={hideStoreAndPlace ? undefined : product.store.city}
+        city={hidePlace ? undefined : product.store.city}
         createdAt={context === 'related' || context === 'store' ? undefined : product.createdAt}
         className={className}
         heart={

@@ -65,7 +65,7 @@ export const CARD_FLAT_BODY = 'flex min-w-0 flex-col gap-0.5 pt-2';
    city accent-muted 5.8:1, time muted-foreground 5.8:1 (success 6:1 when posted < 24h). */
 export const CARD_FLAT_PRICE = 'text-base font-extrabold leading-6 tracking-tight tabular-nums text-primary';
 export const CARD_FLAT_PRICE_MUTED = 'text-sm font-medium leading-6 text-muted-foreground';
-export const CARD_FLAT_TITLE = 'line-clamp-1 min-w-0 break-words text-sm font-normal leading-5 text-foreground';
+export const CARD_FLAT_TITLE = 'line-clamp-2 min-h-10 min-w-0 break-words text-sm font-normal leading-5 text-foreground';
 export const CARD_FLAT_CITY = 'min-w-0 truncate font-medium text-accent-muted';
 export const CARD_FLAT_SEP = 'text-muted-foreground/50';
 export const CARD_FLAT_META = 'flex min-w-0 flex-wrap items-center gap-x-1 text-xs leading-5 text-muted-foreground';
@@ -74,7 +74,6 @@ export const CARD_FLAT_BADGES = 'absolute start-2 top-2 z-10 flex max-w-[calc(10
 /** Focus ring + press feedback for the flat card (no shell to carry them). */
 export const CARD_FLAT_LINK = 'group/card flex h-full w-full min-w-0 flex-col rounded-xl';
 
-export const CARD_SELLER_INITIAL = 'flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-primary-soft text-3xs font-extrabold text-primary';
 
 
 

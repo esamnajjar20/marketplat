@@ -53,7 +53,7 @@ export const AdCard = memo(function AdCard({
   const [popKey, setPopKey] = useState(0);
 
   // Same visibility rules as ProductCard / ServiceListingCard (unified).
-  const hideOwnerAndPlace = context === 'store' || context === 'owner';
+  const hidePlace = context === 'store' || context === 'owner';
   const showTime = context !== 'related' && context !== 'store';
   const showHeart = context !== 'owner';
   const sellerName = ad.store?.id ? ad.store.name : ad.user.name;
@@ -72,8 +72,8 @@ export const AdCard = memo(function AdCard({
     toggleFavorite.mutate(ad.id);
   }
 
+  // Buyer-relevant status first; the kind badge only fills an empty slot (CARD_MAX_BADGES = 1).
   const badges: React.ReactNode[] = [];
-  if (showKind) badges.push(<CardKindBadge key="kind" kind="ad" />);
   if (ad.isFeatured && !isSold) {
     badges.push(
       <span
@@ -99,6 +99,8 @@ export const AdCard = memo(function AdCard({
     );
   }
 
+  if (showKind) badges.push(<CardKindBadge key="kind" kind="ad" />);
+
   return (
     <MarketCard
       id={ad.id}
@@ -113,9 +115,10 @@ export const AdCard = memo(function AdCard({
       accent={ad.isFeatured && !isSold}
       price={ad.price == null ? CARD_PRICE_UNSET : formatPrice(ad.price)}
       priceUnset={ad.price == null}
-      ownerName={hideOwnerAndPlace ? undefined : sellerName}
+      ownerName={hidePlace ? undefined : sellerName}
       showOwner={context === 'favorites'}
-      city={hideOwnerAndPlace ? undefined : ad.city}
+      city={hidePlace ? undefined : ad.city}
+      extraMeta={ad.isNegotiable && !isSold ? 'قابل للتفاوض' : undefined}
       createdAt={showTime ? ad.createdAt : undefined}
       className={cn('[content-visibility:auto] [contain-intrinsic-size:auto_320px]', className)}
       heart={

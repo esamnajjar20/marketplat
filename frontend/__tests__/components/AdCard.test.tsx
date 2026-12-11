@@ -152,6 +152,20 @@ describe('AdCard', () => {
       expect(screen.queryByText(/مميز/)).not.toBeInTheDocument();
       expect(screen.queryByText('مباع')).not.toBeInTheDocument();
     });
+
+    it('shows the buyer-relevant badge ahead of the kind badge when showKind is set', () => {
+      render(<AdCard ad={{ ...baseAd, isFeatured: true, status: 'ACTIVE' }} showKind />);
+      expect(screen.getByText(/مميز/)).toBeInTheDocument();
+      expect(screen.queryByText('إعلان')).not.toBeInTheDocument();
+    });
+
+    it('shows the negotiable note in the meta line and hides it when sold', () => {
+      const { unmount } = render(<AdCard ad={{ ...baseAd, status: 'ACTIVE' }} />);
+      expect(screen.getByText('قابل للتفاوض')).toBeInTheDocument();
+      unmount();
+      render(<AdCard ad={{ ...baseAd, status: 'SOLD' }} />);
+      expect(screen.queryByText('قابل للتفاوض')).not.toBeInTheDocument();
+    });
   });
 
   describe('image fallback', () => {
@@ -277,10 +291,12 @@ describe('AdCard', () => {
   });
 
   describe('showKind (mixed lists)', () => {
-    it('renders the "إعلان" chip only when showKind is set', () => {
-      const { rerender } = render(<AdCard ad={baseAd} />);
+    it('renders the "إعلان" chip only when showKind is set and no buyer badge applies', () => {
+      // CARD_MAX_BADGES = 1: a buyer-relevant badge (condition/featured) wins the slot.
+      const plainAd = { ...baseAd, condition: null };
+      const { rerender } = render(<AdCard ad={plainAd} />);
       expect(screen.queryByText('إعلان')).not.toBeInTheDocument();
-      rerender(<AdCard ad={baseAd} showKind />);
+      rerender(<AdCard ad={plainAd} showKind />);
       expect(screen.getByText('إعلان')).toBeInTheDocument();
     });
   });
