@@ -38,8 +38,8 @@ describe('sw.js hand-copied constants stay in sync with their sources', () => {
     const swVersion = extractOne(sw, /const CACHE_VERSION = '(v\d+)';/, 'sw.js CACHE_VERSION');
     const libVersion = extractOne(
       cacheVersion,
-      /export const SW_CACHE_VERSION = '(v\d+)'/,
-      'cacheVersion.ts SW_CACHE_VERSION',
+      /export const SW_CACHE_VERSION = process\.env\.NEXT_PUBLIC_SW_CACHE_VERSION \?\? '(v\d+)'/,
+      'cacheVersion.ts SW_CACHE_VERSION build-time fallback',
     );
     expect(libVersion).toBe(swVersion);
   });
@@ -47,8 +47,8 @@ describe('sw.js hand-copied constants stay in sync with their sources', () => {
   it('routes CORE/STATIC/PERSONAL/USER_DATA through cacheVersion.ts (or matching suffix)', () => {
     const libVersion = extractOne(
       cacheVersion,
-      /export const SW_CACHE_VERSION = '(v\d+)'/,
-      'cacheVersion.ts SW_CACHE_VERSION',
+      /export const SW_CACHE_VERSION = process\.env\.NEXT_PUBLIC_SW_CACHE_VERSION \?\? '(v\d+)'/,
+      'cacheVersion.ts SW_CACHE_VERSION build-time fallback',
     );
     // Modules must import the shared names (not hard-code a different version).
     expect(coreBundle).toMatch(/CORE_CACHE_NAME/);

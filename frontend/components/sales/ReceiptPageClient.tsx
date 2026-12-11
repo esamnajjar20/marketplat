@@ -65,7 +65,9 @@ export default function ReceiptPage({ id }: { id: string }) {
   };
 
   return (
-    <main className="desktop-readable mx-auto max-w-3xl p-4 sm:p-6 lg:p-8" dir="rtl">
+    // VISUAL-BATCH3-A3: extra bottom padding so the mobile bottom nav never
+    // covers the last receipt rows.
+    <main className="desktop-readable mx-auto max-w-3xl p-4 pb-28 sm:p-6 sm:pb-28 lg:p-8 lg:pb-16" dir="rtl">
       <div className="print:hidden mb-4 flex flex-wrap items-center gap-2">
         <IntentPrefetchLink
           href="/account/sales"
@@ -76,7 +78,6 @@ export default function ReceiptPage({ id }: { id: string }) {
         </IntentPrefetchLink>
         <Button onClick={() => window.print()}>طباعة / حفظ PDF</Button>
         <Button variant="outline" onClick={share}>شارك واتساب</Button>
-        <Button variant="outline" className="text-destructive" onClick={() => setConfirmDelete(true)}>حذف البيع</Button>
       </div>
       <ConfirmDialog
         open={confirmDelete}
@@ -132,6 +133,11 @@ export default function ReceiptPage({ id }: { id: string }) {
         </section>
         <footer className="mt-6 border-t pt-4 text-center text-xs text-muted-foreground">شكرًا لتعاملك معنا</footer>
       </article>
+      {/* VISUAL-BATCH3-A3: destructive action out of the share/print row —
+          one accidental tap there used to open the delete dialog. */}
+      <div className="print:hidden mt-6 flex justify-start">
+        <Button variant="outline" className="text-destructive" onClick={() => setConfirmDelete(true)}>حذف البيع</Button>
+      </div>
     </main>
   );
 }

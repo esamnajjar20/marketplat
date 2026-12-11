@@ -23,3 +23,4 @@ export const AR_PRODUCT: ArabicNoun = { one: 'منتج واحد', two: 'منتج
 export const AR_SERVICE: ArabicNoun = { one: 'خدمة واحدة', two: 'خدمتان', few: 'خدمات', many: 'خدمة' };
 export const AR_PROVIDER: ArabicNoun = { one: 'مقدّم خدمة واحد', two: 'مقدّما خدمة', few: 'مقدّمي خدمة', many: 'مقدّم خدمة' };
 export const AR_RESULT: ArabicNoun = { one: 'نتيجة واحدة', two: 'نتيجتان', few: 'نتائج', many: 'نتيجة' };
+export const AR_SAVED_ITEM: ArabicNoun = { one: 'عنصر محفوظ واحد', two: 'عنصران محفوظان', few: 'عناصر محفوظة', many: 'عنصرًا محفوظًا' };

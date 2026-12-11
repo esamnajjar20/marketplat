@@ -30,16 +30,15 @@ function MyRequestOffersContent() {
 
   return (
     <div className="mx-auto max-w-3xl space-y-5 p-4 pb-10" dir="rtl">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-bold tracking-tight">عروضي</h1>
-          <p className="text-sm text-muted-foreground">العروض التي قدّمتها على طلبات السوق</p>
-        </div>
-        <Button variant="outline" size="sm" className="min-h-11 sm:min-h-9" asChild>
-          <IntentPrefetchLink href={ROUTES.requests} prefetch={false}>سوق الطلبات</IntentPrefetchLink>
-        </Button>
+      {/* VISUAL-BATCH3-C4: the header «سوق الطلبات» button duplicated the
+          empty-state CTA to the same destination — empty state keeps it. */}
+      <div>
+        <h1 className="text-xl font-bold tracking-tight">عروضي</h1>
+        <p className="text-sm text-muted-foreground">العروض التي قدّمتها على طلبات السوق</p>
       </div>
 
+      {/* VISUAL-BATCH3-C3: single scrollable row (edge fades mark overflow)
+          instead of flex-wrap, which left «مسحوب» alone on a second line. */}
       <FilterChipGroup
         label="حالة العرض"
         value={status ?? ''}
@@ -51,7 +50,6 @@ function MyRequestOffersContent() {
           { value: 'WITHDRAWN', label: 'مسحوب' },
         ]}
         onChange={(value) => filters.update('status', value || null, { mode: 'push' })}
-        className="flex-wrap"
       />
 
       {isLoading && <RequestListSkeleton count={4} />}

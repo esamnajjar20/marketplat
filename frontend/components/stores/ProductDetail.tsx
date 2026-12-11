@@ -32,7 +32,7 @@ import { LazySection } from '@/components/shared/LazySection';
 import { ProductCard } from '@/components/stores/ProductCard';
 import { CardRail } from '@/components/shared/cards/CardRail';
 import dynamic from 'next/dynamic';
-import { getThumbnailUrl, PLACEHOLDER_SVG } from '@/lib/cloudinary';
+import { getThumbnailUrl } from '@/lib/cloudinary';
 import { formatPrice, formatPhone } from '@/lib/formatters';
 import { buildTelUrl } from '@/lib/contactLinks';
 import { ROUTES, APP_URL } from '@/lib/constants';
@@ -73,8 +73,10 @@ interface Props {
 }
 
 export function ProductDetail({ product, related = [] }: Props) {
+  // VISUAL-BATCH3-L: no PLACEHOLDER_SVG substitution — the gallery renders an
+  // explicit empty-image panel for the no-images case.
   const images = useMemo(
-    () => product.images && product.images.length > 0 ? product.images : [PLACEHOLDER_SVG],
+    () => product.images ?? [],
     [product.images],
   );
 
@@ -101,9 +103,13 @@ export function ProductDetail({ product, related = [] }: Props) {
   return (
     <>
       {/* DETAILS-CHROME-01: fixed CTA bar removed — no bottom reserve. */}
-      <div className="flex flex-col gap-6 pb-8 md:flex-row md:gap-8">
-        {/* Gallery + description */}
-        <div className="min-w-0 flex-1 space-y-6 lg:w-2/3">
+      {/* VISUAL-BATCH3-L: only the top band (gallery + price sidebar) is
+          two-column on desktop. Everything below it used to stay in the
+          right column, leaving the left third empty for the whole scroll —
+          it now spans the full container width. */}
+      <div className="flex flex-col gap-6 md:flex-row md:gap-8">
+        {/* Gallery + mobile header */}
+        <div className="min-w-0 flex-1 lg:w-2/3">
           <ProductDetailGallery
             images={images}
             title={product.name}
@@ -112,7 +118,7 @@ export function ProductDetail({ product, related = [] }: Props) {
 
           {/* Title + meta — one responsive h1 for every viewport, matching
               the ads/services detail pattern. */}
-          <header className="space-y-3">
+          <header className="mt-6 space-y-3">
             {/* DETAILS-DESIGN-01: on lg the title moves to the sidebar top;
                 this copy serves mobile only. */}
             <h1 className="text-xl font-bold leading-snug sm:text-2xl lg:hidden">{product.name}</h1>
@@ -121,11 +127,26 @@ export function ProductDetail({ product, related = [] }: Props) {
 
           {/* Price + actions (mobile). Messaging stays single and inline in
               the StorePanel below the description (DETAILS-CHROME-01). */}
-          <div className="space-y-3 lg:hidden">
+          <div className="mt-6 space-y-3 lg:hidden">
             <PriceBlock product={product} displayPrice={displayPrice} hasDiscount={hasDiscount} />
             <ActionRow product={product} shareUrl={shareUrl} />
           </div>
+        </div>
 
+        {/* Sidebar — سعر وإجراءات فقط (بدون sticky) */}
+        <aside className="hidden w-full shrink-0 space-y-4 lg:block lg:w-1/3">
+          {/* DETAILS-DESIGN-01: desktop title above the price panel so the
+              first screen shows it, not just the gallery. */}
+          <h1 className="text-xl font-bold leading-snug">{product.name}</h1>
+          <div className={cn(DETAIL_PRICE_PANEL, 'space-y-3')}>
+            <PriceBlock product={product} displayPrice={displayPrice} hasDiscount={hasDiscount} />
+            <ActionRow product={product} shareUrl={shareUrl} />
+          </div>
+        </aside>
+      </div>
+
+      {/* Below-fold sections — full container width on every viewport. */}
+      <div className="mt-6 space-y-6 pb-8">
           <section className={cn(DETAIL_PANEL_PADDED, 'space-y-3')}>
             <h2 className={DETAIL_SECTION_TITLE}>الوصف</h2>
             <p className="whitespace-pre-wrap text-sm leading-relaxed text-muted-foreground">
@@ -159,18 +180,6 @@ export function ProductDetail({ product, related = [] }: Props) {
               excludeStoreId={product.storeId}
             />
           </LazySection>
-        </div>
-
-        {/* Sidebar — سعر وإجراءات فقط (بدون sticky) */}
-        <aside className="hidden w-full shrink-0 space-y-4 lg:block lg:w-1/3">
-          {/* DETAILS-DESIGN-01: desktop title above the price panel so the
-              first screen shows it, not just the gallery. */}
-          <h1 className="text-xl font-bold leading-snug">{product.name}</h1>
-          <div className={cn(DETAIL_PRICE_PANEL, 'space-y-3')}>
-            <PriceBlock product={product} displayPrice={displayPrice} hasDiscount={hasDiscount} />
-            <ActionRow product={product} shareUrl={shareUrl} />
-          </div>
-        </aside>
       </div>
 
     </>
@@ -308,7 +317,7 @@ function StorePanel({ store, productId }: { store: ProductWithFullStore['store']
     <div className={cn(DETAIL_PRICE_PANEL, 'space-y-3')}>
       <p className="text-xs font-medium text-muted-foreground">المتجر</p>
       <IntentPrefetchLink
-        href={ROUTES.storeDetail(store.slug || store.id)}
+        href={ROUTES.storeDetail(store.id)}
         className="flex items-center gap-3 rounded-lg transition-colors hover:bg-muted/50" prefetch={false}
       >
         <div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-full bg-muted">

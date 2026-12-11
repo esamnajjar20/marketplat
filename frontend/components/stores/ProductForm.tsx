@@ -36,6 +36,7 @@ import { parseApiError } from '@/lib/errorParser';
 import { isNetworkLikeFailure } from '@/lib/isNetworkLikeFailure';
 import { reconcileImages } from '@/lib/reconcileImages';
 import { MAX_IMAGES, ROUTES } from '@/lib/constants';
+import { CheckCircle2 } from 'lucide-react';
 import { CreateFormLayout } from '@/components/shared/forms/CreateFormLayout';
 import { toast } from 'sonner';
 import { ProductFormPreview } from '@/components/stores/ProductFormPreview';
@@ -657,7 +658,10 @@ export function ProductForm({ mode, product }: Props) {
       )}
       <div className={`space-y-4 rounded-xl border border-border bg-card p-4 shadow-xs ${isWizard && step !== 1 ? "hidden" : ""}`}>
         <div>
-          <h2 className="font-semibold">معلومات {storeTypeLabels.product}</h2>
+          {/* VISUAL-BATCH3-F: idafa with the definite article — «معلومات منتج»
+              read as broken grammar; الـ prefix stays correct for custom
+              store-type labels too. */}
+          <h2 className="font-semibold">معلومات الـ{storeTypeLabels.product}</h2>
           <p className="mt-1 text-xs text-muted-foreground">اختر التصنيف المناسب ثم أضف بيانات {storeTypeLabels.product} الأساسية.</p>
         </div>
 
@@ -737,29 +741,38 @@ export function ProductForm({ mode, product }: Props) {
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <FormField label="السعر (₪)" htmlFor="price" required error={fieldError('price')}>
-            <Input
-              id="price"
-              type="number"
-              inputMode="decimal"
-              min="0"
-              step="0.01"
-              value={values.price}
-              onChange={(e) => set('price', e.target.value)}
-              placeholder="0.00"
-            />
+            {/* VISUAL-BATCH3-F: currency adjacent to the value, not only in the label */}
+            <div className="relative">
+              <span className="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground" aria-hidden>₪</span>
+              <Input
+                id="price"
+                type="number"
+                inputMode="decimal"
+                min="0"
+                step="0.01"
+                className="ps-8"
+                value={values.price}
+                onChange={(e) => set('price', e.target.value)}
+                placeholder="0.00"
+              />
+            </div>
           </FormField>
 
           <FormField label="سعر بعد الخصم (اختياري)" htmlFor="discountPrice" error={fieldError('discountPrice')}>
-            <Input
-              id="discountPrice"
-              type="number"
-              inputMode="decimal"
-              min="0"
-              step="0.01"
-              value={values.discountPrice}
-              onChange={(e) => set('discountPrice', e.target.value)}
-              placeholder="0.00"
-            />
+            <div className="relative">
+              <span className="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground" aria-hidden>₪</span>
+              <Input
+                id="discountPrice"
+                type="number"
+                inputMode="decimal"
+                min="0"
+                step="0.01"
+                className="ps-8"
+                value={values.discountPrice}
+                onChange={(e) => set('discountPrice', e.target.value)}
+                placeholder="0.00"
+              />
+            </div>
           </FormField>
         </div>
 
@@ -844,8 +857,14 @@ export function ProductForm({ mode, product }: Props) {
         <h2 className="font-semibold">الصور</h2>
         {fieldError('images') ? (
           <p className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive" role="alert">{fieldError('images')}</p>
-        ) : totalImageCount === 0 && (
+        ) : totalImageCount === 0 ? (
           <p id="product-image-required" className="text-sm text-muted-foreground">أضف صورة واحدة على الأقل لتتمكّن من حفظ المنتج.</p>
+        ) : (
+          // VISUAL-BATCH3-F: met state once the product has images.
+          <p className="flex items-center gap-1.5 text-xs font-semibold text-success">
+            <CheckCircle2 className="h-4 w-4" aria-hidden />
+            تمت إضافة الصور ({totalImageCount}/{MAX_IMAGES}).
+          </p>
         )}
         <ImageUpload
           value={values.images}

@@ -1,7 +1,7 @@
 'use client';
 
 import { memo, useCallback, useEffect, useRef, useState, type TouchEvent } from 'react';
-import { ChevronLeft, ChevronRight, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, ImageOff, X } from 'lucide-react';
 import { SafeImage } from '@/components/shared/ui/SafeImage';
 import dynamic from 'next/dynamic';
 import { ProgressiveDetailImage } from '@/components/shared/detail/ProgressiveDetailImage';
@@ -84,6 +84,20 @@ export const ProductDetailGallery = memo(function ProductDetailGallery({
     if (deltaX > 0) goPrevious();
     else goNext();
   };
+
+  // VISUAL-BATCH3-L: a product with no images used to render PLACEHOLDER_SVG
+  // as a giant flat rectangle — show an explicit empty-image panel instead.
+  // (After all hooks — rules-of-hooks.)
+  if (imageCount === 0) {
+    return (
+      <div className={cn(DETAIL_GALLERY_SHELL, 'lg:shadow-md')}>
+        <div className={cn(DETAIL_GALLERY_FRAME, 'flex flex-col items-center justify-center gap-3 bg-muted')}>
+          <ImageOff className="h-12 w-12 text-muted-foreground/60" aria-hidden />
+          <p className="text-sm font-semibold text-muted-foreground">لا توجد صورة لهذا المنتج</p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <>

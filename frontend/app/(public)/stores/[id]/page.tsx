@@ -44,7 +44,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     return buildMetadata({
       title: `${name} — متجر`,
       description,
-      path: `/stores/${data.slug || id}`,
+      // VISUAL-BATCH3-M: canonical by id — slugs minted from the store name
+      // 404 after a rename, and inbound links now use the id.
+      path: `/stores/${id}`,
       image,
     });
   } catch (error) {

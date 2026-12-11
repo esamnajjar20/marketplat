@@ -279,7 +279,8 @@ export function buildStoreJsonLd(store: {
   averageRating?: string | null;
   totalRatings?: number | null;
 }) {
-  const url = `${APP_URL}/stores/${store.slug || store.id}`;
+  // VISUAL-BATCH3-M: name-minted slugs 404 after a rename — canonical by id.
+  const url = `${APP_URL}/stores/${store.id}`;
   const lat = store.latitude != null ? Number(store.latitude) : NaN;
   const lng = store.longitude != null ? Number(store.longitude) : NaN;
   const hasGeo = Number.isFinite(lat) && Number.isFinite(lng);

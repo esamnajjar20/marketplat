@@ -94,7 +94,10 @@ export function SalesDebtsSection() {
           {overdueOnly && allRows.length ? 'لا توجد ديون متأخرة في هذه الصفحة.' : 'لا توجد ديون مستحقة.'}
         </div>
       ) : (
-        <div className="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-3 sm:gap-3">
+        // VISUAL-BATCH3-A1: auto-fill so the cards always stretch across the
+        // hub column — a fixed 3-col grid with 2 cards left ~40% of the
+        // desktop width empty.
+        <div className="grid gap-2.5 sm:grid-cols-[repeat(auto-fill,minmax(16rem,1fr))] sm:gap-3">
           {debtRows.map((sale) => {
             const late = isLate(sale.dueDate);
             const text = `مرحبًا ${sale.buyerName}، تذكير ودّي بوجود مبلغ مستحق قدره ${formatMoney(Number(sale.dueAmount))}${sale.invoiceNumber ? ` على الفاتورة ${sale.invoiceNumber}` : ''} (${sale.entityTitle})${sale.dueDate ? `، وموعد السداد ${formatShortDate(sale.dueDate)}` : ''}. شكرًا لتعاملك معنا.`;

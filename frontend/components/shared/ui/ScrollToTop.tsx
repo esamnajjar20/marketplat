@@ -10,6 +10,9 @@ import { cn } from '@/lib/utils';
 
 export function ScrollToTop({ className }: { className?: string }) {
   const [visible, setVisible] = useState(false);
+  // VISUAL-BATCH3-E3: hide the pill while the page footer is on screen — it
+  // used to float over the footer brand block.
+  const [footerVisible, setFooterVisible] = useState(false);
 
   useEffect(() => {
     let ticking = false;
@@ -26,7 +29,18 @@ export function ScrollToTop({ className }: { className?: string }) {
     return () => window.removeEventListener('scroll', onScroll);
   }, []);
 
-  if (!visible) return null;
+  useEffect(() => {
+    const footer = document.querySelector('footer');
+    if (!footer || typeof IntersectionObserver === 'undefined') return;
+    const observer = new IntersectionObserver(
+      (entries) => setFooterVisible(entries.some((entry) => entry.isIntersecting)),
+      { rootMargin: '0px 0px -8px 0px' },
+    );
+    observer.observe(footer);
+    return () => observer.disconnect();
+  }, []);
+
+  if (!visible || footerVisible) return null;
 
   return (
     <button

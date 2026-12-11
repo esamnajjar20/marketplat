@@ -76,6 +76,8 @@ export const ACTIVITY_GROUP = {
     { label: 'بلاغاتي', href: ROUTES.myReports },
     { label: 'المفضلة', href: ROUTES.favorites },
     { label: 'عمليات البحث المحفوظة', href: ROUTES.savedSearches },
+    // VISUAL-BATCH3-G: /stories had no account-sidebar entry at all.
+    { label: 'القصص', href: ROUTES.stories },
   ],
 } as const;
 

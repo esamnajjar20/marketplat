@@ -77,11 +77,13 @@ export function RequestCard({ request: r, context = 'public', showStatus = false
             title={r.title}
             className="line-clamp-2 text-sm font-extrabold leading-snug tracking-tight text-foreground"
           >
-            {r.title}
+            {/* VISUAL-BATCH3-C2: bidi-isolate user text — a Latin run inside an
+                Arabic title used to drag surrounding punctuation around. */}
+            <bdi>{r.title}</bdi>
           </h2>
           {r.description ? (
             <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-muted-foreground">
-              {r.description}
+              <bdi>{r.description}</bdi>
             </p>
           ) : null}
         </IntentPrefetchLink>
@@ -94,7 +96,7 @@ export function RequestCard({ request: r, context = 'public', showStatus = false
           {showCity && r.city ? (
             <span className="inline-flex min-w-0 items-center gap-1 truncate">
               <MapPin className="h-3.5 w-3.5 shrink-0" aria-hidden />
-              {r.city}
+              <bdi>{r.city}</bdi>
             </span>
           ) : null}
           {showTime && r.createdAt ? (

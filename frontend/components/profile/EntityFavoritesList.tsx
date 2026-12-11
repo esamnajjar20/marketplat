@@ -15,6 +15,7 @@ import { cn } from '@/lib/utils';
 import { useLongPress } from '@/hooks/ui/useLongPress';
 import { useSearchParams } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
+import { AR_SAVED_ITEM, arabicCount } from '@/lib/arabicPlural';
 import { Heart, Check } from 'lucide-react';
 import IntentPrefetchLink from '@/components/navigation/IntentPrefetchLink';
 import { ROUTES } from '@/lib/constants';
@@ -200,7 +201,7 @@ export function EntityFavoritesList({ type }: Props) {
     <div className={cn('space-y-4', selectionMode && 'pb-28 md:pb-32')}>
       {/* BULK-ENTITY-FAVORITES-REMOVE-01: header + entry button. */}
       <div className="flex items-center justify-between gap-2">
-        <span className="text-xs text-muted-foreground">{totalItems} عنصر محفوظ</span>
+        <span className="text-xs text-muted-foreground">{arabicCount(totalItems, AR_SAVED_ITEM)}</span>
         <Button
           type="button"
           variant="outline"

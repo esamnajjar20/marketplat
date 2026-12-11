@@ -157,7 +157,13 @@ export function MarketCard({
               {...(blurDataURL && { placeholder: 'blur' as const, blurDataURL })}
             />
           ) : (
-            <PlaceholderIcon className="h-8 w-8 text-primary/50" aria-hidden={true} />
+            // VISUAL-BATCH3-D1: an explicit placeholder — the bare tinted
+            // surface with a faint small icon read as a blank/broken
+            // thumbnail on favorites grids.
+            <div className="flex flex-col items-center justify-center gap-1.5">
+              <PlaceholderIcon className="h-10 w-10 text-primary/60" aria-hidden={true} />
+              <span className="text-2xs font-semibold text-muted-foreground">بدون صورة</span>
+            </div>
           )}
           <CardOfflineBadge />
           {dimmed && overlayLabel && (
