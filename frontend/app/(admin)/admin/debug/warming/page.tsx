@@ -150,7 +150,7 @@ function ManualTools({ onDone }: { onDone: () => Promise<void> }) {
     }
     setArmed(false);
     await clearSnapshot();
-    toast.success('snapshot: حُذف');
+    toast.success('اللقطة: حُذفت');
     await onDone();
   };
 
@@ -167,7 +167,7 @@ function ManualTools({ onDone }: { onDone: () => Promise<void> }) {
             onClick={() => run('core', () => warmCoreBundle({ force: true }))}
             className={`rounded border px-3 py-1.5 text-xs hover:bg-muted disabled:opacity-50 ${focusRing}`}
           >
-            {busy === 'core' ? '…' : 'أعد warming core'}
+            {busy === 'core' ? '…' : 'أعد تسخين الأساسيات'}
           </button>
           <button
             type="button"
@@ -175,7 +175,7 @@ function ManualTools({ onDone }: { onDone: () => Promise<void> }) {
             onClick={() => run('routes', () => warmRouteShellsAtomic())}
             className={`rounded border px-3 py-1.5 text-xs hover:bg-muted disabled:opacity-50 ${focusRing}`}
           >
-            {busy === 'routes' ? '…' : 'أعد warming المسارات'}
+            {busy === 'routes' ? '…' : 'أعد تسخين المسارات'}
           </button>
           <button
             type="button"
@@ -183,7 +183,7 @@ function ManualTools({ onDone }: { onDone: () => Promise<void> }) {
             onClick={() => run('personal', () => warmPersonalShellsAtomic())}
             className={`rounded border px-3 py-1.5 text-xs hover:bg-muted disabled:opacity-50 ${focusRing}`}
           >
-            {busy === 'personal' ? '…' : 'أعد warming الشخصي'}
+            {busy === 'personal' ? '…' : 'أعد التسخين الشخصي'}
           </button>
         </div>
         <div className="flex flex-wrap gap-2 border-t pt-3">
@@ -193,7 +193,7 @@ function ManualTools({ onDone }: { onDone: () => Promise<void> }) {
             onClick={() => run('staging', clearStaging)}
             className={`rounded border px-3 py-1.5 text-xs hover:bg-muted disabled:opacity-50 ${focusRing}`}
           >
-            {busy === 'staging' ? '…' : 'امسح staging'}
+            {busy === 'staging' ? '…' : 'امسح كاش التجهيز (staging)'}
           </button>
           <button
             type="button"
@@ -201,11 +201,11 @@ function ManualTools({ onDone }: { onDone: () => Promise<void> }) {
             onClick={wipeSnapshot}
             className={`rounded border border-destructive/30 px-3 py-1.5 text-xs text-destructive hover:bg-destructive/10 disabled:opacity-50 ${focusRing}`}
           >
-            امسح snapshot (خطر)
+            امسح اللقطة (خطر)
           </button>
         </div>
         <div className="border-t pt-3 text-2xs text-muted-foreground">
-          ملاحظة: warming يعمل في الخلفية — قد لا ترى الأثر فوراً. اضغط تحديث
+          ملاحظة: التسخين يعمل في الخلفية — قد لا ترى الأثر فوراً. اضغط تحديث
           بعد 5-10 ثوانٍ.
         </div>
       </div>
@@ -288,7 +288,7 @@ export default function WarmingDebugPage() {
     <div dir="rtl" className="space-y-4 p-4 md:p-6">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-lg font-semibold">تشخيص warming</h1>
+          <h1 className="text-lg font-semibold">تشخيص التسخين</h1>
           <p className="text-xs text-muted-foreground">
             آخر تحديث: {formatClockTime(report.generatedAt)}{' '}
             — يُحدَّث تلقائياً كل 10 ثوانٍ
@@ -320,7 +320,7 @@ export default function WarmingDebugPage() {
         </div>
         <div className="rounded-lg border bg-card p-3">
           <p className="text-2xs text-muted-foreground">
-            خطة warming
+            خطة التسخين
           </p>
           <p className="mt-1 text-sm font-medium">
             {planTierLabels[report.plan.tier] ?? report.plan.tier}
@@ -337,7 +337,7 @@ export default function WarmingDebugPage() {
         </div>
         <div className="rounded-lg border bg-card p-3">
           <p className="text-2xs text-muted-foreground">
-            liveUrls
+            الروابط النشطة
           </p>
           <p className="mt-1 text-sm font-medium tabular-nums">
             {report.liveUrlsCount}
@@ -374,22 +374,22 @@ export default function WarmingDebugPage() {
 
       {/* ── throttle ── */}
       <div className="rounded-lg border bg-card p-3">
-        <h3 className="text-sm font-semibold">Throttle (آخر مرة)</h3>
+        <h3 className="text-sm font-semibold">تقييد المعدل (آخر تشغيل)</h3>
         <div className="mt-2 grid grid-cols-3 gap-2 text-xs">
           <div>
-            <p className="text-2xs text-muted-foreground">route shells</p>
+            <p className="text-2xs text-muted-foreground">أصداف المسارات</p>
             <p className="tabular-nums" dir="ltr">
               {formatAge(report.throttle.routeShells || null)}
             </p>
           </div>
           <div>
-            <p className="text-2xs text-muted-foreground">personal</p>
+            <p className="text-2xs text-muted-foreground">الشخصية</p>
             <p className="tabular-nums" dir="ltr">
               {formatAge(report.throttle.personalShells || null)}
             </p>
           </div>
           <div>
-            <p className="text-2xs text-muted-foreground">core bundle</p>
+            <p className="text-2xs text-muted-foreground">الحزمة الأساسية</p>
             <p className="tabular-nums" dir="ltr">
               {formatAge(report.throttle.coreBundle || null)}
             </p>
@@ -397,25 +397,23 @@ export default function WarmingDebugPage() {
         </div>
       </div>
 
-      {/* ── caches ── */}
+      {/* ── caches ── VISUAL-BATCH4-04: long cache identifiers used to
+          share one flex line with the counters and wrapped into them on
+          mobile. Identifier gets its own LTR line; counters form a labeled
+          group on the next line. ── */}
       <div className="rounded-lg border bg-card">
         <div className="border-b px-4 py-2.5">
           <h3 className="text-sm font-semibold">الكاشات</h3>
         </div>
         <div className="divide-y text-xs">
           {report.caches.map((c) => (
-            <div
-              key={c.name}
-              className="flex items-center justify-between px-4 py-1.5"
-            >
-              <code className="font-mono text-2xs-tight" dir="ltr">
+            <div key={c.name} className="px-4 py-2">
+              <code className="block break-all font-mono text-2xs-tight" dir="ltr">
                 {c.name}
               </code>
-              <div className="flex gap-3 tabular-nums text-muted-foreground">
-                <span>{c.entries} entries</span>
-                <span className="w-20 text-end" dir="ltr">
-                  {formatBytes(c.approxBytes)}
-                </span>
+              <div className="mt-1 flex gap-4 tabular-nums text-muted-foreground">
+                <span>المدخلات: {c.entries}</span>
+                <span>الحجم: <span dir="ltr">{formatBytes(c.approxBytes)}</span></span>
               </div>
             </div>
           ))}

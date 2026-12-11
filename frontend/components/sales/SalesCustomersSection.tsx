@@ -29,12 +29,14 @@ export function SalesCustomersSection() {
 
   return (
     <div className="space-y-4 lg:space-y-5">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
+      {/* VISUAL-BATCH4-07: refresh stays beside the heading on mobile
+          instead of stretching full-width above the search box. */}
+      <div className="flex items-center justify-between gap-3">
+        <div className="min-w-0">
           <h2 className="text-xl font-extrabold">العملاء</h2>
           <p className="text-sm text-muted-foreground">العملاء المرتبطون بمبيعاتك ومؤشرات الشراء والدين.</p>
         </div>
-        <Button variant="outline" onClick={() => void query.refetch()} className="h-10 rounded-xl font-bold gap-1.5">
+        <Button variant="outline" onClick={() => void query.refetch()} className="h-10 shrink-0 rounded-xl font-bold gap-1.5">
           <RefreshCw className="h-4 w-4" />
           تحديث
         </Button>
@@ -99,11 +101,11 @@ export function SalesCustomersSection() {
                 </div>
                 <div className="mt-3 grid grid-cols-3 gap-2 text-sm">
                   <div>
-                    <span className="text-2xs-tight text-muted-foreground">المشتريات</span>
+                    <span className="text-xs font-medium text-foreground/70">المشتريات</span>
                     <strong className="mt-0.5 block tabular-nums">{formatMoney(Number(customer.totalSpent))}</strong>
                   </div>
                   <div>
-                    <span className="text-2xs-tight text-muted-foreground">الدين</span>
+                    <span className="text-xs font-medium text-foreground/70">الدين</span>
                     <strong
                       className={cn(
                         'mt-0.5 block tabular-nums',
@@ -114,7 +116,7 @@ export function SalesCustomersSection() {
                     </strong>
                   </div>
                   <div>
-                    <span className="text-2xs-tight text-muted-foreground">العمليات</span>
+                    <span className="text-xs font-medium text-foreground/70">العمليات</span>
                     <strong className="mt-0.5 block tabular-nums">{customer.purchaseCount}</strong>
                   </div>
                 </div>

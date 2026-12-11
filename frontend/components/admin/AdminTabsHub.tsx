@@ -267,7 +267,9 @@ function TabBody({ tab }: { tab: AdminTab }) {
           description="ملخص المنصة، الطوابير، وأحدث النشاط."
           actions={<BroadcastNotificationButton />}
         >
-          <AdminDeveloperToolsControl />
+          {/* VISUAL-BATCH4-02: work queue first — the dev-tools block used
+              to lead the dashboard and push the queue below the fold on
+              mobile. Dev tools now render last and collapsed by default. */}
           <AdminOpsQueue />
           <AdminPlatformTrends />
           <AdminStatsGrid />
@@ -275,6 +277,7 @@ function TabBody({ tab }: { tab: AdminTab }) {
             <AdminRecentActivity />
             <AdminLatestActivity />
           </div>
+          <AdminDeveloperToolsControl />
         </AdminPageShell>
       );
   }
