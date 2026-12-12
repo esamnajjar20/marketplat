@@ -94,7 +94,12 @@ async function readLimitedJsonBody(request: Request, maxBytes: number): Promise<
   return { ok: true, body };
 }
 
-export async function proxyGatewayRegistry(request: NextRequest, method: 'GET' | 'PUT' | 'POST', diagnostic = false) {
+function stagesQuerySuffix(request: NextRequest): string {
+  const raw = request.nextUrl.searchParams.get('samples');
+  return raw && /^\d{1,2}$/.test(raw) ? `?samples=${raw}` : '';
+}
+
+export async function proxyGatewayRegistry(request: NextRequest, method: 'GET' | 'PUT' | 'POST', diagnostic: boolean | 'stages' = false) {
   const bindings = runtimeBindings<RuntimeBindings>();
   if (!(await verifyAdminSession(request, bindings))) return jsonError('FORBIDDEN', 403);
 
@@ -123,11 +128,13 @@ export async function proxyGatewayRegistry(request: NextRequest, method: 'GET' |
   }
 
   try {
-    const upstreamPath = diagnostic
-      ? '/__gateway/registry/authority'
-      : method === 'GET' && request.nextUrl.searchParams.get('refresh') === '1'
-        ? '/__gateway/registry?refresh=1'
-        : '/__gateway/registry';
+    const upstreamPath = diagnostic === 'stages'
+      ? `/__gateway/registry/authority/stages${stagesQuerySuffix(request)}`
+      : diagnostic
+        ? '/__gateway/registry/authority'
+        : method === 'GET' && request.nextUrl.searchParams.get('refresh') === '1'
+          ? '/__gateway/registry?refresh=1'
+          : '/__gateway/registry';
     const upstream = await callApiWorker(upstreamPath, {
       method,
       headers,

@@ -30,7 +30,7 @@ const fixture = (overrides = {}, onFetch = () => 200) => {
       return Response.json({ ok: true }, { status: await onFetch(host, clock) });
     },
   };
-  vm.runInNewContext(`${source}\nglobalThis.__i = {fetchBackend, loadGatewayRegistry, publicReadRouting, invalidatePublicRegistry, validateGatewayRegistry, originLoad, canonicalize, buildStored};`, context);
+  vm.runInNewContext(`${source}\nglobalThis.__i = {GatewayHealthCoordinator, fetchBackend, loadGatewayRegistry, publicReadRouting, invalidatePublicRegistry, validateGatewayRegistry, originLoad, canonicalize, buildStored};`, context);
   const env = { RENDER_ORIGIN:'https://primary.example.com', GATEWAY_NONBLOCKING_PUBLIC_READS:'true', ...overrides };
   const ctx = { waitUntil: p => waits.push(p) };
   const run = async (fast = true, method = 'GET') => {
@@ -191,6 +191,74 @@ diagnosticsReply=never;
 const timeout=await diagnosticRequest(); assert.equal(timeout.status,503); assert.equal((await timeout.json()).status,'timeout');
 assert.deepEqual(rpc,Array(4).fill(['gateway-registry-v1','/registry','GET']),'no diagnostics ever seed or touch health');
 assert.deepEqual(diagnostics.calls,[]);
+
+// Stage diagnostic: correlated tagged reads, capped samples, longer admin-only
+// budget, no seeds. The public 450 ms authority check above is untouched.
+const stageRpc=[];
+let stageReply;
+let storageReads=0;
+let dispatchDelay=0;
+const stages=fixture({GATEWAY_ADMIN_TOKEN:'test-admin',GATEWAY_HEALTH:{idFromName:n=>n,get:name=>({fetch:async (url,init)=>{
+  stageRpc.push([name,new URL(url).pathname,init.method,(init.headers||{})['x-gateway-diag-id']??null]);return stageReply(url,init);
+}})},REFERENCE_KV:{get:async()=>{throw new Error('unexpected replica read');}}});
+const object = new stages.GatewayHealthCoordinator({storage:{get:async()=>{
+  storageReads++; stages.clock.now+=3; return registry(16,disableEast);
+}}});
+const actualObjectReply = (url, init) => {
+  stages.clock.now+=dispatchDelay;
+  return object.fetch(new Request(url, init));
+};
+stageReply=actualObjectReply;
+const stageRequest=(query='',token='test-admin') => stages.worker.fetch(new Request(
+  `https://gateway.example.com/__gateway/registry/authority/stages${query}`,{method:'GET',headers:{'x-gateway-admin-token':token}}),stages.env,stages.ctx);
+const stagePost=() => stages.worker.fetch(new Request(
+  'https://gateway.example.com/__gateway/registry/authority/stages',{method:'POST',headers:{'x-gateway-admin-token':'test-admin'}}),stages.env,stages.ctx);
+assert.equal((await stageRequest('','invalid')).status,403);
+assert.equal((await stagePost()).status,405);
+assert.equal(stageRpc.length,0);
+const deep=await stageRequest();
+assert.equal(deep.status,200);
+assert.match(deep.headers.get('cache-control'),/no-store/);
+const deepBody=await deep.json();
+assert.deepEqual(Object.keys(deepBody).sort(),['budgetMs','ok','publicBudgetMs','samples','status','version']);
+assert.equal(deepBody.ok,true); assert.equal(deepBody.status,'ok'); assert.equal(deepBody.version,16);
+assert.equal(deepBody.budgetMs,2500,'admin diagnostic budget is extended');
+assert.equal(deepBody.publicBudgetMs,450,'public routing budget unchanged');
+assert.equal(deepBody.samples.length,1);
+const s0=deepBody.samples[0];
+assert.deepEqual(Object.keys(s0).sort(),['diagId','dispatchMs','elapsedMs','status','storageMs','version']);
+assert.equal(s0.status,'ok'); assert.equal(s0.version,16); assert.equal(s0.storageMs,3);
+assert.equal(typeof s0.dispatchMs,'number'); assert.equal(typeof s0.elapsedMs,'number');
+assert.equal(typeof s0.diagId,'string'); assert.ok(s0.diagId.length>0);
+assert.equal(stageRpc[0][3],s0.diagId,'coordinator saw the same correlation id the diagnostic reported');
+const capped=await stageRequest('?samples=9');
+assert.equal((await capped.json()).samples.length,3,'samples capped');
+const one=await stageRequest('?samples=0');
+assert.equal((await one.json()).samples.length,1,'invalid samples falls back to one');
+assert.equal(storageReads,5);
+dispatchDelay=600;
+const late=await stageRequest();
+assert.equal(late.status,200);
+const lateBody=await late.json();
+assert.ok(lateBody.samples[0].elapsedMs > lateBody.publicBudgetMs);
+assert.equal(lateBody.samples[0].status,'ok');
+assert.equal(lateBody.samples[0].dispatchMs,603);
+assert.equal(lateBody.samples[0].storageMs,3);
+dispatchDelay=2600;
+const expiredReply=await stageRequest();
+assert.equal(expiredReply.status,503);
+assert.equal((await expiredReply.json()).samples[0].storageMs,null);
+stageReply=()=>Response.json({registry:registry(16)},{headers:{'x-registry-storage-ms':'3'}});
+assert.equal((await (await stageRequest()).json()).samples[0].storageMs,null,'uncorrelated timing is not trusted');
+stageReply=never;
+const deepTimeout=await stageRequest();
+assert.equal(deepTimeout.status,503);
+const deepTimeoutBody=await deepTimeout.json();
+assert.equal(deepTimeoutBody.status,'timeout');
+assert.equal(deepTimeoutBody.samples[0].dispatchMs,null,'a hung dispatch reports no stage timings');
+assert.equal(deepTimeoutBody.samples[0].storageMs,null);
+assert.ok(stageRpc.every(([,path,method])=>path==='/registry'&&method==='GET'),'stage diagnostic never seeds or writes');
+assert.deepEqual(stages.calls,[]);
 
 await Promise.all([hung,pool,admin,disabledCold,strict,flagOff,failover,expiry,down,hotFirst,cookieRead].flatMap(f=>f.waits));
 console.log(`mock routing: ${baseline.ms}ms old hung-registry fallback, ${cold.ms}ms healthy authority cold start, ${warm.ms}ms warm with hung refresh, ${coldFailures[0].ms}ms cold authority timeout (503, no origin called)`);

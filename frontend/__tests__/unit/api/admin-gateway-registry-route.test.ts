@@ -13,6 +13,7 @@ vi.mock('@opennextjs/cloudflare', () => ({
 }));
 
 import { GET as GET_AUTHORITY } from '@/app/api/admin/gateway/registry/authority/route';
+import { GET as GET_AUTHORITY_STAGES } from '@/app/api/admin/gateway/registry/authority/stages/route';
 import { GET, POST, PUT } from '@/app/api/admin/gateway/registry/route';
 
 const APP_ORIGIN = 'https://marketplat.example';
@@ -36,6 +37,10 @@ function installAdminResponses(role = 'ADMIN') {
     const url = new URL(incoming.url);
     if (url.pathname === '/api/v1/users/me') {
       return Response.json({ success: true, data: { user: { id: 'admin-1', role } } });
+    }
+    if (url.pathname === '/__gateway/registry/authority/stages') {
+      return Response.json({ ok:true, status:'ok', version:17, budgetMs:2500, publicBudgetMs:450,
+        samples:[{ diagId:'d1', status:'ok', version:17, elapsedMs:12, dispatchMs:9, storageMs:3 }] });
     }
     if (url.pathname === '/__gateway/registry/authority') {
       return Response.json({ ok:true, source:'durable-object', version:17, status:'ok', elapsedMs:10, budgetMs:450 });
@@ -103,6 +108,36 @@ describe('admin gateway registry route security', () => {
     expect(call.headers.get('authorization')).toBeNull();
     expect(call.headers.get('x-gateway-admin-token')).toBe('server-only-test-secret');
     expect((await response.json()).version).toBe(17);
+  });
+
+  it('routes an administrator to the deep stage diagnostic with the extended budget contract', async () => {
+    installAdminResponses('ADMIN');
+    const response = await GET_AUTHORITY_STAGES(request('GET', {role:'none',accessToken:'browser-access-token'}));
+    expect(response.status).toBe(200);
+    const call = mockBindingFetch.mock.calls[1]![0] as Request;
+    expect(call.method).toBe('GET');
+    expect(new URL(call.url).pathname).toBe('/__gateway/registry/authority/stages');
+    expect(call.headers.get('x-gateway-admin-token')).toBe('server-only-test-secret');
+    const body = await response.json();
+    expect(body.budgetMs).toBe(2500);
+    expect(body.publicBudgetMs).toBe(450);
+    expect(body.samples[0].storageMs).toBe(3);
+  });
+
+  it('forwards a sanitized samples count to the stage diagnostic', async () => {
+    installAdminResponses('ADMIN');
+    const headers = new Headers({ cookie: 'session=valid-session' });
+    const response = await GET_AUTHORITY_STAGES(new NextRequest(`${APP_ORIGIN}/api/admin/gateway/registry/authority/stages?samples=3`, { method: 'GET', headers }));
+    expect(response.status).toBe(200);
+    const call = mockBindingFetch.mock.calls[1]![0] as Request;
+    expect(new URL(call.url).search).toBe('?samples=3');
+  });
+
+  it('does not call the stage diagnostic for a non-admin session', async () => {
+    installAdminResponses('MODERATOR');
+    const response = await GET_AUTHORITY_STAGES(request('GET'));
+    expect(response.status).toBe(403);
+    expect(mockBindingFetch).toHaveBeenCalledTimes(1);
   });
 
   it('does not call the diagnostic for a non-admin session', async () => {

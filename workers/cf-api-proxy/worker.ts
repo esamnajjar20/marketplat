@@ -1287,6 +1287,11 @@ const PUBLIC_REGISTRY_LEASE_MS = 15_000;
 const PUBLIC_REGISTRY_REFRESH_AFTER_MS = 10_000;
 const PUBLIC_REGISTRY_RETRY_MS = 2_000;
 const PUBLIC_REGISTRY_READ_BUDGET_MS = 450;
+// Admin-only deep-diagnostic budget; the public 450 ms routing budget is unchanged.
+const ADMIN_REGISTRY_DIAG_BUDGET_MS = 2500;
+const ADMIN_REGISTRY_DIAG_MAX_SAMPLES = 3;
+const GATEWAY_DIAG_HEADER = 'x-gateway-diag-id';
+const REGISTRY_STORAGE_MS_HEADER = 'x-registry-storage-ms';
 type PublicRegistryState = {
   binding: Env['GATEWAY_HEALTH'];
   lease: { registry: GatewayRegistry; checkedAt: number; expiresAt: number } | null;
@@ -1310,10 +1315,8 @@ type AuthorityRead =
   | { status: 'ok'; registry: GatewayRegistry }
   | { status: 'not-configured' | 'empty' | 'invalid' | 'unavailable' | 'timeout' };
 
-// One direct read: no replica, cache, health snapshot, seed or backoff effects.
-async function readAuthoritativePublicRegistry(env: Env): Promise<AuthorityRead> {
+async function authorityReadFromReply(reply: Response | null, env: Env): Promise<AuthorityRead> {
   try {
-    const reply = await callRegistryCoordinator(env, '/registry', { method: 'GET' });
     if (!reply) return { status: 'not-configured' };
     if (!reply.ok) return { status: 'unavailable' };
     const payload: unknown = await reply.json();
@@ -1324,6 +1327,40 @@ async function readAuthoritativePublicRegistry(env: Env): Promise<AuthorityRead>
   } catch {
     return { status: 'unavailable' };
   }
+}
+
+// One direct read: no replica, cache, health snapshot, seed or backoff effects.
+async function readAuthoritativePublicRegistry(env: Env): Promise<AuthorityRead> {
+  try {
+    const reply = await callRegistryCoordinator(env, '/registry', { method: 'GET' });
+    return await authorityReadFromReply(reply, env);
+  } catch {
+    return { status: 'unavailable' };
+  }
+}
+
+type AuthorityStageTimings = {
+  dispatchMs: number | null; // coordinator fetch round trip: startup + transport (+ its storage)
+  storageMs: number | null;  // storage.get inside the coordinator, reported only for tagged reads
+};
+
+// Same direct read, tagged with a diag id so the coordinator reports its own
+// storage time can be matched to the same sample. Only the admin stage
+// diagnostic uses this; the public routing read stays untagged.
+async function readAuthoritativePublicRegistryTimed(env: Env, diagId: string): Promise<{ read: AuthorityRead } & AuthorityStageTimings> {
+  const dispatchedAt = Date.now();
+  let reply: Response | null;
+  try {
+    reply = await callRegistryCoordinator(env, '/registry', { method: 'GET', headers: { [GATEWAY_DIAG_HEADER]: diagId } });
+  } catch {
+    return { read: { status: 'unavailable' }, dispatchMs: null, storageMs: null };
+  }
+  const dispatchMs = Math.max(0, Date.now() - dispatchedAt);
+  const read = await authorityReadFromReply(reply, env);
+  const raw = reply?.headers.get(GATEWAY_DIAG_HEADER) === diagId
+    ? reply.headers.get(REGISTRY_STORAGE_MS_HEADER) : null;
+  const reported = raw && /^\d+$/.test(raw) ? Number(raw) : Number.NaN;
+  return { read, dispatchMs: reply ? dispatchMs : null, storageMs: Number.isSafeInteger(reported) ? reported : null };
 }
 
 async function diagnoseGatewayRegistryAuthority(env: Env): Promise<Response> {
@@ -1339,6 +1376,58 @@ async function diagnoseGatewayRegistryAuthority(env: Env): Promise<Response> {
     status: !ok && result.status === 'ok' ? 'timeout' : result.status,
     elapsedMs,
     budgetMs: PUBLIC_REGISTRY_READ_BUDGET_MS,
+  }, {
+    status: ok ? 200 : 503,
+    headers: { 'cache-control': 'private, no-store' },
+  });
+}
+
+type AuthorityStageSample = {
+  diagId: string;
+  status: AuthorityRead['status'];
+  version: number | null;
+  elapsedMs: number;
+  dispatchMs: number | null;
+  storageMs: number | null;
+};
+
+// Deep read-only diagnostic: a capped set of correlated authority reads with
+// stage timings (coordinator dispatch vs its storage) under a longer admin-only
+// budget. Same single direct read per sample: no seed, no replica, no writes.
+async function diagnoseGatewayRegistryAuthorityStages(env: Env, request: Request): Promise<Response> {
+  const requested = Number(new URL(request.url).searchParams.get('samples') ?? '1');
+  const sampleCount = Number.isSafeInteger(requested) && requested >= 1
+    ? Math.min(requested, ADMIN_REGISTRY_DIAG_MAX_SAMPLES) : 1;
+  const runSample = async (): Promise<AuthorityStageSample> => {
+    const diagId = crypto.randomUUID();
+    const start = Date.now();
+    const timed = await withControlPlaneTimeout(readAuthoritativePublicRegistryTimed(env, diagId),
+      (): { read: AuthorityRead } & AuthorityStageTimings => ({ read: { status: 'timeout' }, dispatchMs: null, storageMs: null }),
+      ADMIN_REGISTRY_DIAG_BUDGET_MS);
+    const elapsedMs = Math.max(0, Date.now() - start);
+    if (elapsedMs > ADMIN_REGISTRY_DIAG_BUDGET_MS || timed.read.status === 'timeout') {
+      return { diagId, status: 'timeout', version: null, elapsedMs, dispatchMs: null, storageMs: null };
+    }
+    return {
+      diagId,
+      status: timed.read.status,
+      version: timed.read.status === 'ok' ? timed.read.registry.version : null,
+      elapsedMs,
+      dispatchMs: timed.dispatchMs,
+      storageMs: timed.storageMs,
+    };
+  };
+  const first = await runSample();
+  const samples: AuthorityStageSample[] = [first];
+  for (let i = 1; i < sampleCount; i += 1) samples.push(await runSample());
+  const ok = first.status === 'ok' && first.elapsedMs <= ADMIN_REGISTRY_DIAG_BUDGET_MS;
+  return Response.json({
+    ok,
+    status: first.status,
+    version: first.version,
+    budgetMs: ADMIN_REGISTRY_DIAG_BUDGET_MS,
+    publicBudgetMs: PUBLIC_REGISTRY_READ_BUDGET_MS,
+    samples,
   }, {
     status: ok ? 200 : 503,
     headers: { 'cache-control': 'private, no-store' },
@@ -1533,7 +1622,7 @@ function addGatewayHeaders(desc: ResponseDescriptor | null, route: Partial<Gatew
   return desc;
 }
 
-async function handleGatewayAdmin(request: Request, env: Env, authorityDiagnostic = false): Promise<Response> {
+async function handleGatewayAdmin(request: Request, env: Env, authorityDiagnostic = false, stagesDiagnostic = false): Promise<Response> {
   const secret = env && env.GATEWAY_ADMIN_TOKEN;
   if (!secret) return new Response(JSON.stringify({ ok: false, error: 'GATEWAY_ADMIN_NOT_CONFIGURED' }), {
     status: 503, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' },
@@ -1543,11 +1632,11 @@ async function handleGatewayAdmin(request: Request, env: Env, authorityDiagnosti
       status: 403, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' },
     });
   }
-  if (authorityDiagnostic) {
+  if (authorityDiagnostic || stagesDiagnostic) {
     if (request.method !== 'GET') return new Response(null, {
       status: 405, headers: { allow: 'GET', 'cache-control': 'private, no-store' },
     });
-    return diagnoseGatewayRegistryAuthority(env);
+    return stagesDiagnostic ? diagnoseGatewayRegistryAuthorityStages(env, request) : diagnoseGatewayRegistryAuthority(env);
   }
   if (request.method !== 'GET' && request.method !== 'PUT' && request.method !== 'POST') {
     return new Response('Method Not Allowed', { status: 405, headers: { allow: 'GET, PUT, POST', 'cache-control': 'no-store' } });
@@ -3543,8 +3632,17 @@ export class GatewayHealthCoordinator {
     const url = new URL(request.url);
 
     if (url.pathname === '/registry' && request.method === 'GET') {
+      // Tagged reads (admin stage diagnostic) also report the storage time, so
+      // the caller can separate coordinator startup/dispatch from storage.
+      const diagId = request.headers.get(GATEWAY_DIAG_HEADER);
+      const storageStartedAt = diagId ? Date.now() : 0;
       const registry = await this.ctx.storage.get<GatewayRegistry | null>(GATEWAY_REGISTRY_KEY) || null;
-      return Response.json({ ok: true, registry }, { headers: { 'cache-control': 'no-store' } });
+      const headers: Record<string, string> = { 'cache-control': 'no-store' };
+      if (diagId && diagId.length <= 64) {
+        headers[REGISTRY_STORAGE_MS_HEADER] = String(Math.max(0, Date.now() - storageStartedAt));
+        headers[GATEWAY_DIAG_HEADER] = diagId;
+      }
+      return Response.json({ ok: true, registry }, { headers });
     }
 
     if ((url.pathname === '/registry' && request.method === 'PUT') || (url.pathname === '/registry/seed' && request.method === 'POST')) {
@@ -4040,6 +4138,10 @@ export default {
 
     if (url.pathname === '/__gateway/registry/authority') {
       return handleGatewayAdmin(request, env, true);
+    }
+
+    if (url.pathname === '/__gateway/registry/authority/stages') {
+      return handleGatewayAdmin(request, env, false, true);
     }
 
     if (url.pathname === '/__gateway/registry') {
