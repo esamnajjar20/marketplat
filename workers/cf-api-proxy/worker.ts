@@ -1504,7 +1504,9 @@ function unavailablePublicRegistry(ms: number): GatewayRouteResult {
  * automatically; mutating requests are never replayed because the first upstream
  * may have committed the operation before the connection failed.
  */
-async function fetchBackend(pathAndSearch: string, initFactory: RequestInit | ((server: GatewayServer) => RequestInit), env: Env, retrySafe = false, ctx: ExecutionContextLike | null = null, poolKind: GatewayKind = 'backend', preferredServerId: string | null = null, poolOverride?: GatewayServer[], nonblockingPublicRead = false): Promise<GatewayRouteResult> {
+type AdminRefreshTiming = { registry?: number; health?: number; origin?: number };
+
+async function fetchBackend(pathAndSearch: string, initFactory: RequestInit | ((server: GatewayServer) => RequestInit), env: Env, retrySafe = false, ctx: ExecutionContextLike | null = null, poolKind: GatewayKind = 'backend', preferredServerId: string | null = null, poolOverride?: GatewayServer[], nonblockingPublicRead = false, adminTiming?: AdminRefreshTiming): Promise<GatewayRouteResult> {
   let requestTarget;
   try { requestTarget = normalizeGatewayRequestTarget(pathAndSearch); } catch (error) {
     return { res: new Response(JSON.stringify({ success: false, code: 'INVALID_PROXY_PATH', message: 'The requested path is not a valid same-origin path.' }), { status: 400, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } }), serverId: null, attempts: 0, ms: 0, mode: 'rejected', error: errorMessage(error) };
@@ -1514,8 +1516,12 @@ async function fetchBackend(pathAndSearch: string, initFactory: RequestInit | ((
   const startedAt = Date.now();
   const lease = publicMode ? await publicReadRouting(env, ctx) : null;
   if (publicMode && !lease) return unavailablePublicRegistry(Date.now() - startedAt);
+  const registryStart = adminTiming ? performance.now() : 0;
   const { registry, source } = lease ? { registry: lease.registry, source: 'durable-object' } : await loadGatewayRegistry(env);
+  if (adminTiming) adminTiming.registry = performance.now() - registryStart;
+  const healthStart = adminTiming ? performance.now() : 0;
   if (!lease) await loadGatewayHealthSnapshot(env);
+  if (adminTiming) adminTiming.health = performance.now() - healthStart;
   const poolServers: GatewayServer[] = poolOverride || (poolKind === 'frontend' ? registry.frontend.servers : poolKind === 'go' ? registry.go.servers : registry.backend.servers);
   const goWeights = poolKind === 'go'
     ? goAdaptiveWeightMap(poolServers.filter((server): server is GoWorkerServer => server.healthKind === 'go'), registry.go.adaptive, gatewayHealthSnapshotCache?.value.states || {})
@@ -1555,9 +1561,11 @@ async function fetchBackend(pathAndSearch: string, initFactory: RequestInit | ((
       const timedInit = { ...init, signal: requestSignal };
       const hardDeadline = upstreamHardDeadline(attemptBudgetMs);
       let result: UpstreamResult;
+      const originStart = adminTiming ? performance.now() : 0;
       try {
         result = await Promise.race([fetchUpstream(targetUrl, timedInit), hardDeadline.promise]);
       } finally {
+        if (adminTiming) adminTiming.origin = (adminTiming.origin ?? 0) + performance.now() - originStart;
         hardDeadline.cancel();
       }
       const activeHeader = poolKind === 'go' ? result.res?.headers.get('x-mp-worker-active-requests') : null;
@@ -3269,12 +3277,43 @@ async function handleCacheable(request: Request, canon: CanonicalUrl, ctx: Execu
 
 
 
+async function refreshProbe(request: Request, env: Env): Promise<{ run: string; expiry: number; proof: string } | null> {
+  const secret = env.MP_ADMIN_REFRESH_TIMING_KEY ?? '';
+  if (env.MP_ADMIN_REFRESH_TIMING !== '1' || !/^[0-9a-f]{64}$/.test(secret)) return null;
+  const matches = (request.headers.get('cookie') ?? '').split(';').map(x => x.trim()).filter(x => x.startsWith('mp_refresh_probe='));
+  if (matches.length !== 1) return null;
+  const grant = matches[0]?.slice('mp_refresh_probe='.length) ?? '';
+  const m = grant.match(/^([0-9a-f]{32})\.(\d{13})\.([0-9a-f]{64})\.([0-9a-f]{64})$/);
+  if (!m) return null;
+  const run = m[1]!, expiry = Number(m[2]), now = Date.now();
+  if (expiry <= now || expiry > now + 90_000) return null;
+  const key = await crypto.subtle.importKey('raw', Uint8Array.from(secret.match(/../g)!, x => parseInt(x, 16)), { name: 'HMAC', hash: 'SHA-256' }, false, ['verify', 'sign']);
+  const encoder = new TextEncoder();
+  if (!await crypto.subtle.verify('HMAC', key, Uint8Array.from(m[4]!.match(/../g)!, x => parseInt(x, 16)), encoder.encode(`grant:${grant.slice(0, -65)}`))) return null;
+  const mac = await crypto.subtle.sign('HMAC', key, encoder.encode(`gateway-refresh:${grant}`));
+  return { run, expiry, proof: Array.from(new Uint8Array(mac), x => x.toString(16).padStart(2, '0')).join('') };
+}
+
 async function handlePassthrough(request: Request, url: URL, env: Env, ctx: ExecutionContextLike | null = null): Promise<Response> {
   const method = request.method.toUpperCase();
   const isGet = method === 'GET' || method === 'HEAD';
+  const configuredOrigin = resolveCorsOrigin(request, env);
+  const requestOrigin = request.headers.get('origin');
+  if ((url.pathname === '/api/v1/auth/refresh/probe/ready' || url.pathname === '/api/v1/auth/refresh/probe/arm') &&
+      (env.MP_ADMIN_REFRESH_TIMING !== '1' || !/^[0-9a-f]{64}$/.test(env.MP_ADMIN_REFRESH_TIMING_KEY ?? '') ||
+        !env.GATEWAY_HEALTH || !requestOrigin || requestOrigin !== configuredOrigin)) {
+    return new Response(null, { status: 404, headers: { ...corsHeaders(request, env), 'cache-control': 'private, no-store' } });
+  }
+  const probe = requestOrigin !== null && requestOrigin === configuredOrigin && method === 'POST' &&
+    url.pathname === '/api/v1/auth/refresh' && url.searchParams.getAll('bootstrap').join(',') === '1'
+    ? await refreshProbe(request, env).catch(() => null) : null;
+  const adminTiming: AdminRefreshTiming | undefined = probe ? {} : undefined;
   const routed = await fetchBackend(url.pathname + url.search, (server) => {
     const headers = new Headers(request.headers);
     headers.set('host', new URL(server.url).host);
+    headers.delete('x-mp-internal-refresh-timing');
+    headers.delete('x-mp-refresh-probe');
+    if (probe) headers.set('x-mp-refresh-probe', probe.proof);
 
     for (const x of ['cf-connecting-ip', 'cf-ipcountry', 'cf-ray', 'cf-visitor', 'x-forwarded-proto', 'x-forwarded-for', 'x-real-ip']) {
       headers.delete(x);
@@ -3289,7 +3328,7 @@ async function handlePassthrough(request: Request, url: URL, env: Env, ctx: Exec
     const init: RequestInit = { method, headers, redirect: 'manual', signal: request.signal };
     if (!isGet) init.body = request.body;
     return init;
-  }, env, isGet, ctx);
+  }, env, isGet, ctx, 'backend', null, undefined, false, adminTiming);
 
   if (!routed.res) {
     return new Response(JSON.stringify({ success: false, code: 'UPSTREAM_UNAVAILABLE', message: 'No backend server could complete the request' }), {
@@ -3318,6 +3357,31 @@ async function handlePassthrough(request: Request, url: URL, env: Env, ctx: Exec
   // Default-deny native Workers Cache on every passthrough path, including
   // requests carrying Cookie, auth, dynamic data, or unusual query parameters.
   h.set('cache-control', 'private, no-store');
+  // Only the selected backend's response can attest a successful operator check.
+  // Never forward its internal header, even with flags off or on other paths.
+  const attestation = h.get('x-mp-internal-refresh-timing');
+  h.delete('x-mp-internal-refresh-timing');
+  const values = adminTiming && upstream.status === 200 && attestation?.match(/^(\d{1,5}\.\d{2}),(\d{1,5}\.\d{2})$/);
+  const claimed = probe && values && env.GATEWAY_HEALTH && Date.now() < probe.expiry && await withControlPlaneTimeout(
+    Promise.resolve().then(async () => {
+      const ns = env.GATEWAY_HEALTH!;
+      const response = await ns.get(ns.idFromName('admin-refresh-timing')).fetch('https://gateway-refresh-timing.internal/claim', {
+        method: 'POST', headers: { 'x-mp-run': probe.run, 'x-mp-expiry': String(probe.expiry) },
+      });
+      return response.status === 204;
+    }).catch(() => false), () => false, 250,
+  );
+  if (claimed && probe && Date.now() < probe.expiry && adminTiming && values && adminTiming.registry !== undefined &&
+      adminTiming.health !== undefined && adminTiming.origin !== undefined) {
+    h.append('Server-Timing', [
+      `mp_registry;dur=${adminTiming.registry.toFixed(2)}`,
+      `mp_health;dur=${adminTiming.health.toFixed(2)}`,
+      `mp_origin;dur=${adminTiming.origin.toFixed(2)}`,
+      `mp_token;dur=${values[1]}`,
+      `mp_bootstrap;dur=${values[2]}`,
+    ].join(', '));
+    h.set('Timing-Allow-Origin', configuredOrigin);
+  }
 
   // Never cache or transform Server-Sent Events. Preserve streaming through the
   // Worker so notification frames/heartbeats reach mobile clients promptly.
@@ -3630,6 +3694,27 @@ export class GatewayHealthCoordinator {
 
   async fetch(request: Request): Promise<Response> {
     const url = new URL(request.url);
+
+    // Internal binding only; no public Worker route forwards here. A dedicated
+    // instance in the existing namespace stores no account/session/timing data.
+    if (url.hostname === 'gateway-refresh-timing.internal' && url.pathname === '/claim' && request.method === 'POST') {
+      const run = request.headers.get('x-mp-run') ?? '';
+      const expiry = Number(request.headers.get('x-mp-expiry'));
+      const now = Date.now();
+      if (!/^[0-9a-f]{32}$/.test(run) || !Number.isSafeInteger(expiry) || expiry <= now || expiry > now + 15 * 60_000) {
+        return new Response(null, { status: 400 });
+      }
+      const won = await this.ctx.storage.transaction(async tx => {
+        if (Date.now() >= expiry) return false;
+        const prior = await tx.get<number>('refresh-timing-claim-until');
+        if (prior !== undefined && (typeof prior !== 'number' || !Number.isFinite(prior) || prior > Date.now())) return false;
+        await tx.put('refresh-timing-claim-until', expiry);
+        return true;
+      });
+      // The stored expiry is kept in a single bounded slot. We never release a
+      // claim on a lost response; if phases cannot be returned, no sample wins.
+      return new Response(null, { status: won ? 204 : 409 });
+    }
 
     if (url.pathname === '/registry' && request.method === 'GET') {
       // Tagged reads (admin stage diagnostic) also report the storage time, so

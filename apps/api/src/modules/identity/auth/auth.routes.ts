@@ -5,11 +5,13 @@ import { sendApiError } from '../../../shared/errors/errorResponse';
 import { ErrorCode } from '../../../shared/errors/errorCodes';
 import {
   authRateLimit,
+  adminRateLimit,
   forgotPasswordRateLimit,
   refreshRateLimit,
   resendVerificationRateLimit,
 } from '../../../middlewares/rateLimit.middleware';
 import { verifyTurnstile } from '../../../middlewares/turnstile.middleware';
+import { requireAdmin } from '../../../middlewares/admin.middleware';
 import { authenticate } from '../../../middlewares/auth.middleware';
 import { passport } from './google.strategy';
 import type { GoogleProfileData } from './google.strategy';
@@ -150,6 +152,8 @@ authRouter.post('/mobile/google/delete/exchange', authRateLimit, authController.
  *       401:
  *         description: Session expired, or no refresh token cookie present
  */
+authRouter.get('/refresh/probe/ready', authenticate, requireAdmin, adminRateLimit, authController.refreshProbeReady);
+authRouter.post('/refresh/probe/arm', authenticate, requireAdmin, adminRateLimit, authController.armRefreshProbe);
 authRouter.post('/refresh', refreshRateLimit, authController.refresh);
 
 /**
@@ -252,6 +256,7 @@ authRouter.post(
 authRouter.get(
   '/google',
   authRateLimit,
+  adminRateLimit,
   requireGoogleOAuthConfigured,
   // generate a random `state` value, store it in a
   // short-lived httpOnly cookie scoped to this browser, and pass the

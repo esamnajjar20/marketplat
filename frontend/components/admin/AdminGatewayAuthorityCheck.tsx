@@ -1,7 +1,9 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { adminRouteFetch } from '@/lib/adminRouteFetch';
+import { API_BASE_URL } from '@/lib/constants';
+import { getCsrfToken } from '@/lib/csrf';
 import { useAuthStore } from '@/store/auth.store';
 
 type StageSample = {
@@ -32,7 +34,52 @@ export function AdminGatewayAuthorityCheck() {
   const [pending, setPending] = useState(false);
   const [result, setResult] = useState<Result | null>(null);
   const busy = useRef(false);
+  const [arming, setArming] = useState(false);
+  const [probeMessage, setProbeMessage] = useState('');
+  const [probeUntil, setProbeUntil] = useState(0);
+  const admin = role === 'ADMIN' || role === 'SUPER_ADMIN';
+  useEffect(() => {
+    const controller = new AbortController();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    setProbeUntil(0);
+    if (admin && accessToken) {
+      void fetch(`${API_BASE_URL}/auth/refresh/probe/ready`, {
+        method: 'GET', credentials: 'include', redirect: 'error', cache: 'no-store', signal: controller.signal,
+        headers: { Authorization: `Bearer ${accessToken}` },
+      }).then(response => {
+        if (response.status === 204 && !controller.signal.aborted) {
+          setProbeUntil(Date.now() + 30_000);
+          timer = setTimeout(() => setProbeUntil(0), 30_000);
+        }
+      }).catch(() => {});
+    }
+    return () => { controller.abort(); if (timer !== undefined) clearTimeout(timer); };
+  }, [admin, accessToken]);
   if (role !== 'ADMIN' && role !== 'SUPER_ADMIN') return null;
+
+  async function armRefreshProbe() {
+    const csrf = getCsrfToken();
+    if (!accessToken || busy.current || Date.now() >= probeUntil) return;
+    if (!csrf) { setProbeMessage('لم يتم تفعيل القياس: الجلسة غير جاهزة.'); return; }
+    busy.current = true;
+    setArming(true);
+    setProbeMessage('');
+    try {
+      // No automatic refresh/retry: arm only the authenticated browser session.
+      const response = await fetch(`${API_BASE_URL}/auth/refresh/probe/arm`, {
+        method: 'POST', credentials: 'include', redirect: 'error', cache: 'no-store',
+        headers: { Authorization: `Bearer ${accessToken}`, 'X-CSRF-Token': csrf },
+      });
+      if (response.status !== 204) setProbeUntil(0);
+      setProbeMessage(response.status === 204 ? 'القياس جاهز لدقيقة واحدة. افتح الصفحة مرة واحدة بنفس المتصفح.' : 'لم يتم تفعيل القياس.');
+    } catch {
+      setProbeUntil(0);
+      setProbeMessage('لم يتم تفعيل القياس.');
+    } finally {
+      busy.current = false;
+      setArming(false);
+    }
+  }
 
   async function check(stages = false) {
     if (!accessToken || busy.current) return;
@@ -90,6 +137,15 @@ export function AdminGatewayAuthorityCheck() {
           </button>
         </div>
       </div>
+      {(probeUntil > Date.now() || probeMessage) && (
+        <div className="mt-3">
+          {probeUntil > Date.now() && <button type="button" onClick={() => void armRefreshProbe()} disabled={arming || pending || !accessToken}
+            className="min-h-10 rounded-lg border px-4 text-sm font-medium disabled:opacity-50">
+            فعّل قياس تجديد الجلسة لمرة واحدة
+          </button>}
+          <p role="status" className="mt-2 text-sm">{probeMessage}</p>
+        </div>
+      )}
       <div role="status" className={result ? 'mt-3 text-sm' : 'sr-only'}>
         {pending ? 'جارٍ فحص المصدر الرئيسي.' : result?.kind === 'ok' ? (
           <span>المصدر: <bdi>Durable Object</bdi> · النسخة: <bdi>{result.version}</bdi> · زمن الردّ: <bdi>{result.elapsedMs}</bdi> مللي ثانية</span>
