@@ -305,6 +305,8 @@ export interface AnalyticsDatasetLike {
 export interface Env {
   RENDER_ORIGIN?: string;
   GATEWAY_NONBLOCKING_PUBLIC_READS?: string;
+  MP_ADMIN_REFRESH_TIMING?: string;
+  MP_ADMIN_REFRESH_TIMING_KEY?: string;
   FRONTEND_ORIGIN?: string;
   FRONTEND_GATEWAY_HOSTS?: string;
   GATEWAY_ALLOWED_HOSTS?: string;

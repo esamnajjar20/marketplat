@@ -15,7 +15,7 @@ import {
 import { successResponse } from '../../../shared/types/api-response.types';
 import { requireUser } from '../../../shared/auth/requireUser';
 import { getBearerToken } from '../../../middlewares/auth.middleware';
-import { verifyAccessToken } from '../../../shared/auth/jwt';
+import { verifyAccessToken, verifyRefreshToken } from '../../../shared/auth/jwt';
 import { BadRequestError } from '../../../shared/errors/BadRequestError';
 import { UnauthorizedError } from '../../../shared/errors/UnauthorizedError';
 import { AppError } from '../../../shared/errors/AppError';
@@ -34,7 +34,31 @@ import {
 
 import { getClientIp } from '../../../shared/http/getClientIp';
 import { env } from '../../../config/env';
+import { prisma } from '../../../config/prisma';
+import { ROLES } from '../../../shared/constants/roles';
 import { logger } from '../../../shared/observability/logger';
+
+const timingCookie = 'mp_refresh_probe';
+const timingKey = () => {
+  const value = process.env.MP_ADMIN_REFRESH_TIMING_KEY ?? '';
+  return process.env.MP_ADMIN_REFRESH_TIMING === '1' && /^[0-9a-f]{64}$/.test(value) ? Buffer.from(value, 'hex') : null;
+};
+const probeMac = (key: Buffer, purpose: string, value: string) => crypto.createHmac('sha256', key).update(`${purpose}:${value}`).digest('hex');
+const equalHex = (value: string, expected: string) => /^[0-9a-f]{64}$/.test(value) &&
+  crypto.timingSafeEqual(Buffer.from(value, 'hex'), Buffer.from(expected, 'hex'));
+const verifyProbe = (req: Request) => {
+  const key = timingKey();
+  const cookie: unknown = req.cookies?.[timingCookie];
+  const proof = req.get('x-mp-refresh-probe');
+  if (!key || typeof cookie !== 'string' || !proof || cookie.length > 180) return null;
+  const m = cookie.match(/^([0-9a-f]{32})\.(\d{13})\.([0-9a-f]{64})\.([0-9a-f]{64})$/);
+  if (!m) return null;
+  const [, run, rawExpiry, binding, signature] = m;
+  const expiry = Number(rawExpiry), now = Date.now();
+  if (expiry <= now || expiry > now + 90_000 || !equalHex(signature, probeMac(key, 'grant', `${run}.${rawExpiry}.${binding}`)) ||
+      !equalHex(proof, probeMac(key, 'gateway-refresh', cookie))) return null;
+  return { key, run, expiry, binding };
+};
 
 const getUserAgent = (req: Request): string => req.headers['user-agent'] ?? 'unknown';
 
@@ -124,6 +148,40 @@ export const authController = {
     }
   },
 
+  refreshProbeReady: async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    res.setHeader('Cache-Control', 'private, no-store');
+    try {
+      if (!timingKey()) { res.sendStatus(404); return; }
+      const { userId } = requireUser(req);
+      const current = await prisma.user.findUnique({ where: { id: userId }, select: { role: true, isActive: true } });
+      res.status(current?.isActive && (current.role === ROLES.ADMIN || current.role === ROLES.SUPER_ADMIN) ? 204 : 404).end();
+    } catch (error) { next(error); }
+  },
+
+  armRefreshProbe: async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    res.setHeader('Cache-Control', 'private, no-store');
+    try {
+      const key = timingKey();
+      if (!key) { res.sendStatus(404); return; }
+      if (req.get('origin') !== new URL(env.frontendUrl).origin) { res.sendStatus(403); return; }
+      const who = requireUser(req);
+      const refresh = getRefreshTokenFromCookie(req);
+      if (!refresh) { res.sendStatus(403); return; }
+      let session;
+      try { session = verifyRefreshToken(refresh); } catch { res.sendStatus(403); return; }
+      if (session.sessionId !== who.sessionId || session.userId !== who.userId) { res.sendStatus(403); return; }
+      const current = await prisma.user.findUnique({ where: { id: who.userId }, select: { role: true, isActive: true } });
+      if (!current?.isActive || (current.role !== ROLES.ADMIN && current.role !== ROLES.SUPER_ADMIN)) { res.sendStatus(403); return; }
+      const run = crypto.randomBytes(16).toString('hex'), expiry = Date.now() + 60_000;
+      const payload = `${run}.${expiry}.${probeMac(key, 'session', `${run}.${session.sessionId}`)}`;
+      res.cookie(timingCookie, `${payload}.${probeMac(key, 'grant', payload)}`, {
+        httpOnly: true, secure: env.nodeEnv === 'production' || env.security.cookieSameSite === 'none',
+        sameSite: env.security.cookieSameSite, path: '/api/v1/auth/refresh', maxAge: 60_000,
+      });
+      res.status(204).end();
+    } catch (error) { next(error); }
+  },
+
   refresh: async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
       // refreshToken now comes from the httpOnly cookie,
@@ -136,7 +194,12 @@ export const authController = {
         throw new UnauthorizedError('No refresh token provided');
       }
 
+      const probe = req.get('origin') === new URL(env.frontendUrl).origin && req.query.bootstrap === '1' ? verifyProbe(req) : null;
+      const measure = probe !== null;
+      const tokenStart = measure ? performance.now() : 0;
       const tokens = await authService.refresh(refreshToken);
+      const tokenMs = measure ? performance.now() - tokenStart : 0;
+      let bootstrapMs: number | undefined;
 
       // BOOTSTRAP-CHAIN-01: with ?bootstrap=1 the refresh response also
       // carries the /users/me/bootstrap payload. On a cold page load the
@@ -147,6 +210,7 @@ export const authController = {
       // standalone /users/me/bootstrap call).
       let bootstrap: unknown = null;
       if (req.query.bootstrap === '1') {
+        const bootstrapStart = measure ? performance.now() : 0;
         try {
           const payload = verifyAccessToken(tokens.accessToken);
           // BOOTSTRAP-TIMEOUT-01: getBootstrap fans out across Redis/DB with
@@ -162,9 +226,27 @@ export const authController = {
           ]);
         } catch {
           bootstrap = null;
+        } finally {
+          if (measure) bootstrapMs = performance.now() - bootstrapStart;
         }
       }
 
+      if (probe && bootstrapMs !== undefined && Date.now() < probe.expiry) {
+        const { sessionId, userId } = verifyAccessToken(tokens.accessToken);
+        if (equalHex(probe.binding, probeMac(probe.key, 'session', `${probe.run}.${sessionId}`))) {
+          let deadline: ReturnType<typeof setTimeout> | undefined;
+          try {
+            const current = await Promise.race([
+              prisma.user.findUnique({ where: { id: userId }, select: { role: true, isActive: true } }),
+              new Promise<null>(resolve => { deadline = setTimeout(() => resolve(null), 250); }),
+            ]);
+            if (Date.now() < probe.expiry && current?.isActive && (current.role === ROLES.ADMIN || current.role === ROLES.SUPER_ADMIN)) {
+              res.setHeader('X-MP-Internal-Refresh-Timing', `${tokenMs.toFixed(2)},${bootstrapMs.toFixed(2)}`);
+            }
+          } catch { /* diagnostics must not change the refresh result */ }
+          finally { if (deadline !== undefined) clearTimeout(deadline); }
+        }
+      }
       respondWithSession(res, 200, 'Token refreshed', bootstrap ? { tokens, bootstrap } : { tokens });
     } catch (error) {
       // Clear the session only when the refresh credential is actually

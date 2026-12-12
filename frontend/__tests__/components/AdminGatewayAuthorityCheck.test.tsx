@@ -1,17 +1,19 @@
-import { fireEvent, render, screen } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
 import { GET as GET_STAGES } from '@/app/api/admin/gateway/registry/authority/stages/route';
 import { AdminGatewayAuthorityCheck } from '@/components/admin/AdminGatewayAuthorityCheck';
 
-const { state, call, binding } = vi.hoisted(() => ({binding:vi.fn(),state:{user:{role:'ADMIN'},accessToken:'test-admin-session'},call:vi.fn()}));
+const { state, call, binding, net } = vi.hoisted(() => ({net:vi.fn(),binding:vi.fn(),state:{user:{role:'ADMIN'},accessToken:'test-admin-session'},call:vi.fn()}));
 vi.mock('@/store/auth.store', () => ({useAuthStore:(pick:(s: typeof state)=>unknown)=>pick(state)}));
+vi.mock('@/lib/csrf', () => ({getCsrfToken:()=> 'fixture-csrf'}));
 vi.mock('@/lib/adminRouteFetch', () => ({adminRouteFetch:call}));
 vi.mock('@opennextjs/cloudflare', () => ({ getCloudflareContext: () => ({
   env: { API_WORKER: { fetch: binding }, GATEWAY_ADMIN_TOKEN: 'test-worker-credential' },
 }) }));
 
-beforeEach(()=>{state.user.role='ADMIN';state.accessToken='test-admin-session';call.mockReset();});
+beforeEach(()=>{state.user.role='ADMIN';state.accessToken='test-admin-session';call.mockReset();net.mockReset();net.mockResolvedValue(new Response(null,{status:404}));vi.stubGlobal('fetch',net);});
+afterEach(()=>{vi.unstubAllGlobals();vi.useRealTimers();});
 describe('read-only Gateway authority check',()=>{
   it('makes no request until clicked, then GETs only the authority endpoint through the admin client',async()=>{
     call.mockResolvedValue(Response.json({ok:true,source:'durable-object',version:16,elapsedMs:23}));
@@ -66,5 +68,43 @@ describe('read-only Gateway authority check',()=>{
     render(<AdminGatewayAuthorityCheck />);fireEvent.click(screen.getByRole('button',{name:'فحص التوجيه'}));
     expect(await screen.findByText(/لم يردّ خلال مهلة/)).toBeVisible();
     expect(call).toHaveBeenCalledTimes(1);
+  });
+});
+
+const probeName='فعّل قياس تجديد الجلسة لمرة واحدة';
+describe('operator refresh readiness',()=>{
+  it('defaults hidden and makes one authenticated no-store check without retry',async()=>{
+    net.mockRejectedValue(new Error('offline'));
+    render(<AdminGatewayAuthorityCheck/>);
+    expect(screen.queryByRole('button',{name:probeName})).not.toBeInTheDocument();
+    await waitFor(()=>expect(net).toHaveBeenCalledTimes(1));
+    expect(net.mock.calls[0]?.[0]).toMatch(/refresh\/probe\/ready$/);
+    expect(net.mock.calls[0]?.[1]).toMatchObject({method:'GET',cache:'no-store',headers:{Authorization:'Bearer test-admin-session'}});
+    expect(screen.queryByRole('button',{name:probeName})).not.toBeInTheDocument();
+  });
+  it('shows only on readiness success and hides on changed role',async()=>{
+    net.mockResolvedValue(new Response(null,{status:204}));
+    const {rerender}=render(<AdminGatewayAuthorityCheck/>);
+    expect(await screen.findByRole('button',{name:probeName})).toBeVisible();
+    state.user.role='MODERATOR';rerender(<AdminGatewayAuthorityCheck/>);
+    expect(screen.queryByRole('button',{name:probeName})).not.toBeInTheDocument();
+    expect(net).toHaveBeenCalledTimes(1);
+  });
+  it('hides without polling after the 30-second readiness window',async()=>{
+    vi.useFakeTimers();net.mockResolvedValue(new Response(null,{status:204}));
+    render(<AdminGatewayAuthorityCheck/>);await act(async()=>{});
+    expect(screen.getByRole('button',{name:probeName})).toBeVisible();
+    act(()=>vi.advanceTimersByTime(30_001));
+    expect(screen.queryByRole('button',{name:probeName})).not.toBeInTheDocument();
+    expect(net).toHaveBeenCalledTimes(1);
+  });
+  it.each([204,404])('does not retry arming and honors the server result %s',async status=>{
+    net.mockResolvedValueOnce(new Response(null,{status:204})).mockResolvedValueOnce(new Response(null,{status}));
+    render(<AdminGatewayAuthorityCheck/>);
+    fireEvent.click(await screen.findByRole('button',{name:probeName}));
+    expect(await screen.findByText(status===204?/القياس جاهز/:/لم يتم تفعيل القياس/)).toBeVisible();
+    expect(net.mock.calls[1]?.[0]).toMatch(/refresh\/probe\/arm$/);
+    expect(net).toHaveBeenCalledTimes(2);
+    if(status===404)expect(screen.queryByRole('button',{name:probeName})).not.toBeInTheDocument();
   });
 });
