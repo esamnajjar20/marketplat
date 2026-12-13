@@ -116,9 +116,16 @@ jobs:
             echo "::error::BACKUP_REPO_TOKEN and BACKUP_REPO (owner/name of the PRIVATE backup repository) must be configured"
             exit 1
           fi
+          # Create-then-upload as two explicit steps instead of one `gh release
+          # create <tag> <files...>` call: the combined call creates a draft,
+          # uploads assets, then publishes with a final PATCH, and that publish
+          # PATCH failed opaquely with HTTP 422 (run 48779069971). Split steps
+          # make the failing call identifiable and --clobber lets a retry heal
+          # a partially uploaded release.
           gh release create "backup-${STAMP}" --repo "$BACKUP_REPO" \
             --title "DB backup ${STAMP}" \
-            --notes "Encrypted daily database backup (gpg symmetric AES256). Decrypt: gpg --pinentry-mode loopback --passphrase <passphrase> -d $(basename "$ENCRYPTED_FILE")" \
+            --notes "Encrypted daily database backup (gpg symmetric AES256). Decrypt: gpg --pinentry-mode loopback --passphrase <passphrase> -d $(basename "$ENCRYPTED_FILE")"
+          gh release upload "backup-${STAMP}" --repo "$BACKUP_REPO" --clobber \
             "$ENCRYPTED_FILE" backup/SHA256SUMS backup/manifest.json
           echo "Uploaded release backup-${STAMP} to $BACKUP_REPO"
 
