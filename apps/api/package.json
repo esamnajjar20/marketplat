@@ -115,7 +115,7 @@
     "swagger-ui-express": "^5.0.0",
     "web-push": "^3.6.7",
     "winston": "^3.11.0",
-    "winston-daily-rotate-file": "^4.7.1",
+    "winston-daily-rotate-file": "^5.0.0",
     "winston-transport": "^4.7.0",
     "zod": "4.6.6",
     "serverless-http": "^4.0.0",
